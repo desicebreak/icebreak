@@ -22,7 +22,10 @@ impl Matrix {
             storage: session.storage_notice(),
         });
         let view = Arc::new(view);
-        let _ = events.send(Event::Account(AccountEvent::View(view.clone())));
+        let _ = events.send(Event::Account(
+            Network::Matrix,
+            AccountEvent::View(view.clone()),
+        ));
         // Messages queued before Icebreak closed are sent again from the encrypted store.
         client.send_queue().set_enabled(true).await;
         client
@@ -125,7 +128,7 @@ impl Matrix {
                 self.sync = Some(service);
             }
             Err(_) => {
-                let _ = events.send(Event::Account(AccountEvent::Sync(false)));
+                let _ = events.send(Event::Account(Network::Matrix, AccountEvent::Sync(false)));
             }
         }
     }
@@ -213,7 +216,10 @@ impl Matrix {
             }
             Wake::Sync(state) => {
                 self.online = matches!(state, State::Running);
-                let _ = events.send(Event::Account(AccountEvent::Sync(self.online)));
+                let _ = events.send(Event::Account(
+                    Network::Matrix,
+                    AccountEvent::Sync(self.online),
+                ));
                 if self.online {
                     // Sync is back, so messages paused by a connection problem can go out.
                     client.send_queue().set_enabled(true).await;
@@ -234,10 +240,13 @@ impl Matrix {
                             voice.command(voice::Command::Leave);
                         }
                         self.trusted = refreshed;
-                        let _ = events.send(Event::Account(AccountEvent::Trust {
-                            trusted: refreshed,
-                            error: None,
-                        }));
+                        let _ = events.send(Event::Account(
+                            Network::Matrix,
+                            AccountEvent::Trust {
+                                trusted: refreshed,
+                                error: None,
+                            },
+                        ));
                     }
                 }
             }
@@ -272,6 +281,9 @@ fn rooms_view(
         changes: ViewChanges::default(),
         ..AccountView::clone(before)
     });
-    let _ = events.send(Event::Account(AccountEvent::View(view.clone())));
+    let _ = events.send(Event::Account(
+        Network::Matrix,
+        AccountEvent::View(view.clone()),
+    ));
     view
 }

@@ -345,7 +345,7 @@ impl Chat {
             }
             Command::Account(AccountCommand::ShowHiddenChannels(show)) => {
                 if let Some(view) = self.views.show_hidden(show) {
-                    let _ = events.send(Event::Account(AccountEvent::View(view)));
+                    let _ = events.send(Event::Account(Network::Discord, AccountEvent::View(view)));
                 }
                 return;
             }
@@ -502,7 +502,7 @@ impl Chat {
                     }
                 }
                 let view = self.views.build(snapshot);
-                let _ = events.send(Event::Account(AccountEvent::View(view)));
+                let _ = events.send(Event::Account(Network::Discord, AccountEvent::View(view)));
                 if let Some(channel) = &mut self.channels.open {
                     render::send_topic(channel, &self.discord, events, false);
                 }

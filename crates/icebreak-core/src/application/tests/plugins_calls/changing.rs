@@ -264,11 +264,14 @@ fn a_decorator_is_told_the_author_by_id() {
 #[test]
 fn a_plugin_is_given_the_accounts_own_id() {
     let mut app = new_application();
-    app.apply(Event::Account(AccountEvent::Connected {
-        user: "Discord".into(),
-        trusted: true,
-        storage: "test",
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Connected {
+            user: "Discord".into(),
+            trusted: true,
+            storage: "test",
+        },
+    ));
     assert_eq!(
         icebreak_app_plugins::events::plugin_account(&app.state),
         None

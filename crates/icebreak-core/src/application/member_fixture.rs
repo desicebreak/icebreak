@@ -25,7 +25,7 @@ thread_local! {
 /// the event that brings it.
 pub fn discord_view(snapshot: Snapshot) -> Event {
     let view = VIEWS.with_borrow_mut(|views| views.build(Arc::new(snapshot)));
-    Event::Account(AccountEvent::View(view))
+    Event::Account(Network::Discord, AccountEvent::View(view))
 }
 
 /// The snapshot the Discord account's view in `app` was made of, by a
@@ -48,7 +48,7 @@ pub fn discord_networks() -> crate::chat::Networks {
 pub fn discord_hidden(show: bool) -> Option<Event> {
     VIEWS
         .with_borrow_mut(|views| views.show_hidden(show))
-        .map(|view| Event::Account(AccountEvent::View(view)))
+        .map(|view| Event::Account(Network::Discord, AccountEvent::View(view)))
 }
 
 /// Alice, "1", is Staff in a server Owen, "99", owns. Her roles let her

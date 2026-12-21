@@ -72,7 +72,7 @@ pub(super) async fn run(context: SessionContext, mut commands: UnboundedReceiver
         match woke {
             Woke::Command(None) => break,
             Woke::Command(Some(command)) => {
-                if command_for(&mut accounts, command).is_break() {
+                if command_for(&mut accounts, command, signs_in_window).is_break() {
                     break;
                 }
             }
@@ -87,7 +87,11 @@ pub(super) async fn run(context: SessionContext, mut commands: UnboundedReceiver
 
 /// Carries out a command for Discord, or for every network; breaks once
 /// the window's account signed out and none is left.
-fn command_for(accounts: &mut Accounts, command: Command) -> ControlFlow<()> {
+fn command_for(
+    accounts: &mut Accounts,
+    command: Command,
+    signs_in_window: bool,
+) -> ControlFlow<()> {
     if matches!(command.route(), Route::Every) {
         if let Some(chat) = accounts.chat.as_mut() {
             chat.command(command, &accounts.events);
@@ -133,10 +137,9 @@ fn command_for(accounts: &mut Accounts, command: Command) -> ControlFlow<()> {
             }
             accounts.send_list();
         }
-        // The router sends it here only when the window signs in with
-        // Discord: the active account logs out, and another one, if
-        // linked, takes its place.
-        Command::Account(AccountCommand::Logout) => return log_out(accounts),
+        // The active account logs out, and another one, if linked, takes
+        // its place.
+        Command::Account(AccountCommand::Logout(_)) => return log_out(accounts, signs_in_window),
         command => run_command(accounts, command),
     }
     ControlFlow::Continue(())
@@ -189,9 +192,10 @@ fn remove(accounts: &mut Accounts, id: &str) {
     }
 }
 
-/// The window's account logs out: another linked one takes its place, or
-/// the window signs out and the session ends.
-fn log_out(accounts: &mut Accounts) -> ControlFlow<()> {
+/// The active account logs out: another linked one takes its place, or
+/// none is left. Then, when the window signed in with Discord, the session
+/// ends; beside another network's, it waits for an account to be linked.
+fn log_out(accounts: &mut Accounts, signs_in_window: bool) -> ControlFlow<()> {
     let mut kept = false;
     let active = icebreak_discord_api::token::listing()
         .ok()
@@ -212,6 +216,10 @@ fn log_out(accounts: &mut Accounts) -> ControlFlow<()> {
     // After the reset, for the sign-in screen to say.
     if kept {
         accounts.send(AccountEvent::SessionKept);
+    }
+    if !signs_in_window {
+        accounts.send_list();
+        return ControlFlow::Continue(());
     }
     ControlFlow::Break(())
 }

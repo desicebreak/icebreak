@@ -50,7 +50,8 @@ impl ViewBuilder {
 
     /// The view, as the event that brings it.
     pub fn event(self) -> Event {
-        Event::Account(AccountEvent::View(self.build()))
+        let view = self.build();
+        Event::Account(view.network, AccountEvent::View(view))
     }
 }
 

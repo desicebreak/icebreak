@@ -78,15 +78,15 @@ impl EventsSession for Application {
                 effects.extend(self.film_when_connected());
                 return effects;
             }
-            Event::Account(AccountEvent::Connected {
-                user,
-                trusted,
-                storage,
-            }) => {
-                // The Discord-only build's start, which signs in for the window.
-                let network = self.state.primary().network;
-                self.signed_in(network, user, trusted, storage);
-            }
+            // A network without a sign-in of its own signed in for the window.
+            Event::Account(
+                network,
+                AccountEvent::Connected {
+                    user,
+                    trusted,
+                    storage,
+                },
+            ) => self.signed_in(network, user, trusted, storage),
             Event::Media(MediaEvent::Image {
                 request,
                 room,
@@ -183,7 +183,7 @@ impl EventsSession for Application {
                     self.state.typing.insert(room, names);
                 }
             }
-            Event::Account(AccountEvent::View(view)) => {
+            Event::Account(_, AccountEvent::View(view)) => {
                 let _span =
                     tracing::debug_span!(target: "icebreak::account_view", "apply").entered();
                 let started = std::time::Instant::now();

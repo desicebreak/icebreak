@@ -21,7 +21,7 @@ fn connected() -> Application {
             .signed_in("@alice:test")
             .event(),
     );
-    app.apply(Event::Account(AccountEvent::Sync(true)));
+    app.apply(Event::Account(Network::Matrix, AccountEvent::Sync(true)));
     app.apply(matrix_index(RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
         servers: vec![],
@@ -99,7 +99,7 @@ fn unread_and_a_discord_dm() -> Application {
             .signed_in("@alice:test")
             .event(),
     );
-    app.apply(Event::Account(AccountEvent::Sync(true)));
+    app.apply(Event::Account(Network::Matrix, AccountEvent::Sync(true)));
     app.apply(matrix_index(icebreak_model::chat::RoomIndex {
         rooms: vec![
             icebreak_model::chat::ChatRoom {

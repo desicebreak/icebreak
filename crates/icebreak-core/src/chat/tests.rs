@@ -93,7 +93,18 @@ fn room_changes_reach_every_network_and_the_rest_their_own() {
             Command::Voice(icebreak_model::voice::Command::Leave),
             Route::Voice,
         ),
-        (Command::Account(AccountCommand::Logout), Route::Matrix),
+        (
+            Command::Account(AccountCommand::Logout(
+                icebreak_model::network::Network::Matrix,
+            )),
+            Route::Matrix,
+        ),
+        (
+            Command::Account(AccountCommand::Logout(
+                icebreak_model::network::Network::Discord,
+            )),
+            Route::Discord,
+        ),
     ] {
         assert_eq!(command.route(), route);
     }

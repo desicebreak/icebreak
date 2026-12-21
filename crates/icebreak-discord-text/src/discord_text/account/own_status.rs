@@ -240,13 +240,17 @@ pub(super) fn own_status(
                         );
                         error.to_string()
                     });
-                    let _ = events.send(Event::Account(AccountEvent::CustomStatusSet(result)));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::CustomStatusSet(result),
+                    ));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::Account(AccountEvent::CustomStatusSet(Err(
-                    why.into()
-                ))));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::CustomStatusSet(Err(why.into())),
+                ));
             }
         }
         return None;
@@ -359,11 +363,17 @@ pub(super) fn own_status(
                         );
                         error.to_string()
                     });
-                    let _ = events.send(Event::Account(AccountEvent::ShowGameSet(result)));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::ShowGameSet(result),
+                    ));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::Account(AccountEvent::ShowGameSet(Err(why.into()))));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ShowGameSet(Err(why.into())),
+                ));
             }
         }
         return None;
@@ -424,11 +434,17 @@ pub(super) fn own_status(
                         tracing::warn!(error = format!("{error:#}"), "could not set the status");
                         error.to_string()
                     });
-                    let _ = events.send(Event::Account(AccountEvent::StatusSet(result)));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::StatusSet(result),
+                    ));
                 });
             }
             Err(why) => {
-                let _ = events.send(Event::Account(AccountEvent::StatusSet(Err(why.into()))));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::StatusSet(Err(why.into())),
+                ));
             }
         }
         return None;

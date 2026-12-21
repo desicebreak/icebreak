@@ -44,12 +44,12 @@ async fn receive<T>(
 /// Waits until Matrix has signed in and its sync runs.
 async fn syncing(events: &mut UnboundedReceiver<Event>) {
     receive(events, |event| match event {
-        Event::Account(AccountEvent::View(view)) => view.signed_in.as_ref().map(drop),
+        Event::Account(_, AccountEvent::View(view)) => view.signed_in.as_ref().map(drop),
         _ => None,
     })
     .await;
     receive(events, |event| {
-        matches!(event, Event::Account(AccountEvent::Sync(true))).then_some(())
+        matches!(event, Event::Account(_, AccountEvent::Sync(true))).then_some(())
     })
     .await;
 }
@@ -92,10 +92,14 @@ fn signs_in_restores_and_signs_out_through_the_backend() {
         let (backend, mut events) =
             Backend::start(runtime.clone(), root.into(), networks.clone(), Which::Saved);
         syncing(&mut events).await;
-        let logout = || Command::Account(AccountCommand::Logout);
+        let logout = || {
+            Command::Account(AccountCommand::Logout(
+                icebreak_model::network::Network::Matrix,
+            ))
+        };
         assert!(backend.send(logout()).is_ok());
         receive(&mut events, |event| {
-            matches!(event, Event::Account(AccountEvent::LoggedOut)).then_some(())
+            matches!(event, Event::Account(_, AccountEvent::LoggedOut)).then_some(())
         })
         .await;
         // Signing the window's account out ends the backend, which takes

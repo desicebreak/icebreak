@@ -162,14 +162,17 @@ impl Accounts {
                 username: account.username,
             })
             .collect();
-        let _ = self.events.send(Event::Account(AccountEvent::Accounts {
-            accounts,
-            active: listing.active.unwrap_or_default(),
-        }));
+        let _ = self.events.send(Event::Account(
+            Network::Discord,
+            AccountEvent::Accounts {
+                accounts,
+                active: listing.active.unwrap_or_default(),
+            },
+        ));
     }
 
     pub(super) fn send(&self, event: AccountEvent) {
-        let _ = self.events.send(Event::Account(event));
+        let _ = self.events.send(Event::Account(Network::Discord, event));
     }
 
     pub(super) fn error(&self, message: &str) {

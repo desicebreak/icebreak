@@ -1,5 +1,6 @@
 //! The linked Discord account: linking, switching and forgetting Discord accounts, and the account's absence.
 
+use crate::application::prelude::SigningOut;
 use icebreak_app_account::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
@@ -241,32 +242,7 @@ impl DiscordLinking for Application {
 
     fn forget_discord(&mut self) -> Vec<Effect> {
         let dropped = self.drop_voice_recording();
-        self.state
-            .drafts
-            .retain(|id, _| Network::of(id) != Network::Discord);
-        self.state
-            .compose
-            .retain(|id, _| Network::of(id) != Network::Discord);
-        self.state
-            .staged
-            .retain(|id, _| Network::of(id) != Network::Discord);
-        if self
-            .state
-            .sending
-            .as_deref()
-            .is_some_and(|room| Network::of(room) == Network::Discord)
-        {
-            self.state.sending = None;
-            self.sent_draft = None;
-            self.sent_reply = None;
-            #[cfg(feature = "plugins")]
-            {
-                self.pending_send = None;
-            }
-            self.sent_files.clear();
-        }
-        self.forwards
-            .retain(|sent| Network::of(&sent.forwarding.room) != Network::Discord);
+        self.forget_rooms_of(Network::Discord);
         #[cfg(feature = "discord")]
         {
             self.emoji_prefetched.clear();
@@ -293,14 +269,6 @@ impl DiscordLinking for Application {
         self.state.mfa.clear();
         self.state.people_changed();
         self.state.sound_catalog = None;
-        // Its typers' ends would come from the session that's gone, so
-        // they go now, as Discord's TypingStore empties when it connects.
-        self.state
-            .typing_dms
-            .retain(|room| Network::of(room) != Network::Discord);
-        self.state
-            .typing
-            .retain(|room, _| Network::of(room) != Network::Discord);
         let mut effects = self.show_lists();
         effects.extend(dropped);
         effects

@@ -21,6 +21,10 @@ pub trait DiscordViews {
     /// Shows what the Discord account's view says about the account and
     /// its people, where it changed since `before`.
     fn show_discord_account(&mut self, before: Option<&AccountView>, view: &AccountView);
+    /// Fills the card from the Discord account's view, where the window
+    /// signed in with Discord: its account, and its connection as the
+    /// session's.
+    fn show_discord_card(&mut self, view: &AccountView);
     /// What the app asks for after a Discord view is shown.
     fn follow_discord_view(&mut self, view: &AccountView) -> Vec<Effect>;
 }
@@ -49,23 +53,8 @@ impl DiscordViews for Application {
                 Some(account.username.clone()).filter(|name| !name.is_empty());
             self.describe_active_account(&account.username, &account.name, &account.avatar);
         }
-        // Without Matrix, the card shows Discord's account, and the session
-        // is its connection.
-        if !icebreak_app_state::signs_in(Network::Matrix) {
-            use icebreak_protocol::chat::Connection;
-            self.state.online = self.state.discord().online;
-            let discord = self.state.discord_mut();
-            if let Some(account) = &view.account {
-                discord.name = Some(account.name.clone());
-                discord.avatar = Some(account.avatar.clone());
-                discord.decoration.clone_from(&account.decoration);
-                discord.nameplate.clone_from(&account.nameplate);
-            }
-            discord.status = Some(match &view.status {
-                Connection::Online => "Online".into(),
-                Connection::Connecting => "Connecting to Discord...".into(),
-                Connection::Offline(reason) | Connection::Stopped { reason, .. } => reason.clone(),
-            });
+        if self.state.primary().network == Network::Discord {
+            self.show_discord_card(view);
         }
         self.state.discord_mut().linked = true;
         // Set the initial destination before the room index can select a DM.
@@ -88,6 +77,23 @@ impl DiscordViews for Application {
         {
             self.plugins_account_ready(&user, trusted);
         }
+    }
+
+    fn show_discord_card(&mut self, view: &AccountView) {
+        use icebreak_protocol::chat::Connection;
+        self.state.online = self.state.discord().online;
+        let discord = self.state.discord_mut();
+        if let Some(account) = &view.account {
+            discord.name = Some(account.name.clone());
+            discord.avatar = Some(account.avatar.clone());
+            discord.decoration.clone_from(&account.decoration);
+            discord.nameplate.clone_from(&account.nameplate);
+        }
+        discord.status = Some(match &view.status {
+            Connection::Online => "Online".into(),
+            Connection::Connecting => "Connecting to Discord...".into(),
+            Connection::Offline(reason) | Connection::Stopped { reason, .. } => reason.clone(),
+        });
     }
 
     fn follow_discord_view(&mut self, view: &AccountView) -> Vec<Effect> {

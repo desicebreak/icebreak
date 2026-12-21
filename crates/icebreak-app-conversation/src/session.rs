@@ -73,7 +73,10 @@ impl SessionActions for Application {
         } else if self.state.primary().signed_in.is_some() {
             self.state.busy = true;
             self.state.notice = Some("Signing out...".into());
-            vec![Effect::Backend(Command::Account(AccountCommand::Logout))]
+            let network = self.state.primary().network;
+            vec![Effect::Backend(Command::Account(AccountCommand::Logout(
+                network,
+            )))]
         } else {
             vec![]
         }
@@ -111,7 +114,7 @@ impl SessionActions for Application {
             }
             Command::Account(AccountCommand::Recover(_))
             | Command::Account(AccountCommand::RefreshTrust)
-            | Command::Account(AccountCommand::Logout) => {
+            | Command::Account(AccountCommand::Logout(_)) => {
                 self.state.busy = false;
             }
             _ => {}

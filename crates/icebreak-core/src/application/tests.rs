@@ -35,7 +35,7 @@ fn connected() -> Application {
             .signed_in("@alice:test")
             .event(),
     );
-    app.apply(Event::Account(AccountEvent::Sync(true)));
+    app.apply(Event::Account(Network::Matrix, AccountEvent::Sync(true)));
     app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
@@ -391,6 +391,8 @@ mod server_settings;
 #[cfg(feature = "discord")]
 mod servers;
 mod session;
+#[cfg(feature = "discord")]
+mod signing_out;
 #[cfg(feature = "discord")]
 mod slash_commands;
 mod threads;

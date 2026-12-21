@@ -43,10 +43,10 @@ pub fn live(
             .iter()
             .map(|&method| super::server_settings::method(method))
             .collect();
-        let _ = events.send(Event::Account(AccountEvent::MfaRequired {
-            id: *id,
-            methods,
-        }));
+        let _ = events.send(Event::Account(
+            Network::Discord,
+            AccountEvent::MfaRequired { id: *id, methods },
+        ));
         return;
     }
     if let Ok(Live::ServerSettings { guild, settings }) = &event {
@@ -103,7 +103,10 @@ pub fn live(
         return;
     }
     if let Ok(Live::Captcha(page)) = &event {
-        let _ = events.send(Event::Account(AccountEvent::Captcha(page.clone())));
+        let _ = events.send(Event::Account(
+            Network::Discord,
+            AccountEvent::Captcha(page.clone()),
+        ));
         return;
     }
     if let Ok(Live::Notify { guild, message }) = &event {

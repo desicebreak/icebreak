@@ -14,7 +14,7 @@ fn fixture_conversation() {
     runtime.block_on(async {
         let (commands, mut events, actor) = start(&root.join("bob")).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Sync(true)) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;

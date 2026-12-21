@@ -29,7 +29,8 @@ pub enum Event {
     Expressions(ExpressionEvent),
     Apps(AppsEvent),
     Media(MediaEvent),
-    Account(AccountEvent),
+    /// What the account on a network says: each network runs one.
+    Account(Network, AccountEvent),
     Voice(voice::State),
     /// A new message to notify the person of.
     Notify(Notification),
@@ -55,7 +56,6 @@ from_area!(
     Expressions(ExpressionEvent),
     Apps(AppsEvent),
     Media(MediaEvent),
-    Account(AccountEvent),
     Voice(voice::State),
 );
 

@@ -416,8 +416,11 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     let mut app = discord_server();
     let methods = vec![MfaMethod::Passkey, MfaMethod::App, MfaMethod::Sms];
     assert!(
-        app.apply(Event::Account(AccountEvent::MfaRequired { id: 7, methods }))
-            .is_empty()
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::MfaRequired { id: 7, methods }
+        ))
+        .is_empty()
     );
     let prompt = app.mfa_prompt().unwrap();
     assert_eq!(
@@ -441,10 +444,13 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
             if code == "123456"
     ));
     assert!(app.mfa_prompt().unwrap().busy);
-    app.apply(Event::Account(AccountEvent::MfaFinished {
-        id: 7,
-        result: Err("That didn't work. Check it and try again.".into()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::MfaFinished {
+            id: 7,
+            result: Err("That didn't work. Check it and try again.".into()),
+        },
+    ));
     let prompt = app.mfa_prompt().unwrap();
     assert!(!prompt.busy && prompt.error.is_some());
 
@@ -458,10 +464,13 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
             7
         )))]
     ));
-    app.apply(Event::Account(AccountEvent::MfaTexted {
-        id: 7,
-        result: Ok("******1234".into()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::MfaTexted {
+            id: 7,
+            result: Ok("******1234".into()),
+        },
+    ));
     assert_eq!(
         app.mfa_prompt().unwrap().phone.as_deref(),
         Some("******1234")
@@ -475,15 +484,21 @@ fn a_held_back_request_asks_for_two_factor_authentication() {
     );
 
     // Another held at once waits its turn; taking one shows the next.
-    app.apply(Event::Account(AccountEvent::MfaRequired {
-        id: 8,
-        methods: vec![MfaMethod::Backup, MfaMethod::Password],
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::MfaRequired {
+            id: 8,
+            methods: vec![MfaMethod::Backup, MfaMethod::Password],
+        },
+    ));
     assert_eq!(app.mfa_prompt().unwrap().id, 7);
-    app.apply(Event::Account(AccountEvent::MfaFinished {
-        id: 7,
-        result: Ok(()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::MfaFinished {
+            id: 7,
+            result: Ok(()),
+        },
+    ));
     let prompt = app.mfa_prompt().unwrap();
     assert_eq!((prompt.id, prompt.method), (8, Some(MfaMethod::Backup)));
     // Discord's warning first, each time a backup code is chosen.

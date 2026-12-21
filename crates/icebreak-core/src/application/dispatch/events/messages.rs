@@ -1,5 +1,6 @@
 //! The arms of the `Event` match for sending, editing and drafts, history, the connection and signing out.
 
+use crate::application::prelude::SigningOut;
 use icebreak_app_account::prelude::*;
 use icebreak_app_expressions::prelude::*;
 #[cfg(feature = "plugins")]
@@ -110,14 +111,19 @@ impl EventsMessages for Application {
                 Ok(picture) => return vec![Effect::CopyPicture(picture)],
                 Err(error) => self.state.notice = Some(error.into()),
             },
-            Event::Account(AccountEvent::Trust { trusted, error }) => {
+            Event::Account(network, AccountEvent::Trust { trusted, error }) => {
                 self.state.busy = false;
-                self.state.primary_mut().trusted = trusted;
+                self.state.account_on_mut(network).trusted = trusted;
                 self.state.notice = error.map(str::to_owned).or_else(|| {
                     (!trusted).then(|| "This device is still unverified. Verify it in another client or enter your recovery key.".into())
                 });
             }
-            Event::Account(AccountEvent::Sync(online)) => self.state.online = online,
+            // The session the notices speak of is the window's account's.
+            Event::Account(network, AccountEvent::Sync(online)) => {
+                if self.state.primary().network == network {
+                    self.state.online = online;
+                }
+            }
             Event::Error(error) => {
                 self.state.busy = false;
                 self.state.notice = Some(error);
@@ -136,16 +142,7 @@ impl EventsMessages for Application {
             Event::Plugin(PluginEvent::Rate { plugin, note }) => self.plugins_rate(&plugin, &note),
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::SpotifyShared(now)) => self.plugins_spotify_shared(now),
-            Event::Account(AccountEvent::LoggedOut) => {
-                // Signing out stops the helper too: what it was granted names
-                // the account, and the state reset takes the plugin system
-                // with it. A plugin runs again once Icebreak reopens plugins.
-                #[cfg(feature = "plugins")]
-                if let Some(mut plugins) = self.state.plugins.take() {
-                    plugins.shutdown();
-                }
-                self.reset();
-            }
+            Event::Account(network, AccountEvent::LoggedOut) => return self.logged_out(network),
             _ => unreachable!("the `match` in `mod.rs` sends only this group's events here"),
         }
         vec![]

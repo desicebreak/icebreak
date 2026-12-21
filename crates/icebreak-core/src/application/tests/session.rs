@@ -15,9 +15,11 @@ fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
     app.backend_failed(&retry);
     assert!(matches!(
         app.dispatch(Action::Logout).as_slice(),
-        [Effect::Backend(Command::Account(AccountCommand::Logout))]
+        [Effect::Backend(Command::Account(AccountCommand::Logout(
+            Network::Matrix
+        )))]
     ));
-    app.backend_failed(&Command::Account(AccountCommand::Logout));
+    app.backend_failed(&Command::Account(AccountCommand::Logout(Network::Matrix)));
     assert!(!app.state.busy);
     assert_eq!(
         app.state.primary().signed_in.as_deref(),
@@ -32,7 +34,7 @@ fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
         Some("@alice:test")
     );
     app.dispatch(Action::Logout);
-    app.apply(Event::Account(AccountEvent::LoggedOut));
+    app.apply(Event::Account(Network::Matrix, AccountEvent::LoggedOut));
     assert!(app.state.primary().signed_in.is_none());
     assert!(app.state.rooms.is_empty());
     assert!(app.state.draft().is_empty());

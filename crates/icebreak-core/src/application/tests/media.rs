@@ -569,6 +569,9 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
             )
         })
     };
-    assert!(cancels(&app.apply(Event::Account(AccountEvent::Unlinked))));
+    assert!(cancels(&app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Unlinked
+    ))));
     assert!(app.state.voice_recording.is_none());
 }

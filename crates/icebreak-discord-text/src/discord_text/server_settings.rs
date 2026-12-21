@@ -50,10 +50,13 @@ pub(super) fn command(
             let discord = match discord {
                 Ok(discord) => discord.clone(),
                 Err(why) => {
-                    let _ = events.send(Event::Account(AccountEvent::MfaFinished {
-                        id,
-                        result: Err(why.into()),
-                    }));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::MfaFinished {
+                            id,
+                            result: Err(why.into()),
+                        },
+                    ));
                     return None;
                 }
             };
@@ -68,17 +71,23 @@ pub(super) fn command(
                         );
                         error.to_string()
                     });
-                let _ = events.send(Event::Account(AccountEvent::MfaFinished { id, result }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::MfaFinished { id, result },
+                ));
             });
         }
         Command::Account(AccountCommand::TextMfa(id)) => {
             let discord = match discord {
                 Ok(discord) => discord.clone(),
                 Err(why) => {
-                    let _ = events.send(Event::Account(AccountEvent::MfaTexted {
-                        id,
-                        result: Err(why.into()),
-                    }));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::MfaTexted {
+                            id,
+                            result: Err(why.into()),
+                        },
+                    ));
                     return None;
                 }
             };
@@ -87,7 +96,10 @@ pub(super) fn command(
                     .send_mfa_sms(id)
                     .await
                     .map_err(|error| format!("Discord didn't send a code: {error}"));
-                let _ = events.send(Event::Account(AccountEvent::MfaTexted { id, result }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::MfaTexted { id, result },
+                ));
             });
         }
         Command::Account(AccountCommand::CancelMfa(id)) => {

@@ -33,7 +33,7 @@ fn jumping_shows_the_messages_around_one_until_newer_pages_reach_the_present() {
         drop(alice);
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Sync(true)) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -175,7 +175,7 @@ fn offline_messages_wait_survive_restart_and_send_once() {
         let room = encrypted.to_string();
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Sync(true)) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -186,7 +186,7 @@ fn offline_messages_wait_survive_restart_and_send_once() {
 
         relay.down();
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Sync(false)) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(false)) => Some(()),
             _ => None,
         })
         .await;

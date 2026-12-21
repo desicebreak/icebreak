@@ -273,15 +273,20 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ =
-                        events.send(Event::Account(AccountEvent::GiftResolved { code, result }));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::GiftResolved { code, result },
+                    ));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::Account(AccountEvent::GiftResolved {
-                    code,
-                    result: Err(error.into()),
-                }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::GiftResolved {
+                        code,
+                        result: Err(error.into()),
+                    },
+                ));
             }
         }
         return None;
@@ -302,15 +307,20 @@ pub(super) fn join_servers(
                             tracing::warn!(error = format!("{error:#}"), "could not redeem a gift");
                             format!("Couldn't redeem the gift: {error}")
                         });
-                    let _ =
-                        events.send(Event::Account(AccountEvent::GiftRedeemed { code, result }));
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::GiftRedeemed { code, result },
+                    ));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::Account(AccountEvent::GiftRedeemed {
-                    code,
-                    result: Err(error.into()),
-                }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::GiftRedeemed {
+                        code,
+                        result: Err(error.into()),
+                    },
+                ));
             }
         }
         return None;

@@ -150,15 +150,21 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
         app.dispatch(Action::Place(PlaceAction::RedeemGift))
             .is_empty()
     );
-    app.apply(Event::Account(AccountEvent::GiftResolved {
-        code: "other".into(),
-        result: Ok(gift(false, false)),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftResolved {
+            code: "other".into(),
+            result: Ok(gift(false, false)),
+        },
+    ));
     assert!(app.state.gift.as_ref().unwrap().preview.is_none());
-    app.apply(Event::Account(AccountEvent::GiftResolved {
-        code: code.into(),
-        result: Ok(gift(false, false)),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftResolved {
+            code: code.into(),
+            result: Ok(gift(false, false)),
+        },
+    ));
     let shown = app.state.gift.clone().unwrap();
     assert!(!shown.resolving && !shown.redeemed);
     assert_eq!(shown.preview.unwrap().name, "Nitro");
@@ -174,10 +180,13 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
             .is_empty(),
         "one redemption at a time"
     );
-    app.apply(Event::Account(AccountEvent::GiftRedeemed {
-        code: code.into(),
-        result: Ok(()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftRedeemed {
+            code: code.into(),
+            result: Ok(()),
+        },
+    ));
     let shown = app.state.gift.clone().unwrap();
     assert!(shown.redeemed && app.state.redeeming_gifts.is_empty());
     assert!(shown.preview.unwrap().redeemed);
@@ -191,10 +200,13 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
     // nothing to redeem.
     for preview in [gift(true, false), gift(false, true)] {
         app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
-        app.apply(Event::Account(AccountEvent::GiftResolved {
-            code: code.into(),
-            result: Ok(preview),
-        }));
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::GiftResolved {
+                code: code.into(),
+                result: Ok(preview),
+            },
+        ));
         assert!(
             app.dispatch(Action::Place(PlaceAction::RedeemGift))
                 .is_empty()
@@ -203,10 +215,13 @@ fn a_gift_link_shows_the_gift_and_redeems_on_the_click() {
 
     // Discord's refusal stays in the dialog.
     app.dispatch(Action::Place(PlaceAction::OpenGiftLink("gone".into())));
-    app.apply(Event::Account(AccountEvent::GiftResolved {
-        code: "gone".into(),
-        result: Err("Unknown Gift Code".into()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftResolved {
+            code: "gone".into(),
+            result: Err("Unknown Gift Code".into()),
+        },
+    ));
     let shown = app.state.gift.clone().unwrap();
     assert!(shown.preview.is_none() && !shown.resolving);
     assert_eq!(shown.error.as_deref(), Some("Unknown Gift Code"));
@@ -218,17 +233,20 @@ fn a_gift_only_discord_can_redeem_opens_in_the_browser() {
     app.dispatch(Action::Place(PlaceAction::OpenGiftLink(
         "AbCdEfGhIjKlMnOp".into(),
     )));
-    app.apply(Event::Account(AccountEvent::GiftResolved {
-        code: "AbCdEfGhIjKlMnOp".into(),
-        result: Ok(GiftPreview {
-            name: "Nitro".into(),
-            plan: None,
-            gifter: None,
-            redeemed: false,
-            spent: false,
-            in_discord: true,
-        }),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftResolved {
+            code: "AbCdEfGhIjKlMnOp".into(),
+            result: Ok(GiftPreview {
+                name: "Nitro".into(),
+                plan: None,
+                gifter: None,
+                redeemed: false,
+                spent: false,
+                in_discord: true,
+            }),
+        },
+    ));
     assert!(
         app.dispatch(Action::Place(PlaceAction::RedeemGift))
             .is_empty()
@@ -254,10 +272,13 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
     let mut app = discord_server();
     let open = |app: &mut Application| {
         app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
-        app.apply(Event::Account(AccountEvent::GiftResolved {
-            code: code.into(),
-            result: Ok(gift()),
-        }));
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::GiftResolved {
+                code: code.into(),
+                result: Ok(gift()),
+            },
+        ));
     };
     open(&mut app);
     assert_eq!(
@@ -274,10 +295,13 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
         app.dispatch(Action::Place(PlaceAction::RedeemGift))
             .is_empty()
     );
-    app.apply(Event::Account(AccountEvent::GiftRedeemed {
-        code: code.into(),
-        result: Ok(()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftRedeemed {
+            code: code.into(),
+            result: Ok(()),
+        },
+    ));
     let shown = app.state.gift.clone().unwrap();
     assert!(shown.redeemed && shown.preview.unwrap().redeemed);
     assert!(app.state.redeeming_gifts.is_empty());
@@ -288,16 +312,22 @@ fn a_gift_closed_while_redeeming_shows_the_answer_when_opened_again() {
     app.dispatch(Action::Place(PlaceAction::RedeemGift));
     app.dispatch(Action::Place(PlaceAction::CloseGift));
     app.dispatch(Action::Place(PlaceAction::OpenGiftLink(code.into())));
-    app.apply(Event::Account(AccountEvent::GiftRedeemed {
-        code: code.into(),
-        result: Err("Couldn't redeem the gift".into()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftRedeemed {
+            code: code.into(),
+            result: Err("Couldn't redeem the gift".into()),
+        },
+    ));
     let shown = app.state.gift.clone().unwrap();
     assert_eq!(shown.error.as_deref(), Some("Couldn't redeem the gift"));
-    app.apply(Event::Account(AccountEvent::GiftResolved {
-        code: code.into(),
-        result: Ok(gift()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::GiftResolved {
+            code: code.into(),
+            result: Ok(gift()),
+        },
+    ));
     assert_eq!(
         app.dispatch(Action::Place(PlaceAction::RedeemGift)).len(),
         1

@@ -62,11 +62,11 @@ impl EventsServers for Application {
             Event::Server(ServerEvent::JoinCaptcha { code, page }) => {
                 return self.join_captcha(code, page);
             }
-            Event::Account(AccountEvent::Captcha(Some(page))) => {
+            Event::Account(_, AccountEvent::Captcha(Some(page))) => {
                 self.state.notice = Some(CAPTCHA_NOTICE.into());
                 return vec![Effect::OpenPage(page)];
             }
-            Event::Account(AccountEvent::Captcha(None)) => {
+            Event::Account(_, AccountEvent::Captcha(None)) => {
                 if self.state.notice.as_deref() == Some(CAPTCHA_NOTICE) {
                     self.state.notice = None;
                 }
@@ -104,10 +104,10 @@ impl EventsServers for Application {
                 interested,
                 result,
             }) => return self.event_interest_set(event, interested, result),
-            Event::Account(AccountEvent::GiftResolved { code, result }) => {
+            Event::Account(_, AccountEvent::GiftResolved { code, result }) => {
                 return self.gift_resolved(code, result);
             }
-            Event::Account(AccountEvent::GiftRedeemed { code, result }) => {
+            Event::Account(_, AccountEvent::GiftRedeemed { code, result }) => {
                 return self.gift_redeemed(code, result);
             }
             Event::Room(RoomEvent::CallRegions(regions)) => self.state.call_regions = Some(regions),
@@ -138,23 +138,27 @@ impl EventsServers for Application {
             Event::Server(ServerEvent::ServerPincodeSent { server, result }) => {
                 self.server_pincode_sent(server, result);
             }
-            Event::Account(AccountEvent::OwnProfile { server, result }) => {
+            Event::Account(_, AccountEvent::OwnProfile { server, result }) => {
                 return self.own_profile_loaded(server, result.map(|profile| *profile));
             }
-            Event::Account(AccountEvent::ProfilePicture { kind, path, result }) => {
+            Event::Account(_, AccountEvent::ProfilePicture { kind, path, result }) => {
                 self.profile_picture_read(kind, path, result);
             }
-            Event::Account(AccountEvent::ProfileSaved { server, result }) => {
+            Event::Account(_, AccountEvent::ProfileSaved { server, result }) => {
                 return self.profile_saved(server, result);
             }
-            Event::Account(AccountEvent::UsernameChanged(result)) => self.username_changed(result),
-            Event::Account(AccountEvent::MfaRequired { id, methods }) => {
+            Event::Account(_, AccountEvent::UsernameChanged(result)) => {
+                self.username_changed(result)
+            }
+            Event::Account(_, AccountEvent::MfaRequired { id, methods }) => {
                 return self.mfa_required(id, methods);
             }
-            Event::Account(AccountEvent::MfaFinished { id, result }) => {
+            Event::Account(_, AccountEvent::MfaFinished { id, result }) => {
                 return self.mfa_finished(id, result);
             }
-            Event::Account(AccountEvent::MfaTexted { id, result }) => self.mfa_texted(id, result),
+            Event::Account(_, AccountEvent::MfaTexted { id, result }) => {
+                self.mfa_texted(id, result)
+            }
             Event::Server(ServerEvent::ServerSettingsLoaded {
                 server,
                 section,

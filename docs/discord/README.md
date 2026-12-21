@@ -217,8 +217,9 @@ session. Each account keeps how it was linked (`qr` or `pasted`) with its
 token (see Several accounts below); a refreshed login keeps it. An account
 without it, linked before Icebreak kept it, counts as pasted.
 
-Logging out, from Settings or by signing out of a build without Matrix, leaves
-any Discord call and deletes the account's token; with other accounts linked,
+Logging out, from Settings or by signing out while the window shows the
+Discord account (in a build without Matrix, or after signing out of Matrix),
+leaves any Discord call and deletes the account's token; with other accounts linked,
 the next one connects in its place (see below). For a QR login it also ends
 the session with `POST /auth/logout`. A pasted token's session is the app or
 browser it came from, which that would sign out, so Icebreak only forgets it,

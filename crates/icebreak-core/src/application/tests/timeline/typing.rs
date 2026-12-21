@@ -143,7 +143,7 @@ fn signing_out_of_discord_forgets_who_types_there() {
     // The session whose timers would end them is gone, so they go with
     // it, as Discord's own list of typers empties when it connects. The
     // same DM under the next account starts with nobody typing.
-    app.apply(Event::Account(AccountEvent::Unlinked));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert_eq!(typing_dms(&app), ["dm"]);
     assert_eq!(app.state.typing.keys().collect::<Vec<_>>(), ["dm"]);
 }

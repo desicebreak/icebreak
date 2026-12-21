@@ -19,9 +19,9 @@ impl EventsAccount for Application {
                     dialog.outcome = Some(outcome);
                 }
             }
-            Event::Account(AccountEvent::Unlinked) => return self.forget_discord(),
-            Event::Account(AccountEvent::Switched) => return self.switched_discord(),
-            Event::Account(AccountEvent::Accounts { accounts, active }) => {
+            Event::Account(_, AccountEvent::Unlinked) => return self.forget_discord(),
+            Event::Account(_, AccountEvent::Switched) => return self.switched_discord(),
+            Event::Account(_, AccountEvent::Accounts { accounts, active }) => {
                 // An account no longer linked takes its drafts with it; the
                 // active one's come back.
                 self.discord_composers
@@ -52,7 +52,7 @@ impl EventsAccount for Application {
                     self.state.manage_accounts = None;
                 }
             }
-            Event::Account(AccountEvent::SessionKept) => {
+            Event::Account(_, AccountEvent::SessionKept) => {
                 self.state.discord_mut().session_kept = true;
             }
             Event::People(PeopleEvent::Note { user, result }) => {
@@ -100,10 +100,10 @@ impl EventsAccount for Application {
                     self.state.notice = Some(error);
                 }
             }
-            Event::Account(AccountEvent::CustomStatusSet(Ok(()))) => {
+            Event::Account(_, AccountEvent::CustomStatusSet(Ok(()))) => {
                 self.state.status_editor = None;
             }
-            Event::Account(AccountEvent::CustomStatusSet(Err(error))) => {
+            Event::Account(_, AccountEvent::CustomStatusSet(Err(error))) => {
                 if let Some(editor) = &mut self.state.status_editor {
                     editor.saving = false;
                     editor.error = Some(error);
@@ -119,7 +119,7 @@ impl EventsAccount for Application {
                     self.state.notice = Some(format!("Couldn't save your server folders: {error}"));
                 }
             }
-            Event::Account(AccountEvent::StatusSet(result)) => {
+            Event::Account(_, AccountEvent::StatusSet(result)) => {
                 if let Err(error) = result {
                     self.state.notice = Some(format!("Couldn't change your status: {error}"));
                 }
@@ -148,7 +148,7 @@ impl EventsAccount for Application {
                         Some(format!("Couldn't list the soundboard's sounds: {error}"));
                 }
             },
-            Event::Account(AccountEvent::ShowGameSet(result)) => {
+            Event::Account(_, AccountEvent::ShowGameSet(result)) => {
                 if let Err(error) = result {
                     self.state.discord_mut().show_game = !self.state.discord().show_game;
                     self.state.notice = Some(format!(

@@ -1,17 +1,18 @@
-//! The router with stand-in networks: how a failed restore ends the
-//! backend, and where each command goes.
+//! The router with stand-in networks: where each command goes, and how
+//! the backend ends only once every network's session has.
 
 use std::{path::Path, time::Duration};
 
 use super::*;
-use icebreak_model::network::{DISCORD, MATRIX, NetworkInfo};
+use icebreak_model::network::{self, DISCORD, MATRIX, NetworkInfo};
 use icebreak_protocol::{
     backend::{Network, SavedAccount, Session, SessionContext},
     chat::{AccountCommand, RoomCommand},
 };
 
 /// A network whose session hands each command it's given to the test, and
-/// can't restore an account when `fails` says so: it says why and ends.
+/// ends once told to sign out. It can't restore an account when `fails`
+/// says so: it says why and ends.
 struct StandIn {
     info: &'static NetworkInfo,
     fails: bool,
@@ -36,7 +37,11 @@ impl Network for StandIn {
                 return;
             }
             while let Some(command) = receiver.recv().await {
+                let signed_out = matches!(command, Command::Account(AccountCommand::Logout(_)));
                 let _ = given.send((id, command));
+                if signed_out {
+                    break;
+                }
             }
         });
         Ok(Session { commands, task })
@@ -69,24 +74,28 @@ async fn next<T>(receiver: &mut UnboundedReceiver<T>) -> Option<T> {
 }
 
 #[test]
-fn failed_restore_closes_the_event_stream_and_rejects_commands() {
+fn a_failed_restore_leaves_the_other_network_running_until_it_signs_out() {
     let runtime = Arc::new(BackgroundRuntime::new().unwrap());
     let directory = tempfile::tempdir().unwrap();
-    let (networks, _taken) = networks(&MATRIX, true);
+    let (networks, mut taken) = networks(&MATRIX, true);
     let (backend, mut events) = Backend::start(
         runtime.clone(),
         directory.path().into(),
         networks,
         Which::Saved,
     );
+    let logout = |network| Command::Account(AccountCommand::Logout(network));
     runtime.block_on(async {
         assert!(matches!(next(&mut events).await, Some(Event::Error(_))));
-        // The other network's session ended with it.
+        // Discord's session runs on without Matrix's.
+        assert!(backend.send(logout(network::Network::Discord)).is_ok());
+        assert_eq!(next(&mut taken).await.unwrap().0, "discord");
+        // With no session left, the backend ends.
         assert!(next(&mut events).await.is_none());
     });
     assert!(matches!(
-        backend.send(Command::Account(AccountCommand::Logout)),
-        Err(Command::Account(AccountCommand::Logout))
+        backend.send(logout(network::Network::Discord)),
+        Err(Command::Account(AccountCommand::Logout(_)))
     ));
 }
 
@@ -113,8 +122,13 @@ fn each_command_reaches_its_networks_session() {
         assert_eq!(next(&mut taken).await.unwrap().0, "discord");
         send(Command::Account(AccountCommand::RetrySync));
         assert_eq!(next(&mut taken).await.unwrap().0, "matrix");
-        // Signing out is the window's account's.
-        send(Command::Account(AccountCommand::Logout));
+        // Signing out goes to the network it names, the window's or not,
+        // and the other runs on.
+        send(Command::Account(AccountCommand::Logout(
+            network::Network::Matrix,
+        )));
+        assert_eq!(next(&mut taken).await.unwrap().0, "matrix");
+        send(Command::Account(AccountCommand::Unlink));
         assert_eq!(next(&mut taken).await.unwrap().0, "discord");
     });
 }

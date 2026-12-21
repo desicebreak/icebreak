@@ -61,7 +61,7 @@ async fn start(
     let (backend, mut events) =
         Backend::start(runtime.clone(), root.to_owned(), networks, Which::Saved);
     let trusted = receive(&mut events, |event| match event {
-        Event::Account(AccountEvent::View(view)) => {
+        Event::Account(_, AccountEvent::View(view)) => {
             view.signed_in.as_ref().map(|signed_in| signed_in.trusted)
         }
         Event::Error(error) => panic!("{error}"),
@@ -115,7 +115,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         drop(alice);
         let (backend, mut events) = start(&runtime, &data).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Sync(true)) => Some(()),
+            Event::Account(_, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -126,7 +126,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         );
         timeline_where(&mut events, |_| true).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::View(view))
+            Event::Account(_, AccountEvent::View(view))
                 if view.network == icebreak_model::network::Network::Discord && view.online() =>
             {
                 Some(())
@@ -161,7 +161,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         // A room still open would show the message, then read it.
         let shown = "the closed Matrix room showed a new message";
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::View(index)) if unread(&index) > Some(0) => Some(()),
+            Event::Account(_, AccountEvent::View(index)) if unread(&index) > Some(0) => Some(()),
             Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                 panic!("{shown}")
             }
@@ -177,7 +177,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
                     Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                         panic!("{shown}")
                     }
-                    Event::Account(AccountEvent::View(index)) if unread(&index) == Some(0) => {
+                    Event::Account(_, AccountEvent::View(index)) if unread(&index) == Some(0) => {
                         panic!("the closed Matrix room was marked read")
                     }
                     _ => {}

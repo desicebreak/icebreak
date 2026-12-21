@@ -115,7 +115,10 @@ place leads to the page and no further.
   [Changing one's username](../discord/people.md#changing-ones-username)),
   and the custom status. This device: where the login is kept, Reconnect
   while offline (which asks the linked Discord gateway to retry within
-  its rate limits), and Sign out (Back to sign in in the preview). Clicking
+  its rate limits), and Sign out (Back to sign in in the preview), which
+  signs out of the account the card shows: another network's account runs
+  on and takes the card, and the sign-in screen comes back once no account
+  is left. Clicking
   the account's avatar opens it in the image viewer. Switching Discord
   accounts keeps unsent text, replies and staged files per account for
   this run.

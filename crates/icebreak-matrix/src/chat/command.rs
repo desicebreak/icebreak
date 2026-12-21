@@ -418,7 +418,7 @@ impl Matrix {
                 }
                 let result = session.recover(&key).await;
                 self.trusted = session.device_is_trusted().await.unwrap_or(false);
-                let _ = events.send(Event::Account(AccountEvent::Trust {
+                let _ = events.send(Event::Account(Network::Matrix, AccountEvent::Trust {
                     trusted: self.trusted,
                     error: result.err().map(
                         |_| "Recovery failed. Check your recovery key and connection, then retry.",
@@ -435,7 +435,7 @@ impl Matrix {
                 if !self.trusted {
                     voice.command(voice::Command::Leave);
                 }
-                let _ = events.send(Event::Account(AccountEvent::Trust {
+                let _ = events.send(Event::Account(Network::Matrix, AccountEvent::Trust {
                     trusted: result.as_ref().copied().unwrap_or(false),
                     error: result.err().map(
                         |_| "Could not check device verification. Check your connection and retry.",
@@ -443,14 +443,15 @@ impl Matrix {
                 }));
             }
             Command::Account(AccountCommand::RetrySync) => self.restart_sync = true,
-            Command::Account(AccountCommand::Logout) => {
+            Command::Account(AccountCommand::Logout(_)) => {
                 voice.stop().await;
                 if let Some(previous) = self.sync.take() {
                     previous.stop().await;
                 }
                 match session.logout().await {
                     Ok(()) => {
-                        let _ = events.send(Event::Account(AccountEvent::LoggedOut));
+                        let _ =
+                            events.send(Event::Account(Network::Matrix, AccountEvent::LoggedOut));
                         return false;
                     }
                     Err(_) => {

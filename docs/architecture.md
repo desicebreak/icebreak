@@ -496,9 +496,8 @@ is (`info`), the accounts saved on the device (`saved`), and a session it
 `icebreak-matrix` (`chat/network.rs`). The root and `icebreak-mobile` register
 the networks their features carry, once, as they start
 (`icebreak_core::chat::register`): the root Matrix first, where it has it, then
-Discord; the phone Discord alone. The first is the one the window signs in with
-when it restores; `chat::can_restore` asks whether it has an account saved
-active.
+Discord; the phone Discord alone. The window restores with the first that has
+an account saved active; `chat::can_restore` asks whether any has.
 
 [`backend.rs`](../crates/icebreak-core/src/backend.rs) starts the router and owns
 its command sender, background task and runtime reference. The client retains
@@ -510,12 +509,20 @@ The router (`chat/runner.rs`) starts the voice thread and a session for each
 network: the window's with the account signing in or the one saved, the others
 with theirs, idle where none is linked. Each session is a task of its own, with
 its own queue of commands, and sends its events to the window itself; the router
-only hands each command to the session of the network it's for, every network's
-for the commands all follow, and signing out to the window's. A session offers
-its account's calls to the voice thread in a `CallRegistry`, which joins a call
-through the session that owns its room. The window's session ending, signed out
-or failed, ends the backend: the other sessions stop, leaving their calls, and
-then the voice thread.
+only hands each command to the session of the network it's for, and every
+network's for the commands all follow. Account events say which network sent
+them. A session offers its account's calls to the voice thread in a
+`CallRegistry`, which joins a call through the session that owns its room.
+
+Signing out names a network (`AccountCommand::Logout(network)`), and only
+that network's session signs out: the others run on. In the app
+(`application/signing_out.rs`), its `LoggedOut` forgets that account, its
+rooms and what was under way in them; where it was the window's account, the
+Discord account linked beside it takes the window and its card. Only once no
+account is left does the state reset to the sign-in screen. The backend ends
+once every session has ended, signed out or failed: then the voice thread
+stops. Discord's session beside another network's doesn't end as it signs
+out; it waits for an account to be linked.
 
 The window takes that receiver's events in batches, through `pump.rs`, which
 wakes Rune's own loop. No timer polls the network or redraws an idle window. The client keeps

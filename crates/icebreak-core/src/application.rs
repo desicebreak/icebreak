@@ -7,6 +7,7 @@ mod account_view;
 pub mod discord_account;
 mod dispatch;
 mod network_taps;
+mod signing_out;
 pub use dispatch::{install, new_application};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
 mod member_fixture;
@@ -21,6 +22,7 @@ pub(crate) mod prelude {
     pub use super::account_view::AccountViews;
     pub use super::discord_account::traits::*;
     pub use super::dispatch::*;
+    pub use super::signing_out::SigningOut;
     #[cfg(all(test, feature = "discord"))]
     pub use icebreak_discord_text::discord;
 }

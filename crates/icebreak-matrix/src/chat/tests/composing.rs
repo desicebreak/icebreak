@@ -22,7 +22,7 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         let room = encrypted.to_string();
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Account(AccountEvent::Sync(true)) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;

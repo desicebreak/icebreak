@@ -43,10 +43,13 @@ fn the_account_card_keeps_the_main_profile_not_a_servers() {
 fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
     let mut app = discord_server();
     app.dispatch(Action::Place(PlaceAction::EditProfile));
-    let loaded = app.apply(Event::Account(AccountEvent::OwnProfile {
-        server: None,
-        result: Ok(Box::new(profile_with_wishlist(Some("90")))),
-    }));
+    let loaded = app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::OwnProfile {
+            server: None,
+            result: Ok(Box::new(profile_with_wishlist(Some("90")))),
+        },
+    ));
     assert_eq!(wishlist_asked(&loaded), None, "not with the profile");
     assert_eq!(
         wishlist_asked(&app.dispatch(Action::OpenWishlist)),
@@ -83,10 +86,13 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
 fn a_wishlist_that_failed_is_asked_for_again() {
     let mut app = discord_server();
     app.dispatch(Action::Place(PlaceAction::EditProfile));
-    app.apply(Event::Account(AccountEvent::OwnProfile {
-        server: None,
-        result: Ok(Box::new(profile_with_wishlist(Some("90")))),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::OwnProfile {
+            server: None,
+            result: Ok(Box::new(profile_with_wishlist(Some("90")))),
+        },
+    ));
     app.dispatch(Action::OpenWishlist);
     app.apply(Event::People(PeopleEvent::Wishlist {
         id: "90".into(),
@@ -110,20 +116,26 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     let wishlist = |app: &Application| app.state.profile_editor.clone().unwrap().wishlist;
     assert_eq!(wishlist(&app), Wishlist::Loading);
-    let loaded = app.apply(Event::Account(AccountEvent::OwnProfile {
-        server: None,
-        result: Ok(Box::new(profile_with_wishlist(Some("90")))),
-    }));
+    let loaded = app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::OwnProfile {
+            server: None,
+            result: Ok(Box::new(profile_with_wishlist(Some("90")))),
+        },
+    ));
     assert_eq!(wishlist_asked(&loaded), Some("90"));
 
     // A profile that didn't come can't say where it is, and that's the end of it.
     let mut app = discord_server();
     app.dispatch(Action::Place(PlaceAction::EditProfile));
     app.dispatch(Action::OpenWishlist);
-    app.apply(Event::Account(AccountEvent::OwnProfile {
-        server: None,
-        result: Err("no".into()),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::OwnProfile {
+            server: None,
+            result: Err("no".into()),
+        },
+    ));
     assert_eq!(wishlist(&app), Wishlist::Failed);
 }
 
@@ -250,10 +262,13 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
 fn a_profile_without_a_wishlist_has_an_empty_one() {
     let mut app = discord_server();
     app.dispatch(Action::Place(PlaceAction::EditProfile));
-    app.apply(Event::Account(AccountEvent::OwnProfile {
-        server: None,
-        result: Ok(Box::new(profile_with_wishlist(None))),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::OwnProfile {
+            server: None,
+            result: Ok(Box::new(profile_with_wishlist(None))),
+        },
+    ));
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
     assert_eq!(
         app.state.profile_editor.as_ref().unwrap().wishlist,
@@ -373,6 +388,6 @@ fn an_activity_buttons_link_comes_from_the_presence_then_the_activity_then_disco
     app.apply(came("s3"));
 
     // The account going takes what Discord gave it: the next click asks.
-    app.apply(Event::Account(AccountEvent::Unlinked));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert_eq!(asked(&app.dispatch(press("s3", 1, false, None))).len(), 1);
 }

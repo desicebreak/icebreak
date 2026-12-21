@@ -7,18 +7,21 @@ use icebreak_protocol::chat::DiscordAccount;
 
 #[cfg(feature = "discord")]
 fn linked_accounts(app: &mut Application, ids: &[&str], active: &str) {
-    app.apply(Event::Account(AccountEvent::Accounts {
-        accounts: ids
-            .iter()
-            .map(|id| DiscordAccount {
-                id: (*id).into(),
-                username: format!("user{id}"),
-                name: format!("User {id}"),
-                avatar: None,
-            })
-            .collect(),
-        active: active.into(),
-    }));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Accounts {
+            accounts: ids
+                .iter()
+                .map(|id| DiscordAccount {
+                    id: (*id).into(),
+                    username: format!("user{id}"),
+                    name: format!("User {id}"),
+                    avatar: None,
+                })
+                .collect(),
+            active: active.into(),
+        },
+    ));
 }
 
 #[cfg(feature = "discord")]

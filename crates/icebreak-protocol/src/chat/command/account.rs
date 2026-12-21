@@ -9,7 +9,8 @@ pub enum AccountCommand {
     Recover(String),
     RefreshTrust,
     RetrySync,
-    Logout,
+    /// Signs the account on this network out; the other networks' run on.
+    Logout(Network),
     /// Connect the Discord account that is active on this device, in place
     /// of the one running: after linking another, which becomes the active
     /// one. [`AccountEvent::Accounts`] follows.
@@ -109,7 +110,8 @@ impl AccountCommand {
     /// rest.
     pub(super) fn route(&self) -> Route {
         match self {
-            Self::Recover(_) | Self::RefreshTrust | Self::RetrySync | Self::Logout => Route::Matrix,
+            Self::Logout(network) => Route::of_network(*network),
+            Self::Recover(_) | Self::RefreshTrust | Self::RetrySync => Route::Matrix,
             _ => Route::Discord,
         }
     }

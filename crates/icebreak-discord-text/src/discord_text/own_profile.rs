@@ -36,10 +36,13 @@ pub(super) fn command(
             let guild = guild(server.as_deref());
             let (Ok(discord), Some(guild)) = (discord, guild) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::Account(AccountEvent::OwnProfile {
-                    server,
-                    result: Err(why.into()),
-                }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::OwnProfile {
+                        server,
+                        result: Err(why.into()),
+                    },
+                ));
                 return None;
             };
             let discord = discord.clone();
@@ -71,7 +74,10 @@ pub(super) fn command(
                     }
                 };
                 let result = result.map(Box::new);
-                let _ = events.send(Event::Account(AccountEvent::OwnProfile { server, result }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::OwnProfile { server, result },
+                ));
             });
         }
         Command::People(PeopleCommand::Wishlist { id }) => {
@@ -187,21 +193,23 @@ pub(super) fn command(
         Command::Account(AccountCommand::ProfilePicture { kind, path }) => {
             tokio::task::spawn_blocking(move || {
                 let result = read_picture(&path, kind);
-                let _ = events.send(Event::Account(AccountEvent::ProfilePicture {
-                    kind,
-                    path,
-                    result,
-                }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ProfilePicture { kind, path, result },
+                ));
             });
         }
         Command::Account(AccountCommand::SaveProfile { server, change }) => {
             let guild = guild(server.as_deref());
             let (Ok(discord), Some(guild)) = (discord, guild) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::Account(AccountEvent::ProfileSaved {
-                    server,
-                    result: Err(why.into()),
-                }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ProfileSaved {
+                        server,
+                        result: Err(why.into()),
+                    },
+                ));
                 return None;
             };
             let discord = discord.clone();
@@ -237,17 +245,18 @@ pub(super) fn command(
                         None => format!("There was a problem updating your profile: {error}"),
                     }
                 });
-                let _ = events.send(Event::Account(AccountEvent::ProfileSaved {
-                    server,
-                    result,
-                }));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ProfileSaved { server, result },
+                ));
             });
         }
         Command::Account(AccountCommand::ChangeUsername { username, password }) => {
             let Ok(discord) = discord else {
-                let _ = events.send(Event::Account(AccountEvent::UsernameChanged(Err(
-                    NOT_DISCORD.into(),
-                ))));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::UsernameChanged(Err(NOT_DISCORD.into())),
+                ));
                 return None;
             };
             let discord = discord.clone();
@@ -264,7 +273,10 @@ pub(super) fn command(
                         );
                         error.to_string()
                     });
-                let _ = events.send(Event::Account(AccountEvent::UsernameChanged(result)));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::UsernameChanged(result),
+                ));
             });
         }
         other => return Some(other),

@@ -14,12 +14,12 @@ use icebreak_media::voice_devices::DEVICES;
 use icebreak_model::network::{self, NetworkInfo};
 use icebreak_protocol::{
     backend::{CallRegistry, Network, SessionContext, Which},
-    chat::{AccountCommand, Command, Event, Route},
+    chat::{Command, Event, Route},
     runtime::{BackgroundRuntime, BackgroundTask},
 };
 
 /// The networks a program carries, in the order it registered them: the
-/// first is the one the window signs in with when it restores.
+/// window restores with the first that has an account saved.
 pub type Networks = Arc<[Arc<dyn Network>]>;
 
 static REGISTERED: OnceLock<Networks> = OnceLock::new();
@@ -34,13 +34,12 @@ pub fn registered() -> Networks {
     REGISTERED.get().cloned().unwrap_or_else(|| Arc::new([]))
 }
 
-/// Whether Icebreak can start without the sign-in screen: the first
-/// network registered, which the window signs in with, has an account
-/// saved active on this device.
+/// Whether Icebreak can start without the sign-in screen: a network
+/// registered has an account saved active on this device.
 pub fn can_restore(root: &std::path::Path) -> bool {
     registered()
-        .first()
-        .is_some_and(|network| has_active(network.as_ref(), root))
+        .iter()
+        .any(|network| has_active(network.as_ref(), root))
 }
 
 /// Whether `network` is registered and has an account saved active here.
@@ -70,10 +69,14 @@ pub async fn run(
     events: UnboundedSender<Event>,
 ) {
     // The network the window signs in with: the one signing in, or the
-    // first to restore.
+    // first with an account to restore.
     let window = match &which {
         Which::SignIn(answers) => answers.network.info(),
-        Which::Saved => match networks.first() {
+        Which::Saved => match networks
+            .iter()
+            .find(|network| has_active(network.as_ref(), &root))
+            .or(networks.first())
+        {
             Some(network) => network.info(),
             None => {
                 let _ = events.send(Event::Error(
@@ -132,33 +135,33 @@ pub async fn run(
             }
         }
     }
-    // The window's account ending, signed out or failed, ends the rest.
-    let window_session = sessions
+    // A network signing out leaves the others running; the backend ends
+    // once every session has, signed out or failed.
+    let open: Vec<_> = sessions
         .iter()
-        .find(|session| session.network == window)
-        .map(|session| session.commands.clone());
+        .map(|session| session.commands.clone())
+        .collect();
+    let all_ended = async move {
+        for commands in &open {
+            commands.closed().await;
+        }
+    };
+    tokio::pin!(all_ended);
     loop {
-        let window_ended = async {
-            match &window_session {
-                Some(commands) => commands.closed().await,
-                None => std::future::pending().await,
-            }
-        };
         tokio::select! {
             command = commands.recv() => match command {
                 None => break,
-                Some(command) => route(command, &sessions, window, &voice),
+                Some(command) => route(command, &sessions, &voice),
             },
             changed = voice.states.changed(), if voice.states.has_changed().is_ok() => {
                 if changed.is_ok() {
                     let _ = events.send(Event::Voice(voice.states.borrow_and_update().clone()));
                 }
             }
-            () = window_ended => break,
+            () = &mut all_ended => break,
         }
     }
     // Each session stops as its commands end, and leaves its call first.
-    drop(window_session);
     for session in sessions {
         drop(session.commands);
         let _ = session.task.await;
@@ -166,10 +169,10 @@ pub async fn run(
     voice.stop().await;
 }
 
-/// Hands a command to the session of the network it's for: each network's
-/// for the commands every network follows, and the window's for signing
-/// out. A command for a network this build doesn't run is dropped.
-fn route(command: Command, sessions: &[Running], window: &'static NetworkInfo, voice: &Controller) {
+/// Hands a command to the session of the network it's for, or to each
+/// network's for the commands every network follows. A command for a
+/// network this build doesn't run is dropped.
+fn route(command: Command, sessions: &[Running], voice: &Controller) {
     let network = match command.route() {
         Route::Voice => {
             if let Command::Voice(command) = command {
@@ -183,7 +186,6 @@ fn route(command: Command, sessions: &[Running], window: &'static NetworkInfo, v
             }
             return;
         }
-        _ if matches!(command, Command::Account(AccountCommand::Logout)) => window,
         Route::Discord => &network::DISCORD,
         Route::Matrix => &network::MATRIX,
     };

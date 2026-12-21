@@ -62,7 +62,7 @@ fn answers_discord_commands_while_discord_is_away() {
     ));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::Account(AccountEvent::CustomStatusSet(Err(error)))) if error == why
+        Ok(Event::Account(Network::Discord, AccountEvent::CustomStatusSet(Err(error)))) if error == why
     ));
     assert!(matches!(
         received.try_recv(),

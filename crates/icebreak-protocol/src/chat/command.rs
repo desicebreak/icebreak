@@ -112,7 +112,11 @@ pub enum Route {
 impl Route {
     /// The network whose room or account an id names.
     fn of(id: &str) -> Self {
-        match Network::of(id) {
+        Self::of_network(Network::of(id))
+    }
+
+    fn of_network(network: Network) -> Self {
+        match network {
             Network::Discord => Self::Discord,
             Network::Matrix => Self::Matrix,
         }

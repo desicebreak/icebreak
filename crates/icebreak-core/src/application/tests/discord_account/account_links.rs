@@ -75,7 +75,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
             .as_slice(),
         [Effect::Backend(Command::Account(AccountCommand::Unlink))]
     ));
-    app.apply(Event::Account(AccountEvent::Unlinked));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert!(!app.state.discord().linked);
     assert_eq!(app.state.discord().user, None);
     assert!(app.state.discord().friend_ids.is_empty());
@@ -143,7 +143,7 @@ fn switches_between_linked_discord_accounts() {
     app.state
         .nav_back
         .push(HistoryPlace::Dm(DmScreen::Requests));
-    app.apply(Event::Account(AccountEvent::Switched));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Switched));
     linked_accounts(&mut app, &["1", "2"], "2");
     assert_eq!(app.state.discord().name, None);
     assert!(app.state.add_friend.is_none());
@@ -159,18 +159,18 @@ fn switches_between_linked_discord_accounts() {
     app.state
         .drafts
         .insert(dm.clone(), "account two's draft".into());
-    app.apply(Event::Account(AccountEvent::Switched));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Switched));
     linked_accounts(&mut app, &["1", "2"], "1");
     assert_eq!(app.state.draft_in(&dm), "from the account before");
     // Each account has its own.
-    app.apply(Event::Account(AccountEvent::Switched));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Switched));
     linked_accounts(&mut app, &["1", "2"], "2");
     assert_eq!(app.state.draft_in(&dm), "account two's draft");
     // An account logged out of takes its drafts with it, and unlinking
     // takes the active one's.
     linked_accounts(&mut app, &["2"], "2");
     assert!(app.discord_composers.is_empty());
-    app.apply(Event::Account(AccountEvent::Unlinked));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert_eq!(app.state.draft_in(&dm), "");
     assert_eq!(app.state.draft_in("!matrix:example.org"), "kept");
 }
@@ -213,13 +213,16 @@ fn a_login_linked_before_accounts_were_several_gets_its_name_from_the_connection
     app.state.discord_mut().linked = true;
     // As stored for a migrated login: the id, and nothing of the account.
     let stored = || {
-        Event::Account(AccountEvent::Accounts {
-            accounts: vec![DiscordAccount {
-                id: "1400000000000000001".into(),
-                ..Default::default()
-            }],
-            active: "1400000000000000001".into(),
-        })
+        Event::Account(
+            Network::Discord,
+            AccountEvent::Accounts {
+                accounts: vec![DiscordAccount {
+                    id: "1400000000000000001".into(),
+                    ..Default::default()
+                }],
+                active: "1400000000000000001".into(),
+            },
+        )
     };
     app.apply(stored());
     // Never blank: the id stands in for the name.
