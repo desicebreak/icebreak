@@ -48,6 +48,7 @@ LEAF = {
 SERVICE = {
     "icebreak-discord",
     "icebreak-matrix",
+    "icebreak-fluxer",
     "icebreak-audio",
     "icebreak-media",
     "icebreak-themes",
@@ -74,7 +75,7 @@ NETWORK_FREE = {"icebreak-model", "icebreak-protocol"}
 
 
 def network(name):
-    return name == "icebreak-matrix" or name == "icebreak-discord" or name.startswith(
+    return name in {"icebreak-matrix", "icebreak-fluxer", "icebreak-discord"} or name.startswith(
         "icebreak-discord-"
     )
 
