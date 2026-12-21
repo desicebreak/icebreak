@@ -386,6 +386,11 @@ mod rust_keys;
 mod rust_roster;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_screens;
+#[cfg(all(feature = "matrix-rust-webrtc", target_os = "linux"))]
+pub(crate) mod rust_sharing;
+#[cfg(all(feature = "matrix-rust-webrtc", not(target_os = "linux")))]
+#[path = "voice/rust_no_sharing.rs"]
+mod rust_sharing;
 #[cfg(feature = "matrix-rust-webrtc")]
 pub(crate) mod rust_simulcast;
 #[cfg(feature = "matrix-rust-webrtc")]

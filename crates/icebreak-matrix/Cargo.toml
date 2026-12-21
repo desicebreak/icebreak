@@ -88,3 +88,7 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Tests start with Icebreak's own audio streams silenced, as `cfg!(test)` does
 # in the crate itself.
 icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The test screen the live share test shares, as a compositor shares one.
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["vaapi", "screencast", "vulkan", "fixtures"] }

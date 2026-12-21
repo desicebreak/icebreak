@@ -69,7 +69,9 @@ pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
 };
 use watch::{Shows, next_frame, test_pattern, watch};
-pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_cursor};
+pub use worker::{
+    Worker, hides_cursor, set_enhanced_preview, set_hardware_encoding, set_hide_cursor,
+};
 
 #[cfg_attr(
     not(any(target_os = "android", target_os = "ios")),

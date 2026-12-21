@@ -118,6 +118,16 @@ first, then smaller or slower, then any size. A webcam fills its buffers
 from USB in system memory, so the one copy to the GPU is the upload below.
 `TestCamera` films the test picture as such a node.
 
+Discord's share runs this in its stream worker (`stream_worker::gpu_share`),
+which sends to Discord's stream server. A Matrix call on the Rust engine
+sends its own frames, so its share runs it on a thread of the program
+(`call_share` in `icebreak-media`) and hands each frame to the call. Both
+hand the window the captured DMA-BUFs over a socket pair, which the share's
+tile shows as a watched stream's (`call_video::take_stream`), or a small copy
+scaled and read back on the GPU where the window can't import them.
+`shares_the_test_screen_into_the_call_and_previews_it` shares the test
+screen through `call_share`, made on the first GPU that encodes H264.
+
 A DMA-BUF goes to `VaapiEncoder::encode` as it is. A picture in shared
 memory goes to `VaapiEncoder::encode_shared`, which copies it into a VA
 surface once, RGB or a camera's YUY2, NV12 or I420, then converts and

@@ -493,8 +493,22 @@ when another camera is chosen, needs other layers, which a track can't
 change once negotiated, so the camera is published anew: the old track
 is unpublished, and a new one with layers for the new size takes its
 place. Until then, pictures of the new size go only to the self-view.
-Sharing the screen says it works in Discord calls for now, as on
-libwebrtc.
+Sharing the screen (`voice/rust_sharing.rs`), on Linux, takes what the
+portal's dialog picks through `icebreak-media`'s `call_share`: PipeWire
+hands the screen's pictures over as DMA-BUFs, and Vulkan Video or VA-API
+scales and encodes them to H264 on the GPU the window draws on where it
+can, as Discord's share does, but on a thread of the program rather than in
+a stream worker, since the transport sends the frames. The share is
+published once its first picture comes, as one layer the size its pictures
+are sent at, within the resolution chosen, with LiveKit's bitrate for a
+screen that size and rate (5 Mbit/s for 1080p at 30 frames a second, 2 for
+720p, 1 below, in proportion to the rate). Nothing is encoded for the call
+while no one watches, and a still screen sends a frame a second. A window
+resized to another size is published anew, as a camera is; switching what's
+shared asks the dialog again and keeps the share. The window previews the
+same DMA-BUFs, or a copy scaled and read back on the GPU where it doesn't
+import them. Off Linux, and on libwebrtc, sharing the screen says it works
+in Discord calls for now.
 
 The LiveKit SDK's libwebrtc publisher, which Matrix calls run with
 dynacast, announces a one-layer video track as low quality but takes its
@@ -528,10 +542,7 @@ engine. The tests' publisher shares in simulcast layers.
   ICE restarts with it. Joining is 90 to 125 ms to published on the local
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
-- **Sharing the screen in the program**: Go Live's capture runs in
-  `icebreak-media`'s stream worker, which sends only to Discord's stream
-  servers. The transport publishes a screen share from any source, as the
-  tests do.
+- **A shared screen's sound**, and sharing the screen off Linux.
 - **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
   told otherwise, and this engine receives no VP8, so those cameras don't
   show.
@@ -598,6 +609,12 @@ cargo test --profile fast -p icebreak-matrix rust_webrtc -- --ignored --nocaptur
 # must show the full picture. Each prints when the viewer joined, was
 # subscribed, got its first frame and the full picture.
 cargo test --profile fast -p icebreak-matrix send_tests -- --ignored --nocapture --test-threads 1
+# The screen shared as the call shares it: the test screen, made by Vulkan
+# on the GPU that encodes and shared by a PipeWire source in the test as a
+# compositor shares one, encoded on the GPU and published. Another engine
+# must decode its four colours at 1280×720, and libwebrtc must show it at
+# its rate. It needs a PipeWire daemon and a GPU that encodes H264.
+cargo test --profile fast -p icebreak-matrix share_tests -- --ignored --nocapture --test-threads 1
 # The camera on a link that narrows to 700 kbit/s and opens again, inside
 # the stack's network namespace, where `tc` works without root and shapes
 # only what goes to the server's media port. Each second it prints each

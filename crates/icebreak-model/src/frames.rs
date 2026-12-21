@@ -388,7 +388,6 @@ impl Writer {
     }
 
     /// Whether to skip preparing the local share preview.
-    #[cfg(feature = "discord")]
     pub fn preview_paused(&self) -> bool {
         self.mapping.header().preview_paused.load(Ordering::Relaxed) != 0
     }

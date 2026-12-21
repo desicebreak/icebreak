@@ -4804,6 +4804,7 @@ dependencies = [
  "icebreak-discord-voice-net",
  "icebreak-livekit",
  "icebreak-media",
+ "icebreak-media-hw",
  "icebreak-model",
  "icebreak-protocol",
  "icebreak-text",

@@ -25,9 +25,9 @@ use crate::voice::rust_filming::{Filming, Publishes};
 use crate::voice::rust_simulcast::{Layered, camera_layers};
 
 /// Publishes into a test's room, as the call does into its own.
-struct Publisher<'a> {
-    room: &'a Room,
-    sources: VideoSources,
+pub(super) struct Publisher<'a> {
+    pub(super) room: &'a Room,
+    pub(super) sources: VideoSources,
 }
 
 impl Publishes for Publisher<'_> {
@@ -36,7 +36,7 @@ impl Publishes for Publisher<'_> {
     }
 }
 
-async fn room(name: &str) -> String {
+pub(super) async fn room(name: &str) -> String {
     let room = format!("rust-webrtc-{}-{name}", std::process::id());
     RoomClient::with_api_key(&URL.replacen("ws", "http", 1), KEY, SECRET)
         .create_room(&room, CreateRoomOptions::default())

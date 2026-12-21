@@ -192,7 +192,7 @@ async fn sends(name: &str, kind: MediaStreamKind, encrypted: bool) {
 }
 
 /// libwebrtc joins and shows the video at its full size.
-async fn libwebrtc_watches(room: &str, encrypted: bool) {
+pub(super) async fn libwebrtc_watches(room: &str, encrypted: bool) {
     let mut options = RoomOptions::default();
     if encrypted {
         let key_options = KeyProviderOptions {

@@ -341,6 +341,8 @@ pub struct State {
     pub camera_phase: CameraPhase,
     /// The call carries camera video, so the camera can be turned on.
     pub can_film: bool,
+    /// The call carries a screen share this account can send.
+    pub can_share: bool,
     /// The call's connection, while it measures how it's doing, and how
     /// good it is.
     pub link: Option<Link>,
@@ -413,6 +415,7 @@ impl Default for State {
             stream_app: None,
             camera_phase: CameraPhase::Off,
             can_film: false,
+            can_share: false,
             link: None,
             server_host: None,
             link_quality: Quality::Unknown,
@@ -452,6 +455,7 @@ impl State {
         self.watching.clear();
         self.camera_phase = CameraPhase::Off;
         self.can_film = false;
+        self.can_share = false;
         self.link = None;
         self.server_host = None;
         self.link_quality = Quality::Unknown;

@@ -14,7 +14,8 @@
 //! `rust_roster`'s, and why someone may not hear this account or it them,
 //! `rust_keys`'s; everyone else's cameras show through `rust_video`, and
 //! their screen shares through `rust_screens`; this account's camera goes
-//! through `rust_filming`. Sharing the screen isn't available here yet.
+//! through `rust_filming`, and its screen share, on Linux, through
+//! `rust_sharing`.
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicBool, Ordering},
@@ -115,9 +116,11 @@ async fn run(
     let screen_shown = Arc::clone(&screens.shown);
     let mut filming = Filming::new(&sources);
     let mut opening: Opening = None;
+    let mut sharing = super::rust_sharing::Sharing::new(&sources);
     state.phase = Phase::Connected;
     state.end_to_end = true;
     state.can_film = cfg!(any(target_os = "linux", windows));
+    state.can_share = super::rust_sharing::CAN_SHARE;
     let ended = loop {
         let people = roster.borrow_and_update().clone();
         // A stream that started before this loop subscribed to events (while
@@ -141,6 +144,7 @@ async fn run(
             shown.participants(&people, state, &speaking, (&cameras, &remote), now);
         keys.mark(call, &shown, state, now);
         filming.show(state);
+        super::rust_sharing::Sharing::show(state);
         state.watching = screens.watching(&state.participants);
         let departure = shown.next_departure(now);
         snapshots.send_replace(state.clone());
@@ -171,6 +175,9 @@ async fn run(
                     }
                 }
             }
+            // The share's first picture came, or one of another size; or
+            // it ended.
+            event = sharing.next() => sharing.on(call, state, event).await,
             // A camera's tile came into sight, went, or changed size.
             () = sizes.notified() => cameras.constrain_all(call, &shown.members()),
             // A member missing from the SFU's room for long loses their tile.
@@ -309,7 +316,12 @@ async fn run(
                     screens.stop(call, &member);
                     detach(&(member, MediaStreamKind::ScreenShareAudio), &mut listening, &voices);
                 }
-                Some(Command::GoLive { .. }) => state.error = Some("Screen sharing works in Discord calls for now.".into()),
+                Some(Command::GoLive { quality, effective_resolution }) => sharing.go_live(state, (quality, effective_resolution), remembered),
+                Some(command @ (Command::StreamResolution(_) | Command::StreamFps(_))) => {
+                    sharing.quality(state, &command, remembered);
+                }
+                Some(Command::SwitchLive) => sharing.switch(state),
+                Some(Command::StopLive) => sharing.stop(state).await,
                 Some(_) => {}
             },
         }
@@ -318,6 +330,7 @@ async fn run(
         task.abort();
     }
     drop((capture, playback, opening));
+    sharing.stop(state).await;
     filming.stop().await;
     let _ = microphone.unpublish().await;
     match ended {

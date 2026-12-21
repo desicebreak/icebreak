@@ -20,6 +20,8 @@ mod remote;
 #[cfg(test)]
 mod send_tests;
 mod sending;
+#[cfg(all(test, target_os = "linux"))]
+mod share_tests;
 #[cfg(test)]
 mod test_film;
 #[cfg(test)]
