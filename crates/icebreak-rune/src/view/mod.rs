@@ -59,6 +59,31 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         && !w.plugin_hides(Part::Members)
         && state.lists_members()
         && w.roster.open.unwrap_or(cx.window_size().0 >= 1000.0);
+    let mut roster = None;
+    let panel = if mobile::on_home(w) {
+        None
+    } else if w.inbox_ui.open {
+        Some(inbox::panel(w))
+    } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large) {
+        Some(profile::view(w, profile))
+    } else if let Some(pins) = &state.pins {
+        Some(panels::pins(w, pins))
+    } else if let Some(search) = search {
+        Some(panels::search(w, search))
+    } else if let Some(form) = state.new_thread() {
+        Some(new_thread::new_thread_panel(w, form))
+    } else if state.aside.is_some() {
+        Some(aside::panel(w))
+    } else if let Some(list) = state.thread_list() {
+        Some(thread_list::panel(w, list))
+    } else if members && w.compact() {
+        Some(w.plugin_members())
+    } else if members {
+        roster = Some(w.plugin_members());
+        None
+    } else {
+        None
+    };
     let main = if mobile::skip_main(w, members) {
         el()
     } else if let Some(screen) = &state.onboarding {
@@ -75,9 +100,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
             page
         }
     } else {
-        conversation::view(w, members)
+        conversation::view(w, members, roster)
     };
-    let mut workspace = row()
+    let workspace = row()
         .key("workspace")
         .w_full()
         .h_full()
@@ -92,26 +117,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .child(mobile::home(w, rail::view))
         .child(mobile::home(w, rail::column))
         .child(mobile::home(w, Window::plugin_sidebar))
-        .child(main);
-    if mobile::on_home(w) {
-        // Home shows the lists alone, whatever panel is open.
-    } else if w.inbox_ui.open {
-        workspace = workspace.child(inbox::panel(w));
-    } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large) {
-        workspace = workspace.child(profile::view(w, profile));
-    } else if let Some(pins) = &state.pins {
-        workspace = workspace.child(panels::pins(w, pins));
-    } else if let Some(search) = search {
-        workspace = workspace.child(panels::search(w, search));
-    } else if let Some(form) = state.new_thread() {
-        workspace = workspace.child(new_thread::new_thread_panel(w, form));
-    } else if state.aside.is_some() {
-        workspace = workspace.child(aside::panel(w));
-    } else if let Some(list) = state.thread_list() {
-        workspace = workspace.child(thread_list::panel(w, list));
-    } else if members {
-        workspace = workspace.child(w.plugin_members());
-    }
+        .child(main)
+        .children(panel);
     let workspace = mobile::frame(w, workspace);
     let server_menu_id = w
         .servers_ui

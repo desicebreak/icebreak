@@ -25,7 +25,18 @@ fn friend(id: &str, name: &str, presence: Presence) -> Friend {
 #[test]
 fn roster_toggles_and_a_member_opens_a_profile() {
     let mut runtime = preview();
-    assert!(runtime.find("members").is_some());
+    let bounds = |key| {
+        runtime
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+            .rect
+    };
+    let [x, y, width, height] = bounds("conversation/header");
+    let [left, top, roster_width, _] = bounds("members");
+    assert!(top >= y + height, "members start below the header");
+    assert!((x + width - left - roster_width).abs() < 1.0);
     press(&mut runtime, "members/toggle");
     assert!(runtime.find("members").is_none());
     press(&mut runtime, "members/toggle");

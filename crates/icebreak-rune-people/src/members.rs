@@ -76,7 +76,7 @@ pub fn view(w: &Window) -> El {
         .w(w.side(w.plugin_size(Sized::MembersWidth).unwrap_or(WIDTH)))
         .h_full()
         .min_h(0.0)
-        .fill(look.sidebar)
+        .fill(if w.compact() { look.sidebar } else { look.chat })
         .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Members))
         .children(w.compact().then(|| {
             row()
@@ -246,7 +246,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
         &member.name,
         32.0,
         member.presence,
-        look.sidebar,
+        if w.compact() { look.sidebar } else { look.chat },
     );
     let ink = if member.presence == Some(Presence::Offline) {
         look.muted
