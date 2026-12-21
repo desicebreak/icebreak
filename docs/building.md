@@ -185,12 +185,12 @@ dependency in Cargo.toml:
   audio tracks and cancellable joins.
 - `webrtc-sys`: webrtc-sys 0.3.35 with a Windows link fix, capture leveling,
   remote track volume and camera capture from pooled buffers.
-- `davey`: davey 0.1.4, keeping its key packages when a Go Live stream's group
-  id changes, and reading a frame's overlong nonce without panicking.
-- `tungstenite`: tungstenite 0.26.2, giving back the read buffer a large frame
+- `davey`: davey 0.2.1, keeping its key packages when a Go Live stream's group
+  id changes while the join is pending.
+- `tungstenite`: tungstenite 0.30.0, giving back the read buffer a large frame
   such as Discord's READY grew.
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
-  repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
+  repository at `7b14b89` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
 - `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
   building against libva 2.24, whose VP9 encoding parameters gained fields,
