@@ -39,6 +39,8 @@ mod linux {
     /// DRM's fourcc for YUYV: 4:2:2 packed into one plane, Y, U, Y, V for
     /// each two pixels. What most webcams film in.
     pub const DRM_FORMAT_YUYV: u32 = u32::from_le_bytes(*b"YUYV");
+    /// DRM's fourcc for I420: a Y plane, then U and V planes at half size.
+    pub const DRM_FORMAT_YUV420: u32 = u32::from_le_bytes(*b"YU12");
     /// DRM's 32-bit RGB formats, named by their order in a little-endian
     /// word: XRGB8888 is B, G, R, then an unused byte in memory. What a
     /// compositor shares a screen in.

@@ -13,7 +13,8 @@ struct Sizes {
     coded: vec2<u32>,
     // What `source` holds: 0 RGB; 1 YUY2 as two bytes a pixel, luma in red
     // and U or V in green by column; 2 NV12's luma, with `halves` its
-    // half-size U and V.
+    // half-size U and V; 3 I420's luma, with `halves` its U and `thirds`
+    // its V.
     kind: u32,
 }
 
@@ -21,6 +22,7 @@ struct Sizes {
 @group(0) @binding(1) var filtered: sampler;
 @group(0) @binding(2) var<storage, read_write> out: array<u32>;
 @group(0) @binding(3) var halves: texture_2d<f32>;
+@group(0) @binding(4) var thirds: texture_2d<f32>;
 var<immediate> sizes: Sizes;
 
 // The source's colour at the stream's pixel (x, y), clamped to its edge.
@@ -38,8 +40,13 @@ fn rgb(x: u32, y: u32) -> vec3<f32> {
         let texel = min(vec2<u32>(at * vec2<f32>(size)), size - vec2<u32>(1u, 1u));
         let even = vec2<u32>(texel.x & ~1u, texel.y);
         uv = vec2<f32>(textureLoad(source, even, 0).g, textureLoad(source, even + vec2<u32>(1u, 0u), 0).g);
-    } else {
+    } else if (sizes.kind == 2u) {
         uv = textureSampleLevel(halves, filtered, at, 0.0).rg;
+    } else {
+        uv = vec2<f32>(
+            textureSampleLevel(halves, filtered, at, 0.0).r,
+            textureSampleLevel(thirds, filtered, at, 0.0).r,
+        );
     }
     return from_yuv(bright, uv);
 }

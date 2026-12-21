@@ -231,6 +231,16 @@ impl VaapiEncoder {
         self.convert.snapshot(buffer, size)
     }
 
+    /// Hands `take` the picture [`Self::encode_shared`] took last, scaled
+    /// to `size` on the GPU, as RGBA rows: a camera's self-view.
+    pub fn preview_uploaded(
+        &mut self,
+        size: (u32, u32),
+        take: &mut dyn FnMut(&[u8]),
+    ) -> Result<()> {
+        self.convert.preview_uploaded(size, take)
+    }
+
     /// Encodes a picture in shared memory, from a compositor that gives no
     /// DMA-BUFs: copied to the GPU once, then as [`HwEncoder::encode`].
     pub fn encode_shared(

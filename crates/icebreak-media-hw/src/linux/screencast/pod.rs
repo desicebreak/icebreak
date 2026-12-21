@@ -20,7 +20,7 @@ use pipewire::spa::{
 
 use crate::frame::{
     DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_NV12, DRM_FORMAT_XBGR8888,
-    DRM_FORMAT_XRGB8888, DRM_FORMAT_YUYV,
+    DRM_FORMAT_XRGB8888, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV,
 };
 
 /// The pictures a capture takes: each DRM fourcc with the modifiers its
@@ -55,13 +55,14 @@ pub(crate) enum Chosen {
 }
 
 /// PipeWire's name for a DRM fourcc, and back: the same bytes in memory.
-const FORMATS: [(VideoFormat, u32); 6] = [
+const FORMATS: [(VideoFormat, u32); 7] = [
     (VideoFormat::BGRx, DRM_FORMAT_XRGB8888),
     (VideoFormat::BGRA, DRM_FORMAT_ARGB8888),
     (VideoFormat::RGBx, DRM_FORMAT_XBGR8888),
     (VideoFormat::RGBA, DRM_FORMAT_ABGR8888),
     (VideoFormat::YUY2, DRM_FORMAT_YUYV),
     (VideoFormat::NV12, DRM_FORMAT_NV12),
+    (VideoFormat::I420, DRM_FORMAT_YUV420),
 ];
 
 fn video_format(fourcc: u32) -> Option<VideoFormat> {

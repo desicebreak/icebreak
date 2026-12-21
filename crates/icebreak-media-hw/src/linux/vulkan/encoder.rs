@@ -11,18 +11,14 @@ use vulkanalia::{prelude::v1_3::*, vk};
 use super::{
     codec::Frame,
     context::{Context, Want},
-    convert::{Converter, Output, Sampled},
+    convert::{Converter, Sampled},
     import::Importer,
-    memory::buffer,
+    preview::Readback,
     record::{self, Encode, Rate},
     session::{SLOTS, Session},
     upload::Upload,
 };
-use crate::{
-    GpuFrame, HwEncoder, VideoCodec,
-    frame::{DmabufBuffer, Shared},
-    linux::nodes::RenderNode,
-};
+use crate::{GpuFrame, HwEncoder, VideoCodec, frame::Shared, linux::nodes::RenderNode};
 
 /// The longest run of frames before the encoder makes a keyframe of its
 /// own: three seconds at the fastest share, as VA-API's encoder does.
@@ -35,11 +31,13 @@ pub struct VulkanEncoder {
     codec: VideoCodec,
     engine: String,
     // Dropped before the context they were made on.
-    importer: Importer,
-    upload: Option<Upload>,
-    converter: Converter,
-    session: Session,
-    context: Arc<Context>,
+    pub(super) importer: Importer,
+    pub(super) upload: Option<Upload>,
+    /// Where previews are read back to, kept while their size stays.
+    pub(super) readback: Option<Readback>,
+    pub(super) converter: Converter,
+    pub(super) session: Session,
+    pub(super) context: Arc<Context>,
     /// Pictures since the last keyframe, and which keyframe that was.
     index: u32,
     key_id: u16,
@@ -82,6 +80,7 @@ impl VulkanEncoder {
             engine: format!("Vulkan Video ({name}, {})", context.name),
             importer: Importer::new(context.clone()),
             upload: None,
+            readback: None,
             converter,
             session,
             context,
@@ -121,81 +120,6 @@ impl VulkanEncoder {
     /// Lets go of the captured buffer `id`, which the capture has dropped.
     pub fn forget(&mut self, id: u64) {
         self.importer.forget(id);
-    }
-
-    /// A `size` copy of a captured buffer as RGBA, scaled on the GPU: the
-    /// one picture of a stream read back to the CPU, for Discord's preview.
-    pub fn snapshot(&mut self, captured: &Arc<DmabufBuffer>, size: (u32, u32)) -> Result<Vec<u8>> {
-        let imported = self.importer.get(captured)?;
-        let (image, view) = (imported.image, imported.view);
-        let context = &*self.context;
-        let device = &context.device;
-        let bytes = u64::from(size.0) * u64::from(size.1) * 4;
-        // SAFETY: the compute commands are idle (each frame's work is waited
-        // for), and the readback buffer is destroyed after its work is done.
-        unsafe {
-            let out = buffer(
-                context,
-                bytes,
-                vk::BufferUsageFlags::STORAGE_BUFFER,
-                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
-                None,
-            )?;
-            let compute = &self.session.held.compute;
-            let read = (|| {
-                device.reset_fences(&[compute.done])?;
-                begin(context, compute.buffer)?;
-                record::barriers(
-                    context,
-                    compute.buffer,
-                    &[record::source(context, image, true)],
-                    &[],
-                );
-                self.converter.record(
-                    compute.buffer,
-                    Sampled::rgb(view),
-                    out.buffer,
-                    Output::Rgba,
-                    size,
-                    size,
-                );
-                let written = vk::BufferMemoryBarrier2::builder()
-                    .src_stage_mask(vk::PipelineStageFlags2::COMPUTE_SHADER)
-                    .src_access_mask(vk::AccessFlags2::SHADER_STORAGE_WRITE)
-                    .dst_stage_mask(vk::PipelineStageFlags2::HOST)
-                    .dst_access_mask(vk::AccessFlags2::HOST_READ)
-                    .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                    .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                    .buffer(out.buffer)
-                    .offset(0)
-                    .size(vk::WHOLE_SIZE)
-                    .build();
-                record::barriers(
-                    context,
-                    compute.buffer,
-                    &[record::source(context, image, false)],
-                    &[written],
-                );
-                device.end_command_buffer(compute.buffer)?;
-                submit(
-                    context,
-                    context.compute_queue,
-                    compute.buffer,
-                    None,
-                    None,
-                    compute.done,
-                )?;
-                device.wait_for_fences(&[compute.done], true, u64::MAX)?;
-                Ok::<_, anyhow::Error>(
-                    std::slice::from_raw_parts(out.mapped, bytes as usize).to_vec(),
-                )
-            })();
-            if read.is_err() {
-                let _ = device.queue_wait_idle(context.compute_queue);
-            }
-            out.destroy(device);
-            read.context("Vulkan didn't scale the preview")
-        }
     }
 
     fn run(&mut self, source: Source<'_>, keyframe: bool, out: &mut Vec<u8>) -> Result<bool> {
@@ -355,7 +279,7 @@ enum Source<'a> {
     Uploaded(&'a Upload, &'a Shared<'a>),
 }
 
-unsafe fn begin(context: &Context, command: vk::CommandBuffer) -> Result<()> {
+pub(super) unsafe fn begin(context: &Context, command: vk::CommandBuffer) -> Result<()> {
     // SAFETY: the caller keeps this function's contract: the handles it
     // passes were made on this device and live; the commands are
     // called as the Vulkan spec gives them.
@@ -371,7 +295,7 @@ unsafe fn begin(context: &Context, command: vk::CommandBuffer) -> Result<()> {
 
 /// Submits `command` to `queue`, waiting on and signalling a semaphore if
 /// given, and signalling `done`.
-unsafe fn submit(
+pub(super) unsafe fn submit(
     context: &Context,
     queue: vk::Queue,
     command: vk::CommandBuffer,

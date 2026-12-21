@@ -19,6 +19,7 @@ mod instance;
 mod memory;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 mod picture;
+mod preview;
 mod profile;
 mod record;
 mod session;

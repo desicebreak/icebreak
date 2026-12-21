@@ -10,8 +10,8 @@ use super::*;
 use crate::{
     GpuFrame, HwEncoder,
     frame::{
-        DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_NV12, DRM_FORMAT_XRGB8888, DRM_FORMAT_YUYV, DmabufFrame,
-        Hold, Orientation, Shared,
+        DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_NV12, DRM_FORMAT_XRGB8888, DRM_FORMAT_YUV420,
+        DRM_FORMAT_YUYV, DmabufFrame, Hold, Orientation, Shared,
     },
     linux::{
         nodes::render_nodes,
@@ -211,7 +211,11 @@ fn encodes_a_cameras_pictures_on_each_gpu() {
         let Ok(encodes) = probe(node) else {
             continue;
         };
-        for (fourcc, name) in [(DRM_FORMAT_YUYV, "YUY2"), (DRM_FORMAT_NV12, "NV12")] {
+        for (fourcc, name) in [
+            (DRM_FORMAT_YUYV, "YUY2"),
+            (DRM_FORMAT_NV12, "NV12"),
+            (DRM_FORMAT_YUV420, "I420"),
+        ] {
             let (bytes, stride) = test_screen::filmed(fourcc, WIDTH, HEIGHT);
             let picture = Shared {
                 fourcc,
@@ -226,6 +230,18 @@ fn encodes_a_cameras_pictures_on_each_gpu() {
                     encoder.encode_shared(&picture, keyframe, out)
                 });
             }
+            // The self-view: the last picture, scaled down on the GPU.
+            let mut encoder =
+                VulkanEncoder::new(node, encodes.codecs[0], (WIDTH, HEIGHT), 30, 2000).unwrap();
+            encoder
+                .encode_shared(&picture, true, &mut Vec::new())
+                .unwrap();
+            let size = (WIDTH / 2, HEIGHT / 2);
+            let mut shown = Vec::new();
+            let mut take = |rgba: &[u8]| shown = rgba.to_vec();
+            encoder.preview_uploaded(size, &mut take).unwrap();
+            let label = format!("{name}'s self-view on {}", node.label());
+            test_screen::assert_quarters_rgba(&shown, size, &label);
         }
     }
 }

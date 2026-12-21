@@ -112,16 +112,16 @@ through the system's own APIs, without libwebrtc:
 A camera is a PipeWire node too. `cameras` lists the nodes the session
 manager makes for V4L2 and libcamera devices (`Video/Source`, role
 `Camera`), each by its node name, which lasts across restarts. A stream
-whose `Offer` names a camera's size asks for NV12 or YUY2 in shared
-memory: between half and all of that size at no less than half its rate
+whose `Offer` names a camera's size asks for NV12, YUY2 or I420 in
+shared memory: between half and all of that size at no less than half its rate
 first, then smaller or slower, then any size. A webcam fills its buffers
 from USB in system memory, so the one copy to the GPU is the upload below.
 `TestCamera` films the test picture as such a node.
 
 A DMA-BUF goes to `VaapiEncoder::encode` as it is. A picture in shared
 memory goes to `VaapiEncoder::encode_shared`, which copies it into a VA
-surface once, RGB or a camera's YUY2 or NV12, then converts and encodes
-it the same way: the one copy a compositor without DMA-BUFs leaves.
+surface once, RGB or a camera's YUY2, NV12 or I420, then converts and
+encodes it the same way: the one copy a compositor without DMA-BUFs leaves.
 
 ## Encoding on Linux
 
@@ -233,9 +233,12 @@ each fill in its profile, parameters, rate control and picture information.
 
 A picture in shared memory is copied into images once, then converted the
 same way: a screen's RGB; a camera's YUY2 as an image of two bytes a
-pixel, which the pass reads as luma and, by column, U or V; or NV12 as a
-luma image and a half-size chroma one. Discord's preview is the same pass
-writing RGBA.
+pixel, which the pass reads as luma and, by column, U or V; NV12 as a
+luma image and a half-size chroma one; or I420 as three images. Discord's
+preview is the same pass writing RGBA, and so is a camera's self-view,
+`preview_uploaded`: the last picture uploaded, scaled to its tile and read
+back through a buffer kept while the tile's size stays. VA-API does the
+same through VideoProc.
 
 NVIDIA's driver encodes AV1, H265 and H264 through Vulkan Video (an RTX 4090
 on 620.85.02); Mesa's ANV encodes H265 and H264 on Intel only with
@@ -247,8 +250,8 @@ apart for `share::engines`.
 `encodes_each_codec_from_each_gpu` encodes the test screen in each codec
 each GPU's Vulkan driver encodes, from a picture made on each GPU, and
 decodes it with ffmpeg to check its size and colours;
-`encodes_a_cameras_pictures_on_each_gpu` does the same from YUY2 and NV12
-in shared memory.
+`encodes_a_cameras_pictures_on_each_gpu` does the same from YUY2, NV12
+and I420 in shared memory, and checks the self-view's colours.
 
 ## Still on the CPU
 

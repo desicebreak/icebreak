@@ -289,6 +289,19 @@ impl ShareEncoder {
         }
     }
 
+    /// Hands `take` the picture [`Self::encode_shared`] took last, scaled
+    /// to `size` on the GPU, as RGBA rows: a camera's self-view.
+    pub fn preview_uploaded(
+        &mut self,
+        size: (u32, u32),
+        take: &mut dyn FnMut(&[u8]),
+    ) -> Result<()> {
+        match self {
+            Self::Vulkan(encoder) => encoder.preview_uploaded(size, take),
+            Self::Vaapi(encoder) => encoder.preview_uploaded(size, take),
+        }
+    }
+
     /// Encodes a picture in shared memory, copied to the GPU once.
     pub fn encode_shared(
         &mut self,

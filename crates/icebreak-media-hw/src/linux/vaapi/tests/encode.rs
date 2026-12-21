@@ -7,7 +7,10 @@ use cros_codecs::libva::Image;
 use super::*;
 use crate::{
     GpuFrame, HwEncoder,
-    frame::{DRM_FORMAT_NV12, DRM_FORMAT_XRGB8888, DRM_FORMAT_YUYV, DmabufFrame, Hold, Shared},
+    frame::{
+        DRM_FORMAT_NV12, DRM_FORMAT_XRGB8888, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV, DmabufFrame,
+        Hold, Shared,
+    },
     linux::test_screen::{self, HEIGHT, QUARTERS, WIDTH, YUV, quarter},
 };
 
@@ -134,7 +137,7 @@ fn encodes_h264_from_shared_memory() {
 
 #[test]
 fn encodes_h264_from_a_cameras_pictures() {
-    for fourcc in [DRM_FORMAT_YUYV, DRM_FORMAT_NV12] {
+    for fourcc in [DRM_FORMAT_YUYV, DRM_FORMAT_NV12, DRM_FORMAT_YUV420] {
         let (bytes, stride) = test_screen::filmed(fourcc, WIDTH, HEIGHT);
         let picture = Shared {
             fourcc,
@@ -158,6 +161,12 @@ fn encodes_h264_from_a_cameras_pictures() {
                 .expect("the keyframe decodes");
             let GpuFrame::Dmabuf(decoded) = decoded.frame;
             assert_quarters(&decoder, decoded.buffer.id, (WIDTH, HEIGHT));
+            let size = (WIDTH / 2, HEIGHT / 2);
+            let mut shown = Vec::new();
+            let mut take = |rgba: &[u8]| shown = rgba.to_vec();
+            encoder.preview_uploaded(size, &mut take).unwrap();
+            let label = format!("{fourcc:#x}'s preview");
+            test_screen::assert_quarters_rgba(&shown, size, &label);
         }
     }
 }

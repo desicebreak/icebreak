@@ -1,6 +1,6 @@
 //! A picture in shared memory, copied to the GPU once into the images the
 //! convert pass samples, like an imported one: RGB from a compositor that
-//! gives no DMA-BUFs, or a camera's YUY2 or NV12.
+//! gives no DMA-BUFs, or a camera's YUY2, NV12 or I420.
 
 use std::sync::Arc;
 
@@ -14,7 +14,7 @@ use super::{
     memory::{Buffer, buffer},
     record::{barriers, image_barrier},
 };
-use crate::frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUYV, Shared};
+use crate::frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV, Shared};
 
 /// One plane of a shared picture, as an image to copy it into: its format,
 /// size in texels, row length in texels and offset in the picture's bytes.
@@ -57,6 +57,21 @@ fn layout(picture: &Shared<'_>) -> Result<(Kind, Vec<Plane>, u64)> {
                     plane(vk::Format::R8G8_UNORM, halves, stride / 2, rows),
                 ],
                 rows + u64::from(stride) * u64::from(halves.1),
+            )
+        }
+        // Chroma rows half as long as luma's, as V4L2 and PipeWire lay
+        // them.
+        DRM_FORMAT_YUV420 if stride >= width && stride.is_multiple_of(2) => {
+            let halves = (width.div_ceil(2), height.div_ceil(2));
+            let chroma = u64::from(stride / 2) * u64::from(halves.1);
+            (
+                Kind::I420,
+                vec![
+                    plane(vk::Format::R8_UNORM, (width, height), stride, 0),
+                    plane(vk::Format::R8_UNORM, halves, stride / 2, rows),
+                    plane(vk::Format::R8_UNORM, halves, stride / 2, rows + chroma),
+                ],
+                rows + 2 * chroma,
             )
         }
         fourcc => {
@@ -137,10 +152,11 @@ impl Upload {
 
     /// What the convert pass samples.
     pub fn sampled(&self) -> Sampled {
-        let view = self.images[0].view;
+        let view = |index: usize| self.images.get(index).unwrap_or(&self.images[0]).view;
         Sampled {
-            view,
-            halves: self.images.get(1).map_or(view, |image| image.view),
+            view: view(0),
+            halves: view(1),
+            thirds: view(2),
             kind: self.kind,
         }
     }

@@ -32,14 +32,18 @@ pub(super) enum Kind {
     Yuyv = 1,
     /// Luma, with a half-size view of U and V.
     Nv12 = 2,
+    /// Luma, with half-size views of U and of V.
+    I420 = 3,
 }
 
-/// What the pass samples: a picture's view and, for NV12, its chroma's,
-/// which is the same view for the others and goes unread.
+/// What the pass samples: a picture's view and its chroma's, NV12's in
+/// `halves` and I420's in `halves` and `thirds`; the others repeat the
+/// picture's view there, which goes unread.
 #[derive(Clone, Copy)]
 pub(super) struct Sampled {
     pub view: vk::ImageView,
     pub halves: vk::ImageView,
+    pub thirds: vk::ImageView,
     pub kind: Kind,
 }
 
@@ -48,6 +52,7 @@ impl Sampled {
         Self {
             view,
             halves: view,
+            thirds: view,
             kind: Kind::Rgb,
         }
     }
@@ -83,6 +88,7 @@ impl Converter {
                 binding(1, vk::DescriptorType::SAMPLER),
                 binding(2, vk::DescriptorType::STORAGE_BUFFER),
                 binding(3, vk::DescriptorType::SAMPLED_IMAGE),
+                binding(4, vk::DescriptorType::SAMPLED_IMAGE),
             ];
             let set_layout = device.create_descriptor_set_layout(
                 &vk::DescriptorSetLayoutCreateInfo::builder().bindings(&bindings),
@@ -125,7 +131,7 @@ impl Converter {
             let sizes = [
                 vk::DescriptorPoolSize {
                     type_: vk::DescriptorType::SAMPLED_IMAGE,
-                    descriptor_count: 2,
+                    descriptor_count: 3,
                 },
                 vk::DescriptorPoolSize {
                     type_: vk::DescriptorType::SAMPLER,
@@ -197,6 +203,11 @@ impl Converter {
                 image_view: source.halves,
                 image_layout: vk::ImageLayout::GENERAL,
             }];
+            let thirds = [vk::DescriptorImageInfo {
+                sampler: vk::Sampler::null(),
+                image_view: source.thirds,
+                image_layout: vk::ImageLayout::GENERAL,
+            }];
             let sampler = [vk::DescriptorImageInfo {
                 sampler: self.sampler,
                 image_view: vk::ImageView::null(),
@@ -228,6 +239,11 @@ impl Converter {
                     .dst_binding(3)
                     .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
                     .image_info(&halves),
+                vk::WriteDescriptorSet::builder()
+                    .dst_set(self.set)
+                    .dst_binding(4)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .image_info(&thirds),
             ];
             device.update_descriptor_sets(&writes, &[] as &[vk::CopyDescriptorSet]);
             let (pipeline, groups) = match output {

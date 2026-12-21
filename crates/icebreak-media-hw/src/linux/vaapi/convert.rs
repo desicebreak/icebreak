@@ -1,5 +1,5 @@
-//! A capture's picture, a screen's RGB or a camera's YUY2 or NV12, turned
-//! into the NV12 an encoder takes, and
+//! A capture's picture, a screen's RGB or a camera's YUY2, NV12 or I420,
+//! turned into the NV12 an encoder takes, and
 //! scaled to the stream's size, by VA-API's video processing on the GPU
 //! (VideoProc): no pixel goes through the CPU.
 
@@ -13,7 +13,7 @@ use cros_codecs::libva::{
 };
 
 use super::prime::{self, Prime};
-use crate::frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUYV, DmabufBuffer, Shared};
+use crate::frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV, DmabufBuffer, Shared};
 
 /// What a screen is in: sRGB of the full range.
 const SRGB: Colour = Colour {
@@ -40,6 +40,10 @@ pub struct Converter {
     imported: Vec<(Weak<DmabufBuffer>, Surface<Prime>)>,
     /// Where a picture in shared memory is copied to, made for the first.
     uploaded: Option<((u32, u32, u32), Surface<()>)>,
+    /// What a camera's self-view is scaled into and read back through,
+    /// kept while its size stays.
+    preview: Option<((u32, u32), Surface<()>)>,
+    rgba: Vec<u8>,
     pictures: u64,
 }
 
@@ -66,6 +70,8 @@ impl Converter {
             context,
             imported: Vec::new(),
             uploaded: None,
+            preview: None,
+            rgba: Vec::new(),
             pictures: 0,
         })
     }
@@ -103,49 +109,69 @@ impl Converter {
 
     /// Copies a picture in shared memory, `stride` bytes a row, to the GPU,
     /// then converts it as [`Self::convert`] does: RGB from a compositor
-    /// without DMA-BUFs, or a camera's YUY2 or NV12. The one copy either
-    /// leaves.
+    /// without DMA-BUFs, or a camera's YUY2, NV12 or I420. The one copy
+    /// either leaves.
     pub fn upload(
         &mut self,
         picture: &Shared<'_>,
         target: &Surface<()>,
         size: (u32, u32),
     ) -> Result<()> {
-        let (width, height, stride) = (picture.width, picture.height, picture.stride as usize);
-        // The format, each plane's bytes a row and rows, and its colours.
+        let (width, height, stride) = (picture.width, picture.height, picture.stride);
+        let (half_width, half_height) = (width.div_ceil(2), height.div_ceil(2));
+        // The format, each plane's bytes a row, rows and stride in the
+        // picture, and its colours.
         let (fourcc, rt_format, planes, colour) = match picture.fourcc {
             DRM_FORMAT_YUYV => (
                 libva::VA_FOURCC_YUY2,
                 libva::VA_RT_FORMAT_YUV422,
-                vec![(width * 2, height)],
+                vec![(width * 2, height, stride)],
                 VIDEO,
             ),
             DRM_FORMAT_NV12 => (
                 libva::VA_FOURCC_NV12,
                 libva::VA_RT_FORMAT_YUV420,
-                vec![(width, height), (width.div_ceil(2) * 2, height.div_ceil(2))],
+                vec![
+                    (width, height, stride),
+                    (half_width * 2, half_height, stride),
+                ],
+                VIDEO,
+            ),
+            // Chroma rows half as long as luma's, as V4L2 and PipeWire lay
+            // them.
+            DRM_FORMAT_YUV420 => (
+                libva::VA_FOURCC_I420,
+                libva::VA_RT_FORMAT_YUV420,
+                vec![
+                    (width, height, stride),
+                    (half_width, half_height, stride / 2),
+                    (half_width, half_height, stride / 2),
+                ],
                 VIDEO,
             ),
             drm => (
                 prime::va_fourcc(drm).context("not a format VA-API reads")?,
                 libva::VA_RT_FORMAT_RGB32,
-                vec![(width * 4, height)],
+                vec![(width * 4, height, stride)],
                 SRGB,
             ),
         };
         // Where each plane starts in the picture's bytes, one after another.
         let starts: Vec<usize> = planes
             .iter()
-            .scan(0, |at, &(_, rows)| {
+            .scan(0, |at, &(_, rows, stride)| {
                 let start = *at;
-                *at += stride * rows as usize;
+                *at += stride as usize * rows as usize;
                 Some(start)
             })
             .collect();
-        let short = planes.iter().zip(&starts).any(|(&(row, rows), start)| {
-            let needed = start + stride * rows.saturating_sub(1) as usize + row as usize;
-            stride < row as usize || picture.bytes.len() < needed
-        });
+        let short = planes
+            .iter()
+            .zip(&starts)
+            .any(|(&(row, rows, stride), start)| {
+                let needed = start + (stride * rows.saturating_sub(1) + row) as usize;
+                stride < row || picture.bytes.len() < needed
+            });
         if short {
             anyhow::bail!("the shared picture is smaller than its size");
         }
@@ -179,10 +205,10 @@ impl Converter {
             let mut image = Image::create_from(surface, format, size_of, size_of)?;
             let (pitches, offsets) = (image.image().pitches, image.image().offsets);
             let into = image.as_mut();
-            for (plane, (&(row, rows), &start)) in planes.iter().zip(&starts).enumerate() {
+            for (plane, (&(row, rows, stride), &start)) in planes.iter().zip(&starts).enumerate() {
                 let row = row as usize;
                 for (y, from) in picture.bytes[start..]
-                    .chunks(stride)
+                    .chunks(stride as usize)
                     .take(rows as usize)
                     .enumerate()
                 {
@@ -200,8 +226,41 @@ impl Converter {
     pub fn snapshot(&mut self, buffer: &Arc<DmabufBuffer>, size: (u32, u32)) -> Result<Vec<u8>> {
         let source = self.source(buffer)?;
         let source = self.imported[source].1.id();
-        let target = self
-            .display
+        let target = self.target(size)?;
+        let mut rgba = Vec::new();
+        self.read_back((source, SRGB), &target, size, &mut rgba)?;
+        Ok(rgba)
+    }
+
+    /// Hands `take` the picture [`Self::upload`] copied last, scaled to
+    /// `size` on the GPU, as RGBA rows: a camera's self-view.
+    pub fn preview_uploaded(
+        &mut self,
+        size: (u32, u32),
+        take: &mut dyn FnMut(&[u8]),
+    ) -> Result<()> {
+        let ((fourcc, ..), surface) = self.uploaded.as_ref().context("nothing uploaded")?;
+        let colour = match *fourcc {
+            libva::VA_FOURCC_YUY2 | libva::VA_FOURCC_NV12 | libva::VA_FOURCC_I420 => VIDEO,
+            _ => SRGB,
+        };
+        let source = surface.id();
+        let target = match self.preview.take() {
+            Some((kept, target)) if kept == size => target,
+            _ => self.target(size)?,
+        };
+        let mut rgba = std::mem::take(&mut self.rgba);
+        let read = self.read_back((source, colour), &target, size, &mut rgba);
+        if read.is_ok() {
+            take(&rgba);
+        }
+        (self.preview, self.rgba) = (Some((size, target)), rgba);
+        read
+    }
+
+    /// A BGRx surface of `size` to scale into and read back.
+    fn target(&self, size: (u32, u32)) -> Result<Surface<()>> {
+        self.display
             .create_surfaces(
                 libva::VA_RT_FORMAT_RGB32,
                 Some(libva::VA_FOURCC_BGRX),
@@ -212,25 +271,37 @@ impl Converter {
             )
             .context("VA-API made no surface for the preview")?
             .pop()
-            .context("VA-API made no surface for the preview")?;
-        self.process((source, SRGB), &target, size, SRGB)?;
+            .context("VA-API made no surface for the preview")
+    }
+
+    /// Scales `source` into `target` as sRGB, and reads it back into
+    /// `rgba`.
+    fn read_back(
+        &mut self,
+        source: (VASurfaceID, Colour),
+        target: &Surface<()>,
+        size: (u32, u32),
+        rgba: &mut Vec<u8>,
+    ) -> Result<()> {
+        self.process(source, target, size, SRGB)?;
         let format = self
             .display
             .query_image_formats()?
             .into_iter()
             .find(|format| format.fourcc == libva::VA_FOURCC_BGRX)
             .context("VA-API reads back no BGRx")?;
-        let image = Image::create_from(&target, format, size, size)?;
+        let image = Image::create_from(target, format, size, size)?;
         let (pitch, offset) = (image.image().pitches[0], image.image().offsets[0]);
         let bytes = image.as_ref();
-        let mut rgba = Vec::with_capacity(size.0 as usize * size.1 as usize * 4);
+        rgba.clear();
+        rgba.reserve(size.0 as usize * size.1 as usize * 4);
         for y in 0..size.1 {
             let at = (offset + y * pitch) as usize;
             for [b, g, r, _] in bytes[at..at + size.0 as usize * 4].as_chunks::<4>().0 {
                 rgba.extend_from_slice(&[*r, *g, *b, 255]);
             }
         }
-        Ok(rgba)
+        Ok(())
     }
 
     fn process(

@@ -1,6 +1,6 @@
 //! A PipeWire camera in this process, for tests and measurements on
-//! machines without one: a node that films the test picture in YUY2 or
-//! NV12, in shared memory, thirty times a second, as the session manager's
+//! machines without one: a node that films the test picture in YUY2,
+//! NV12 or I420, in shared memory, thirty times a second, as the session manager's
 //! node for a webcam does.
 
 use std::{
@@ -45,7 +45,7 @@ struct Film {
 }
 
 impl TestCamera {
-    /// Films the test picture at `size` in `fourcc`: YUYV or NV12.
+    /// Films the test picture at `size` in `fourcc`: YUYV, NV12 or YUV420.
     pub fn start(fourcc: u32, size: (u32, u32)) -> Result<Self> {
         crate::linux::screencast::load()?;
         static MADE: AtomicU32 = AtomicU32::new(0);
@@ -212,7 +212,7 @@ fn film(
 mod tests {
     use super::*;
     use crate::{
-        frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUYV},
+        frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV},
         linux::{
             screencast::{Offer, Picture, Stream, cameras},
             test_screen::{HEIGHT, WIDTH, filmed, pipewire_runs},
@@ -227,14 +227,18 @@ mod tests {
             eprintln!("no PipeWire: nothing filmed");
             return;
         }
-        for fourcc in [DRM_FORMAT_YUYV, DRM_FORMAT_NV12] {
+        for fourcc in [DRM_FORMAT_YUYV, DRM_FORMAT_NV12, DRM_FORMAT_YUV420] {
             let camera = TestCamera::start(fourcc, (WIDTH, HEIGHT)).unwrap();
             let listed = cameras().unwrap();
             let found = listed.iter().find(|listed| listed.id == camera.id);
             let found = found.unwrap_or_else(|| panic!("{} not in {listed:?}", camera.id));
             assert_eq!(found.name, "Icebreak test camera");
             let offer = Offer {
-                formats: vec![(DRM_FORMAT_NV12, vec![]), (DRM_FORMAT_YUYV, vec![])],
+                formats: vec![
+                    (DRM_FORMAT_NV12, vec![]),
+                    (DRM_FORMAT_YUYV, vec![]),
+                    (DRM_FORMAT_YUV420, vec![]),
+                ],
                 camera: Some((1280, 720, 30)),
             };
             let stream = Stream::connect(None, found.node, offer).unwrap();
