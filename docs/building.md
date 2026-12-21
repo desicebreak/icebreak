@@ -211,7 +211,7 @@ Linux encode H264 with it; Linux builds don't build it, and encode H264 on a
 GPU only. NASM assembles its x86-64 code, so every shell, package and native
 build off Linux needs `nasm`.
 
-`vendor/ffmpeg-src` is FFmpeg's source trimmed to its hardware encoders
+`vendor/ffmpeg-src` is FFmpeg's source trimmed to libx264 on Windows x64, its hardware encoders
 (NVENC, AMF on Windows, VA-API on Linux) and its HEVC decoder, with
 nv-codec-headers', AMF's and libva's headers and configure's output for
 Linux and Windows, all made by its `update.sh`, which configures Windows
@@ -252,12 +252,13 @@ files named here are in `crates/icebreak-media/native/`.
   captures through libwebrtc's capture module. On Linux, cameras film
   through PipeWire in Rust, and libyuv converts their pictures to I420 for
   LiveKit.
-- `vendor/ffmpeg-src`, off Linux, holds only the GPU encoders, which
+- `vendor/ffmpeg-src`, off Linux, holds the GPU encoders, which
   `hwenc.c` drives, and the HEVC decoder for watched H265 streams, in
   `hevc.c`, and video attachments, in `video_hevc.c`. HEVC file playback is
   enabled on targets where this library is built (currently Windows).
-- `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
-  Go Live and the camera.
+- `vendor/x264-src` encodes H264 on the CPU for Go Live and the camera.
+  On Windows x64, FFmpeg links it privately and `h264_ffmpeg.c` uses the
+  libavcodec API. Other non-Linux targets use `h264.c` directly.
 - FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264 and VP9 on
   the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
   feature ([video on the GPU](client/video.md)). It links `libva` and

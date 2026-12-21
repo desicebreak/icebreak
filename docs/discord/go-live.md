@@ -158,7 +158,8 @@ discovers its address, then uses `aead_aes256_gcm_rtpsize` transport
 encryption. Icebreak offers H264, and AV1 then H265 before it where the GPU
 encodes them ([Encoding on the GPU](#encoding-on-the-gpu)), and announces its
 size with op 12, again whenever someone connects. Off Linux, H264 frames come from x264 (`vendor/x264-src`,
-built from source) through `native/h264.c` where no GPU encodes, with a keyframe at least every 3 s
+built from source) through FFmpeg on Windows x64 and through `native/h264.c`
+on other platforms where no GPU encodes, with a keyframe at least every 3 s
 and whenever RTCP asks for one, at most one a half second: every viewer who
 lost the same packet asks at once, and a keyframe is many times a frame, so a
 run of them at a rate that just dropped would be lost in its turn; [Choosing the H264
@@ -576,8 +577,8 @@ logs which encoder each stream got ("encoding the stream", `engine` and
 ("no GPU encoder opened"). The call's Stream tab shows the encoder and the
 codec Discord chose ([Voice](voice.md)).
 
-FFmpeg is built from `vendor/ffmpeg-src` into the one binary off Linux, with
-only its hardware encoders and every symbol prefixed so it can't meet the
+Windows x64 builds FFmpeg from `vendor/ffmpeg-src` with hardware encoders,
+libx264 and HEVC decoding. Every FFmpeg symbol is prefixed so it can't meet the
 FFmpeg inside libwebrtc. NVIDIA's driver and AMD's AMF runtime load only
 when an encoder opens: the binary starts without either, and needs
 NVIDIA's driver 520 or newer for NVENC, and for AMF an AMD driver with AMF

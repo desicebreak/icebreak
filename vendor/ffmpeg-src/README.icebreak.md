@@ -1,11 +1,9 @@
 # FFmpeg for Icebreak
 
-Go Live's hardware encoders: FFmpeg 9.0.2's NVENC encoders for NVIDIA, on
-Linux and Windows, on Windows its AMF ones for AMD, and on Linux its VA-API
-ones for AMD and Intel, for H264, HEVC and AV1; and its HEVC decoder, for
-watching H265 streams and video attachments, which libwebrtc's FFmpeg can't decode, with its
-x86-64 assembly. Nothing else of FFmpeg is built: no other decoders,
-formats or filters.
+Windows x64 builds FFmpeg 9.1 with NVENC, AMF and libx264 encoders and
+the HEVC decoder for streams and attachments. Linux uses the development
+shell’s FFmpeg. The Linux configuration generated here is for rebuilding
+the source subset only.
 `crates/icebreak-media/native/hwenc.c` drives the encoders and
 `native/hevc.c` the stream decoder and `native/video_hevc.c` the file decoder.
 
@@ -21,7 +19,9 @@ first time; configure finds them through `INCLUDE` and `LIB`, so
 configured with clang-cl.
 
 - `ffmpeg/`: the FFmpeg files that build read, unchanged but for `patches/`,
-  under FFmpeg's LGPL-2.1-or-later (`ffmpeg/COPYING.LGPLv2.1`).
+  with both LGPL and GPL license texts. The Windows x64 build enables
+  GPL code and links libx264 from `../x264-src`. Go Live and the camera
+  use it through `native/h264_ffmpeg.c` when GPU encoding is unavailable.
 - `include/`: nv-codec-headers' `ffnvcodec/`, which loads NVIDIA's driver
   at run time, the AMF headers the Windows build read, `AMF/`, and libva's
   `va/`, all MIT (`include/NOTICE`).
@@ -29,10 +29,8 @@ configured with clang-cl.
   C files to compile and the assembly to assemble (`sources.txt`,
   `asm.txt`), and configure's defines, include folders, NASM flags and
   system libraries, which `build.rs` uses as configure's makefiles would.
-  `gen/linux-aarch64/` has only the VA-API encoders and the HEVC decoder,
-  configured with `--disable-asm` (so no `config.asm` and no assembly), for
-  Apple silicon's encoder through libva-v4l2-request and other aarch64
-  VA-API drivers.
+  The application uses the Windows x64 configuration. Linux links its own
+  FFmpeg from the build environment.
 - `gen/rename.h`: a `#define` giving each of FFmpeg's symbols, and the libva
   functions it calls, a `yf_` prefix. Not clang-cl's constants or the UCRT's
   inline stdio functions, which every Windows library defines alike.
