@@ -15,11 +15,9 @@ workspace = true
 doctest = false
 
 [features]
-# Discord's own types, which some commands and events carry.
-discord = ["icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto"]
 # The plugin system's calls, drawings and news, which `Command` and `Event`
 # carry for it.
-plugins = ["discord", "icebreak-plugin-types/plugins"]
+plugins = ["icebreak-plugin-types/plugins"]
 
 # What the window and the networks say to each other: `Command` and `Event`
 # with their payloads, what the desktop gives the window (`Desktop`), and the
@@ -28,9 +26,8 @@ plugins = ["discord", "icebreak-plugin-types/plugins"]
 [dependencies]
 icebreak-model = { path = "../icebreak-model" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types" }
-icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
-icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

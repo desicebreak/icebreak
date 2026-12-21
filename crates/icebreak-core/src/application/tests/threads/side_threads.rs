@@ -20,30 +20,32 @@ fn a_side_thread_only_acknowledges_its_visible_newest_message() {
         ])),
         ..Default::default()
     });
-    let report = |at_end| Action::VisibleMessages {
-        room: room.into(),
-        items: vec!["d:10".into(), "d:11".into()],
-        at_end,
+    let report = |at_end| {
+        Action::Overlay(OverlayAction::VisibleMessages {
+            room: room.into(),
+            items: vec!["d:10".into(), "d:11".into()],
+            at_end,
+        })
     };
-    let marks = |effect: &Effect| matches!(effect, Effect::Backend(Command::MarkRead { room: marked, .. }) if marked == room);
+    let marks = |effect: &Effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::MarkRead { room: marked, .. })) if marked == room);
     assert!(!app.dispatch(report(false)).iter().any(marks));
     assert!(!app.mark_aside_read().iter().any(marks));
     assert!(app.dispatch(report(true)).iter().any(marks));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.into(),
         messages: timeline(vec![
             message("d:10", false),
             message("d:11", false),
             message("d:12", false),
         ]),
-    });
+    }));
     assert!(app.mark_aside_read().is_empty());
     // The newest message gone, the one before it is the bottom, and reads
     // what the gateway knows as newest.
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.into(),
         messages: timeline(vec![message("d:10", false), message("d:11", false)]),
-    });
+    }));
     assert!(app.dispatch(report(true)).iter().any(marks));
 }
 
@@ -82,23 +84,25 @@ fn discord_threads_open_once_listed() {
     };
     let mut app = connected();
     app.apply(discord_event(snapshot(&[], &[], None)));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     // A thread this account isn't in isn't listed: Icebreak asks for it.
     let effects = app.dispatch(Action::Open("discord:10:30".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::OpenThread { room, beside: false }))]
+        [Effect::Backend(Command::Room(RoomCommand::OpenThread { room, beside: false }))]
             if room == "discord:10:30"
     ));
-    app.apply(Event::ThreadOpened {
+    app.apply(Event::Room(RoomEvent::ThreadOpened {
         room: "discord:10:30".into(),
         result: Ok(()),
-    });
+    }));
     let effects = app.apply(discord_event(snapshot(&["30"], &[], Some("30"))));
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:30"));
     assert!(effects.iter().any(
-        |effect| matches!(effect, Effect::Backend(Command::Open(id)) if id == "discord:10:30")
+        |effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(id))) if id == "discord:10:30")
     ));
     let thread = app.state.selected_room().unwrap();
     assert_eq!(thread.parent.as_deref(), Some("discord:10:21"));
@@ -114,14 +118,16 @@ fn discord_threads_open_once_listed() {
             MenuChoice::CopyId
         ]
     );
-    let join = |join| Action::JoinThread {
-        room: "discord:10:30".into(),
-        join,
-        location: "Context Menu",
+    let join = |join| {
+        Action::Place(PlaceAction::JoinThread {
+            room: "discord:10:30".into(),
+            join,
+            location: "Context Menu",
+        })
     };
     assert!(matches!(
         app.dispatch(join(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::JoinThread {
+        [Effect::Backend(Command::Room(RoomCommand::JoinThread {
             room,
             join: true,
             location: "Context Menu",
@@ -141,10 +147,10 @@ fn discord_threads_open_once_listed() {
 
     // One Discord won't give says why, and doesn't open later.
     app.dispatch(Action::Open("discord:10:31".into()));
-    app.apply(Event::ThreadOpened {
+    app.apply(Event::Room(RoomEvent::ThreadOpened {
         room: "discord:10:31".into(),
         result: Err("Couldn't open the thread: Missing Access".into()),
-    });
+    }));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't open the thread: Missing Access")
@@ -205,14 +211,16 @@ fn discord_threads_show_beside_their_channel() {
     };
     let mut app = connected();
     app.apply(discord_event(snapshot(&["30"], &[])));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let effects = app.dispatch(Action::OpenAside("discord:10:30".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Aside(Some(room)))] if room == "discord:10:30"
+        [Effect::Backend(Command::Room(RoomCommand::Aside(Some(room))))] if room == "discord:10:30"
     ));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:30".into(),
         messages: timeline(vec![ChatMessage {
             item: "d:5".into(),
@@ -237,7 +245,7 @@ fn discord_threads_show_beside_their_channel() {
             can_reply: true,
             ..Default::default()
         }]),
-    });
+    }));
     let aside = app.state.aside.as_ref().unwrap();
     assert!(aside.ready && aside.messages.len() == 1);
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:21"));
@@ -249,15 +257,15 @@ fn discord_threads_show_beside_their_channel() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::ViewImage { room, .. })] if room == "discord:10:30"
+        [Effect::Backend(Command::Media(MediaCommand::ViewImage { room, .. }))] if room == "discord:10:30"
     ));
-    app.apply(Event::Image {
+    app.apply(Event::Media(MediaEvent::Image {
         request: 1,
         room: "discord:10:30".into(),
         item: "d:5".into(),
         index: 0,
         picture: Err("gone"),
-    });
+    }));
     assert_eq!(
         app.state.viewer.as_ref().unwrap().pictures[&0],
         Some(Err("gone"))
@@ -271,7 +279,7 @@ fn discord_threads_show_beside_their_channel() {
     });
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::React { room, .. })] if room == "discord:10:30"
+        [Effect::Backend(Command::Room(RoomCommand::React { room, .. }))] if room == "discord:10:30"
     ));
     app.dispatch(Action::Reply("d:5".into()));
     assert!(matches!(
@@ -286,14 +294,14 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::SendAside);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Send { room, body, reply: Some(reply), .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Send { room, body, reply: Some(reply), .. }))]
             if room == "discord:10:30" && body == "Yes" && reply == "d:5"
     ));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "discord:10:30".into(),
         body: "Yes".into(),
         result: Ok(()),
-    });
+    }));
 
     // Files go with its next message, not the channel's.
     let folder = tempfile::tempdir().unwrap();
@@ -316,15 +324,15 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::SendAside);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Send { room, files, .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Send { room, files, .. }))]
             if room == "discord:10:30"
                 && matches!(files.as_slice(), [OutgoingFile { path, spoiler: true, .. }] if *path == picture)
     ));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "discord:10:30".into(),
         body: String::new(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.aside_staged().is_empty(), "sent with the message");
 
     // Expanding it shows it in place of its channel. The check for new
@@ -336,7 +344,7 @@ fn discord_threads_show_beside_their_channel() {
     assert_eq!(app.state.selected.as_deref(), Some("discord:10:30"));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Aside(None)), .., Effect::Backend(Command::Open(room))]
+        [Effect::Backend(Command::Room(RoomCommand::Aside(None))), .., Effect::Backend(Command::Room(RoomCommand::Open(room)))]
             if room == "discord:10:30"
     ));
 
@@ -346,18 +354,18 @@ fn discord_threads_show_beside_their_channel() {
     let effects = app.dispatch(Action::OpenAside("discord:10:31".into()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::OpenThread { room, beside: true }))]
+        [Effect::Backend(Command::Room(RoomCommand::OpenThread { room, beside: true }))]
             if room == "discord:10:31"
     ));
     let effects = app.apply(discord_event(snapshot(&["30", "31"], &["21", "31"])));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Aside(Some(room))) if room == "discord:10:31"
+        Effect::Backend(Command::Room(RoomCommand::Aside(Some(room)))) if room == "discord:10:31"
     )));
     let effects = app.dispatch(Action::SelectRoom("discord:10:22".into()));
     assert!(matches!(
         effects.first(),
-        Some(Effect::Backend(Command::Aside(None)))
+        Some(Effect::Backend(Command::Room(RoomCommand::Aside(None))))
     ));
     assert!(app.state.aside.is_none());
 }

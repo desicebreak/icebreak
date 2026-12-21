@@ -6,7 +6,7 @@ use icebreak_plugins::bridge::messages::Notice;
 use serde_json::Value;
 
 /// What the plugin system tells the application, arriving as
-/// `Event::Plugin` by the same path as every other event.
+/// `PluginEvent::News` by the same path as every other event.
 #[allow(
     clippy::large_enum_variant,
     reason = "nearly every one is a notice, so boxing it would only add an allocation each"

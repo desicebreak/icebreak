@@ -78,7 +78,7 @@ impl OpenChannel {
     }
 
     /// Who reacted to `item` with `key`: a page of them, as
-    /// [`Event::Reactors`].
+    /// [`RoomEvent::Reactors`].
     pub fn reactors(
         &self,
         discord: &Discord,
@@ -99,14 +99,14 @@ impl OpenChannel {
             });
         let room = self.room.clone();
         let Some((id, emoji)) = emoji else {
-            let _ = events.send(Event::Reactors {
+            let _ = events.send(Event::Room(RoomEvent::Reactors {
                 room,
                 item,
                 key,
                 after,
                 limit,
                 result: Err("That reaction is gone.".into()),
-            });
+            }));
             return;
         };
         let (discord, events) = (discord.clone(), events.clone());
@@ -131,14 +131,14 @@ impl OpenChannel {
                     tracing::warn!(error = format!("{error:#}"), "could not list reactions");
                     format!("Couldn't load who reacted: {error}")
                 });
-            let _ = events.send(Event::Reactors {
+            let _ = events.send(Event::Room(RoomEvent::Reactors {
                 room,
                 item,
                 key,
                 after,
                 limit,
                 result,
-            });
+            }));
         });
     }
 
@@ -185,7 +185,7 @@ impl OpenChannel {
     }
 
     /// Who voted for `answer` of `item`'s poll: a page of them, as
-    /// [`Event::Reactors`] with the answer's id as its key.
+    /// [`RoomEvent::Reactors`] with the answer's id as its key.
     pub fn voters(
         &self,
         discord: &Discord,
@@ -198,14 +198,14 @@ impl OpenChannel {
         let room = self.room.clone();
         let key = answer.to_string();
         let Some(id) = self.poll_message(&item).map(|message| message.id.clone()) else {
-            let _ = events.send(Event::Reactors {
+            let _ = events.send(Event::Room(RoomEvent::Reactors {
                 room,
                 item,
                 key,
                 after,
                 limit,
                 result: Err("That poll is gone.".into()),
-            });
+            }));
             return;
         };
         let (discord, events) = (discord.clone(), events.clone());
@@ -230,14 +230,14 @@ impl OpenChannel {
                     tracing::warn!(error = format!("{error:#}"), "could not list voters");
                     format!("Couldn't load who voted: {error}")
                 });
-            let _ = events.send(Event::Reactors {
+            let _ = events.send(Event::Room(RoomEvent::Reactors {
                 room,
                 item,
                 key,
                 after,
                 limit,
                 result,
-            });
+            }));
         });
     }
 

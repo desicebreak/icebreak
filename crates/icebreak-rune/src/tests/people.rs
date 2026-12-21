@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction};
 use icebreak_model::chat::{Blocked, Friend, FriendRequest, MemberRows, Presence};
 
 use super::{press, preview};
@@ -84,22 +84,26 @@ fn friends_tabs_filter_and_add_friend_panel_work() {
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_user = Some("100".into());
-        state.friends = vec![
+        state.discord_mut().user = Some("100".into());
+        state.discord_mut().friends = vec![
             friend("1", "Ann", Presence::Online),
             friend("2", "Bob", Presence::Offline),
             friend("3", "Bea", Presence::Idle),
-        ];
-        state.discord_blocked = vec![Blocked {
+        ]
+        .into();
+        state.discord_mut().blocked = vec![Blocked {
             id: "20".into(),
             name: "Mallory".into(),
             username: Some("mallory_m".into()),
             avatar: None,
-        }];
+        }]
+        .into();
     }
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, "dm/friends");
@@ -160,7 +164,7 @@ fn requests_screen_lists_incoming_sent_and_collapsible_spam() {
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
-        state.friend_requests = vec![
+        state.discord_mut().friend_requests = vec![
             FriendRequest {
                 id: "10".into(),
                 name: "Alice".into(),
@@ -182,11 +186,14 @@ fn requests_screen_lists_incoming_sent_and_collapsible_spam() {
                 incoming: true,
                 spam: true,
             },
-        ];
+        ]
+        .into();
     }
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     press(&mut runtime, "dm/requests");
@@ -209,10 +216,10 @@ fn profile_block_requires_confirmation_before_acting() {
     {
         let state = &mut runtime.state.client.app.state;
         state.preview = false;
-        state.account = Some("1".into());
-        state.discord_user = Some("1".into());
-        state.discord_friends = Arc::from(["2".into()]);
-        state.friends = vec![friend("2", "Sam", Presence::Online)];
+        state.primary_mut().signed_in = Some("1".into());
+        state.discord_mut().user = Some("1".into());
+        state.discord_mut().friend_ids = Arc::from(["2".into()]);
+        state.discord_mut().friends = vec![friend("2", "Sam", Presence::Online)].into();
     }
     runtime.state.dispatch(Action::ShowFriendProfile {
         user: "2".into(),

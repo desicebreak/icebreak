@@ -12,14 +12,31 @@ outranks the owner, the owner outranks everyone else, and otherwise the
 highest role must be higher (`Server::outranks`). A role can be given or
 taken by those who may manage roles and whose highest role is above it,
 or by the owner, but never @everyone or one an integration manages
-(`Server::may_grant`). The core asks through `Application::may`,
-`outranks` and `may_grant`, and `server_roles` lists a server's roles,
-highest first, with their colours, from the server the latest snapshot
-shares. A category keeps its overwrites too, so `may` answers for one by
-its room id, and the channel list leaves out an empty category its
+(`Server::may_grant`). The core asks `outranks` and `may_grant` of the
+server the latest snapshot shares, and `server_roles` lists its roles,
+highest first, with their colours. A category keeps its overwrites too,
+and the channel list leaves out an empty category its
 permissions hide. Members' roles are learned with their names; member list rows and
 `ChatMember::roles` share each member's list with them rather than copying
 it.
+
+What this account may do is worked out once as the rooms are listed, in
+`icebreak-discord-text`'s `discord::rooms`, and kept as `Permissions`:
+each channel's and thread's on its `ChatRoom::allowed`, the server's on
+`ChatServer::allowed` and each category's, by its room id, on
+`ChatServer::category_allowed` (`discord::permissions` maps the bits).
+Before the account is known, and in a DM, they hold nothing.
+`Application::may` answers from them: a channel's or thread's by its
+room id, a category's by its room id, the server's by its server id, and
+no for a channel not listed, such as one hidden from this account. The
+test `application::tests::permission_sets` checks that it answers as the
+snapshot's roles and overwrites say. `Index::update` makes a server's rooms again whenever its server
+or this account's marks in it change, or the account does. A change to a
+role, to the account's roles, pending state or timeout, or to a channel's
+overwrites gives the snapshot a new server or new marks, since the
+tracker changes its server with `Arc::make_mut` while the published
+snapshot shares it, so the sets follow; the tests in `discord::tests::allowed`
+and the fake's `application::tests::permission_sets` check it.
 
 ## A server member's menu
 

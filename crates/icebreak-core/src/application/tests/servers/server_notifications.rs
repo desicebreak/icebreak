@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::capability::Capability;
 
 #[test]
 fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
@@ -29,7 +30,7 @@ fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
     assert_eq!(app.state.selected.as_deref(), Some(target));
     assert!(!effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::MarkRead { room, .. }) if room == forum
+        Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) if room == forum
     )));
 }
 
@@ -37,7 +38,7 @@ fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
 #[cfg(feature = "discord")]
 fn a_cross_server_link_still_offers_the_servers_onboarding() {
     let mut app = connected();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let server = "discord:30";
     let target = "discord:30:31";
     app.state.servers.push(Arc::new(ChatServer {
@@ -162,15 +163,15 @@ fn discord_notification_changes_go_to_servers_and_channels() {
     use icebreak_model::chat::{Muting, NotificationChange};
     let mut app = discord_server();
     let mut change = |place: &str, change| {
-        app.dispatch(Action::ChangeNotifications {
+        app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: place.into(),
             change,
-        })
+        }))
     };
     let mute = NotificationChange::Mute(Muting::Minutes(15));
     assert!(matches!(
         change("discord:10", mute).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Notifications { place, change }))]
+        [Effect::Backend(Command::Room(RoomCommand::Notifications { place, change }))]
             if place == "discord:10" && *change == mute
     ));
     assert_eq!(
@@ -195,10 +196,10 @@ fn discord_notification_changes_go_to_servers_and_channels() {
         ..Default::default()
     }));
     assert!(
-        app.dispatch(Action::ChangeNotifications {
+        app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: "discord:10".into(),
             change: mute,
-        })
+        }))
         .is_empty(),
         "while Discord is away"
     );
@@ -208,7 +209,9 @@ fn discord_notification_changes_go_to_servers_and_channels() {
 #[cfg(feature = "discord")]
 fn a_server_set_to_hide_muted_channels_lists_only_those_it_needs() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let listed = |app: &Application| {
         app.state
             .scoped_rooms()
@@ -227,22 +230,28 @@ fn a_server_set_to_hide_muted_channels_lists_only_those_it_needs() {
 #[cfg(feature = "discord")]
 fn server_channels_list_their_pins_and_search_them() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let general = "discord:10:11".to_owned();
     app.dispatch(Action::SelectRoom(general.clone()));
     assert!(matches!(
         app.dispatch(Action::ShowPins(true)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Pins { room }))] if *room == general
+        [Effect::Backend(Command::Room(RoomCommand::Pins { room }))] if *room == general
     ));
     // A search looks through the whole server, as Discord's does.
     assert!(matches!(
-        app.dispatch(Action::Search("plan".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Search { place, offset: 0, .. }))]
+        app.dispatch(Action::Place(PlaceAction::Search("plan".into()))).as_slice(),
+        [Effect::Backend(Command::Room(RoomCommand::Search { place, offset: 0, .. }))]
             if place == "discord:10"
     ));
     // A voice channel has neither.
     app.dispatch(Action::Open("discord:10:14".into()));
-    assert!(app.state.conversation_that(|can| can.pins).is_none());
+    assert!(
+        app.state
+            .conversation_that(|can| can.contains(Capability::Pins))
+            .is_none()
+    );
     assert!(app.dispatch(Action::ShowPins(true)).is_empty());
 }
 
@@ -254,8 +263,8 @@ fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
     let all = MentionsQuery::default();
     assert!(matches!(
         app.dispatch(Action::LoadRecentMentions(all.clone())).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::RecentMentions(query)
+        [Effect::Backend(Command::Room(
+            RoomCommand::RecentMentions(query)
         ))] if *query == all
     ));
     let said = |id: u64, timestamp: u64| ChatMessage {
@@ -266,10 +275,10 @@ fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
     };
     let room = "discord:10:11".to_owned();
     let came = |app: &mut Application, query: &MentionsQuery, ids: &[u64]| {
-        app.apply(Event::RecentMentions {
+        app.apply(Event::Room(RoomEvent::RecentMentions {
             query: query.clone(),
             result: Ok(ids.iter().map(|&id| (room.clone(), said(id, id))).collect()),
-        });
+        }));
     };
     let listed = |app: &Application| {
         app.state
@@ -360,36 +369,38 @@ fn server_channels_and_categories_offer_their_notifications() {
 #[cfg(feature = "discord")]
 fn the_open_channel_keeps_its_topic_till_another_opens() {
     let mut app = discord_server();
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let topic = Arc::new(icebreak_model::chat::Topic {
         body: "Plans, and **rules**".into(),
         ..Default::default()
     });
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:13".into(),
         topic: Some(topic.clone()),
-    });
+    }));
     assert!(app.state.topic.is_none(), "another channel's");
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:11".into(),
         topic: Some(topic.clone()),
-    });
+    }));
     assert!(
         app.state
             .topic
             .as_ref()
             .is_some_and(|shown| Arc::ptr_eq(shown, &topic))
     );
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:11".into(),
         topic: None,
-    });
+    }));
     assert!(app.state.topic.is_none(), "taken away");
-    app.apply(Event::Topic {
+    app.apply(Event::Room(RoomEvent::Topic {
         room: "discord:10:11".into(),
         topic: Some(topic),
-    });
+    }));
     app.dispatch(Action::SelectRoom("discord:10:13".into()));
     assert!(app.state.topic.is_none());
 }

@@ -11,10 +11,10 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         "nobody may manage channels"
     );
     assert!(
-        app.dispatch(Action::NewChannel {
+        app.dispatch(Action::Place(PlaceAction::NewChannel {
             place: "discord:10".into(),
             kind: ChannelKind::Text
-        })
+        }))
         .is_empty()
     );
     assert!(app.state.channel_dialog.is_none());
@@ -83,10 +83,10 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     );
 
     // From the server: text or voice, outside any category.
-    app.dispatch(Action::NewChannel {
+    app.dispatch(Action::Place(PlaceAction::NewChannel {
         place: "discord:10".into(),
         kind: ChannelKind::Text,
-    });
+    }));
     let dialog = app.state.channel_dialog.clone().unwrap();
     assert_eq!(dialog.ask, ChannelAsk::Create { parent: None });
     assert_eq!(
@@ -98,10 +98,10 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         ..Default::default()
     };
     assert!(
-        app.dispatch(Action::SaveChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel {
             kind: ChannelKind::Text,
             settings: named("  ")
-        })
+        }))
         .is_empty()
     );
     assert_eq!(
@@ -109,22 +109,22 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         Some("Give it a name.")
     );
     assert!(matches!(
-        app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: named(" Plans  For Later ") }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel { kind: ChannelKind::Text, settings: named(" Plans  For Later ") })).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
             server, kind: ChannelKind::Text, parent: None, copy_of: None, settings
         }))] if server == "discord:10" && settings.name == "plans-for-later"
     ));
     assert!(
-        app.dispatch(Action::SaveChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel {
             kind: ChannelKind::Text,
             settings: named("again")
-        })
+        }))
         .is_empty(),
         "one save at a time"
     );
-    app.apply(Event::ChannelSaved(Err(
-        "Couldn't make the channel: no".into()
-    )));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Err(
+        "Couldn't make the channel: no".into(),
+    ))));
     let dialog = app.state.channel_dialog.clone().unwrap();
     assert!(!dialog.saving);
     assert_eq!(
@@ -132,19 +132,21 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         Some("Couldn't make the channel: no")
     );
     assert!(matches!(
-        app.dispatch(Action::SaveChannel { kind: ChannelKind::Voice, settings: named("Hang Out") }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel { kind: ChannelKind::Voice, settings: named("Hang Out") })).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
             kind: ChannelKind::Voice, settings, ..
         }))] if settings.name == "Hang Out"
     ));
-    app.apply(Event::ChannelSaved(Ok(Some("discord:10:15".into()))));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(Some(
+        "discord:10:15".into(),
+    )))));
     assert!(app.state.channel_dialog.is_none());
 
     // From a channel: one like it, in its category.
-    app.dispatch(Action::NewChannel {
+    app.dispatch(Action::Place(PlaceAction::NewChannel {
         place: "discord:10:14".into(),
         kind: ChannelKind::Text,
-    });
+    }));
     let dialog = app.state.channel_dialog.clone().unwrap();
     assert_eq!(
         dialog.ask,
@@ -156,31 +158,33 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         (dialog.name.as_str(), dialog.kind),
         ("Talk", ChannelKind::Voice)
     );
-    app.dispatch(Action::CloseChannelDialog);
+    app.dispatch(Action::Place(PlaceAction::CloseChannelDialog));
 
-    app.dispatch(Action::NewChannel {
+    app.dispatch(Action::Place(PlaceAction::NewChannel {
         place: "discord:10".into(),
         kind: ChannelKind::Category,
-    });
+    }));
     assert!(
         matches!(
-            app.dispatch(Action::SaveChannel { kind: ChannelKind::Voice, settings: named("Games Night") }).as_slice(),
-            [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+            app.dispatch(Action::Place(PlaceAction::SaveChannel { kind: ChannelKind::Voice, settings: named("Games Night") })).as_slice(),
+            [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
                 kind: ChannelKind::Category, settings, ..
             }))] if settings.name == "Games Night"
         ),
         "a category stays one, and keeps its capitals"
     );
-    app.dispatch(Action::CloseChannelDialog);
+    app.dispatch(Action::Place(PlaceAction::CloseChannelDialog));
 
     // A text channel's settings open over the window, loading Overview
     // first.
     let general = "discord:10:11".to_owned();
     assert!(matches!(
-        app.dispatch(Action::OpenChannelSettings(general.clone())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ChannelSettings { room, .. }))] if *room == general
+        app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(general.clone()))).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::ChannelSettings { room, .. }))] if *room == general
     ));
-    let input = |app: &mut Application, input| app.dispatch(Action::ChannelSettings(input));
+    let input = |app: &mut Application, input| {
+        app.dispatch(Action::Place(PlaceAction::ChannelSettings(input)))
+    };
     assert!(
         input(&mut app, ChannelInput::Save).is_empty(),
         "not before they're here"
@@ -192,16 +196,16 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         nsfw: false,
         ..Default::default()
     };
-    app.apply(Event::ChannelLoaded {
+    app.apply(Event::Server(ServerEvent::ChannelLoaded {
         room: "discord:10:12".into(),
         result: Ok(ChannelSettings::default()),
-    });
+    }));
     let screen = |app: &Application| app.state.channel_settings.clone().unwrap();
     assert!(screen(&app).overview.is_none(), "another channel's");
-    app.apply(Event::ChannelLoaded {
+    app.apply(Event::Server(ServerEvent::ChannelLoaded {
         room: general.clone(),
         result: Ok(loaded.clone()),
-    });
+    }));
     assert_eq!(screen(&app).overview.unwrap().1, loaded);
     input(&mut app, ChannelInput::Slowmode(7));
     assert!(!screen(&app).changed(), "only Discord's slowmodes");
@@ -214,26 +218,30 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     );
     assert!(matches!(
         input(&mut app, ChannelInput::Save).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::EditChannel {
+        [Effect::Backend(Command::Server(ServerCommand::EditChannel {
             room, kind: ChannelKind::Text, settings, change_region: false
         }))] if *room == general && settings.slowmode == 30 && settings.topic == "Say hi"
             && settings.name == "general-chat"
     ));
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(!screen(&app).saving && !screen(&app).changed());
     input(&mut app, ChannelInput::Close);
     assert!(app.state.channel_settings.is_none());
 
     // A voice channel and a category have only their names.
     assert!(
-        app.dispatch(Action::OpenChannelSettings("discord:10:4".into()))
-            .is_empty()
+        app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(
+            "discord:10:4".into()
+        )))
+        .is_empty()
     );
     assert_eq!(screen(&app).kind, ChannelKind::Category);
     assert_eq!(screen(&app).overview.unwrap().0.name, "Talk");
     input(&mut app, ChannelInput::Close);
 
-    app.dispatch(Action::AskChannel(ChannelAsk::Duplicate(general.clone())));
+    app.dispatch(Action::Place(PlaceAction::AskChannel(
+        ChannelAsk::Duplicate(general.clone()),
+    )));
     assert_eq!(
         app.state
             .channel_dialog
@@ -246,26 +254,28 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         "general"
     );
     assert!(matches!(
-        app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: named("general") }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CreateChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel { kind: ChannelKind::Text, settings: named("general") })).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
             copy_of: Some(copy), kind: ChannelKind::Text, ..
         }))] if *copy == general
     ));
 
-    app.dispatch(Action::AskChannel(ChannelAsk::Delete(
+    app.dispatch(Action::Place(PlaceAction::AskChannel(ChannelAsk::Delete(
         "discord:10:4".into(),
-    )));
+    ))));
     assert!(matches!(
-        app.dispatch(Action::SaveChannel { kind: ChannelKind::Text, settings: ChannelSettings::default() }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DeleteChannel { room }))] if room == "discord:10:4"
+        app.dispatch(Action::Place(PlaceAction::SaveChannel { kind: ChannelKind::Text, settings: ChannelSettings::default() })).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::DeleteChannel { room }))] if room == "discord:10:4"
     ));
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(app.state.channel_dialog.is_none());
 
     // Discord takes no changes while it's away.
     app.apply(discord_event(icebreak_discord_api::service::Snapshot {
         status: icebreak_discord_api::service::Status::Connecting,
-        ..icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap())
+        ..icebreak_discord_api::service::Snapshot::clone(
+            &crate::application::discord_snapshot(&app).unwrap(),
+        )
     }));
     assert!(!app.menu_choices("discord:10:11").contains(&EditChannel));
 }

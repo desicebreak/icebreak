@@ -52,7 +52,7 @@ fn answering_the_dialog_records_the_answer_and_closes_the_question() {
 #[test]
 fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
     let mut app = connected();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
 
     let (effects, answer) = app.plugins_call(
         &plugin(),
@@ -62,8 +62,8 @@ fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
     );
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::SetStatus(status)
+        [AppEffect::Backend(Command::Account(
+            icebreak_protocol::chat::AccountCommand::SetStatus(status)
         ))] if status.as_wire() == "dnd"
     ));
     assert!(matches!(answer, HostReturn::Ok(_)));
@@ -77,8 +77,8 @@ fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
         },
     );
     let [
-        AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::SetCustomStatus(Some(status)),
+        AppEffect::Backend(Command::Account(
+            icebreak_protocol::chat::AccountCommand::SetCustomStatus(Some(status)),
         )),
     ] = effects.as_slice()
     else {
@@ -100,8 +100,8 @@ fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
     );
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::SetCustomStatus(None)
+        [AppEffect::Backend(Command::Account(
+            icebreak_protocol::chat::AccountCommand::SetCustomStatus(None)
         ))]
     ));
 
@@ -111,22 +111,22 @@ fn a_plugins_presence_goes_where_the_persons_own_switches_go() {
         &plugin(),
         icebreak_app_state::plugins::state::AppCall::SetActivity { enabled: true },
     );
-    assert!(app.state.discord_show_game);
+    assert!(app.state.discord().show_game);
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::ShowGame(true)
+        [AppEffect::Backend(Command::Account(
+            icebreak_protocol::chat::AccountCommand::ShowGame(true)
         ))]
     ));
     let (effects, _) = app.plugins_call(
         &plugin(),
         icebreak_app_state::plugins::state::AppCall::SetActivity { enabled: false },
     );
-    assert!(!app.state.discord_show_game);
+    assert!(!app.state.discord().show_game);
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::ShowGame(false)
+        [AppEffect::Backend(Command::Account(
+            icebreak_protocol::chat::AccountCommand::ShowGame(false)
         ))]
     ));
 
@@ -152,7 +152,7 @@ fn a_plugin_marks_a_conversation_read_and_mutes_it() {
     );
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::MarkRead { room, .. })] if room == "dm"
+        [AppEffect::Backend(Command::Room(RoomCommand::MarkRead { room, .. }))] if room == "dm"
     ));
     assert!(matches!(answer, HostReturn::Ok(_)));
 
@@ -165,7 +165,7 @@ fn a_plugin_marks_a_conversation_read_and_mutes_it() {
     );
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::Discord(icebreak_protocol::chat::DiscordCommand::Mute {
+        [AppEffect::Backend(Command::Room(icebreak_protocol::chat::RoomCommand::Mute {
             room,
             muting,
         }))] if room == "discord:@me:7"
@@ -297,9 +297,9 @@ fn a_plugins_moderation_and_arrangement_are_checked() {
 #[test]
 fn a_plugin_looks_up_an_invite_and_opens_it() {
     use icebreak_app_state::plugins::state::AppCall;
-    use icebreak_protocol::chat::{DiscordCommand, PluginAsk};
+    use icebreak_protocol::chat::{PluginAsk, PluginCommand, ServerCommand};
     let mut app = connected();
-    app.state.discord_user = Some("1".into());
+    app.state.discord_mut().user = Some("1".into());
     let effects = app.plugins_ask(
         &plugin(),
         8,
@@ -307,7 +307,7 @@ fn a_plugin_looks_up_an_invite_and_opens_it() {
             code: "https://discord.gg/icebreak".into(),
         },
     );
-    let [AppEffect::Backend(Command::Discord(DiscordCommand::PluginAsk { call: 8, ask, .. }))] =
+    let [AppEffect::Backend(Command::Plugin(PluginCommand::Ask { call: 8, ask, .. }))] =
         effects.as_slice()
     else {
         panic!("one ask of the session");
@@ -329,7 +329,7 @@ fn a_plugin_looks_up_an_invite_and_opens_it() {
         },
     );
     assert!(matches!(answer, HostReturn::Error { .. }), "offline");
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let (effects, answer) = app.plugins_call(
         &plugin(),
         AppCall::OpenInvite {
@@ -339,7 +339,7 @@ fn a_plugin_looks_up_an_invite_and_opens_it() {
     assert!(matches!(answer, HostReturn::Ok(_)), "{answer:?}");
     assert!(matches!(
         effects.as_slice(),
-        [AppEffect::Backend(Command::Discord(DiscordCommand::ResolveInvite { code, .. }))]
+        [AppEffect::Backend(Command::Server(ServerCommand::ResolveInvite { code, .. }))]
             if code == "icebreak"
     ));
     assert!(app.state.join.as_ref().is_some_and(|join| join.from_link));
@@ -399,7 +399,7 @@ fn a_plugin_hears_who_moves_in_any_call_and_joins_one() {
 fn a_plugin_shows_a_room_beside_the_conversation_and_it_stays() {
     use icebreak_app_state::plugins::state::AppCall;
     let mut app = unread_and_a_discord_dm();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
+    app.apply(matrix_index(icebreak_model::chat::RoomIndex {
         rooms: vec![
             icebreak_model::chat::ChatRoom {
                 network: icebreak_model::network::Network::Discord,

@@ -70,6 +70,7 @@ fn main() -> Result<()> {
         logging::init_to_stderr();
         return icebreak_core::stream_worker::run();
     }
+    icebreak_core::chat::register(networks());
     let mut arguments: Vec<_> = std::env::args().skip(1).collect();
     // `icebreak theme check | install | new | export`: a theme's tools, with
     // no window.
@@ -150,7 +151,9 @@ fn main() -> Result<()> {
     let runtime = start_runtime()?;
     match arguments.as_slice() {
         #[cfg(feature = "matrix")]
-        [command, rest @ ..] if command == "session" => runtime.block_on(cli::session(rest)),
+        [command, rest @ ..] if command == "session" => runtime.block_on(
+            icebreak_matrix::cli::session(rest, icebreak_core::default_directory),
+        ),
         #[cfg(feature = "desktop")]
         [argument] if argument == RELEASE_DISCORD_LINKS => runtime
             .block_on(icebreak_rune::release_discord_links(
@@ -198,6 +201,20 @@ fn main() -> Result<()> {
         }
         _ => bail!("unknown argument; run icebreak --help"),
     }
+}
+
+/// The networks this build carries. The first is the one the window signs
+/// in with when it restores: Matrix where the build has it, as Discord
+/// then runs beside it with the account linked on this device.
+fn networks() -> icebreak_core::chat::Networks {
+    use std::sync::Arc;
+    let networks: Vec<Arc<dyn icebreak_protocol::backend::Network>> = vec![
+        #[cfg(feature = "matrix")]
+        Arc::new(icebreak_matrix::chat::MatrixNetwork),
+        #[cfg(feature = "discord")]
+        Arc::new(icebreak_discord_text::network::DiscordNetwork),
+    ];
+    networks.into()
 }
 
 fn start_runtime() -> Result<icebreak_protocol::runtime::BackgroundRuntime> {
@@ -402,7 +419,7 @@ fn run_desktop(root: std::path::PathBuf, preview: bool, start: Start<'_>) -> Res
     if !preview {
         desktop_entry::install();
     }
-    icebreak_core::keep_discord_files(&root);
+    icebreak_core::prepare(&root);
     let runtime = std::sync::Arc::new(runtime);
     let shell = desktop::Shell::new(runtime.clone());
     rune_window::run(runtime, root, preview, &start, &shell)

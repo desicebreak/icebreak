@@ -1,5 +1,6 @@
 //! Headless tests for image viewer, polls, message forwarding, pins panel,
 //! search panel, and jump-to-present.
+use icebreak_model::capability::Capability;
 
 use std::sync::Arc;
 
@@ -183,7 +184,7 @@ fn pins_panel_opens_shows_items_and_closes() {
         let state = &mut runtime.state.client.app.state;
         let room_id = state.selected.clone().expect("open room");
         if let Some(room) = state.rooms.iter_mut().find(|r| r.id == room_id) {
-            Arc::make_mut(room).capabilities.pins = true;
+            Arc::make_mut(room).capabilities.insert(Capability::Pins);
         }
         let sample = (**state.messages.last().expect("preview message")).clone();
         (room_id, sample)
@@ -215,7 +216,7 @@ fn search_panel_displays_results_and_sorts_and_closes() {
         let state = &mut runtime.state.client.app.state;
         let room_id = state.selected.clone().expect("open room");
         if let Some(room) = state.rooms.iter_mut().find(|r| r.id == room_id) {
-            Arc::make_mut(room).capabilities.search = true;
+            Arc::make_mut(room).capabilities.insert(Capability::Search);
         }
         let place = state.search_place().expect("search place");
         let sample = (**state.messages.last().expect("preview message")).clone();

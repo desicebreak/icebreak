@@ -47,7 +47,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     let state = w.client.state();
     mobile::note(w, cx);
-    if !(state.preview || state.account.is_some()) {
+    if !(state.preview || state.primary().signed_in.is_some()) {
         return signin::view(w);
     }
     let dm_screen = (state.navigation == Navigation::DirectMessages && state.selected.is_none())

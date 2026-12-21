@@ -24,20 +24,22 @@ async fn forwards_with_the_message_added_and_refuses_what_cant_go() {
         .rfind(|message| message.forwardable && !message.content.is_empty())
         .unwrap();
     let mut forward = |item: String, target: &str, note: Option<String>| {
-        let command = Command::Forward {
+        let command = Command::Room(RoomCommand::Forward {
             request: 1,
             room: room.clone(),
             item,
             target: target.into(),
             note,
             silent: false,
-        };
+        });
         self::command(command, Ok(&discord), &mut channels, &done, &events);
     };
     let mut answer = async || {
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                if let Event::Forwarded { result, .. } = received.recv().await.unwrap() {
+                if let Event::Room(RoomEvent::Forwarded { result, .. }) =
+                    received.recv().await.unwrap()
+                {
                     return result;
                 }
             }
@@ -89,7 +91,7 @@ async fn a_servers_card_shows_how_many_of_its_members_are_online() {
     let mut channels = Channels::default();
     let server = discord::server_id(FAKE_GUILD);
     command(
-        Command::Discord(DiscordCommand::ServerPreview {
+        Command::Server(ServerCommand::ServerPreview {
             server: server.clone(),
         }),
         Ok(&discord),
@@ -99,10 +101,10 @@ async fn a_servers_card_shows_how_many_of_its_members_are_online() {
     );
     let answer = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Event::ServerPreview {
+            if let Event::Server(ServerEvent::ServerPreview {
                 server: asked,
                 result,
-            } = received.recv().await.unwrap()
+            }) = received.recv().await.unwrap()
                 && asked == server
             {
                 return result;
@@ -125,7 +127,7 @@ async fn a_server_tags_card_shows_its_servers_profile() {
     let mut channels = Channels::default();
     let server = discord::server_id(FAKE_GUILD);
     command(
-        Command::Discord(DiscordCommand::TagServer {
+        Command::Server(ServerCommand::TagServer {
             server: server.clone(),
         }),
         Ok(&discord),
@@ -135,10 +137,10 @@ async fn a_server_tags_card_shows_its_servers_profile() {
     );
     let answer = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Event::TagServer {
+            if let Event::Server(ServerEvent::TagServer {
                 server: asked,
                 result,
-            } = received.recv().await.unwrap()
+            }) = received.recv().await.unwrap()
                 && asked == server
             {
                 return result;
@@ -316,7 +318,7 @@ fn typing_expires_at_the_earliest_current_deadline_across_rooms() {
     channels.expire_typing(first, &events);
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::Typing { room, names }) if room == "two" && names.is_empty()
+        Ok(Event::Room(RoomEvent::Typing { room, names })) if room == "two" && names.is_empty()
     ));
     assert!(received.try_recv().is_err());
     assert_eq!(channels.typing_deadline, Some(later));
@@ -324,7 +326,7 @@ fn typing_expires_at_the_earliest_current_deadline_across_rooms() {
     channels.expire_typing(later, &events);
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::Typing { room, names }) if room == "one" && names.is_empty()
+        Ok(Event::Room(RoomEvent::Typing { room, names })) if room == "one" && names.is_empty()
     ));
     assert_eq!(channels.typing_deadline, None);
 }

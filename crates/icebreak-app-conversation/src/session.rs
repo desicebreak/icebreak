@@ -1,11 +1,9 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
 use crate::*;
-use icebreak_protocol::chat::Start;
 
 #[doc(hidden)]
 pub trait SessionActions {
-    fn login(&mut self, homeserver: String, username: String, password: String) -> Vec<Effect>;
     fn recover(&mut self, key: String) -> Vec<Effect>;
     fn logout(&mut self) -> Vec<Effect>;
     /// Call when the backend could not accept an effect's command.
@@ -22,28 +20,15 @@ trait SessionHelpers {
 }
 
 impl SessionActions for Application {
-    fn login(&mut self, homeserver: String, username: String, password: String) -> Vec<Effect> {
-        if self.state.busy || self.state.account.is_some() || self.state.preview {
-            return vec![];
-        }
-        let homeserver = homeserver.trim().to_owned();
-        let username = username.trim().to_owned();
-        if homeserver.is_empty() || username.is_empty() || password.is_empty() {
-            self.state.notice = Some("Enter your homeserver, Matrix ID, and password.".into());
-            return vec![];
-        }
-        self.start(Start::Login {
-            homeserver,
-            username,
-            password,
-        })
-    }
-
     fn recover(&mut self, key: String) -> Vec<Effect> {
-        if self.state.busy || self.state.preview || self.state.account.is_none() {
+        if self.state.busy || self.state.preview || self.state.primary().signed_in.is_none() {
             return vec![];
         }
-        if self.state.voice.active() {
+        // Recovery restarts sync, which a Matrix call's store goes with;
+        // another network's call stays as it is.
+        let matrix_call = (self.state.voice.room.as_deref())
+            .is_some_and(|room| Network::of(room) == Network::Matrix);
+        if self.state.voice.active() && matrix_call {
             self.state.notice = Some("Leave voice before recovering this device.".into());
             return vec![];
         }
@@ -54,7 +39,9 @@ impl SessionActions for Application {
         }
         self.state.busy = true;
         self.state.notice = Some("Recovering encryption keys...".into());
-        vec![Effect::Backend(Command::Recover(key))]
+        vec![Effect::Backend(Command::Account(AccountCommand::Recover(
+            key,
+        )))]
     }
 
     fn logout(&mut self) -> Vec<Effect> {
@@ -64,10 +51,13 @@ impl SessionActions for Application {
         if self.state.preview {
             self.reset();
             vec![]
-        } else if self.state.account.is_some() {
+        } else if self.state.primary().signed_in.is_some() {
             self.state.busy = true;
             self.state.notice = Some("Signing out...".into());
-            vec![Effect::Backend(Command::Logout)]
+            let network = self.state.primary().network;
+            vec![Effect::Backend(Command::Account(AccountCommand::Logout(
+                network,
+            )))]
         } else {
             vec![]
         }
@@ -76,31 +66,36 @@ impl SessionActions for Application {
     fn backend_failed(&mut self, command: &Command) {
         match command {
             // A missing picture leaves an initial; it says nothing new.
-            Command::Discord(DiscordCommand::Pictures(_) | DiscordCommand::CancelPictures(_)) => {
+            Command::Media(MediaCommand::Pictures(_) | MediaCommand::CancelPictures(_)) => {
                 return;
             }
+            // The backend's start sends the preference again.
+            Command::Account(AccountCommand::ShowHiddenChannels(_)) => return,
             Command::Voice(_) => {
                 self.state.voice.error = Some("Voice is unavailable. Reconnect and retry.".into());
                 return;
             }
-            Command::Send { room, .. } | Command::Edit { room, .. } => {
+            Command::Room(RoomCommand::Send { room, .. })
+            | Command::Room(RoomCommand::Edit { room, .. }) => {
                 if self.state.sending.as_ref() == Some(room) {
                     self.state.sending = None;
                 }
             }
-            Command::Earlier(room) => {
+            Command::Room(RoomCommand::Earlier(room)) => {
                 if self.state.selected.as_ref() == Some(room) {
                     self.state.loading_history = false;
                     self.state.history_failed = true;
                 }
             }
-            Command::StartDm { .. } => {
+            Command::People(PeopleCommand::StartDm { .. }) => {
                 if let Some(new_dm) = &mut self.state.new_dm {
                     new_dm.starting = false;
                 }
                 self.starting_dm = false;
             }
-            Command::Recover(_) | Command::RefreshTrust | Command::Logout => {
+            Command::Account(AccountCommand::Recover(_))
+            | Command::Account(AccountCommand::RefreshTrust)
+            | Command::Account(AccountCommand::Logout(_)) => {
                 self.state.busy = false;
             }
             _ => {}
@@ -113,11 +108,17 @@ impl SessionActions for Application {
     fn stopped(&mut self) {
         let was_busy = self.state.busy;
         self.state.busy = false;
+        // A sign-in the backend ran for ends with it.
+        if std::mem::take(&mut self.state.sign_in_backend) {
+            for account in self.state.accounts.iter_mut() {
+                account.sign_in = None;
+            }
+        }
         self.state.online = false;
         self.state.sending = None;
         self.state.loading_history = false;
         self.stop_waiting();
-        if self.state.account.is_some() && (self.state.notice.is_none() || was_busy) {
+        if self.state.primary().signed_in.is_some() && (self.state.notice.is_none() || was_busy) {
             self.state.notice = Some(STOPPED.into());
         }
     }

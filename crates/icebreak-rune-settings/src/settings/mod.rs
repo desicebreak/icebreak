@@ -17,6 +17,7 @@ mod form;
 mod games;
 mod keybinds;
 mod language_time;
+mod network;
 mod pages;
 mod picking;
 #[cfg(feature = "plugins")]
@@ -104,6 +105,7 @@ impl WindowSettings2 for Window {
 /// opens, past Voice's own.
 pub fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
     games::apply(prefs);
+    prefs.apply_network_settings();
     language_time::apply_clock(prefs);
 }
 
@@ -168,6 +170,7 @@ pub fn view(w: &Window) -> El {
         Section::LanguageTime => language_time::page(w),
         Section::Accessibility => accessibility::page(w),
         Section::Discord => discord::page(w),
+        Section::Networks => network::page(w),
         Section::Themes => theme::themes_page(w),
         Section::Games => games::page(w),
         Section::ConnectedApps => connected_apps::page(w),

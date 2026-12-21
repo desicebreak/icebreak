@@ -23,7 +23,6 @@ pub trait PluginsHelpers {
     /// event, so the gateway builds a payload for exactly the kinds that would
     /// be handed on. The enabled set is the only thing that changes it, and the
     /// two places that change that call [`Self::watch_gateway`].
-    #[cfg(feature = "discord")]
     fn plugin_kinds(&self) -> u64;
     /// Turns a plugin on or off. The state it settles in comes back as a
     /// [`Notice::Status`], which the page shows, so nothing is guessed here.
@@ -70,13 +69,11 @@ impl PluginsHelpers for Application {
     }
 
     fn watch_gateway(&self, watching: bool) {
-        #[cfg(feature = "discord")]
-        icebreak_discord_text::discord_text::watch_messages(watching, self.plugin_kinds());
-        #[cfg(not(feature = "discord"))]
-        let _ = watching;
+        (icebreak_app_state::state::network_taps()
+            .plugins
+            .watch_messages)(watching, self.plugin_kinds());
     }
 
-    #[cfg(feature = "discord")]
     fn plugin_kinds(&self) -> u64 {
         let Some(plugins) = self.state.plugins.as_deref() else {
             return 0;
@@ -199,8 +196,10 @@ impl PluginsHelpers for Application {
         if invocation.room.is_none() {
             invocation.room.clone_from(&self.state.selected);
         }
-        if let Some(plugins) = self.state.plugins.as_mut() {
-            plugins.run_command(&plugin, invocation);
+        if let Some(plugins) = self.state.plugins.as_mut()
+            && let Err(reason) = plugins.run_command(&plugin, invocation)
+        {
+            self.state.notice = Some(reason);
         }
         vec![]
     }
@@ -209,7 +208,11 @@ impl PluginsHelpers for Application {
         self.state.selected.as_deref().map_or_else(
             || {
                 plugin_network(Network::of(
-                    self.state.account.as_deref().unwrap_or_default(),
+                    self.state
+                        .primary()
+                        .signed_in
+                        .as_deref()
+                        .unwrap_or_default(),
                 ))
             },
             |room| plugin_network(Network::of(room)),

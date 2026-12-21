@@ -9,6 +9,7 @@
 //! menu, opens Discord's "New Thread" form beside the channel, in place of
 //! its member list: a name, whether it's private, and the first message,
 //! which Icebreak sends once the thread opens beside the channel.
+use icebreak_model::capability::Capability;
 
 use crate::prelude::*;
 use crate::*;
@@ -142,12 +143,11 @@ impl ThreadsQueries for Application {
     }
 
     fn thread_starts(&self, room: &str) -> (bool, bool) {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(channel) = server
-                .text_channels
-                .iter()
-                .find(|known| known.id == channel)
+        if let Some(channel) = self
+            .state
+            .directory_of(room)
+            .channel_facts(room)
+            .filter(|facts| facts.text)
         {
             let public = self.may(room, Permission::CreatePublicThreads)
                 && self.may(room, Permission::ReadHistory);
@@ -159,10 +159,10 @@ impl ThreadsQueries for Application {
     }
 
     fn can_start_threads(&self) -> bool {
-        self.state.discord_online
+        self.state.discord().online
             && self
                 .state
-                .conversation_that(|can| can.threads)
+                .conversation_that(|can| can.contains(Capability::Threads))
                 .is_some_and(|room| !room.direct && !room.voice && room.parent.is_none())
             && self
                 .state
@@ -196,9 +196,7 @@ impl ThreadsActions for Application {
 
     fn close_threads(&mut self) -> Vec<Effect> {
         match self.state.threads.take() {
-            Some(_) => vec![Effect::Backend(Command::Discord(
-                DiscordCommand::CloseThreads,
-            ))],
+            Some(_) => vec![Effect::Backend(Command::Room(RoomCommand::CloseThreads))],
             None => vec![],
         }
     }
@@ -279,7 +277,7 @@ impl ThreadsActions for Application {
                 .filter(|room| room.parent.is_none())
                 .map(|room| room.id.clone()),
         };
-        let Some(room) = room.filter(|_| self.state.discord_online) else {
+        let Some(room) = room.filter(|_| self.state.discord().online) else {
             return vec![];
         };
         let (public, private) = self.thread_starts(&room);
@@ -304,10 +302,10 @@ impl ThreadsActions for Application {
             .filter(|draft| !draft.is_empty())
         {
             body = draft;
-            effects.push(Effect::Backend(Command::SaveDraft {
+            effects.push(Effect::Backend(Command::Room(RoomCommand::SaveDraft {
                 room: room.clone(),
                 body: String::new(),
-            }));
+            })));
         }
         let only_private = message.is_none() && private && !public;
         self.state.new_thread = Some(NewThread {
@@ -418,15 +416,13 @@ impl ThreadsActions for Application {
         }
         form.starting = true;
         form.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::StartThread {
-                room: form.room.clone(),
-                message: form.message.clone(),
-                name,
-                private: form.private,
-                location: form.location,
-            },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::StartThread {
+            room: form.room.clone(),
+            message: form.message.clone(),
+            name,
+            private: form.private,
+            location: form.location,
+        }))]
     }
 
     fn close_new_thread(&mut self, sure: bool) {
@@ -478,23 +474,6 @@ impl ThreadsActions for Application {
 
 impl ThreadsHelpers for Application {
     fn known_threads(&self, room: &str) -> Vec<ListedThread> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room)
-            && let Some(snapshot) = &self.discord
-        {
-            let names = snapshot.names.read();
-            return server
-                .threads()
-                .filter(|thread| {
-                    thread.parent.as_deref() == Some(channel)
-                        && thread.marks.access != icebreak_discord_proto::ready::Access::Hidden
-                })
-                .filter_map(|thread| {
-                    discord::listed_thread(server, &names, thread.channel, thread.marks)
-                })
-                .collect();
-        }
-        let _ = room;
-        vec![]
+        self.state.directory_of(room).known_threads(room)
     }
 }

@@ -32,7 +32,9 @@ fn the_voice_panels_channel_line_opens_the_call_unless_it_shows() {
     app.dispatch(Action::GoToCall);
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     app.dispatch(Action::GoToCall);
     assert_eq!(app.state.dm_screen, None);
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
@@ -183,7 +185,9 @@ fn clicking_a_voice_channel_joins_it_where_you_are_and_asks_before_leaving_anoth
     assert_eq!(app.state.selected.as_deref(), Some("lounge"));
     assert!(app.state.switch_voice.is_none());
     // Another server's channel asks first, and still doesn't show.
-    app.dispatch(Action::Navigate(Navigation::Server("coop".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("coop".into()),
+    )));
     app.dispatch(Action::SelectRoom("looking-for-group".into()));
     app.dispatch(Action::SelectRoom("party-voice".into()));
     assert_eq!(app.state.voice.room.as_deref(), Some("lounge"));
@@ -195,14 +199,20 @@ fn clicking_a_voice_channel_joins_it_where_you_are_and_asks_before_leaving_anoth
     assert_eq!(app.state.voice.room.as_deref(), Some("party-voice"));
     assert_eq!(app.state.selected.as_deref(), Some("looking-for-group"));
     // The voice dock's channel line goes to the call.
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::Open("party-voice".into()));
     assert_eq!(app.state.selected.as_deref(), Some("party-voice"));
     assert!(!app.state.voice_chat);
     // Coming back to a server restores its voice channel without joining it.
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::Voice(icebreak_model::voice::Command::Leave));
-    app.dispatch(Action::Navigate(Navigation::Server("coop".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("coop".into()),
+    )));
     assert_eq!(app.state.selected.as_deref(), Some("party-voice"));
     assert!(!app.state.voice.active() && app.state.switch_voice.is_none());
     app.dispatch(Action::SelectRoom("party-voice".into()));
@@ -216,7 +226,7 @@ fn a_voice_channel_whose_chat_mentions_you_opens_its_chat_as_it_joins() {
     let mut room = preview_room(id, "Lounge", false, 3);
     room.voice = true;
     room.mentions = 1;
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state.rooms.push(Arc::new(room));
     Arc::make_mut(&mut app.state.servers[0])
         .channels
@@ -228,7 +238,9 @@ fn a_voice_channel_whose_chat_mentions_you_opens_its_chat_as_it_joins() {
             .any(|room| room.id == id && room.voice_chat())
     );
     let server = app.state.servers[0].id.clone();
-    app.dispatch(Action::Navigate(Navigation::Server(server)));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server(server),
+    )));
 
     let effects = app.dispatch(Action::SelectRoom(id.into()));
     assert_eq!(app.state.selected.as_deref(), Some(id));
@@ -245,7 +257,7 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
     let mut room = preview_room(id, "Lounge", false, 3);
     room.voice = true;
     room.join_locked = true;
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state.rooms.push(Arc::new(room));
     Arc::make_mut(&mut app.state.servers[0])
         .channels
@@ -253,7 +265,7 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
     let opens = |effects: &[Effect]| {
         effects.iter().any(|effect| {
             matches!(
-                effect, Effect::Backend(Command::Open(room)) if room == id
+                effect, Effect::Backend(Command::Room(RoomCommand::Open(room))) if room == id
             )
         })
     };
@@ -274,27 +286,26 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
             .any(|effect| matches!(effect, Effect::Backend(Command::Voice(_))))
     );
     assert!(app.state.voice_chat && !app.state.can_join_voice(id));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: id.into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_write());
     app.dispatch(Action::SetDraft("Hello from voice chat".into()));
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { room, body, .. } if room == id && body == "Hello from voice chat"
+        Command::Room(RoomCommand::Send { room, body, .. }) if room == id && body == "Hello from voice chat"
     ));
     assert!(app.dispatch(Action::Earlier).iter().any(|effect| matches!(
-        effect, Effect::Backend(Command::Earlier(room)) if room == id
+        effect, Effect::Backend(Command::Room(RoomCommand::Earlier(room))) if room == id
     )));
 
     // The header switches back to its call and to its chat again.
     let effects = app.dispatch(Action::ShowVoiceChat(false));
-    assert!(
-        effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::CloseRoom)))
-    );
+    assert!(effects.iter().any(|effect| matches!(
+        effect,
+        Effect::Backend(Command::Room(RoomCommand::CloseRoom))
+    )));
     assert!(!app.state.voice_chat && !app.state.can_write());
     assert!(opens(&app.dispatch(Action::ShowVoiceChat(true))));
     assert!(

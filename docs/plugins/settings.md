@@ -4,6 +4,11 @@ Settings → Plugins is section 10 of the settings screen. It exists only in a
 build of the `plugins` Cargo feature, which is on by default: without it,
 Settings doesn't list the page.
 
+The installed list and plugin details show the networks each plugin supports.
+A plugin with no matching linked account shows as unavailable. Linking an
+account makes it available without changing its enabled switch. Plugins
+without a network list show **All networks**.
+
 The plugin system opens itself: a session starting opens it, and so does any
 request from the page, so installing a plugin with nothing running installs it
 rather than answering that the system isn't there. A run started with
@@ -403,7 +408,7 @@ plugins off differ, when the window's plugin changes are built again.
 Every Discord request Icebreak makes for a plugin (a call it made, and what that
 call starts) is counted against the plugin
 ([`rates.rs`](../../crates/icebreak-plugins-store/src/rates.rs)): the bridge marks the
-command (`DiscordCommand::ForPlugin`), and the Discord client carries it out
+command (`PluginCommand::OnBehalf`), and the Discord client carries it out
 with a copy of the account's API that shares its login and its limits and tells
 the plugin how each request met them: how long Icebreak held it to stay inside a
 limit, what Discord said is left of the route's bucket, and whether Discord

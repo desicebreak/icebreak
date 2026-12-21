@@ -4,7 +4,7 @@
 //! `Action::Send` runs the command.
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, CommandRow};
+use icebreak_app_state::{Action, CommandRow, OverlayAction};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
@@ -37,7 +37,7 @@ impl WindowCommands for Window {
         } else {
             (command.focused + 1) % count
         };
-        self.dispatch(Action::FocusCommandOption(next));
+        self.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(next)));
         true
     }
 
@@ -150,7 +150,7 @@ fn command_row(w: &Window, look: &Look, index: usize, item: &CommandRow, command
         .radius(6.0)
         .hover(look.hover)
         .on_press(move |w: &mut Window, tx: &mut Tx| {
-            w.dispatch(Action::PickCommand(index));
+            w.dispatch(Action::Overlay(OverlayAction::PickCommand(index)));
             tx.focus_when_shown("composer", false);
         })
         .child(badge)
@@ -225,7 +225,7 @@ pub fn pills_bar(w: &Window) -> Option<El> {
                     if is_file {
                         w.pick_command_file(index);
                     } else {
-                        w.dispatch(Action::FocusCommandOption(index));
+                        w.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(index)));
                     }
                 },
             )
@@ -240,7 +240,7 @@ pub fn pills_bar(w: &Window) -> Option<El> {
             "×",
             icebreak_rune_kit::widgets::Kind::Plain,
             |w| {
-                w.dispatch(Action::CloseCommand(false));
+                w.dispatch(Action::Overlay(OverlayAction::CloseCommand(false)));
             },
         )
         .label(tr("Cancel")),

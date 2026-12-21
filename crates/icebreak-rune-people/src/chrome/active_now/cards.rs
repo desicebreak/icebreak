@@ -135,7 +135,7 @@ pub(super) fn cards(state: &AppState) -> Vec<Card> {
     let spots = voice_spots(state);
     let mut groups: Vec<Vec<&Friend>> = Vec::new();
     let mut index: HashMap<Group<'_>, usize> = HashMap::new();
-    for friend in &state.friends {
+    for friend in state.discord().friends.iter() {
         let group = match spots.get(friend.id.as_str()) {
             Some(spot) => Group::Voice(spot.0),
             None => match friend

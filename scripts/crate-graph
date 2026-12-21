@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prints the workspace crate graph by layer; --check fails on a forbidden edge.
 
-Usage: scripts/crate-graph [--check] [--edges]
+Usage: scripts/crate-graph [--check] [--edges] [-v]
 
 It reads `cargo metadata --no-deps --offline`, so it compiles nothing and
 needs no network. Every edge between workspace crates counts, whether it is a
@@ -17,6 +17,7 @@ docs/architecture.md describes as the layers:
            helper: depend on no `icebreak-app-*`, `icebreak-core` or
            `icebreak-rune*` crate.
   app      `icebreak-app-*`: depend on no `icebreak-core` or `icebreak-rune*`.
+
   core     `icebreak-core`: the assembler; depends on no window crate.
   window   `icebreak-rune*`: depend on `icebreak-core` only where
            WINDOW_CORE_EDGES lists it. No window crate depends on
@@ -26,9 +27,30 @@ docs/architecture.md describes as the layers:
            mobile).
 
 A crate of no kind fails the check, so a new crate is given one here.
+
+Naming a network. The app, leaf (but not the networks' own), core and window
+crates name no network (`icebreak-discord*`, `icebreak-matrix`): a network
+reaches them through the model's `Directory`, the `Network` trait and the
+tables core fills. "Naming" is four counts per crate, measured the same way
+by --check and by the baseline below:
+
+  deps   the network crates in its Cargo.toml (any kind of dependency)
+  src    the lines of its `.rs` files (not under `target/`) that match
+         `icebreak_(discord|matrix)`
+  cfg    the lines that match `feature = "(discord|matrix)"`
+  feats  the Cargo features named `discord` or `matrix`: its own, and those it
+         turns on in a dependency (`features = ["discord"]`, `dep/discord`)
+
+A crate not in NETWORK_BASELINE has none of them. A crate in it may have at
+most the counts listed, and the counts only go down: --check fails when a
+crate is over its entry and also when an entry is above the crate's count, so
+the commit that removes a use lowers the entry in the same diff. `-v` prints
+every crate's counts beside its entry. scripts/check and CI also grep the
+app, model, protocol and window crates for the cfgs alone, with no baseline.
 """
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -57,18 +79,96 @@ PROGRAMS = {"icebreak", "icebreak-mobile", "icebreak-test-hosts"}
 # Only these depend on `icebreak-rune`, the window's assembler.
 RUNE_USERS = {"icebreak", "icebreak-mobile"}
 
-# The service crates a leaf crate names: the protocol carries Discord's
-# snapshot in `Event::Discord` (its `discord` feature), and the plugin types
-# are re-exported from the plugin crates that define them (its `plugins`
-# feature).
+# The service crates a leaf crate names: the plugin types are re-exported
+# from the plugin crates that define them (its `plugins` feature).
 LEAF_SERVICE_EDGES = {
-    "icebreak-protocol": {"icebreak-discord-api", "icebreak-discord-proto"},
     "icebreak-plugin-types": {
         "icebreak-plugins",
         "icebreak-plugins-store",
         "icebreak-plugins-ui",
     },
 }
+
+
+def network(name):
+    return name == "icebreak-matrix" or name == "icebreak-discord" or name.startswith(
+        "icebreak-discord-"
+    )
+
+
+SOURCE_REF = re.compile(r"icebreak_(discord|matrix)")
+CFG_REF = re.compile(r'feature = "(discord|matrix)"')
+NETWORK_FEATURES = {"discord", "matrix"}
+
+# What the crates that still name a network may name, at most; see "Naming a
+# network" in the docstring. Lower an entry (or delete it, when every count
+# is 0) in the commit that removes a use; --check fails on an entry above the
+# crate's count. `deps` is exact. Core assembles the networks until each one
+# registers itself from the program; the window crates take the Discord
+# crates' types and the `discord` feature of the shared crates until then.
+NETWORK_BASELINE = {
+    "icebreak-app-plugins": {
+        "src": 0,
+        "cfg": 0,
+        "feats": 1,
+        "deps": set(),
+    },
+    "icebreak-core": {
+        "src": 237,
+        "cfg": 193,
+        "feats": 3,
+        "deps": {"icebreak-discord-api", "icebreak-discord-proto", "icebreak-discord-text", "icebreak-discord-voice", "icebreak-discord-voice-net"},
+    },
+    "icebreak-rune": {
+        "src": 6,
+        "cfg": 0,
+        "feats": 5,
+        "deps": {"icebreak-discord-api", "icebreak-discord-proto"},
+    },
+    "icebreak-rune-calls": {
+        "src": 0,
+        "cfg": 0,
+        "feats": 2,
+        "deps": set(),
+    },
+    "icebreak-rune-kit": {
+        "src": 2,
+        "cfg": 0,
+        "feats": 4,
+        "deps": {"icebreak-discord-text", "icebreak-discord-voice"},
+    },
+    "icebreak-rune-nav": {
+        "src": 0,
+        "cfg": 0,
+        "feats": 1,
+        "deps": set(),
+    },
+    "icebreak-rune-people": {
+        "src": 5,
+        "cfg": 0,
+        "feats": 1,
+        "deps": {"icebreak-discord-proto"},
+    },
+    "icebreak-rune-server-admin": {
+        "src": 0,
+        "cfg": 0,
+        "feats": 1,
+        "deps": set(),
+    },
+    "icebreak-rune-settings": {
+        "src": 3,
+        "cfg": 0,
+        "feats": 4,
+        "deps": {"icebreak-discord-voice"},
+    },
+    "icebreak-rune-timeline": {
+        "src": 0,
+        "cfg": 0,
+        "feats": 1,
+        "deps": set(),
+    },
+}
+
 
 # The window crates that take something from `icebreak-core` itself; see
 # "What the window takes from core" in docs/client/structure.md. A new edge
@@ -111,13 +211,21 @@ def load():
     packages = json.loads(out)["packages"]
     names = {p["name"] for p in packages}
     graph = {}
+    info = {}
     for p in packages:
         edges = {}
+        feats = sum(1 for f in p["features"] if f in NETWORK_FEATURES)
         for d in p["dependencies"]:
             if d["name"] in names and d["name"] != p["name"]:
                 edges.setdefault(d["name"], set()).add(d["kind"] or "normal")
+            feats += len(NETWORK_FEATURES.intersection(d["features"]))
+        for enabled in p["features"].values():
+            feats += sum(
+                1 for e in enabled if "/" in e and e.rsplit("/", 1)[-1] in NETWORK_FEATURES
+            )
         graph[p["name"]] = edges
-    return graph
+        info[p["name"]] = {"dir": Path(p["manifest_path"]).parent, "feats": feats}
+    return graph, info
 
 
 def levels(graph):
@@ -179,6 +287,93 @@ def violations(graph):
     return found
 
 
+def source_counts(directory):
+    """The lines of `directory`'s `.rs` files naming a network crate and its feature."""
+    src = cfg = 0
+    for path in sorted(directory.rglob("*.rs")):
+        if "target" in path.relative_to(directory).parts:
+            continue
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            src += bool(SOURCE_REF.search(line))
+            cfg += bool(CFG_REF.search(line))
+    return src, cfg
+
+
+def names_networks(name):
+    """Whether the rule in "Naming a network" covers this crate."""
+    return kind(name) in ("app", "core", "window") or (
+        kind(name) == "leaf" and not network(name)
+    )
+
+
+NONE = {"deps": set(), "src": 0, "cfg": 0, "feats": 0}
+WHAT = {
+    "src": "source lines naming icebreak_discord/icebreak_matrix",
+    "cfg": 'lines with feature = "discord"/"matrix"',
+    "feats": "Cargo features named discord/matrix",
+}
+
+
+def measure(graph, info):
+    """Each covered crate's counts, as the baseline lists them."""
+    counts = {}
+    for name in sorted(graph):
+        if not names_networks(name):
+            continue
+        src, cfg = source_counts(info[name]["dir"])
+        counts[name] = {
+            "deps": {d for d in graph[name] if network(d)},
+            "src": src,
+            "cfg": cfg,
+            "feats": info[name]["feats"],
+        }
+    return counts
+
+
+def network_violations(counts):
+    found = []
+    for name in sorted(set(counts) | set(NETWORK_BASELINE)):
+        if name not in counts:
+            found.append(f"{name}: in NETWORK_BASELINE, but not a crate that rule covers")
+            continue
+        now, base = counts[name], NETWORK_BASELINE.get(name, NONE)
+        extra = sorted(now["deps"] - base["deps"])
+        gone = sorted(base["deps"] - now["deps"])
+        if extra:
+            found.append(
+                f"{name}: depends on the network crate(s) {', '.join(extra)}; "
+                "a network reaches this crate through the Network trait, not a dependency"
+            )
+        if gone:
+            found.append(
+                f"{name}: no longer depends on {', '.join(gone)}; "
+                "remove it from its NETWORK_BASELINE entry"
+            )
+        for key in ("src", "cfg", "feats"):
+            if now[key] > base[key]:
+                found.append(
+                    f"{name}: {now[key]} {WHAT[key]}, over its baseline of {base[key]}; "
+                    "a network reaches this crate through the Network trait"
+                )
+            elif now[key] < base[key]:
+                found.append(
+                    f"{name}: {now[key]} {WHAT[key]}, below its baseline of {base[key]}; "
+                    "lower it in NETWORK_BASELINE in this commit"
+                )
+    return found
+
+
+def show_counts(counts):
+    print("naming a network: now (baseline)")
+    for name, now in counts.items():
+        base = NETWORK_BASELINE.get(name, NONE)
+        if now == NONE and base == NONE:
+            continue
+        cells = " ".join(f"{k}={now[k]}({base[k]})" for k in ("src", "cfg", "feats"))
+        deps = ",".join(sorted(now["deps"])) or "-"
+        print(f"  {name}: {cells} deps={deps}")
+
+
 def show(graph, edges):
     depth = levels(graph)
     for level in range(max(depth.values()) + 1):
@@ -193,12 +388,16 @@ def show(graph, edges):
 
 def main():
     args = sys.argv[1:]
-    if any(a not in ("--check", "--edges") for a in args):
+    if any(a not in ("--check", "--edges", "-v") for a in args):
         sys.exit(__doc__.split("\n\n")[1].strip())
-    graph = load()
+    graph, info = load()
     if "--check" in args:
         levels(graph)  # also fails on a cycle
         found = violations(graph)
+        counts = measure(graph, info)
+        found += network_violations(counts)
+        if "-v" in args:
+            show_counts(counts)
         for line in found:
             print(line)
         if found:

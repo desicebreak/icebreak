@@ -232,7 +232,7 @@ fn open_folder_is_kept_for_the_window_and_checked() {
     };
     let mut servers = owned(&app.state.servers);
     servers[0].folder = Some(folder);
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: owned(&app.state.rooms),
         servers,
     }));
@@ -276,7 +276,7 @@ fn open_folders_are_known_and_read_from_servers_folders() {
         folder: Some(folder),
         ..servers[0].clone()
     });
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: owned(&app.state.rooms),
         servers,
     }));

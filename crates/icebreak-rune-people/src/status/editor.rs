@@ -1,6 +1,6 @@
 //! The custom status's dialog: an emoji, words, and when it clears.
 
-use icebreak_app_state::{Action, ClearAfter};
+use icebreak_app_state::{Action, ClearAfter, SettingsAction};
 use icebreak_text::i18n::{later, tr};
 use rune::{El, TextEdit, row, text};
 
@@ -28,7 +28,7 @@ pub fn sync(w: &mut Window) -> bool {
     let open = w.client.state().status_editor.is_some();
     match (open, w.areas.profile.status.is_some()) {
         (true, false) => {
-            let current = w.client.state().custom_status.as_ref();
+            let current = w.client.state().discord().custom_status.as_ref();
             w.areas.profile.status_text = TextEdit::new(
                 current
                     .map(|status| status.text.clone())
@@ -57,7 +57,7 @@ fn save(w: &mut Window) {
     let Some(draft) = &w.areas.profile.status else {
         return;
     };
-    let action = Action::SetCustomStatus {
+    let action = Action::Settings(SettingsAction::SetCustomStatus {
         emoji: draft.emoji.clone(),
         text: w.areas.profile.status_text.text.clone(),
         clear_after: match draft.clear {
@@ -67,12 +67,12 @@ fn save(w: &mut Window) {
             4 => ClearAfter::Today,
             _ => ClearAfter::Never,
         },
-    };
+    });
     w.dispatch(action);
 }
 
 fn cancel(w: &mut Window) {
-    w.dispatch(Action::CloseStatusEditor);
+    w.dispatch(Action::Settings(SettingsAction::CloseStatusEditor));
 }
 
 /// Escape cancels the dialog.
@@ -143,14 +143,15 @@ pub fn dialog(w: &Window) -> Option<El> {
         parts.push(form::error(look, error));
     }
     let mut foot = row().w_full().gap(8.0).items_center();
-    if state.custom_status.is_some() {
+    if state.discord().custom_status.is_some() {
         foot = foot.child(button(
             look,
             "status/clear-status",
             tr("Clear status"),
             Kind::Plain,
             (!editor.saving).then_some(
-                (|w: &mut Window| w.dispatch(Action::ClearCustomStatus)) as fn(&mut Window),
+                (|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::ClearCustomStatus)))
+                    as fn(&mut Window),
             ),
         ));
     }

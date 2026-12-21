@@ -20,6 +20,22 @@ pub struct GifCategory {
     pub src: String,
 }
 
+/// The size the sticker picker's tiles download a sticker's picture at.
+pub const STICKER_TILE_SIZE: u32 = 96;
+
+/// The most stickers an account keeps among its favourites, as Discord's
+/// client allows.
+pub const MOST_FAVORITE_STICKERS: usize = 250;
+
+/// A server's own stickers, by its id.
+#[derive(Clone, Debug, Default)]
+pub struct ServerStickers {
+    /// The server's own id, as its network writes it.
+    pub id: String,
+    pub name: String,
+    pub stickers: Vec<Sticker>,
+}
+
 /// A sticker the sticker picker offers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sticker {

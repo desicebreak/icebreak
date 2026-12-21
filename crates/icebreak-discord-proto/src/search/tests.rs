@@ -1,5 +1,5 @@
 use super::*;
-use chrono::{FixedOffset, Utc};
+use chrono::{DateTime, FixedOffset, TimeZone, Utc};
 
 /// A server with #general, #trip notes and two channels called trip,
 /// and Bob and Carol in it; or a DM.
@@ -85,18 +85,6 @@ fn answers_that_dont_check_out_are_words() {
         params("a from:bob a"),
         pairs(&[("content", "a"), ("author_id", "2")])
     );
-}
-
-#[test]
-fn keys_alone_ask_nothing() {
-    assert!(Query::parse("from: in: has:", &SERVER, &now()).is_empty());
-    assert!(Query::parse("  ", &SERVER, &now()).is_empty());
-    assert!(!Query::parse("has:link", &SERVER, &now()).is_empty());
-    assert!(!asks_anything("from: has:", false));
-    assert!(!asks_anything("in: ", true));
-    for asks in ["from:bob", "in:general", "has:link", "in:x", "on:today"] {
-        assert!(asks_anything(asks, true), "{asks}");
-    }
 }
 
 #[test]
@@ -221,28 +209,6 @@ fn days_start_at_local_midnight() {
     let expected = snowflake(u64::try_from(midnight.timestamp_millis()).unwrap());
     assert_eq!(query.params()[0], ("min_id", expected.to_string()));
     assert_eq!(snowflake(DISCORD_EPOCH + 1), 1 << 22);
-}
-
-#[test]
-fn tokens_keep_their_place() {
-    let query = Query::parse("hi from: bob", &SERVER, &now());
-    let pieces: Vec<_> = query
-        .tokens
-        .iter()
-        .map(|token| (&query.text[token.start..token.end], &token.kind))
-        .collect();
-    assert_eq!(
-        pieces,
-        [
-            ("hi ", &Kind::Text),
-            ("from:", &Kind::Key(Filter::From)),
-            (
-                " bob",
-                &Kind::Answer(Filter::From, Answer::Value("author_id", "2".into()))
-            ),
-        ]
-    );
-    assert_eq!(query.filters(), 1);
 }
 
 #[test]

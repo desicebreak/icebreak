@@ -236,10 +236,15 @@ fn heading_words(forwarding: &Forwarding) -> String {
     }
 }
 
-/// Where there is nowhere to forward: Discord's words for no results, or
+/// Where there is nowhere to forward: Discord's words for no results where
+/// its places are ranked by use, or
 /// that nothing matches, or that a Matrix message needs an encrypted room.
 fn empty_words(forwarding: &Forwarding) -> &'static str {
-    if Network::of(&forwarding.room) == Network::Discord {
+    if Network::of(&forwarding.room)
+        .info()
+        .accounts
+        .contains(icebreak_model::capability::AccountCapability::PlacesUsed)
+    {
         tr("We searched far and wide. Unfortunately, no results were found.")
     } else if !forwarding.query.is_empty() {
         tr("No conversations match.")

@@ -6,10 +6,10 @@ fn typing_shows_for_the_open_conversation() {
     let mut app = connected();
     // The line as it reads, with each name in brackets: names are strong.
     let typing = |app: &mut Application, room: &str, names: &[&str]| {
-        app.apply(Event::Typing {
+        app.apply(Event::Room(RoomEvent::Typing {
             room: room.into(),
             names: names.iter().map(|name| (*name).to_owned()).collect(),
-        });
+        }));
         app.state
             .typing_line()
             .into_iter()
@@ -54,7 +54,10 @@ fn typing_shows_for_the_open_conversation() {
     app.dispatch(Action::SetDraft("Hi".into()));
     assert!(matches!(
         app.dispatch(Action::SetDraft(String::new())).as_slice(),
-        [Effect::Backend(Command::Typing { typing: false, .. }), ..]
+        [
+            Effect::Backend(Command::Room(RoomCommand::Typing { typing: false, .. })),
+            ..
+        ]
     ));
 }
 
@@ -84,7 +87,10 @@ fn typing_in_a_dm_marks_its_row_until_the_typers_stop() {
     // the backends never name this account among the typers.
     assert!(matches!(
         app.dispatch(Action::SetDraft("Hi".into())).as_slice(),
-        [Effect::Backend(Command::Typing { typing: true, .. }), ..]
+        [
+            Effect::Backend(Command::Room(RoomCommand::Typing { typing: true, .. })),
+            ..
+        ]
     ));
     assert!(typing_dms(&app).is_empty());
 }
@@ -97,7 +103,9 @@ fn a_discord_dms_typing_outlives_a_room_switch_and_a_matrix_ones_doesnt() {
     typing_in(&mut app, discord, &["Sam"]);
     typing_in(&mut app, "dm", &["Bob"]);
     // Discord says who types in every channel, Matrix only in the open one.
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("general".into()));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
     assert_eq!(typing_dms(&app), [discord]);
@@ -114,7 +122,9 @@ fn a_matrix_dms_typing_goes_as_its_room_closes_and_a_late_word_marks_nothing() {
     assert_eq!(typing_dms(&app), ["dm"]);
     // The Friends screen closes the room with none opening after it, and
     // Matrix stops saying who types there: no word that Bob stopped comes.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert_eq!(app.state.selected, None);
     assert!(typing_dms(&app).is_empty());
     // A word Matrix sent before it stopped, arriving late, marks nothing.
@@ -133,7 +143,7 @@ fn signing_out_of_discord_forgets_who_types_there() {
     // The session whose timers would end them is gone, so they go with
     // it, as Discord's own list of typers empties when it connects. The
     // same DM under the next account starts with nobody typing.
-    app.apply(Event::DiscordUnlinked);
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert_eq!(typing_dms(&app), ["dm"]);
     assert_eq!(app.state.typing.keys().collect::<Vec<_>>(), ["dm"]);
 }
@@ -142,7 +152,9 @@ fn signing_out_of_discord_forgets_who_types_there() {
 fn members_belong_to_the_selected_text_room() {
     let mut app = connected();
     assert!(!app.state.lists_members(), "one-to-one DMs list no members");
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.lists_members() && app.state.members.is_none());
     let member = ChatMember {
         bot: false,
@@ -167,34 +179,34 @@ fn members_belong_to_the_selected_text_room() {
         boosting_since: None,
         color_end: None,
     };
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "games".into(),
         members: Ok(vec![member.clone()]),
-    });
+    }));
     assert!(
         app.state.members.is_none(),
         "another room's members are stale"
     );
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "general".into(),
         members: Ok(vec![member]),
-    });
+    }));
     assert!(matches!(&app.state.members, Some(Ok(members)) if members.len() == 1));
     let late = "Discord didn't send this channel's member list.";
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "general".into(),
         members: Err(late),
-    });
+    }));
     assert!(
         matches!(&app.state.members, Some(Ok(members)) if members.len() == 1),
         "the list that came stays"
     );
     app.dispatch(Action::SelectRoom("games".into()));
     assert!(app.state.members.is_none());
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "games".into(),
         members: Err(late),
-    });
+    }));
     assert_eq!(app.state.members, Some(Err(late)), "loading ends");
     app.dispatch(Action::Open("lounge".into()));
     assert!(!app.state.lists_members());
@@ -249,7 +261,7 @@ fn discord_rooms_offer_the_accounts_reactions_as_discord_does() {
     // Discord seeds an account that never reacted with 100 and thumbs up
     // and down counted twice.
     assert_eq!(app.frequent_reactions(3), ["💯", "👍", "👎"]);
-    app.state.discord_emojis.reactions = vec!["sob".into(), "skull".into()];
+    app.state.discord_mut().emojis.reactions = vec!["sob".into(), "skull".into()];
     assert_eq!(
         app.frequent_reactions(3),
         ["😭", "💀", "💯"],
@@ -257,7 +269,11 @@ fn discord_rooms_offer_the_accounts_reactions_as_discord_does() {
     );
     // A custom emoji this account can't reach, and one this device used,
     // would be empty squares: they're left out.
-    app.state.discord_emojis.reactions.insert(0, "4242".into());
+    app.state
+        .discord_mut()
+        .emojis
+        .reactions
+        .insert(0, "4242".into());
     app.remember_reaction_uses(HashMap::from([
         ("gone:4243".into(), 9),
         ("🔥".into(), 2),
@@ -276,10 +292,10 @@ fn blocked_messages_can_leave_the_timeline_and_come_back() {
         blocked: true,
         ..message("e:$troll", false)
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false), blocked]),
-    });
+    }));
     let items = |app: &Application| -> Vec<String> {
         app.state
             .messages
@@ -302,20 +318,23 @@ fn pinning_a_message_takes_leave_and_unpins_a_pinned_one() {
     pinned.pinned = true;
     let mut pinnable = message("e:$pinnable", false);
     pinnable.can_pin = true;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("e:$bob", false), pinnable, pinned]),
-    });
+    }));
     assert!(app.dispatch(Action::PinMessage("e:$bob".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::PinMessage("e:$pinnable".into())).as_slice(),
-        [Effect::Backend(Command::Pin { room, item, pinned: true })]
+        [Effect::Backend(Command::Room(RoomCommand::Pin { room, item, pinned: true }))]
             if room == "dm" && item == "e:$pinnable"
     ));
     assert!(matches!(
         app.dispatch(Action::PinMessage("e:$pinned".into()))
             .as_slice(),
-        [Effect::Backend(Command::Pin { pinned: false, .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Pin {
+            pinned: false,
+            ..
+        }))]
     ));
 }
 
@@ -347,17 +366,17 @@ fn suppressing_embeds_asks_the_backend_only_when_allowed() {
     let mut app = connected();
     let mut allowed = message("d:10", true);
     allowed.can_suppress_embeds = true;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:9", false), allowed]),
-    });
+    }));
     assert!(
         app.dispatch(Action::SuppressEmbeds("d:9".into()))
             .is_empty()
     );
     assert!(matches!(
         app.dispatch(Action::SuppressEmbeds("d:10".into())).as_slice(),
-        [Effect::Backend(Command::SuppressEmbeds { room, item })]
+        [Effect::Backend(Command::Room(RoomCommand::SuppressEmbeds { room, item }))]
             if room == "dm" && item == "d:10"
     ));
 }
@@ -367,17 +386,19 @@ fn only_an_answer_only_this_account_sees_is_dismissed() {
     let mut app = connected();
     let mut ephemeral = message("d:5", false);
     ephemeral.flags = 1 << 6;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![message("d:4", false), ephemeral]),
-    });
+    }));
     assert!(
-        app.dispatch(Action::DismissEphemeral("d:4".into()))
-            .is_empty()
+        app.dispatch(Action::Overlay(OverlayAction::DismissEphemeral(
+            "d:4".into()
+        )))
+        .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::DismissEphemeral("d:5".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DismissEphemeral { room, item }))]
+        app.dispatch(Action::Overlay(OverlayAction::DismissEphemeral("d:5".into()))).as_slice(),
+        [Effect::Backend(Command::Apps(AppsCommand::DismissEphemeral { room, item }))]
             if room == "dm" && item == "d:5"
     ));
 }
@@ -387,7 +408,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     let mut app = connected();
     let mut pending = message("t:txn", true);
     pending.delivery = Delivery::Failed;
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![
             message("e:$bob", false),
@@ -395,7 +416,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
             message("e:$other", true),
             pending,
         ]),
-    });
+    }));
     app.dispatch(Action::RequestDelete("e:$bob".into()));
     assert!(app.state.confirm_delete.is_none());
     app.dispatch(Action::RequestDelete("e:$mine".into()));
@@ -404,7 +425,7 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     app.dispatch(Action::RequestDelete("e:$mine".into()));
     assert!(matches!(
         app.dispatch(Action::ConfirmDelete).as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$mine"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$mine"
     ));
     // Shift's quick Delete doesn't ask, and leaves another message's
     // question alone.
@@ -413,29 +434,29 @@ fn deletion_needs_confirmation_and_queue_actions_need_a_pending_message() {
     assert_eq!(app.state.confirm_delete.as_deref(), Some("e:$mine"));
     assert!(matches!(
         app.dispatch(Action::DeleteNow("e:$other".into())).as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$other"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$other"
     ));
     assert_eq!(app.state.confirm_delete.as_deref(), Some("e:$mine"));
     // A quick Delete of the message being asked about ends the question.
     assert!(matches!(
         app.dispatch(Action::DeleteNow("e:$mine".into())).as_slice(),
-        [Effect::Backend(Command::Delete { item, .. })] if item == "e:$mine"
+        [Effect::Backend(Command::Room(RoomCommand::Delete { item, .. }))] if item == "e:$mine"
     ));
     assert!(app.state.confirm_delete.is_none());
     assert!(app.dispatch(Action::Retry("e:$mine".into())).is_empty());
     assert!(matches!(
         app.dispatch(Action::Retry("t:txn".into())).as_slice(),
-        [Effect::Backend(Command::Retry { .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Retry { .. }))]
     ));
     assert!(matches!(
         app.dispatch(Action::CancelSend("t:txn".into())).as_slice(),
-        [Effect::Backend(Command::Cancel { .. })]
+        [Effect::Backend(Command::Room(RoomCommand::Cancel { .. }))]
     ));
     assert!(matches!(
         app.dispatch(Action::React { item: "e:$bob".into(), key: "👍".into() }).as_slice(),
-        [Effect::Backend(Command::React { key, .. })] if key == "👍"
+        [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == "👍"
     ));
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     assert!(
         app.dispatch(Action::React {
             item: "e:$bob".into(),

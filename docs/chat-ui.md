@@ -357,7 +357,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   emoji shown many times at one size is decoded once.
 - Who reacted, as in Discord's client: half a second on a reaction shows a
   tooltip, ":tada: reacted by Ann, Bo, Cy, and 2 others", naming the first
-  three by their name there, once they come (`Command::Reactors`, three at a
+  three by their name there, once they come (`RoomCommand::Reactors`, three at a
   time). The tooltip stays while the pointer is on it, and clicking it opens
   the Reactions window on that reaction. The window, from View Reactions,
   lists the message's reactions down the left, the most first, and who
@@ -730,11 +730,12 @@ nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-
 ```
 
 The cross-network test, `opening_a_discord_channel_leaves_the_matrix_room_unread`,
-lives in `icebreak-core` (`chat/live_tests.rs`) and also needs
+starts the backend with both networks, as the window does. It lives in the
+root crate (`tests/both_networks.rs`) and also needs
 [fake Discord](../CONTRIBUTING.md#build-and-test). With both services running and
 `ICEBREAK_DISCORD_TEST_SERVER` set, run it with
-`cargo test --locked --profile fast -p icebreak-core --features matrix
-opening_a_discord_channel_leaves_the_matrix_room_unread -- --ignored`.
+`cargo test --locked --profile fast -p icebreak --features matrix
+--test both_networks -- --ignored`.
 
 To check the window by hand, see [Seeing the app](building.md#seeing-the-app).
 The native file dialogs need an XDG portal, which `scripts/ui-session` doesn't

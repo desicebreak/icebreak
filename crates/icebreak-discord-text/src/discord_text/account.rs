@@ -61,7 +61,7 @@ pub(super) fn command(
     let command = group_dms(command, discord, events)?;
     let command = voice_invites(command, discord, events)?;
     let command = join_servers(command, discord, events)?;
-    if let Command::Discord(DiscordCommand::OpenThread { room, beside }) = command {
+    if let Command::Room(RoomCommand::OpenThread { room, beside }) = command {
         let place =
             discord::parse_room(&room).map(|(guild, thread)| (guild.to_owned(), thread.to_owned()));
         match (discord, place) {
@@ -77,57 +77,52 @@ pub(super) fn command(
                             tracing::warn!(error = format!("{error:#}"), "could not open a thread");
                             format!("Couldn't open the thread: {error}")
                         });
-                    let _ = events.send(Event::ThreadOpened { room, result });
+                    let _ = events.send(Event::Room(RoomEvent::ThreadOpened { room, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::ThreadOpened {
+                let _ = events.send(Event::Room(RoomEvent::ThreadOpened {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(
-        command @ (DiscordCommand::LeaveServer { .. } | DiscordCommand::LeaveGroup { .. }),
-    ) = command
+    if let command @ (Command::Server(ServerCommand::LeaveServer { .. })
+    | Command::People(PeopleCommand::LeaveGroup { .. })) = command
     {
         leave(command, discord, events);
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetServerPrivacy { server, privacy }) = command {
+    if let Command::Server(ServerCommand::SetServerPrivacy { server, privacy }) = command {
         set_server_privacy(server, privacy, discord, events);
         return None;
     }
-    if let Command::Discord(
-        command @ (DiscordCommand::CreateChannel { .. }
-        | DiscordCommand::ChannelSettings { .. }
-        | DiscordCommand::EditThread { .. }
-        | DiscordCommand::EditChannel { .. }
-        | DiscordCommand::DeleteChannel { .. }),
-    ) = command
+    if let command @ (Command::Server(ServerCommand::CreateChannel { .. })
+    | Command::Server(ServerCommand::ChannelSettings { .. })
+    | Command::Room(RoomCommand::EditThread { .. })
+    | Command::Server(ServerCommand::EditChannel { .. })
+    | Command::Server(ServerCommand::DeleteChannel { .. })) = command
     {
         manage_channel(command, discord, events);
         return None;
     }
-    if let Command::Discord(
-        command @ (DiscordCommand::Relationship { .. }
-        | DiscordCommand::Note { .. }
-        | DiscordCommand::SetNote { .. }
-        | DiscordCommand::SetNickname { .. }
-        | DiscordCommand::CloseDm { .. }
-        | DiscordCommand::Mute { .. }
-        | DiscordCommand::ThreadNotifications { .. }
-        | DiscordCommand::Notifications { .. }
-        | DiscordCommand::FolderNotifications { .. }
-        | DiscordCommand::PinChannel { .. }
-        | DiscordCommand::MoveChannels { .. }
-        | DiscordCommand::FollowChannel { .. }
-        | DiscordCommand::ShowAllChannels { .. }
-        | DiscordCommand::JoinThread { .. }
-        | DiscordCommand::Member { .. }),
-    ) = command
+    if let command @ (Command::People(PeopleCommand::Relationship { .. })
+    | Command::People(PeopleCommand::Note { .. })
+    | Command::People(PeopleCommand::SetNote { .. })
+    | Command::People(PeopleCommand::SetNickname { .. })
+    | Command::People(PeopleCommand::CloseDm { .. })
+    | Command::Room(RoomCommand::Mute { .. })
+    | Command::Room(RoomCommand::ThreadNotifications { .. })
+    | Command::Room(RoomCommand::Notifications { .. })
+    | Command::Server(ServerCommand::FolderNotifications { .. })
+    | Command::Room(RoomCommand::PinChannel { .. })
+    | Command::Server(ServerCommand::MoveChannels { .. })
+    | Command::Room(RoomCommand::FollowChannel { .. })
+    | Command::Server(ServerCommand::ShowAllChannels { .. })
+    | Command::Room(RoomCommand::JoinThread { .. })
+    | Command::People(PeopleCommand::Member { .. })) = command
     {
         change_person(command, discord, events);
         return None;

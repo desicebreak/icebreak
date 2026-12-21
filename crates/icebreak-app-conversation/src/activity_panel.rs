@@ -6,7 +6,6 @@
 
 use crate::prelude::*;
 use crate::*;
-#[cfg(feature = "discord")]
 use icebreak_app_state::state::activity_panel::FEED_IDLE_MS;
 use icebreak_app_state::state::activity_panel::FeedAsks;
 use std::sync::Arc;
@@ -14,16 +13,6 @@ use std::sync::Arc;
 #[doc(hidden)]
 pub trait ActivityPanelActions {
     /// Asks for what the panel lacks, if it may ask now.
-    #[cfg(feature = "discord")]
-    fn ask_activity(&mut self) -> Vec<Effect>;
-    #[cfg(not(feature = "discord"))]
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn ask_activity(&mut self) -> Vec<Effect>;
     fn show_activity_feed(
         &mut self,
@@ -44,16 +33,15 @@ pub trait ActivityPanelActions {
 }
 
 impl ActivityPanelActions for Application {
-    #[cfg(feature = "discord")]
     fn ask_activity(&mut self) -> Vec<Effect> {
         let Some(room) = self
             .state
             .selected_room()
-            .filter(|room| !room.direct && !room.forum && discord::parse_room(&room.id).is_some())
+            .filter(|room| !room.direct && !room.forum && ids::split_room(&room.id).is_some())
         else {
             return vec![];
         };
-        if self.state.preview || !self.state.discord_online {
+        if self.state.preview || !self.state.discord().online {
             return vec![];
         }
         let asks = &mut self.feed_asks;
@@ -68,8 +56,8 @@ impl ActivityPanelActions for Application {
             users.sort_unstable();
             users.dedup();
             asks.people_asked = Some(room.id.clone());
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ActivityPeople {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ActivityPeople {
                     room: room.id.clone(),
                     users,
                 },
@@ -82,23 +70,11 @@ impl ActivityPanelActions for Application {
         if asks.due && !asks.fetching && asks.focused && !idle && !hidden_and_held {
             asks.due = false;
             asks.fetching = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ActivityFeed,
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ActivityFeed,
             )));
         }
         effects
-    }
-
-    #[cfg(not(feature = "discord"))]
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
-    fn ask_activity(&mut self) -> Vec<Effect> {
-        vec![]
     }
 
     fn show_activity_feed(

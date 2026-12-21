@@ -109,10 +109,10 @@ pub(super) const SEARCH_PAUSE: Duration = Duration::from_millis(300);
 
 fn publish_typing(room: &str, mut names: Vec<String>, events: &UnboundedSender<Event>) {
     names.sort();
-    let _ = events.send(Event::Typing {
+    let _ = events.send(Event::Room(RoomEvent::Typing {
         room: room.to_owned(),
         names,
-    });
+    }));
 }
 
 impl Channels {

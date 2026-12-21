@@ -4,7 +4,7 @@
 
 use crate::picker::WindowPicker2;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction};
 use icebreak_model::{
     chat::{CustomEmoji, EmojiSet},
     emoji as names,
@@ -106,7 +106,7 @@ pub fn view(w: &Window) -> (El, El) {
     let mut sections = col().w_full().gap(12.0);
 
     // Favorites
-    let favorites = &state.discord_emojis.favorites;
+    let favorites = &state.discord().emojis.favorites;
     if query.is_empty() && !favorites.is_empty() {
         let mut grid = row().w_full().gap(4.0).flex_wrap();
         for key in favorites.iter().take(24) {
@@ -119,8 +119,8 @@ pub fn view(w: &Window) -> (El, El) {
 
     let sets: Vec<EmojiSet> = w.client.app.emoji_sets();
     let used = match w.picker.target {
-        PickerTarget::React(_) => &state.discord_emojis.reactions,
-        _ => &state.discord_emojis.frequent,
+        PickerTarget::React(_) => &state.discord().emojis.reactions,
+        _ => &state.discord().emojis.frequent,
     };
     if query.is_empty() {
         let frequent = frequent_keys(w, used, &sets);
@@ -285,7 +285,7 @@ fn unicode_tile(look: &Look, glyph: &'static str, name: &str, is_fav: bool, pref
                 .center()
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::FavoriteEmoji(fav_key.clone()));
+                    w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(fav_key.clone())));
                 })
                 .child(
                     text(if is_fav { "★" } else { "☆" })
@@ -351,7 +351,7 @@ fn custom_tile(
                 .center()
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::FavoriteEmoji(fav_key.clone()));
+                    w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(fav_key.clone())));
                 })
                 .child(
                     text(if is_fav { "★" } else { "☆" })

@@ -293,7 +293,9 @@ async fn cancelled_promoted_prefetch_requeues_and_can_be_promoted_again() {
     ));
     assert_eq!(locked(&pictures.loads.pending).len(), 1);
     warming.show(Picture::default());
-    assert!(matches!(receiver.try_recv(), Ok(Event::Picture { url: shown, .. }) if shown == url));
+    assert!(
+        matches!(receiver.try_recv(), Ok(Event::Media(MediaEvent::Picture { url: shown, .. })) if shown == url)
+    );
     drop(warming);
     assert!(locked(&pictures.loads.pending).is_empty());
 }

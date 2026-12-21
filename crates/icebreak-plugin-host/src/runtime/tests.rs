@@ -271,7 +271,7 @@ return {
     // Event batch + ib_post log.
     let envelope = EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 1,
         room: Some("room-1".into()),
         author: None,

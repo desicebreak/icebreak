@@ -1,6 +1,7 @@
 //! Discord voice: a call over Icebreak's voice connection with its own audio, from asking
 //! Discord to join until leaving.
 //!
+//! [`DiscordCalls`] offers the account's calls to the voice thread. Its
 //! [`call`] asks Discord to join and connects to the voice server it names
 //! (`join`). The connected call is a [`CallSession`](session::CallSession):
 //! it holds everything the call keeps, and its `run` waits on one `select!`
@@ -32,6 +33,7 @@ use tokio::sync::{mpsc, watch};
 
 use crate::discord_audio;
 use icebreak_model::voice::{Command, State};
+use icebreak_protocol::backend::{CallContext, CallProvider, LocalBoxFuture};
 use session::CallSession;
 
 #[cfg(test)]
@@ -59,9 +61,40 @@ const IDLE_NOTE: &str = "It appears you've been by yourself in this call for mor
     minutes. The bandwidth patrol has asked me to disconnect you to save bandwidth. That stuff \
     doesn't grow on trees!";
 
+/// The calls of the account `Discord` connects, as the voice thread joins
+/// them: each a [`CallSession`] until it's left.
+pub struct DiscordCalls(pub Discord);
+
+impl CallProvider for DiscordCalls {
+    fn owns(&self, room: &str) -> bool {
+        icebreak_discord_proto::ids::parse_room(room).is_some()
+    }
+
+    fn call<'a>(
+        &'a self,
+        room: &'a str,
+        context: CallContext<'a>,
+    ) -> LocalBoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let (guild, channel) = icebreak_discord_proto::ids::parse_room(room)
+                .ok_or_else(|| anyhow::anyhow!("not a Discord call"))?;
+            call(
+                &self.0,
+                guild,
+                channel,
+                context.state,
+                context.commands,
+                context.snapshots,
+                context.remembered,
+            )
+            .await
+        })
+    }
+}
+
 /// A Discord voice call, from asking Discord to join until leaving. Commands
 /// stay responsive throughout, as in a Matrix call.
-pub async fn call(
+pub(crate) async fn call(
     discord: &Discord,
     guild: &str,
     channel: &str,
@@ -116,7 +149,7 @@ fn kind(guild: &str) -> &'static str {
 /// Shows the call in `channel`, where someone moved this account.
 fn moved_to(state: &mut State, snapshot: &Snapshot, guild: &str, channel: &str) {
     tracing::info!(target: LOG, "moved to another voice channel");
-    state.room = Some(icebreak_model::ids::room_id(guild, channel));
+    state.room = Some(icebreak_discord_proto::ids::room_id(guild, channel));
     if let Some(name) = call_name(snapshot, guild, channel) {
         name.clone_into(&mut state.name);
     }

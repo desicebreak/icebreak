@@ -16,13 +16,8 @@ doctest = false
 
 [features]
 default = ["discord"]
-# Matrix: sign-in, encrypted rooms and MatrixRTC voice, in `icebreak-matrix`.
-matrix = ["icebreak-app-state/matrix", "icebreak-media/matrix", "dep:icebreak-matrix"]
-# Matrix calls on libwebrtc instead of the pure-Rust WebRTC engine they run
-# on by default; going away, see docs/matrix/rust-webrtc.md.
-matrix-libwebrtc = ["matrix", "icebreak-matrix/matrix-libwebrtc"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-app-account/discord", "icebreak-app-admin/discord", "icebreak-app-conversation/discord", "icebreak-app-expressions/discord", "icebreak-app-state/discord", "icebreak-audio/discord", "icebreak-media/discord", "icebreak-model/discord", "icebreak-protocol/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
+discord = ["icebreak-audio/discord", "icebreak-media/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
@@ -76,8 +71,6 @@ icebreak-audio = { path = "../icebreak-audio" }
 # The video and picture decoders, the codecs and the stream worker, with the C
 # sources they build; see `crates/icebreak-media`.
 icebreak-media = { path = "../icebreak-media" }
-# Matrix: sign-in, encrypted rooms and MatrixRTC voice; see `crates/icebreak-matrix`.
-icebreak-matrix = { path = "../icebreak-matrix", optional = true }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
 # in every build, so that the code outside `plugins` needn't be gated to name

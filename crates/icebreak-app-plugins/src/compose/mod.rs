@@ -62,8 +62,8 @@ impl PluginsComposeHelpers for Application {
             }
         }
         if let Some(id) = draft.stickers.and_then(|mut ids| ids.pop()) {
-            effects.push(AppEffect::Backend(Command::Discord(
-                icebreak_protocol::chat::DiscordCommand::SendSticker {
+            effects.push(AppEffect::Backend(Command::Expressions(
+                icebreak_protocol::chat::ExpressionCommand::SendSticker {
                     room,
                     id,
                     reply,

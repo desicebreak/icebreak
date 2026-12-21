@@ -2,7 +2,7 @@
 //! threads under their headings, and what it says with none.
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, ThreadFrom, ThreadList};
+use icebreak_app_state::{Action, PickerAction, ThreadFrom, ThreadList};
 use icebreak_model::chat::ListedThread;
 use icebreak_text::{
     clock,
@@ -53,7 +53,7 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
         "threads/close",
         "×",
         Kind::Plain,
-        |w| w.dispatch(Action::ShowThreads(false)),
+        |w| w.dispatch(Action::Picker(PickerAction::ShowThreads(false))),
     ));
 
     let search_bar = row().w_full().px(12.0).py(8.0).gap(6.0).child(
@@ -71,7 +71,7 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
             .on_edit(|w: &mut Window| &mut w.threads_ui.search)
             .on_submit(|w: &mut Window, _| {
                 let q = w.threads_ui.search.text.trim().to_owned();
-                w.dispatch(Action::SearchThreads(q));
+                w.dispatch(Action::Picker(PickerAction::SearchThreads(q)));
             }),
     );
 
@@ -142,7 +142,7 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
                 "threads/more",
                 "Load more",
                 Kind::Plain,
-                |w| w.dispatch(Action::MoreThreads),
+                |w| w.dispatch(Action::Picker(PickerAction::MoreThreads)),
             ));
         }
     }
@@ -169,10 +169,10 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
 }
 
 fn create(w: &mut Window) {
-    w.dispatch(Action::NewThread {
+    w.dispatch(Action::Picker(PickerAction::NewThread {
         message: None,
         from: ThreadFrom::List,
-    });
+    }));
 }
 
 /// What the panel says while it loads, and with no threads.

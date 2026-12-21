@@ -396,7 +396,7 @@ pub(super) async fn publish_timeline(
     open.requested
         .retain(|key| wanted.contains(key) || key.starts_with('$'));
     while open.tasks.try_join_next().is_some() {}
-    let _ = events.send(Event::Timeline { room, messages });
+    let _ = events.send(Event::Room(RoomEvent::Timeline { room, messages }));
     if unread {
         // Showing a conversation reads it; the receipt stays on this account's devices too.
         let timeline = open.timeline.clone();

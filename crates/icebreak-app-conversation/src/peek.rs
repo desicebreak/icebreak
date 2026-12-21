@@ -47,7 +47,7 @@ impl PeekActions for Application {
             .rooms
             .iter()
             .any(|listed| listed.id == room && listed.forum);
-        if forum || discord::parse_room(&room).is_none() {
+        if forum || ids::split_room(&room).is_none() {
             self.state.peek = None;
             return vec![];
         }
@@ -55,9 +55,7 @@ impl PeekActions for Application {
             room: room.clone(),
             messages: None,
         });
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Peek {
-            room,
-        }))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Peek { room }))]
     }
 
     fn peeked(&mut self, room: String, result: Result<Vec<ChatMessage>, String>) {

@@ -193,10 +193,10 @@ impl PluginsMoreCall for Application {
                     );
                 }
                 let action = match asked.page.as_str() {
-                    "friends" => Action::OpenDmScreen(DmScreen::Friends),
-                    "requests" => Action::OpenDmScreen(DmScreen::Requests),
-                    "dms" => Action::Navigate(Navigation::DirectMessages),
-                    _ => Action::Navigate(Navigation::Favorites),
+                    "friends" => Action::Overlay(OverlayAction::OpenDmScreen(DmScreen::Friends)),
+                    "requests" => Action::Overlay(OverlayAction::OpenDmScreen(DmScreen::Requests)),
+                    "dms" => Action::Overlay(OverlayAction::Navigate(Navigation::DirectMessages)),
+                    _ => Action::Overlay(OverlayAction::Navigate(Navigation::Favorites)),
                 };
                 let effects = self.dispatch(action);
                 (effects, HostReturn::Ok(Value::Bool(true)))

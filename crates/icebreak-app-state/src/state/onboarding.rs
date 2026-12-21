@@ -120,7 +120,7 @@ impl AppState {
     /// The current Discord server if it still needs onboarding or verification
     /// and the flow isn't already open on screen.
     pub fn pending_server_onboarding(&self) -> Option<&ChatServer> {
-        if self.onboarding().is_some() || !self.discord_online {
+        if self.onboarding().is_some() || !self.discord().online {
             return None;
         }
         let Navigation::Server(server) = &self.navigation else {

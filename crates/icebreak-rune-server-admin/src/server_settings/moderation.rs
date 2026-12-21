@@ -5,7 +5,8 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
-    Action, BanInput, BansPage, MfaRule, SafetyChoice, SafetyPage, ServerSettings, SettingsChoice,
+    Action, BanInput, BansPage, MfaRule, SafetyChoice, SafetyPage, ServerSettings, SettingsAction,
+    SettingsChoice,
 };
 use icebreak_model::chat::Permission;
 use icebreak_protocol::chat::RoleMember;
@@ -106,7 +107,9 @@ fn choices(levels: &[Level], offered: impl Fn(u8) -> bool, ready: bool) -> Vec<C
                     } else {
                         SafetyChoice::ContentFilter(*value)
                     };
-                    form::act(SettingsChoice::Safety(choice), Action::ChooseServerSetting)
+                    form::act(SettingsChoice::Safety(choice), |value| {
+                        Action::Settings(SettingsAction::ChooseServerSetting(value))
+                    })
                 }),
             }
         })
@@ -153,7 +156,7 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
         (ready && lock.is_none()).then(|| {
             form::act(
                 SettingsChoice::Safety(SafetyChoice::RequireMfa(!on)),
-                Action::ChooseServerSetting,
+                |value| Action::Settings(SettingsAction::ChooseServerSetting(value)),
             )
         }),
     )]);
@@ -224,7 +227,9 @@ pub fn bans(w: &Window, page: &BansPage) -> El {
         |w| &mut w.server_settings_ui.ban_query.edit,
     )
     .grow(1.0)
-    .on_submit(|w: &mut Window, _| w.dispatch(Action::Bans(BanInput::Search)));
+    .on_submit(|w: &mut Window, _| {
+        w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Search)));
+    });
     let mut searching = row().w_full().gap(8.0).items_center().child(search);
     if !page.fetching {
         searching = searching.child(small_button(
@@ -232,7 +237,7 @@ pub fn bans(w: &Window, page: &BansPage) -> El {
             "server-settings/bans-search-go",
             tr("Search"),
             Kind::Primary,
-            |w| w.dispatch(Action::Bans(BanInput::Search)),
+            |w| w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Search))),
         ));
     }
     let mut parts = col()
@@ -269,7 +274,7 @@ pub fn bans(w: &Window, page: &BansPage) -> El {
             "server-settings/bans-pager",
             page.page,
             pages,
-            |to| Action::Bans(BanInput::Page(to)),
+            |to| Action::Settings(SettingsAction::Bans(BanInput::Page(to))),
         ));
     }
     parts
@@ -305,7 +310,11 @@ fn ban_row(w: &Window, user: &RoleMember) -> El {
         .items_center()
         .radius(6.0)
         .hover(look.hover)
-        .on_press(move |w: &mut Window| w.dispatch(Action::Bans(BanInput::Open(id.clone()))))
+        .on_press(move |w: &mut Window| {
+            w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Open(
+                id.clone(),
+            ))));
+        })
         .child(avatar(
             w,
             Some(user.avatar.as_str()).filter(|url| !url.is_empty()),
@@ -362,7 +371,7 @@ pub fn ban_dialog(w: &Window, core: &ServerSettings, page: &BansPage) -> El {
             "server-settings/ban-dialog/revoke",
             tr("Revoke Ban"),
             Kind::Plain,
-            |w| w.dispatch(Action::Bans(BanInput::Unban)),
+            |w| w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Unban))),
         ));
     } else if page.unbanning {
         buttons = buttons.child(text(tr("Revoking...")).font(type_::SMALL).color(look.muted));
@@ -372,7 +381,7 @@ pub fn ban_dialog(w: &Window, core: &ServerSettings, page: &BansPage) -> El {
         "server-settings/ban-dialog/done",
         tr("Done"),
         Kind::Primary,
-        |w| w.dispatch(Action::Bans(BanInput::Close)),
+        |w| w.dispatch(Action::Settings(SettingsAction::Bans(BanInput::Close))),
     ));
     over(look, body.child(buttons))
 }

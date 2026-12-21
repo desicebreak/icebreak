@@ -26,17 +26,19 @@ fn in_discord_channel() -> (Application, String) {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     let room = "discord:10:21".to_owned();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.clone(),
         messages: timeline(vec![]),
-    });
-    app.apply(Event::Members {
+    }));
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: Ok(vec![member("2", "Bob")]),
-    });
+    }));
     (app, room)
 }
 
@@ -85,7 +87,7 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
         effects
             .iter()
             .filter(|effect| {
-                matches!(effect, Effect::Backend(Command::Discord(DiscordCommand::CommandIndex { room: at })) if at == "discord:10:21")
+                matches!(effect, Effect::Backend(Command::Apps(AppsCommand::CommandIndex { room: at })) if at == "discord:10:21")
             })
             .count()
     };
@@ -97,10 +99,10 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
         app.command_heading(&app.command_rows()),
         "Loading commands…"
     );
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
+    }));
     // Slash commands only, a subcommand each on its own, in the index's order; the
     // DM-only command and the message command stay out.
     let names = |app: &Application| -> Vec<String> {
@@ -119,24 +121,24 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
     assert_eq!(fetches(&app.dispatch(Action::SetDraft("/e".into()))), 0);
     assert_eq!(names(&app), ["echo"]);
     // Escape closes the picker until the `/` goes.
-    app.dispatch(Action::CloseCommand(false));
+    app.dispatch(Action::Overlay(OverlayAction::CloseCommand(false)));
     assert!(app.command_rows().is_empty());
     app.dispatch(Action::SetDraft(String::new()));
     assert_eq!(fetches(&app.dispatch(Action::SetDraft("/".into()))), 0);
     assert_eq!(names(&app).len(), 4);
     // Once Discord says the server's commands changed, the next `/` asks.
     app.dispatch(Action::SetDraft(String::new()));
-    app.apply(Event::CommandIndexChanged {
+    app.apply(Event::Apps(AppsEvent::CommandIndexChanged {
         guild: Some("10".into()),
-    });
+    }));
     assert_eq!(fetches(&app.dispatch(Action::SetDraft("/".into()))), 1);
     // Picking one writes it: its options show, and the `/word` is gone.
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room,
         index: Ok(command_index()),
-    });
+    }));
     app.dispatch(Action::SetDraft("/conf".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let command = app.state.command_draft().expect("a command is written");
     assert_eq!(command.name, "config set");
     assert_eq!(command.options.len(), 1);
@@ -144,8 +146,8 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
     // A boolean offers True and False.
     let values: Vec<String> = app.command_rows().into_iter().map(|row| row.name).collect();
     assert_eq!(values, ["True", "False"]);
-    app.dispatch(Action::PickCommand(1));
-    let Some(Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run)))) =
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(1)));
+    let Some(Effect::Backend(Command::Apps(AppsCommand::RunCommand(run)))) =
         app.dispatch(Action::Send).into_iter().next()
     else {
         panic!("the command runs");
@@ -166,19 +168,19 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
 fn a_command_with_missing_required_options_does_not_send() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
+    }));
     app.dispatch(Action::SetDraft("/echo".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let runs = |effects: Vec<Effect>| {
         effects
             .into_iter()
             .filter(|effect| {
                 matches!(
                     effect,
-                    Effect::Backend(Command::Discord(DiscordCommand::RunCommand(_)))
+                    Effect::Backend(Command::Apps(AppsCommand::RunCommand(_)))
                 )
             })
             .count()
@@ -193,7 +195,7 @@ fn a_command_with_missing_required_options_does_not_send() {
     assert_eq!(errors(&app), [Some("Required".into()), None]);
     // The composer writes the focused option; Tab moves on.
     app.dispatch(Action::SetDraft("hi".into()));
-    app.dispatch(Action::FocusCommandOption(1));
+    app.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(1)));
     assert_eq!(app.state.draft(), "");
     app.dispatch(Action::SetDraft("9".into()));
     assert_eq!(errors(&app), [None, Some("Must be at most 5".into())]);
@@ -201,11 +203,11 @@ fn a_command_with_missing_required_options_does_not_send() {
     app.dispatch(Action::SetDraft("two".into()));
     assert_eq!(errors(&app), [None, Some("Must be a whole number".into())]);
     // Back on the first option, its text is there to change.
-    app.dispatch(Action::FocusCommandOption(0));
+    app.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(0)));
     assert_eq!(app.state.draft(), "hi");
-    app.dispatch(Action::FocusCommandOption(1));
+    app.dispatch(Action::Overlay(OverlayAction::FocusCommandOption(1)));
     app.dispatch(Action::SetDraft("3".into()));
-    let Some(Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run)))) =
+    let Some(Effect::Backend(Command::Apps(AppsCommand::RunCommand(run)))) =
         app.dispatch(Action::Send).into_iter().next()
     else {
         panic!("the command runs");
@@ -227,17 +229,15 @@ fn a_command_with_missing_required_options_does_not_send() {
 fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
+    }));
     let send = |effects: Vec<Effect>| -> String {
         effects
             .into_iter()
             .find_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run))) => {
-                    Some(run.nonce)
-                }
+                Effect::Backend(Command::Apps(AppsCommand::RunCommand(run))) => Some(run.nonce),
                 _ => None,
             })
             .expect("the command runs")
@@ -251,23 +251,23 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
             .collect()
     };
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
     assert_eq!(rows(&app), [("Sending command…".into(), Delivery::Sent)]);
     assert_eq!(app.state.messages.last().unwrap().author, "Status Bot");
     // A timeline that comes keeps it; the answer, naming the interaction,
     // takes its place.
-    app.apply(Event::InteractionCreated {
+    app.apply(Event::Apps(AppsEvent::InteractionCreated {
         nonce,
         id: "900".into(),
-    });
-    app.apply(Event::Timeline {
+    }));
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.clone(),
         messages: timeline(vec![message("d:1", true)]),
-    });
+    }));
     assert_eq!(rows(&app).len(), 1);
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room,
         messages: timeline(vec![
             message("d:1", true),
@@ -276,19 +276,19 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
                 ..message("d:2", false)
             },
         ]),
-    });
+    }));
     assert!(rows(&app).is_empty());
     assert_eq!(app.state.messages.len(), 2);
 
     // A failed one says why, and Retry sends it again with a new nonce.
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
-    app.apply(Event::InteractionFailed {
+    app.apply(Event::Apps(AppsEvent::InteractionFailed {
         nonce: nonce.clone(),
         reason: "The app didn't answer.".into(),
-    });
+    }));
     assert_eq!(
         rows(&app),
         [("The app didn't answer.".into(), Delivery::Failed)]
@@ -299,14 +299,14 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     assert_ne!(again, nonce);
     assert_eq!(rows(&app)[0].1, Delivery::Sent);
     // Answered without a message, as with a form, it goes too.
-    app.apply(Event::InteractionSucceeded(again));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(again)));
     assert!(rows(&app).is_empty());
     // Cancel lets a failed one go.
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     let effects = app.dispatch(Action::Send);
     let nonce = send(effects);
-    app.apply(Event::InteractionSettled(nonce.clone()));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce.clone())));
     assert_eq!(rows(&app)[0].1, Delivery::Failed);
     app.dispatch(Action::CancelSend(format!("c:{nonce}")));
     assert!(rows(&app).is_empty());
@@ -318,11 +318,11 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::HideBlocked(true));
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room: room.clone(),
         index: Ok(command_index()),
-    });
-    app.apply(Event::Timeline {
+    }));
+    app.apply(Event::Room(RoomEvent::Timeline {
         room,
         messages: timeline(vec![
             ChatMessage {
@@ -331,7 +331,7 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
             },
             message("d:2", false),
         ]),
-    });
+    }));
     let items = |app: &Application| -> Vec<String> {
         app.state
             .messages
@@ -341,7 +341,7 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
     };
     assert_eq!(items(&app), ["d:"]);
     app.dispatch(Action::SetDraft("/ping".into()));
-    app.dispatch(Action::PickCommand(0));
+    app.dispatch(Action::Overlay(OverlayAction::PickCommand(0)));
     app.dispatch(Action::Send);
     assert_eq!(items(&app), ["d:", "c:"]);
     // Showing blocked messages again brings them back, the row kept.
@@ -363,19 +363,19 @@ fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
         ]
     });
     app.dispatch(Action::SetDraft("/".into()));
-    app.apply(Event::CommandIndex {
+    app.apply(Event::Apps(AppsEvent::CommandIndex {
         room,
         index: Ok(Arc::new(icebreak_model::chat::CommandIndex::parse(
             &index, false,
         ))),
-    });
+    }));
     app.dispatch(Action::SetDraft("/kick ".into()));
     assert!(app.state.command_draft().is_some());
     // A name the list doesn't have is asked of Discord, once.
     let searched = |effects: &[Effect]| {
         effects.iter().any(|effect| {
             matches!(effect,
-                Effect::Backend(Command::Discord(DiscordCommand::SearchMembers { query, .. })) if query == "Car")
+                Effect::Backend(Command::People(PeopleCommand::SearchMembers { query, .. })) if query == "Car")
         })
     };
     assert!(searched(&app.dispatch(Action::SetDraft("Car".into()))));
@@ -389,7 +389,7 @@ fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
         .dispatch(Action::Send)
         .into_iter()
         .find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run))) => Some(run),
+            Effect::Backend(Command::Apps(AppsCommand::RunCommand(run))) => Some(run),
             _ => None,
         })
         .expect("it runs");

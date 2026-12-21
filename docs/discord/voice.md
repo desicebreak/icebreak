@@ -85,8 +85,10 @@ Camera video works in server voice channels and DM calls; see
 [Camera video](#camera-video). Go Live is in [go-live.md](go-live.md).
 
 A call is `crates/icebreak-discord-voice/src/discord_voice.rs` and its modules
-in `discord_voice/`. `discord_voice::call` joins (`join.rs`: asking Discord,
-then connecting, with commands answered meanwhile), then runs a `CallSession`
+in `discord_voice/`. The running account offers the voice thread its calls as
+a `DiscordCalls`, the call provider there. Its `call` joins (`join.rs`: asking
+Discord, then connecting, with commands answered meanwhile), then runs a
+`CallSession`
 (`session.rs`), which holds everything the call keeps. Its loop brings the
 call up to date with Discord's snapshot, waits on one `select!`, and hands
 what happened to a method in the module for that part of the call: commands
@@ -462,7 +464,7 @@ voice server didn't answer address discovery". At the default log level, an
 answer to a later ask logs at info ("address discovery answered on attempt 3
 of 5"), and giving up logs a warning with the number of asks.
 
-Where Settings → Advanced → Network says to send packets before joining a
+Where Settings → Networks says to send packets before joining a
 call (`net::Prime`, off by default), the socket sends them to the voice server
 first, the person's own packet if they set one and then `00` and `01` by
 default, and waits 50 ms before the first ask, as Discord Drover does: a

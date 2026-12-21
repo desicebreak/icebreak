@@ -44,7 +44,6 @@ pub trait ServerSettingsExpressionsActions {
     /// Emoji asks Discord again once the snapshot's emoji changed, as
     /// GUILD_EMOJIS_UPDATE changes them, unless its own requests will
     /// bring the list anyway. A page just loaded only notes them.
-    #[cfg(feature = "discord")]
     fn follow_emojis(&mut self) -> Vec<Effect>;
     fn settings_server(&self) -> Option<String>;
 }
@@ -72,7 +71,7 @@ impl ServerSettingsExpressionsQueries for Application {
         ExpressionRules {
             manage: self.may(server, Permission::ManageExpressions),
             create: self.may(server, Permission::CreateExpressions),
-            me: self.state.discord_user.as_deref(),
+            me: self.state.discord().user.as_deref(),
         }
     }
 }
@@ -167,7 +166,7 @@ impl ServerSettingsExpressionsActions for Application {
             }
         };
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Emoji {
+        vec![Effect::Backend(Command::Server(ServerCommand::Emoji {
             server,
             action,
         }))]
@@ -183,15 +182,11 @@ impl ServerSettingsExpressionsActions for Application {
         if self.settings_server().as_deref() != Some(&server) {
             return;
         }
-        #[cfg(feature = "discord")]
-        let seen = self
-            .discord_place(&server)
-            .map(|(known, _, _)| known.emojis.clone());
+        let seen = self.state.directory_of(&server).emoji_list(&server);
         let mut error = None;
         let Some(page) = self.emoji_page() else {
             return;
         };
-        #[cfg(feature = "discord")]
         if emojis.is_some() {
             page.seen = seen;
         }
@@ -305,12 +300,10 @@ impl ServerSettingsExpressionsActions for Application {
             }
         };
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Stickers {
-                server,
-                action: Box::new(action),
-            },
-        ))]
+        vec![Effect::Backend(Command::Server(ServerCommand::Stickers {
+            server,
+            action: Box::new(action),
+        }))]
     }
 
     fn stickers_changed(
@@ -353,24 +346,17 @@ impl ServerSettingsExpressionsActions for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn follow_emojis(&mut self) -> Vec<Effect> {
         let Some(server) = self.settings_server() else {
             return vec![];
         };
-        let Some(now) = self
-            .discord_place(&server)
-            .map(|(known, _, _)| known.emojis.clone())
-        else {
+        let Some(now) = self.state.directory_of(&server).emoji_list(&server) else {
             return vec![];
         };
         let Some(page) = self.emoji_page() else {
             return vec![];
         };
-        let changed = page
-            .seen
-            .as_ref()
-            .is_some_and(|seen| !Arc::ptr_eq(seen, &now));
+        let changed = page.seen.as_ref().is_some_and(|seen| !seen.same(&now));
         if page.seen.is_none() || page.pending > 0 {
             page.seen = Some(now);
             return vec![];
@@ -380,7 +366,7 @@ impl ServerSettingsExpressionsActions for Application {
         }
         page.seen = Some(now);
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Emoji {
+        vec![Effect::Backend(Command::Server(ServerCommand::Emoji {
             server,
             action: EmojiAction::Reload,
         }))]

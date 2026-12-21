@@ -86,6 +86,8 @@ pub(super) fn dm_room(snapshot: &Snapshot, dm: &Conversation, premium: u8, me: &
             })
         }),
         voice_started: None,
+        // A DM has no permissions; see `ChatRoom::allowed`.
+        allowed: Permissions::empty(),
     }
 }
 
@@ -159,20 +161,33 @@ pub(super) fn server_rooms(
                 .follows(&channel.id, channel.parent.as_deref())
     };
     let mut channels = Vec::new();
-    // A category's channels come together, and share its room id.
-    let mut shared: Option<(&str, Arc<str>)> = None;
+    // Each category's room id, shared by its channels, and what this
+    // account may do in it, by its channel id.
+    let mut categories: Vec<(&str, Arc<str>, Permissions)> = server
+        .categories
+        .keys()
+        .map(|category| {
+            let held = (!me.is_empty())
+                .then(|| server.category_permissions(category, me, &server.marks.roles))
+                .flatten();
+            let id = room_id(&server.id, category).into();
+            (
+                category.as_str(),
+                id,
+                held.map_or_else(Permissions::empty, allowed),
+            )
+        })
+        .collect();
+    categories.sort_unstable_by(|a, b| a.0.cmp(b.0));
     for (voice, MarkedChannel { channel, marks }) in listed {
         let id = room_id(&server.id, &channel.id);
         let category = server.category(channel);
-        let category_id = category
-            .and(channel.parent.as_deref())
-            .map(|parent| match &shared {
-                Some((known, id)) if *known == parent => id.clone(),
-                _ => shared
-                    .insert((parent, room_id(&server.id, parent).into()))
-                    .1
-                    .clone(),
-            });
+        let category_id = category.and(channel.parent.as_deref()).and_then(|parent| {
+            let at = categories
+                .binary_search_by(|(known, ..)| (*known).cmp(parent))
+                .ok()?;
+            Some(categories[at].1.clone())
+        });
         let category = category
             .map(|category| category.name.clone())
             .unwrap_or_default();
@@ -210,6 +225,7 @@ pub(super) fn server_rooms(
                 person: None,
                 people: in_voice(snapshot, &channel.id),
                 voice_started: voice_started(snapshot, &channel.id),
+                allowed: room_allowed(server, channel, me),
                 ringing: vec![],
                 recipients: Vec::new(),
                 call_region: None,
@@ -297,6 +313,7 @@ pub(super) fn server_rooms(
                 empty: false,
                 preview: None,
                 voice_started: None,
+                allowed: room_allowed(server, channel, me),
             }
         });
         channels.push(id);
@@ -357,8 +374,32 @@ pub(super) fn server_rooms(
                 interested: event.interested,
             })
             .collect(),
+        allowed: if me.is_empty() {
+            Permissions::empty()
+        } else {
+            allowed(server.server_permissions(me, &server.marks.roles))
+        },
+        capabilities: Network::Discord.info().servers,
+        category_allowed: categories
+            .into_iter()
+            .map(|(_, id, held)| (id, held))
+            .collect(),
     };
     (rooms, server)
+}
+
+/// What `me` may do in a server's channel or thread, as its roles, the
+/// channel's overwrites and a timeout say; nothing before the account is
+/// known, as `Application::may` answers then.
+fn room_allowed(
+    server: &MarkedServer,
+    channel: &icebreak_discord_proto::ready::Channel,
+    me: &str,
+) -> Permissions {
+    if me.is_empty() {
+        return Permissions::empty();
+    }
+    allowed(server.channel_permissions(channel, me, &server.marks.roles))
 }
 
 /// What reacting `me` may do in a server's channel or thread, as Discord's
@@ -482,5 +523,6 @@ pub(super) fn thread_room(
         empty: false,
         preview: None,
         voice_started: None,
+        allowed: room_allowed(server, &thread, me),
     }
 }

@@ -2,7 +2,7 @@
 //! (Join's alone), the server once found, how joining goes, and its
 //! buttons.
 
-use icebreak_app_state::{Action, JoinDialog};
+use icebreak_app_state::{Action, JoinDialog, PlaceAction};
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, col, row, text, text_input};
 
@@ -123,7 +123,7 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
             tr("Cancel")
         },
         Kind::Plain,
-        Some(|w| w.dispatch(Action::CloseJoin)),
+        Some(|w| w.dispatch(Action::Place(PlaceAction::CloseJoin))),
     )];
     if dialog.captcha.is_some() {
         buttons.push(button(
@@ -131,16 +131,18 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
             "server/join-captcha",
             tr("Open the captcha again"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::OpenJoinCaptcha)),
+            Some(|w| w.dispatch(Action::Place(PlaceAction::OpenJoinCaptcha))),
         ));
     }
-    if !dialog.from_link && state.discord_online && !state.preview {
+    if !dialog.from_link && state.discord().online && !state.preview {
         buttons.push(button(
             look,
             "server/switch-create",
             tr("Create a Server"),
             Kind::Plain,
-            (!busy).then_some(|w: &mut Window| w.dispatch(Action::OpenCreateServer)),
+            (!busy).then_some(|w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::OpenCreateServer));
+            }),
         ));
     }
     if !confirm.is_empty() {
@@ -156,7 +158,7 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
                     .as_ref()
                     .is_some_and(|join| join.preview.is_some())
                 {
-                    w.dispatch(Action::JoinServer);
+                    w.dispatch(Action::Place(PlaceAction::JoinServer));
                 } else {
                     find(w);
                 }
@@ -168,7 +170,7 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
         "server/join-",
         NARROW,
         title,
-        |w| w.dispatch(Action::CloseJoin),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseJoin)),
         body,
         buttons,
     )
@@ -184,6 +186,6 @@ fn find(w: &mut Window) {
         .is_none_or(|join| join.resolving || join.joining);
     if !busy {
         let code = w.servers_ui.join_input.text.trim().to_owned();
-        w.dispatch(Action::FindInvite(code));
+        w.dispatch(Action::Place(PlaceAction::FindInvite(code)));
     }
 }

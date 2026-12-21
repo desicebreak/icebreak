@@ -28,10 +28,10 @@ icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-discord-voice = { path = "../icebreak-discord-voice" }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net" }
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types" }
-icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 anyhow.workspace = true
 # A Go Live stream's preview and an uploaded picture go to Discord as data URIs.

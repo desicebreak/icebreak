@@ -42,8 +42,8 @@ async fn timeline_where(
     mut check: impl FnMut(&[Arc<ChatMessage>]) -> bool,
 ) -> Vec<Arc<ChatMessage>> {
     receive(events, |event| match event {
-        Event::Timeline { messages, .. } if check(&messages) => Some(messages),
-        Event::RoomError { message, .. } => panic!("{message}"),
+        Event::Room(RoomEvent::Timeline { messages, .. }) if check(&messages) => Some(messages),
+        Event::Room(RoomEvent::RoomError { message, .. }) => panic!("{message}"),
         _ => None,
     })
     .await
@@ -101,12 +101,14 @@ async fn start(
     let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
     let actor = tokio::spawn(crate::test_support::run(
         root.to_owned(),
-        Start::Restore,
+        icebreak_protocol::backend::Which::Saved,
         receiver,
         sender,
     ));
     let trusted = receive(&mut events, |event| match event {
-        Event::Connected { trusted, .. } => Some(trusted),
+        Event::Account(Network::Matrix, AccountEvent::View(view)) => {
+            view.signed_in.as_ref().map(|signed_in| signed_in.trusted)
+        }
         Event::Error(error) => panic!("{error}"),
         _ => None,
     })
@@ -215,7 +217,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             .await
             .unwrap();
         session.synchronize().await.unwrap();
-        let index = room_index(&session.client).await;
+        let index = room_index(&session.client, &mut Powers::watch(&session.client)).await;
         assert_eq!(index.servers.len(), 3);
         assert!(index.rooms.iter().all(|room| {
             ![&first_server, &second_server, &nested]
@@ -284,14 +286,16 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
         drop(client);
         let (commands, mut events, actor) = start(&root.path().join("first")).await;
         receive(&mut events, |event| match event {
-            Event::Rooms(index) if index.rooms.iter().any(|room| room.id == encrypted.as_str()) => {
+            Event::Account(Network::Matrix, AccountEvent::View(index))
+                if index.rooms.iter().any(|room| room.id == encrypted.as_str()) =>
+            {
                 Some(())
             }
             _ => None,
         })
         .await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
@@ -304,7 +308,7 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             .await
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Rooms(index)
+            Event::Account(Network::Matrix, AccountEvent::View(index))
                 if index.servers.iter().any(|server| {
                     server.id == second_server.as_str() && server.channels.is_empty()
                 }) =>
@@ -314,19 +318,21 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         // Opening a room publishes its timeline and, separately, its members.
         let (mut opened, mut members) = (false, None);
         while !opened || members.is_none() {
             receive(&mut events, |event| match event {
-                Event::Timeline { room, .. } if room == encrypted.as_str() => {
+                Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
                     opened = true;
                     Some(())
                 }
-                Event::Members {
+                Event::People(PeopleEvent::Members {
                     room,
                     members: list,
-                } if room == encrypted.as_str() => {
+                }) if room == encrypted.as_str() => {
                     members = Some(list);
                     Some(())
                 }
@@ -343,16 +349,16 @@ fn encrypted_chat_restore_send_retry_and_security_gates() {
             "a room's creator is its admin"
         );
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: encrypted.to_string(),
                 body: "encrypted chat round trip".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::SendResult { result, .. } => {
+            Event::Room(RoomEvent::SendResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -456,20 +462,22 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
         drop(alice);
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         timeline_where(&mut events, |_| true).await;
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: encrypted.to_string(),
                 body: "before closing".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages
@@ -477,7 +485,9 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
                 .any(|m| m.body == "before closing" && m.delivery == Delivery::Sent)
         })
         .await;
-        commands.send(Command::CloseRoom).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::CloseRoom))
+            .unwrap();
         bob.synchronize().await.unwrap();
         let room = bob.client.get_room(&encrypted).unwrap();
         let missed: Vec<String> = (1..=8).map(|n| format!("missed {n}")).collect();
@@ -487,7 +497,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
                 .unwrap();
         }
         receive(&mut events, |event| match event {
-            Event::Rooms(index)
+            Event::Account(Network::Matrix, AccountEvent::View(index))
                 if index
                     .rooms
                     .iter()
@@ -498,7 +508,9 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
             _ => None,
         })
         .await;
-        commands.send(Command::Open(encrypted.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
+            .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages.iter().any(|m| m.body == "missed 8")
         })
@@ -519,7 +531,7 @@ fn opening_a_room_shows_messages_missed_while_it_was_closed() {
         );
         // Showing the room reads it.
         receive(&mut events, |event| match event {
-            Event::Rooms(index)
+            Event::Account(Network::Matrix, AccountEvent::View(index))
                 if index
                     .rooms
                     .iter()

@@ -2,8 +2,8 @@
 # Runs crates/icebreak-discord/tests/fake_server/, fake_interactions.rs and
 # fake_commands.rs, then fake_server's goes_live_from_the_gpu once for each
 # GPU, which must encode a share (`gpu_pass` below), then the ignored
-# Discord text and voice tests of icebreak-discord-text and
-# icebreak-discord-voice, and icebreak-core's sticker picker tests, against
+# Discord text, session and voice tests of icebreak-discord-text and
+# icebreak-discord-voice, and icebreak-core's sticker picker and permission tests, against
 # testing/fake_discord.ts, then crates/icebreak-discord/tests/fake_env.rs
 # against it with an environment.
 # Usage: scripts/test-fake-discord [FILTER…], test names or parts of them
@@ -124,9 +124,10 @@ if command -v cargo-nextest >/dev/null; then
   start_fake target/fake-discord.log
   ICEBREAK_DISCORD_TEST_SERVER=$server "${nextest[@]}" --test-threads 1 "${no_tests[@]}" \
     -E 'kind(lib) & (
-      (package(icebreak-discord-text) & test(discord_text::tests::))
+      (package(icebreak-discord-text) & (test(discord_text::tests::) | test(network::tests::)))
       | (package(icebreak-discord-voice) & test(discord_voice::tests::))
-      | (package(icebreak-core) & test(application::tests::pickers::)))' \
+      | (package(icebreak-core) & test(application::tests::pickers::))
+      | (package(icebreak-core) & test(application::tests::permission_sets::)))' \
     "$@"
 
   start_fake target/fake-discord-env.log --env testing/envs/example.json
@@ -175,8 +176,10 @@ run_ignored() {
 FILTERS=("$@")
 start_fake target/fake-discord.log
 run_ignored icebreak-discord-text discord_text::tests::
+run_ignored icebreak-discord-text network::tests::
 run_ignored icebreak-discord-voice discord_voice::tests::
 run_ignored icebreak-core application::tests::pickers::
+run_ignored icebreak-core application::tests::permission_sets::
 # The example environment, in a fake of its own.
 start_fake target/fake-discord-env.log --env testing/envs/example.json
 ICEBREAK_DISCORD_TEST_SERVER=$server \

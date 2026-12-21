@@ -2,7 +2,7 @@
 //! channels' Show All, the Events list under a server's name and the Server
 //! Boosts dialog.
 
-use icebreak_app_state::Navigation;
+use icebreak_app_state::{Navigation, OverlayAction};
 use rune::{El, TextEdit, Tx, WakeKey};
 
 use icebreak_rune_kit::layer::Layer;
@@ -128,6 +128,9 @@ fn verification_answers(w: &mut Window) {
     }
     for (index, text) in typed {
         w.client
-            .dispatch(Action::SetVerificationText { index, text });
+            .dispatch(Action::Overlay(OverlayAction::SetVerificationText {
+                index,
+                text,
+            }));
     }
 }

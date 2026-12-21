@@ -57,7 +57,9 @@ fn open() -> Application {
         server.put_role(&json!({"id": "20", "name": "Mods", "position": 2,
                                 "permissions": permission::VIEW_AUDIT_LOG.to_string()}));
     });
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
     app
 }
 
@@ -90,7 +92,7 @@ fn lines(row: &AuditRow) -> Vec<String> {
 
 fn asked(effects: &[Effect]) -> Option<&AuditQuery> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::AuditLog { server, query }))]
+        [Effect::Backend(Command::Server(ServerCommand::AuditLog { server, query }))]
             if server == SERVER =>
         {
             Some(query)
@@ -108,11 +110,11 @@ fn audit_log_opens_with_view_audit_log_before_bans() {
     );
     assert!(app.state.server_settings.as_ref().unwrap().immediate());
     // The first page comes as the section's.
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::AuditLog,
         result: Ok(ServerSettingsPage::AuditLog(log(vec![]))),
-    });
+    }));
     assert!(page(&app).rows.is_empty() && !page(&app).older && !page(&app).failed);
 }
 
@@ -164,13 +166,13 @@ fn entries_read_as_discords_sentences_and_lines() {
     moved.options =
         json!({"channel_id": "14", "count": "3", "unique_count": "1", "member_id": "5"});
     let unknown = entry(1, 999, None, "9");
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::AuditLog,
         result: Ok(ServerSettingsPage::AuditLog(log(vec![
             kick, role, nick_again, nick, overwrite, deleted, renamed, moved, unknown,
         ]))),
-    });
+    }));
     assert_eq!(
         titles(&app),
         [
@@ -229,38 +231,43 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
         .rev()
         .map(|n| entry(n * 60, 22, Some("5"), "1"))
         .collect();
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::AuditLog,
         result: Ok(ServerSettingsPage::AuditLog(log(full))),
-    });
+    }));
     assert!(page(&app).older);
     assert_eq!(page(&app).actors.len(), 1);
 
     // Older entries start from the last row.
-    let more = app.dispatch(Action::AuditLog(AuditInput::More));
+    let more = app.dispatch(Action::Settings(SettingsAction::AuditLog(AuditInput::More)));
     let older = asked(&more).cloned().unwrap();
     assert_eq!(older.before.as_deref(), Some(at(0).as_str()));
     assert!(
-        app.dispatch(Action::AuditLog(AuditInput::More)).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AuditLog(AuditInput::More)))
+            .is_empty(),
         "one at a time"
     );
     assert!(
-        app.dispatch(Action::AuditLog(AuditInput::Action(Some(20))))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AuditLog(
+            AuditInput::Action(Some(20))
+        )))
+        .is_empty(),
         "filters wait, as in Discord's client"
     );
-    app.apply(Event::AuditLogLoaded {
+    app.apply(Event::Server(ServerEvent::AuditLogLoaded {
         server: SERVER.into(),
         query: older,
         result: Ok(log(vec![entry(0, 20, Some("5"), "5")])),
-    });
+    }));
     assert_eq!(page(&app).rows.len(), AUDIT_PAGE + 1);
     assert!(!page(&app).older);
     assert_eq!(page(&app).actors.len(), 2);
 
     // A filter starts again from the newest.
-    let filtered = app.dispatch(Action::AuditLog(AuditInput::User(Some("5".into()))));
+    let filtered = app.dispatch(Action::Settings(SettingsAction::AuditLog(
+        AuditInput::User(Some("5".into())),
+    )));
     let query = asked(&filtered).cloned().unwrap();
     assert_eq!(
         query,
@@ -272,17 +279,17 @@ fn filters_and_older_pages_ask_discord_and_drop_what_came_too_late() {
     );
     assert!(page(&app).rows.is_empty() && page(&app).fetching());
     // An answer to another query is dropped.
-    app.apply(Event::AuditLogLoaded {
+    app.apply(Event::Server(ServerEvent::AuditLogLoaded {
         server: SERVER.into(),
         query: AuditQuery::default(),
         result: Ok(log(vec![entry(0, 20, Some("5"), "1")])),
-    });
+    }));
     assert!(page(&app).fetching());
-    app.apply(Event::AuditLogLoaded {
+    app.apply(Event::Server(ServerEvent::AuditLogLoaded {
         server: SERVER.into(),
         query,
         result: Err("no".into()),
-    });
+    }));
     assert!(page(&app).failed && !page(&app).fetching());
 }
 
@@ -293,7 +300,7 @@ fn a_row_opens_its_lines_one_at_a_time() {
     first.reason = Some("spam".into());
     let mut second = entry(5, 22, Some("5"), "1");
     second.reason = Some("more spam".into());
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section: SettingsSection::AuditLog,
         result: Ok(ServerSettingsPage::AuditLog(log(vec![
@@ -301,9 +308,11 @@ fn a_row_opens_its_lines_one_at_a_time() {
             second,
             entry(1, 23, Some("5"), "1"),
         ]))),
-    });
+    }));
     let toggle = |app: &mut Application, row| {
-        app.dispatch(Action::AuditLog(AuditInput::Toggle(row)));
+        app.dispatch(Action::Settings(SettingsAction::AuditLog(
+            AuditInput::Toggle(row),
+        )));
     };
     toggle(&mut app, 0);
     assert_eq!(page(&app).open, Some(0));

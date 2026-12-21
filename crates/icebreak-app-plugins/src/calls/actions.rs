@@ -65,22 +65,13 @@ pub trait PluginsCallsActions {
     ) -> Result<Vec<AppEffect>, String>;
     /// Adds a server's emoji, through the reader a person's own picture goes
     /// through, and then the upload a person's does.
-    #[cfg(feature = "discord")]
     fn plugin_add_emoji(
         &self,
         server: &str,
         name: &str,
         image: &[u8],
     ) -> Result<Vec<AppEffect>, String>;
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_emoji(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _image: &[u8],
-    ) -> Result<Vec<AppEffect>, String>;
     /// The same for a server's stickers.
-    #[cfg(feature = "discord")]
     fn plugin_add_sticker(
         &self,
         server: &str,
@@ -88,15 +79,6 @@ pub trait PluginsCallsActions {
         tags: &str,
         description: &str,
         image: &[u8],
-    ) -> Result<Vec<AppEffect>, String>;
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_sticker(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _tags: &str,
-        _description: &str,
-        _image: &[u8],
     ) -> Result<Vec<AppEffect>, String>;
     /// Whether this account may add an emoji or a sticker to a server: what
     /// Emoji's and Stickers' own buttons ask for.
@@ -199,8 +181,8 @@ impl PluginsCallsActions for Application {
     }
 
     fn plugin_server(&self, server: &str) -> Option<String> {
-        let guild = icebreak_app_state::discord::parse_server(server).unwrap_or(server);
-        let place = icebreak_app_state::discord::server_id(guild);
+        let guild = ids::split_server(server).unwrap_or(server);
+        let place = icebreak_model::ids::server_in(Network::Discord, guild);
         self.state
             .servers
             .iter()
@@ -219,7 +201,7 @@ impl PluginsCallsActions for Application {
 
     fn plugin_place(&self, place: &str) -> String {
         if icebreak_plugin_api::shapes::snowflake(place) {
-            let server = icebreak_app_state::discord::server_id(place);
+            let server = icebreak_model::ids::server_in(Network::Discord, place);
             if self.state.servers.iter().any(|known| known.id == server) {
                 return server;
             }
@@ -265,7 +247,7 @@ impl PluginsCallsActions for Application {
     }
 
     fn ready_for_discord(&self) -> Result<(), String> {
-        if self.state.preview || self.state.discord_user.is_none() {
+        if self.state.preview || self.state.discord().user.is_none() {
             return Err("this Icebreak has no Discord account signed in".to_owned());
         }
         Ok(())
@@ -281,8 +263,8 @@ impl PluginsCallsActions for Application {
         let text = text.trim().to_owned();
         let emoji = emoji.filter(|emoji| !emoji.is_empty());
         let command = |status: Option<icebreak_model::chat::CustomStatus>| {
-            AppEffect::Backend(Command::Discord(
-                icebreak_protocol::chat::DiscordCommand::SetCustomStatus(status),
+            AppEffect::Backend(Command::Account(
+                icebreak_protocol::chat::AccountCommand::SetCustomStatus(status),
             ))
         };
         if text.is_empty() && emoji.is_none() {
@@ -368,8 +350,8 @@ impl PluginsCallsActions for Application {
                 "you don't have Manage Server in {server}, so a plugin can't pause its invites"
             ));
         }
-        Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::Invites {
+        Ok(vec![AppEffect::Backend(Command::Server(
+            icebreak_protocol::chat::ServerCommand::Invites {
                 server: server.to_owned(),
                 action: icebreak_protocol::chat::InvitesAction::Pause {
                     invites,
@@ -380,7 +362,6 @@ impl PluginsCallsActions for Application {
         ))])
     }
 
-    #[cfg(feature = "discord")]
     fn plugin_add_emoji(
         &self,
         server: &str,
@@ -392,29 +373,19 @@ impl PluginsCallsActions for Application {
         if name.chars().count() < 2 {
             return Err("an emoji's name is at least two characters".to_owned());
         }
-        let picture = with_brought_picture(
-            image,
-            icebreak_discord_text::discord_text::expressions::read_emoji,
-        )?;
-        Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::Emoji {
+        let read = icebreak_app_state::state::network_taps()
+            .plugins
+            .read_emoji
+            .ok_or("this build has no Discord, so it has no emoji to add")?;
+        let picture = with_brought_picture(image, read)?;
+        Ok(vec![AppEffect::Backend(Command::Server(
+            icebreak_protocol::chat::ServerCommand::Emoji {
                 server: server.to_owned(),
                 action: icebreak_protocol::chat::EmojiAction::Upload { name, picture },
             },
         ))])
     }
 
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_emoji(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _image: &[u8],
-    ) -> Result<Vec<AppEffect>, String> {
-        Err("this build has no Discord, so it has no emoji to add".to_owned())
-    }
-
-    #[cfg(feature = "discord")]
     fn plugin_add_sticker(
         &self,
         server: &str,
@@ -428,12 +399,13 @@ impl PluginsCallsActions for Application {
         if name.is_empty() {
             return Err("a sticker needs a name".to_owned());
         }
-        let file = with_brought_picture(
-            image,
-            icebreak_discord_text::discord_text::expressions::read_sticker,
-        )?;
-        Ok(vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::Stickers {
+        let read = icebreak_app_state::state::network_taps()
+            .plugins
+            .read_sticker
+            .ok_or("this build has no Discord, so it has no stickers to add")?;
+        let file = with_brought_picture(image, read)?;
+        Ok(vec![AppEffect::Backend(Command::Server(
+            icebreak_protocol::chat::ServerCommand::Stickers {
                 server: server.to_owned(),
                 action: Box::new(icebreak_protocol::chat::StickerAction::Upload {
                     form: icebreak_protocol::chat::StickerForm {
@@ -445,18 +417,6 @@ impl PluginsCallsActions for Application {
                 }),
             },
         ))])
-    }
-
-    #[cfg(not(feature = "discord"))]
-    fn plugin_add_sticker(
-        &mut self,
-        _server: &str,
-        _name: &str,
-        _tags: &str,
-        _description: &str,
-        _image: &[u8],
-    ) -> Result<Vec<AppEffect>, String> {
-        Err("this build has no Discord, so it has no stickers to add".to_owned())
     }
 
     fn may_add_expressions(&self, server: &str) -> Result<(), String> {

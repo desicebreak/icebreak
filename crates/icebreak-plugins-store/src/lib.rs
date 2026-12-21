@@ -20,6 +20,7 @@ mod kv;
 pub mod listen;
 pub mod media;
 pub mod network;
+pub mod networks;
 pub mod oauth;
 pub mod pending;
 pub mod permissions;

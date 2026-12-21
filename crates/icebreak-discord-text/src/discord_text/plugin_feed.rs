@@ -57,13 +57,13 @@ pub fn plugins_ready(snapshot: &Snapshot, connected: bool, events: &UnboundedSen
     let payload = serde_json::json!({ "account": &account });
     let envelope = envelope(
         icebreak_plugin_api::event::EventKind::AccountReady,
-        icebreak_plugin_api::event::Network::Discord,
+        icebreak_plugin_api::event::Network::new("discord"),
         None,
         Some(account),
         true,
         payload,
     );
-    let _ = events.send(Event::Plugin(News::Observed(envelope)));
+    let _ = events.send(Event::Plugin(PluginEvent::News(News::Observed(envelope))));
 }
 
 /// Hands one of the gateway's events to the plugin system, if any plugin is
@@ -209,13 +209,13 @@ pub(super) fn plugin_said(
     use icebreak_plugin_types::{News, envelope};
     let envelope = envelope(
         kind,
-        icebreak_plugin_api::event::Network::Discord,
+        icebreak_plugin_api::event::Network::new("discord"),
         Some(room),
         author,
         own,
         payload,
     );
-    let _ = events.send(Event::Plugin(News::Observed(envelope)));
+    let _ = events.send(Event::Plugin(PluginEvent::News(News::Observed(envelope))));
 }
 
 /// The room Discord shows a channel in: one of the conversations held here, or
@@ -255,7 +255,7 @@ pub(super) fn plugin_room(discord: &Discord, channels: &Channels, channel: &str)
 /// explains: it fails, so nothing waits on it.
 pub fn without(command: Command, why: &str, events: &UnboundedSender<Event>) {
     #[cfg(feature = "plugins")]
-    if let Command::Discord(DiscordCommand::ForPlugin { command, .. }) = command {
+    if let Command::Plugin(PluginCommand::OnBehalf { command, .. }) = command {
         return without(*command, why, events);
     }
     let (done, _) = tokio::sync::mpsc::unbounded_channel();

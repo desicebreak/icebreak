@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use icebreak_app_state::{
     Action, BrowseChannels, BrowsedChannel, BrowsedKind, InviteDialog, LeaveDialog, Navigation,
-    OnboardingScreen,
+    OnboardingScreen, OverlayAction,
 };
 use icebreak_model::chat::{DiscoverableServer, InvitePreview};
 use icebreak_protocol::chat::{
@@ -40,9 +40,9 @@ fn join_and_create_server_modals_switch_and_close_on_escape() {
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
-        state.account = Some("@alice:example.org".into());
+        state.primary_mut().signed_in = Some("@alice:example.org".into());
         state.preview = false;
-        state.discord_online = true;
+        state.discord_mut().online = true;
     }
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
@@ -117,7 +117,9 @@ fn server_menu_invite_and_leave_dialogs_work() {
         .clone();
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::Server(server_id)));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server(server_id),
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 

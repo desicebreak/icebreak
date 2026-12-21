@@ -233,5 +233,5 @@ impl ServerSettingsPeopleInputHelpers for Application {
 }
 
 fn invites(server: String, action: InvitesAction) -> Effect {
-    Effect::Backend(Command::Discord(DiscordCommand::Invites { server, action }))
+    Effect::Backend(Command::Server(ServerCommand::Invites { server, action }))
 }

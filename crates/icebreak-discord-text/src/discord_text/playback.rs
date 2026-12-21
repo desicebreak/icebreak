@@ -3,13 +3,13 @@ use super::*;
 impl Chat {
     pub(super) fn stop_video(&mut self, events: &UnboundedSender<Event>) {
         if self.video.take().is_some() {
-            let _ = events.send(Event::Video(None));
+            let _ = events.send(Event::Media(MediaEvent::Video(None)));
         }
     }
 
     pub(super) fn stop_voice_message(&mut self, events: &UnboundedSender<Event>) {
         if self.voice_message.take().is_some() {
-            let _ = events.send(Event::VoiceMessage(None));
+            let _ = events.send(Event::Media(MediaEvent::VoiceMessage(None)));
         }
     }
 
@@ -36,7 +36,9 @@ impl Chat {
                 Some(at) => player.move_to(at),
                 None => player.set_playing(true),
             }
-            let _ = events.send(Event::VoiceMessage(Some(player.playback.clone())));
+            let _ = events.send(Event::Media(MediaEvent::VoiceMessage(Some(
+                player.playback.clone(),
+            ))));
             return;
         }
         self.voice_message = None;
@@ -51,10 +53,12 @@ impl Chat {
             ..Default::default()
         };
         let Some(url) = url else {
-            let _ = events.send(Event::VoiceMessage(Some(VoicePlayback {
-                error: Some("This voice message is no longer available.".into()),
-                ..playback
-            })));
+            let _ = events.send(Event::Media(MediaEvent::VoiceMessage(Some(
+                VoicePlayback {
+                    error: Some("This voice message is no longer available.".into()),
+                    ..playback
+                },
+            ))));
             return;
         };
         let discord = self.discord.clone();
@@ -65,7 +69,9 @@ impl Chat {
             moved_to,
             async move { discord.download_now(&url, MAX_VOICE_MESSAGE_BYTES).await },
         );
-        let _ = events.send(Event::VoiceMessage(Some(player.playback.clone())));
+        let _ = events.send(Event::Media(MediaEvent::VoiceMessage(Some(
+            player.playback.clone(),
+        ))));
         self.voice_message = Some(player);
     }
 
@@ -114,7 +120,7 @@ impl Chat {
         let Some((url, size, audio)) = found else {
             video.loading = false;
             video.error = Some("This video is no longer available.".into());
-            let _ = events.send(Event::Video(Some(video)));
+            let _ = events.send(Event::Media(MediaEvent::Video(Some(video))));
             return;
         };
         video.audio = audio;
@@ -134,7 +140,9 @@ impl Chat {
             fetch,
         ) {
             Ok(playback) => {
-                let _ = events.send(Event::Video(Some(playback.video.clone())));
+                let _ = events.send(Event::Media(MediaEvent::Video(Some(
+                    playback.video.clone(),
+                ))));
                 self.video = Some(playback);
             }
             Err(error) => {
@@ -145,7 +153,7 @@ impl Chat {
                 } else {
                     "Icebreak couldn't play this video.".into()
                 });
-                let _ = events.send(Event::Video(Some(video)));
+                let _ = events.send(Event::Media(MediaEvent::Video(Some(video))));
             }
         }
     }

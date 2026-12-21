@@ -1,7 +1,7 @@
 //! The parts of the Friends screen around its list: the Add Friend page,
 //! the note about blocked accounts, and the empty states.
 
-use icebreak_app_state::{Action, AddFriend};
+use icebreak_app_state::{Action, AddFriend, SettingsAction};
 use icebreak_text::i18n::{self, tr};
 use rune::{TextEdit, col, el, row, text, text_input};
 
@@ -66,7 +66,7 @@ pub(super) fn add_friend_view(w: &Window, dialog: &AddFriend) -> rune::El {
 fn submit_add(w: &mut Window) {
     let name = w.friends.add_name.text.trim().to_owned();
     if !name.is_empty() {
-        w.dispatch(Action::AddFriend(name));
+        w.dispatch(Action::Settings(SettingsAction::AddFriend(name)));
     }
 }
 
@@ -89,7 +89,7 @@ pub(super) fn no_friends(w: &Window) -> rune::El {
                 .color(look.muted)
                 .wrap(),
         );
-    if w.client.state().discord_user.is_some() {
+    if w.client.state().discord().user.is_some() {
         empty = empty.child(row().child(small_button(
             look,
             "friends/empty-add",
@@ -97,7 +97,7 @@ pub(super) fn no_friends(w: &Window) -> rune::El {
             Kind::Primary,
             |w| {
                 w.friends.add_name = TextEdit::new("");
-                w.dispatch(Action::OpenAddFriend);
+                w.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
             },
         )));
     }
@@ -121,8 +121,8 @@ pub(super) fn no_blocked(w: &Window, filtered: bool) -> rune::El {
 /// the settings. It shows once some account is, and can be closed.
 pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
     let state = w.client.state();
-    let user = state.discord_user.as_ref()?;
-    if (state.discord_blocked.is_empty() && state.discord_ignored.is_empty())
+    let user = state.discord().user.as_ref()?;
+    if (state.discord().blocked.is_empty() && state.discord().ignored.is_empty())
         || w.prefs.blocked_notice_closed(user)
     {
         return None;
@@ -232,7 +232,7 @@ pub fn dialog(w: &Window) -> Option<rune::El> {
         "friends/dialog",
         panel,
         |w| {
-            w.dispatch(Action::CloseAddFriend);
+            w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
         },
     ))
 }

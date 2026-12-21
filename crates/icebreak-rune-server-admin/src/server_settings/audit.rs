@@ -4,6 +4,7 @@
 
 use icebreak_app_state::{
     AUDIT_ACTIONS, Action, AuditInput, AuditKind, AuditLogPage, AuditSpan, AuditWords,
+    SettingsAction,
 };
 use icebreak_text::{clock, i18n::tr};
 use rune::{El, Span, col, el, rich, row, text};
@@ -39,7 +40,11 @@ pub fn audit_log(w: &Window, page: &AuditLogPage) -> El {
         user,
         std::iter::once(None)
             .chain(page.actors.iter().map(|(id, _)| Some(id.clone())))
-            .map(|id| form::act(AuditInput::User(id), Action::AuditLog))
+            .map(|id| {
+                form::act(AuditInput::User(id), |value| {
+                    Action::Settings(SettingsAction::AuditLog(value))
+                })
+            })
             .collect(),
         !fetching,
     );
@@ -61,7 +66,11 @@ pub fn audit_log(w: &Window, page: &AuditLogPage) -> El {
         chosen,
         std::iter::once(None)
             .chain(AUDIT_ACTIONS.iter().map(|(number, _)| Some(*number)))
-            .map(|number| form::act(AuditInput::Action(number), Action::AuditLog))
+            .map(|number| {
+                form::act(AuditInput::Action(number), |value| {
+                    Action::Settings(SettingsAction::AuditLog(value))
+                })
+            })
             .collect(),
         !fetching,
     );

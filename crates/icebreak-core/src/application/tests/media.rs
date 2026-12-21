@@ -25,7 +25,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
         url: None,
         description: None,
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             id: "m".into(),
@@ -37,7 +37,7 @@ fn videos_play_in_the_open_room_until_it_closes() {
             ],
             ..Default::default()
         }]),
-    });
+    }));
     let play = |index| Action::PlayVideo {
         item: "e:m".into(),
         index,
@@ -47,12 +47,15 @@ fn videos_play_in_the_open_room_until_it_closes() {
     assert!(app.dispatch(play(0)).is_empty(), "a file isn't a video");
     assert!(matches!(
         app.dispatch(play(1)).as_slice(),
-        [Effect::Backend(Command::PlayVideo { room, index: 1, width: 720, .. })] if room == "dm"
+        [Effect::Backend(Command::Media(MediaCommand::PlayVideo { room, index: 1, width: 720, .. }))] if room == "dm"
     ));
     assert!(
         matches!(
             app.dispatch(play(2)).as_slice(),
-            [Effect::Backend(Command::PlayVideo { index: 2, .. })]
+            [Effect::Backend(Command::Media(MediaCommand::PlayVideo {
+                index: 2,
+                ..
+            }))]
         ),
         "a sound file plays as a video does"
     );
@@ -73,22 +76,24 @@ fn videos_play_in_the_open_room_until_it_closes() {
         volume: 1.0,
         error: None,
     };
-    app.apply(Event::Video(Some(video("elsewhere"))));
+    app.apply(Event::Media(MediaEvent::Video(Some(video("elsewhere")))));
     assert!(
         app.state.video.is_none(),
         "another room's video doesn't show"
     );
-    app.apply(Event::Video(Some(video("dm"))));
+    app.apply(Event::Media(MediaEvent::Video(Some(video("dm")))));
     assert!(app.state.video.as_ref().is_some_and(|video| video.playing));
     assert!(matches!(
         app.dispatch(Action::Video(VideoCommand::Pause)).as_slice(),
-        [Effect::Backend(Command::Video(VideoCommand::Pause))]
+        [Effect::Backend(Command::Media(MediaCommand::Video(
+            VideoCommand::Pause
+        )))]
     ));
     app.state.aside = Some(icebreak_app_state::state::aside::Aside {
         room: "thread".into(),
         ..Default::default()
     });
-    app.apply(Event::Video(Some(video("thread"))));
+    app.apply(Event::Media(MediaEvent::Video(Some(video("thread")))));
     assert!(
         app.state
             .video
@@ -96,7 +101,9 @@ fn videos_play_in_the_open_room_until_it_closes() {
             .is_some_and(|video| video.room == "thread"),
         "the thread beside's video shows"
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.video.is_none(), "leaving the room stops it");
 }
 
@@ -114,31 +121,35 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
             ..Default::default()
         })
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: vec![
             recorded("1", true),
             recorded("2", true),
             recorded("3", false),
         ],
-    });
+    }));
     let toggle =
         |app: &mut Application, item: &str| app.dispatch(Action::ToggleVoiceMessage(item.into()));
     assert!(toggle(&mut app, "d:3").is_empty(), "not a voice message");
     assert!(matches!(
         toggle(&mut app, "d:1").as_slice(),
-        [Effect::Backend(Command::PlayVoiceMessage { room, item, .. })] if room == "dm" && item == "d:1"
+        [Effect::Backend(Command::Media(MediaCommand::PlayVoiceMessage { room, item, .. }))] if room == "dm" && item == "d:1"
     ));
     let playing = app.state.voice_message.clone().unwrap();
     assert!(playing.playing && playing.loading);
-    app.apply(Event::VoiceMessage(Some(VoicePlayback {
-        loading: false,
-        position_ms: 1200,
-        ..playing
-    })));
+    app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+        VoicePlayback {
+            loading: false,
+            position_ms: 1200,
+            ..playing
+        },
+    ))));
     assert!(matches!(
         toggle(&mut app, "d:1").as_slice(),
-        [Effect::Backend(Command::PauseVoiceMessage)]
+        [Effect::Backend(Command::Media(
+            MediaCommand::PauseVoiceMessage
+        ))]
     ));
     let paused = app.state.voice_message.clone().unwrap();
     assert!(!paused.playing);
@@ -150,7 +161,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert_eq!(resumed.position_ms, 1200);
     assert!(matches!(
         toggle(&mut app, "d:2").as_slice(),
-        [Effect::Backend(Command::PlayVoiceMessage { item, .. })] if item == "d:2"
+        [Effect::Backend(Command::Media(MediaCommand::PlayVoiceMessage { item, .. }))] if item == "d:2"
     ));
     let other = app.state.voice_message.clone().unwrap();
     assert_eq!((other.item.as_str(), other.position_ms), ("d:2", 0));
@@ -161,13 +172,13 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     };
     assert!(matches!(
         moved(&mut app, "d:2", 0.5).as_slice(),
-        [Effect::Backend(Command::MoveVoiceMessage { item, at_ms: 2500, .. })] if item == "d:2"
+        [Effect::Backend(Command::Media(MediaCommand::MoveVoiceMessage { item, at_ms: 2500, .. }))] if item == "d:2"
     ));
     let playback = app.state.voice_message.clone().unwrap();
     assert!(playback.playing && playback.position_ms == 2500);
     assert!(matches!(
         moved(&mut app, "d:1", 2.0).as_slice(),
-        [Effect::Backend(Command::MoveVoiceMessage { item, at_ms: 5000, .. })] if item == "d:1"
+        [Effect::Backend(Command::Media(MediaCommand::MoveVoiceMessage { item, at_ms: 5000, .. }))] if item == "d:1"
     ));
     let playback = app.state.voice_message.clone().unwrap();
     assert_eq!(playback.item, "d:1");
@@ -181,7 +192,7 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     app.dispatch(Action::CycleVoiceMessageSpeed);
     assert!(matches!(
         app.dispatch(Action::VoiceMessageVolume(0.5)).as_slice(),
-        [Effect::Backend(Command::TuneVoiceMessage(tuning))]
+        [Effect::Backend(Command::Media(MediaCommand::TuneVoiceMessage(tuning)))]
             if *tuning == VoiceTuning { speed: 1.5, volume: 0.5, muted: false }
     ));
     // Muting keeps its volume to unmute to; the slider at 0 mutes it too.
@@ -199,10 +210,12 @@ fn a_voice_message_plays_and_pauses_one_at_a_time() {
     assert_eq!(app.state.voice_tuning.speed, 2.0);
     app.dispatch(Action::CycleVoiceMessageSpeed);
     assert_eq!(app.state.voice_tuning.speed, 1.0);
-    app.apply(Event::VoiceMessage(Some(VoicePlayback {
-        room: "elsewhere".into(),
-        ..other
-    })));
+    app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+        VoicePlayback {
+            room: "elsewhere".into(),
+            ..other
+        },
+    ))));
     assert!(
         app.state.voice_message.is_none(),
         "another room's voice message doesn't show"
@@ -228,7 +241,7 @@ fn the_viewer_steps_through_a_messages_images() {
         url: None,
         description: None,
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             id: "m".into(),
@@ -240,12 +253,14 @@ fn the_viewer_steps_through_a_messages_images() {
             ],
             ..Default::default()
         }]),
-    });
+    }));
     let viewed = |effects: Vec<Effect>| -> Vec<usize> {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::ViewImage { index, .. }) => Some(index),
+                Effect::Backend(Command::Media(MediaCommand::ViewImage { index, .. })) => {
+                    Some(index)
+                }
                 _ => None,
             })
             .collect()
@@ -279,18 +294,20 @@ fn the_viewer_steps_through_a_messages_images() {
         Some(2),
         "and around backwards"
     );
-    app.apply(Event::Image {
+    app.apply(Event::Media(MediaEvent::Image {
         request: 1,
         room: "dm".into(),
         item: "e:m".into(),
         index: 2,
         picture: Err("gone"),
-    });
+    }));
     assert_eq!(
         app.state.viewer.as_ref().unwrap().pictures[&2],
         Some(Err("gone"))
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.viewer.is_none(), "another room closes it");
 }
 
@@ -313,7 +330,7 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
         url: url.map(Into::into),
         description: None,
     };
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             id: "m".into(),
@@ -321,7 +338,7 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
             attachments: vec![file(None), file(Some("https://cdn.example/cat.png"))],
             ..Default::default()
         }]),
-    });
+    }));
     let copy = |index| Action::CopyAttachment {
         item: "e:m".into(),
         index,
@@ -332,15 +349,15 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
     );
     assert!(matches!(
         app.dispatch(copy(1)).as_slice(),
-        [Effect::Backend(Command::CopyAttachment { room, index: 1, .. })] if room == "dm"
+        [Effect::Backend(Command::Media(MediaCommand::CopyAttachment { room, index: 1, .. }))] if room == "dm"
     ));
     assert!(matches!(
-        app.apply(Event::Copied(Ok(b"png".to_vec()))).as_slice(),
+        app.apply(Event::Media(MediaEvent::Copied(Ok(b"png".to_vec())))).as_slice(),
         [Effect::CopyPicture(picture)] if picture == b"png"
     ));
-    app.apply(Event::Copied(Err(
+    app.apply(Event::Media(MediaEvent::Copied(Err(
         "Icebreak couldn't copy this picture. Save it instead.",
-    )));
+    ))));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Icebreak couldn't copy this picture. Save it instead.")
@@ -391,7 +408,7 @@ fn asks_once_for_the_pictures_on_screen() {
         effects
             .into_iter()
             .flat_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) => urls,
+                Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => urls,
                 _ => vec![],
             })
             .collect()
@@ -403,7 +420,9 @@ fn asks_once_for_the_pictures_on_screen() {
         "virtualized server icons are requested by the UI"
     );
     assert_eq!(
-        asked(app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())))),
+        asked(app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into())
+        )))),
         ["ann.png"]
     );
     assert!(asked(app.apply(discord_event(snapshot("ann")))).is_empty());
@@ -415,7 +434,7 @@ fn asks_once_for_the_pictures_on_screen() {
         asked(app.dispatch(Action::LoadPictures(vec!["icon.png".into()]))),
         ["icon.png"]
     );
-    app.apply(Event::Picture {
+    app.apply(Event::Media(MediaEvent::Picture {
         url: "icon.png".into(),
         picture: Arc::new(Picture {
             width: 1,
@@ -423,7 +442,7 @@ fn asks_once_for_the_pictures_on_screen() {
             rgba: icebreak_model::chat::Pixels::new(1, 1, vec![0; 4]),
             ..Default::default()
         }),
-    });
+    }));
     assert!(app.state.pictures.contains_key("icon.png"));
     assert!(asked(app.dispatch(Action::LoadPictures(vec!["icon.png".into()]))).is_empty());
 }
@@ -441,9 +460,11 @@ fn a_closed_avatar_viewer_releases_its_picture_and_ignores_late_downloads() {
         rgba: Pixels::new(1, 1, vec![0; 4]),
         ..Default::default()
     });
-    let result = || Event::Picture {
-        url: url.clone(),
-        picture: picture.clone(),
+    let result = || {
+        Event::Media(MediaEvent::Picture {
+            url: url.clone(),
+            picture: picture.clone(),
+        })
     };
     app.dispatch(Action::LoadPicturesFirst(vec![url.clone()]));
     app.apply(result());
@@ -476,19 +497,21 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     }))
     .unwrap();
     let mut app = new_application();
-    app.apply(Event::Discord(Arc::new(Snapshot {
+    app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
         servers: vec![MarkedServer::from(server)],
         ..Default::default()
-    })));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let open = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: room.into(),
             messages: timeline(vec![]),
-        });
+        }));
     };
     open(&mut app, "discord:10:14");
     assert!(
@@ -503,24 +526,24 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
 
     assert!(matches!(
         app.dispatch(Action::StartVoiceRecording).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::StartVoiceRecording { room: r, .. }))]
+        [Effect::Backend(Command::Media(MediaCommand::StartVoiceRecording { room: r, .. }))]
             if *r == room
     ));
     assert!(app.state.voice_recording.is_some());
 
-    app.apply(Event::VoiceRecordingProgress {
+    app.apply(Event::Media(MediaEvent::VoiceRecordingProgress {
         room: room.clone(),
         duration_ms: 1400,
         levels: vec![10, 120, 200],
-    });
+    }));
     let rec = app.state.voice_recording.as_ref().unwrap();
     assert_eq!(rec.duration_ms, 1400);
     assert_eq!(rec.levels, vec![10, 120, 200]);
 
     assert!(matches!(
         app.dispatch(Action::CancelVoiceRecording).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::CancelVoiceRecording
+        [Effect::Backend(Command::Media(
+            MediaCommand::CancelVoiceRecording
         ))]
     ));
     assert!(app.state.voice_recording.is_none());
@@ -528,11 +551,11 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     app.dispatch(Action::StartVoiceRecording);
     assert!(matches!(
         app.dispatch(Action::SendVoiceRecording).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SendVoiceRecording { room: r, .. }))]
+        [Effect::Backend(Command::Media(MediaCommand::SendVoiceRecording { room: r, .. }))]
             if *r == room
     ));
     assert!(app.state.voice_recording.as_ref().unwrap().sending);
-    app.apply(Event::VoiceRecordingEnded(Ok(())));
+    app.apply(Event::Media(MediaEvent::VoiceRecordingEnded(Ok(()))));
     assert!(app.state.voice_recording.is_none());
 
     // Leaving the account lets go of the microphone too.
@@ -542,10 +565,13 @@ fn voice_recording_starts_tracks_progress_cancels_and_sends() {
         effects.iter().any(|effect| {
             matches!(
                 effect,
-                Effect::Backend(Command::Discord(DiscordCommand::CancelVoiceRecording))
+                Effect::Backend(Command::Media(MediaCommand::CancelVoiceRecording))
             )
         })
     };
-    assert!(cancels(&app.apply(Event::DiscordUnlinked)));
+    assert!(cancels(&app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Unlinked
+    ))));
     assert!(app.state.voice_recording.is_none());
 }

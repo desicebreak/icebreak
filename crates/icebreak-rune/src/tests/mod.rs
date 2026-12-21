@@ -36,8 +36,6 @@ mod messages;
 mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
-// The Matrix build asks for a Matrix ID first, with no token field.
-#[cfg(not(feature = "matrix"))]
 mod mobile_signin;
 mod peek;
 mod people;
@@ -88,6 +86,23 @@ use icebreak_rune_kit::client::Client;
 fn preview() -> Runtime<Window> {
     let mut runtime = signed_out();
     press(&mut runtime, "signin/preview");
+    runtime
+}
+
+/// The preview with its open room on Discord, whose messages are written in
+/// Discord's Markdown: a room's network says how its messages are drawn.
+fn preview_on_discord() -> Runtime<Window> {
+    let mut runtime = preview();
+    let state = &mut runtime.state.client.app.state;
+    let open = state.selected.clone();
+    for room in &mut state.rooms {
+        if Some(&room.id) == open.as_ref() {
+            let room = Arc::make_mut(room);
+            room.network = icebreak_model::network::Network::Discord;
+            room.capabilities = room.network.capabilities();
+        }
+    }
+    runtime.invalidate();
     runtime
 }
 
@@ -210,16 +225,28 @@ fn another_room_shows_its_own_draft() {
 }
 
 #[test]
-#[cfg(not(feature = "matrix"))]
 fn entering_preview_discards_the_pasted_token() {
+    use icebreak_model::network::Network;
     let mut runtime = signed_out();
+    if runtime.find("signin/network/discord").is_some() {
+        press(&mut runtime, "signin/network/discord");
+    }
     press(&mut runtime, "signin/use-token");
     press(&mut runtime, "signin/token");
     runtime.paste("test-only");
     runtime.frame(1.0 / 60.0);
-    assert_eq!(runtime.state.token.text, "test-only");
+    let typed = |runtime: &Runtime<Window>| {
+        runtime
+            .state
+            .areas
+            .servers
+            .sign_in
+            .text(Network::Discord, "token")
+            .to_owned()
+    };
+    assert_eq!(typed(&runtime), "test-only");
     press(&mut runtime, "signin/preview");
-    assert!(runtime.state.token.text.is_empty());
+    assert!(typed(&runtime).is_empty());
     assert!(runtime.find("preview/banner").is_some());
 }
 
@@ -265,7 +292,7 @@ fn an_attachment_stays_covered_until_pressed_and_is_covered_again_on_room_change
 
 #[test]
 fn pressing_a_spoiler_reveals_only_that_span() {
-    let mut runtime = preview();
+    let mut runtime = preview_on_discord();
     let messages = Arc::make_mut(&mut runtime.state.client.app.state.messages);
     let message = Arc::make_mut(&mut messages[0]);
     message.formatted = true;
@@ -466,7 +493,7 @@ fn an_embed_renders_its_fields_and_asks_before_leaving() {
 #[test]
 fn a_linked_channel_mention_selects_its_room() {
     use icebreak_text::mention::{Mentioned, Target};
-    let mut runtime = preview();
+    let mut runtime = preview_on_discord();
     let state = &mut runtime.state.client.app.state;
     let room = state
         .rooms

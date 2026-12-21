@@ -5,11 +5,6 @@
 
 use std::path::Path;
 
-/// The URL schemes Icebreak opens: `icebreak:` is its own, `discord:` is
-/// Discord's, which Settings may claim. Only an argument on one of them is a
-/// link, so a flag's URL isn't taken for one.
-const SCHEMES: [&str; 2] = ["icebreak", "discord"];
-
 /// The name a data folder's Icebreak claims: the app's id for the usual
 /// folder, which is also the name a `DBusActivatable` desktop entry
 /// reaches, and that id with a hash of the folder for another, so they run
@@ -44,7 +39,9 @@ pub fn instance_id(app_id: &str, root: &Path) -> String {
 /// ends. `alone` is false where Settings allows more windows. Also names
 /// the schemes that count as links.
 pub fn claim_instance(app_id: &str, root: &Path, alone: bool) -> bool {
-    rune::url_schemes(SCHEMES);
+    // Only an argument on one of Icebreak's schemes is a link, so a flag's
+    // URL isn't taken for one.
+    rune::url_schemes(icebreak_rune_settings::desktop_scheme::schemes());
     if !alone {
         tracing::info!("Settings allows more windows; not claiming the folder");
         return true;

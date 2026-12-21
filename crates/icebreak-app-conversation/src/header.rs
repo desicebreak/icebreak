@@ -1,13 +1,13 @@
 //! What a conversation's header opens: its pinned messages, a search of a
 //! DM's messages or a whole server's, and the picker that adds friends to a
 //! DM.
+use icebreak_model::capability::Capability;
 
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::header::MAX_LENGTH;
-#[cfg(feature = "discord")]
-use icebreak_discord_proto::search::asks_anything;
 use icebreak_model::chat::{SearchSort, Searched};
+use icebreak_model::search::asks_anything;
 use icebreak_protocol::chat::PickedPicture;
 
 #[doc(hidden)]
@@ -54,16 +54,12 @@ pub trait HeaderActions {
     fn group_edited(&mut self, result: Result<(), String>);
 }
 
-#[cfg(not(feature = "discord"))]
-fn asks_anything(_query: &str, _server: bool) -> bool {
-    false
-}
 impl HeaderActions for Application {
     fn show_pins(&mut self, shown: bool) -> Vec<Effect> {
         self.state.pins = None;
         let Some(room) = self
             .state
-            .conversation_that(|can| can.pins)
+            .conversation_that(|can| can.contains(Capability::Pins))
             // A forum's messages are its posts'.
             .filter(|room| shown && !room.forum)
             .map(|room| room.id.clone())
@@ -77,9 +73,7 @@ impl HeaderActions for Application {
             room: room.clone(),
             messages: None,
         });
-        effects.push(Effect::Backend(Command::Discord(DiscordCommand::Pins {
-            room,
-        })));
+        effects.push(Effect::Backend(Command::Room(RoomCommand::Pins { room })));
         effects
     }
 
@@ -95,7 +89,7 @@ impl HeaderActions for Application {
             self.state.search = None;
             return vec![];
         };
-        if !asks_anything(&query, discord::parse_server(&place).is_some()) {
+        if !asks_anything(&query, ids::split_server(&place).is_some()) {
             return vec![];
         }
         let sort = SearchSort::Newest;
@@ -195,8 +189,8 @@ impl HeaderActions for Application {
     fn open_add_people(&mut self) -> Vec<Effect> {
         let room = self
             .state
-            .dm_that(|can| can.group_dms)
-            .filter(|_| self.state.discord_online)
+            .dm_that(|can| can.contains(Capability::GroupDms))
+            .filter(|_| self.state.discord().online)
             .map(|room| room.id.clone());
         if let Some(room) = room {
             self.state.pins = None;
@@ -241,18 +235,18 @@ impl HeaderActions for Application {
         picker.adding = true;
         picker.error = None;
         let command = match person {
-            Some(person) => DiscordCommand::AddToGroup {
+            Some(person) => PeopleCommand::AddToGroup {
                 room: None,
                 users: std::iter::once(person)
                     .chain(picker.chosen.iter().cloned())
                     .collect(),
             },
-            None => DiscordCommand::AddToGroup {
+            None => PeopleCommand::AddToGroup {
                 room: Some(picker.room.clone()),
                 users: picker.chosen.clone(),
             },
         };
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 
     fn group_changed(&mut self, result: Result<String, String>) {
@@ -322,8 +316,8 @@ impl HeaderActions for Application {
             }
             Some(path) => {
                 edit.reading_icon = true;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::ReadGroupIcon(path),
+                vec![Effect::Backend(Command::People(
+                    PeopleCommand::ReadGroupIcon(path),
                 ))]
             }
         }
@@ -364,8 +358,8 @@ impl HeaderActions for Application {
         edit.saving = true;
         edit.error = None;
         let room = edit.room.clone();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::EditGroupDm { room, name, icon },
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::EditGroupDm { room, name, icon },
         ))]
     }
 
@@ -387,7 +381,7 @@ impl HeaderActions for Application {
 
 /// The command that loads `search`'s page.
 fn search_command(search: &Search) -> Effect {
-    Effect::Backend(Command::Discord(DiscordCommand::Search {
+    Effect::Backend(Command::Room(RoomCommand::Search {
         place: search.place.clone(),
         query: search.query.clone(),
         sort: search.sort,

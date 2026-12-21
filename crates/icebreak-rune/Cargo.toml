@@ -15,8 +15,6 @@ doctest = false
 
 [features]
 default = ["plugins"]
-# Matrix beside Discord, as icebreak-iced's feature of the same name.
-matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix", "icebreak-rune-kit/matrix", "icebreak-rune-plugins-ui/matrix", "icebreak-rune-people/matrix", "icebreak-rune-calls/matrix", "icebreak-rune-composer/matrix", "icebreak-rune-server-admin/matrix", "icebreak-rune-settings/matrix", "icebreak-rune-nav/matrix", "icebreak-rune-timeline/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins", "icebreak-rune-people/plugins", "icebreak-rune-calls/plugins", "icebreak-rune-composer/plugins", "icebreak-rune-server-admin/plugins", "icebreak-rune-settings/plugins", "icebreak-rune-nav/plugins", "icebreak-rune-timeline/plugins"]
 # Rune's headless flags (`--snap`, `--tree`, `--script`) in a build that
@@ -25,17 +23,17 @@ plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-ap
 tooling = ["rune/tooling"]
 
 [dependencies]
-icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-account = { path = "../icebreak-app-account" }
 icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
-icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
 icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
-icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 anyhow.workspace = true
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
@@ -82,6 +80,9 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 # The headless tests lay the window out without a title bar, as the kit's own do.
 [dev-dependencies]
 chrono.workspace = true
+# A Discord snapshot shown as the session would show it, for the tests
+# that open a Discord server.
+icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord", "test-fixtures"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false, features = ["testing"] }
 icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false, features = ["testing"] }
 icebreak-rune-settings = { path = "../icebreak-rune-settings", default-features = false, features = ["testing"] }

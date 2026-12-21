@@ -1,7 +1,7 @@
 //! A room's notification settings, from the Unreads tab's bell.
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel};
 use icebreak_text::i18n::tr;
 use rune::{El, row, text};
@@ -51,10 +51,10 @@ pub fn bell(w: &Window, room: &str) -> Option<El> {
                 .hover(look.hover)
                 .child(text(label).font(type_::ROW).color(look.text))
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::ChangeNotifications {
+                    w.dispatch(Action::Place(PlaceAction::ChangeNotifications {
                         place: place.clone(),
                         change: NotificationChange::Level(level),
-                    });
+                    }));
                 }),
         );
     }
@@ -78,14 +78,14 @@ pub fn bell(w: &Window, room: &str) -> Option<El> {
             .hover(look.hover)
             .child(text(mute).font(type_::ROW).color(look.text))
             .on_press(move |w: &mut Window| {
-                w.dispatch(Action::ChangeNotifications {
+                w.dispatch(Action::Place(PlaceAction::ChangeNotifications {
                     place: place.clone(),
                     change: NotificationChange::Mute(if muted {
                         Muting::Off
                     } else {
                         Muting::Always
                     }),
-                });
+                }));
             }),
     );
     let panel = modal::panel(

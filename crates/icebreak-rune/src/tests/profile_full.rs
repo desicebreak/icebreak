@@ -19,8 +19,8 @@ fn settle(runtime: &mut Runtime<Window>) {
 fn show(runtime: &mut Runtime<Window>, profile: Profile, large: bool) {
     let state = &mut runtime.state.client.app.state;
     state.preview = false;
-    state.account = Some("1".into());
-    state.discord_user = Some("1".into());
+    state.primary_mut().signed_in = Some("1".into());
+    state.discord_mut().user = Some("1".into());
     state.profile = Some(Arc::new(ProfileView {
         profile,
         large,

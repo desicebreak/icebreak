@@ -1,7 +1,7 @@
 //! `Effect`: what the application asks of the backend, the sound and the window.
 
 use crate::state::prelude::*;
-use icebreak_protocol::chat::{Alert, Start};
+use icebreak_protocol::{backend::Which, chat::Alert};
 
 /// A Rich Presence button clicked on someone's activity card: whose it is,
 /// the activity's session and application, by which Discord gives its
@@ -20,7 +20,7 @@ pub struct ActivityButtonPress {
 
 /// An adapter executes these effects with the shared backend, then applies its events.
 pub enum Effect {
-    Start(Start),
+    Start(Which),
     Backend(Command),
     /// Notify the person of a new message, if they aren't looking at Icebreak.
     Notify(Alert),
@@ -32,16 +32,8 @@ pub enum Effect {
     /// List the system's audio devices for the preview, then report them
     /// through [`Application::preview_devices`].
     ListDevices,
-    /// Link a Discord account by QR code, with `crate::discord_link::run`,
-    /// reporting through `Application::linking`; this replaces any linking
-    /// under way. The same with a pasted token. Stop linking.
-    LinkDiscord,
-    LinkDiscordToken(String),
-    StopDiscordLink,
-    /// Keep the Discord logins in a file only the person's user reads from
-    /// now on, with `crate::discord_link::keep_login_in_file`, before the
-    /// link that follows.
-    KeepDiscordLoginInFile,
+    /// Stop the backend, which ran only for a sign-in that stopped.
+    Stop,
     /// Open this web page in the browser.
     OpenPage(String),
     /// Ask before opening this address outside Icebreak, as a masked link

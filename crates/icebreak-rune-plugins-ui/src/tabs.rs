@@ -8,7 +8,7 @@
 
 #[cfg(feature = "plugins")]
 use crate::look::surfaces::WindowPluginsLookSurfaces;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::ChatRoom;
 use icebreak_plugins_ui::{
     Input, TabAct,
@@ -156,7 +156,7 @@ fn tell(w: &mut Window, act: TabAct) {
 pub fn send_input(w: &mut Window, input: Input) {
     #[cfg(any(test, feature = "testing"))]
     w.plugins_ui.strip.told.push(input.clone());
-    w.dispatch(Action::PluginInput(input));
+    w.dispatch(Action::Overlay(OverlayAction::PluginInput(input)));
 }
 
 /// A tab or bookmark was chosen: the room opens at once, as the strip said,

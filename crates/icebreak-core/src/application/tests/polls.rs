@@ -22,19 +22,21 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
     }))
     .unwrap();
     let mut app = new_application();
-    app.apply(Event::Discord(Arc::new(Snapshot {
+    app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
         servers: vec![MarkedServer::from(server)],
         ..Default::default()
-    })));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let open = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: room.into(),
             messages: timeline(vec![]),
-        });
+        }));
     };
     open(&mut app, "discord:10:14");
     assert!(!app.can_create_polls(), "Send Polls is denied there");
@@ -131,21 +133,21 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
     };
     assert!(matches!(
         posted.as_slice(),
-        [Effect::Backend(Command::SendPoll { room, poll })] if *room == general && *poll == expected
+        [Effect::Backend(Command::Room(RoomCommand::SendPoll { room, poll }))] if *room == general && *poll == expected
     ));
     assert!(draft(&app).posting && !draft(&app).can_post());
     assert!(app.dispatch(Action::PostPoll).is_empty(), "once");
-    app.apply(Event::PollPosted {
+    app.apply(Event::Room(RoomEvent::PollPosted {
         room: general.clone(),
         result: Err("no".into()),
-    });
+    }));
     assert_eq!(draft(&app).error.as_deref(), Some("no"));
     assert!(!draft(&app).posting);
     app.dispatch(Action::PostPoll);
-    app.apply(Event::PollPosted {
+    app.apply(Event::Room(RoomEvent::PollPosted {
         room: general,
         result: Ok(()),
-    });
+    }));
     assert!(app.state.poll_draft.is_none());
 }
 
@@ -173,10 +175,10 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
         finalized: true,
         ..Default::default()
     });
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![asked, closed]),
-    });
+    }));
     let vote = |app: &mut Application, item: &str, answers: Vec<u64>| {
         app.dispatch(Action::Vote {
             item: item.into(),
@@ -186,12 +188,12 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
 
     assert!(matches!(
         vote(&mut app, "e:$poll", vec![2]).as_slice(),
-        [Effect::Backend(Command::Vote { item, answers, .. })] if item == "e:$poll" && answers == &[2]
+        [Effect::Backend(Command::Room(RoomCommand::Vote { item, answers, .. }))] if item == "e:$poll" && answers == &[2]
     ));
     // Taking it back votes for none.
     assert!(matches!(
         vote(&mut app, "e:$poll", vec![]).as_slice(),
-        [Effect::Backend(Command::Vote { answers, .. })] if answers.is_empty()
+        [Effect::Backend(Command::Room(RoomCommand::Vote { answers, .. }))] if answers.is_empty()
     ));
     // One answer only, of those it has, while it's open.
     assert!(vote(&mut app, "e:$poll", vec![1, 2]).is_empty());
@@ -208,7 +210,7 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
     app.dispatch(Action::AskEndPoll("e:$poll".into()));
     assert!(matches!(
         app.dispatch(Action::EndPoll).as_slice(),
-        [Effect::Backend(Command::EndPoll { item, .. })] if item == "e:$poll"
+        [Effect::Backend(Command::Room(RoomCommand::EndPoll { item, .. }))] if item == "e:$poll"
     ));
     assert!(app.state.confirm_end_poll.is_none());
 
@@ -219,12 +221,12 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
             answer: None
         })
         .as_slice(),
-        [Effect::Backend(Command::Voters {
+        [Effect::Backend(Command::Room(RoomCommand::Voters {
             answer: 1,
             after: None,
             limit: 100,
             ..
-        })]
+        }))]
     ));
     let ids: Vec<u64> = app
         .state
@@ -234,7 +236,7 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
         .collect();
     assert_eq!(ids, [1, 2]);
     assert!(app.state.window_reactions().is_empty());
-    app.apply(Event::Reactors {
+    app.apply(Event::Room(RoomEvent::Reactors {
         room: "dm".into(),
         item: "e:$poll".into(),
         key: "1".into(),
@@ -245,14 +247,21 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
             me: true,
             ..Default::default()
         }]),
-    });
+    }));
     assert_eq!(app.state.reactions.as_ref().unwrap().people.len(), 1);
     // Both counted votes haven't come, but the page came short.
     assert!(!app.state.more_reactors());
     // A vote isn't taken back from the window.
-    assert!(app.dispatch(Action::RemoveReactor("a".into())).is_empty());
+    assert!(
+        app.dispatch(Action::Picker(PickerAction::RemoveReactor("a".into())))
+            .is_empty()
+    );
     assert!(matches!(
-        app.dispatch(Action::ShowReactors("2".into())).as_slice(),
-        [Effect::Backend(Command::Voters { answer: 2, .. })]
+        app.dispatch(Action::Picker(PickerAction::ShowReactors("2".into())))
+            .as_slice(),
+        [Effect::Backend(Command::Room(RoomCommand::Voters {
+            answer: 2,
+            ..
+        }))]
     ));
 }

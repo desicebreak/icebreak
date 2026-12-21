@@ -55,7 +55,7 @@ pub fn view(w: &Window, members: bool) -> El {
         .children(w.plugin_strip(false))
         .child(header)
         .child(line(look));
-    if let Some(bar) = icebreak_rune_settings::signin_matrix::verify_banner(w) {
+    if let Some(bar) = icebreak_rune_settings::verify::verify_banner(w) {
         conversation = conversation.child(bar);
     }
     if let Some(bar) = super::forum::post_bar(w) {

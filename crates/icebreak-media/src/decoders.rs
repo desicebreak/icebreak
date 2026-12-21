@@ -283,7 +283,6 @@ pub(super) fn frame_delays(data: &[u8], format: AnimationFormat) -> Option<Vec<u
         AnimationFormat::Gif => gif_delays(data),
         AnimationFormat::Png => apng_delays(data)?,
         AnimationFormat::WebP => webp_delays(data)?,
-        #[cfg(feature = "discord")]
         AnimationFormat::Video | AnimationFormat::Lottie => return None,
     };
     // Browsers show frames meant for under 20 ms for 100 ms.
@@ -429,7 +428,6 @@ pub(super) fn image_frames<'a>(
             decoder.set_limits(limits).ok()?;
             Some((size, decoder.into_frames()))
         }
-        #[cfg(feature = "discord")]
         AnimationFormat::Video | AnimationFormat::Lottie => None,
     }
 }

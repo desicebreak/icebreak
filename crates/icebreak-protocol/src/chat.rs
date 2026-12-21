@@ -6,21 +6,15 @@ use icebreak_model::{network::Network, voice};
 
 use icebreak_model::chat::*;
 
-/// The services Discord's client offers to link, and their names and
-/// colours; see `icebreak_discord_proto::connected_apps`.
-#[cfg(feature = "discord")]
-pub use icebreak_discord_proto::connected_apps::{
-    ADDABLE as ADDABLE_SERVICES, service_colour, service_name,
-};
-
 mod account;
 mod actions;
 mod apps;
 mod command;
-mod discord_command;
 mod event;
 mod profile;
+mod services;
 mod settings;
+mod view;
 
 pub use account::{Alert, DiscordAccount, ForwardFailure, Notification, PluginAlert};
 pub use actions::{
@@ -35,12 +29,22 @@ pub use apps::{
     OnboardingSubmission, VerificationAnswer, VerificationField, VerificationForm,
     VerificationKind,
 };
-pub use command::{Command, Direction, History, Route, SendOptions, Start};
-pub use discord_command::DiscordCommand;
-pub use event::Event;
+#[cfg(feature = "plugins")]
+pub use command::PluginCommand;
+pub use command::{
+    AccountCommand, AppsCommand, Command, Direction, ExpressionCommand, History, MediaCommand,
+    PeopleCommand, RoomCommand, Route, SendOptions, ServerCommand,
+};
+#[cfg(feature = "plugins")]
+pub use event::PluginEvent;
+pub use event::{
+    AccountEvent, AppsEvent, Event, ExpressionEvent, MediaEvent, PeopleEvent, RoomEvent,
+    ServerEvent,
+};
 pub use profile::{
     MemberChange, OwnProfile, PickedPicture, ProfileChange, ProfilePicture, RelationshipChange,
 };
+pub use services::{ADDABLE as ADDABLE_SERVICES, service_colour, service_name};
 pub use settings::{
     AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser, Ban, ChannelOverwrite, GuildSettings,
     JoinMethod, ListedMember, MfaMethod, OverwriteChange, RoleChange, RoleDetail, RoleManager,
@@ -48,3 +52,4 @@ pub use settings::{
     ServerRoles, ServerSettingsChange, ServerSettingsExtraAction, ServerSettingsExtraOutcome,
     ServerSettingsPage, ServerSound, ServerSticker, ServerTemplate, ServerWebhook, SettingsSection,
 };
+pub use view::{AccountView, Connection, OwnAccount, SignedIn, ViewChanges};

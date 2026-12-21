@@ -12,7 +12,9 @@ use icebreak_rune_kit::layer::Layer;
 /// True when this area closed something at `layer`.
 pub(super) fn escape(w: &mut Window, layer: Layer) -> bool {
     if layer == Layer::Dialog && icebreak_rune_people::friends_extra::dialog_open(w) {
-        w.dispatch(icebreak_app_state::Action::CloseAddFriend);
+        w.dispatch(icebreak_app_state::Action::Settings(
+            icebreak_app_state::SettingsAction::CloseAddFriend,
+        ));
         return true;
     }
     if layer == Layer::Dialog && icebreak_rune_composer::link_dialogs::escape(w) {

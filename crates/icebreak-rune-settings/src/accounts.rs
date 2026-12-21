@@ -5,7 +5,8 @@
 //! menu is open (`AppState::manage_accounts`); the area keeps the Add
 //! Account step.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, SettingsAction};
+use icebreak_model::network::Network;
 use icebreak_protocol::chat::DiscordAccount;
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
@@ -18,16 +19,16 @@ use icebreak_rune_kit::{
 };
 
 fn close(w: &mut Window) {
-    // Closing stops the linking, too.
+    // Closing stops the sign-in, too.
     w.areas.profile.accounts.adding = false;
-    w.token = rune::TextEdit::new("").secure();
-    w.dispatch(Action::CloseManageAccounts);
+    w.areas.servers.sign_in.drop_secrets();
+    w.dispatch(Action::Settings(SettingsAction::CloseManageAccounts));
 }
 
 fn back(w: &mut Window) {
     w.areas.profile.accounts.adding = false;
-    w.token = rune::TextEdit::new("").secure();
-    w.dispatch(Action::CancelDiscordLink);
+    w.areas.servers.sign_in.drop_secrets();
+    w.dispatch(Action::CancelSignIn);
 }
 
 /// Escape: the account's menu first, then Add Account's step, then the
@@ -38,7 +39,9 @@ pub fn escape(w: &mut Window) -> bool {
         return false;
     };
     if manage.menu.is_some() {
-        w.dispatch(Action::OpenAccountMenu(String::new()));
+        w.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+            String::new(),
+        )));
     } else if w.areas.profile.accounts.linking(state) {
         back(w);
     } else {
@@ -52,7 +55,7 @@ pub fn escape(w: &mut Window) -> bool {
 pub fn sync(w: &mut Window) -> bool {
     let state = w.client.state();
     let open = state.manage_accounts.is_some();
-    let linked = state.discord_accounts.len();
+    let linked = state.discord().saved.len();
     let accounts = &mut w.areas.profile.accounts;
     if open != accounts.shown {
         accounts.shown = open;
@@ -61,7 +64,7 @@ pub fn sync(w: &mut Window) -> bool {
     }
     if accounts.adding && linked > accounts.linked {
         accounts.adding = false;
-        w.token = rune::TextEdit::new("").secure();
+        w.areas.servers.sign_in.drop_secrets();
         return true;
     }
     false
@@ -86,7 +89,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         .wrap(),
     ];
     if linking {
-        parts.push(signin::link_panel(w));
+        parts.push(signin::panel(w, Network::Discord));
         parts.push(row().child(button(
             look,
             "accounts/back",
@@ -96,7 +99,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         )));
     } else {
         let mut list = col().w_full().gap(8.0);
-        for account in &state.discord_accounts {
+        for account in &state.discord().saved {
             let menu = manage.menu.as_deref() == Some(account.id.as_str());
             list = list.child(card(w, account, menu));
         }
@@ -107,9 +110,11 @@ pub fn dialog(w: &Window) -> Option<El> {
             tr("Add an account"),
             Kind::Plain,
             Some(|w| {
-                w.dispatch(Action::OpenAccountMenu(String::new()));
+                w.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+                    String::new(),
+                )));
                 w.areas.profile.accounts.adding = true;
-                w.areas.profile.accounts.linked = w.client.state().discord_accounts.len();
+                w.areas.profile.accounts.linked = w.client.state().discord().saved.len();
             }),
         ));
     }
@@ -136,7 +141,7 @@ pub fn dialog(w: &Window) -> Option<El> {
 /// under it.
 fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
     let look = &w.look;
-    let active = account.id == w.client.state().discord_active;
+    let active = account.id == w.client.state().discord().active;
     let mut names = col().grow(1.0).min_w(0.0).child(
         text(account.label())
             .font(type_::NAME)
@@ -176,7 +181,9 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
             format!("accounts/switch/{}", account.id),
             "Switch",
             Kind::Plain,
-            move |w| w.dispatch(Action::SwitchDiscordAccount(id.clone())),
+            move |w| {
+                w.dispatch(Action::SwitchAccount(Network::Discord, id.clone()));
+            },
         ));
     }
     line = line.child(small_button(
@@ -184,7 +191,11 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
         format!("accounts/more/{}", account.id),
         "…",
         Kind::Plain,
-        move |w| w.dispatch(Action::OpenAccountMenu(id.clone())),
+        move |w| {
+            w.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+                id.clone(),
+            )));
+        },
     ));
     if !menu {
         return line;
@@ -205,7 +216,7 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
                 .fill(look.raised)
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::LogOutDiscordAccount(id.clone()));
+                    w.dispatch(Action::RemoveAccount(Network::Discord, Some(id.clone())));
                 })
                 .child(text("Log out").font(type_::ROW).color(look.danger)),
         ),

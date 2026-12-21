@@ -12,5 +12,5 @@ pub mod mfa;
 pub mod settings;
 pub mod signin;
 pub mod signin_compact;
-pub mod signin_matrix;
 pub mod updates;
+pub mod verify;

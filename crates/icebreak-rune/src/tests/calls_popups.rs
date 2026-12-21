@@ -13,7 +13,7 @@ fn in_call() -> Runtime<Window> {
     let mut runtime = preview();
     let room = {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let room = state
             .rooms
             .iter_mut()

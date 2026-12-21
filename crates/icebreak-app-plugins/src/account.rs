@@ -1,15 +1,15 @@
 //! A plugin's calls about the account itself that Discord or Spotify answer:
 //! its own activity, the profile, a search, the signed-in devices and the
-//! linked Spotify. Each becomes a [`DiscordCommand::PluginAsk`] and its answer
-//! comes back as [`Event::PluginAnswered`]; the drafts are read here and now.
+//! linked Spotify. Each becomes a [`PluginCommand::Ask`] and its answer
+//! comes back as [`PluginEvent::Answered`]; the drafts are read here and now.
 //!
-//! [`DiscordCommand::PluginAsk`]: icebreak_protocol::chat::DiscordCommand::PluginAsk
+//! [`PluginCommand::Ask`]: icebreak_protocol::chat::PluginCommand::Ask
 
 use super::*;
 use icebreak_app_state::plugins::state::AppCall;
 use icebreak_app_state::state::plugins::account::PendingActivity;
 use icebreak_app_state::state::plugins::account::{ActivityShown, RecordingShown};
-use icebreak_protocol::chat::{DiscordCommand, PluginAsk};
+use icebreak_protocol::chat::{PluginAsk, PluginCommand};
 
 #[doc(hidden)]
 pub trait PluginsAccountActions {
@@ -174,13 +174,11 @@ impl PluginsAccountActions for Application {
                     .map(|activity| activity.name.trim().to_owned()),
             });
         }
-        effects.push(AppEffect::Backend(Command::Discord(
-            DiscordCommand::PluginAsk {
-                plugin: plugin.to_string(),
-                call,
-                ask: Box::new(ask),
-            },
-        )));
+        effects.push(AppEffect::Backend(Command::Plugin(PluginCommand::Ask {
+            plugin: plugin.to_string(),
+            call,
+            ask: Box::new(ask),
+        })));
         effects
     }
 
@@ -266,13 +264,11 @@ impl PluginsAccountActions for Application {
         }
         self.ready_for_discord().ok()?;
         // No call waits on this, so the answer goes to no plugin.
-        Some(AppEffect::Backend(Command::Discord(
-            DiscordCommand::PluginAsk {
-                plugin: plugin.to_string(),
-                call: 0,
-                ask: Box::new(PluginAsk::Activity(None)),
-            },
-        )))
+        Some(AppEffect::Backend(Command::Plugin(PluginCommand::Ask {
+            plugin: plugin.to_string(),
+            call: 0,
+            ask: Box::new(PluginAsk::Activity(None)),
+        })))
     }
 
     fn plugins_reply(&mut self, plugin: &PluginId, call: u64, answer: HostReturn) {
@@ -310,7 +306,7 @@ impl PluginsAccountActions for Application {
         }
         self.plugins_observe(envelope(
             EventKind::SpotifyState,
-            PluginNetwork::Discord,
+            PluginNetwork::new("discord"),
             None,
             None,
             true,
@@ -372,7 +368,7 @@ impl PluginsAccountActions for Application {
             .servers
             .iter()
             .filter(|server| server.discord)
-            .filter_map(|server| icebreak_app_state::discord::parse_server(&server.id))
+            .filter_map(|server| ids::split_server(&server.id))
             .collect();
         if joined.is_empty() {
             return Err("the account has no Discord servers to arrange".to_owned());
@@ -382,11 +378,7 @@ impl PluginsAccountActions for Application {
             .servers
             .iter()
             .filter_map(|server| server.folder.as_ref())
-            .filter_map(|folder| {
-                icebreak_app_state::discord::parse_folder(&folder.id)?
-                    .parse()
-                    .ok()
-            })
+            .filter_map(|folder| icebreak_model::ids::split_folder(&folder.id)?.parse().ok())
             .collect();
         let mut fresh = 1u64 + (icebreak_text::clock::now_ms() % 4_000_000_000);
         let mut placed: Vec<String> = Vec::new();
@@ -394,7 +386,7 @@ impl PluginsAccountActions for Application {
         for entry in entries {
             let mut servers = Vec::new();
             for server in &entry.servers {
-                let guild = icebreak_app_state::discord::parse_server(server).unwrap_or(server);
+                let guild = ids::split_server(server).unwrap_or(server);
                 if !joined.contains(&guild) {
                     return Err(format!("the account isn't in a server `{server}`"));
                 }
@@ -417,7 +409,7 @@ impl PluginsAccountActions for Application {
                 continue;
             };
             let id = match folder.id.as_deref() {
-                Some(id) => icebreak_app_state::discord::parse_folder(id)
+                Some(id) => icebreak_model::ids::split_folder(id)
                     .unwrap_or(id)
                     .parse::<i64>()
                     .map_err(|_| format!("`{id}` isn't a folder's id"))?
@@ -470,16 +462,7 @@ impl PluginsAccountActions for Application {
 /// An invite's code from what a plugin gave: the code, or a link or words
 /// holding one, as Join a Server reads them.
 pub fn invite_code(given: &str) -> Option<String> {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord_proto::invite::typed_code(given.trim()).map(str::to_owned)
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let code = given.trim();
-        (!code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
-            .then(|| code.to_owned())
-    }
+    (icebreak_app_state::state::network_taps().invite_code)(given.trim()).map(str::to_owned)
 }
 
 /// A `discord.moderate` request, checked before Discord sees it: an action
@@ -497,7 +480,7 @@ pub fn moderation(
         ));
     }
     let bare = |id: &str| -> Option<String> {
-        let id = icebreak_app_state::discord::parse_server(id)
+        let id = ids::split_server(id)
             .or_else(|| id.strip_prefix("discord:"))
             .unwrap_or(id);
         (!id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit())).then(|| id.to_owned())
@@ -520,7 +503,7 @@ pub fn moderation(
         }
         "move" => {
             let channel = asked.channel.as_deref().map(|channel| {
-                icebreak_app_state::discord::parse_room(channel)
+                ids::split_room(channel)
                     .map_or(channel, |(_, channel)| channel)
                     .to_owned()
             });

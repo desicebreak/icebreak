@@ -23,52 +23,7 @@ pub trait DispatcherActions {
 impl DispatcherActions for Application {
     fn dispatch_action(&mut self, action: Action) -> Vec<Effect> {
         match action {
-            Action::UseButton { .. }
-            | Action::OpenSelect { .. }
-            | Action::OpenModalSelect(..)
-            | Action::ToggleSelect(..)
-            | Action::SearchSelect(..)
-            | Action::SubmitSelect
-            | Action::CloseSelect
-            | Action::SetModalField { .. }
-            | Action::AddModalFiles { .. }
-            | Action::RemoveModalFile { .. }
-            | Action::SubmitModal
-            | Action::SlashQuery(..)
-            | Action::PickCommand(..)
-            | Action::SetCommandOption { .. }
-            | Action::RunAppCommand { .. }
-            | Action::AskAppCommands
-            | Action::FocusCommandOption(..)
-            | Action::CloseCommand(..)
-            | Action::DismissEphemeral(..)
-            | Action::CloseModal
-            | Action::VisibleMessages { .. }
-            | Action::VisibleMembers { .. }
-            | Action::Navigate(..)
-            | Action::OpenDmScreen(..)
-            | Action::OpenDiscover
-            | Action::DiscoverCategory(..)
-            | Action::DiscoverQuery(..)
-            | Action::DiscoverSearch
-            | Action::DiscoverMore
-            | Action::OpenDiscoveredServer(..)
-            | Action::BrowseChannels
-            | Action::BrowseFollow { .. }
-            | Action::LoadConnectedApps
-            | Action::SetLinkedAccount { .. }
-            | Action::RemoveLinkedAccount { .. }
-            | Action::LinkAccount(..)
-            | Action::Deauthorize(..)
-            | Action::OpenOnboarding { .. }
-            | Action::ToggleOnboardingOption { .. }
-            | Action::OnboardingNext
-            | Action::OnboardingBack
-            | Action::SubmitOnboarding
-            | Action::DismissOnboarding
-            | Action::SetVerificationTerms { .. }
-            | Action::SetVerificationText { .. }
-            | Action::SetVerificationChoice { .. } => self.actions_overlays(action),
+            Action::Overlay(action) => self.actions_overlays(action),
             Action::MessagePerson(..)
             | Action::MessageFromProfile { .. }
             | Action::ShowProfilePanel(..)
@@ -165,7 +120,11 @@ impl DispatcherActions for Application {
             | Action::KeepEmojiPictures(..)
             | Action::CacheEmojiPictures
             | Action::Earlier => self.actions_messages(action),
-            Action::Login { .. }
+            Action::AddAccount(..)
+            | Action::SignInAnswer(..)
+            | Action::CancelSignIn
+            | Action::SwitchAccount(..)
+            | Action::RemoveAccount(..)
             | Action::Restore
             | Action::Recover(..)
             | Action::RefreshTrust
@@ -191,191 +150,9 @@ impl DispatcherActions for Application {
             | Action::UndoMarkRead { .. }
             | Action::ForgetUnreads
             | Action::LoadRecentMentions(..) => self.actions_session(action),
-            Action::HoverReaction(..)
-            | Action::OpenGifs
-            | Action::OpenStickers
-            | Action::CloseStickers
-            | Action::StickersShown(..)
-            | Action::SearchStickers(..)
-            | Action::PickSticker(..)
-            | Action::FavoriteSticker(..)
-            | Action::FavoriteEmoji(..)
-            | Action::CloseGifs
-            | Action::SearchGifs(..)
-            | Action::ShowGifs(..)
-            | Action::SearchGifCategory(..)
-            | Action::GifsShown { .. }
-            | Action::PickGif { .. }
-            | Action::FavoriteGif(..)
-            | Action::FavoriteMessageGif { .. }
-            | Action::LoadFavoriteGifs
-            | Action::ShowReactions { .. }
-            | Action::CloseReactions
-            | Action::ShowReactors(..)
-            | Action::MoreReactors
-            | Action::RemoveReactor(..)
-            | Action::ShowThreads(..)
-            | Action::SearchThreads(..)
-            | Action::MoreThreads
-            | Action::SearchPosts(..)
-            | Action::ToggleForumTag(..)
-            | Action::ClearForumTags
-            | Action::SetForumSort(..)
-            | Action::SetForumGallery(..)
-            | Action::MorePosts
-            | Action::NewPost
-            | Action::WriteNewPost { .. }
-            | Action::TogglePostTag(..)
-            | Action::CreatePost
-            | Action::CloseNewPost
-            | Action::LeaveNewPost
-            | Action::StayInNewPost
-            | Action::NewThread { .. }
-            | Action::WriteNewThread { .. }
-            | Action::SetThreadPrivate(..)
-            | Action::StageFirst(..)
-            | Action::UnstageFirst(..)
-            | Action::ToggleFirstSpoiler(..)
-            | Action::CreateThread
-            | Action::CloseNewThread
-            | Action::LeaveNewThread
-            | Action::StayInNewThread => self.actions_pickers(action),
-            Action::Search(..)
-            | Action::SearchPage(..)
-            | Action::SearchSort(..)
-            | Action::ShowHiddenResults(..)
-            | Action::OpenAddPeople
-            | Action::AddPeopleQuery(..)
-            | Action::ChoosePerson(..)
-            | Action::AddPeople
-            | Action::CloseAddPeople
-            | Action::OpenGroupEdit(..)
-            | Action::GroupEditName(..)
-            | Action::GroupEditIcon(..)
-            | Action::SaveGroupEdit
-            | Action::CloseGroupEdit
-            | Action::DiscardGroupEdit
-            | Action::KeepEditingGroup
-            | Action::MuteDm { .. }
-            | Action::ChangeNotifications { .. }
-            | Action::PinChannel { .. }
-            | Action::FavoriteChannel { .. }
-            | Action::MoveChannel { .. }
-            | Action::AnswerMoveSync(..)
-            | Action::FollowChannel { .. }
-            | Action::ShowAllChannels { .. }
-            | Action::JoinThread { .. }
-            | Action::OpenInvite(..)
-            | Action::MakeInvite { .. }
-            | Action::CloseInvite
-            | Action::InviteToServer { .. }
-            | Action::OpenJoinServer
-            | Action::OpenCreateServer
-            | Action::CreateServerName(..)
-            | Action::CreateServerIcon(..)
-            | Action::CreateServer
-            | Action::CloseCreateServer
-            | Action::FindInvite(..)
-            | Action::EditInvite(..)
-            | Action::OpenInviteLink(..)
-            | Action::ResolveInlineInvite(..)
-            | Action::AcceptInlineInvite(..)
-            | Action::JoinServer
-            | Action::OpenJoinCaptcha
-            | Action::CloseJoin
-            | Action::OpenEventLink { .. }
-            | Action::ToggleEventInterest
-            | Action::CloseEvent
-            | Action::OpenGiftLink(..)
-            | Action::RedeemGift
-            | Action::OpenGiftInBrowser
-            | Action::CloseGift
-            | Action::OpenOAuthLink(..)
-            | Action::ChooseOAuthGuild(..)
-            | Action::AuthorizeOAuth
-            | Action::CloseOAuth
-            | Action::NewChannel { .. }
-            | Action::AskChannel(..)
-            | Action::OpenChannelSettings(..)
-            | Action::ChannelSettings(..)
-            | Action::SaveChannel { .. }
-            | Action::SaveThreadTags(..)
-            | Action::CloseChannelDialog
-            | Action::AskLeaveServer(..)
-            | Action::AskLeaveGroup(..)
-            | Action::ToggleSilentLeave
-            | Action::Leave
-            | Action::CloseLeave
-            | Action::OpenServerPrivacy(..)
-            | Action::SetServerPrivacy(..)
-            | Action::CloseServerPrivacy
-            | Action::EditProfile
-            | Action::EditProfileInSettings
-            | Action::EditServerProfile(..)
-            | Action::WriteProfile { .. }
-            | Action::PickProfilePicture { .. }
-            | Action::ResetProfilePicture(..)
-            | Action::UndoProfileEdits
-            | Action::SaveProfile
-            | Action::ChangeUsername { .. }
-            | Action::ClearUsernameError
-            | Action::UnlockNitro
-            | Action::CloseProfileEditor => self.actions_places(action),
-            Action::OpenServerSettings(..)
-            | Action::ServerSettingsSection(..)
-            | Action::WriteServerSetting { .. }
-            | Action::ToggleServerSetting(..)
-            | Action::ChooseServerSetting(..)
-            | Action::PickServerPicture { .. }
-            | Action::RemoveServerPicture(..)
-            | Action::UndoServerSettings
-            | Action::SaveServerSettings
-            | Action::Roles(..)
-            | Action::Emoji(..)
-            | Action::Stickers(..)
-            | Action::Soundboard(..)
-            | Action::ServerExtra(..)
-            | Action::Members(..)
-            | Action::Ownership(..)
-            | Action::Invites(..)
-            | Action::Bans(..)
-            | Action::AuditLog(..)
-            | Action::CloseServerSettings
-            | Action::ChooseMfa(..)
-            | Action::WriteMfa(..)
-            | Action::ResendMfa
-            | Action::ConfirmMfa
-            | Action::CancelMfa
-            | Action::ChangeRelationship { .. }
-            | Action::AskPerson { .. }
-            | Action::AnswerPerson(..)
-            | Action::RemoveFromGroup(..)
-            | Action::ClosePersonDialog
-            | Action::MentionPerson(..)
-            | Action::CallPerson(..)
-            | Action::SaveNote { .. }
-            | Action::AskMember { .. }
-            | Action::ChoosePersonOption(..)
-            | Action::ChangeMember { .. }
-            | Action::LinkDiscord
-            | Action::LinkDiscordToken(..)
-            | Action::OpenDiscordCaptcha
-            | Action::KeepDiscordLoginInFile(..)
-            | Action::OpenKeyringGuide
-            | Action::CancelDiscordLink
-            | Action::UnlinkDiscord
-            | Action::OpenManageAccounts
-            | Action::CloseManageAccounts
-            | Action::OpenAccountMenu(..)
-            | Action::SwitchDiscordAccount(..)
-            | Action::LogOutDiscordAccount(..)
-            | Action::OpenAddFriend
-            | Action::AddFriend(..)
-            | Action::CloseAddFriend
-            | Action::OpenStatusEditor
-            | Action::SetCustomStatus { .. }
-            | Action::ClearCustomStatus
-            | Action::CloseStatusEditor => self.actions_settings(action),
+            Action::Picker(action) => self.actions_pickers(action),
+            Action::Place(action) => self.actions_places(action),
+            Action::Settings(action) => self.actions_settings(action),
             Action::FileServer { .. }
             | Action::SetStatus(..)
             | Action::ShowGame(..)
@@ -425,8 +202,6 @@ impl DispatcherActions for Application {
             | Action::WatchAlongside(..)
             | Action::UnmuteOnJoin
             | Action::DeafenOnJoin { .. } => self.actions_preferences(action),
-            #[cfg(feature = "plugins")]
-            Action::PluginInput(..) => self.actions_overlays(action),
             #[cfg(feature = "plugins")]
             Action::Plugin(..) => self.actions_preferences(action),
             #[cfg(feature = "plugins")]

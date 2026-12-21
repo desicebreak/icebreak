@@ -1,7 +1,7 @@
 //! What a reaction chip says when the pointer stays on it: who reacted,
 //! worded as Discord's client words it, once the core has the names.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction};
 use icebreak_model::emoji;
 use icebreak_text::i18n::{self, tr};
 use rune::El;
@@ -31,9 +31,9 @@ pub fn words(emoji: &str, names: &[String], count: usize) -> String {
 pub fn on_chip(w: &Window, chip: El, item: &str, key: &str) -> El {
     let (own, hovered) = (item.to_owned(), key.to_owned());
     let chip = chip.on_hover_change(move |w: &mut Window, over, _| {
-        w.dispatch(Action::HoverReaction(
+        w.dispatch(Action::Picker(PickerAction::HoverReaction(
             over.then(|| (own.clone(), hovered.clone())),
-        ));
+        )));
     });
     match w.client.state().reaction_tip() {
         Some((tip, reaction)) if tip.item == item && tip.key == key => {

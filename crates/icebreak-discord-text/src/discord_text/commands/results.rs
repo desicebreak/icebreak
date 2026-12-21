@@ -25,10 +25,10 @@ pub fn finished(
         // The application keeps a list that came; otherwise this says why there's none.
         Done::MembersLate { room } => {
             if channels.is_open(room) {
-                let _ = events.send(Event::Members {
+                let _ = events.send(Event::People(PeopleEvent::Members {
                     room: room.clone(),
                     members: Err("Discord didn't send this channel's member list."),
-                });
+                }));
             }
             return;
         }
@@ -51,13 +51,13 @@ pub fn finished(
                 }
                 Err(error) => Err(error),
             };
-            let _ = events.send(Event::EditResult { room, item, result });
+            let _ = events.send(Event::Room(RoomEvent::EditResult { room, item, result }));
         }
         (Done::Saved { name, result, .. }, _) => {
-            let _ = events.send(Event::Saved { room, name, result });
+            let _ = events.send(Event::Media(MediaEvent::Saved { room, name, result }));
         }
         (Done::Copied { picture, .. }, _) => {
-            let _ = events.send(Event::Copied(picture));
+            let _ = events.send(Event::Media(MediaEvent::Copied(picture)));
         }
         (
             Done::Image {
@@ -69,13 +69,13 @@ pub fn finished(
             },
             _,
         ) => {
-            let _ = events.send(Event::Image {
+            let _ = events.send(Event::Media(MediaEvent::Image {
                 request,
                 room,
                 item,
                 index,
                 picture,
-            });
+            }));
         }
         (
             Done::History {
@@ -122,10 +122,10 @@ pub fn finished(
                             }
                         }
                     }
-                    let _ = events.send(Event::RoomError {
+                    let _ = events.send(Event::Room(RoomEvent::RoomError {
                         room: room.clone(),
                         message: error,
-                    });
+                    }));
                     Some(History::Failed)
                 }
             };
@@ -142,10 +142,10 @@ pub fn finished(
         }
         (Done::Sent { nonce, result, .. }, Some(channel)) => {
             if let Some(error) = channel.sent(&nonce, result) {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: error,
-                });
+                }));
             }
             changed = true;
         }
@@ -155,10 +155,10 @@ pub fn finished(
                 changed = true;
             }
             Err(error) => {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: error,
-                });
+                }));
             }
         },
         (
@@ -172,10 +172,10 @@ pub fn finished(
                 changed = true;
             }
             Err(error) => {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: error,
-                });
+                }));
             }
         },
         (Done::EmbedsSuppressed { result, .. }, Some(channel)) => match result {
@@ -184,10 +184,10 @@ pub fn finished(
                 changed = true;
             }
             Err(error) => {
-                let _ = events.send(Event::RoomError {
+                let _ = events.send(Event::Room(RoomEvent::RoomError {
                     room,
                     message: error,
-                });
+                }));
             }
         },
         (Done::Original { id, result, .. }, Some(channel)) => {
@@ -199,7 +199,7 @@ pub fn finished(
             changed = true;
         }
         (Done::Failed { message, .. }, Some(_)) => {
-            let _ = events.send(Event::RoomError { room, message });
+            let _ = events.send(Event::Room(RoomEvent::RoomError { room, message }));
         }
         // Handled above.
         (Done::MembersLate { .. }, Some(_)) => {}
@@ -207,11 +207,11 @@ pub fn finished(
     // A page is said to have come once it's published, so the timeline has
     // it, but a window before it: until then the timeline stays as it was.
     let say = |(room, direction, history)| {
-        let _ = events.send(Event::HistoryLoaded {
+        let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
             room,
             direction,
             history,
-        });
+        }));
     };
     let (window, page) = match history_loaded {
         Some(loaded @ (_, Direction::Around, _)) => (Some(loaded), None),

@@ -91,15 +91,15 @@ fn moved(
     onto: usize,
 ) -> Vec<(String, i64, Option<Option<String>>)> {
     let landing = landing(app, dragged, onto).expect("it lands");
-    let mut effects = app.dispatch(Action::MoveChannel {
+    let mut effects = app.dispatch(Action::Place(PlaceAction::MoveChannel {
         room: SHOWN[dragged].into(),
         landing,
-    });
+    }));
     if app.state.move_sync.is_some() {
-        effects = app.dispatch(Action::AnswerMoveSync(Some(false)));
+        effects = app.dispatch(Action::Place(PlaceAction::AnswerMoveSync(Some(false))));
     }
     let [
-        Effect::Backend(Command::Discord(DiscordCommand::MoveChannels {
+        Effect::Backend(Command::Server(ServerCommand::MoveChannels {
             server,
             placements,
             lock: None,
@@ -216,10 +216,10 @@ fn moving_a_channel_into_a_category_asks_to_take_its_permissions() {
     // #rules had no category, and Empty's permissions differ.
     let landing = landing(&app, 0, 8).unwrap();
     assert!(
-        app.dispatch(Action::MoveChannel {
+        app.dispatch(Action::Place(PlaceAction::MoveChannel {
             room: SHOWN[0].into(),
             landing: landing.clone(),
-        })
+        }))
         .is_empty()
     );
     let asked = app.state.move_sync.as_ref().unwrap();
@@ -227,9 +227,9 @@ fn moving_a_channel_into_a_category_asks_to_take_its_permissions() {
         (asked.channel.as_str(), asked.category.as_str()),
         ("rules", "Empty")
     );
-    let effects = app.dispatch(Action::AnswerMoveSync(Some(true)));
+    let effects = app.dispatch(Action::Place(PlaceAction::AnswerMoveSync(Some(true))));
     let [
-        Effect::Backend(Command::Discord(DiscordCommand::MoveChannels {
+        Effect::Backend(Command::Server(ServerCommand::MoveChannels {
             lock, placements, ..
         })),
     ] = &effects[..]
@@ -241,11 +241,14 @@ fn moving_a_channel_into_a_category_asks_to_take_its_permissions() {
     assert!(app.state.move_sync.is_none());
 
     // Closed, it stays.
-    app.dispatch(Action::MoveChannel {
+    app.dispatch(Action::Place(PlaceAction::MoveChannel {
         room: SHOWN[0].into(),
         landing,
-    });
-    assert!(app.dispatch(Action::AnswerMoveSync(None)).is_empty());
+    }));
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::AnswerMoveSync(None)))
+            .is_empty()
+    );
     assert!(app.state.move_sync.is_none());
 }
 
@@ -281,10 +284,10 @@ fn dragging_takes_manage_channels_where_the_channel_is_and_where_it_goes() {
     );
     assert!(app.landing(&shown(), 6, 3).is_none(), "Talk isn't theirs");
     assert!(
-        app.dispatch(Action::MoveChannel {
+        app.dispatch(Action::Place(PlaceAction::MoveChannel {
             room: SHOWN[6].into(),
             landing: Landing::Before(room("12")),
-        })
+        }))
         .is_empty()
     );
 }

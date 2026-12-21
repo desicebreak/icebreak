@@ -383,7 +383,7 @@ fn install(store: &mut Store, manifest: &str, module: &[u8]) {
 fn envelope(body: &str) -> EventEnvelope {
     EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 0,
         room: Some("1".to_owned()),
         author: Some("2".to_owned()),

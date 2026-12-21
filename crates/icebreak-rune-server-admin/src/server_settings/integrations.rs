@@ -2,7 +2,9 @@
 //! confirmation) and connected bots/apps.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, IntegrationsPage, ServerExtraInput, ServerSettings};
+use icebreak_app_state::{
+    Action, IntegrationsPage, ServerExtraInput, ServerSettings, SettingsAction,
+};
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, row, text};
 
@@ -78,10 +80,9 @@ fn webhooks_section(
         let actions: Vec<form::Press> = channels
             .iter()
             .map(|(id, _)| {
-                form::act(
-                    ServerExtraInput::WebhookChannel(id.clone()),
-                    Action::ServerExtra,
-                )
+                form::act(ServerExtraInput::WebhookChannel(id.clone()), |value| {
+                    Action::Settings(SettingsAction::ServerExtra(value))
+                })
             })
             .collect();
         section = section.child(
@@ -118,7 +119,9 @@ fn webhooks_section(
                     },
                     Kind::Primary,
                     |w| {
-                        w.dispatch(Action::ServerExtra(ServerExtraInput::CreateWebhook));
+                        w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                            ServerExtraInput::CreateWebhook,
+                        )));
                     },
                 ))),
         );
@@ -164,8 +167,8 @@ fn webhooks_section(
                         tr("Delete"),
                         Kind::Danger,
                         move |w| {
-                            w.dispatch(Action::ServerExtra(ServerExtraInput::DeleteWebhook(
-                                delete_id.clone(),
+                            w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                                ServerExtraInput::DeleteWebhook(delete_id.clone()),
                             )));
                         },
                     )),
@@ -257,14 +260,22 @@ pub fn confirm_delete_dialog(w: &Window, page: &IntegrationsPage) -> El {
                     "server-settings/webhook-delete/cancel",
                     tr("Cancel"),
                     Kind::Plain,
-                    Some(|w| w.dispatch(Action::ServerExtra(ServerExtraInput::Cancel))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                            ServerExtraInput::Cancel,
+                        )));
+                    }),
                 ))
                 .child(button(
                     look,
                     "server-settings/webhook-delete/confirm",
                     tr("Delete Webhook"),
                     Kind::Danger,
-                    Some(|w| w.dispatch(Action::ServerExtra(ServerExtraInput::ConfirmDelete))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                            ServerExtraInput::ConfirmDelete,
+                        )));
+                    }),
                 )),
         );
     over(look, card)

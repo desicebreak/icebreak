@@ -157,15 +157,13 @@ impl NewPostActions for Application {
         post.posting = true;
         post.error = None;
         post.sent = files.iter().map(|file| file.path.clone()).collect();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::PostInForum {
-                room,
-                title,
-                tags: post.tags.clone(),
-                body: post.body.trim_end().to_owned(),
-                files,
-            },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::PostInForum {
+            room,
+            title,
+            tags: post.tags.clone(),
+            body: post.body.trim_end().to_owned(),
+            files,
+        }))]
     }
 
     fn close_new_post(&mut self, sure: bool) {

@@ -7,7 +7,7 @@ use icebreak_protocol::chat::{ChannelOverwrite, OverwriteChange, RoleMember};
 const NEWS: &str = "discord:10:12";
 
 fn input(app: &mut Application, input: ChannelInput) -> Vec<Effect> {
-    app.dispatch(Action::ChannelSettings(input))
+    app.dispatch(Action::Place(PlaceAction::ChannelSettings(input)))
 }
 
 fn screen(app: &Application) -> &ChannelSettingsScreen {
@@ -26,7 +26,7 @@ fn overwrite(id: &str, allow: u64, deny: u64) -> ChannelOverwrite {
 /// The overwrite change sent, if one was.
 fn change(effects: &[Effect]) -> Option<&OverwriteChange> {
     match effects {
-        [Effect::Backend(Command::Discord(DiscordCommand::ChangeOverwrites { room, change }))]
+        [Effect::Backend(Command::Server(ServerCommand::ChangeOverwrites { room, change }))]
             if room == NEWS =>
         {
             Some(change)
@@ -44,7 +44,7 @@ fn manage_roles_alone_opens_a_channels_permissions_and_not_its_overview() {
     let mut app = discord_server();
     assert!(app.menu_choices(NEWS).contains(&MenuChoice::EditChannel));
     assert!(
-        app.dispatch(Action::OpenChannelSettings(NEWS.into()))
+        app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into())))
             .is_empty(),
         "nothing to load without Overview"
     );
@@ -63,7 +63,7 @@ fn manage_roles_alone_opens_a_channels_permissions_and_not_its_overview() {
 #[test]
 fn permissions_change_as_discords_client_lets_them_and_save_one_at_a_time() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenChannelSettings(NEWS.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into())));
     let rules = app.overwrite_rules(NEWS);
     assert!(!rules.all && !rules.granted);
     assert!(
@@ -110,10 +110,10 @@ fn permissions_change_as_discords_client_lets_them_and_save_one_at_a_time() {
         change(&saving),
         Some(&OverwriteChange::Put(vec![everyone.clone()]))
     );
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Ok(()),
-    });
+    }));
     assert!(!screen(&app).changed() && !screen(&app).saving);
     assert_eq!(app.listed_overwrites(), std::slice::from_ref(&everyone));
 
@@ -133,7 +133,7 @@ fn permissions_change_as_discords_client_lets_them_and_save_one_at_a_time() {
 #[test]
 fn roles_and_members_are_added_and_removed_at_once() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenChannelSettings(NEWS.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into())));
     assert!(
         input(&mut app, ChannelInput::Add("30".into(), None)).is_empty(),
         "only from the picker"
@@ -144,10 +144,10 @@ fn roles_and_members_are_added_and_removed_at_once() {
         change(&adding),
         Some(&OverwriteChange::Put(vec![overwrite("30", 0, 0)]))
     );
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(screen(&app).permissions.selected, "30");
     let listed = app.listed_overwrites();
     let names: Vec<String> = listed
@@ -165,10 +165,10 @@ fn roles_and_members_are_added_and_removed_at_once() {
         avatar: String::new(),
     };
     input(&mut app, ChannelInput::Add("5".into(), Some(found)));
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Ok(()),
-    });
+    }));
     let listed = app.listed_overwrites();
     assert_eq!(app.overwrite_name(NEWS, &listed[2]), "Erin");
 
@@ -182,10 +182,10 @@ fn roles_and_members_are_added_and_removed_at_once() {
         change(&input(&mut app, ChannelInput::Confirm)),
         Some(&OverwriteChange::Delete("30".into()))
     );
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Err("no".into()),
-    });
+    }));
     assert_eq!(screen(&app).error.as_deref(), Some("no"));
     assert_eq!(app.listed_overwrites().len(), 3, "a refusal keeps it");
 }
@@ -193,7 +193,7 @@ fn roles_and_members_are_added_and_removed_at_once() {
 #[test]
 fn private_and_sync_work_as_discords_do() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenChannelSettings(NEWS.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into())));
     let view = permission::VIEW_CHANNEL;
     input(&mut app, ChannelInput::Private(true));
     let page = &screen(&app).permissions;
@@ -218,10 +218,10 @@ fn private_and_sync_work_as_discords_do() {
         _ => vec![],
     };
     assert_eq!(order(&input(&mut app, ChannelInput::Save)), ["1", "10"]);
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Err("no".into()),
-    });
+    }));
 
     // Syncing waits for the draft, then takes the category's.
     input(&mut app, ChannelInput::Sync);
@@ -246,8 +246,8 @@ fn a_channel_with_overview_loads_it_and_closes_once_nothing_is_hers_to_change() 
         );
     });
     assert!(matches!(
-        app.dispatch(Action::OpenChannelSettings(NEWS.into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ChannelSettings { room, .. }))] if room == NEWS
+        app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into()))).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::ChannelSettings { room, .. }))] if room == NEWS
     ));
     assert_eq!(screen(&app).section, ChannelSection::Overview);
     change_server(&mut app, |server| {
@@ -262,7 +262,7 @@ fn a_channel_with_overview_loads_it_and_closes_once_nothing_is_hers_to_change() 
 #[test]
 fn delete_channel_closes_the_settings_and_asks_once_nothing_is_unsaved() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenChannelSettings(NEWS.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into())));
     assert!(!app.may_delete_channel(NEWS), "Manage Roles alone");
     input(&mut app, ChannelInput::Delete);
     assert!(app.state.channel_settings.is_some());
@@ -291,12 +291,14 @@ fn delete_channel_closes_the_settings_and_asks_once_nothing_is_unsaved() {
 #[test]
 fn a_draft_waits_while_discord_reconnects() {
     let mut app = discord_server();
-    app.dispatch(Action::OpenChannelSettings(NEWS.into()));
+    app.dispatch(Action::Place(PlaceAction::OpenChannelSettings(NEWS.into())));
     input(&mut app, ChannelInput::Private(true));
     let snapshot = |app: &Application, status| {
         discord_event(icebreak_discord_api::service::Snapshot {
             status,
-            ..icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap())
+            ..icebreak_discord_api::service::Snapshot::clone(
+                &crate::application::discord_snapshot(app).unwrap(),
+            )
         })
     };
     let away = snapshot(&app, icebreak_discord_api::service::Status::Connecting);
@@ -309,10 +311,10 @@ fn a_draft_waits_while_discord_reconnects() {
     let back = snapshot(&app, icebreak_discord_api::service::Status::Online);
     app.apply(back);
     assert!(change(&input(&mut app, ChannelInput::Save)).is_some());
-    app.apply(Event::OverwritesChanged {
+    app.apply(Event::Server(ServerEvent::OverwritesChanged {
         room: NEWS.into(),
         result: Err("no".into()),
-    });
+    }));
 
     // A question asked before Discord went away waits for it too.
     input(&mut app, ChannelInput::Undo);

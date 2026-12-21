@@ -401,9 +401,9 @@ impl icebreak_discord_api::presence_filter::PresenceFilter for PluginPresence {
             }
             waiting.insert(id, answer);
         }
-        let _ = self
-            .events
-            .send(icebreak_protocol::chat::Event::PluginPresence { id, activities });
+        let _ = self.events.send(icebreak_protocol::chat::Event::Plugin(
+            icebreak_protocol::chat::PluginEvent::Presence { id, activities },
+        ));
         Box::pin(async move { answered.await.ok().flatten() })
     }
 }

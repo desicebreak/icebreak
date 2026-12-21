@@ -181,14 +181,16 @@ fn an_enabled_plugin_answers_its_command_after_a_start() {
             .any(|(_, name, command)| name == "Ping" && command.name == "ping"),
         "the list names the plugin: {named:?}"
     );
-    state.run_command(
-        &id,
-        icebreak_plugin_api::call::CommandInvocation {
-            name: "ping".to_owned(),
-            options: serde_json::Map::new(),
-            room: None,
-        },
-    );
+    state
+        .run_command(
+            &id,
+            icebreak_plugin_api::call::CommandInvocation {
+                name: "ping".to_owned(),
+                options: serde_json::Map::new(),
+                room: None,
+            },
+        )
+        .unwrap();
 
     let started = Instant::now();
     let answered =

@@ -5,6 +5,7 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{
     Action, MEMBER_PAGE_SIZES, MEMBER_SORTS, MemberInput, MembersPage, ServerSettings,
+    SettingsAction,
 };
 use icebreak_model::chat::{Permission, ServerRole};
 use icebreak_protocol::chat::{JoinMethod, ListedMember};
@@ -46,7 +47,9 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
         .on_edit(|w: &mut Window| &mut w.server_settings_ui.member_search.edit)
         .on_submit(|w: &mut Window, _| {
             let typed = w.server_settings_ui.member_search.edit.text.clone();
-            w.dispatch(Action::Members(MemberInput::Search(typed)));
+            w.dispatch(Action::Settings(SettingsAction::Members(
+                MemberInput::Search(typed),
+            )));
         });
     let sort = form::dropdown(
         w,
@@ -57,7 +60,11 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
             .collect(),
         usize::from(page.sort.max(1) - 1),
         (1..=MEMBER_SORTS.len() as u8)
-            .map(|sort| form::act(MemberInput::Sort(sort), Action::Members))
+            .map(|sort| {
+                form::act(MemberInput::Sort(sort), |value| {
+                    Action::Settings(SettingsAction::Members(value))
+                })
+            })
             .collect(),
         true,
     );
@@ -346,7 +353,11 @@ fn members_footer(w: &Window, page: &MembersPage) -> El {
                 .unwrap_or(0),
             MEMBER_PAGE_SIZES
                 .iter()
-                .map(|size| form::act(MemberInput::PageSize(*size), Action::Members))
+                .map(|size| {
+                    form::act(MemberInput::PageSize(*size), |value| {
+                        Action::Settings(SettingsAction::Members(value))
+                    })
+                })
                 .collect(),
             true,
         );
@@ -381,7 +392,7 @@ fn members_footer(w: &Window, page: &MembersPage) -> El {
             "server-settings/members-pager",
             page.page,
             page.pages(),
-            |to| Action::Members(MemberInput::Page(to)),
+            |to| Action::Settings(SettingsAction::Members(MemberInput::Page(to))),
         ));
     }
     footer

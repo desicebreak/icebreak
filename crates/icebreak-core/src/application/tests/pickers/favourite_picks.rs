@@ -5,7 +5,7 @@ use super::*;
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     use crate::backend::Backend;
-    use icebreak_protocol::{chat::Start, runtime::BackgroundRuntime};
+    use icebreak_protocol::{backend::Which, runtime::BackgroundRuntime};
     use std::sync::Arc;
     use std::time::{Duration, Instant};
     assert!(
@@ -16,7 +16,12 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     let (guild, general) = ("1400000000000000100", "1400000000000000102");
     let runtime = Arc::new(BackgroundRuntime::new().unwrap());
     let root = tempfile::tempdir().unwrap();
-    let (backend, mut events) = Backend::start(runtime, root.path().into(), Start::Restore);
+    let (backend, mut events) = Backend::start(
+        runtime,
+        root.path().into(),
+        crate::application::discord_networks(),
+        Which::Saved,
+    );
     let mut app = new_application();
     // What the window does with every event and effect.
     let send = |backend: &Backend, effects: Vec<Effect>| {
@@ -27,7 +32,7 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
         }
     };
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !app.state.discord_online {
+    while !app.state.discord().online {
         let Ok(event) = events.try_recv() else {
             assert!(
                 Instant::now() < deadline,
@@ -41,14 +46,16 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     }
     // Open the fake's channel, then the sticker picker as the button does.
     for action in [
-        Action::Navigate(Navigation::Server(discord::server_id(guild))),
+        Action::Overlay(OverlayAction::Navigate(Navigation::Server(
+            discord::server_id(guild),
+        ))),
         Action::SelectRoom(discord::room_id(guild, general)),
     ] {
         let effects = app.dispatch(action);
         send(&backend, effects);
     }
     // READY gave the server's stickers, which list as the picker opens.
-    let opened = app.dispatch(Action::OpenStickers);
+    let opened = app.dispatch(Action::Picker(PickerAction::OpenStickers));
     send(&backend, opened);
     // Discord's answer, applied as the window applies it.
     let server_stickers = |app: &Application| {
@@ -101,27 +108,31 @@ fn discord_emoji_favourites_and_uses_rank_and_last_through_partial_updates() {
         total,
         recent: days.iter().map(|days| now - days * 86_400_000).collect(),
     };
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        favorites: Some(vec!["skull_crossbones".into()]),
-        used: Some(vec![
-            ("thumbsup".into(), used(2, &[300])),
-            ("joy".into(), used(9, &[0, 0])),
-            ("sob".into(), used(1, &[])),
-        ]),
-        reactions: Some(vec![("fire".into(), used(1, &[0]))]),
-        ..Default::default()
-    }));
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            favorites: Some(vec!["skull_crossbones".into()]),
+            used: Some(vec![
+                ("thumbsup".into(), used(2, &[300])),
+                ("joy".into(), used(9, &[0, 0])),
+                ("sob".into(), used(1, &[])),
+            ]),
+            reactions: Some(vec![("fire".into(), used(1, &[0]))]),
+            ..Default::default()
+        },
+    )));
     // Used most lately first; even an old use counts for something, but one
     // with no recent uses isn't frequent.
-    let lists = &app.state.discord_emojis;
+    let lists = &app.state.discord().emojis;
     assert_eq!(lists.frequent, ["joy", "thumbsup"]);
     assert_eq!(lists.reactions, ["fire"]);
     // An update that leaves the uses out didn't change them.
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        favorites: Some(vec!["heart".into()]),
-        ..Default::default()
-    }));
-    let lists = &app.state.discord_emojis;
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            favorites: Some(vec!["heart".into()]),
+            ..Default::default()
+        },
+    )));
+    let lists = &app.state.discord().emojis;
     assert_eq!(lists.favorites, ["heart"]);
     assert_eq!(lists.frequent, ["joy", "thumbsup"]);
     assert_eq!(lists.reactions, ["fire"]);
@@ -212,7 +223,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
     }));
     let other_usable = |app: &mut Application, room: &str| {
         app.dispatch(Action::SelectRoom(room.into()));
-        app.dispatch(Action::OpenStickers);
+        app.dispatch(Action::Picker(PickerAction::OpenStickers));
         let emoji = app
             .emoji_sets()
             .into_iter()
@@ -225,10 +236,12 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
             .into_iter()
             .find(|collection| collection.id == "30")
             .map(|collection| collection.stickers[0].usable);
-        app.dispatch(Action::CloseStickers);
+        app.dispatch(Action::Picker(PickerAction::CloseStickers));
         (emoji, sticker)
     };
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert_eq!(
         other_usable(&mut app, "discord:10:21"),
         (Some(true), Some(true)),
@@ -240,7 +253,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
         "not where it denies Use External Emojis and Stickers, Nitro or not"
     );
     // emoji_by_id, frequent_reactions and new custom reactions respect Use External Emojis too.
-    app.state.discord_emojis.reactions = vec!["5".into()];
+    app.state.discord_mut().emojis.reactions = vec!["5".into()];
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     assert!(
         app.emoji_by_id(&["5"].into_iter().collect())[0].usable,
@@ -256,7 +269,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
         !app.frequent_reactions(4).contains(&"wave:5".to_owned()),
         "frequent_reactions omits external emoji when Use External Emojis is denied"
     );
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:22".into(),
         messages: timeline(vec![ChatMessage {
             reactions: vec![Reaction {
@@ -266,7 +279,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
             }],
             ..message("d:99", false)
         }]),
-    });
+    }));
     assert!(
         app.dispatch(Action::React {
             item: "d:99".into(),
@@ -282,7 +295,7 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
                 key: ":existing:".into(),
             })
             .as_slice(),
-            [Effect::Backend(Command::React { key, .. })] if key == ":existing:"
+            [Effect::Backend(Command::Room(RoomCommand::React { key, .. }))] if key == ":existing:"
         ),
         "adding to an existing custom reaction still works"
     );
@@ -292,42 +305,48 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
 #[cfg(feature = "discord")]
 fn an_emoji_star_keeps_the_discord_accounts_favourites() {
     let mut app = connected();
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        favorites: Some(vec!["skull_crossbones".into()]),
-        ..Default::default()
-    }));
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            favorites: Some(vec!["skull_crossbones".into()]),
+            ..Default::default()
+        },
+    )));
     let saved = |effects: Vec<Effect>| -> Option<Vec<String>> {
         effects.into_iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::SetFavoriteEmojis(favorites))) => {
-                Some(favorites)
-            }
+            Effect::Backend(Command::Expressions(ExpressionCommand::SetFavoriteEmojis(
+                favorites,
+            ))) => Some(favorites),
             _ => None,
         })
     };
     // A star puts it last, and Discord keeps them all, in that order.
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteEmoji("1400000000000000300".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji(
+            "1400000000000000300".into()
+        )))),
         Some(vec![
             "skull_crossbones".to_owned(),
             "1400000000000000300".to_owned()
         ])
     );
     assert_eq!(
-        app.state.discord_emojis.favorites,
+        app.state.discord().emojis.favorites,
         ["skull_crossbones", "1400000000000000300"]
     );
     // Starred again, it goes.
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteEmoji("skull_crossbones".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji(
+            "skull_crossbones".into()
+        )))),
         Some(vec!["1400000000000000300".to_owned()])
     );
     // Discord keeps 250 at most, as its client says.
-    app.state.discord_emojis.favorites = (0..250).map(|index| index.to_string()).collect();
+    app.state.discord_mut().emojis.favorites = (0..250).map(|index| index.to_string()).collect();
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteEmoji("joy".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteEmoji("joy".into())))),
         None
     );
-    assert_eq!(app.state.discord_emojis.favorites.len(), 250);
+    assert_eq!(app.state.discord().emojis.favorites.len(), 250);
     assert!(app.state.notice.is_some());
 }
 
@@ -346,11 +365,13 @@ fn only_as_many_frequent_emoji_as_discord_keeps_stay() {
             )
         })
         .collect();
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        used: Some(used),
-        ..Default::default()
-    }));
-    let frequent = &app.state.discord_emojis.frequent;
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            used: Some(used),
+            ..Default::default()
+        },
+    )));
+    let frequent = &app.state.discord().emojis.frequent;
     assert_eq!(frequent.len(), 42);
     assert_eq!(frequent[0], "emoji000");
 }
@@ -363,18 +384,22 @@ fn the_accounts_favourite_and_used_stickers_come_with_its_settings() {
         total: 3,
         recent: vec![icebreak_text::clock::now_ms()],
     };
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        sticker_favorites: Some(vec!["5".into(), "6".into()]),
-        stickers_used: Some(vec![("5".into(), used)]),
-        ..Default::default()
-    }));
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            sticker_favorites: Some(vec!["5".into(), "6".into()]),
+            stickers_used: Some(vec![("5".into(), used)]),
+            ..Default::default()
+        },
+    )));
     assert_eq!(app.state.stickers.discord_favorites, ["5", "6"]);
     assert_eq!(app.state.stickers.discord_used.len(), 1);
     // An update that leaves them out leaves them be.
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        favorites: Some(vec![]),
-        ..Default::default()
-    }));
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            favorites: Some(vec![]),
+            ..Default::default()
+        },
+    )));
     assert_eq!(app.state.stickers.discord_favorites, ["5", "6"]);
 }
 
@@ -397,29 +422,31 @@ fn a_sticker_star_is_the_discord_accounts_and_stops_at_its_limit() {
     app.state.stickers.discord_favorites = vec!["5".into()];
     let saved = |effects: Vec<Effect>| -> Option<Vec<String>> {
         effects.into_iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::SetFavoriteStickers(favorites))) => {
-                Some(favorites)
-            }
+            Effect::Backend(Command::Expressions(ExpressionCommand::SetFavoriteStickers(
+                favorites,
+            ))) => Some(favorites),
             _ => None,
         })
     };
     // A star puts it last among the account's, and only there: another
     // client's unstar takes it away here too.
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteSticker("7".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteSticker("7".into())))),
         Some(vec!["5".to_owned(), "7".to_owned()])
     );
     assert!(app.state.stickers.favorites.is_empty());
     assert!(app.state.stickers.is_favorite_sticker("7"));
-    app.apply(Event::DiscordEmojis(icebreak_model::chat::DiscordEmojis {
-        sticker_favorites: Some(vec!["5".into()]),
-        ..Default::default()
-    }));
+    app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
+        icebreak_model::chat::DiscordEmojis {
+            sticker_favorites: Some(vec!["5".into()]),
+            ..Default::default()
+        },
+    )));
     assert!(!app.state.stickers.is_favorite_sticker("7"));
     // Discord's client refuses one past 250, and says so.
     app.state.stickers.discord_favorites = (1000..1250).map(|index| index.to_string()).collect();
     assert_eq!(
-        saved(app.dispatch(Action::FavoriteSticker("7".into()))),
+        saved(app.dispatch(Action::Picker(PickerAction::FavoriteSticker("7".into())))),
         None
     );
     assert_eq!(app.state.stickers.discord_favorites.len(), 250);

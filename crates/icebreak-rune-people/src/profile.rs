@@ -1,7 +1,7 @@
 //! Compact profile beside the conversation or friends screen. The core fills
 //! the initial member details with the service's profile when it arrives.
 
-use icebreak_app_state::{Action, Navigation, ProfileView};
+use icebreak_app_state::{Action, Navigation, OverlayAction, ProfileView, SettingsAction};
 use icebreak_model::chat::Profile;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -115,7 +115,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
     if !state.preview
         && !profile.id.is_empty()
         && !profile.id.starts_with('@')
-        && state.discord_user.as_deref() != Some(profile.id.as_str())
+        && state.discord().user.as_deref() != Some(profile.id.as_str())
     {
         details = note_editor(w, &profile.id, details);
     }
@@ -304,7 +304,9 @@ fn relations(w: &Window, profile: &Profile, mut details: El) -> El {
                     )
                     .on_press(move |w: &mut Window| {
                         w.dispatch(Action::CloseProfile);
-                        w.dispatch(Action::Navigate(Navigation::Server(id.clone())));
+                        w.dispatch(Action::Overlay(OverlayAction::Navigate(
+                            Navigation::Server(id.clone()),
+                        )));
                     }),
             );
         }
@@ -382,10 +384,10 @@ fn note_editor(w: &Window, user: &str, details: El) -> El {
             move |w| {
                 let note = w.profile_note.text.clone();
                 w.profile_note_saved.clone_from(&note);
-                w.dispatch(Action::SaveNote {
+                w.dispatch(Action::Settings(SettingsAction::SaveNote {
                     user: id.clone(),
                     note,
-                });
+                }));
             },
         ))
 }
@@ -432,7 +434,7 @@ impl WindowProfile for Window {
         if self.profile_note.text != self.profile_note_saved {
             let note = self.profile_note.text.clone();
             self.profile_note_saved.clone_from(&note);
-            self.dispatch(Action::SaveNote { user, note });
+            self.dispatch(Action::Settings(SettingsAction::SaveNote { user, note }));
         }
     }
 }

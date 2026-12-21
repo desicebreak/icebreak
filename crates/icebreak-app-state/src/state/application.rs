@@ -1,8 +1,6 @@
 //! `Application`: the state plus what the areas keep between actions.
 
 use super::*;
-#[cfg(feature = "discord")]
-use icebreak_model::chat::EMOJI_PICTURE_SIZE;
 use icebreak_model::chat::{CustomEmoji, Staged};
 use icebreak_protocol::chat::{Alert, Notification};
 
@@ -84,14 +82,6 @@ pub struct Application {
     #[cfg(feature = "plugins")]
     pub plugin_friend_presences: Option<(u64, std::collections::BTreeMap<String, &'static str>)>,
     pub feed_asks: crate::state::activity_panel::FeedAsks,
-    /// The lists from Matrix; `state` shows them with Discord's.
-    pub matrix_rooms: Vec<Arc<ChatRoom>>,
-    pub matrix_servers: Vec<Arc<ChatServer>>,
-    #[cfg(feature = "discord")]
-    pub discord: Option<Arc<icebreak_discord_api::service::Snapshot>>,
-    /// Discord's lists, made from `discord`.
-    #[cfg(feature = "discord")]
-    pub discord_index: discord::Index,
     pub last_selected: HashMap<Navigation, String>,
     pub samples: HashMap<String, Vec<Arc<ChatMessage>>>,
     /// How often this device added each reaction.
@@ -204,14 +194,11 @@ pub struct Application {
     /// Custom emoji pictures queued for the disk cache this session. Shared by
     /// startup and the picker, so neither repeats the other's work, and emoji
     /// added by a later snapshot are fetched too.
-    #[cfg(feature = "discord")]
     pub emoji_prefetched: HashSet<String>,
     /// The current emoji list was checked: searches and reflows need not
     /// rebuild every server's emoji just to discover there is nothing new.
-    #[cfg(feature = "discord")]
     pub emoji_cache_current: bool,
     /// The server icons fetched ahead, so each is fetched once.
-    #[cfg(feature = "discord")]
     pub server_icons_prefetched: HashSet<String>,
     /// Names searched for in the selected room, lowercased.
     pub searched: HashSet<String>,
@@ -244,11 +231,11 @@ pub struct Application {
     pub pictured_rooms: Option<(u64, Navigation, Option<String>)>,
     /// A DM with a friend is starting, to open once it has.
     pub starting_dm: bool,
-    /// Its call starts once it opens, as [`Action::CallPerson`] asks.
+    /// Its call starts once it opens, as [`SettingsAction::CallPerson`] asks.
     pub pending_call: bool,
     /// What [`Action::MessageFromProfile`] sends once its DM opens.
     pub pending_message: Option<PendingMessage>,
-    /// The composer text of the message being sent, which `Event::SendResult` clears
+    /// The composer text of the message being sent, which `RoomEvent::SendResult` clears
     /// once sent; the backend has it with its mentions in the network's form.
     pub sent_draft: Option<SentDraft>,
     pub sent_reply: Option<String>,
@@ -317,7 +304,7 @@ pub struct Shown {
 
 /// Discord channels whose last view is kept, as many as the Discord side
 /// keeps loaded.
-pub const SHOWN: usize = discord::KEPT_CHANNELS;
+pub const SHOWN: usize = icebreak_model::chat::KEPT_CHANNELS;
 /// DM pictures downloaded for the list. An account can have hundreds of
 /// DMs, and the ones further down keep their initials.
 pub const LISTED_PICTURES: usize = 150;
@@ -328,23 +315,6 @@ pub const KEPT_PICTURES: usize = 400;
 /// Timeline rows either side of those on screen whose avatars stay when
 /// pictures go.
 pub const PICTURED_AROUND: usize = 30;
-
-impl Application {
-    #[cfg(feature = "discord")]
-    pub fn discord_place<'a>(
-        &'a self,
-        at: &'a str,
-    ) -> Option<(
-        &'a icebreak_discord_proto::marked::MarkedServer,
-        Option<&'a str>,
-        &'a str,
-    )> {
-        let snapshot = self.discord.as_ref()?;
-        let (guild, channel) = crate::state::server::place(at)?;
-        let server = snapshot.servers.iter().find(|server| server.id == guild)?;
-        Some((server, channel, snapshot.user_id.as_deref()?))
-    }
-}
 
 impl Application {
     pub fn alert(&self, notification: Notification) -> Alert {
@@ -387,38 +357,14 @@ impl Application {
 
 impl Application {
     pub fn status_emoji(&self, name: &str) -> Result<CustomEmoji, &'static str> {
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
-            if !snapshot
-                .account
-                .as_ref()
-                .is_some_and(|account| account.premium_type > 0)
-            {
-                return Err("A custom emoji in a status needs Discord Nitro.");
-            }
-            return snapshot
-                .servers
-                .iter()
-                .flat_map(|server| server.emojis.iter())
-                .find(|emoji| {
-                    emoji.available
-                        && (format!(":{}:", emoji.name) == name
-                            || format!("{}:{}", emoji.name, emoji.id) == name)
-                })
-                .map(|emoji| CustomEmoji {
-                    text: format!(":{}:", emoji.name),
-                    id: emoji.id.clone(),
-                    animated: emoji.animated,
-                    usable: true,
-                    picture: icebreak_discord_proto::ready::custom_emoji(
-                        &emoji.id,
-                        emoji.animated,
-                        EMOJI_PICTURE_SIZE,
-                    ),
-                })
-                .ok_or("None of your servers has that emoji.");
+        let Some(view) = self.state.view(Network::Discord) else {
+            return Err("Discord isn't linked on this device.");
+        };
+        if !view.directory.nitro() {
+            return Err("A custom emoji in a status needs Discord Nitro.");
         }
-        let _ = name;
-        Err("Discord isn't linked on this device.")
+        view.directory
+            .status_emoji(name)
+            .ok_or("None of your servers has that emoji.")
     }
 }

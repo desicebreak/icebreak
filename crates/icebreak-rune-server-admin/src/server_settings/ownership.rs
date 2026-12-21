@@ -5,7 +5,7 @@
 
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_state::{
-    Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, TransferAsk,
+    Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, SettingsAction, TransferAsk,
 };
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, Span, col, el, rich, row, text};
@@ -19,7 +19,7 @@ use icebreak_rune_kit::{
 };
 
 fn answer(input: OwnershipInput) -> Action {
-    Action::Ownership(input)
+    Action::Settings(SettingsAction::Ownership(input))
 }
 
 /// A sentence with names in bold, at `{}` (the next name) or `{0}`, `{1}`.
@@ -222,7 +222,7 @@ fn transfer(w: &Window, server: &str, ask: &TransferAsk) -> El {
             .find(|known| known.id == server)
             .map(|known| known.name.as_str())
             .unwrap_or_default();
-        let me = state.account_name.as_deref().unwrap_or_default();
+        let me = state.discord().name.as_deref().unwrap_or_default();
         let to = Some(ask.to.avatar.as_str()).filter(|url| !url.is_empty());
         body = body
             .child(sentence(
@@ -238,7 +238,7 @@ fn transfer(w: &Window, server: &str, ask: &TransferAsk) -> El {
                     .items_center()
                     .child(avatar(
                         w,
-                        state.account_avatar.as_deref(),
+                        state.discord().avatar.as_deref(),
                         me,
                         56.0,
                         None,

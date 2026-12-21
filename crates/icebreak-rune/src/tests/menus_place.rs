@@ -14,7 +14,7 @@ fn signed_in() -> Runtime<Window> {
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
-        state.account = Some("@alice:example.org".into());
+        state.primary_mut().signed_in = Some("@alice:example.org".into());
         state.preview = false;
     }
     settle(&mut runtime);

@@ -27,7 +27,7 @@ pub trait OauthActions {
 
 impl OauthActions for Application {
     fn open_oauth_link(&mut self, query: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.oauth = Some(OAuthDialog {
@@ -38,9 +38,9 @@ impl OauthActions for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveOAuth { query },
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::ResolveOAuth {
+            query,
+        }))]
     }
 
     fn oauth_resolved(
@@ -124,8 +124,8 @@ impl OauthActions for Application {
         }
         dialog.authorizing = true;
         dialog.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::AuthorizeOAuth {
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::AuthorizeOAuth {
                 query: preview.query.clone(),
                 guild: dialog.guild.clone().filter(|_| preview.guild_install),
             },
@@ -169,12 +169,6 @@ impl OauthActions for Application {
 }
 
 /// Whether an address is a page on one of Discord's own web hosts.
-#[cfg(feature = "discord")]
 fn on_discord(url: &str) -> bool {
-    icebreak_discord_proto::link::on_discord(url)
-}
-
-#[cfg(not(feature = "discord"))]
-fn on_discord(_url: &str) -> bool {
-    false
+    (network_taps().on_network_site)(url)
 }

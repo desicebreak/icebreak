@@ -67,7 +67,7 @@ trait ProfileEditorHelpers {
 const NITRO_PAGE: &str = "https://discord.com/nitro";
 impl ProfileEditorActions for Application {
     fn edit_profile(&mut self, page: bool) -> Vec<Effect> {
-        if self.state.discord_user.is_none() {
+        if self.state.discord().user.is_none() {
             return vec![];
         }
         self.state.profile_editor_changed();
@@ -77,15 +77,13 @@ impl ProfileEditorActions for Application {
             ..Default::default()
         });
         // The theme and name style come with the profile it reads.
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile { server: None },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile { server: None },
         ))]
     }
 
     fn edit_server_profile(&mut self, place: String) -> Vec<Effect> {
-        let guild = discord::parse_server(&place)
-            .or_else(|| discord::parse_room(&place).map(|(guild, _)| guild));
-        let Some(server) = guild.map(discord::server_id) else {
+        let Some(server) = ids::server_of(&place).map(str::to_owned) else {
             return vec![];
         };
         if !self
@@ -111,8 +109,8 @@ impl ProfileEditorActions for Application {
             server_name,
             ..Default::default()
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile {
                 server: Some(server),
             },
         ))]
@@ -212,8 +210,8 @@ impl ProfileEditorActions for Application {
             .filter(|fallback| !fallback.board_asked && names_games(&fallback.widgets))
         {
             fallback.board_asked = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ProfileBoard {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ProfileBoard {
                     user: fallback.id.clone(),
                     widgets: fallback.widgets.clone(),
                 },
@@ -272,8 +270,8 @@ impl ProfileEditorActions for Application {
         };
         editor.reading = Some((kind, path.clone()));
         editor.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ProfilePicture { kind, path },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::ProfilePicture { kind, path },
         ))]
     }
 
@@ -392,8 +390,8 @@ impl ProfileEditorActions for Application {
             tag: editor.chosen_tag.clone(),
             picture_edits: editor.picture_edits,
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SaveProfile {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::SaveProfile {
                 server: editor.server.clone(),
                 change: Box::new(change),
             },
@@ -441,8 +439,8 @@ impl ProfileEditorActions for Application {
         // The save dropped the profile the service kept. The main profile's
         // answer fills the account's card too, so it shows what was saved,
         // with no second request; Discord's client also asks no more.
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OwnProfile { server },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::OwnProfile { server },
         ))]
     }
 
@@ -456,14 +454,9 @@ impl ProfileEditorActions for Application {
 
 impl ProfileEditorHelpers for Application {
     fn premium_type(&self) -> u8 {
-        #[cfg(feature = "discord")]
-        if let Some(account) = self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.account.as_ref())
-        {
-            return account.premium_type;
-        }
-        0
+        self.state
+            .view(Network::Discord)
+            .and_then(|view| view.account.as_ref())
+            .map_or(0, |account| account.premium)
     }
 }

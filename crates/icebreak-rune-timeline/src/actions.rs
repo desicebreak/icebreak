@@ -3,7 +3,7 @@
 
 use crate::message_menu::WindowMessageMenu;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, Compose};
+use icebreak_app_state::{Action, Compose, PickerAction};
 use icebreak_model::chat::ChatMessage;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -157,9 +157,11 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             actions = actions.child(choice(
                 "thread",
                 tr("Create Thread"),
-                |item| Action::NewThread {
-                    message: Some(item),
-                    from: icebreak_app_state::ThreadFrom::Message,
+                |item| {
+                    Action::Picker(PickerAction::NewThread {
+                        message: Some(item),
+                        from: icebreak_app_state::ThreadFrom::Message,
+                    })
                 },
                 Some("new-thread/name"),
             ));

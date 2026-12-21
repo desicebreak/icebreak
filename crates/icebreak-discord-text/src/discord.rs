@@ -17,7 +17,7 @@ use std::{
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
 use icebreak_discord_api::service::{Conversation, Discord, Snapshot, VoiceMember};
 use icebreak_discord_proto::{
-    marked::{ChannelMarks, MarkedChannel, MarkedServer},
+    marked::{MarkedChannel, MarkedServer},
     ready::{Access, PRIVATE},
 };
 use tokio::{
@@ -26,43 +26,41 @@ use tokio::{
 };
 
 use icebreak_model::{
-    chat::{ChatRoom, ChatServer, Reacts, VoicePerson},
+    chat::{ChatRoom, ChatServer, Permissions, Reacts, VoicePerson},
     network::Network,
 };
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{Event, MediaEvent};
 
-// The ids moved to `ids`; these keep the old path working.
-use icebreak_model::ids::FOLDER_PREFIX;
-pub use icebreak_model::ids::{
-    DM_GUILD, PREFIX, item_order, parse_folder, parse_room, parse_server, room_id, sender_id,
-    sender_user, server_id,
+// Discord's ids, by the paths the Discord crates name them.
+use icebreak_discord_proto::ids::FOLDER_PREFIX;
+pub use icebreak_discord_proto::ids::{
+    DM_GUILD, PREFIX, parse_folder, parse_room, parse_server, room_id, sender_id, sender_user,
+    server_id,
 };
+pub use icebreak_model::ids::item_order;
 
 mod index;
 mod links;
+pub use icebreak_discord_proto::ready::allowed as permissions;
 mod pictures;
 mod rooms;
-mod threads;
 mod turns;
+mod view;
 
-pub use index::{Index, index, presence, server_tag};
-use index::{in_voice, voice_person, voice_started};
-pub use links::{
-    discord_link, discord_route, emoji_markup, emoji_picture, invite_codes, status_parts,
-};
-pub(crate) use pictures::{Pictures, read_kept};
-use rooms::{dm_room, server_rooms};
-pub use threads::{
+pub use icebreak_discord_proto::threads::{
     forum_tags, listed_thread, post_starter, recent_message, shown_emoji, snowflake_ms,
 };
-use threads::{one_line, read_item};
+use icebreak_discord_proto::threads::{one_line, read_item};
+pub use index::{Index, index, presence, server_tag};
+use index::{in_voice, voice_person, voice_started};
+pub use links::{emoji_markup, emoji_picture, invite_codes, status_parts};
+use permissions::allowed;
+pub(crate) use pictures::{Pictures, read_kept};
+use rooms::{dm_room, server_rooms};
 use turns::{Backoff, Turn, Turns, locked};
+pub use view::Views;
 
-/// Discord channels kept after closing, so going back to one shows it at
-/// once, and of each, the newest messages kept. Decoded previews use one
-/// eight MiB cache across these channels and come back from disk after eviction.
-pub const KEPT_CHANNELS: usize = 40;
-pub const KEPT_MESSAGES: usize = 200;
+pub use icebreak_model::chat::{KEPT_CHANNELS, KEPT_MESSAGES, REQUESTS, SPAM};
 
 /// The games this device names itself: an executable, by file name or full
 /// path, and the game to show for it. Detection running takes them at once.
@@ -96,9 +94,6 @@ pub fn detected_games() -> Vec<String> {
 
 use icebreak_model::chat::is_frame_layer;
 
-/// The categories message requests are listed under in the DM list.
-pub const REQUESTS: &str = "Message requests";
-pub const SPAM: &str = "Spam";
 /// Icons and avatars are small; anything larger isn't one.
 const MAX_PICTURE_BYTES: usize = 4 * 1024 * 1024;
 /// Profile banners, at the full profile's width; Discord's are 5:2.
@@ -134,9 +129,6 @@ const PICTURE_TRIES: u32 = 6;
 /// How long downloads wait after a failure, doubling with each one after.
 const FIRST_WAIT: Duration = Duration::from_secs(10);
 const LAST_WAIT: Duration = Duration::from_secs(5 * 60);
-
-/// A place in Discord named by one of Discord's own links.
-pub use icebreak_discord_proto::link::Route as DiscordRoute;
 
 #[cfg(test)]
 mod tests;

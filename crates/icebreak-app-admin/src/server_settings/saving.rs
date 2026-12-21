@@ -31,7 +31,6 @@ pub trait ServerSettingsSaveActions {
     /// a new snapshot says: they close once it may change nothing, or the
     /// server is gone, and the page follows a name or icon changed
     /// elsewhere that the draft didn't.
-    #[cfg(feature = "discord")]
     fn follow_server_settings(&mut self) -> Vec<Effect>;
 }
 impl ServerSettingsSaveActions for Application {
@@ -69,8 +68,8 @@ impl ServerSettingsSaveActions for Application {
         }
         settings.reading = Some((kind, path.clone()));
         settings.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ServerPicture { kind, path },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ServerPicture { kind, path },
         ))]
     }
 
@@ -275,8 +274,8 @@ impl ServerSettingsSaveActions for Application {
         };
         settings.saving = true;
         settings.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SaveServerSettings {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SaveServerSettings {
                 server: settings.server.clone(),
                 change: Box::new(change),
             },
@@ -346,7 +345,6 @@ impl ServerSettingsSaveActions for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn follow_server_settings(&mut self) -> Vec<Effect> {
         let Some(server) = self
             .state

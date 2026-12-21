@@ -43,9 +43,7 @@ pub trait ServerSettingsActions {
 }
 impl ServerSettingsActions for Application {
     fn open_server_settings(&mut self, place: String) -> Vec<Effect> {
-        let guild = discord::parse_server(&place)
-            .or_else(|| discord::parse_room(&place).map(|(guild, _)| guild));
-        let Some(server) = guild.map(discord::server_id) else {
+        let Some(server) = ids::server_of(&place).map(str::to_owned) else {
             return vec![];
         };
         if !self
@@ -150,7 +148,6 @@ impl ServerSettingsActions for Application {
             Ok(page) => settings.page = page,
             Err(error) => settings.error = Some(error),
         }
-        #[cfg(feature = "discord")]
         self.follow_emojis();
     }
 
@@ -173,7 +170,7 @@ impl ServerSettingsActions for Application {
         };
         query
             .map(|query| {
-                Effect::Backend(Command::Discord(DiscordCommand::AuditLog { server, query }))
+                Effect::Backend(Command::Server(ServerCommand::AuditLog { server, query }))
             })
             .into_iter()
             .collect()
@@ -294,9 +291,7 @@ impl ServerSettingsActions for Application {
             }
         };
         action
-            .map(|action| {
-                Effect::Backend(Command::Discord(DiscordCommand::Bans { server, action }))
-            })
+            .map(|action| Effect::Backend(Command::Server(ServerCommand::Bans { server, action })))
             .into_iter()
             .collect()
     }

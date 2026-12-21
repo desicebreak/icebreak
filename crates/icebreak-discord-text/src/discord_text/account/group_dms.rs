@@ -5,11 +5,11 @@ pub(super) fn group_dms(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::AddToGroup { room, users }) = command {
+    if let Command::People(PeopleCommand::AddToGroup { room, users }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                let _ = events.send(Event::GroupChanged(Err(why.into())));
+                let _ = events.send(Event::People(PeopleEvent::GroupChanged(Err(why.into()))));
                 return None;
             }
         };
@@ -37,11 +37,11 @@ pub(super) fn group_dms(
                     format!("Could not make the group: {error}")
                 }
             });
-            let _ = events.send(Event::GroupChanged(result));
+            let _ = events.send(Event::People(PeopleEvent::GroupChanged(result)));
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::ReadGroupIcon(path)) = command {
+    if let Command::People(PeopleCommand::ReadGroupIcon(path)) = command {
         let events = events.clone();
         tokio::spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
@@ -50,15 +50,15 @@ pub(super) fn group_dms(
             .await
             .map_err(|_| "Could not read the group icon.".to_owned())
             .and_then(|res| res);
-            let _ = events.send(Event::GroupIconRead(result));
+            let _ = events.send(Event::People(PeopleEvent::GroupIconRead(result)));
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::EditGroupDm { room, name, icon }) = command {
+    if let Command::People(PeopleCommand::EditGroupDm { room, name, icon }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                let _ = events.send(Event::GroupEdited(Err(why.into())));
+                let _ = events.send(Event::People(PeopleEvent::GroupEdited(Err(why.into()))));
                 return None;
             }
         };
@@ -86,11 +86,11 @@ pub(super) fn group_dms(
                 }
                 None => Err(NOT_DISCORD.to_owned()),
             };
-            let _ = events.send(Event::GroupEdited(result));
+            let _ = events.send(Event::People(PeopleEvent::GroupEdited(result)));
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::DiscoverServers {
+    if let Command::Server(ServerCommand::DiscoverServers {
         category,
         query,
         offset,
@@ -99,12 +99,12 @@ pub(super) fn group_dms(
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                let _ = events.send(Event::DiscoverLoaded {
+                let _ = events.send(Event::Server(ServerEvent::DiscoverLoaded {
                     category,
                     query,
                     offset,
                     result: Err(why.into()),
-                });
+                }));
                 return None;
             }
         };
@@ -139,16 +139,16 @@ pub(super) fn group_dms(
                     );
                     format!("Could not load discoverable servers: {error}")
                 });
-            let _ = events.send(Event::DiscoverLoaded {
+            let _ = events.send(Event::Server(ServerEvent::DiscoverLoaded {
                 category,
                 query,
                 offset,
                 result,
-            });
+            }));
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::ReadServerCreateIcon(path)) = command {
+    if let Command::Server(ServerCommand::ReadServerCreateIcon(path)) = command {
         let events = events.clone();
         tokio::spawn(async move {
             let result = tokio::task::spawn_blocking(move || {
@@ -157,15 +157,15 @@ pub(super) fn group_dms(
             .await
             .map_err(|_| "Could not read the server icon.".to_owned())
             .and_then(|res| res);
-            let _ = events.send(Event::ServerCreateIconRead(result));
+            let _ = events.send(Event::Server(ServerEvent::ServerCreateIconRead(result)));
         });
         return None;
     }
-    if let Command::Discord(DiscordCommand::CreateServer { name, icon }) = command {
+    if let Command::Server(ServerCommand::CreateServer { name, icon }) = command {
         let discord = match discord {
             Ok(discord) => discord.clone(),
             Err(why) => {
-                let _ = events.send(Event::ServerCreated(Err(why.into())));
+                let _ = events.send(Event::Server(ServerEvent::ServerCreated(Err(why.into()))));
                 return None;
             }
         };
@@ -183,7 +183,7 @@ pub(super) fn group_dms(
                     tracing::warn!(error = format!("{error:#}"), "could not create server");
                     format!("Could not create the server: {error}")
                 });
-            let _ = events.send(Event::ServerCreated(result));
+            let _ = events.send(Event::Server(ServerEvent::ServerCreated(result)));
         });
         return None;
     }

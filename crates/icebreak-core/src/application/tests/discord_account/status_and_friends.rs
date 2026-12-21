@@ -12,14 +12,22 @@ fn the_add_friend_page_goes_when_the_friends_screen_does() {
         user_id: Some("1".into()),
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
-    app.dispatch(Action::OpenAddFriend);
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
+    app.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
     assert!(app.state.add_friend.is_some());
     // The friends screen again leaves it, friend requests are another screen.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert!(app.state.add_friend.is_some());
-    app.dispatch(Action::OpenDmScreen(DmScreen::Requests));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Requests,
+    )));
     assert!(app.state.add_friend.is_none());
 }
 
@@ -34,29 +42,30 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
         ..Default::default()
     }));
 
-    app.dispatch(Action::OpenAddFriend);
+    app.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
     assert!(matches!(
-        app.dispatch(Action::AddFriend(" @Erin ".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::AddFriend { username }))] if username == "erin"
+        app.dispatch(Action::Settings(SettingsAction::AddFriend(" @Erin ".into()))).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::AddFriend { username }))] if username == "erin"
     ));
     assert!(
-        app.dispatch(Action::AddFriend("erin".into())).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AddFriend("erin".into())))
+            .is_empty(),
         "one request at a time"
     );
-    app.apply(Event::FriendAdded(Err(
+    app.apply(Event::People(PeopleEvent::FriendAdded(Err(
         "Discord has nobody by that username.".into(),
-    )));
+    ))));
     let dialog = app.state.add_friend.as_ref().expect("still open");
     assert!(!dialog.sending);
     assert!(matches!(&dialog.outcome, Some(Err(_))));
 
-    app.dispatch(Action::OpenStatusEditor);
+    app.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
     assert_eq!(
-        app.dispatch(Action::SetCustomStatus {
+        app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
             emoji: Some(":pog:".into()),
             text: "Hi".into(),
             clear_after: ClearAfter::Never,
-        })
+        }))
         .len(),
         0
     );
@@ -67,12 +76,12 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
             .and_then(|editor| editor.error.as_deref()),
         Some("A custom emoji in a status needs Discord Nitro.")
     );
-    let effects = app.dispatch(Action::SetCustomStatus {
+    let effects = app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
         emoji: Some("🔧".into()),
         text: " Fixing the bridge ".into(),
         clear_after: ClearAfter::Minutes(30),
-    });
-    let [Effect::Backend(Command::Discord(DiscordCommand::SetCustomStatus(Some(status))))] =
+    }));
+    let [Effect::Backend(Command::Account(AccountCommand::SetCustomStatus(Some(status))))] =
         effects.as_slice()
     else {
         panic!("the status goes to Discord");
@@ -81,20 +90,23 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
     assert_eq!(status.emoji.as_deref(), Some("🔧"));
     let left = status.expires_at_ms.unwrap() as i64 - chrono::Local::now().timestamp_millis();
     assert!((29 * 60_000..=30 * 60_000).contains(&left));
-    app.apply(Event::CustomStatusSet(Ok(())));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::CustomStatusSet(Ok(())),
+    ));
     assert!(app.state.status_editor.is_none());
 
     // Nothing to say clears it.
-    app.dispatch(Action::OpenStatusEditor);
+    app.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
     assert!(matches!(
-        app.dispatch(Action::SetCustomStatus {
+        app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
             emoji: None,
             text: " ".into(),
             clear_after: ClearAfter::Today,
-        })
+        }))
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::SetCustomStatus(None)
+        [Effect::Backend(Command::Account(
+            AccountCommand::SetCustomStatus(None)
         ))]
     ));
 }
@@ -109,8 +121,8 @@ fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
         user_id: Some("1".into()),
         ..Default::default()
     }));
-    app.dispatch(Action::OpenAddFriend);
-    let effects = app.dispatch(Action::AddFriend("erin".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
+    let effects = app.dispatch(Action::Settings(SettingsAction::AddFriend("erin".into())));
     let [Effect::Backend(command)] = effects.as_slice() else {
         panic!("the request goes to Discord");
     };
@@ -120,12 +132,12 @@ fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
     assert!(matches!(&dialog.outcome, Some(Err(_))));
 
     // The backend stopping ends the status editor's and a profile's waits.
-    app.dispatch(Action::OpenStatusEditor);
-    app.dispatch(Action::SetCustomStatus {
+    app.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
+    app.dispatch(Action::Settings(SettingsAction::SetCustomStatus {
         emoji: None,
         text: "Hi".into(),
         clear_after: ClearAfter::Never,
-    });
+    }));
     assert!(
         app.state
             .status_editor
@@ -184,9 +196,9 @@ fn shares_the_game_as_the_account_settings_say() {
         ..Default::default()
     };
     app.apply(discord_event(snapshot(true, Some("Game"))));
-    assert!(app.state.discord_show_game);
+    assert!(app.state.discord().show_game);
     assert_eq!(
-        app.state.discord_playing,
+        app.state.discord().playing,
         Some(icebreak_model::chat::Playing {
             name: "Game".into(),
             started_ms: Some(5)
@@ -198,17 +210,23 @@ fn shares_the_game_as_the_account_settings_say() {
     );
     assert!(matches!(
         app.dispatch(Action::ShowGame(false)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ShowGame(
+        [Effect::Backend(Command::Account(AccountCommand::ShowGame(
             false
         )))]
     ));
-    assert!(!app.state.discord_show_game, "the switch moves at once");
-    app.apply(Event::ShowGameSet(Err("Discord said no.".into())));
-    assert!(app.state.discord_show_game, "and back when Discord refuses");
+    assert!(!app.state.discord().show_game, "the switch moves at once");
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::ShowGameSet(Err("Discord said no.".into())),
+    ));
+    assert!(
+        app.state.discord().show_game,
+        "and back when Discord refuses"
+    );
     assert!(app.state.notice.is_some());
     app.apply(discord_event(snapshot(false, None)));
-    assert!(!app.state.discord_show_game);
-    assert_eq!(app.state.discord_playing, None);
+    assert!(!app.state.discord().show_game);
+    assert_eq!(app.state.discord().playing, None);
 }
 
 #[test]
@@ -232,14 +250,17 @@ fn sets_the_status_and_holds_notifications_while_busy() {
     assert!(matches!(
         app.dispatch(Action::SetStatus(AccountPresence::DoNotDisturb))
             .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::SetStatus(AccountPresence::DoNotDisturb)
+        [Effect::Backend(Command::Account(
+            AccountCommand::SetStatus(AccountPresence::DoNotDisturb)
         ))]
     ));
-    app.apply(Event::StatusSet(Ok(())));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::StatusSet(Ok(())),
+    ));
     app.apply(discord_event(snapshot("dnd")));
     assert_eq!(
-        app.state.discord_presence,
+        app.state.discord().presence,
         Some(AccountPresence::DoNotDisturb)
     );
     let notify = |app: &mut Application| {
@@ -258,7 +279,10 @@ fn sets_the_status_and_holds_notifications_while_busy() {
     );
     app.apply(discord_event(snapshot("idle")));
     assert_eq!(notify(&mut app).len(), 1);
-    app.apply(Event::StatusSet(Err("Discord said no.".into())));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::StatusSet(Err("Discord said no.".into())),
+    ));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't change your status: Discord said no.")
@@ -276,8 +300,8 @@ fn going_idle_while_signed_out_tells_nobody() {
     let mut app = connected();
     assert!(matches!(
         app.dispatch(inactive()).as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::Inactive { .. }
+        [Effect::Backend(Command::Account(
+            AccountCommand::Inactive { .. }
         ))]
     ));
 }
@@ -286,21 +310,34 @@ fn going_idle_while_signed_out_tells_nobody() {
 #[cfg(feature = "discord")]
 fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     let mut app = connected();
-    app.state.discord_linked = true;
-    app.dispatch(Action::UnlinkDiscord);
-    app.apply(Event::DiscordUnlinked);
-    app.apply(Event::DiscordSessionKept);
-    assert!(app.state.discord_session_kept);
-    app.dispatch(Action::LinkDiscordToken("abc.def.ghi".into()));
-    assert!(!app.state.discord_session_kept);
+    app.state.discord_mut().linked = true;
+    app.dispatch(Action::RemoveAccount(Network::Discord, None));
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
+    app.apply(Event::Account(Network::Discord, AccountEvent::SessionKept));
+    assert!(app.state.discord().session_kept);
+    app.dispatch(Action::SignInAnswer(
+        icebreak_protocol::backend::SignInAnswers {
+            network: Network::Discord,
+            answers: vec![("token", "abc.def.ghi".into())],
+        },
+    ));
+    assert!(!app.state.discord().session_kept);
 
     // Signing out of a build without Matrix: the screen it resets to says so.
     let mut app = connected();
-    app.apply(Event::LoggedOut);
-    app.apply(Event::DiscordSessionKept);
-    assert!(app.state.discord_session_kept);
-    app.dispatch(Action::LinkDiscord);
-    assert!(!app.state.discord_session_kept);
+    app.apply(Event::Account(Network::Matrix, AccountEvent::LoggedOut));
+    app.apply(Event::Account(Network::Discord, AccountEvent::SessionKept));
+    assert!(app.state.discord().session_kept);
+    app.dispatch(Action::SignInAnswer(
+        icebreak_protocol::backend::SignInAnswers {
+            network: Network::Discord,
+            answers: vec![(
+                icebreak_protocol::backend::QR.0,
+                icebreak_protocol::backend::QR.1.into(),
+            )],
+        },
+    ));
+    assert!(!app.state.discord().session_kept);
 }
 
 #[test]
@@ -309,17 +346,29 @@ fn api_captcha_opens_browser_and_clears_notice_when_done() {
     let mut app = connected();
     let page = "http://127.0.0.1:9/captcha/42".to_owned();
     assert!(matches!(
-        app.apply(Event::Captcha(Some(page.clone()))).as_slice(),
+        app.apply(Event::Account(Network::Discord, AccountEvent::Captcha(Some(page.clone())))).as_slice(),
         [Effect::OpenPage(opened)] if *opened == page
     ));
     assert!(app.state.notice.is_some());
-    assert!(app.apply(Event::Captcha(None)).is_empty());
+    assert!(
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::Captcha(None)
+        ))
+        .is_empty()
+    );
     assert_eq!(app.state.notice, None);
 
     // Don't clear an unrelated notice that replaced the captcha banner.
-    app.apply(Event::Captcha(Some(page)));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Captcha(Some(page)),
+    ));
     app.state.notice = Some("Something else".into());
-    app.apply(Event::Captcha(None));
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Captcha(None),
+    ));
     assert_eq!(app.state.notice.as_deref(), Some("Something else"));
 }
 
@@ -336,9 +385,9 @@ fn a_stopped_connection_says_why_until_it_reconnects() {
         },
         ..Default::default()
     }));
-    assert!(!app.state.discord_online);
+    assert!(!app.state.discord().online);
     assert_eq!(
-        app.state.discord_stopped,
+        app.state.discord().stopped,
         Some(icebreak_app_state::DiscordStopped {
             reason: refused.into(),
             relink: true,
@@ -349,5 +398,5 @@ fn a_stopped_connection_says_why_until_it_reconnects() {
         status: Status::Offline("Can't reach Discord. Reconnecting...".into()),
         ..Default::default()
     }));
-    assert_eq!(app.state.discord_stopped, None);
+    assert_eq!(app.state.discord().stopped, None);
 }

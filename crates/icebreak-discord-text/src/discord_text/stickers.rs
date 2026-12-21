@@ -14,42 +14,44 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
+    let Command::Expressions(command) = command else {
         return Some(command);
     };
     let discord = match (&command, discord) {
         (
-            DiscordCommand::StickerPacks
-            | DiscordCommand::StickerPicture { .. }
-            | DiscordCommand::SendSticker { .. },
+            ExpressionCommand::StickerPacks
+            | ExpressionCommand::StickerPicture { .. }
+            | ExpressionCommand::SendSticker { .. },
             Ok(discord),
         ) => discord.clone(),
-        (DiscordCommand::StickerPacks, Err(why)) => {
-            let _ = events.send(Event::StickerPacks(Err(why.into())));
+        (ExpressionCommand::StickerPacks, Err(why)) => {
+            let _ = events.send(Event::Expressions(ExpressionEvent::StickerPacks(Err(
+                why.into()
+            ))));
             return None;
         }
-        (DiscordCommand::SendSticker { room, .. }, Err(why)) => {
-            let _ = events.send(Event::StickerSent {
+        (ExpressionCommand::SendSticker { room, .. }, Err(why)) => {
+            let _ = events.send(Event::Expressions(ExpressionEvent::StickerSent {
                 room: room.clone(),
                 result: Err(why.into()),
-            });
+            }));
             return None;
         }
-        (DiscordCommand::StickerPicture { .. }, Err(_)) => return None,
-        _ => return Some(Command::Discord(command)),
+        (ExpressionCommand::StickerPicture { .. }, Err(_)) => return None,
+        _ => return Some(Command::Expressions(command)),
     };
     let events = events.clone();
     match command {
-        DiscordCommand::StickerPacks => {
+        ExpressionCommand::StickerPacks => {
             tokio::spawn(async move {
                 // What Icebreak kept shows at once, whether or not it is a
                 // day old: Discord is asked only once it is.
                 let mut ask = true;
                 if let Some(kept) = discord.kept_sticker_packs().await {
                     ask = !icebreak_discord_api::cache::sticker_packs_are_fresh(kept.fetched);
-                    let _ = events.send(Event::KeptStickerPacks(
+                    let _ = events.send(Event::Expressions(ExpressionEvent::KeptStickerPacks(
                         kept.packs.into_iter().map(collection).collect(),
-                    ));
+                    )));
                 }
                 if !ask {
                     return;
@@ -59,19 +61,19 @@ pub(super) fn command(
                     .await
                     .map(|packs| packs.into_iter().map(collection).collect())
                     .map_err(|error| format!("Couldn't load the stickers: {error}"));
-                let _ = events.send(Event::StickerPacks(result));
+                let _ = events.send(Event::Expressions(ExpressionEvent::StickerPacks(result)));
             });
         }
-        DiscordCommand::StickerPicture { url } => {
+        ExpressionCommand::StickerPicture { url } => {
             tokio::spawn(async move {
                 let picture = sticker_picture(&discord, &url).await;
-                let _ = events.send(Event::StickerPicture {
+                let _ = events.send(Event::Expressions(ExpressionEvent::StickerPicture {
                     url,
                     picture: picture.map(Arc::new),
-                });
+                }));
             });
         }
-        DiscordCommand::SendSticker {
+        ExpressionCommand::SendSticker {
             room,
             id,
             reply,
@@ -91,7 +93,10 @@ pub(super) fn command(
                         .map_err(|error| format!("Couldn't send the sticker: {error}")),
                     (None, _) => Err("Stickers aren't on Matrix.".into()),
                 };
-                let _ = events.send(Event::StickerSent { room, result });
+                let _ = events.send(Event::Expressions(ExpressionEvent::StickerSent {
+                    room,
+                    result,
+                }));
             });
         }
         _ => {}

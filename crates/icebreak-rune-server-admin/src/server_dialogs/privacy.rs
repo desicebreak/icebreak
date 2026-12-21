@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use icebreak_app_state::{Action, MoveSync, ServerPrivacyDialog};
+use icebreak_app_state::{Action, MoveSync, PlaceAction, ServerPrivacyDialog};
 use icebreak_model::chat::ServerPrivacy;
 use icebreak_text::i18n::{self, tr};
 use rune::El;
@@ -34,8 +34,9 @@ pub fn privacy_modal(w: &Window, dialog: &ServerPrivacyDialog) -> El {
             label,
             Some(description),
             on,
-            (ready && enabled)
-                .then(|| Rc::new(move || Action::SetServerPrivacy(next)) as form::Press),
+            (ready && enabled).then(|| {
+                Rc::new(move || Action::Place(PlaceAction::SetServerPrivacy(next))) as form::Press
+            }),
         )
     };
     let mut body = vec![
@@ -75,7 +76,7 @@ pub fn privacy_modal(w: &Window, dialog: &ServerPrivacyDialog) -> El {
                     activity_status: !privacy.activity_status,
                     ..privacy
                 };
-                Rc::new(move || Action::SetServerPrivacy(next)) as form::Press
+                Rc::new(move || Action::Place(PlaceAction::SetServerPrivacy(next))) as form::Press
             }),
         ),
         toggle(
@@ -98,14 +99,14 @@ pub fn privacy_modal(w: &Window, dialog: &ServerPrivacyDialog) -> El {
         "privacy/",
         WIDE,
         tr("Privacy settings"),
-        |w| w.dispatch(Action::CloseServerPrivacy),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseServerPrivacy)),
         body,
         vec![button(
             look,
             "privacy/done",
             tr("Done"),
             Kind::Primary,
-            Some(|w| w.dispatch(Action::CloseServerPrivacy)),
+            Some(|w| w.dispatch(Action::Place(PlaceAction::CloseServerPrivacy))),
         )],
     )
 }
@@ -120,7 +121,7 @@ pub fn move_sync_modal(w: &Window, asked: &MoveSync) -> El {
         "move-sync/",
         WIDE,
         tr("Sync permissions?"),
-        |w| w.dispatch(Action::AnswerMoveSync(None)),
+        |w| w.dispatch(Action::Place(PlaceAction::AnswerMoveSync(None))),
         vec![form::note(
             look,
             &i18n::fill(
@@ -134,14 +135,14 @@ pub fn move_sync_modal(w: &Window, asked: &MoveSync) -> El {
                 "move-sync/keep",
                 tr("Keep Current Permissions"),
                 Kind::Plain,
-                Some(|w| w.dispatch(Action::AnswerMoveSync(Some(false)))),
+                Some(|w| w.dispatch(Action::Place(PlaceAction::AnswerMoveSync(Some(false))))),
             ),
             button(
                 look,
                 "move-sync/sync",
                 tr("Sync Permissions"),
                 Kind::Primary,
-                Some(|w| w.dispatch(Action::AnswerMoveSync(Some(true)))),
+                Some(|w| w.dispatch(Action::Place(PlaceAction::AnswerMoveSync(Some(true))))),
             ),
         ],
     )

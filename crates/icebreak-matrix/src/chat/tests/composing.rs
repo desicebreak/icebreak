@@ -22,21 +22,23 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         let room = encrypted.to_string();
         let (commands, mut events, actor) = start(&data).await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
-        commands.send(Command::Open(room.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(room.clone())))
+            .unwrap();
         timeline_where(&mut events, |_| true).await;
 
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "**bold** and `code`".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages
@@ -51,13 +53,13 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         );
 
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "plain reply".into(),
                 reply: Some(original.item.clone()),
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -77,11 +79,11 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         );
 
         commands
-            .send(Command::React {
+            .send(Command::Room(RoomCommand::React {
                 room: room.clone(),
                 item: original.item.clone(),
                 key: "👍".into(),
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -96,11 +98,11 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         })
         .await;
         commands
-            .send(Command::React {
+            .send(Command::Room(RoomCommand::React {
                 room: room.clone(),
                 item: original.item.clone(),
                 key: "👍".into(),
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages
@@ -110,14 +112,14 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         .await;
 
         commands
-            .send(Command::Edit {
+            .send(Command::Room(RoomCommand::Edit {
                 room: room.clone(),
                 item: original.item.clone(),
                 body: "edited *text*".into(),
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::EditResult { result, .. } => {
+            Event::Room(RoomEvent::EditResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -132,10 +134,10 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         .await;
 
         commands
-            .send(Command::Delete {
+            .send(Command::Room(RoomCommand::Delete {
                 room: room.clone(),
                 item: original.item.clone(),
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages
@@ -150,16 +152,16 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             .save(&picture)
             .unwrap();
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: String::new(),
                 reply: None,
                 options: Default::default(),
                 files: vec![picture.clone().into()],
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::SendResult { result, .. } => {
+            Event::Room(RoomEvent::SendResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -182,11 +184,11 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             "off-screen Matrix images stay as metadata"
         );
         commands
-            .send(Command::VisibleMessages {
+            .send(Command::Room(RoomCommand::VisibleMessages {
                 room: room.clone(),
                 items: metadata.iter().map(|m| m.item.clone()).collect(),
                 at_end: false,
-            })
+            }))
             .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -211,15 +213,15 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         assert_eq!(&preview.rgba[..4], &[200, 40, 40, 255]);
         let saved = root.path().join("saved.png");
         commands
-            .send(Command::SaveAttachment {
+            .send(Command::Media(MediaCommand::SaveAttachment {
                 room: room.clone(),
                 item: sent.item.clone(),
                 index: 0,
                 path: saved.clone(),
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Saved { result, .. } => {
+            Event::Media(MediaEvent::Saved { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }
@@ -234,17 +236,17 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         // encrypted image again, with a message added to it, into another
         // room, where both decrypt. The deleted message can't be forwarded.
         commands
-            .send(Command::Forward {
+            .send(Command::Room(RoomCommand::Forward {
                 request: 1,
                 room: room.clone(),
                 item: original.item.clone(),
                 target: other.to_string(),
                 note: Some("not sent".into()),
                 silent: false,
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::Forwarded { result, .. } => {
+            Event::Room(RoomEvent::Forwarded { result, .. }) => {
                 assert_eq!(
                     result,
                     Err(ForwardFailure::Forward(
@@ -258,17 +260,19 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         .await;
         for item in [&reply, &sent.item] {
             commands
-                .send(Command::Forward {
+                .send(Command::Room(RoomCommand::Forward {
                     request: 2,
                     room: room.clone(),
                     item: item.clone(),
                     target: other.to_string(),
                     note: (item == &sent.item).then(|| "have a look".into()),
                     silent: false,
-                })
+                }))
                 .unwrap();
             receive(&mut events, |event| match event {
-                Event::Forwarded { room, result, .. } if room == other.as_str() => {
+                Event::Room(RoomEvent::Forwarded { room, result, .. })
+                    if room == other.as_str() =>
+                {
                     assert_eq!(result, Ok(()));
                     Some(())
                 }
@@ -277,11 +281,11 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             .await;
         }
         commands
-            .send(Command::VisibleMessages {
+            .send(Command::Room(RoomCommand::VisibleMessages {
                 room: room.clone(),
                 items: vec![],
                 at_end: false,
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| m.item == sent.item)
@@ -291,7 +295,9 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
                     .all(|a| a.preview.is_none())
         })
         .await;
-        commands.send(Command::Open(other.to_string())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(other.to_string())))
+            .unwrap();
         let metadata = timeline_where(&mut events, |messages| {
             messages
                 .iter()
@@ -307,11 +313,11 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         })
         .await;
         commands
-            .send(Command::VisibleMessages {
+            .send(Command::Room(RoomCommand::VisibleMessages {
                 room: other.to_string(),
                 items: metadata.iter().map(|m| m.item.clone()).collect(),
                 at_end: false,
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -326,7 +332,9 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             })
         })
         .await;
-        commands.send(Command::Open(room.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(room.clone())))
+            .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| m.item == sent.item)
         })
@@ -334,13 +342,13 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         let file = root.path().join("notes.txt");
         std::fs::write(&file, "attachment text").unwrap();
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: String::new(),
                 reply: None,
                 options: Default::default(),
                 files: vec![file.into()],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -353,12 +361,14 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
         .await;
 
         commands
-            .send(Command::SaveDraft {
+            .send(Command::Room(RoomCommand::SaveDraft {
                 room: room.clone(),
                 body: "unfinished thought".into(),
-            })
+            }))
             .unwrap();
-        commands.send(Command::CloseRoom).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::CloseRoom))
+            .unwrap();
         drop(commands);
         tokio::time::timeout(Duration::from_secs(10), actor)
             .await
@@ -366,31 +376,35 @@ fn markdown_replies_reactions_edits_attachments_and_drafts() {
             .unwrap();
 
         let (commands, mut events, actor) = start(&data).await;
-        commands.send(Command::Open(room.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(room.clone())))
+            .unwrap();
         let draft = receive(&mut events, |event| match event {
-            Event::Draft { body, .. } => Some(body),
-            Event::Timeline { .. } => panic!("the draft must arrive before the timeline"),
+            Event::Room(RoomEvent::Draft { body, .. }) => Some(body),
+            Event::Room(RoomEvent::Timeline { .. }) => {
+                panic!("the draft must arrive before the timeline")
+            }
             _ => None,
         })
         .await;
         assert_eq!(draft, "unfinished thought");
         commands
-            .send(Command::SaveDraft {
+            .send(Command::Room(RoomCommand::SaveDraft {
                 room: room.clone(),
                 body: String::new(),
-            })
+            }))
             .unwrap();
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "after the draft".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         receive(&mut events, |event| match event {
-            Event::SendResult { result, .. } => {
+            Event::Room(RoomEvent::SendResult { result, .. }) => {
                 assert!(result.is_ok());
                 Some(())
             }

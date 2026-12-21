@@ -57,8 +57,10 @@ fn preview_and_voice_switching_need_no_backend_and_voice_survives_navigation() {
     assert_eq!(app.state.voice.phase, Phase::Connected);
     assert!(app.state.voice.muted);
     assert!(
-        app.dispatch(Action::Navigate(Navigation::DirectMessages))
-            .is_empty()
+        app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages
+        )))
+        .is_empty()
     );
     assert_eq!(app.state.voice.room.as_deref(), Some("lounge"));
     assert!(

@@ -1,63 +1,74 @@
 use super::*;
-use icebreak_protocol::chat::{DiscordAccount, Start};
+use icebreak_protocol::{
+    backend::{IN_FILE, QR, SignInAnswers, SignInProgress, Which},
+    chat::DiscordAccount,
+};
+
+/// Discord's sign-in answered with these.
+fn discord(answers: &[(&'static str, &str)]) -> SignInAnswers {
+    SignInAnswers {
+        network: Network::Discord,
+        answers: answers
+            .iter()
+            .map(|(key, answer)| (*key, (*answer).to_owned()))
+            .collect(),
+    }
+}
+
+/// Discord's session says how its sign-in goes.
+fn progress(app: &mut Application, progress: SignInProgress) -> Vec<Effect> {
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::SignIn(progress),
+    ))
+}
 
 #[test]
-fn links_discord_by_qr_code_and_unlinks_it() {
+fn adds_a_discord_account_by_qr_code_and_unlinks_it() {
     use icebreak_discord_api::service::{Snapshot, Status};
-    use icebreak_discord_text::discord_link::Progress;
-    // Signed in to Matrix, Icebreak links Discord from settings and connects it.
+    // Signed in to Matrix, Icebreak adds Discord from settings: its session
+    // links and connects it.
     let mut app = connected();
-    assert!(matches!(
-        app.dispatch(Action::LinkDiscord).as_slice(),
-        [Effect::LinkDiscord]
-    ));
-    assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
-    app.linking(Progress::Code("https://discord.com/ra/one".into()));
-    assert_eq!(
-        app.state.discord_link,
-        Some(DiscordLink::Code("https://discord.com/ra/one".into()))
+    assert!(
+        app.dispatch(Action::AddAccount(Network::Discord))
+            .is_empty()
     );
-    // An expired code makes way for a new one.
     assert!(matches!(
-        app.linking(Progress::Expired).as_slice(),
-        [Effect::LinkDiscord]
+        app.dispatch(Action::SignInAnswer(discord(&[QR]))).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SignIn(answers)))]
+            if answers.has(QR) && answers.network == Network::Discord
     ));
-    assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
-    // Without a code first, it's a failure, not a loop.
-    assert!(app.linking(Progress::Expired).is_empty());
-    assert!(matches!(
-        app.state.discord_link,
-        Some(DiscordLink::Failed(_))
-    ));
-    app.dispatch(Action::LinkDiscord);
-    app.linking(Progress::Scanned("alice".into()));
-    assert_eq!(
-        app.state.discord_link,
-        Some(DiscordLink::Scanned("alice".into()))
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::Starting));
+    progress(
+        &mut app,
+        SignInProgress::Code("https://discord.com/ra/one".into()),
     );
-    // Discord wants a captcha: the browser opens its page, and the dialog
-    // can open it again.
+    assert_eq!(
+        app.state.discord().sign_in,
+        Some(SignInPhase::Code("https://discord.com/ra/one".into()))
+    );
+    progress(&mut app, SignInProgress::Scanned("alice".into()));
+    assert_eq!(
+        app.state.discord().sign_in,
+        Some(SignInPhase::Scanned("alice".into()))
+    );
+    // Discord wants a captcha: the browser opens its page.
     let page = "http://127.0.0.1:9/captcha/1".to_owned();
     assert!(matches!(
-        app.linking(Progress::Captcha(page.clone())).as_slice(),
+        progress(&mut app, SignInProgress::Captcha(page.clone())).as_slice(),
         [Effect::OpenPage(opened)] if *opened == page
     ));
     assert_eq!(
-        app.state.discord_link,
-        Some(DiscordLink::Captcha(page.clone()))
+        app.state.discord().sign_in,
+        Some(SignInPhase::Captcha(page))
     );
-    assert!(matches!(
-        app.dispatch(Action::OpenDiscordCaptcha).as_slice(),
-        [Effect::OpenPage(opened)] if *opened == page
-    ));
-    assert!(matches!(
-        app.linking(Progress::Linked).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Start))]
-    ));
-    assert_eq!(app.state.discord_link, None);
-    assert!(app.state.discord_linked);
+    // Linked, the session connects it; nothing more is asked of it.
+    assert!(progress(&mut app, SignInProgress::Done).is_empty());
+    assert_eq!(app.state.discord().sign_in, None);
+    assert!(app.state.discord().linked);
     assert!(
-        app.dispatch(Action::LinkDiscord).is_empty(),
+        app.dispatch(Action::SignInAnswer(discord(&[QR])))
+            .is_empty(),
         "already linked"
     );
 
@@ -69,62 +80,95 @@ fn links_discord_by_qr_code_and_unlinks_it() {
         ..Default::default()
     }));
     assert!(matches!(
-        app.dispatch(Action::UnlinkDiscord).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Unlink))]
+        app.dispatch(Action::RemoveAccount(Network::Discord, None))
+            .as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::Unlink))]
     ));
-    app.apply(Event::DiscordUnlinked);
-    assert!(!app.state.discord_linked);
-    assert_eq!(app.state.discord_user, None);
-    assert!(app.state.discord_friends.is_empty());
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
+    assert!(!app.state.discord().linked);
+    assert_eq!(app.state.discord().user, None);
+    assert!(app.state.discord().friend_ids.is_empty());
     // Linked by QR code, its session ended: nothing to say.
-    assert!(!app.state.discord_session_kept);
+    assert!(!app.state.discord().session_kept);
 
-    // Stopping linking ignores what the stopped linking says next.
-    app.dispatch(Action::LinkDiscord);
+    // Stopping the sign-in stops the session's, and ignores what it says
+    // next.
+    app.dispatch(Action::SignInAnswer(discord(&[QR])));
     assert!(matches!(
-        app.dispatch(Action::CancelDiscordLink).as_slice(),
-        [Effect::StopDiscordLink]
+        app.dispatch(Action::CancelSignIn).as_slice(),
+        [Effect::Backend(Command::Account(
+            AccountCommand::CancelSignIn(Network::Discord)
+        ))]
     ));
-    assert!(app.linking(Progress::Linked).is_empty());
-    assert!(!app.state.discord_linked);
+    assert!(progress(&mut app, SignInProgress::Done).is_empty());
+    assert!(!app.state.discord().linked);
+}
 
-    // Without a session, as in a build without Matrix, linking signs in.
+#[test]
+fn signing_in_with_no_account_starts_the_backend_for_it() {
     let mut app = new_application();
-    app.dispatch(Action::LinkDiscord);
+    let effects = app.dispatch(Action::SignInAnswer(discord(&[QR])));
     assert!(matches!(
-        app.linking(Progress::Linked).as_slice(),
-        [Effect::Start(Start::Restore)]
+        effects.first(),
+        Some(Effect::Start(Which::SignIn(answers))) if answers.has(QR)
     ));
     assert!(app.state.busy);
+    assert!(app.state.sign_in_backend);
+    // The code shows in place of connecting.
+    progress(
+        &mut app,
+        SignInProgress::Code("https://discord.com/ra/two".into()),
+    );
+    assert!(!app.state.busy);
+    assert_eq!(app.state.notice, None);
+    // Asked again, the running session answers.
+    progress(&mut app, SignInProgress::Failed("no".into()));
+    assert!(matches!(
+        app.dispatch(Action::SignInAnswer(discord(&[QR])))
+            .as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SignIn(_)))]
+    ));
+    // Stopping it stops the backend that ran only for it.
+    assert!(matches!(
+        app.dispatch(Action::CancelSignIn).as_slice(),
+        [Effect::Stop]
+    ));
+    assert!(!app.state.sign_in_backend);
+    assert_eq!(app.state.discord().sign_in, None);
+    // Signed in, the backend keeps running with the account.
+    app.dispatch(Action::SignInAnswer(discord(&[QR])));
+    assert!(progress(&mut app, SignInProgress::Done).is_empty());
+    assert!(!app.state.sign_in_backend);
+    assert!(app.state.discord().linked);
 }
 
 #[test]
 fn switches_between_linked_discord_accounts() {
     let mut app = connected();
-    app.state.discord_linked = true;
+    app.state.discord_mut().linked = true;
     linked_accounts(&mut app, &["1", "2"], "1");
-    assert_eq!(app.state.discord_active, "1");
+    assert_eq!(app.state.discord().active, "1");
 
     assert!(
-        app.dispatch(Action::SwitchDiscordAccount("1".into()))
+        app.dispatch(Action::SwitchAccount(Network::Discord, "1".into()))
             .is_empty(),
         "already active"
     );
     assert!(
-        app.dispatch(Action::SwitchDiscordAccount("9".into()))
+        app.dispatch(Action::SwitchAccount(Network::Discord, "9".into()))
             .is_empty(),
         "not linked"
     );
     assert!(matches!(
-        app.dispatch(Action::SwitchDiscordAccount("2".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SwitchAccount(id)))] if id == "2"
+        app.dispatch(Action::SwitchAccount(Network::Discord, "2".into())).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SwitchAccount(Network::Discord, id)))] if id == "2"
     ));
 
     // What the account before showed goes, and linking stays on.
-    app.state.account_name = Some("User 1".into());
+    app.state.discord_mut().name = Some("User 1".into());
     app.state.add_friend = Some(AddFriend::default());
     // Its open DM, with a draft, and the way back to where it was before.
-    let dm = format!("{}dm:40", icebreak_app_state::discord::PREFIX);
+    let dm = format!("{}dm:40", icebreak_discord_text::discord::PREFIX);
     app.state.selected = Some(dm.clone());
     app.state
         .drafts
@@ -135,12 +179,12 @@ fn switches_between_linked_discord_accounts() {
     app.state
         .nav_back
         .push(HistoryPlace::Dm(DmScreen::Requests));
-    app.apply(Event::DiscordSwitched);
+    app.apply(Event::Account(Network::Discord, AccountEvent::Switched));
     linked_accounts(&mut app, &["1", "2"], "2");
-    assert_eq!(app.state.account_name, None);
+    assert_eq!(app.state.discord().name, None);
     assert!(app.state.add_friend.is_none());
-    assert!(app.state.discord_linked);
-    assert_eq!(app.state.discord_active, "2");
+    assert!(app.state.discord().linked);
+    assert_eq!(app.state.discord().active, "2");
     // Home, as Discord's client goes, with nothing to send as the new account.
     assert_eq!(app.state.selected, None);
     assert_eq!(app.state.navigation, Navigation::DirectMessages);
@@ -151,18 +195,18 @@ fn switches_between_linked_discord_accounts() {
     app.state
         .drafts
         .insert(dm.clone(), "account two's draft".into());
-    app.apply(Event::DiscordSwitched);
+    app.apply(Event::Account(Network::Discord, AccountEvent::Switched));
     linked_accounts(&mut app, &["1", "2"], "1");
     assert_eq!(app.state.draft_in(&dm), "from the account before");
     // Each account has its own.
-    app.apply(Event::DiscordSwitched);
+    app.apply(Event::Account(Network::Discord, AccountEvent::Switched));
     linked_accounts(&mut app, &["1", "2"], "2");
     assert_eq!(app.state.draft_in(&dm), "account two's draft");
     // An account logged out of takes its drafts with it, and unlinking
     // takes the active one's.
     linked_accounts(&mut app, &["2"], "2");
     assert!(app.discord_composers.is_empty());
-    app.apply(Event::DiscordUnlinked);
+    app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     assert_eq!(app.state.draft_in(&dm), "");
     assert_eq!(app.state.draft_in("!matrix:example.org"), "kept");
 }
@@ -170,31 +214,31 @@ fn switches_between_linked_discord_accounts() {
 #[test]
 fn reconnects_the_linked_discord_account_without_a_matrix_session() {
     let mut app = new_application();
-    app.state.discord_linked = true;
+    app.state.discord_mut().linked = true;
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Reconnect))]
+        [Effect::Backend(Command::Account(AccountCommand::Reconnect))]
     ));
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     assert!(app.dispatch(Action::RetrySync).is_empty());
 }
 
 #[test]
 fn reconnect_retries_discord_and_restarts_the_matrix_sync() {
     let mut app = new_application();
-    app.state.discord_linked = true;
-    app.state.account = Some("@me:example.org".into());
+    app.state.discord_mut().linked = true;
+    app.state.primary_mut().signed_in = Some("@me:example.org".into());
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
         [
-            Effect::Backend(Command::Discord(DiscordCommand::Reconnect)),
-            Effect::Backend(Command::RetrySync),
+            Effect::Backend(Command::Account(AccountCommand::Reconnect)),
+            Effect::Backend(Command::Account(AccountCommand::RetrySync)),
         ]
     ));
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     assert!(matches!(
         app.dispatch(Action::RetrySync).as_slice(),
-        [Effect::Backend(Command::RetrySync)]
+        [Effect::Backend(Command::Account(AccountCommand::RetrySync))]
     ));
 }
 
@@ -202,18 +246,23 @@ fn reconnect_retries_discord_and_restarts_the_matrix_sync() {
 fn a_login_linked_before_accounts_were_several_gets_its_name_from_the_connection() {
     use icebreak_discord_api::service::{Account, Snapshot, Status};
     let mut app = connected();
-    app.state.discord_linked = true;
+    app.state.discord_mut().linked = true;
     // As stored for a migrated login: the id, and nothing of the account.
-    let stored = || Event::DiscordAccounts {
-        accounts: vec![DiscordAccount {
-            id: "1400000000000000001".into(),
-            ..Default::default()
-        }],
-        active: "1400000000000000001".into(),
+    let stored = || {
+        Event::Account(
+            Network::Discord,
+            AccountEvent::Accounts {
+                accounts: vec![DiscordAccount {
+                    id: "1400000000000000001".into(),
+                    ..Default::default()
+                }],
+                active: "1400000000000000001".into(),
+            },
+        )
     };
     app.apply(stored());
     // Never blank: the id stands in for the name.
-    assert_eq!(app.state.discord_accounts[0].label(), "1400000000000000001");
+    assert_eq!(app.state.discord().saved[0].label(), "1400000000000000001");
 
     let account = |name: &str| Account {
         username: "derfayberr".into(),
@@ -236,7 +285,7 @@ fn a_login_linked_before_accounts_were_several_gets_its_name_from_the_connection
         })
     };
     app.apply(snapshot("Fayber"));
-    let row = &app.state.discord_accounts[0];
+    let row = &app.state.discord().saved[0];
     assert_eq!(row.label(), "derfayberr");
     assert_eq!(row.name, "Fayber");
     assert_eq!(
@@ -246,10 +295,10 @@ fn a_login_linked_before_accounts_were_several_gets_its_name_from_the_connection
 
     // The stored list read again, before the profile was stored, keeps it.
     app.apply(stored());
-    assert_eq!(app.state.discord_accounts[0].name, "Fayber");
+    assert_eq!(app.state.discord().saved[0].name, "Fayber");
     // A change of name shows.
     app.apply(snapshot("Fabian"));
-    assert_eq!(app.state.discord_accounts[0].name, "Fabian");
+    assert_eq!(app.state.discord().saved[0].name, "Fabian");
 }
 
 #[test]
@@ -269,23 +318,25 @@ fn an_account_row_is_never_blank() {
 
 #[test]
 fn manages_linked_discord_accounts() {
-    use icebreak_discord_text::discord_link::Progress;
     let mut app = connected();
-    app.state.discord_linked = true;
+    app.state.discord_mut().linked = true;
     assert!(
-        app.dispatch(Action::LinkDiscord).is_empty(),
+        app.dispatch(Action::SignInAnswer(discord(&[QR])))
+            .is_empty(),
         "linked accounts are added from Manage Accounts"
     );
-    app.dispatch(Action::OpenManageAccounts);
+    app.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
     assert!(app.state.manage_accounts.is_none(), "none linked to manage");
     linked_accounts(&mut app, &["1", "2"], "1");
-    app.dispatch(Action::OpenManageAccounts);
+    app.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
     assert!(app.state.manage_accounts.is_some());
     assert!(app.state.dialog_open());
 
     // The "more" menu opens for one account, closes when opened again, and
     // closes with an empty id.
-    app.dispatch(Action::OpenAccountMenu("2".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+        "2".into(),
+    )));
     assert_eq!(
         app.state
             .manage_accounts
@@ -293,43 +344,46 @@ fn manages_linked_discord_accounts() {
             .and_then(|d| d.menu.as_deref()),
         Some("2")
     );
-    app.dispatch(Action::OpenAccountMenu("2".into()));
+    app.dispatch(Action::Settings(SettingsAction::OpenAccountMenu(
+        "2".into(),
+    )));
     assert!(app.state.manage_accounts.as_ref().unwrap().menu.is_none());
 
     // Logging the other account out asks only the backend.
     assert!(matches!(
-        app.dispatch(Action::LogOutDiscordAccount("2".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::RemoveAccount(id)))] if id == "2"
+        app.dispatch(Action::RemoveAccount(Network::Discord, Some("2".into()))).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::RemoveAccount(Network::Discord, id)))] if id == "2"
     ));
     assert!(
-        app.dispatch(Action::LogOutDiscordAccount("9".into()))
+        app.dispatch(Action::RemoveAccount(Network::Discord, Some("9".into())))
             .is_empty(),
         "not linked"
     );
 
     // Adding an account links beside those linked, and the new one connects.
     assert!(matches!(
-        app.dispatch(Action::LinkDiscord).as_slice(),
-        [Effect::LinkDiscord]
+        app.dispatch(Action::SignInAnswer(discord(&[QR])))
+            .as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SignIn(_)))]
     ));
-    assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
-    assert!(matches!(
-        app.linking(Progress::Linked).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Start))]
-    ));
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::Starting));
+    assert!(progress(&mut app, SignInProgress::Done).is_empty());
 
-    // Closing it stops linking under way.
-    app.dispatch(Action::LinkDiscord);
+    // Closing it stops the sign-in under way.
+    app.dispatch(Action::SignInAnswer(discord(&[QR])));
     assert!(matches!(
-        app.dispatch(Action::CloseManageAccounts).as_slice(),
-        [Effect::StopDiscordLink]
+        app.dispatch(Action::Settings(SettingsAction::CloseManageAccounts))
+            .as_slice(),
+        [Effect::Backend(Command::Account(
+            AccountCommand::CancelSignIn(Network::Discord)
+        ))]
     ));
     assert!(app.state.manage_accounts.is_none());
 
     // The active account logs out of settings without the others.
     assert!(matches!(
-        app.dispatch(Action::UnlinkDiscord).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::RemoveAccount(id)))] if id == "1"
+        app.dispatch(Action::RemoveAccount(Network::Discord, None)).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::RemoveAccount(Network::Discord, id)))] if id == "1"
     ));
 
     // The last one leaving closes the dialog.
@@ -339,56 +393,42 @@ fn manages_linked_discord_accounts() {
 
 #[test]
 fn links_discord_by_token() {
-    use icebreak_discord_text::discord_link::Progress;
-    let mut app = new_application();
+    let mut app = connected();
     assert!(
-        app.dispatch(Action::LinkDiscordToken("  ".into()))
+        app.dispatch(Action::SignInAnswer(discord(&[("token", "  ")])))
             .is_empty(),
         "nothing pasted"
     );
     assert!(matches!(
-        app.dispatch(Action::LinkDiscordToken("abc.def".into())).as_slice(),
-        [Effect::LinkDiscordToken(token)] if token == "abc.def"
+        app.dispatch(Action::SignInAnswer(discord(&[("token", " abc.def ")]))).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SignIn(answers)))]
+            if answers.get("token") == "abc.def"
     ));
-    assert_eq!(app.state.discord_link, Some(DiscordLink::Checking));
-    app.linking(Progress::Failed("Discord didn't accept that token.".into()));
-    assert!(matches!(
-        app.state.discord_link,
-        Some(DiscordLink::Failed(_))
-    ));
-    // A file is offered only where linking said there's no keyring.
-    assert!(
-        app.dispatch(Action::KeepDiscordLoginInFile(None))
-            .is_empty()
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::Checking));
+    progress(
+        &mut app,
+        SignInProgress::Failed("Discord didn't accept that token.".into()),
     );
-    // Without a keyring to keep the login, the guide opens from beside the
-    // offer, and taking it keeps the logins in a file, then links again:
-    // with the token pasted, or by code without one.
-    app.dispatch(Action::LinkDiscordToken("abc.def".into()));
-    app.linking(Progress::NoKeyring);
-    assert_eq!(app.state.discord_link, Some(DiscordLink::NoKeyring));
     assert!(matches!(
-        app.dispatch(Action::OpenKeyringGuide).as_slice(),
+        app.state.discord().sign_in,
+        Some(SignInPhase::Failed(_))
+    ));
+    // Without a keyring to keep the login, the guide opens from beside the
+    // offer, and taking it sends the answers again to keep the logins in a
+    // file.
+    app.dispatch(Action::SignInAnswer(discord(&[("token", "abc.def")])));
+    progress(&mut app, SignInProgress::NoKeyring);
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::NoKeyring));
+    assert!(matches!(
+        app.dispatch(Action::Settings(SettingsAction::OpenKeyringGuide)).as_slice(),
         [Effect::OpenPage(page)] if page == icebreak_app_state::KEYRING_GUIDE
     ));
     assert!(matches!(
-        app.dispatch(Action::KeepDiscordLoginInFile(Some("abc.def".into()))).as_slice(),
-        [Effect::KeepDiscordLoginInFile, Effect::LinkDiscordToken(token)] if token == "abc.def"
+        app.dispatch(Action::SignInAnswer(discord(&[("token", "abc.def"), IN_FILE]))).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SignIn(answers)))]
+            if answers.has(IN_FILE) && answers.get("token") == "abc.def"
     ));
-    assert_eq!(app.state.discord_link, Some(DiscordLink::Checking));
-    app.linking(Progress::NoKeyring);
-    assert!(matches!(
-        app.dispatch(Action::KeepDiscordLoginInFile(None))
-            .as_slice(),
-        [Effect::KeepDiscordLoginInFile, Effect::LinkDiscord]
-    ));
-    assert_eq!(app.state.discord_link, Some(DiscordLink::Starting));
-    app.linking(Progress::Failed("Discord didn't accept that token.".into()));
-    // Pasted again, it signs in as linking by QR code does.
-    app.dispatch(Action::LinkDiscordToken("abc.def".into()));
-    assert!(matches!(
-        app.linking(Progress::Linked).as_slice(),
-        [Effect::Start(Start::Restore)]
-    ));
-    assert!(app.state.discord_linked);
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::Checking));
+    assert!(progress(&mut app, SignInProgress::Done).is_empty());
+    assert!(app.state.discord().linked);
 }

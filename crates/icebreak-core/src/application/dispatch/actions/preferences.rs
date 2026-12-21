@@ -19,23 +19,21 @@ impl ActionsPreferences for Application {
                 target,
                 before,
             } => {
-                if self.state.preview || self.state.discord_user.is_none() || server == target {
+                if self.state.preview || self.state.discord().user.is_none() || server == target {
                     return vec![];
                 }
-                let source_folder = icebreak_app_state::discord::parse_folder(&server);
+                let source_folder = icebreak_model::ids::split_folder(&server);
                 let Some(server) =
-                    source_folder.or_else(|| icebreak_app_state::discord::parse_server(&server))
+                    source_folder.or_else(|| icebreak_model::ids::split_server(&server))
                 else {
                     return vec![];
                 };
-                let folder = icebreak_app_state::discord::parse_folder(&target);
-                let Some(id) =
-                    folder.or_else(|| icebreak_app_state::discord::parse_server(&target))
-                else {
+                let folder = icebreak_model::ids::split_folder(&target);
+                let Some(id) = folder.or_else(|| icebreak_model::ids::split_server(&target)) else {
                     return vec![];
                 };
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::FileServer {
+                vec![Effect::Backend(Command::Server(
+                    ServerCommand::FileServer {
                         server: server.to_owned(),
                         source_folder: source_folder.is_some(),
                         target: id.to_owned(),
@@ -46,25 +44,25 @@ impl ActionsPreferences for Application {
             }
             Action::SetStatus(status) => {
                 if self.state.preview
-                    || self.state.discord_user.is_none()
-                    || self.state.discord_presence == Some(status)
+                    || self.state.discord().user.is_none()
+                    || self.state.discord().presence == Some(status)
                 {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SetStatus(status),
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::SetStatus(status),
                 ))]
             }
             Action::ShowGame(shown) => {
                 if self.state.preview
-                    || self.state.discord_user.is_none()
-                    || self.state.discord_show_game == shown
+                    || self.state.discord().user.is_none()
+                    || self.state.discord().show_game == shown
                 {
                     return vec![];
                 }
                 // The switch moves at once; a refusal moves it back.
-                self.state.discord_show_game = shown;
-                vec![Effect::Backend(Command::Discord(DiscordCommand::ShowGame(
+                self.state.discord_mut().show_game = shown;
+                vec![Effect::Backend(Command::Account(AccountCommand::ShowGame(
                     shown,
                 )))]
             }
@@ -72,26 +70,26 @@ impl ActionsPreferences for Application {
                 // Discord keeps the volume on its slider's curve.
                 let volume = icebreak_audio::volume::from_slider(slider.clamp(0.0, 100.0)) * 100.0;
                 if self.state.preview
-                    || self.state.discord_user.is_none()
-                    || (self.state.soundboard_volume - volume).abs() < 0.01
+                    || self.state.discord().user.is_none()
+                    || (self.state.discord().soundboard_volume - volume).abs() < 0.01
                 {
                     return vec![];
                 }
-                self.state.soundboard_volume = volume;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SoundboardVolume(volume),
+                self.state.discord_mut().soundboard_volume = volume;
+                vec![Effect::Backend(Command::Expressions(
+                    ExpressionCommand::SoundboardVolume(volume),
                 ))]
             }
             Action::LoadSoundCatalog => {
-                if self.state.preview || self.state.discord_user.is_none() {
+                if self.state.preview || self.state.discord().user.is_none() {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SoundCatalog,
+                vec![Effect::Backend(Command::Expressions(
+                    ExpressionCommand::SoundCatalog,
                 ))]
             }
             Action::SetJoinSound { server, sound } => {
-                if self.state.preview || self.state.discord_user.is_none() {
+                if self.state.preview || self.state.discord().user.is_none() {
                     return vec![];
                 }
                 // The sound's own server, from the sounds Settings offered.
@@ -110,16 +108,20 @@ impl ActionsPreferences for Application {
                     }
                 };
                 // Shown at once; the settings Discord sends back confirm it.
-                self.state.join_sounds.retain(|join| join.server != server);
+                let mut joins: Vec<JoinSound> = (self.state.discord().join_sounds.iter())
+                    .filter(|join| join.server != server)
+                    .cloned()
+                    .collect();
                 if let Some((id, guild)) = &sound {
-                    self.state.join_sounds.push(JoinSound {
+                    joins.push(JoinSound {
                         server: server.clone(),
                         sound: id.clone(),
                         guild: guild.clone(),
                     });
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SetJoinSound { server, sound },
+                self.state.discord_mut().join_sounds = joins.into();
+                vec![Effect::Backend(Command::Expressions(
+                    ExpressionCommand::SetJoinSound { server, sound },
                 ))]
             }
             Action::FoldedCategories(folded) => {
@@ -168,7 +170,7 @@ impl ActionsPreferences for Application {
                 // Discord keeps it through reconnecting, so it goes even
                 // before Discord connects. On the sign-in screen nothing
                 // runs to hear it.
-                let signed_out = self.state.account.is_none() && !self.state.busy;
+                let signed_out = self.state.primary().signed_in.is_none() && !self.state.busy;
                 if self.state.preview || signed_out {
                     return vec![];
                 }
@@ -253,7 +255,7 @@ impl ActionsPreferences for Application {
                 .clone()
                 .filter(|_| self.state.member_rows.is_some())
                 .map(|room| {
-                    Effect::Backend(Command::Discord(DiscordCommand::MemberRows {
+                    Effect::Backend(Command::People(PeopleCommand::MemberRows {
                         room,
                         first,
                         last,
@@ -283,7 +285,10 @@ impl ActionsPreferences for Application {
                     return vec![];
                 }
                 self.state.show_hidden_channels = shown;
-                self.list_discord()
+                // The network lists its rooms by it, and sends them again.
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::ShowHiddenChannels(shown),
+                ))]
             }
             Action::SyncDiscordReads(sync) => {
                 self.state.sync_discord_reads = sync;

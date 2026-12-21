@@ -1,7 +1,7 @@
 //! Overview: the name, a voice channel's region override, and a text
 //! channel's topic, slowmode and age restriction.
 
-use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, SLOWMODES};
+use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, PlaceAction, SLOWMODES};
 use icebreak_model::chat::ChannelKind;
 use icebreak_text::i18n::{later, tr};
 use rune::{Align, El, col, row, text};
@@ -110,7 +110,7 @@ pub(super) fn overview(w: &Window, core: &ChannelSettingsScreen) -> El {
                     "Users will need to confirm they are of over legal age to view the content in this channel. Age-restricted channels are exempt from the explicit content filter.",
                 )),
                 draft.nsfw,
-                ready.then(|| form::act(ChannelInput::Nsfw(!draft.nsfw), Action::ChannelSettings)),
+                ready.then(|| form::act(ChannelInput::Nsfw(!draft.nsfw), |value| Action::Place(PlaceAction::ChannelSettings(value)))),
             ));
     }
     body
@@ -156,7 +156,9 @@ fn region(
             .fill(look.field)
             .hover(look.hover)
             .on_press(|w: &mut Window| {
-                w.dispatch(Action::ChannelSettings(ChannelInput::ToggleRegionPicker));
+                w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::ToggleRegionPicker,
+                )));
             })
             .child(
                 text(shown)
@@ -210,8 +212,8 @@ fn region(
                     })
                     .hover(look.hover)
                     .on_press(move |w: &mut Window| {
-                        w.dispatch(Action::ChannelSettings(ChannelInput::Region(
-                            region.clone(),
+                        w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                            ChannelInput::Region(region.clone()),
                         )));
                     })
                     .child(
@@ -253,7 +255,9 @@ fn step(look: &icebreak_rune_kit::look::Look, key: &str, glyph: &str, label: &st
         .radius(6.0)
         .hover(look.hover)
         .on_press(move |w: &mut Window| {
-            w.dispatch(Action::ChannelSettings(ChannelInput::Slowmode(to)));
+            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Slowmode(to),
+            )));
         })
         .child(text(glyph.to_owned()).font(type_::TITLE).color(look.text))
 }

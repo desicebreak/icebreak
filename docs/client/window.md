@@ -9,8 +9,8 @@ nix develop path:./nix --command cargo build --profile fast
 target/fast/icebreak --preview
 ```
 
-With `--features matrix` it carries Matrix too, and signs in with Matrix
-instead of linking Discord. `--data-dir`, `--preview`, `--stream-worker`,
+With `--features matrix` it carries Matrix too, and the sign-in screen
+offers Matrix's form beside Discord's way in. `--data-dir`, `--preview`, `--stream-worker`,
 `--background`, `--release-discord-links` and a `LINK` work in both.
 
 The window draws on the GPU and falls back to Rune's CPU painter by itself

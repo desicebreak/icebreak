@@ -54,9 +54,24 @@ pub(super) fn gif_home() -> Option<PathBuf> {
 }
 
 /// Where a video downloads while it plays, on disk rather than in memory,
-/// as the temporary directory may be. The file goes when playing stops.
+/// as the temporary directory may be. The file goes when playing stops. The
+/// folder is made here, readable only by its owner, as the player would
+/// make it readable by all.
 pub fn videos() -> Option<PathBuf> {
-    Some(dir()?.join("discord-videos"))
+    let folder = dir()?.join("discord-videos");
+    private_folder(&folder).ok()?;
+    Some(folder)
+}
+
+/// Makes `folder` and those above it that are missing, each readable only
+/// by its owner, as what they keep came from the account: a folder made
+/// with the usual umask would let every user of the computer read it.
+pub(super) fn private_folder(folder: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(folder)
 }
 
 /// How many pictures this login has kept, for telling a start that has never
@@ -138,7 +153,7 @@ pub fn kept_gif_home(url: &str) -> Option<PathBuf> {
 pub fn keep_gif_home(url: &str, from: &Path) -> Option<PathBuf> {
     let file = gif_home()?.join(hash(url));
     if let Some(parent) = file.parent() {
-        std::fs::create_dir_all(parent).ok()?;
+        private_folder(parent).ok()?;
     }
     match std::fs::rename(from, &file) {
         Ok(()) => Some(file),
@@ -179,7 +194,7 @@ pub fn gif_download(url: &str) -> Option<(PathBuf, std::fs::File)> {
     static DOWNLOADS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let number = DOWNLOADS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let file = gif_file(url)?.with_extension(format!("{number}.download"));
-    std::fs::create_dir_all(file.parent()?).ok()?;
+    private_folder(file.parent()?).ok()?;
     let mut options = std::fs::OpenOptions::new();
     options.read(true).write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -282,7 +297,7 @@ impl KeptPicture {
                 let folder = file
                     .parent()
                     .ok_or_else(|| std::io::Error::other("missing picture directory"))?;
-                std::fs::create_dir_all(folder)?;
+                private_folder(folder)?;
                 let mut partial = tempfile::NamedTempFile::new_in(folder)?;
                 partial.write_all(data)?;
                 #[cfg(not(windows))]
@@ -493,7 +508,7 @@ pub(crate) fn open_in_folder(
     match options.open(file) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             if let Some(folder) = file.parent() {
-                std::fs::create_dir_all(folder)?;
+                private_folder(folder)?;
             }
             options.open(file)
         }

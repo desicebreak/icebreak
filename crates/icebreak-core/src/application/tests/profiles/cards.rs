@@ -24,31 +24,31 @@ fn discord_profiles_show_the_kept_one_until_discord_answers() {
         ..Default::default()
     };
     app.dispatch(Action::ShowDmProfile("discord:@me:30".into()));
-    app.apply(Event::KeptProfile {
+    app.apply(Event::People(PeopleEvent::KeptProfile {
         user: "7".into(),
-        profile: ann("Old"),
-    });
+        profile: Box::new(ann("Old")),
+    }));
     let view = app.state.profile.as_ref().unwrap();
     assert!(view.loading && view.kept);
     assert_eq!(view.profile.bio, "Old");
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "7".into(),
-        result: Ok(ann("New")),
-    });
+        result: Ok(Box::new(ann("New"))),
+    }));
     let view = app.state.profile.as_ref().unwrap();
     assert!(!view.loading && !view.kept);
     assert_eq!(view.profile.bio, "New");
 
     // Offline, the kept one stays, without a note.
     app.dispatch(Action::ShowDmProfile("discord:@me:30".into()));
-    app.apply(Event::KeptProfile {
+    app.apply(Event::People(PeopleEvent::KeptProfile {
         user: "7".into(),
-        profile: ann("Old"),
-    });
-    app.apply(Event::Profile {
+        profile: Box::new(ann("Old")),
+    }));
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "7".into(),
         result: Err("offline".into()),
-    });
+    }));
     let view = app.state.profile.as_ref().unwrap();
     assert!(!view.loading && view.note.is_none());
     assert_eq!(view.profile.bio, "Old");
@@ -77,7 +77,7 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     let sends = |effects: &[Effect], to: &str, text: &str| {
         effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Send { room, body, reply: None, .. }) if room == to && body == text
+            Effect::Backend(Command::Room(RoomCommand::Send { room, body, reply: None, .. })) if room == to && body == text
         ))
     };
     let message = |user: &str, text: &str| Action::MessageFromProfile {
@@ -86,13 +86,15 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     };
     let mut app = new_application();
     app.apply(discord_event(snapshot(&[("30", "2")])));
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
 
     let ready = |app: &mut Application, room: &str| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: room.into(),
             messages: timeline(vec![]),
-        })
+        }))
     };
 
     // A listed DM opens and the message goes once it can, leaving its
@@ -112,11 +114,11 @@ fn a_profile_card_messages_its_person_in_their_dm() {
         "hi Ann"
     ));
     assert_eq!(app.state.drafts["discord:@me:30"], "half written");
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "discord:@me:30".into(),
         body: "hi Ann".into(),
         result: Ok(()),
-    });
+    }));
     assert_eq!(app.state.drafts["discord:@me:30"], "half written");
 
     // Nothing goes empty, to oneself, or to someone Icebreak can't message.
@@ -131,20 +133,24 @@ fn a_profile_card_messages_its_person_in_their_dm() {
         "discord:@me:30",
         "\u{1F44B}"
     ));
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "discord:@me:30".into(),
         body: "\u{1F44B}".into(),
         result: Ok(()),
-    });
+    }));
 
     // Without a DM, one starts, and the message goes once it opens; another
     // DM opening first gets nothing.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     assert!(matches!(
         app.dispatch(message("3", "hi Bob")).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "3"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
     ));
-    app.apply(Event::DmStarted(Ok("discord:@me:31".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Ok(
+        "discord:@me:31".into()
+    ))));
     app.apply(discord_event(snapshot(&[("30", "2"), ("31", "3")])));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:31"));
     assert!(sends(
@@ -155,7 +161,9 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     assert!(app.pending_message.is_none());
 
     // Leaving the DM before it's ready drops the message.
-    app.dispatch(Action::OpenDmScreen(DmScreen::Friends));
+    app.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Friends,
+    )));
     app.dispatch(message("3", "hi"));
     app.dispatch(Action::Open("discord:@me:30".into()));
     assert!(!sends(
@@ -168,7 +176,9 @@ fn a_profile_card_messages_its_person_in_their_dm() {
     // One that couldn't start drops its message.
     app.apply(discord_event(snapshot(&[("30", "2")])));
     app.dispatch(message("3", "hi again"));
-    app.apply(Event::DmStarted(Err("Could not start the DM".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err(
+        "Could not start the DM".into(),
+    ))));
     assert!(app.pending_message.is_none());
 }
 
@@ -200,7 +210,7 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::Profile { user, .. })) => {
+                Effect::Backend(Command::People(PeopleCommand::Profile { user, .. })) => {
                     Some(user.clone())
                 }
                 _ => None,
@@ -213,15 +223,15 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
     );
     let view = app.state.panel_profile.as_ref().unwrap();
     assert!(view.loading && view.profile.name == "DM 30");
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "7".into(),
-        result: Ok(Profile {
+        result: Ok(Box::new(Profile {
             id: "7".into(),
             name: "Ann".into(),
             bio: "Hi".into(),
             ..Default::default()
-        }),
-    });
+        })),
+    }));
     assert_eq!(app.state.panel_profile.as_ref().unwrap().profile.bio, "Hi");
     assert!(
         fetches(&app.dispatch(Action::SelectRoom("discord:@me:30".into()))).is_empty(),
@@ -234,9 +244,9 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
         ["8"]
     );
     // A mutual friend opens full size, fetched as their DM shows them.
-    app.apply(Event::Profile {
+    app.apply(Event::People(PeopleEvent::Profile {
         user: "8".into(),
-        result: Ok(Profile {
+        result: Ok(Box::new(Profile {
             id: "8".into(),
             name: "Bea".into(),
             friends: vec![ProfileFriend {
@@ -245,15 +255,15 @@ fn a_one_to_one_dm_shows_its_persons_profile_beside_it() {
                 avatar: Some("ann.png".into()),
             }],
             ..Default::default()
-        }),
-    });
+        })),
+    }));
     let effects = app.dispatch(Action::ShowFriendProfile {
         user: "7".into(),
         large: false,
     });
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Profile { room, user, .. })) if room == "discord:@me:30" && user == "7"
+        Effect::Backend(Command::People(PeopleCommand::Profile { room, user, .. })) if room == "discord:@me:30" && user == "7"
     )));
     let view = app.state.profile.as_ref().unwrap();
     assert!(!view.large && view.profile.name == "Ann");
@@ -295,7 +305,7 @@ fn a_servers_card_asks_for_what_it_shows_once() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::ServerPreview { server })) => {
+                Effect::Backend(Command::Server(ServerCommand::ServerPreview { server })) => {
                     Some(server.clone())
                 }
                 _ => None,
@@ -310,13 +320,13 @@ fn a_servers_card_asks_for_what_it_shows_once() {
         app.state.server_previews.is_empty(),
         "nothing shows until Discord answers"
     );
-    app.apply(Event::ServerPreview {
+    app.apply(Event::Server(ServerEvent::ServerPreview {
         server: "discord:10".into(),
         result: Ok(ServerPreview {
             online: Some(3999),
             discoverable: true,
         }),
-    });
+    }));
     let preview = app
         .state
         .server_previews
@@ -346,7 +356,7 @@ fn a_server_tags_card_asks_for_its_servers_profile_and_keeps_the_answer() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::TagServer { server })) => {
+                Effect::Backend(Command::Server(ServerCommand::TagServer { server })) => {
                     Some(server.clone())
                 }
                 _ => None,
@@ -369,9 +379,11 @@ fn a_server_tags_card_asks_for_its_servers_profile_and_keeps_the_answer() {
         online: Some(1200),
         ..Default::default()
     };
-    let answer = |server: &str, result: TagServerAnswer| Event::TagServer {
-        server: server.into(),
-        result,
+    let answer = |server: &str, result: TagServerAnswer| {
+        Event::Server(ServerEvent::TagServer {
+            server: server.into(),
+            result,
+        })
     };
     app.apply(answer("discord:10", Ok(Some(shown.clone()))));
     let kept = Some(("discord:10".to_owned(), Ok(Some(shown))));

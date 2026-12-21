@@ -5,9 +5,9 @@ use icebreak_model::chat::Blocked;
 fn mentioning_a_member_puts_their_name_in_the_draft() {
     let mut app = staff();
     app.dispatch(Action::SetDraft("thanks".into()));
-    app.dispatch(Action::MentionPerson("3".into()));
+    app.dispatch(Action::Settings(SettingsAction::MentionPerson("3".into())));
     assert_eq!(app.state.draft(), "thanks @Cara ");
-    app.dispatch(Action::MentionPerson("1".into()));
+    app.dispatch(Action::Settings(SettingsAction::MentionPerson("1".into())));
     assert_eq!(app.state.draft(), "thanks @Cara ", "not oneself");
 }
 
@@ -15,32 +15,35 @@ fn mentioning_a_member_puts_their_name_in_the_draft() {
 fn calling_someone_starts_the_dm_and_then_its_call() {
     let mut app = staff();
     assert!(matches!(
-        app.dispatch(Action::CallPerson("4".into())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "4"
+        app.dispatch(Action::Settings(SettingsAction::CallPerson("4".into()))).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.pending_call);
-    app.apply(Event::DmStarted(Err("no".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("no".into()))));
     assert!(!app.pending_call, "nothing to call once it failed");
     assert!(
         matches!(
-            app.dispatch(Action::CallPerson("3".into())).as_slice(),
-            [Effect::Backend(Command::StartDm { id, discord: true })] if id == "3"
+            app.dispatch(Action::Settings(SettingsAction::CallPerson("3".into()))).as_slice(),
+            [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "3"
         ),
         "Cara isn't a friend, and can be called all the same"
     );
-    app.apply(Event::DmStarted(Err("no".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("no".into()))));
     assert!(
-        app.dispatch(Action::CallPerson("1".into())).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::CallPerson("1".into())))
+            .is_empty(),
         "not oneself"
     );
-    app.state.discord_blocked.push(Blocked {
+    app.state.discord_mut().blocked = vec![Blocked {
         id: "3".into(),
         name: "Cara".into(),
         username: None,
         avatar: None,
-    });
+    }]
+    .into();
     assert!(
-        app.dispatch(Action::CallPerson("3".into())).is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::CallPerson("3".into())))
+            .is_empty(),
         "not someone blocked"
     );
 }
@@ -48,24 +51,26 @@ fn calling_someone_starts_the_dm_and_then_its_call() {
 #[test]
 fn a_call_from_a_menu_asks_first_unless_told_not_to() {
     let mut app = staff();
-    let ask = || Action::AskPerson {
-        user: "4".into(),
-        ask: PersonAsk::Call,
-        location: "ContextMenu",
+    let ask = || {
+        Action::Settings(SettingsAction::AskPerson {
+            user: "4".into(),
+            ask: PersonAsk::Call,
+            location: "ContextMenu",
+        })
     };
     assert!(app.dispatch(ask()).is_empty(), "nothing goes yet");
     assert!(!app.pending_call);
     assert!(app.state.person_dialog.is_some());
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "4"
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(String::new()))).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.state.person_dialog.is_none());
-    app.apply(Event::DmStarted(Err("no".into())));
+    app.apply(Event::People(PeopleEvent::DmStarted(Err("no".into()))));
     app.dispatch(Action::SkipCallPrompt(true));
     assert!(matches!(
         app.dispatch(ask()).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: true })] if id == "4"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: true }))] if id == "4"
     ));
     assert!(app.state.person_dialog.is_none());
 }
@@ -112,7 +117,9 @@ fn invite_to_server_lists_where_one_may_invite_but_the_server_theyre_shown_in() 
     assert!(app.dispatch(Action::Befriend("8".into())).is_empty());
     assert!(!app.person_choices("1").contains(&InviteToServer));
     // Away from the server, its own members may be invited to it too.
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
     assert_eq!(names(app.invite_servers("4")), ["Test", "Club"]);
     assert_eq!(
         app.person_choices("4"),
@@ -126,14 +133,14 @@ fn inviting_someone_sends_them_a_link_to_the_first_channel_by_position() {
     let mut app = staff();
     with_clubs(&mut app);
     let invite = |app: &mut Application, server: &str| {
-        app.dispatch(Action::InviteToServer {
+        app.dispatch(Action::Place(PlaceAction::InviteToServer {
             user: "3".into(),
             server: server.into(),
-        })
+        }))
     };
     assert!(matches!(
         invite(&mut app, "discord:50").as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SendInvite { user, room }))]
+        [Effect::Backend(Command::Server(ServerCommand::SendInvite { user, room }))]
             if user == "3" && room == "discord:50:54"
     ));
     assert!(
@@ -144,11 +151,11 @@ fn inviting_someone_sends_them_a_link_to_the_first_channel_by_position() {
         invite(&mut app, SERVER).is_empty(),
         "Cara is shown as its member"
     );
-    app.apply(Event::InviteSent {
+    app.apply(Event::Server(ServerEvent::InviteSent {
         user: "3".into(),
         room: "discord:50:54".into(),
         result: Err("Couldn't send the invite: no".into()),
-    });
+    }));
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Couldn't send the invite: no")
@@ -219,11 +226,11 @@ fn move_to_moves_someone_else_and_joins_for_this_account() {
     const DEN: &str = "discord:10:13";
     let mut app = staff();
     let moved = |action: Option<Action>, who: &str| {
-        matches!(action, Some(Action::ChangeMember {
+        matches!(action, Some(Action::Settings(SettingsAction::ChangeMember {
             place,
             user,
             change: MemberChange::Move(Some(to)),
-        }) if place == LOUNGE && user == who && to == DEN)
+        })) if place == LOUNGE && user == who && to == DEN)
     };
     let joined =
         |action: Option<Action>| matches!(action, Some(Action::RequestJoinVoice(to)) if to == DEN);
@@ -249,7 +256,7 @@ fn move_to_moves_someone_else_and_joins_for_this_account() {
     let sent = app.dispatch(action);
     assert!(matches!(
         sent.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Member {
+        [Effect::Backend(Command::People(PeopleCommand::Member {
             server,
             user,
             change: MemberChange::Move(Some(to)),
@@ -261,14 +268,14 @@ fn move_to_moves_someone_else_and_joins_for_this_account() {
 fn server_mute_deafen_move_and_disconnect_change_straight_from_the_menu() {
     let mut app = staff();
     let mut change = |user: &str, change: MemberChange| {
-        let sent = app.dispatch(Action::ChangeMember {
+        let sent = app.dispatch(Action::Settings(SettingsAction::ChangeMember {
             place: LOUNGE.into(),
             user: user.into(),
             change: change.clone(),
-        });
+        }));
         matches!(
             sent.as_slice(),
-            [Effect::Backend(Command::Discord(DiscordCommand::Member { server, user: to, change: sent }))]
+            [Effect::Backend(Command::People(PeopleCommand::Member { server, user: to, change: sent }))]
                 if server == SERVER && to == user && *sent == change
         )
     };

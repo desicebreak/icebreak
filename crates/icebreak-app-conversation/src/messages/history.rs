@@ -91,7 +91,10 @@ impl MessagesHistoryActions for Application {
         self.state.history_failed = false;
         self.state.loading_later = false;
         self.state.later_failed = false;
-        vec![Effect::Backend(Command::Around { room, item })]
+        vec![Effect::Backend(Command::Room(RoomCommand::Around {
+            room,
+            item,
+        }))]
     }
 
     fn later(&mut self) -> Vec<Effect> {
@@ -109,7 +112,7 @@ impl MessagesHistoryActions for Application {
         };
         self.state.loading_later = true;
         self.state.later_failed = false;
-        vec![Effect::Backend(Command::Later(room))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Later(room)))]
     }
 
     fn jump_to_present(&mut self) -> Vec<Effect> {
@@ -128,7 +131,7 @@ impl MessagesHistoryActions for Application {
         self.state.history_failed = false;
         // Where the newest messages start is known once they show: until
         // then the window does, and its start isn't theirs to load before.
-        vec![Effect::Backend(Command::Present(room))]
+        vec![Effect::Backend(Command::Room(RoomCommand::Present(room)))]
     }
 
     fn history_loaded(&mut self, direction: Direction, history: History) -> Vec<Effect> {
@@ -225,13 +228,13 @@ impl MessagesHistoryActions for Application {
         // another channel, keeps the view and the window around it.
         let jumping = self.state.jump.is_some()
             || self.seeking.as_ref().is_some_and(|seeking| !seeking.unread);
-        let first = match discord::item_order(&marker) {
+        let first = match ids::item_order(&marker) {
             Some(read) => {
                 let after = |message: &Arc<ChatMessage>| {
-                    discord::item_order(&message.item).is_some_and(|order| order > read)
+                    ids::item_order(&message.item).is_some_and(|order| order > read)
                 };
                 let reached = messages.iter().any(|message| {
-                    discord::item_order(&message.item).is_some_and(|order| order <= read)
+                    ids::item_order(&message.item).is_some_and(|order| order <= read)
                 });
                 if !reached && !self.state.history_start && !asked && !jumping {
                     self.read_marker = Some((marker.clone(), true));

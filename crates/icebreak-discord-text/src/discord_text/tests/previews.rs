@@ -16,7 +16,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
     let mut channels = Channels::default();
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     command(
-        Command::Open(room.clone()),
+        Command::Room(RoomCommand::Open(room.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -28,14 +28,14 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
         &done,
         &mut finished,
         &mut received,
-        |event| matches!(event, Event::Timeline { .. }).then_some(()),
+        |event| matches!(event, Event::Room(RoomEvent::Timeline { .. })).then_some(()),
     )
     .await;
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("scratch-file");
     std::fs::write(&path, "the butler did it").unwrap();
     command(
-        Command::Send {
+        Command::Room(RoomCommand::Send {
             room: room.clone(),
             body: String::new(),
             reply: None,
@@ -45,7 +45,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
                 path,
                 spoiler: true,
             }],
-        },
+        }),
         Ok(&discord),
         &mut channels,
         &done,
@@ -54,7 +54,7 @@ async fn a_file_marked_as_a_spoiler_arrives_as_one() {
     // Covered while it sends, and once Discord has it.
     let spoiler = |delivery: Delivery| {
         move |event: &Event| match event {
-            Event::Timeline { messages, .. } => messages
+            Event::Room(RoomEvent::Timeline { messages, .. }) => messages
                 .iter()
                 .find(|message| {
                     message.delivery == delivery
@@ -108,7 +108,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
     let mut channels = Channels::default();
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     command(
-        Command::Open(room.clone()),
+        Command::Room(RoomCommand::Open(room.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -120,7 +120,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
         &done,
         &mut finished,
         &mut received,
-        |event| matches!(event, Event::Timeline { .. }).then_some(()),
+        |event| matches!(event, Event::Room(RoomEvent::Timeline { .. })).then_some(()),
     )
     .await;
     let folder = tempfile::tempdir().unwrap();
@@ -128,13 +128,13 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
     let picture = b"\x89PNG not really".to_vec();
     std::fs::write(&path, &picture).unwrap();
     command(
-        Command::Send {
+        Command::Room(RoomCommand::Send {
             room: room.clone(),
             body: String::new(),
             reply: None,
             options: Default::default(),
             files: vec![OutgoingFile::from(path)],
-        },
+        }),
         Ok(&discord),
         &mut channels,
         &done,
@@ -147,7 +147,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
         &mut finished,
         &mut received,
         |event| match event {
-            Event::Timeline { messages, .. } => messages
+            Event::Room(RoomEvent::Timeline { messages, .. }) => messages
                 .iter()
                 .find(|message| {
                     message.delivery == Delivery::Sent
@@ -163,11 +163,11 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
     .await;
     assert!(url.is_some_and(|url| url.ends_with("copied.png")));
     command(
-        Command::CopyAttachment {
+        Command::Media(MediaCommand::CopyAttachment {
             room,
             item,
             index: 0,
-        },
+        }),
         Ok(&discord),
         &mut channels,
         &done,
@@ -180,7 +180,7 @@ async fn a_sent_picture_has_a_link_and_downloads_to_copy() {
         &mut finished,
         &mut received,
         |event| match event {
-            Event::Copied(copied) => Some(copied.clone()),
+            Event::Media(MediaEvent::Copied(copied)) => Some(copied.clone()),
             _ => None,
         },
     )

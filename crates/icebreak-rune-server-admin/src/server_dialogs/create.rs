@@ -3,7 +3,7 @@
 
 use crate::area::servers::WindowAreaServers;
 use crate::servers::WindowServers;
-use icebreak_app_state::{Action, CreateServerDialog};
+use icebreak_app_state::{Action, CreateServerDialog, PlaceAction};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, SurfaceFit, el, row, text_input};
 
@@ -46,7 +46,7 @@ pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
             Kind::Danger,
             move |w| {
                 if !busy {
-                    w.dispatch(Action::CreateServerIcon(None));
+                    w.dispatch(Action::Place(PlaceAction::CreateServerIcon(None)));
                 }
             },
         ));
@@ -94,14 +94,17 @@ pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
             "server/switch-join",
             tr("Join a Server"),
             Kind::Plain,
-            (!busy).then_some(|w: &mut Window| w.dispatch(Action::OpenJoinServer)),
+            (!busy)
+                .then_some(|w: &mut Window| w.dispatch(Action::Place(PlaceAction::OpenJoinServer))),
         ),
         button(
             look,
             "server/create-cancel",
             tr("Cancel"),
             Kind::Plain,
-            (!dialog.creating).then_some(|w: &mut Window| w.dispatch(Action::CloseCreateServer)),
+            (!dialog.creating).then_some(|w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::CloseCreateServer));
+            }),
         ),
         button(
             look,
@@ -120,7 +123,7 @@ pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
         "server/create-",
         NARROW,
         tr("Customize Your Server"),
-        |w| w.dispatch(Action::CloseCreateServer),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseCreateServer)),
         body,
         buttons,
     )
@@ -136,6 +139,6 @@ fn create(w: &mut Window) {
         .as_ref()
         .is_some_and(|d| !d.creating && !d.reading_icon && d.name.trim().chars().count() >= 2);
     if ready {
-        w.dispatch(Action::CreateServer);
+        w.dispatch(Action::Place(PlaceAction::CreateServer));
     }
 }

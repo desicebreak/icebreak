@@ -48,7 +48,7 @@ pub mod settings;
 pub mod settings_ask;
 pub mod settings_catalog;
 pub mod shortcuts;
-pub mod signin_matrix;
+pub mod signin;
 pub mod status;
 pub mod switcher;
 pub mod theme_art;

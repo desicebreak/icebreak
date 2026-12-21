@@ -27,8 +27,8 @@ impl ComposeQueries for Application {
     fn can_record_voice_messages(&self) -> bool {
         !self.state.preview
             && self.state.conversation_that(|_| true).is_some_and(|room| {
-                room.network == icebreak_model::network::Network::Discord
-                    && self.state.discord_online
+                room.capabilities.contains(Capability::VoiceMessages)
+                    && self.state.discord().online
                     && self.state.forum().is_none()
                     && self.state.can_write_in(&room.id)
                     && (room.direct

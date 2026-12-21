@@ -6,7 +6,7 @@ edges and at most 1400 px wide, centred; on its left, on the chat's ground, the 
 a search (see [Search](#search)), the sections under
 Account, Experience, Look and feel, and System (Profiles, Discord, Game
 Activity and Connected Apps only outside the preview, and Profiles only
-with Discord linked), and which build this is, which a click copies; on
+with Discord linked; Networks only while a network has settings), and which build this is, which a click copies; on
 the right the section's title and the close button over its page, a
 column at most 696 px wide that starts at its top for each section. The
 title is the page's only one: a page starts with its first card. The
@@ -69,7 +69,7 @@ a slider with its value beside it), and anything wider under them
   title's end, which puts back that card's settings alone
   (a device, a font, a theme or what the applied
   theme keeps for itself has no default and stays).
-- Voice & Video's Advanced and Advanced's Network are folded: the title
+- Voice & Video's Advanced is folded: the title
   is a button with a chevron, and a dot beside it says something inside
   isn't at its default. What's open is kept while Settings is .
 - In a build with Matrix, a setting only Discord calls use has a
@@ -115,7 +115,10 @@ place leads to the page and no further.
   [Changing one's username](../discord/people.md#changing-ones-username)),
   and the custom status. This device: where the login is kept, Reconnect
   while offline (which asks the linked Discord gateway to retry within
-  its rate limits), and Sign out (Back to sign in in the preview). Clicking
+  its rate limits), and Sign out (Back to sign in in the preview), which
+  signs out of the account the card shows: another network's account runs
+  on and takes the card, and the sign-in screen comes back once no account
+  is left. Clicking
   the account's avatar opens it in the image viewer. Switching Discord
   accounts keeps unsent text, replies and staged files per account for
   this run.
@@ -153,8 +156,8 @@ place leads to the page and no further.
   shared screens and windows from the next stream on. It's off by default.
   Advanced, folded: the voice modules (raw, stereo,
   bitrate, constant bitrate and boost; see
-  [Voice modules](../discord/voice.md#voice-modules)), high packet
-  priority and, on Windows, Windows' own effects. Where no global key works, the window's own key events
+  [Voice modules](../discord/voice.md#voice-modules)) and, on Windows,
+  Windows' own effects. Where no global key works, the window's own key events
   hold it while the window has the focus, and the note under the key says
   where keybinds work.
   Record keybind records it as the Keybinds page records one (below).
@@ -269,17 +272,26 @@ place leads to the page and no further.
   the entrance sound for every server or one (Choose, with Nitro, opens
   the sounds Discord has as the call's soundboard does, a click choosing one). Opening Sounds asks
   Discord for its sounds.
+- Networks (`network.rs`), a card for each network that has settings, drawn
+  from the network's own list (`Network::settings`, a `SettingSpec` each: a
+  switch, a line of text or a choice among a few) and kept as
+  `[networks.<id>]` in `layout.toml`, `key = value`. A value goes to the
+  network as it's changed, and again as Icebreak starts, before anything
+  connects (`Network::apply`); the network says why when it can't use one,
+  and it's shown under the setting and not kept. A line of text applies
+  with Apply or Enter. A setting that takes effect at the next start shows
+  Restart Icebreak while it differs from what Icebreak started with.
+  Discord's card is for places where Discord is blocked or slowed: the
+  high packet priority (Windows and Linux), sending packets before joining
+  a call, as Discord Drover does (the packets in hex, a packet of the
+  person's own, and the wait, applying from the next call), and a proxy
+  for Discord's HTTPS, WebSockets and captchas (`http://`, `socks5://` or
+  `socks5h://`); see [Voice](../discord/voice.md) and
+  [linking](../discord/README.md#account-linking). The network's settings
+  aren't searched.
 - Advanced. Performance has the renderer's switch (Render with the GPU):
   while it differs from the renderer drawing, when it takes effect and
-  Restart Icebreak. Network, folded, for places where Discord is blocked,
-  says first that it's off Discord's own path: sending packets before
-  joining a call, as Discord Drover does (the packets in hex, a packet of
-  the person's own, and the wait, applying from the next call), and a
-  proxy for Discord's HTTPS, WebSockets and captchas (`http://`,
-  `socks5://` or `socks5h://`, kept as `network` in `layout.toml`), which
-  takes a restart and shows Restart Icebreak until then; see
-  [Voice](../discord/voice.md) and [linking](../discord/README.md#account-linking).
-  Developer has Developer Mode, Open Discord links in Icebreak (outside
+  Restart Icebreak. Developer has Developer Mode, Open Discord links in Icebreak (outside
   the preview) and the log's level; the Log card under it shows the log
   with Copy and Clear.
 - Appearance: each theme as a small window in its own

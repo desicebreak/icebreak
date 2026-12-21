@@ -92,11 +92,11 @@ impl PluginsEventsWorld for Application {
         let state = &self.state;
         world.publish_account(
             plugin_account(state).as_deref(),
-            state.account_name.as_deref(),
-            state.account_username.as_deref(),
-            state.account_avatar.as_deref(),
-            state.account_status.as_deref(),
-            state.trusted,
+            state.discord().name.as_deref(),
+            state.discord().username.as_deref(),
+            state.discord().avatar.as_deref(),
+            state.discord().status.as_deref(),
+            state.primary().trusted,
         );
         if world.lists() != Some(state.list_changes) {
             world.publish_lists(
@@ -107,7 +107,7 @@ impl PluginsEventsWorld for Application {
                     .map(|room| {
                         icebreak_app_state::plugins::world::room_view(
                             room,
-                            state.discord_user.as_deref(),
+                            state.discord().user.as_deref(),
                             &state.folded_categories,
                         )
                     })
@@ -119,6 +119,7 @@ impl PluginsEventsWorld for Application {
             world.publish_friends(
                 state.people_changes,
                 state
+                    .discord()
                     .friends
                     .iter()
                     .map(|friend| icebreak_plugin_api::event::PersonView {
@@ -396,9 +397,9 @@ impl PluginsEventsWorld for Application {
         let selected = self.state.selected.clone();
         let server = selected
             .as_deref()
-            .and_then(icebreak_app_state::discord::parse_room)
+            .and_then(ids::split_room)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD);
+            .filter(|guild| guild != ids::DM);
         let network = self.on_screen_network();
         for (person, large, panel) in open {
             if told.contains(&person) {
@@ -412,7 +413,7 @@ impl PluginsEventsWorld for Application {
             });
             self.plugins_observe(envelope(
                 EventKind::ProfileOpen,
-                network,
+                network.clone(),
                 selected.clone(),
                 None,
                 false,
@@ -431,7 +432,7 @@ impl PluginsEventsWorld for Application {
         });
         let event = envelope(
             EventKind::IdleChange,
-            icebreak_plugin_api::event::Network::Discord,
+            icebreak_plugin_api::event::Network::new("discord"),
             None,
             None,
             true,
@@ -476,7 +477,7 @@ impl PluginsEventsWorld for Application {
     fn plugins_account_ready(&mut self, account: &str, trusted: bool) {
         // A Discord sign-in says `Discord` before Discord has said whose
         // account it is: the event waits for the account's own id.
-        let account = match self.state.discord_user.clone() {
+        let account = match self.state.discord().user.clone() {
             Some(user) if account == OLD_ACCOUNT => user,
             None if account == OLD_ACCOUNT => {
                 self.plugin_account_waiting = Some(trusted);

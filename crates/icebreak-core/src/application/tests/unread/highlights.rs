@@ -10,24 +10,28 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     let general = "discord:10:21";
     let around = |effects: &[Effect]| {
         effects.iter().find_map(|effect| match effect {
-            Effect::Backend(Command::Around { room, item }) if room == general => {
+            Effect::Backend(Command::Room(RoomCommand::Around { room, item }))
+                if room == general =>
+            {
                 Some(item.clone())
             }
             _ => None,
         })
     };
     let show = |app: &mut Application, ids: Vec<u64>| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: general.into(),
             messages: timeline(discord_messages(ids, &[])),
-        })
+        }))
     };
     let mut app = connected();
     app.apply(unread_channel(true, 50));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let effects = app.dispatch(Action::SelectRoom(general.into()));
     let open = effects.iter().position(
-        |effect| matches!(effect, Effect::Backend(Command::Open(room)) if room == general),
+        |effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(room))) if room == general),
     );
     assert!(open.is_some(), "it opens");
     assert_eq!(
@@ -49,9 +53,10 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     assert_eq!(app.state.unread_jump, 1);
     assert!(app.state.detached);
     assert!(
-        !effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { .. }))),
+        !effects.iter().any(|effect| matches!(
+            effect,
+            Effect::Backend(Command::Room(RoomCommand::MarkRead { .. }))
+        )),
         "a window of older messages doesn't read the channel"
     );
 
@@ -83,7 +88,7 @@ fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
 #[test]
 fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
     let mut app = connected();
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
             ChatRoom {
@@ -107,21 +112,23 @@ fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
             ..Default::default()
         }],
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.dispatch(Action::SelectRoom("general".into()));
     let messages = |items: &[&str]| items.iter().map(|item| message(item, false)).collect();
     // The receipt's message isn't loaded: Matrix can't tell where it is,
     // so no history loads for it.
-    let effects = app.apply(Event::Timeline {
+    let effects = app.apply(Event::Room(RoomEvent::Timeline {
         room: "general".into(),
         messages: timeline(messages(&["e:3", "e:4"])),
-    });
+    }));
     assert!(effects.is_empty());
     assert_eq!(app.state.first_unread, None);
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "general".into(),
         messages: timeline(messages(&["e:1", "e:2", "e:3", "e:4"])),
-    });
+    }));
     assert_eq!(app.state.first_unread.as_deref(), Some("e:3"));
     assert_eq!(app.state.unread_jump, 1);
 }
@@ -137,14 +144,16 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
             .map(|id| format!("d:{id}"))
             .collect();
         let items: Vec<&str> = items.iter().map(String::as_str).collect();
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: general.into(),
             messages: calling(&items, &replies, &mentions),
-        });
+        }));
     };
     let mut app = connected();
     app.apply(unread_channel(true, 103));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom(general.into()));
     // The backend answers the messages around the last read one from
     // what it kept, which reaches it.
@@ -171,10 +180,10 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
     assert_eq!(highlighted(&app, false), ["d:99"]);
     let mut replies = replies.to_vec();
     replies.push("d:112");
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: general.into(),
         messages: calling(&["d:110", "d:111", "d:112"], &replies, &mentions),
-    });
+    }));
     assert_eq!(highlighted(&app, false), ["d:112"]);
 }
 
@@ -182,7 +191,7 @@ fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
 fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
     let mut app = connected();
     let rooms = |last_read: &str| {
-        Event::Rooms(RoomIndex {
+        matrix_index(RoomIndex {
             rooms: vec![
                 ChatRoom {
                     last_read: Some(last_read.into()),
@@ -194,10 +203,10 @@ fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
         })
     };
     let show = |app: &mut Application, items: &[&str]| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: "dm".into(),
             messages: calling(items, &["e:1", "e:3", "e:5"], &[]),
-        });
+        }));
     };
     // Its receipt is on the second message: the third is new.
     app.apply(rooms("e:2"));
@@ -258,14 +267,16 @@ fn the_thread_beside_highlights_new_replies_from_its_own_read_point() {
         })
     };
     let show = |app: &mut Application, items: &[&str]| {
-        app.apply(Event::Timeline {
+        app.apply(Event::Room(RoomEvent::Timeline {
             room: "discord:10:30".into(),
             messages: calling(items, &["d:5", "d:7", "d:9"], &["d:4"]),
-        });
+        }));
     };
     let mut app = connected();
     app.apply(snapshot(6));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
     app.dispatch(Action::OpenAside("discord:10:30".into()));
     show(&mut app, &["d:4", "d:5", "d:6", "d:7"]);
@@ -294,7 +305,7 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
     let asked = app.dispatch(Action::LoadUnreads(vec![general.into()]));
     assert!(matches!(
         asked.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Unreads { room, after }))]
+        [Effect::Backend(Command::Room(RoomCommand::Unreads { room, after }))]
             if room == general && after.as_deref() == Some("d:103")
     ));
     assert_eq!(app.state.unreads.get(general), Some(&None), "on its way");
@@ -308,14 +319,16 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
         messages: discord_messages(104..=106, &[]),
         more: false,
     };
-    let effects = app.apply(Event::Unreads {
+    let effects = app.apply(Event::Room(RoomEvent::Unreads {
         room: general.into(),
         result: Ok(page.clone()),
-    });
+    }));
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::MarkRead { .. } | Command::Open(_))
+            Effect::Backend(
+                Command::Room(RoomCommand::MarkRead { .. }) | Command::Room(RoomCommand::Open(_))
+            )
         )),
         "nothing opens or reads"
     );
@@ -324,10 +337,10 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
     // too, and Undo makes it unread from where it was.
     app.dispatch(Action::MarkRead(general.into()));
     assert!(!app.state.unreads.contains_key(general));
-    app.apply(Event::Unreads {
+    app.apply(Event::Room(RoomEvent::Unreads {
         room: general.into(),
         result: Ok(UnreadPage::default()),
-    });
+    }));
     assert!(!app.state.unreads.contains_key(general));
     assert!(matches!(
         app.dispatch(Action::UndoMarkRead {
@@ -336,7 +349,7 @@ fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_readin
             mentions: 1,
         })
         .as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::MarkUnread { room, last: 103, mentions: 1, .. }))]
+        [Effect::Backend(Command::Room(RoomCommand::MarkUnread { room, last: 103, mentions: 1, .. }))]
             if room == general
     ));
     // Closing the tab forgets them; only Discord's rooms are asked for.

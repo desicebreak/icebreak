@@ -76,19 +76,19 @@ impl PluginsCallsChat for Application {
                 // `<@id>` and `<:name:id>`, and raw tags go as they are.
                 let body = self.outgoing_body(&room, &body, Vec::new());
                 (
-                    vec![AppEffect::Backend(Command::Edit {
+                    vec![AppEffect::Backend(Command::Room(RoomCommand::Edit {
                         room,
                         item: message,
                         body,
-                    })],
+                    }))],
                     done,
                 )
             }
             AppCall::Delete { room, message } => (
-                vec![AppEffect::Backend(Command::Delete {
+                vec![AppEffect::Backend(Command::Room(RoomCommand::Delete {
                     room,
                     item: message,
-                })],
+                }))],
                 done,
             ),
             AppCall::React {
@@ -113,11 +113,11 @@ impl PluginsCallsChat for Application {
                     return (Vec::new(), done);
                 }
                 (
-                    vec![AppEffect::Backend(Command::React {
+                    vec![AppEffect::Backend(Command::Room(RoomCommand::React {
                         room,
                         item: message,
                         key,
-                    })],
+                    }))],
                     done,
                 )
             }

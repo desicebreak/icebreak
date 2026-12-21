@@ -40,20 +40,17 @@ fn profile(name: &str) -> ServerProfile {
 
 /// The page Discord sends as Server Profile opens.
 fn loaded(app: &mut Application, name: &str) {
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section: SettingsSection::Profile,
         result: Ok(ServerSettingsPage::Profile(profile(name))),
-    });
+    }));
 }
 
 fn saved(effects: Vec<Effect>) -> ServerSettingsChange {
     match effects.as_slice() {
         [
-            Effect::Backend(Command::Discord(DiscordCommand::SaveServerSettings {
-                server,
-                change,
-            })),
+            Effect::Backend(Command::Server(ServerCommand::SaveServerSettings { server, change })),
         ] => {
             assert_eq!(server, "discord:10");
             (**change).clone()
@@ -65,19 +62,21 @@ fn saved(effects: Vec<Effect>) -> ServerSettingsChange {
 /// `managing`'s settings open at `section`, with `settings` from Discord.
 fn guild_page(section: SettingsSection, settings: GuildSettings) -> Application {
     let mut app = managing();
-    app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.state.discord_mut().online = true;
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     loaded(&mut app, "Test");
     assert!(matches!(
-        app.dispatch(Action::ServerSettingsSection(section)).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ServerSettings { section: asked, .. }))]
+        app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(section))).as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::ServerSettings { section: asked, .. }))]
             if *asked == section
     ));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section,
         result: Ok(ServerSettingsPage::Guild(settings)),
-    });
+    }));
     app
 }
 
@@ -146,24 +145,28 @@ fn roles_page() -> Application {
 
 fn roles_page_with(roles: ServerRoles) -> Application {
     let mut app = managing();
-    app.state.discord_online = true;
-    app.dispatch(Action::OpenServerSettings("discord:10".into()));
+    app.state.discord_mut().online = true;
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        "discord:10".into(),
+    )));
     loaded(&mut app, "Test");
     assert!(matches!(
-        app.dispatch(Action::ServerSettingsSection(SettingsSection::Roles))
-            .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ServerSettings {
+        app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+            SettingsSection::Roles
+        )))
+        .as_slice(),
+        [Effect::Backend(Command::Server(
+            ServerCommand::ServerSettings {
                 section: SettingsSection::Roles,
                 ..
             }
         ))]
     ));
-    app.apply(Event::ServerSettingsLoaded {
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: "discord:10".into(),
         section: SettingsSection::Roles,
         result: Ok(ServerSettingsPage::Roles(roles)),
-    });
+    }));
     app
 }
 
@@ -176,7 +179,7 @@ fn roles_of(app: &Application) -> &RolesPage {
 
 fn role_action(effects: Vec<Effect>) -> RoleAction {
     match effects.as_slice() {
-        [Effect::Backend(Command::Discord(DiscordCommand::RoleAction { server, action }))] => {
+        [Effect::Backend(Command::Server(ServerCommand::RoleAction { server, action }))] => {
             assert_eq!(server, "discord:10");
             action.clone()
         }
@@ -187,11 +190,9 @@ fn role_action(effects: Vec<Effect>) -> RoleAction {
 /// The one Server Settings action an effect list holds.
 fn extra_action(effects: &[Effect]) -> Option<&icebreak_protocol::chat::ServerSettingsExtraAction> {
     match effects {
-        [
-            Effect::Backend(Command::Discord(DiscordCommand::ServerSettingsExtra {
-                action, ..
-            })),
-        ] => Some(action),
+        [Effect::Backend(Command::Server(ServerCommand::ServerSettingsExtra { action, .. }))] => {
+            Some(action)
+        }
         _ => None,
     }
 }

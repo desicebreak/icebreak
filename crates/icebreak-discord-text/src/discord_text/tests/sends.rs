@@ -15,7 +15,7 @@ pub(super) fn message(id: &str, nonce: Option<&str>) -> Message {
 fn unavailable_discord_fails_the_interaction_with_its_nonce() {
     let (events, mut received) = tokio::sync::mpsc::unbounded_channel();
     without(
-        Command::Discord(DiscordCommand::Interact(Box::new(
+        Command::Apps(AppsCommand::Interact(Box::new(
             icebreak_protocol::chat::Interaction::Modal {
                 nonce: "click".into(),
                 guild: None,
@@ -31,7 +31,7 @@ fn unavailable_discord_fails_the_interaction_with_its_nonce() {
         &events,
     );
     assert!(
-        matches!(received.try_recv(), Ok(Event::InteractionFailed { nonce, reason }) if nonce == "click" && reason == "Offline")
+        matches!(received.try_recv(), Ok(Event::Apps(AppsEvent::InteractionFailed { nonce, reason })) if nonce == "click" && reason == "Offline")
     );
 }
 
@@ -41,49 +41,53 @@ fn answers_discord_commands_while_discord_is_away() {
     let why = "Discord couldn't start: the credential store is locked";
     // What dialogs wait for fails, so they stop waiting.
     for command in [
-        DiscordCommand::AddFriend {
+        Command::from(PeopleCommand::AddFriend {
             username: "ann".into(),
-        },
-        DiscordCommand::SetCustomStatus(None),
-        DiscordCommand::Profile {
+        }),
+        AccountCommand::SetCustomStatus(None).into(),
+        PeopleCommand::Profile {
             room: "discord:10:11".into(),
             user: "2".into(),
             effect: false,
             frame: false,
             badges: false,
-        },
+        }
+        .into(),
     ] {
-        without(Command::Discord(command), why, &events);
+        without(command, why, &events);
     }
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::FriendAdded(Err(error))) if error == why
+        Ok(Event::People(PeopleEvent::FriendAdded(Err(error)))) if error == why
     ));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::CustomStatusSet(Err(error))) if error == why
+        Ok(Event::Account(Network::Discord, AccountEvent::CustomStatusSet(Err(error)))) if error == why
     ));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::Profile { result: Err(error), .. }) if error == why
+        Ok(Event::People(PeopleEvent::Profile { result: Err(error), .. })) if error == why
     ));
     // So does a window of older messages the timeline waits for.
     without(
-        Command::Around {
+        Command::Room(RoomCommand::Around {
             room: "discord:10:11".into(),
             item: "d:5".into(),
-        },
+        }),
         why,
         &events,
     );
-    assert!(matches!(received.try_recv(), Ok(Event::RoomError { .. })));
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::HistoryLoaded {
+        Ok(Event::Room(RoomEvent::RoomError { .. }))
+    ));
+    assert!(matches!(
+        received.try_recv(),
+        Ok(Event::Room(RoomEvent::HistoryLoaded {
             direction: Direction::Around,
             history: History::Failed,
             ..
-        })
+        }))
     ));
 }
 

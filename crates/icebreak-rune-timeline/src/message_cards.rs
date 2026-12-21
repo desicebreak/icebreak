@@ -2,7 +2,7 @@
 //! client shows it, and the thread it started.
 
 use icebreak_app_conversation::emoji_card::grouped;
-use icebreak_app_state::{Action, InlineInvite};
+use icebreak_app_state::{Action, InlineInvite, PlaceAction};
 use icebreak_model::chat::ThreadLink;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
@@ -22,7 +22,7 @@ pub fn invites(w: &Window, own: bool, body: &str) -> Vec<El> {
     if !w.prefs.link_previews {
         return Vec::new();
     }
-    icebreak_app_state::discord::invite_codes(body)
+    icebreak_rune_kit::discord::invite_codes(body)
         .iter()
         .filter_map(|code| invite(w, own, code))
         .collect()
@@ -118,7 +118,11 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
                 format!("invite/accept/{code}"),
                 if member { tr("Joined") } else { tr("Join") },
                 Kind::Primary,
-                move |w| w.dispatch(Action::AcceptInlineInvite(accept.clone())),
+                move |w| {
+                    w.dispatch(Action::Place(PlaceAction::AcceptInlineInvite(
+                        accept.clone(),
+                    )));
+                },
             );
             let heading = if own {
                 tr("YOU SENT AN INVITE TO JOIN A SERVER")
@@ -178,7 +182,7 @@ fn initials_of(name: &str) -> String {
 /// message under them with how long ago the thread was active.
 pub fn thread(w: &Window, thread: &ThreadLink, notice: bool) -> El {
     let look = &w.look;
-    let id = icebreak_app_state::discord::parse_room(&thread.room)
+    let id = icebreak_model::ids::split_room(&thread.room)
         .and_then(|(_, id)| id.parse().ok())
         .unwrap_or(u64::MAX);
     let room = thread.room.clone();

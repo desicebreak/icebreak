@@ -5,7 +5,7 @@ use icebreak_rune_composer::picker::WindowPicker2;
 use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction};
 use icebreak_model::chat::{ChatMessage, Delivery, Poll, PollAnswer};
 use rune::{Key, KeyEvent, Mods};
 
@@ -161,7 +161,7 @@ fn a_poll_picks_before_it_votes_and_shows_results_on_ask() {
     assert!(runtime.find(&format!("poll/back/{item}")).is_some());
     press(&mut runtime, &format!("poll/back/{item}"));
     assert!(!runtime.state.revealed.contains(&format!("{item}/results")));
-    let _ = Action::CloseReactions;
+    let _ = Action::Picker(PickerAction::CloseReactions);
 }
 
 #[test]

@@ -82,13 +82,13 @@ impl ReactionsActions for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Reactors {
+        vec![Effect::Backend(Command::Room(RoomCommand::Reactors {
             room,
             item,
             key,
             after: None,
             limit: TIP_PEOPLE,
-        })]
+        }))]
     }
 
     fn show_reactions(&mut self, item: String, key: Option<String>) -> Vec<Effect> {
@@ -97,7 +97,10 @@ impl ReactionsActions for Application {
         };
         self.state.hovered_reaction = None;
         self.state.reactions = Some(ReactionsWindow {
-            can_remove: Network::of(&room) == Network::Discord
+            can_remove: Network::of(&room)
+                .info()
+                .rooms
+                .contains(Capability::RemoveReactions)
                 && self.may(&room, Permission::ManageMessages),
             room,
             item,
@@ -191,12 +194,12 @@ impl ReactionsActions for Application {
         if mine {
             return self.react(item, key);
         }
-        vec![Effect::Backend(Command::RemoveReactor {
+        vec![Effect::Backend(Command::Room(RoomCommand::RemoveReactor {
             room,
             item,
             key,
             user,
-        })]
+        }))]
     }
 
     fn reactors_came(

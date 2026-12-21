@@ -20,7 +20,7 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 | Data | [`text`](../crates/icebreak-text) | the text the app reads and writes: Discord's and Matrix's Markdown, links and mentions, the clock and the translated strings, with the build step that compiles the catalogues |
 | | [`plugin-api`](../crates/icebreak-plugin-api) | the wire types the app and the plugin helper both build: frames, manifest, capabilities, limits; no workspace crate below it |
 | | [`media-hw`](../crates/icebreak-media-hw) | video on the GPU: what each GPU decodes and encodes, frames as GPU buffers between processes, screen capture through the portal and PipeWire, and the hardware codecs that make them; no C of its own and no service knowledge ([video on the GPU](client/video.md)) |
-| | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms; with `discord`, the data types Discord's payloads become (activities, apps' commands, permission bits). It builds `native/picture.c`, libyuv's scaling and conversion |
+| | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms, and the activities, feed entries and apps' commands every network's people can have. It builds `native/picture.c`, libyuv's scaling and conversion |
 | | [`discord-proto`](../crates/icebreak-discord-proto) | what Discord says: payload types and their reading from JSON, the HTTP client's setup, the gateway's WebSocket, and the account's `Snapshot` |
 | | [`plugin-types`](../crates/icebreak-plugin-types) | what the protocol and Discord's text service name of the plugin system (`MoreCall`, `Output`, `Note`, `News`, `envelope`), so neither names the plugin crates' modules; with `plugins` |
 | | [`protocol`](../crates/icebreak-protocol) | what the window and the networks say to each other: `Command` and `Event` with their payloads (`chat/`), the `Desktop` trait the window asks the desktop through, the keybinds both read, and the background runtime |
@@ -52,17 +52,24 @@ runs it, and each says what to do instead:
 
 - A data crate (`text`, `model`, `plugin-api`, `plugin-types`, `protocol`,
   `discord-proto`) depends on no app, core or window crate. The only service
-  crates one names are the ones its features need: `protocol` names
-  `discord-api` for `Event::Discord`'s snapshot, and `plugin-types` re-exports
-  from the plugin crates that define its types. `text`, `model` and
-  `discord-proto` name no service.
+  crates one names are the ones its features need: `plugin-types` re-exports
+  from the plugin crates that define its types. `text`, `model`, `protocol`
+  and `discord-proto` name no service.
 - A service crate (the Discord, plugin, audio, media, Matrix and themes crates
   and the helper) depends on no `icebreak-app-*`, `icebreak-core` or
   `icebreak-rune*` crate. Discord's text and voice crates build on the other
   Discord crates, the audio, media and protocol crates, and depend on no core;
-  core's runners start them directly.
+  each network is a `Network` (`icebreak-protocol`'s `backend`) the program
+  registers, and core's backend starts it.
 - An `icebreak-app-*` crate depends on no core or window crate. An area that
   must call upward goes through the hook tables of `app-state`.
+- The `icebreak-app-*` crates, `model` and `protocol` name no network: not its
+  crate (`icebreak-discord*`, `icebreak-matrix`), even as a dev-dependency, nor
+  its `discord` or `matrix` feature. What an area needs of a network it asks the
+  account's `Directory`, the `Network` trait or the network taps of
+  `app-state`, which core fills. Core, and the window crates that still take a
+  Discord type or feature, are held to a baseline that only shrinks; see
+  [guard rails](#guard-rails).
 - Core depends on no window crate.
 - A window crate depends on `icebreak-core` only where
   [the window's edges](client/structure.md#what-the-window-takes-from-core)
@@ -80,13 +87,15 @@ state type rebuilds everything above it.
 
 - `discord` is Discord through the account linked on the device; the crates
   that have code for it turn it on in their dependencies, and `desktop` turns it
-  on in the root, so the window shows Discord in every build.
-- `matrix` is Matrix beside Discord. The root turns it on in `icebreak-core`,
-  `icebreak-matrix` and `icebreak-rune`, which forward it down the window's
-  crates; no crate waits for the Matrix SDK unless it is on. Its calls run on
-  `icebreak-livekit` (`icebreak-matrix`'s `matrix-rust-webrtc`, its default);
-  `matrix-libwebrtc` puts them back on libwebrtc, the only build that links
-  libwebrtc outside `icebreak-media`.
+  on in the root, so the window shows Discord in every build. The area crates,
+  `icebreak-app-state`, the model and protocol have no network feature and
+  name no network's crate (`scripts/crate-graph --check` fails on one): what a
+  network says reaches them through the account's view, its `Directory` and
+  the tables core fills.
+- `matrix` adds Matrix alongside Discord. The program registers
+  `icebreak-matrix` and the tests use `ICEBREAK_TEST_NETWORKS` to select
+  the networks. Matrix calls use `icebreak-livekit` by default. The
+  `matrix-libwebrtc` feature selects the older libwebrtc engine.
 - `plugins` is the plugin system's state, the bridge to the helper and the
   window's plugin screens. It requires `discord`: what a plugin reaches is a
   Discord type. The root defaults to it, and the crates above the plugin crates
@@ -134,12 +143,54 @@ friends and settings current from gateway events, `publisher.rs` sends out
 snapshots of it, and `member_lists/` keeps the member lists beside channels. The
 service publishes an `Arc<Snapshot>` (the type is in `icebreak-discord-proto`) on
 a watch channel; `crates/icebreak-discord-text/src/discord_text.rs` receives it
-and passes it on as `Event::Discord`, which `show_snapshot` in
-`crates/icebreak-core/src/application/discord_account/snapshot.rs` applies.
-`discord.rs` in the text crate turns a snapshot into rooms and servers, making
-again only those that changed. `ids.rs` in `icebreak-model` holds the room,
-server and sender id helpers (`room_id`, `parse_room`, `DM_GUILD`…) that the
-other modules share; `discord.rs` re-exports them.
+and makes it the account's view, which it sends as `AccountEvent::View`.
+
+An account's view (`AccountView`, `icebreak-protocol`'s `chat/view.rs`) is
+what every network publishes of an account: its status, its own name and
+picture, its rooms and servers, its friends, blocked and ignored people,
+Favorites and the rest of what the window lists. The network builds it on
+its own task, off the UI thread, and shares every list that didn't change
+with the view before, so the app compares lists by address. Discord's
+`discord/view.rs` builds one per snapshot: its `Index` (`discord/index.rs`)
+turns a snapshot into rooms and servers, making again only those that
+changed, and lists the channels hidden from the account as
+`AccountCommand::ShowHiddenChannels` last said. Matrix sends one as it signs
+in and as its room list changes. The rare questions about people and
+places, such as a member's roles, whether someone is a bot, what a server's
+roles let this account do or how it notifies it, go to the view's
+`Directory` (`icebreak-model`'s `directory/`, a trait per area: `People`,
+`Servers`, `Channels` for the channel list's layout, follows and
+overwrites, `Threads` for threads and forums, `Apps` for where commands
+are used, `Expressions` for the servers' emoji and stickers and whether
+the account may use them). Discord's snapshot itself answers them
+(`icebreak-discord-proto`'s `directory/`), so publishing it copies nothing,
+and the app asks `AppState::directory_of(place)` without naming the
+network. A list the app caches by the network's copy of it, such as a
+server's stickers fetched ahead, is held as a `ListToken`, which is the same
+while the network shares the same list. Pictures kept on disk are found
+through `icebreak-model`'s `kept::kept_picture`, which the network that keeps
+them (Discord's cache, as it opens) fills in. No app crate reads a
+network's own types: what it needs of them is a `Directory` answer, a field
+of the view, or a network tap (below).
+
+`AppState::accounts` holds an `AccountState` for each network the build
+signs in to (`icebreak-app-state`'s `state/accounts.rs`): the account's
+last view, its connection, people and settings, and what its card shows.
+The window reads them through accessors: `state.discord()`, the account a
+room belongs to (`account_of`), and `primary()`, the account the window
+signed in with first, Matrix's in a build with Matrix. `show_view` in
+`crates/icebreak-core/src/application/account_view.rs` applies a new view:
+`AppState::show_discord_view` (`icebreak-app-state`'s
+`state/account_view.rs`) takes what it says of the account where it
+changed, `show_lists` merges every account's rooms and servers, a call that
+started ringing notifies, and `discord_account/view.rs` asks for what a
+Discord view calls for after, such as unread marks and pictures fetched
+ahead. `ids.rs` in `icebreak-model` reads and writes the room, server,
+sender and folder ids of every network with a prefix (`split_room`,
+`server_of`, `room_in(network, …)`, `split_folder`…), so the app names no
+network's own format; Discord's (`room_id`, `parse_room`, `DM_GUILD`…) are
+`icebreak-discord-proto`'s `ids.rs`, which `icebreak-discord-text`'s
+`discord.rs` re-exports for the Discord crates, core and the window.
 
 Media is in `crates/icebreak-media/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.
@@ -195,7 +246,11 @@ to; `scripts/crate-graph --check` refuses an edge the layers don't allow.
   and behaviour in `icebreak-app-*`, the screen in a window crate, and the
   fake in `testing/fake_discord/`;
   [Adding a Discord feature](discord/adding-a-feature.md) goes through it.
-- **A Matrix feature** is in `icebreak-matrix`, behind `matrix`.
+- **A Matrix feature** is in `icebreak-matrix`, behind `matrix`; it reaches the
+  window through the same command, event and capability layers as Discord's.
+- **A new network** is a crate that implements `Network`, and a `NetworkInfo`
+  in `icebreak-model`; [Adding a network](networks/adding-a-network.md) lists
+  every place that names one.
 - **A new crate** goes under `crates/`, which the workspace's `members`
   globs; give it a kind in `scripts/crate-graph`, workspace dependencies where
   the root has them, and only the dependencies it uses (`cargo machete`).
@@ -234,14 +289,22 @@ are in `icebreak-app-state/src/state/<area>.rs`. Each layer's `prelude` holds th
 layers under it and its own, so an area that calls one above it doesn't compile.
 The few calls that must go up (`dispatch` and `apply` from inside an area, the
 menus of the admin area, the plugins' taps) go through the function-pointer
-tables of `state/hooks.rs` that `application::install()` fills; a program makes its
+tables of `state/hooks.rs` that `application::install()` fills. So does what an
+area asks of a network's crates that no account answers (how an invite or a
+link of the network reads, which networks the build signs in to, and with
+plugins, the Opus encoder, the sound decoder and the plugins' message feed):
+`state/network_taps.rs` holds the table, and core's
+`application/network_taps.rs` fills it from the networks the build has. A
+program makes its
 `Application` with `application::new_application()`, which calls it; core's
 `application.rs` lists the modules and holds the `prelude` a caller imports to
 use the traits.
 
 `application/dispatch/actions/mod.rs` and `dispatch/events/mod.rs` hold the `match` over every
 action and event. It sends each variant to the file of its group (`overlays.rs`, `messages.rs`,
-`session.rs` and so on), where its arm is.
+`session.rs` and so on), where its arm is. Four groups of actions are enums of their own in
+`icebreak-app-state/src/action/` (`OverlayAction`, `PickerAction`, `PlaceAction`,
+`SettingsAction`), which `Action` carries and one arm sends on whole.
 
 A test that dispatches or applies needs the assembler, so it is in `icebreak-core`'s
 `application/tests/` (the member menus, bots' forms, the plugin calls and the rest; an area
@@ -260,16 +323,16 @@ text.
 Timeline rows retain text, attachment dimensions and message actions for all
 loaded history. The timeline ends at the newest message, or is a window of
 older messages that doesn't reach it (`AppState::detached`): `Action::Jump`
-to a message that isn't loaded sends `Command::Around`, and the backend
+to a message that isn't loaded sends `RoomCommand::Around`, and the backend
 shows the messages around it in place of the timeline, answering with
-`Event::HistoryLoaded` before the window's `Event::Timeline`, so the
+`RoomEvent::HistoryLoaded` before the window's `RoomEvent::Timeline`, so the
 application can leave timelines meant for what showed before.
-`Command::Earlier` and `Command::Later` add a page at either end, and each
-`Event::HistoryLoaded` says whether the timeline reaches the room's first
-message and its newest. `Command::Present` shows the newest again: Discord
+`RoomCommand::Earlier` and `RoomCommand::Later` add a page at either end, and each
+`RoomEvent::HistoryLoaded` says whether the timeline reaches the room's first
+message and its newest. `RoomCommand::Present` shows the newest again: Discord
 keeps them beside the window, following live events, and Matrix rebuilds
 its live timeline from the SDK's event cache. Neither loads them again. The UI reports visible item ids, with six rows of margin on
-each side, through `Action::VisibleMessages` and `Command::VisibleMessages`.
+each side, through `OverlayAction::VisibleMessages` and `RoomCommand::VisibleMessages`.
 Discord and Matrix download and decode previews for those items and release
 distant decoded handles. A report goes out at once after a quiet spell and at most every 50 ms
 while the view moves; reports reject old rooms,
@@ -308,13 +371,14 @@ A visible change usually touches each of these steps:
    `crates/icebreak-core/src/application/dispatch/`, which routes each action to the
    area that handles it.
 4. **Backend.** An `Effect::Backend(Command)` goes through `Backend::send` to
-   the chat actor in `crates/icebreak-core/src/chat/runner.rs`, which routes it to the
-   network its room id names, or to voice. `icebreak-model`'s `voice.rs` holds what a
+   the router in `crates/icebreak-core/src/chat/runner.rs`, which hands it to the
+   session of the network its room id names, or to voice ([networks](#networks)). `icebreak-model`'s `voice.rs` holds what a
    call is made of and core's `voice/runner.rs` drives one; `audio_io/listing.rs`
    in `icebreak-audio` lists the audio devices. Matrix lives
    in `crates/icebreak-matrix` (`chat.rs`, `voice.rs`); Discord in
-   `discord.rs`, `discord_text.rs` with its modules in `discord_text/` and
-   `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs`
+   `discord.rs`, `discord_text.rs` with its modules in `discord_text/`, and
+   `network/` (the session, and its sign-in in `linking.rs`), in
+   `crates/icebreak-discord-text/src/`, and `discord_voice.rs`
    with its modules in `discord_voice/`, `discord_audio.rs` and `discord_video.rs`,
    in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in
    `crates/icebreak-discord-api` (payloads in `crates/icebreak-discord-proto`,
@@ -334,12 +398,34 @@ on the caller's thread in the caller's own buffers. That's libpulse on Linux
 Android, and WASAPI in shared mode on Windows, with
 WebRTC's device ids naming its endpoints; see [Sound backends](voice.md#sound-backends).
 
-Each `ChatRoom` carries its `network` and its `capabilities`, such as
-whether its messages can be forwarded or its channels sit under
-categories, which its backend sets
+Each `ChatRoom` carries its `network` and its `capabilities`, a set of
+`Capability`, such as whether its messages can be forwarded or its
+channels sit under categories, which its backend sets
 ([`network.rs`](../crates/icebreak-model/src/network.rs)). The application and
-the UI ask a room for these rather than reading its id; code that holds
-only an id reads its network with `Network::of`.
+the UI ask a room for these rather than its network's name; code that
+holds only an id reads its network with `Network::of`, and its parts with
+`icebreak_model::ids` (`split_room`, `server_of`, `is_dm`…), which read the
+ids of every network whose ids start with a prefix. Which networks this
+build signs in to, the window asks `icebreak_app_state::networks()` and
+`signs_in`, rather than its own Cargo features.
+
+Each network's static facts are a `NetworkInfo` (`Network::info`): its
+stable id, the name and icon shown, the prefix of its ids, its markup, and
+the most its accounts, rooms, servers and calls can do, as `EnumSet`s of
+[`capability.rs`](../crates/icebreak-model/src/capability.rs). A
+`ChatServer` carries its own `ServerCapabilities`. What this account may
+do is worked out by the backend as it lists a room, and kept on it as
+`Permissions`, one bit per `chat::Permission`: `ChatRoom::allowed`,
+`ChatServer::allowed`, and for each of a server's categories
+`ChatServer::category_allowed`. Discord's come from its roles, overwrites
+and a timeout ([Servers](discord/servers.md#permissions-and-roles)),
+Matrix's from a room's power levels
+([`power.rs`](../crates/icebreak-matrix/src/chat/power.rs)), read once per
+room and again when an `m.room.power_levels` event changes them. A Discord
+DM and a Matrix space hold none. `Application::may` answers from these
+sets (`AppState::may`), where the room's or server's network does what the
+permission needs (`Permission::needs`): Matrix's power levels let a
+moderator kick, but Matrix has no roles to kick by, so it answers no there.
 
 ## Plugins
 
@@ -410,29 +496,191 @@ A change to what a plugin can do usually touches each of these steps:
 The pages under [docs/plugins](plugins/README.md) describe the manifest, the ABI,
 the permissions, the helper and how to write and test a plugin.
 
-## Native backend ownership
+## Networks
 
-[`backend.rs`](../crates/icebreak-core/src/backend.rs) starts the chat actor and owns
-its command sender, background task and runtime reference. The client retains
-this handle for the session, independently of the selected text or voice channel.
-Incoming events arrive through a Tokio receiver, so each UI framework can choose
-how to wake its event loop.
+A network is a `Network` (`crates/icebreak-protocol/src/backend.rs`), which
+the program registers and the window and the router use without naming it.
+What a network is, in the trait's methods:
 
-The window takes that receiver's events in batches, through `pump.rs`, which
-wakes Rune's own loop. No timer polls the network or redraws an idle window. The client keeps
-one backend across navigation and drops its event receiver before releasing
-the backend.
+- `info`: its `NetworkInfo`, below.
+- `saved`: the accounts saved on this device, read from files alone, so
+  Icebreak knows whether it can start without the sign-in screen
+  (`SavedAccount`, one `active`).
+- `sign_in`: how to add an account, a `SignInFlow` (`backend/sign_in.rs`): the
+  intro and warning, and the `SignInStep`s offered together (a form of
+  `SignInField`s, a QR code, a pasted token). The window draws it with
+  its own widgets and sends back `SignInAnswers`.
+- `settings` and `apply`: what the person can set for it, a `SettingSpec` each
+  (`backend/settings.rs`: a toggle, text or a choice), which Settings →
+  Networks draws and keeps as `networks.<id>.<key>`. `apply` takes a value as
+  Icebreak starts and as it changes, and says why when it can't use it.
+- `schemes` and `link`: the URL schemes the desktop hands it, and what one of
+  its links names (`Linked`, with a `LinkTarget`: a room with an item, a
+  server, an invite, a profile...), which the window opens.
+- `start`: a `Session` for the saved account or the one signing in; below.
+- `prepare` and `check_build`: readying what it keeps in the data folder before
+  any session, and checking its native libraries link (`--smoke-test`, through core's `check_build`).
 
-The actor owns one Matrix session and its sync service. The voice controller
-leases that same client and encrypted store. Encryption and device trust checks
+Sign-in, settings and links are data and answers, not window code: no window
+crate names a network to draw them. Discord's network is `DiscordNetwork` in
+`icebreak-discord-text` (`network.rs`, with `network/` for its links,
+settings, sign-in `linking.rs`, saved accounts and session); Matrix's is
+`MatrixNetwork` in `icebreak-matrix` (`chat/network.rs`).
+[Adding a network](networks/adding-a-network.md) lists what a new one takes.
+
+### Registering and starting
+
+The root and `icebreak-mobile` register the networks their features carry,
+once, as they start: `networks()` in `src/main.rs` builds the list, and
+`icebreak_core::chat::register` keeps it (`registered()` reads it back). The
+order is the order they restore in: the window signs in with the first that has
+an account saved active (`chat::can_restore` asks whether any has), and the
+root lists Matrix first where it has it, then Discord. A test that registers
+none lists Discord, or the ids of `ICEBREAK_TEST_NETWORKS`
+(`application/network_taps.rs`).
+
+[`backend.rs`](../crates/icebreak-core/src/backend.rs) starts the router and
+owns its command sender, background task and runtime reference. The client
+retains this handle for the session, independently of the selected text or
+voice channel. Events arrive through a Tokio receiver, so each UI framework
+can choose how to wake its event loop; the window takes them in batches
+through `pump.rs`, which wakes Rune's own loop. No timer polls the network or
+redraws an idle window. The client keeps one backend across navigation and
+drops its event receiver before releasing the backend.
+
+The router (`chat/runner.rs`, `run`) starts the voice thread and then a
+session for each registered network: `Network::start` returns a `Session`, a
+queue of `Command`s and the task that carries them out. Each session is a task
+of its own on the backend's runtime, so its wakes and its `select!` are
+private; it sends its events to the window itself, through the
+`SessionContext`'s `events` sender, and an account event says which network
+sent it (`Event::Account(Network, AccountEvent)`). The window's account, the
+one signing in or the one saved (`SessionContext::signs_in_window`), decides
+whether a session that can't run ends the backend; another network's session
+runs beside it, idle where no account is linked there.
+
+### Commands and events
+
+`Command` and `Event` (`crates/icebreak-protocol/src/chat/command.rs`,
+`event.rs`) are enums of an enum for each area: `RoomCommand`, `PeopleCommand`,
+`ServerCommand`, `ExpressionCommand`, `AppsCommand`, `MediaCommand`,
+`AccountCommand` and `PluginCommand` (with `plugins`), and the same names ending
+in `Event`, each in a file of its own under `command/` and `event/`. Voice's
+are the model's `voice::Command` and `State`. `Command::route` says which
+`Route` carries a command out: the voice thread, the network whose room or
+account an id names (`Network::of`), every network (what changes which room is
+open), or Discord for the areas only it has. The router (`route` in
+`runner.rs`) hands the command to that network's session and drops it where the
+build runs none. A network answers what it can: Discord's session passes each
+command through the handlers of `discord_text/commands.rs`, Matrix's through
+`Matrix::command` (`chat/command.rs`), and either says so in an event when a
+room isn't its own. What the window may offer is not found by trying: it is
+read from the capabilities below.
+
+Signing out names a network (`AccountCommand::Logout(network)`), and only that
+network's session signs out: the others run on. In the app
+(`application/signing_out.rs`), its `LoggedOut` forgets that account, its rooms
+and what was under way in them; where it was the window's account, the Discord
+account linked beside it takes the window and its card. Only once no account is
+left does the state reset to the sign-in screen. The backend ends once every
+session has ended, signed out or failed, and then the voice thread stops.
+Discord's session beside another network's doesn't end as it signs out; it
+waits for an account to be linked.
+
+Plugins reach a network through the same enums. `PluginCommand` is what a
+plugin asks of Discord on its own behalf: a command carried out for it
+(`OnBehalf`), its presence, and questions Discord or Spotify answers; its
+events are `PluginEvent`. A plugin lists the networks it works on in its
+manifest (`networks`, [the manifest](plugins/manifest.md)) and sees only
+those networks' rooms and events.
+
+### What a network can do
+
+A network's static facts are a `NetworkInfo` (`crates/icebreak-model/src/network.rs`; `Network::info`): its stable id, the name and icon shown, the
+prefix of its ids, the `Markup` its messages are drawn and written in, and the
+most its accounts, rooms, servers and calls can do, as `EnumSet`s of
+[`capability.rs`](../crates/icebreak-model/src/capability.rs):
+`AccountCapabilities`, `RoomCapabilities`, `ServerCapabilities` and
+`CallCapabilities`. Each room (`ChatRoom::capabilities`) and server
+(`ChatServer::capabilities`) carries the set its backend gave it, which may be
+less than the network's most, and the application and the window ask those sets
+rather than a network's name: a menu item, a button or a composer feature
+appears when its capability does. What this account
+may do besides is `Permissions`, which the backend works out as it lists a
+room (the end of [How a UI change flows](#how-a-ui-change-flows-through-the-code)).
+
+### Accounts
+
+What a network publishes of an account is its `AccountView`
+(`icebreak-protocol`'s `chat/view.rs`), sent as `AccountEvent::View`: status,
+rooms and servers, friends and the rest of what the window lists, with the
+unchanged lists shared with the view before. Its `Directory`
+(`icebreak-model`'s `directory/`) answers the rare questions about people and
+places from the network's own records, so the app asks
+`AppState::directory_of(place)` without naming a network.
+`AppState::accounts` holds an `AccountState` for each network the build signs
+in to (`icebreak-app-state`'s `state/accounts.rs`, keyed by `AccountKey`):
+its last view, its connection, people and settings, and what its card shows.
+The tables core fills (`NetworkTaps`, `application/network_taps.rs`) give the
+areas the answers that belong to no account: the sign-in flow, the settings and
+what `apply` does with one, invite codes and the plugin codecs. "Where things
+live" has the path of a view into the state.
+
+### Calls
+
+The voice thread (`voice/runner.rs`) knows no network. Each session offers its
+account's calls in the `CallRegistry` as a `CallProvider`, through a `CallOffer`
+(`icebreak-protocol`, `backend/calls.rs`); the thread joins a room's call
+through the provider whose `owns` says the room is its. Discord's,
+`DiscordCalls` in `icebreak-discord-voice`, runs a `CallSession` per call;
+Matrix's, `MatrixCalls`, holds the session's lease on its client and store.
+What a session asks of the thread about its own calls goes through its offer:
+losing trust or signing out leaves only that network's call, Matrix refuses to
+recover its keys only during a Matrix call, and withdrawing an offer waits
+until the thread lets go of what the provider holds. Switching a call to
+another network's room is a `Leave`, then a `Join`, which the window sends.
+
+### Matrix's session
+
+Matrix's session owns one Matrix client and its sync service, on a runtime of
+its own with two worker threads, which shuts down as the session ends: once
+sliding sync has run, the SDK's background tasks keep the client alive until
+the runtime they run on goes, so a session on the shared runtime would keep the
+client, its stores and its session lock after signing out. The calls it offers
+lease that same client and encrypted store. Encryption and device trust checks
 remain authoritative in the backend. Explicit logout stops voice and sync before
 revoking the session; failed logout retains the account. Dropping the backend on
 the client thread cancels its work without revoking saved credentials.
 
-The core has no UI-framework dependency. Its native services still
-depend on Tokio, fjall, OS credential storage and libwebrtc. A browser client
-will need platform implementations for those services. This split shares app
-behavior without claiming the native backend already runs on the web or Android.
+The core has no UI-framework dependency. Its native services still depend on
+Tokio, fjall, OS credential storage and libwebrtc. A browser client will need
+platform implementations for those services. This split shares app behavior
+without claiming the native backend already runs on the web or Android.
+
+### Guard rails
+
+`scripts/crate-graph --check` keeps the networks below the code that uses
+them. Beyond the layer rules, it counts what each app, leaf, core and window
+crate names of a network, four ways: its dependencies on the network crates
+(`icebreak-discord*`, `icebreak-matrix`), its source lines matching
+`icebreak_(discord|matrix)`, its lines matching `feature = "discord"` or
+`"matrix"`, and the Cargo features `discord` and `matrix` it names or turns on
+in a dependency. A crate not listed in `NETWORK_BASELINE` in the script may
+name none, so the `icebreak-app-*` crates, `model`, `protocol` and the window
+crates the baseline doesn't list fail on the first. A listed crate (core, which
+still assembles the Discord crates, and some window crates that take their
+types and features) may have at most the counts listed, which only go down:
+the check also fails when an entry is above the crate's count, so the commit
+that removes a use lowers its entry in the same diff. `scripts/crate-graph
+--check -v` prints each crate's count beside its entry. A network reaches the
+rest through the `Network` trait, the account's view and its `Directory`, and
+the tables core fills.
+
+`scripts/check-network-cfgs` is the plain `grep -rnE` that the `scripts/check`
+step `network-cfgs` and the lint job of CI both run: no `feature = "discord"` or
+`"matrix"` in the `icebreak-app-*` crates, `model`, `protocol` or any
+`icebreak-rune*` crate, with no baseline. Core's uses are counted against its
+baseline instead.
 
 ## The plugin helper
 
@@ -482,9 +730,10 @@ implement their own drafts, send handling or voice lifecycle.
 ## Checks and packaging
 
 `scripts/check` checks the whole workspace, including the headless build
-(`--no-default-features --features matrix,discord`), checks the plugin fixtures
-and the crate graph (`scripts/crate-graph --check`; the rules are under
-[the crates](#the-crates)), and builds and tests the plugin helper with Luau; see
+(`--no-default-features --features matrix,discord`), checks the plugin fixtures,
+the crate graph (`scripts/crate-graph --check`; the rules are under
+[the crates](#the-crates)) and the network cfgs (`scripts/check-network-cfgs`;
+[guard rails](#guard-rails)), and builds and tests the plugin helper with Luau; see
 [building](building.md#checks). Ignored chat
 and voice tests belong to `icebreak-core`, so select them with
 `cargo test -p icebreak-core`.

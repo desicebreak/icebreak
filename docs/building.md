@@ -138,12 +138,13 @@ cargo clippy --locked --profile fast -p icebreak-rune-kit --all-targets -- -D wa
 Cargo builds the crate and what it depends on, once for each set of features.
 A run of one crate with `-p` turns on only that crate's own default features,
 not the ones `--workspace` unifies from the others. So a crate whose code is
-behind `discord` or `plugins` and doesn't default to them (the `icebreak-app-*`
-crates other than `app-plugins`, `icebreak-audio`, `icebreak-media`,
-`icebreak-model`, `icebreak-protocol`) is checked with the feature named, as
-`-p icebreak-app-admin --features discord`, or through a crate that turns it on
-(`-p icebreak-core`, whose default feature turns Discord on in the area
-crates). The window crates default to `plugins` and always have
+behind `discord` or `plugins` and doesn't default to them (`icebreak-audio`
+behind both, `icebreak-media` behind `discord`; the `icebreak-app-*` crates
+other than `app-plugins` and `icebreak-protocol` behind `plugins`) is
+checked with the feature named, as `-p icebreak-app-admin --features plugins`,
+or through a crate that turns it on (`-p icebreak-core`, whose default feature
+is Discord). The area crates have no network feature: they build the same
+for every network. The window crates default to `plugins` and always have
 Discord. `scripts/check` builds the workspace, which has the features the
 release has, so run it once before the last commit; a single-crate run is for
 while you work.
@@ -153,8 +154,8 @@ The features:
 | Feature | Where | What it turns on |
 |---|---|---|
 | `desktop` | root | the window, the desktop around it and `discord` |
-| `discord` | root, core, `icebreak-app-*`, audio, media, model, protocol, themes | Discord's code; the window shows it in every build |
-| `matrix` | root, core, app-state, media, window crates | Matrix beside Discord (`icebreak-matrix`) |
+| `discord` | root, core, audio, media, themes | Discord's code; the window shows it in every build |
+| `matrix` | root, media | Matrix beside Discord (`icebreak-matrix`); the window and core ask the networks registered, and take no feature for it |
 | `plugins` | root, core, `icebreak-app-*`, audio, discord-text, plugin-types, protocol, themes, window crates | the plugin system; requires `discord` |
 | `test-fixtures` | core, `icebreak-app-*`, audio, discord-voice | sample states, and audio that opens no device; turn it on in `[dev-dependencies]` |
 | `testing` | window crates | the hooks and items the headless tests read; `icebreak-rune`'s dev-dependencies turn it on |
@@ -322,8 +323,10 @@ the tests with Matrix beside Discord; then, in `target/check-combinations/`
 so their binary doesn't replace the desktop one, the builds without the
 window: Clippy with Matrix alone, in the program and the core, and the
 headless build's Clippy and smoke test with both networks. Run it before a
-release and after a change to code that Matrix shares, such as
-`#[cfg(feature = "matrix")]` branches in `icebreak-core` and the app. Each
+release and after a change to code that Matrix shares. Its tests run with
+`ICEBREAK_TEST_NETWORKS=discord,matrix`: where no program registers its
+networks, as in core's and the window's tests, the tests list the networks
+it names by id, and Discord alone without it. Each
 step prints `=== step` and `rc=N` when it ends, with Rust's errors when it
 fails, and keeps its full log under `target/check/`. The script runs every
 step and exits non-zero if any failed.
@@ -456,7 +459,8 @@ timings come from its frame trace (`ICEBREAK_LOG=debug`, target
 
 Matrix and Discord are Cargo features, `matrix` and `discord`, and the window
 is `desktop`, which turns `discord` on: the window shows Discord in every
-build. The default build is the release's, the window with Discord; a build
+build. The program registers the networks its features carry
+(`networks()` in `src/main.rs`), and core starts what it registered. The default build is the release's, the window with Discord; a build
 can add Matrix:
 
 ```sh

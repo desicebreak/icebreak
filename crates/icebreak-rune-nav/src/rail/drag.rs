@@ -26,7 +26,7 @@ fn destination(item: &Item, dragged: &str, y: f32, height: f32) -> Option<(Strin
     if item.id == dragged {
         return None;
     }
-    let moving_folder = icebreak_app_state::discord::parse_folder(dragged).is_some();
+    let moving_folder = icebreak_rune_kit::discord::parse_folder(dragged).is_some();
     let top = y < height / 2.0;
     if moving_folder {
         // A folder moves among the rail's top level: before or after a

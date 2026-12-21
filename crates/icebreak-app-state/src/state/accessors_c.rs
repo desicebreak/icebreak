@@ -1,7 +1,10 @@
 //! Reading `AppState`: what the window and the areas ask of it.
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{Friend, MAX_FILES, Refusal};
+use icebreak_model::directory::NoDirectory;
+use icebreak_protocol::chat::AccountView;
 
 impl AppState {
     /// What the word being typed may mean: for `@`, people, best first, then
@@ -74,7 +77,7 @@ impl AppState {
     /// Whether the next message's files can be marked as spoilers.
     pub fn can_mark_spoilers(&self) -> bool {
         self.selected_room()
-            .is_some_and(|room| room.capabilities.spoilers)
+            .is_some_and(|room| room.capabilities.contains(Capability::Spoilers))
     }
 
     /// Whether a message of room `from` can be forwarded into this
@@ -83,19 +86,25 @@ impl AppState {
     pub fn can_forward_to(&self, from: &str, room: &ChatRoom) -> bool {
         !self.busy
             && room.network == Network::of(from)
-            && room.capabilities.forward
+            && room.capabilities.contains(Capability::Forward)
             && !room.forum
             && self.writable(room)
     }
 
     /// How this Discord account stands with a Discord user.
     pub fn relation(&self, user: &str) -> Relation {
-        if self.discord_user.as_deref() == Some(user) {
+        if self.discord().user.as_deref() == Some(user) {
             Relation::Me
-        } else if self.discord_friends.iter().any(|friend| friend == user) {
+        } else if self
+            .discord()
+            .friend_ids
+            .iter()
+            .any(|friend| friend == user)
+        {
             Relation::Friend
         } else {
             match self
+                .discord()
                 .friend_requests
                 .iter()
                 .find(|request| request.id == user)
@@ -110,21 +119,33 @@ impl AppState {
 
     /// Whether a Discord user is a bot or an app, as far as it's known.
     pub fn is_discord_bot(&self, user: &str) -> bool {
-        #[cfg(feature = "discord")]
-        return self
-            .discord_names
-            .as_ref()
-            .is_some_and(|names| names.read().is_bot(user));
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = user;
-            false
+        self.view(Network::Discord)
+            .is_some_and(|view| view.directory.is_bot(user))
+    }
+
+    /// What the account on `network` looks like now, once it said.
+    pub fn view(&self, network: Network) -> Option<&Arc<AccountView>> {
+        self.account_on(network).view.as_ref()
+    }
+
+    /// The account on `network`'s answers about people and places; one
+    /// that knows nothing before it said.
+    pub fn directory(&self, network: Network) -> &dyn Directory {
+        match self.view(network) {
+            Some(view) => &*view.directory,
+            None => &NoDirectory,
         }
+    }
+
+    /// The answers of the account a room or server id is of.
+    pub fn directory_of(&self, place: &str) -> &dyn Directory {
+        self.directory(Network::of(place))
     }
 
     /// Whether this Discord account blocked a Discord user.
     pub fn is_blocked(&self, user: &str) -> bool {
-        self.discord_blocked
+        self.discord()
+            .blocked
             .iter()
             .any(|blocked| blocked.id == user)
     }
@@ -133,32 +154,34 @@ impl AppState {
     /// lets it do what `can` asks, and not a message request.
     pub fn dm_that(
         &self,
-        can: impl Fn(&icebreak_model::network::Capabilities) -> bool,
+        can: impl Fn(icebreak_model::capability::RoomCapabilities) -> bool,
     ) -> Option<&ChatRoom> {
         self.selected_room()
-            .filter(|room| room.direct && !room.request && can(&room.capabilities))
+            .filter(|room| room.direct && !room.request && can(room.capabilities))
     }
 
     /// Where a search from the selected conversation looks: a DM itself,
-    /// and a Discord server channel's whole server, as Discord's does.
+    /// and a server channel's whole server, as Discord's does.
     pub fn search_place(&self) -> Option<String> {
-        let room = self.conversation_that(|can| can.search)?;
-        Some(match discord::parse_room(&room.id) {
-            Some((guild, _)) if !room.direct => discord::server_id(guild),
-            _ => room.id.clone(),
-        })
+        let room = self.conversation_that(|can| can.contains(Capability::Search))?;
+        Some(
+            ids::server_of(&room.id)
+                .filter(|_| !room.direct)
+                .unwrap_or(&room.id)
+                .to_owned(),
+        )
     }
 
     /// The search showing beside the selected conversation.
     /// It runs on every frame, so it compares the places without writing
     /// [`Self::search_place`] out.
     pub fn search_shown(&self) -> Option<&Search> {
-        let room = self.conversation_that(|can| can.search)?;
+        let room = self.conversation_that(|can| can.contains(Capability::Search))?;
         let search = self.search.as_ref()?;
-        let here = match discord::parse_room(&room.id) {
-            Some((guild, _)) if !room.direct => discord::parse_server(&search.place) == Some(guild),
-            _ => search.place == room.id,
-        };
+        let here = search.place
+            == ids::server_of(&room.id)
+                .filter(|_| !room.direct)
+                .unwrap_or(&room.id);
         here.then_some(search)
     }
 
@@ -167,10 +190,10 @@ impl AppState {
     /// request.
     pub fn conversation_that(
         &self,
-        can: impl Fn(&icebreak_model::network::Capabilities) -> bool,
+        can: impl Fn(icebreak_model::capability::RoomCapabilities) -> bool,
     ) -> Option<&ChatRoom> {
         self.selected_room().filter(|room| {
-            self.shows_text() && !room.locked && !room.request && can(&room.capabilities)
+            self.shows_text() && !room.locked && !room.request && can(room.capabilities)
         })
     }
 
@@ -212,7 +235,8 @@ impl AppState {
         };
         let query = picker.query.trim().to_lowercase();
         let present = self.dm_people();
-        self.friends
+        self.discord()
+            .friends
             .iter()
             .filter(|friend| !present.contains(friend.id.as_str()))
             .filter(|friend| {
@@ -229,14 +253,14 @@ impl AppState {
                 room.id == id
                     // A Discord DM or group DM has a call; a request waits for an answer.
                     && (room.voice
-                        || (room.direct && room.capabilities.dm_calls && !room.request))
+                        || (room.direct && room.capabilities.contains(Capability::DmCalls) && !room.request))
                     && !room.locked
                     && !room.join_locked
                     && if room.network == Network::Discord {
-                        self.discord_online && !self.busy
+                        self.discord().online && !self.busy
                     } else {
                         self.preview
-                            || (self.trusted && self.online && room.encrypted && !self.busy)
+                            || (self.primary().trusted && self.online && room.encrypted && !self.busy)
                     }
             })
     }

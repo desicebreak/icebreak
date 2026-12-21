@@ -15,21 +15,19 @@ doctest = false
 
 [features]
 default = ["plugins"]
-# Matrix beside Discord, as icebreak-rune's feature of the same name.
-matrix = ["icebreak-app-state/matrix", "icebreak-rune-kit/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-app-account/plugins", "icebreak-app-state/plugins", "icebreak-protocol/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
 testing = ["icebreak-rune-kit/testing"]
 
 [dependencies]
-icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-account = { path = "../icebreak-app-account" }
 icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
-icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state" }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
-icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together. The kit picks Rune's features by platform, and

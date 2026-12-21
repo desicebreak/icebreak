@@ -75,8 +75,8 @@ impl ComposeActions for Application {
             room: room_id.clone(),
             ..VoiceRecording::default()
         });
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::StartVoiceRecording {
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::StartVoiceRecording {
                 room: room_id,
                 device: self.state.voice.microphone.clone(),
             },
@@ -91,8 +91,8 @@ impl ComposeActions for Application {
             self.state.voice_recording = Some(recording);
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CancelVoiceRecording,
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::CancelVoiceRecording,
         ))]
     }
 
@@ -100,7 +100,7 @@ impl ComposeActions for Application {
         self.state
             .voice_recording
             .take_if(|recording| !recording.sending)
-            .map(|_| Effect::Backend(Command::Discord(DiscordCommand::CancelVoiceRecording)))
+            .map(|_| Effect::Backend(Command::Media(MediaCommand::CancelVoiceRecording)))
     }
 
     fn send_voice_recording(&mut self) -> Vec<Effect> {
@@ -119,8 +119,8 @@ impl ComposeActions for Application {
             Some(Compose::Reply { item, ping, .. }) => (Some(item), ping),
             _ => (None, true),
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SendVoiceRecording {
+        vec![Effect::Backend(Command::Media(
+            MediaCommand::SendVoiceRecording {
                 room,
                 reply_to,
                 reply_ping,
@@ -134,8 +134,7 @@ impl ComposeActions for Application {
         let (Some(room), Some(('@', query))) = (self.state.selected.clone(), query) else {
             return vec![];
         };
-        let in_server =
-            discord::parse_room(&room).is_some_and(|(guild, _)| guild != discord::DM_GUILD);
+        let in_server = ids::split_room(&room).is_some_and(|(guild, _)| guild != ids::DM);
         if self.state.preview
             || !in_server
             || query.is_empty()
@@ -148,8 +147,8 @@ impl ComposeActions for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SearchMembers { room, query },
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::SearchMembers { room, query },
         ))]
     }
 
@@ -194,12 +193,15 @@ impl ComposeActions for Application {
             #[cfg(not(feature = "plugins"))]
             let held = false;
             if !held {
-                effects.push(Effect::Backend(Command::Typing {
+                effects.push(Effect::Backend(Command::Room(RoomCommand::Typing {
                     room: id.clone(),
                     typing,
-                }));
+                })));
             }
-            effects.push(Effect::Backend(Command::SaveDraft { room: id, body }));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::SaveDraft {
+                room: id,
+                body,
+            })));
             effects
         }
     }
@@ -322,7 +324,7 @@ impl ComposeActions for Application {
         let kept: Vec<Candidate> = self
             .state
             .message(&edit.item)
-            .filter(|_| Network::of(&edit.room) == Network::Discord)
+            .filter(|_| Network::of(&edit.room).info().markup == Markup::ChatMarkdown)
             .map(|message| unambiguous(message.mentions.iter().filter_map(kept_mention).collect()))
             .unwrap_or_default();
         let body = self.outgoing_body(&edit.room, &edit.text, kept);
@@ -342,11 +344,11 @@ impl ComposeActions for Application {
         self.state.sending = Some(edit.room.clone());
         self.state.notice = None;
         self.state.mention_query = None;
-        vec![Effect::Backend(Command::Edit {
+        vec![Effect::Backend(Command::Room(RoomCommand::Edit {
             room: edit.room,
             item: edit.item,
             body,
-        })]
+        }))]
     }
 
     fn outgoing_body(&self, room: &str, text: &str, kept: Vec<Candidate>) -> String {
@@ -365,7 +367,7 @@ impl ComposeActions for Application {
         };
         candidates.extend(kept);
         let wired = mention::wire(&text, &candidates);
-        if Network::of(room) == Network::Discord && wired.contains(':') {
+        if Network::of(room).info().markup == Markup::ChatMarkdown && wired.contains(':') {
             let unlock = self.unlocks_emoji();
             let mut usable: Vec<CustomEmoji> = self
                 .emoji_sets_as(Some(room), unlock)

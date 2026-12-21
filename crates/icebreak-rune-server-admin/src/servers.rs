@@ -3,7 +3,7 @@
 //! duplicate / delete dialog, and the server header menu.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction, PlaceAction, SettingsAction};
 use icebreak_model::chat::ChannelKind;
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
@@ -39,7 +39,8 @@ impl WindowServers for Window {
                 } else if self.servers_ui.create_name.text != self.servers_ui.told_create_name {
                     let next = self.servers_ui.create_name.text.clone();
                     self.servers_ui.told_create_name.clone_from(&next);
-                    self.client.dispatch(Action::CreateServerName(next));
+                    self.client
+                        .dispatch(Action::Place(PlaceAction::CreateServerName(next)));
                 }
             }
         }
@@ -62,7 +63,8 @@ impl WindowServers for Window {
                 } else if self.servers_ui.join_input.text != self.servers_ui.told_join_input {
                     let next = self.servers_ui.join_input.text.clone();
                     self.servers_ui.told_join_input.clone_from(&next);
-                    self.client.dispatch(Action::EditInvite(next));
+                    self.client
+                        .dispatch(Action::Place(PlaceAction::EditInvite(next)));
                 }
             }
         }
@@ -123,7 +125,7 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
             false,
             move |w| {
                 w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::OpenInvite(inv_id.clone()));
+                w.dispatch(Action::Place(PlaceAction::OpenInvite(inv_id.clone())));
             },
         ))
         .child(menu_item(
@@ -133,10 +135,10 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
             false,
             move |w| {
                 w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::NewChannel {
+                w.dispatch(Action::Place(PlaceAction::NewChannel {
                     place: chan_id.clone(),
                     kind: ChannelKind::Text,
-                });
+                }));
             },
         ));
     if has_settings {
@@ -147,7 +149,9 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
             false,
             move |w| {
                 w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::OpenServerSettings(settings_id.clone()));
+                w.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+                    settings_id.clone(),
+                )));
             },
         ));
     }
@@ -159,7 +163,7 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
             false,
             |w| {
                 w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::BrowseChannels);
+                w.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
             },
         ));
     }
@@ -170,7 +174,7 @@ pub fn server_menu(w: &Window, server_id: &str) -> El {
         true,
         move |w| {
             w.servers_ui.server_menu_open = false;
-            w.dispatch(Action::AskLeaveServer(leave_id.clone()));
+            w.dispatch(Action::Place(PlaceAction::AskLeaveServer(leave_id.clone())));
         },
     ));
 

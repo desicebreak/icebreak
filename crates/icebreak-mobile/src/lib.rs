@@ -14,16 +14,19 @@ mod secrets;
 use std::{path::PathBuf, sync::Arc};
 
 use anyhow::Context;
-use icebreak_protocol::runtime::BackgroundRuntime;
+use icebreak_protocol::{backend::Network, runtime::BackgroundRuntime};
 use icebreak_rune::{Build, Options};
 
 /// Opens the window and runs until Icebreak quits, keeping its data in `root`.
 pub fn run(root: PathBuf) -> anyhow::Result<()> {
     icebreak_core::init_tls()?;
+    icebreak_core::chat::register(Arc::new([
+        Arc::new(icebreak_discord_text::network::DiscordNetwork) as Arc<dyn Network>,
+    ]));
     let runtime = Arc::new(BackgroundRuntime::new().context("could not start background workers")?);
     // Before anything reads a login: `keyring` has no store on Android.
     icebreak_discord_api::token_store::install(Box::new(secrets::Keystore::system()));
-    icebreak_core::keep_discord_files(&root);
+    icebreak_core::prepare(&root);
     let version = env!("CARGO_PKG_VERSION");
     icebreak_rune::run(
         runtime,

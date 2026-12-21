@@ -204,6 +204,12 @@ pub fn keep_in(data_dir: PathBuf) {
     // Drop any previous database handle before opening the new path.
     *lock(&DB) = None;
     *lock(&DIR) = Some(data_dir.clone());
+    // The app and the plugins find kept pictures through the model, which
+    // names no network.
+    icebreak_model::kept::keep_pictures_with(|url| {
+        media::kept_picture(url)
+            .map(|kept| Box::new(kept) as Box<dyn icebreak_model::kept::KeptFile>)
+    });
     let db = match DiscordDb::open(&data_dir.join("discord.db")) {
         Ok(db) => {
             let db = Arc::new(db);
@@ -224,7 +230,7 @@ pub fn keep_in(data_dir: PathBuf) {
             && !previews.exists()
         {
             let _ = std::fs::rename(&pictures, &earlier);
-            let _ = std::fs::create_dir_all(previews);
+            let _ = media::private_folder(previews);
         }
         std::thread::spawn(move || {
             let _ = std::fs::remove_dir_all(&earlier);

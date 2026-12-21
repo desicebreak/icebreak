@@ -1,5 +1,15 @@
 use super::*;
 
+/// Channels kept after closing, so going back to one shows it at once, and
+/// of each, the newest messages kept. Decoded previews use one eight MiB
+/// cache across these channels and come back from disk after eviction.
+pub const KEPT_CHANNELS: usize = 40;
+pub const KEPT_MESSAGES: usize = 200;
+
+/// The categories message requests are listed under in the DM list.
+pub const REQUESTS: &str = "Message requests";
+pub const SPAM: &str = "Spam";
+
 /// One of the two members shown on a group DM's fallback icon when it has no
 /// custom icon and more than two members.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -15,7 +25,7 @@ pub struct ChatRoom {
     /// The network it's on, which its id names too.
     pub network: Network,
     /// What its network lets Icebreak do here.
-    pub capabilities: Capabilities,
+    pub capabilities: RoomCapabilities,
     pub name: String,
     pub direct: bool,
     pub voice: bool,
@@ -78,7 +88,7 @@ pub struct ChatRoom {
     /// A Discord DM call here is ringing this account.
     pub incoming: bool,
     /// The address of a Discord DM's picture: the other person's avatar or
-    /// the group's icon. See [`DiscordCommand::Pictures`].
+    /// the group's icon. See [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// When a group DM has no custom icon and more than two members, the two
     /// members whose overlapping avatars form its fallback icon.
@@ -125,6 +135,13 @@ pub struct ChatRoom {
     /// When the session of a Discord voice channel with people in it
     /// started, in Unix seconds, as Discord says; its row counts from it.
     pub voice_started: Option<u64>,
+    /// What this account may do here, worked out by its network as it
+    /// lists the room: a Discord channel's or thread's from its server's
+    /// roles, the channel's overwrites and a timeout, and a Matrix room's
+    /// from its power levels. None in a Discord DM, which has no
+    /// permissions: what it allows is in `read_only`, `can_attach` and
+    /// `reacts`. A bit test, kept up to date as the room is listed again.
+    pub allowed: Permissions,
 }
 
 impl ChatRoom {
@@ -224,7 +241,7 @@ pub struct FriendRequest {
     /// Their Discord user id.
     pub id: String,
     pub name: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// Sent to this account, rather than by it.
     pub incoming: bool,
@@ -240,7 +257,7 @@ pub struct Blocked {
     pub name: String,
     /// Their username, such as `ann`, when their name is a display name.
     pub username: Option<String>,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
 }
 
@@ -252,7 +269,7 @@ pub struct Friend {
     /// The nickname this account gave them, else their name.
     pub name: String,
     pub nickname: Option<String>,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// The address of the decoration they wear around it.
     pub decoration: Option<Arc<str>>,

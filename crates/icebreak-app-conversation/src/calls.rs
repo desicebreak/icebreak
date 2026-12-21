@@ -246,7 +246,7 @@ impl CallsActions for Application {
             .find(|listed| listed.id == room)
             .and_then(|listed| listed.people.iter().find(|person| person.id == user));
         let me = call.is_some_and(|person| person.local)
-            || self.state.discord_user.as_ref() == Some(&user);
+            || self.state.discord().user.as_ref() == Some(&user);
         let streaming = call.is_some_and(|person| person.streaming)
             || listed.is_some_and(|person| person.streaming);
         let mut effects = self.dispatch(Action::Open(room.clone()));

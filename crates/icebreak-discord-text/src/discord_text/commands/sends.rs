@@ -3,7 +3,7 @@ use super::*;
 /// Forwards a Discord message to another Discord conversation, as Discord's
 /// client does, then sends `note` there. Discord turns down a forward
 /// between networks.
-/// Posts a poll in a Discord conversation, as [`Event::PollPosted`] says.
+/// Posts a poll in a Discord conversation, as [`RoomEvent::PollPosted`] says.
 pub(super) fn send_poll(
     discord: Result<&Discord, &str>,
     room: String,
@@ -13,19 +13,19 @@ pub(super) fn send_poll(
     let place =
         discord::parse_room(&room).map(|(guild, channel)| [guild, channel].map(str::to_owned));
     let (discord, Some([guild, channel])) = (discord, place) else {
-        let _ = events.send(Event::PollPosted {
+        let _ = events.send(Event::Room(RoomEvent::PollPosted {
             room,
             result: Err(NOT_DISCORD.into()),
-        });
+        }));
         return;
     };
     let discord = match discord {
         Ok(discord) => discord.clone(),
         Err(why) => {
-            let _ = events.send(Event::PollPosted {
+            let _ = events.send(Event::Room(RoomEvent::PollPosted {
                 room,
                 result: Err(why.into()),
-            });
+            }));
             return;
         }
     };
@@ -48,7 +48,7 @@ pub(super) fn send_poll(
             .send_poll(&guild, &channel, &poll)
             .await
             .map_err(|error| format!("Couldn't post the poll: {error}"));
-        let _ = events.send(Event::PollPosted { room, result });
+        let _ = events.send(Event::Room(RoomEvent::PollPosted { room, result }));
     });
 }
 
@@ -62,11 +62,11 @@ pub(super) fn forward(
     events: &UnboundedSender<Event>,
 ) {
     let fail = |why: String| {
-        let _ = events.send(Event::Forwarded {
+        let _ = events.send(Event::Room(RoomEvent::Forwarded {
             request,
             room: target.to_owned(),
             result: Err(ForwardFailure::Forward(why)),
-        });
+        }));
     };
     let discord = match discord {
         Ok(discord) => discord,
@@ -119,11 +119,11 @@ pub(super) fn forward(
                     ForwardFailure::Note(error.to_string())
                 });
         }
-        let _ = events.send(Event::Forwarded {
+        let _ = events.send(Event::Room(RoomEvent::Forwarded {
             request,
             room,
             result,
-        });
+        }));
     });
 }
 
@@ -140,10 +140,10 @@ pub(super) fn peek(
     let place =
         discord::parse_room(&room).map(|(guild, channel)| (guild.to_owned(), channel.to_owned()));
     let (Ok(discord), Some((guild, channel))) = (discord, place) else {
-        let _ = events.send(Event::Peeked {
+        let _ = events.send(Event::Room(RoomEvent::Peeked {
             room,
             result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-        });
+        }));
         return;
     };
     let previews = channels.previews.clone();
@@ -152,7 +152,7 @@ pub(super) fn peek(
         .and_then(|kept| kept.newest(icebreak_model::chat::PEEK_MESSAGES))
     {
         let result = Ok(peeked(discord, &room, &kept, &previews));
-        let _ = events.send(Event::Peeked { room, result });
+        let _ = events.send(Event::Room(RoomEvent::Peeked { room, result }));
         return;
     }
     let (discord, events) = (discord.clone(), events.clone());
@@ -167,7 +167,7 @@ pub(super) fn peek(
                 Err(error.to_string())
             }
         };
-        let _ = events.send(Event::Peeked { room, result });
+        let _ = events.send(Event::Room(RoomEvent::Peeked { room, result }));
     });
 }
 
@@ -185,10 +185,10 @@ pub(super) fn unreads(
     let place =
         discord::parse_room(&room).map(|(guild, channel)| (guild.to_owned(), channel.to_owned()));
     let (Ok(discord), Some((guild, channel))) = (discord, place) else {
-        let _ = events.send(Event::Unreads {
+        let _ = events.send(Event::Room(RoomEvent::Unreads {
             room,
             result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-        });
+        }));
         return;
     };
     let after = after
@@ -219,7 +219,7 @@ pub(super) fn unreads(
                 Err(error.to_string())
             }
         };
-        let _ = events.send(Event::Unreads { room, result });
+        let _ = events.send(Event::Room(RoomEvent::Unreads { room, result }));
     });
 }
 

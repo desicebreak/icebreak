@@ -62,17 +62,17 @@ impl PluginsCallsPlaces for Application {
                 // A conversation is muted through its own menu, and a channel
                 // or a server through its notifications, as each does when a
                 // person picks Mute.
-                let mut effects = self.dispatch(AppAction::MuteDm {
+                let mut effects = self.dispatch(AppAction::Place(PlaceAction::MuteDm {
                     room: room.clone(),
                     muting: Self::plugin_muting(muting),
-                });
+                }));
                 if effects.is_empty() {
-                    effects = self.dispatch(AppAction::ChangeNotifications {
+                    effects = self.dispatch(AppAction::Place(PlaceAction::ChangeNotifications {
                         place: room,
                         change: icebreak_model::chat::NotificationChange::Mute(
                             Self::plugin_muting(muting),
                         ),
-                    });
+                    }));
                 }
                 (effects, done)
             }
@@ -122,9 +122,10 @@ impl PluginsCallsPlaces for Application {
                 let Some(guild) = self.plugin_server(&server) else {
                     return (Vec::new(), not_listed(&server));
                 };
-                let mut effects = self.dispatch(AppAction::OpenServerSettings(
-                    icebreak_app_state::discord::server_id(&guild),
-                ));
+                let mut effects =
+                    self.dispatch(AppAction::Settings(SettingsAction::OpenServerSettings(
+                        icebreak_model::ids::server_in(Network::Discord, &guild),
+                    )));
                 if self.state.server_settings.is_none() {
                     return (
                         effects,
@@ -135,12 +136,14 @@ impl PluginsCallsPlaces for Application {
                         },
                     );
                 }
-                effects.extend(self.dispatch(AppAction::ServerSettingsSection(
-                    icebreak_protocol::chat::SettingsSection::Roles,
+                effects.extend(self.dispatch(AppAction::Settings(
+                    SettingsAction::ServerSettingsSection(
+                        icebreak_protocol::chat::SettingsSection::Roles,
+                    ),
                 )));
-                effects.extend(self.dispatch(AppAction::Roles(
+                effects.extend(self.dispatch(AppAction::Settings(SettingsAction::Roles(
                     icebreak_app_state::RoleInput::Open(Some(role)),
-                )));
+                ))));
                 (effects, done)
             }
             AppCall::StartReply { room, message } => {

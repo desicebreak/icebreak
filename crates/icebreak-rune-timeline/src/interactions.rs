@@ -1,7 +1,7 @@
 //! Discord bot interactive message components (buttons, select menus, cards)
 //! and window-local sync state for bot interaction modals and select menus.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage};
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
@@ -42,7 +42,8 @@ impl WindowInteractions for Window {
                 {
                     let next = self.interactions_ui.select_query.text.clone();
                     self.interactions_ui.told_select_query.clone_from(&next);
-                    self.client.dispatch(Action::SearchSelect(next));
+                    self.client
+                        .dispatch(Action::Overlay(OverlayAction::SearchSelect(next)));
                 }
             }
         }
@@ -76,7 +77,10 @@ impl WindowInteractions for Window {
                             let next = self.interactions_ui.modal_inputs[index].text.clone();
                             self.interactions_ui.told_modal_values[index].clone_from(&next);
                             self.client
-                                .dispatch(Action::SetModalField { index, value: next });
+                                .dispatch(Action::Overlay(OverlayAction::SetModalField {
+                                    index,
+                                    value: next,
+                                }));
                         } else if value != &self.interactions_ui.told_modal_values[index] {
                             self.interactions_ui.modal_inputs[index].replace_text(value.clone());
                             self.interactions_ui.told_modal_values[index].clone_from(value);
@@ -221,10 +225,10 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
                 .child(text("▾").font(type_::SMALL).color(look.muted));
             if !*disabled {
                 trigger = trigger.hover(look.hover).on_press(move |w: &mut Window| {
-                    w.dispatch(Action::OpenSelect {
+                    w.dispatch(Action::Overlay(OverlayAction::OpenSelect {
                         item: item.clone(),
                         custom_id: cid.clone(),
-                    });
+                    }));
                 });
             }
             trigger
@@ -293,10 +297,10 @@ fn card_button(w: &Window, item: &str, key: String, btn: &CardButton) -> El {
             let item = item.to_owned();
             let cid = cid.clone();
             el_btn = el_btn.hover(look.hover).on_press(move |w: &mut Window| {
-                w.dispatch(Action::UseButton {
+                w.dispatch(Action::Overlay(OverlayAction::UseButton {
                     item: item.clone(),
                     custom_id: cid.clone(),
-                });
+                }));
             });
         }
     }
@@ -311,7 +315,7 @@ fn store_link(w: &Window, item: &str, btn: &CardButton) -> Option<String> {
     let app = message.application_id.clone().or_else(|| {
         message
             .bot
-            .then(|| icebreak_app_state::discord::sender_user(&message.sender))
+            .then(|| icebreak_model::ids::sender_of(&message.sender))
             .flatten()
             .map(str::to_owned)
     })?;

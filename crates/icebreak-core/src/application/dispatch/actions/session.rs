@@ -4,7 +4,7 @@ use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::state::prelude::*;
 use icebreak_model::voice::Phase;
-use icebreak_protocol::chat::Start;
+use icebreak_protocol::backend::Which;
 
 /// The arms of the `match` in `mod.rs` for signing in, calls, friends, pins and unreads. It sends this only the [`Action`]s of this group.
 pub(super) trait ActionsSession {
@@ -14,25 +14,29 @@ pub(super) trait ActionsSession {
 impl ActionsSession for Application {
     fn actions_session(&mut self, action: Action) -> Vec<Effect> {
         match action {
-            Action::Login {
-                homeserver,
-                username,
-                password,
-            } => self.login(homeserver, username, password),
+            Action::AddAccount(network) => self.add_account(network),
+            Action::SignInAnswer(answers) => self.sign_in_answer(answers),
+            Action::CancelSignIn => self.cancel_sign_in(),
+            Action::SwitchAccount(network, id) => self.switch_account(network, id),
+            Action::RemoveAccount(network, id) => self.remove_account(network, id),
             Action::Restore => {
-                if self.state.busy || self.state.account.is_some() || self.state.preview {
+                if self.state.busy || self.state.primary().signed_in.is_some() || self.state.preview
+                {
                     vec![]
                 } else {
-                    self.start(Start::Restore)
+                    self.start(Which::Saved)
                 }
             }
             Action::Recover(key) => self.recover(key),
             Action::RefreshTrust => {
-                if self.state.busy || self.state.preview || self.state.account.is_none() {
+                if self.state.busy || self.state.preview || self.state.primary().signed_in.is_none()
+                {
                     return vec![];
                 }
                 self.state.busy = true;
-                vec![Effect::Backend(Command::RefreshTrust)]
+                vec![Effect::Backend(Command::Account(
+                    AccountCommand::RefreshTrust,
+                ))]
             }
             Action::RetrySync => {
                 if self.state.busy || self.state.preview {
@@ -40,11 +44,11 @@ impl ActionsSession for Application {
                 }
                 // Each account that is offline tries again.
                 let mut effects = vec![];
-                if self.state.discord_linked && !self.state.discord_online {
-                    effects.push(Effect::Backend(Command::Discord(DiscordCommand::Reconnect)));
+                if self.state.discord().linked && !self.state.discord().online {
+                    effects.push(Effect::Backend(Command::Account(AccountCommand::Reconnect)));
                 }
-                if self.state.account.is_some() {
-                    effects.push(Effect::Backend(Command::RetrySync));
+                if self.state.primary().signed_in.is_some() {
+                    effects.push(Effect::Backend(Command::Account(AccountCommand::RetrySync)));
                 }
                 effects
             }
@@ -55,18 +59,16 @@ impl ActionsSession for Application {
             Action::NavigateBack => self.walk_history(true),
             Action::NavigateForward => self.walk_history(false),
             Action::LoadCallRegions => {
-                if !self.state.discord_online
+                if !self.state.discord().online
                     || self.state.call_regions.as_ref().is_some_and(Result::is_ok)
                 {
                     return vec![];
                 }
                 self.state.call_regions = None;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::CallRegions,
-                ))]
+                vec![Effect::Backend(Command::Room(RoomCommand::CallRegions))]
             }
             Action::SetCallRegion { room, region } => {
-                let eligible = self.state.discord_online
+                let eligible = self.state.discord().online
                     && self.state.voice.phase == Phase::Connected
                     && self.state.voice.room.as_ref() == Some(&room)
                     && self.state.rooms.iter().any(|known| {
@@ -83,18 +85,21 @@ impl ActionsSession for Application {
                 if !eligible {
                     return vec![];
                 }
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SetCallRegion { room, region },
-                ))]
+                vec![Effect::Backend(Command::Room(RoomCommand::SetCallRegion {
+                    room,
+                    region,
+                }))]
             }
             Action::AcceptCall(id) => self.accept_call(id),
-            Action::DeclineCall(room) => vec![Effect::Backend(Command::Discord(
-                DiscordCommand::DeclineCall { room },
-            ))],
+            Action::DeclineCall(room) => {
+                vec![Effect::Backend(Command::Room(RoomCommand::DeclineCall {
+                    room,
+                }))]
+            }
             // Discord takes no request to someone blocked.
             Action::Befriend(user) => match self.state.relation(&user) {
                 Relation::Stranger | Relation::Incoming if !self.state.is_blocked(&user) => {
-                    vec![Effect::Backend(Command::Discord(DiscordCommand::Friend {
+                    vec![Effect::Backend(Command::People(PeopleCommand::Friend {
                         user,
                         add: true,
                     }))]
@@ -103,7 +108,7 @@ impl ActionsSession for Application {
             },
             Action::RemoveFriendRequest(user) => match self.state.relation(&user) {
                 Relation::Incoming | Relation::Outgoing => {
-                    vec![Effect::Backend(Command::Discord(DiscordCommand::Friend {
+                    vec![Effect::Backend(Command::People(PeopleCommand::Friend {
                         user,
                         add: false,
                     }))]

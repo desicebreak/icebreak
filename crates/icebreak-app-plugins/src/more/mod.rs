@@ -187,8 +187,8 @@ impl PluginsMoreHelpers for Application {
                 .cloned();
             Value::Array(custom.chain(theirs).collect())
         });
-        vec![AppEffect::Backend(Command::Discord(
-            icebreak_protocol::chat::DiscordCommand::PluginPresence { id, activities },
+        vec![AppEffect::Backend(Command::Plugin(
+            icebreak_protocol::chat::PluginCommand::Presence { id, activities },
         ))]
     }
 }

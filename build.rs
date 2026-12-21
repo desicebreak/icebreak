@@ -65,17 +65,23 @@ fn checkout_info() -> Option<(String, String)> {
         "HEAD",
         "--git-path",
         "logs/HEAD",
+        "--git-path",
+        "packed-refs",
     ])?;
-    let mut paths = paths.lines();
+    let mut lines = paths.lines();
     // Only this directory's own repository counts: source unpacked inside
     // another one, as a package build may do, isn't at that one's commit.
     // `--show-prefix` is empty at a repository's top, also in a worktree.
-    if !paths.next()?.is_empty() {
+    if !lines.next()?.is_empty() {
         return None;
     }
-    // A new commit or a checkout moves HEAD, and appends to its log, which
-    // also changes when HEAD stays on a branch that gains a commit.
-    for path in paths.map(PathBuf::from).filter(|path| path.exists()) {
+    // A checkout moves HEAD. A branch that gains a commit changes the
+    // branch's own ref file, or `packed-refs` where Git packed it, and
+    // appends to HEAD's log where the checkout keeps one.
+    let branch = git(&["symbolic-ref", "-q", "HEAD"])
+        .and_then(|branch| git(&["rev-parse", "--git-path", branch.trim()]));
+    let watched = lines.chain(branch.as_deref().map(str::trim));
+    for path in watched.map(PathBuf::from).filter(|path| path.exists()) {
         println!("cargo:rerun-if-changed={}", path.display());
     }
     let info = git(&[

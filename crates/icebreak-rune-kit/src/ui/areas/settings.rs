@@ -30,6 +30,11 @@ pub struct Ui {
     pub camera_note: String,
     /// Advanced: the log as last read, or why it couldn't be.
     pub logs: Option<Result<String, String>>,
+    /// Networks: the text fields of the settings that take a line, by
+    /// `<network id>.<key>`, made as the person first types in one.
+    pub network_edits: std::collections::HashMap<String, TextEdit>,
+    /// Networks: why a network refused what was last set, by the same keys.
+    pub network_errors: std::collections::HashMap<String, String>,
     /// Game Activity's editors and what they last said.
     pub games: crate::ui::settings::GamesUi,
     /// The Sounds page's call tone preview and entrance sound chooser.

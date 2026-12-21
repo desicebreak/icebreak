@@ -299,13 +299,9 @@ msgstr "@ aus"
 msgid "@ On"
 msgstr "@ an"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "@you:matrix.org"
 msgstr "@du:matrix.org"
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked."
-msgstr "Ton und Video eines Anrufs laufen nicht darüber. Nutze nur einen Proxy, dem du vertraust. Mit socks5h:// schlägt der Proxy die Adressen von Discord nach, falls dein Netzwerk das blockiert."
 
 #: crates/icebreak-rune-timeline/src/embed.rs
 msgid "A card, \"{}\", hidden while link previews are off."
@@ -354,6 +350,10 @@ msgstr "Jedes Mal, wenn jemand dem Anruf beitritt oder ihn verlässt, wird ein n
 #: crates/icebreak-rune-people/src/profile_editor/mod.rs
 msgid "A nickname can be up to {} characters."
 msgstr "Ein Spitzname darf bis zu {} Zeichen lang sein."
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "A packet of your own"
+msgstr ""
 
 #: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
@@ -1291,7 +1291,7 @@ msgstr "ANTWORTEN"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "Alle Änderungen gehen verloren, wenn du jetzt beendest."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Wer dein Token hat, kann dein Konto nutzen. Füge es nur hier ein und gib es niemals weiter."
 
@@ -1323,7 +1323,7 @@ msgstr "App-Symbol"
 msgid "Applied theme"
 msgstr "Angewendetes Design"
 
-#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
 msgid "Apply"
 msgstr "Anwenden"
 
@@ -1530,10 +1530,6 @@ msgstr "Banns"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Bans by default are by account and IP.\nA user can circumvent an IP ban by using a proxy.\nBan circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "Standardmäßig gelten Bans für das Konto und die IP-Adresse.\nEin Benutzer kann einen IP-Ban mit einem Proxy umgehen.\nBan-Umgehung lässt sich sehr erschweren, indem du die Telefonverifizierung in den Sicherheitseinstellungen aktivierst."
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Before a call connects, sends a few small packets to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
-msgstr "Sendet vor dem Verbinden eines Anrufs ein paar kleine Pakete an den Sprachserver und wartet dann, wie Discord Drover. Der Beitritt dauert um die Wartezeit länger."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Before searching, we need to index this server. Give us a bit."
@@ -1835,7 +1831,7 @@ msgstr "Kanäle, die du in Icebreak liest, gelten auch in den Discord-Apps als g
 msgid "Chat message display"
 msgstr "Darstellung der Chat-Nachrichten"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Check again"
 msgstr "Erneut prüfen"
 
@@ -2127,7 +2123,7 @@ msgstr "Mit einem anderen Client verbunden"
 msgid "Connecting to {}'s stream..."
 msgstr "Verbinde mit dem Stream von {}..."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Connecting..."
 msgstr "Verbindung wird hergestellt ..."
 
@@ -2831,7 +2827,7 @@ msgstr "Discord verlangt zuerst ein Captcha. Löse es in deinem Browser."
 msgid "Discord asks for a passkey or security key, which Icebreak can't use. Confirm in Discord's app, then try again."
 msgstr "Discord verlangt einen Passkey oder Sicherheitsschlüssel. Icebreak unterstützt diese Methode nicht. Bestätige die Anmeldung in der Discord-App und versuche es erneut."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord erlaubt bei persönlichen Konten keine Apps wie Icebreak. Wenn du dein Konto verknüpfst, riskierst du eine Sperre."
 
@@ -2863,17 +2859,13 @@ msgstr "Discord zeigt alles davon als den eingegebenen Text an. Aus zeigt Nachri
 msgid "Discord thinks {} may be spam"
 msgstr "Discord vermutet, dass {} Spam sein könnte"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Discord token"
 msgstr "Discord-Token"
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Discord voice and its level aren't available on this system yet."
 msgstr "Discord-Sprache und ihr Pegel sind auf diesem System noch nicht verfügbar."
-
-#: crates/icebreak-rune-settings/src/signin.rs
-msgid "Discord wants to check you're a person before it links your account. Icebreak opened the check in your browser; linking finishes once it's solved."
-msgstr "Vor der Verknüpfung deines Kontos möchte Discord prüfen, ob du ein Mensch bist. Icebreak hat die Prüfung in deinem Browser geöffnet. Sobald du sie abgeschlossen hast, wird dein Konto verknüpft."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord's own app sends the channel's bitrate, 64 kbps unless the server changes it, and at most 384 kbps on a server with three boosts, which is as far as this goes."
@@ -3555,9 +3547,9 @@ msgstr "Für ein Mikrofon, das du mit EasyEffects und Ähnlichem bearbeitest. Sc
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Für ein Mikrofon, das du mit Equalizer APO und Ähnlichem bearbeitest. Schaltet Echounterdrückung, Rauschunterdrückung, automatische Verstärkung, Stimmangleichung und das Voice Gate aus, sodass die Sprachaktivierung dauerhaft sendet. Push-to-Talk funktioniert weiterhin. Beim Einschalten laufen auch die Windows-Effekte, die Equalizer APO braucht."
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "For Discord's messages, pictures, captchas and the connections calls start with."
-msgstr "Für Discords Nachrichten, Bilder, Captchas und die Verbindungen, mit denen Anrufe starten."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
+msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -3883,9 +3875,9 @@ msgstr "Höhere Qualität"
 msgid "Highest"
 msgstr "Höchste"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Hints to your router that voice packets are high priority."
-msgstr "Weist deinen Router darauf hin, dass Sprachpakete hohe Priorität haben."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
+msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -3895,7 +3887,7 @@ msgstr "Halte Alt über einem Kanal oder einer DM, um die neuesten Nachrichten z
 msgid "Hold shift when clearing embeds to skip this modal."
 msgstr "Halte beim Entfernen von Embeds Shift gedrückt, um diesen Dialog zu überspringen."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "HOMESERVER"
 msgstr "HOMESERVER"
 
@@ -4014,6 +4006,10 @@ msgstr "Icebreak zeichnet mit der CPU."
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak zeichnet mit der GPU und mit der CPU, wenn keine GPU startet."
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr ""
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4150,6 +4146,18 @@ msgstr "{} importiert."
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "In einem Sprachkanal"
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In hex, sent before the packets above."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In milliseconds, at most 500. Empty waits 50, as Drover does."
+msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "In order to change this setting, you must have 2FA enabled on your account."
@@ -4643,7 +4651,7 @@ msgstr "Leicht"
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
 msgstr "Zeilennummern neben Codeblöcken mit mehr als drei Zeilen. Beim Kopieren werden sie weggelassen."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link"
 msgstr "Verknüpfen"
 
@@ -4659,7 +4667,7 @@ msgstr "Neu verknüpfen"
 msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
 msgstr "Verknüpfe dein Discord-Konto, um seine Server und Direktnachrichten in Icebreak zu sehen und an Anrufen teilzunehmen. Die Anmeldung bleibt auf diesem Computer."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
 msgstr "Verknüpfe dein Discord-Konto mit deinem Handy."
 
@@ -4667,7 +4675,7 @@ msgstr "Verknüpfe dein Discord-Konto mit deinem Handy."
 msgid "Linked Channel"
 msgstr "Verknüpfter Kanal"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Linking {}. Tap Log in on your phone to finish."
 msgstr "{} wird verknüpft. Tippe auf deinem Handy auf „Anmelden“, um abzuschließen."
 
@@ -4987,7 +4995,7 @@ msgstr "{} als Spoiler markieren"
 msgid "Marketplace"
 msgstr "Marktplatz"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "MATRIX ID"
 msgstr "MATRIX-ID"
 
@@ -5388,8 +5396,8 @@ msgid "Neon"
 msgstr "Neon"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
-msgid "Network"
-msgstr "Netzwerk"
+msgid "Networks"
+msgstr ""
 
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
@@ -6023,7 +6031,7 @@ msgstr "auf @{}"
 msgid "On hover"
 msgstr "Beim Darüberfahren"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "On your phone, open Discord, go to Settings, tap Scan QR Code, and point the camera here. A new code replaces this one after a couple of minutes."
 msgstr "Öffne Discord auf deinem Handy, gehe zu den Einstellungen, tippe auf „QR-Code scannen“ und richte die Kamera hierher. Nach ein paar Minuten erscheint ein neuer Code."
 
@@ -6203,6 +6211,10 @@ msgstr "Ausgabeoptionen"
 msgid "Overview"
 msgstr "Übersicht"
 
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Packets"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Seite {0} von {1}"
@@ -6211,7 +6223,7 @@ msgstr "Seite {0} von {1}"
 msgid "Partnered or Verified servers must reach out to the Community team for ownership transfer requests. However, our Partner and Verified Server Programs are currently paused and not able to handle any requests."
 msgstr "Server mit Partner- oder Verifiziert-Status müssen sich für Anfragen zur Eigentumsübertragung an das Community-Team wenden. Unsere Partner- und Verifizierte-Server-Programme sind derzeit jedoch pausiert und können keine Anfragen bearbeiten."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "PASSWORD"
 msgstr "PASSWORT"
 
@@ -6234,6 +6246,10 @@ msgstr "Füge einen Einladungslink oder -code ein, um einem Server beizutreten, 
 #: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
 msgid "Paste the token or redirect URL"
 msgstr "Füge den Token oder die Weiterleitungs-URL ein"
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Pasting a token from another app can make Discord sign that app out. The QR code is the safe way to link."
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs
 msgid "Pause"
@@ -6605,7 +6621,7 @@ msgstr "Profi-Tipp:"
 msgid "Protip: "
 msgstr "Profitipp: "
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Proxy"
 msgstr "Proxy"
 
@@ -6637,7 +6653,7 @@ msgstr "Taste für Push-to-Talk"
 msgid "Push to talk release delay"
 msgstr "Push-to-Talk-Nachlaufzeit"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Quality of Service high packet priority"
 msgstr "Hohe Paketpriorität (Quality of Service)"
 
@@ -6757,11 +6773,11 @@ msgstr "Sprachnachricht aufnehmen"
 msgid "Records both channels of your microphone or audio interface and sends them apart."
 msgstr "Nimmt beide Kanäle deines Mikrofons oder Audio-Interfaces auf und sendet sie getrennt."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Recover"
 msgstr "Wiederherstellen"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Recovery key"
 msgstr "Wiederherstellungsschlüssel"
 
@@ -7009,7 +7025,7 @@ msgstr "Wird neu gestartet…"
 msgid "Retry"
 msgstr "Erneut versuchen"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Retry saved session"
 msgstr "Gespeicherte Sitzung erneut versuchen"
 
@@ -7141,7 +7157,7 @@ msgstr "{} speichern"
 msgid "Saving..."
 msgstr "Wird gespeichert ..."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Scan it with the Discord app"
 msgstr "Scanne ihn mit der Discord-App"
 
@@ -7373,7 +7389,7 @@ msgstr "In Threads schreiben"
 msgid "Send Messages in Threads and Posts"
 msgstr "In Threads und Beiträgen schreiben"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Send packets before joining a call"
 msgstr "Vor dem Beitritt zu Anrufen Pakete senden"
 
@@ -7729,7 +7745,7 @@ msgstr "Server-Tags anzeigen"
 msgid "Show Styles"
 msgstr "Stile anzeigen"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Show the code"
 msgstr "Den Code anzeigen"
 
@@ -7777,15 +7793,15 @@ msgstr "Zeigt die Vorschau deines Streams in seiner Auflösung und Bildrate."
 msgid "Sidebar and member list"
 msgstr "Seitenleiste und Mitgliederliste"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in"
 msgstr "Anmelden"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Sign in to Icebreak"
 msgstr "Bei Icebreak anmelden"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
 msgstr "Melde dich mit deinem Matrix-Passwort an. Single Sign-on ist noch nicht verfügbar."
 
@@ -7849,17 +7865,13 @@ msgstr "Einfarbig"
 msgid "Solve the captcha in your browser"
 msgstr "Löse das Captcha in deinem Browser"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Some networks that block calls let them through after a few small packets."
-msgstr "Manche Netzwerke, die Anrufe blockieren, lassen sie nach ein paar kleinen Paketen durch."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Some networks that block calls let them through after a few small packets. Before a call connects, sends the packets below to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
+msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Some programs Icebreak takes for games aren't. Name one by its executable, a file name or a full path (Browse finds one), or by the name shown after Playing, and it isn't shown as the game you play."
 msgstr "Manche Programme hält Icebreak fälschlich für Spiele. Gib ihre ausführbare Datei, einen Dateinamen oder einen vollständigen Pfad (mit „Durchsuchen“ findest du eine) oder den Namen nach „Spielt“ ein, dann wird es nicht als dein Spiel angezeigt."
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
-msgstr "Manche Router oder Internetanbieter verhalten sich damit fehlerhaft. Wirkt beim erneuten Beitritt zum Anruf."
 
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "someone"
@@ -8421,11 +8433,11 @@ msgstr "Die Zwischenablage enthält keinen Text."
 msgid "The colours that run across a name with a gradient or holographic role colour."
 msgstr "Die Farben, die bei Verlaufs- oder holografischen Rollenfarben über einen Namen laufen."
 
-#: crates/icebreak-discord-text/src/discord_link.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "The Discord token is stored in a file on this computer that only your user can read."
 msgstr "Der Discord-Token wird in einer Datei auf diesem Computer gespeichert, die nur dein Benutzer lesen kann."
 
-#: crates/icebreak-discord-text/src/discord_link.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "The Discord token is stored in the OS credential store."
 msgstr "Der Discord-Token wird im Anmeldedatenspeicher des Betriebssystems abgelegt."
 
@@ -8829,6 +8841,10 @@ msgstr "Dieser Server hat alle Boost-Vorteile."
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Diese Einstellung wurde automatisch deaktiviert, weil Bewegungen reduziert werden."
 
+#: crates/icebreak-rune-settings/src/settings/network.rs
+msgid "This takes effect when Icebreak starts again."
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "This theme doesn't set a window look, so yours shows."
 msgstr "Dieses Design legt kein Fensteraussehen fest, daher wird deins angezeigt."
@@ -8989,7 +9005,7 @@ msgstr "Symbol im Infobereich"
 msgid "Trending GIFs"
 msgstr "Angesagte GIFs"
 
-#: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "Erneut versuchen"
 
@@ -9421,7 +9437,7 @@ msgstr "Einen an dein Handy gesendeten Code verwenden"
 msgid "Use a passkey or security key"
 msgstr "Einen Passkey oder Sicherheitsschlüssel verwenden"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Use a token"
 msgstr "Token verwenden"
 
@@ -9501,11 +9517,11 @@ msgstr "Sprachaktivierung verwenden"
 msgid "Use your authenticator app"
 msgstr "Deine Authentifizierungs-App verwenden"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Use your existing Matrix account."
 msgstr "Verwende dein vorhandenes Matrix-Konto."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Use your Matrix recovery key, or verify Icebreak in another client and check again."
 msgstr "Verwende deinen Matrix-Wiederherstellungsschlüssel oder verifiziere Icebreak in einem anderen Client und prüfe den Status erneut."
 
@@ -9577,7 +9593,7 @@ msgstr "Bestätigungscode gesendet."
 msgid "VERIFICATION LEVEL"
 msgstr "VERIFIZIERUNGSSTUFE"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Verify this device to send messages"
 msgstr "Verifiziere dieses Gerät, um Nachrichten zu senden"
 
@@ -9744,6 +9760,10 @@ msgstr "Abstimmen"
 #: crates/icebreak-rune-timeline/src/reactions.rs
 msgid "Votes"
 msgstr "Stimmen"
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Wait before the call finds its address"
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Waiting for stream..."
@@ -10636,6 +10656,10 @@ msgstr "Diese Kopie wird über {} aktualisiert."
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "{} Volume"
 msgstr "{} Lautstärke"
+
+#: crates/icebreak-rune-settings/src/signin.rs
+msgid "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."
+msgstr ""
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "{} wants to message you"

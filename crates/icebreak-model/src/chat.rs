@@ -2,8 +2,9 @@
 //! small values around them. The protocol that carries them is `protocol`.
 use std::{fmt::Write as _, num::NonZeroU64, path::PathBuf, sync::Arc};
 
-use crate::network::{Capabilities, Network};
+use crate::{capability::RoomCapabilities, network::Network};
 
+mod channels;
 mod discovery;
 mod embeds;
 mod media;
@@ -11,6 +12,7 @@ mod members;
 mod messages;
 mod pictures;
 mod profile;
+mod roles;
 mod rooms;
 mod search;
 mod servers;
@@ -18,9 +20,14 @@ mod snippets;
 mod threads;
 mod uploads;
 
+pub use channels::{
+    BrowsedChannel, BrowsedKind, ChannelFacts, ChannelLayout, ChannelOverwrite, FollowChange,
+    ForumInfo, LayoutEntry, LayoutKind, ListFollow, ReadMarks, ThreadRights,
+};
 pub use discovery::{
     DiscordEmojis, DiscoverableServer, DiscoveryPage, FavoriteGif, Gif, GifCategory, InvitePreview,
-    JoinedServer, PlaceUses, ServerPreview, Sticker, StickerCollection, TagServer, TagServerAnswer,
+    JoinedServer, MOST_FAVORITE_STICKERS, PlaceUses, STICKER_TILE_SIZE, ServerPreview,
+    ServerStickers, Sticker, StickerCollection, TagServer, TagServerAnswer,
 };
 pub use embeds::{
     Beside, ButtonStyle, Card, CardButton, CardOption, CardRow, Embed, EmbedField, ForwardOrigin,
@@ -40,7 +47,6 @@ pub use pictures::{
     Animation, AnimationFile, AnimationFormat, AnimationReader, DecodeFrames, FrameDecoder,
     MakePixels, Picture, PixelBuffer, Pixels, Storage, set_pixel_buffers,
 };
-#[cfg(feature = "discord")]
 pub use pictures::{Icon, IconSource};
 pub use profile::{
     EFFECT_PICTURE, EffectLayer, NameStyle, Nameplate, Profile, ProfileBadge, ProfileBadgeLevel,
@@ -48,25 +54,28 @@ pub use profile::{
     ProfileServer, ProfileWidget, RecentActivity, ServerTag, Wishlist, WishlistItem, WishlistPlace,
     is_frame_layer, moving_banner,
 };
+pub use roles::{PermissionLock, RoleLock, RoleRules, RoleTable, ServerInfo};
 pub use rooms::{
-    Blocked, ChannelMark, ChatRoom, CustomStatus, Friend, FriendRequest, GroupAvatar, MAX_FILES,
-    MarkKind, Playing, Reacts, RequestPreview,
+    Blocked, ChannelMark, ChatRoom, CustomStatus, Friend, FriendRequest, GroupAvatar,
+    KEPT_CHANNELS, KEPT_MESSAGES, MAX_FILES, MarkKind, Playing, REQUESTS, Reacts, RequestPreview,
+    SPAM,
 };
 pub use search::{
-    EMOJI_PICTURE_SIZE, EmojiSet, MentionsQuery, Reaction, Reactor, SearchHit, SearchSort,
-    Searched, Topic, UnreadPage, wire_emoji,
+    EMOJI_PICTURE_SIZE, EmojiSet, MOST_FAVORITE_EMOJIS, MentionsQuery, Reaction, Reactor,
+    SearchHit, SearchSort, Searched, Topic, UnreadPage, wire_emoji,
 };
 pub use servers::{
-    ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, Muting, NotificationChange,
-    Notifications, NotifyLevel, Permission, Role, ServerEvent, ServerFolder, ServerNotifications,
-    ServerPrivacy, ServerRole, ThreadEdit, VoicePerson, VoiceRegion,
+    ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, ListedCategory,
+    Muting, NotificationChange, Notifications, NotifyLevel, Permission, Permissions, Role,
+    ServerEvent, ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit,
+    VoicePerson, VoiceRegion,
 };
 pub use snippets::{notification_text, plain_snippet, reply_snippet, sort_members};
 pub use threads::{
     CustomEmoji, ForumTag, ListedThread, PostStarter, PostStarters, RecentMessage, ShownEmoji,
     ThreadLink, ThreadPerson,
 };
-pub use uploads::{OutgoingFile, Refusal, Staged, file_size, share_list, sync_list};
+pub use uploads::{OutgoingFile, Refusal, Staged, file_size, share_list, share_slice, sync_list};
 
 /// The text limit Icebreak enforces before queueing a message or an edit.
 pub const MAX_MESSAGE_BYTES: usize = 16_000;
@@ -92,17 +101,9 @@ pub const VIEW_AVATAR: &str = "#avatar-view";
 
 /// What someone is doing on Discord: a game, music, a stream or a Hang
 /// status, shared as the gateway parsed it.
-#[cfg(feature = "discord")]
 pub use crate::activity::{
     Activities, Activity, ActivityButton, Kind as ActivityKind, RichButtons,
 };
-
-/// Only Discord says what people are doing.
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum Activity {}
-#[cfg(not(feature = "discord"))]
-pub type Activities = Arc<[Activity]>;
 
 /// Where a member list's members fall in a list sized to its full count,
 /// as Discord's client lays out a server channel's: a heading over each
@@ -120,23 +121,8 @@ pub struct MemberRows {
 }
 
 /// What the member list's Activity panel shows, from Discord's feed.
-#[cfg(feature = "discord")]
 pub use crate::activity_feed::{Entry as FeedEntry, Person as FeedPerson};
-
-/// Only Discord has a feed.
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FeedEntry {}
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FeedPerson {}
 
 /// The apps' commands a place offers, as Discord's command indexes list
 /// them; see [`crate::commands`].
-#[cfg(feature = "discord")]
 pub use crate::commands::CommandIndex;
-
-/// Only Discord has apps' commands.
-#[cfg(not(feature = "discord"))]
-#[derive(Clone, Debug, PartialEq)]
-pub enum CommandIndex {}

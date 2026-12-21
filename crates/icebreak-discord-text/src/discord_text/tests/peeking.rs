@@ -10,12 +10,12 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     let mut channels = Channels::default();
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     let peek = |room: &str| {
-        Command::Discord(DiscordCommand::Peek {
+        Command::Room(RoomCommand::Peek {
             room: room.to_owned(),
         })
     };
     let peeked = |event: &Event| match event {
-        Event::Peeked { result, .. } => Some(result.clone()),
+        Event::Room(RoomEvent::Peeked { result, .. }) => Some(result.clone()),
         _ => None,
     };
     // Not kept: Discord is asked, and nothing of it stays.
@@ -42,7 +42,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     // Opened, then closed: the channel kept follows live events, so its
     // newest messages answer at once, the same.
     command(
-        Command::Open(room.clone()),
+        Command::Room(RoomCommand::Open(room.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -57,17 +57,17 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
         |event| {
             matches!(
                 event,
-                Event::HistoryLoaded {
+                Event::Room(RoomEvent::HistoryLoaded {
                     direction: Direction::Latest,
                     ..
-                }
+                })
             )
             .then_some(())
         },
     )
     .await;
     command(
-        Command::CloseRoom,
+        Command::Room(RoomCommand::CloseRoom),
         Ok(&discord),
         &mut channels,
         &done,
@@ -75,9 +75,9 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     );
     while received.try_recv().is_ok() {}
     command(peek(&room), Ok(&discord), &mut channels, &done, &events);
-    let Ok(Event::Peeked {
+    let Ok(Event::Room(RoomEvent::Peeked {
         result: Ok(kept), ..
-    }) = received.try_recv()
+    })) = received.try_recv()
     else {
         panic!("a kept channel answers at once");
     };
@@ -98,7 +98,7 @@ async fn peeking_shows_the_newest_messages_and_keeps_nothing() {
     );
     assert!(matches!(
         received.try_recv(),
-        Ok(Event::Peeked { result: Err(_), .. })
+        Ok(Event::Room(RoomEvent::Peeked { result: Err(_), .. }))
     ));
 }
 
@@ -112,7 +112,7 @@ async fn the_inbox_gets_the_messages_after_a_read_mark_oldest_first() {
     let room = discord::room_id(FAKE_GUILD, FAKE_GENERAL);
     let mut ask = async |after: Option<String>| {
         command(
-            Command::Discord(DiscordCommand::Unreads {
+            Command::Room(RoomCommand::Unreads {
                 room: room.clone(),
                 after,
             }),
@@ -123,7 +123,8 @@ async fn the_inbox_gets_the_messages_after_a_read_mark_oldest_first() {
         );
         tokio::time::timeout(Duration::from_secs(10), async {
             loop {
-                if let Event::Unreads { result, .. } = received.recv().await.expect("events go on")
+                if let Event::Room(RoomEvent::Unreads { result, .. }) =
+                    received.recv().await.expect("events go on")
                 {
                     return result;
                 }
@@ -178,14 +179,17 @@ async fn a_server_channels_pins_and_search_show_its_members() {
                 // Discord indexing the server first goes by.
                 if matches!(
                     event,
-                    Event::Found {
+                    Event::Room(RoomEvent::Found {
                         result: Ok(Searched::Indexing { again: true }),
                         ..
-                    }
+                    })
                 ) {
                     continue;
                 }
-                if matches!(event, Event::Pins { .. } | Event::Found { .. }) {
+                if matches!(
+                    event,
+                    Event::Room(RoomEvent::Pins { .. }) | Event::Room(RoomEvent::Found { .. })
+                ) {
                     return event;
                 }
             }
@@ -193,9 +197,9 @@ async fn a_server_channels_pins_and_search_show_its_members() {
         .await
         .expect("timed out waiting for Discord")
     };
-    let Event::Pins {
+    let Event::Room(RoomEvent::Pins {
         result: Ok(pins), ..
-    } = run(Some(Command::Discord(DiscordCommand::Pins {
+    }) = run(Some(Command::Room(RoomCommand::Pins {
         room: room.clone(),
     })))
     .await
@@ -206,9 +210,9 @@ async fn a_server_channels_pins_and_search_show_its_members() {
     assert_eq!(pins[0].author, "Bob");
     assert_eq!(pins[0].color, Some(0x3498db), "Bob is a Mod");
     // Then again with their pictures, of which the welcome has none.
-    let Event::Pins {
+    let Event::Room(RoomEvent::Pins {
         result: Ok(again), ..
-    } = run(None).await
+    }) = run(None).await
     else {
         panic!("the pins came again")
     };
@@ -216,7 +220,7 @@ async fn a_server_channels_pins_and_search_show_its_members() {
 
     // A search of the whole server, each result with its channel.
     let search = |query: &str| {
-        Command::Discord(DiscordCommand::Search {
+        Command::Room(RoomCommand::Search {
             place: discord::server_id(FAKE_GUILD),
             query: query.into(),
             sort: SearchSort::Newest,
@@ -224,11 +228,11 @@ async fn a_server_channels_pins_and_search_show_its_members() {
         })
     };
     let found = |event| match event {
-        Event::Found {
+        Event::Room(RoomEvent::Found {
             result: Ok(Searched::Page { total, hits, .. }),
             ..
-        } => Ok((total, hits)),
-        Event::Found { result, .. } => Err(format!("{result:?}")),
+        }) => Ok((total, hits)),
+        Event::Room(RoomEvent::Found { result, .. }) => Err(format!("{result:?}")),
         _ => panic!("expected search results"),
     };
     let (total, hits) = found(run(Some(search("welcome"))).await).unwrap();
@@ -285,7 +289,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     assert!(answer.contains("Bob mentioned Alice"), "{answer}");
 
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(Default::default())),
+        Command::Room(RoomCommand::RecentMentions(Default::default())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -293,10 +297,10 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     );
     let mentions = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Event::RecentMentions {
+            if let Event::Room(RoomEvent::RecentMentions {
                 result: Ok(mentions),
                 ..
-            } = received.recv().await.expect("events go on")
+            }) = received.recv().await.expect("events go on")
             {
                 return mentions;
             }
@@ -329,7 +333,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     control.read_to_string(&mut answer).await.unwrap();
     assert!(answer.contains("Bob mentioned Alice"), "{answer}");
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(Default::default())),
+        Command::Room(RoomCommand::RecentMentions(Default::default())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -337,10 +341,10 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     );
     let mentions = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Event::RecentMentions {
+            if let Event::Room(RoomEvent::RecentMentions {
                 result: Ok(mentions),
                 ..
-            } = received.recv().await.expect("events go on")
+            }) = received.recv().await.expect("events go on")
             {
                 return mentions;
             }
@@ -358,7 +362,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     );
     // Nothing else mentioned her, and what was fetched stays.
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(Default::default())),
+        Command::Room(RoomCommand::RecentMentions(Default::default())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -366,10 +370,10 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     );
     let again = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Event::RecentMentions {
+            if let Event::Room(RoomEvent::RecentMentions {
                 result: Ok(mentions),
                 ..
-            } = received.recv().await.expect("events go on")
+            }) = received.recv().await.expect("events go on")
             {
                 return mentions;
             }
@@ -386,7 +390,7 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
         server: Some(discord::server_id(FAKE_GUILD)),
     };
     self::command(
-        Command::Discord(DiscordCommand::RecentMentions(query.clone())),
+        Command::Room(RoomCommand::RecentMentions(query.clone())),
         Ok(&discord),
         &mut channels,
         &done,
@@ -394,10 +398,10 @@ async fn recent_mentions_come_newest_first_with_their_rooms() {
     );
     let (answered, filtered) = tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if let Event::RecentMentions {
+            if let Event::Room(RoomEvent::RecentMentions {
                 query,
                 result: Ok(mentions),
-            } = received.recv().await.expect("events go on")
+            }) = received.recv().await.expect("events go on")
             {
                 return (query, mentions);
             }

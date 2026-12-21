@@ -13,29 +13,47 @@ pub(super) trait EventsLookups {
 impl EventsLookups for Application {
     fn events_lookups(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::Profile { user, result } => return self.show_fetched_profile(user, result),
-            Event::ActivityFeed(entries) => return self.show_activity_feed(entries),
-            Event::ActivityFeedDue => return self.activity_feed_due(),
-            Event::ActivityPeople { room, people } => self.show_activity_people(room, people),
-            Event::KeptProfile { user, profile } => return self.show_kept_profile(user, profile),
-            Event::Wishlist { id, wishlist } => self.wishlist_loaded(&id, wishlist),
-            Event::ProfileBoard { user, widgets } => self.profile_board_named(&user, widgets),
-            Event::ProfileRecent { user, recent } => self.profile_recent_came(&user, recent),
-            Event::ActivityLinks {
+            Event::People(PeopleEvent::Profile { user, result }) => {
+                return self.show_fetched_profile(user, result.map(|profile| *profile));
+            }
+            Event::People(PeopleEvent::ActivityFeed(entries)) => {
+                return self.show_activity_feed(entries);
+            }
+            Event::People(PeopleEvent::ActivityFeedDue) => return self.activity_feed_due(),
+            Event::People(PeopleEvent::ActivityPeople { room, people }) => {
+                self.show_activity_people(room, people);
+            }
+            Event::People(PeopleEvent::KeptProfile { user, profile }) => {
+                return self.show_kept_profile(user, *profile);
+            }
+            Event::People(PeopleEvent::Wishlist { id, wishlist }) => {
+                self.wishlist_loaded(&id, wishlist);
+            }
+            Event::People(PeopleEvent::ProfileBoard { user, widgets }) => {
+                self.profile_board_named(&user, widgets);
+            }
+            Event::People(PeopleEvent::ProfileRecent { user, recent }) => {
+                self.profile_recent_came(&user, recent);
+            }
+            Event::People(PeopleEvent::ActivityLinks {
                 user,
                 session,
                 application,
                 result,
-            } => return self.activity_links_came(&user, &session, &application, result),
-            Event::BadgeLevels { user, badges } => self.show_badge_levels(&user, badges),
-            Event::ProfileFrame { user, frame } => self.show_profile_frame(&user, &frame),
-            Event::ProfilePresence {
+            }) => return self.activity_links_came(&user, &session, &application, result),
+            Event::People(PeopleEvent::BadgeLevels { user, badges }) => {
+                self.show_badge_levels(&user, badges);
+            }
+            Event::People(PeopleEvent::ProfileFrame { user, frame }) => {
+                self.show_profile_frame(&user, &frame);
+            }
+            Event::People(PeopleEvent::ProfilePresence {
                 user,
                 presence,
                 activity,
                 activities,
-            } => self.show_profile_presence(&user, presence, activity, activities),
-            Event::ProfileEffect(effect) => {
+            }) => self.show_profile_presence(&user, presence, activity, activities),
+            Event::People(PeopleEvent::ProfileEffect(effect)) => {
                 // The few of the cards seen lately.
                 let profile_effects = &mut self.state.profile_effects;
                 profile_effects.retain(|kept| kept.sku != effect.sku);
@@ -44,17 +62,19 @@ impl EventsLookups for Application {
                     profile_effects.remove(0);
                 }
             }
-            Event::Members { room, members } => self.show_members(&room, members, None),
-            Event::MemberRows {
+            Event::People(PeopleEvent::Members { room, members }) => {
+                self.show_members(&room, members, None);
+            }
+            Event::People(PeopleEvent::MemberRows {
                 room,
                 members,
                 rows,
-            } => self.show_members(&room, Ok(members), Some(rows)),
-            Event::People {
+            }) => self.show_members(&room, Ok(members), Some(rows)),
+            Event::People(PeopleEvent::People {
                 query,
                 discord,
                 people,
-            } => {
+            }) => {
                 if let Some(new_dm) = &mut self.state.new_dm
                     && new_dm.query.trim() == query.trim()
                 {
@@ -65,13 +85,13 @@ impl EventsLookups for Application {
                     }
                 }
             }
-            Event::DmStarted(Ok(room)) => {
+            Event::People(PeopleEvent::DmStarted(Ok(room))) => {
                 if self.state.new_dm.is_some() || std::mem::take(&mut self.starting_dm) {
                     self.state.new_dm = None;
                     self.pending_open = Some(room);
                 }
             }
-            Event::DmStarted(Err(error)) => {
+            Event::People(PeopleEvent::DmStarted(Err(error))) => {
                 if let Some(new_dm) = &mut self.state.new_dm {
                     new_dm.starting = false;
                     new_dm.error = Some(error);
@@ -81,20 +101,36 @@ impl EventsLookups for Application {
                     self.state.notice = Some(error);
                 }
             }
-            Event::ThreadOpened { room, result } => self.thread_opened(room, result),
-            Event::Pins { room, result } => self.pins_came(room, result),
-            Event::Peeked { room, result } => self.peeked(room, result),
-            Event::Unreads { room, result } => self.unreads_came(room, result),
-            Event::RecentMentions { query, result } => self.recent_mentions_came(query, result),
-            Event::GifCategories(result) => self.gif_categories_came(result),
-            Event::Gifs { query, result } => self.gifs_came(query, result),
-            Event::GifSuggestions { query, terms } => self.gif_suggestions_came(query, terms),
-            Event::FavoriteGifs(result) => return self.favorite_gifs_came(result),
-            Event::KeptFavoriteGifs(favorites) => self.kept_favorite_gifs_came(favorites),
-            Event::PlacesUsed(result) => self.state.places_used.came(result),
-            Event::DiscordEmojis(emojis) => {
+            Event::Room(RoomEvent::ThreadOpened { room, result }) => {
+                self.thread_opened(room, result);
+            }
+            Event::Room(RoomEvent::Pins { room, result }) => self.pins_came(room, result),
+            Event::Room(RoomEvent::Peeked { room, result }) => self.peeked(room, result),
+            Event::Room(RoomEvent::Unreads { room, result }) => self.unreads_came(room, result),
+            Event::Room(RoomEvent::RecentMentions { query, result }) => {
+                self.recent_mentions_came(query, result);
+            }
+            Event::Expressions(ExpressionEvent::GifCategories(result)) => {
+                self.gif_categories_came(result);
+            }
+            Event::Expressions(ExpressionEvent::Gifs { query, result }) => {
+                self.gifs_came(query, result);
+            }
+            Event::Expressions(ExpressionEvent::GifSuggestions { query, terms }) => {
+                self.gif_suggestions_came(query, terms);
+            }
+            Event::Expressions(ExpressionEvent::FavoriteGifs(result)) => {
+                return self.favorite_gifs_came(result);
+            }
+            Event::Expressions(ExpressionEvent::KeptFavoriteGifs(favorites)) => {
+                self.kept_favorite_gifs_came(favorites);
+            }
+            Event::Expressions(ExpressionEvent::PlacesUsed(result)) => {
+                self.state.places_used.came(result);
+            }
+            Event::Expressions(ExpressionEvent::DiscordEmojis(emojis)) => {
                 let (known, now) = (
-                    &mut self.state.discord_emojis,
+                    &mut self.state.discord_mut().emojis,
                     icebreak_text::clock::now_ms(),
                 );
                 if let Some(favorites) = emojis.favorites {
@@ -116,38 +152,52 @@ impl EventsLookups for Application {
                     stickers.discord_used = used;
                 }
             }
-            Event::GifPicture { url, picture } => self.gif_picture_came(url, picture),
-            Event::StickerPacks(result) => return self.sticker_packs_came(result),
-            Event::KeptStickerPacks(packs) => return self.kept_sticker_packs_came(packs),
-            Event::StickerPicture { url, picture } => self.sticker_picture_came(url, picture),
-            Event::StickerSent { room, result } => self.sticker_sent(room, result),
-            Event::Reactors {
+            Event::Expressions(ExpressionEvent::GifPicture { url, picture }) => {
+                self.gif_picture_came(url, picture);
+            }
+            Event::Expressions(ExpressionEvent::StickerPacks(result)) => {
+                return self.sticker_packs_came(result);
+            }
+            Event::Expressions(ExpressionEvent::KeptStickerPacks(packs)) => {
+                return self.kept_sticker_packs_came(packs);
+            }
+            Event::Expressions(ExpressionEvent::StickerPicture { url, picture }) => {
+                self.sticker_picture_came(url, picture);
+            }
+            Event::Expressions(ExpressionEvent::StickerSent { room, result }) => {
+                self.sticker_sent(room, result);
+            }
+            Event::Room(RoomEvent::Reactors {
                 item,
                 key,
                 after,
                 limit,
                 result,
                 ..
-            } => self.reactors_came(item, key, after, limit, result),
-            Event::Threads {
+            }) => self.reactors_came(item, key, after, limit, result),
+            Event::Room(RoomEvent::Threads {
                 room,
                 query,
                 tags,
                 offset,
                 result,
                 starters,
-            } => return self.threads_came(room, query, tags, offset, result, starters),
-            Event::Posts { room, result } => return self.posts_came(room, result),
-            Event::ThreadStarted { room, result } => return self.thread_started(room, result),
-            Event::ForumPosted { room, result } => return self.forum_posted(room, result),
-            Event::Found {
+            }) => return self.threads_came(room, query, tags, offset, result, starters),
+            Event::Room(RoomEvent::Posts { room, result }) => return self.posts_came(room, result),
+            Event::Room(RoomEvent::ThreadStarted { room, result }) => {
+                return self.thread_started(room, result);
+            }
+            Event::Room(RoomEvent::ForumPosted { room, result }) => {
+                return self.forum_posted(room, result);
+            }
+            Event::Room(RoomEvent::Found {
                 place,
                 query,
                 sort,
                 offset,
                 result,
-            } => self.found(place, query, sort, offset, result),
-            Event::Topic { room, topic } => {
+            }) => self.found(place, query, sort, offset, result),
+            Event::Room(RoomEvent::Topic { room, topic }) => {
                 if self.state.selected.as_ref() == Some(&room) {
                     self.state.topic = topic;
                 }

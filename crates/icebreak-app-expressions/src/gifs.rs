@@ -16,7 +16,6 @@ pub trait GifsActions {
     /// Asks for the favourite GIFs and the picker's home once, at a start, so
     /// their pictures are fetched ahead before the picker is ever opened.
     /// Opening the picker finds both answered, or tries again if one failed.
-    #[cfg(feature = "discord")]
     fn prefetch_gifs(&mut self) -> Vec<Effect>;
     /// Asks for the favourites once, as opening the picker or pointing at a
     /// GIF's star does first.
@@ -83,8 +82,8 @@ impl GifsActions for Application {
         if picker.categories.is_empty() && !picker.home_loading {
             picker.home_loading = true;
             picker.home_error = None;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::GifCategories,
+            effects.push(Effect::Backend(Command::Expressions(
+                ExpressionCommand::GifCategories,
             )));
         }
         // A search that failed tries again.
@@ -97,7 +96,6 @@ impl GifsActions for Application {
         effects
     }
 
-    #[cfg(feature = "discord")]
     fn prefetch_gifs(&mut self) -> Vec<Effect> {
         if self.state.preview || std::mem::replace(&mut self.state.gifs.prefetched, true) {
             return vec![];
@@ -108,8 +106,8 @@ impl GifsActions for Application {
         let mut effects = vec![];
         if self.state.gifs.categories.is_empty() && !self.state.gifs.home_loading {
             self.state.gifs.home_loading = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::GifCategories,
+            effects.push(Effect::Backend(Command::Expressions(
+                ExpressionCommand::GifCategories,
             )));
         }
         effects.extend(self.load_favorite_gifs());
@@ -122,8 +120,8 @@ impl GifsActions for Application {
             return vec![];
         }
         self.state.gifs.favorites_asked = true;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::FavoriteGifs,
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::FavoriteGifs,
         ))]
     }
 
@@ -229,8 +227,8 @@ impl GifsActions for Application {
                 .iter()
                 .flatten()
                 .any(|favorite| favorite.src == url);
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::GifPicture {
+            effects.push(Effect::Backend(Command::Expressions(
+                ExpressionCommand::GifPicture {
                     url,
                     width,
                     height,
@@ -246,8 +244,8 @@ impl GifsActions for Application {
             && picker.suggested.as_deref() != Some(query.as_str())
         {
             picker.suggested = Some(query.clone());
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::GifSuggestions(query),
+            effects.push(Effect::Backend(Command::Expressions(
+                ExpressionCommand::GifSuggestions(query),
             )));
         }
         effects
@@ -302,16 +300,16 @@ impl GifsActions for Application {
             silent: false,
         };
         effects.extend(self.jump_to_present());
-        effects.push(Effect::Backend(Command::Send {
+        effects.push(Effect::Backend(Command::Room(RoomCommand::Send {
             room,
             body: url,
             reply,
             options,
             files: vec![],
-        }));
+        })));
         if let (Some(id), Some(query)) = (picked, query) {
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::GifPicked { id, query },
+            effects.push(Effect::Backend(Command::Expressions(
+                ExpressionCommand::GifPicked { id, query },
             )));
         }
         effects
@@ -390,8 +388,8 @@ impl GifsActions for Application {
                 let mut effects: Vec<Effect> = self.prefetch_favorites().into_iter().collect();
                 if starred {
                     let favorites = self.state.favorite_gifs.clone().unwrap_or_default();
-                    effects.push(Effect::Backend(Command::Discord(
-                        DiscordCommand::SetFavoriteGifs(favorites),
+                    effects.push(Effect::Backend(Command::Expressions(
+                        ExpressionCommand::SetFavoriteGifs(favorites),
                     )));
                 }
                 effects
@@ -441,9 +439,9 @@ impl GifsHelpers for Application {
         picker.error = None;
         picker.suggestions.clear();
         picker.suggested = None;
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Gifs(
-            query,
-        )))]
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::Gifs(query),
+        ))]
     }
 
     fn star_gif(&mut self, gif: Gif) -> Vec<Effect> {
@@ -461,8 +459,8 @@ impl GifsHelpers for Application {
             return self.load_favorite_gifs();
         }
         let favorites = self.state.favorite_gifs.clone().unwrap_or_default();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetFavoriteGifs(favorites),
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::SetFavoriteGifs(favorites),
         ))]
     }
 
@@ -476,8 +474,8 @@ impl GifsHelpers for Application {
             .filter(|favorite| !favorite.src.is_empty() && seen.insert(favorite.src.as_str()))
             .map(|favorite| favorite.src.clone())
             .collect();
-        Some(Effect::Backend(Command::Discord(
-            DiscordCommand::PrefetchFavorites(urls),
+        Some(Effect::Backend(Command::Expressions(
+            ExpressionCommand::PrefetchFavorites(urls),
         )))
     }
 }

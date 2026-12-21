@@ -2,6 +2,7 @@
 //! in it, else who is in it and a way to join or answer; a call ringing in
 //! another conversation, over everything; and the question before leaving
 //! one call for another.
+use icebreak_model::capability::Capability;
 
 use std::time::{Duration, Instant};
 
@@ -36,7 +37,7 @@ pub fn dm_call(w: &Window) -> Option<&ChatRoom> {
     w.client
         .state()
         .selected_room()
-        .filter(|room| room.direct && room.capabilities.dm_calls)
+        .filter(|room| room.direct && room.capabilities.contains(Capability::DmCalls))
 }
 
 /// The DM's call shows above its messages: this account is in it, someone

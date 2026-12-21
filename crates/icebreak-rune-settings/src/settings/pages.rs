@@ -60,13 +60,14 @@ pub(super) fn messages_page(w: &Window) -> El {
         flag_switch(w, "settings/code-line-numbers", Key::CodeLineNumbers),
         flag_switch(w, "settings/boost-gems", Key::BoostGems),
     ];
-    let networks = if cfg!(feature = "matrix") && linked(w) {
-        tr("Discord and Matrix show")
-    } else if cfg!(feature = "matrix") {
-        tr("Matrix shows")
-    } else {
-        tr("Discord shows")
-    };
+    let networks =
+        if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) && linked(w) {
+            tr("Discord and Matrix show")
+        } else if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
+            tr("Matrix shows")
+        } else {
+            tr("Discord shows")
+        };
     let typing_hint = i18n::fill(
         tr("{} \"typing...\" while you write. Others still show here when they type."),
         &[&networks],

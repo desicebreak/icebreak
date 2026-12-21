@@ -5,11 +5,11 @@ use icebreak_app_account::prelude::*;
 use icebreak_app_plugins::prelude::*;
 use std::{collections::BTreeSet, sync::Arc};
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_model::chat::Permission;
 use icebreak_plugins_ui::{
     Input, Manifest,
-    ui::{self, Checked, NetworkName, Subject, Target, UiOverrides},
+    ui::{self, Checked, Subject, Target, UiOverrides},
 };
 use rune::{El, row, text};
 
@@ -224,8 +224,9 @@ impl WindowPluginsLookOn for Window {
         );
         self.plugins_ui.look.version += 1;
         for output in previews {
-            self.client
-                .apply(icebreak_protocol::chat::Event::PluginSlot(output));
+            self.client.apply(icebreak_protocol::chat::Event::Plugin(
+                icebreak_protocol::chat::PluginEvent::Slot(output),
+            ));
         }
     }
 
@@ -261,7 +262,12 @@ impl WindowPluginsLookOn for Window {
             ("manage_guild_expressions", Permission::ManageExpressions),
             ("create_events", Permission::CreateEvents),
         ];
-        if !place.starts_with("discord:") {
+        // The names are of a server's role permissions, as Discord's are.
+        if !icebreak_model::network::Network::of(place)
+            .info()
+            .servers
+            .contains(icebreak_model::capability::ServerCapability::Roles)
+        {
             return Vec::new();
         }
         let core = &self.client.app;
@@ -285,10 +291,10 @@ impl WindowPluginsLookOn for Window {
         let room = state.rooms.iter().find(|room| room.id == id);
         let granted = self.plugin_granted(id);
         let subject = Subject {
-            network: match room.map(|room| room.network) {
-                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
-                _ => NetworkName::Matrix,
-            },
+            network: room.map_or_else(
+                || icebreak_model::network::Network::default().info().id,
+                |room| room.network.info().id,
+            ),
             own: false,
             // One-to-one, as `when.dm` says: a group DM's menu is `group_dm`.
             dm: room.is_some_and(|room| room.direct && room.person.is_some()),
@@ -323,13 +329,13 @@ impl WindowPluginsLookOn for Window {
         let member = state.person(user);
         let room = state.selected_room();
         let subject = Subject {
-            network: match room.map(|room| room.network) {
-                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
-                _ => NetworkName::Matrix,
-            },
+            network: room.map_or_else(
+                || icebreak_model::network::Network::default().info().id,
+                |room| room.network.info().id,
+            ),
             // The account by its Discord id, as the menu's person is named.
-            own: state.discord_user.as_deref() == Some(user)
-                || state.account.as_deref() == Some(user),
+            own: state.discord().user.as_deref() == Some(user)
+                || state.primary().signed_in.as_deref() == Some(user),
             dm: room.is_some_and(|room| room.direct),
             has_attachment: false,
             has_embeds: false,
@@ -358,12 +364,12 @@ impl WindowPluginsLookOn for Window {
             return;
         };
         if let Some((plugin, action)) = overrides.chosen(id) {
-            self.dispatch(Action::PluginInput(Input::Menu {
+            self.dispatch(Action::Overlay(OverlayAction::PluginInput(Input::Menu {
                 plugin: plugin.id.clone(),
                 action: action.to_owned(),
                 target: about.to_owned(),
                 emoji: emoji.map(Box::new),
-            }));
+            })));
         }
     }
 

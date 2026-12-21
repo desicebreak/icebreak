@@ -7,7 +7,9 @@ mod list;
 mod members;
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, RoleConfirm, RoleInput, RoleLock, RolesPage, ServerSettings};
+use icebreak_app_state::{
+    Action, RoleConfirm, RoleInput, RoleLock, RolesPage, ServerSettings, SettingsAction,
+};
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row};
 
@@ -86,14 +88,18 @@ pub fn confirm_dialog(w: &Window, page: &RolesPage) -> El {
                     "server-settings/role-confirm/cancel",
                     tr("Cancel"),
                     Kind::Plain,
-                    Some(|w| w.dispatch(Action::Roles(RoleInput::Cancel))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Cancel)));
+                    }),
                 ))
                 .child(button(
                     look,
                     "server-settings/role-confirm/ok",
                     ok_label,
                     Kind::Danger,
-                    Some(|w| w.dispatch(Action::Roles(RoleInput::Confirm))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Confirm)));
+                    }),
                 )),
         );
     over(look, card)

@@ -17,7 +17,7 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 mod drag;
 mod tile;
 
-use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction, PlaceAction};
 use icebreak_themes::themes::package::art::ArtSurface;
 use rune::{El, ScrollSpec, col, el};
 
@@ -119,13 +119,17 @@ fn press(w: &mut Window, item: &Item) {
     }
     match &item.kind {
         Kind::Dm => w.dispatch(Action::Open(item.id.clone())),
-        Kind::Favorites => w.dispatch(Action::Navigate(Navigation::Favorites)),
+        Kind::Favorites => w.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Favorites,
+        ))),
         Kind::Server | Kind::Nested { .. } => {
-            w.dispatch(Action::Navigate(Navigation::Server(item.id.clone())));
+            w.dispatch(Action::Overlay(OverlayAction::Navigate(
+                Navigation::Server(item.id.clone()),
+            )));
         }
         Kind::Folder { .. } => w.toggle_folder(&item.id),
-        Kind::Add => w.dispatch(Action::OpenJoinServer),
-        Kind::Discover => w.dispatch(Action::OpenDiscover),
+        Kind::Add => w.dispatch(Action::Place(PlaceAction::OpenJoinServer)),
+        Kind::Discover => w.dispatch(Action::Overlay(OverlayAction::OpenDiscover)),
         Kind::Divider => {}
     }
 }
@@ -137,8 +141,8 @@ fn press_home(w: &mut Window) {
     let discover = state.navigation == Navigation::DirectMessages
         && state.dm_screen == Some(DmScreen::Discover);
     w.dispatch(if discover {
-        Action::OpenDmScreen(DmScreen::Friends)
+        Action::Overlay(OverlayAction::OpenDmScreen(DmScreen::Friends))
     } else {
-        Action::Navigate(Navigation::DirectMessages)
+        Action::Overlay(OverlayAction::Navigate(Navigation::DirectMessages))
     });
 }

@@ -24,7 +24,7 @@ impl AppState {
     /// The Discord account's status is Do Not Disturb, `dnd`, which silences
     /// its notifications and ringing.
     pub fn do_not_disturb(&self) -> bool {
-        self.discord_presence == Some(AccountPresence::DoNotDisturb)
+        self.discord().presence == Some(AccountPresence::DoNotDisturb)
     }
 
     pub fn selected_room(&self) -> Option<&ChatRoom> {
@@ -32,49 +32,6 @@ impl AppState {
             .iter()
             .map(Arc::as_ref)
             .find(|room| Some(&room.id) == self.selected.as_ref())
-    }
-
-    /// Whether Icebreak can show the place one of Discord's links names, as
-    /// the action it maps to would; the browser opens the rest, such as a
-    /// server the account isn't in, or any link while Discord is offline.
-    #[cfg(feature = "discord")]
-    pub fn opens_discord_route(&self, route: &discord::DiscordRoute) -> bool {
-        use discord::DiscordRoute;
-        let server = |guild: &str| {
-            let id = discord::server_id(guild);
-            self.servers.iter().any(|server| server.id == id)
-        };
-        match route {
-            DiscordRoute::Invite { .. } => self.discord_online || self.preview,
-            DiscordRoute::Authorize { .. } => self.discord_online || self.preview,
-            // The event is looked up before it shows.
-            DiscordRoute::Event { guild, .. } => {
-                (self.discord_online || self.preview) && server(guild)
-            }
-            DiscordRoute::Gift { .. } => self.discord_online || self.preview,
-            // A plugin's sign-in coming back, whatever is open.
-            #[cfg(feature = "plugins")]
-            DiscordRoute::PluginSignIn { .. } => self.plugins.is_some(),
-            #[cfg(not(feature = "plugins"))]
-            DiscordRoute::PluginSignIn { .. } => false,
-            DiscordRoute::DirectMessages => self.discord_linked,
-            DiscordRoute::Server { guild } => server(guild),
-            DiscordRoute::Channel { guild, channel }
-            | DiscordRoute::Message { guild, channel, .. } => {
-                let room = discord::room_id(guild, channel);
-                self.rooms.iter().any(|known| known.id == room)
-                    // One not listed may be a thread, which opening asks for.
-                    || (self.discord_online
-                        && !self.preview
-                        && guild != discord::DM_GUILD
-                        && server(guild))
-            }
-            DiscordRoute::User { user } => {
-                self.discord_online
-                    || self.friends.iter().any(|friend| &friend.id == user)
-                    || (self.selected_room().is_some() && self.person(user).is_some())
-            }
-        }
     }
 
     pub fn draft(&self) -> &str {
@@ -119,7 +76,7 @@ impl AppState {
     /// its id, as Copy Message ID does; none for any other message.
     pub fn message_link(&self, item: &str) -> Option<(String, String)> {
         let room = self.room_of(item)?;
-        let id = discord::item_order(item)?;
+        let id = ids::item_order(item)?;
         if Network::of(room) != Network::Discord || self.message(item)?.delivery != Delivery::Sent {
             return None;
         }
@@ -130,7 +87,7 @@ impl AppState {
     /// them, from its room and item: for one found by a search, which
     /// needn't be in the timeline. None for any other network's.
     pub fn found_link(room: &str, item: &str) -> Option<(String, String)> {
-        let id = discord::item_order(item)?;
+        let id = ids::item_order(item)?;
         (Network::of(room) == Network::Discord)
             .then(|| (format!("{}/{id}", network_link(room)), id.to_string()))
     }
@@ -150,9 +107,9 @@ impl AppState {
         if !room.has_text() {
             false
         } else if room.network == Network::Discord {
-            self.discord_online && !room.locked && !room.read_only
+            self.discord().online && !room.locked && !room.read_only
         } else {
-            self.preview || (self.trusted && room.encrypted)
+            self.preview || (self.primary().trusted && room.encrypted)
         }
     }
 
@@ -163,7 +120,7 @@ impl AppState {
         if !room.has_text() {
             Reacts::None
         } else if room.network == Network::Discord {
-            if self.discord_online && !room.locked {
+            if self.discord().online && !room.locked {
                 room.reacts
             } else {
                 Reacts::None

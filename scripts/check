@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Formatting, doc links, the crate graph, Clippy, tests and a smoke run of the
-# default build, the window with Discord and plugins. Also check icebreak-core with just the
+# Formatting, doc links, the crate graph, the network cfg grep, Clippy, tests
+# and a smoke run of the default build, the window with Discord and plugins. Also check icebreak-core with just the
 # features that plugins require. --matrix adds the builds with Matrix.
 # Usage: scripts/check [--fast] [--matrix]
 # --fast builds with the `fast` profile, which local work uses. Each step
@@ -51,13 +51,16 @@ run() {
 }
 
 clippy=(cargo clippy --locked "${profile[@]}" --all-targets)
-steps=(fmt doc-links crate-graph i18n fixtures clippy test build smoke)
+steps=(fmt doc-links crate-graph network-cfgs i18n fixtures clippy test build smoke)
 
 run fmt cargo fmt --all -- --check
 run doc-links scripts/check-doc-links
 # No compile: `cargo metadata --no-deps --offline` and a check of every edge
 # between workspace crates against the layers in docs/architecture.md.
 run crate-graph scripts/crate-graph --check
+# No compile: no `feature = "discord"` or `"matrix"` cfg in the app crates, the model,
+# protocol or the window; the same grep CI runs.
+run network-cfgs scripts/check-network-cfgs
 run i18n scripts/i18n check
 # No compile: it hashes the committed modules against the record of the sources
 # they were built from, so a fixture that went stale fails here in a second
@@ -90,16 +93,18 @@ steps+=(clippy-plugins test-plugins)
 # after the steps above, not beside them: two compiles at once ran the
 # machine out of memory.
 if [[ $matrix ]]; then
-  full=(--workspace --features icebreak/matrix,icebreak-core/matrix)
+  full=(--workspace --features icebreak/matrix)
   run clippy-matrix "${clippy[@]}" "${full[@]}" -- -D warnings
-  run test-matrix cargo test --locked "${profile[@]}" "${full[@]}"
+  # The tests list Matrix beside Discord where no program registers networks.
+  run test-matrix env ICEBREAK_TEST_NETWORKS=discord,matrix \
+    cargo test --locked "${profile[@]}" "${full[@]}"
   # Matrix calls on libwebrtc rather than the pure-Rust engine, until it goes
   # (docs/matrix/rust-webrtc.md).
   run clippy-matrix-libwebrtc "${clippy[@]}" -p icebreak-matrix \
     --features icebreak-matrix/matrix-libwebrtc -- -D warnings
   export CARGO_TARGET_DIR=target/check-combinations
   run clippy-matrix-only "${clippy[@]}" -p icebreak -p icebreak-core \
-    --no-default-features --features icebreak/matrix,icebreak-core/matrix -- -D warnings
+    --no-default-features --features icebreak/matrix -- -D warnings
   run clippy-headless "${clippy[@]}" -p icebreak --no-default-features --features matrix,discord -- -D warnings
   run smoke-headless cargo run --locked -p icebreak "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
   steps+=(clippy-matrix test-matrix clippy-matrix-libwebrtc clippy-matrix-only clippy-headless smoke-headless)

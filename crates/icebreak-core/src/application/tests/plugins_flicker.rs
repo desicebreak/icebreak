@@ -38,7 +38,9 @@ fn member(id: &str) -> ChatMember {
 
 fn with_badgers() -> Application {
     let mut app = connected();
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     app.state.plugin_slots = Some(Box::new(Slots::new(
         [TAGS, BADGES]
             .into_iter()
@@ -53,12 +55,12 @@ fn with_badgers() -> Application {
 
 fn answer(app: &mut Application, plugin: &str, member: &str, text: &str) {
     let badge = Badge::parse(&serde_json::json!({ "text": text })).expect("a badge");
-    app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
-        Notice::Slot(Output::MemberBadge {
+    app.apply(Event::Plugin(PluginEvent::News(
+        icebreak_app_plugins::News::Notice(Notice::Slot(Output::MemberBadge {
             plugin: plugin.into(),
             member: member.into(),
             badge: Some(badge),
-        }),
+        })),
     )));
 }
 
@@ -85,14 +87,14 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
     let mut app = with_badgers();
     let room = app.state.selected.clone().expect("a room is open");
     let people = || Ok(vec![member("@bob:test")]);
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: people(),
-    });
-    app.dispatch(Action::VisibleMembers {
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMembers {
         room: room.clone(),
         ids: vec!["@bob:test".into()],
-    });
+    }));
     answer(&mut app, TAGS, "@bob:test", "ADMIN");
     answer(&mut app, BADGES, "@bob:test", "Nitro");
     let drawn = frame(&app, "@bob:test");
@@ -100,15 +102,15 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
 
     let mut frames = vec![drawn.clone()];
     // The snapshot, then the window reporting the rows in sight again.
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: room.clone(),
         members: people(),
-    });
+    }));
     frames.push(frame(&app, "@bob:test"));
-    app.dispatch(Action::VisibleMembers {
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMembers {
         room,
         ids: vec!["@bob:test".into()],
-    });
+    }));
     frames.push(frame(&app, "@bob:test"));
     {
         let slots = app.state.plugin_slots.as_deref().expect("slots");
@@ -134,10 +136,10 @@ fn a_new_member_snapshot_keeps_the_badges_drawn_until_they_are_answered_again() 
     // room is opened as a click opens it, which starts its list afresh.
     app.dispatch(Action::SelectRoom("games".into()));
     assert_eq!(app.state.selected.as_deref(), Some("games"));
-    app.dispatch(Action::VisibleMembers {
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMembers {
         room: "games".into(),
         ids: vec!["@bob:test".into()],
-    });
+    }));
     assert!(
         frame(&app, "@bob:test").is_empty(),
         "another room's list starts bare"

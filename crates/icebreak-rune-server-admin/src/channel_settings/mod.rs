@@ -8,7 +8,9 @@ mod overview;
 mod permissions;
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, ChannelInput, ChannelSection, ChannelSettingsScreen};
+use icebreak_app_state::{
+    Action, ChannelInput, ChannelSection, ChannelSettingsScreen, PlaceAction,
+};
 use icebreak_model::chat::ChannelKind;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
@@ -59,10 +61,14 @@ impl WindowChannelSettings for Window {
         let ui = &mut self.channel_settings_ui;
         if let Some((_, draft)) = &core.overview {
             if let Some(name) = sync_field(&mut ui.name, &mut ui.told_name, &draft.name) {
-                actions.push(Action::ChannelSettings(ChannelInput::Name(name)));
+                actions.push(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Name(name),
+                )));
             }
             if let Some(topic) = sync_field(&mut ui.topic, &mut ui.told_topic, &draft.topic) {
-                actions.push(Action::ChannelSettings(ChannelInput::Topic(topic)));
+                actions.push(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Topic(topic),
+                )));
             }
         }
         match &core.permissions.adding {
@@ -70,7 +76,9 @@ impl WindowChannelSettings for Window {
                 if let Some(q) =
                     sync_field(&mut ui.add_query, &mut ui.told_add_query, &adding.query)
                 {
-                    actions.push(Action::ChannelSettings(ChannelInput::FindMembers(q)));
+                    actions.push(Action::Place(PlaceAction::ChannelSettings(
+                        ChannelInput::FindMembers(q),
+                    )));
                 }
             }
             None => {
@@ -100,17 +108,23 @@ impl WindowChannelSettings for Window {
             return false;
         };
         if core.permissions.adding.is_some() {
-            self.dispatch(Action::ChannelSettings(ChannelInput::Adding(false)));
+            self.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Adding(false),
+            )));
             return true;
         }
         if core.permissions.confirm.is_some() {
-            self.dispatch(Action::ChannelSettings(ChannelInput::Cancel));
+            self.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Cancel,
+            )));
             return true;
         }
         if self.mobile_detail_back() {
             return true;
         }
-        self.dispatch(Action::ChannelSettings(ChannelInput::Close));
+        self.dispatch(Action::Place(PlaceAction::ChannelSettings(
+            ChannelInput::Close,
+        )));
         true
     }
 }
@@ -146,7 +160,11 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
                     w,
                     "channel-settings/close",
                     tr("Edit channel"),
-                    |w| w.dispatch(Action::ChannelSettings(ChannelInput::Close)),
+                    |w| {
+                        w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                            ChannelInput::Close,
+                        )));
+                    },
                 )),
         )
         .child(
@@ -228,7 +246,9 @@ fn nav(w: &Window, core: &ChannelSettingsScreen) -> El {
         let active = core.section == section;
         column = column.child(nav_row(look, key, label, active, false, move |w| {
             w.mobile.detail = true;
-            w.dispatch(Action::ChannelSettings(ChannelInput::Section(section)));
+            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Section(section),
+            )));
         }));
     }
     if app.may_delete_channel(&core.room) {
@@ -242,7 +262,11 @@ fn nav(w: &Window, core: &ChannelSettingsScreen) -> El {
             },
             false,
             true,
-            |w| w.dispatch(Action::ChannelSettings(ChannelInput::Delete)),
+            |w| {
+                w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Delete,
+                )));
+            },
         ));
     }
     column
@@ -307,8 +331,11 @@ fn bar(w: &Window, core: &ChannelSettingsScreen) -> El {
         .fill(rgb(0x248046).alpha(if core.ready() { 1.0 } else { 0.5 }))
         .child(text(save_label).font(type_::ROW).color(rgb(0xffffff)));
     if core.ready() {
-        save_btn = save_btn
-            .on_press(|w: &mut Window| w.dispatch(Action::ChannelSettings(ChannelInput::Save)));
+        save_btn = save_btn.on_press(|w: &mut Window| {
+            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                ChannelInput::Save,
+            )));
+        });
     }
     row()
         .key("channel-settings/bar")
@@ -329,7 +356,11 @@ fn bar(w: &Window, core: &ChannelSettingsScreen) -> El {
             "channel-settings/reset",
             tr("Reset"),
             Kind::Plain,
-            |w| w.dispatch(Action::ChannelSettings(ChannelInput::Undo)),
+            |w| {
+                w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Undo,
+                )));
+            },
         ))
         .child(save_btn)
 }
