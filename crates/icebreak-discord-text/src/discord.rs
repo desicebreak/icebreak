@@ -40,7 +40,7 @@ pub use icebreak_model::ids::{
 
 mod index;
 mod links;
-pub mod permissions;
+pub use icebreak_discord_proto::ready::allowed as permissions;
 mod pictures;
 mod rooms;
 mod threads;

@@ -11,6 +11,7 @@ mod members;
 mod messages;
 mod pictures;
 mod profile;
+mod roles;
 mod rooms;
 mod search;
 mod servers;
@@ -47,6 +48,7 @@ pub use profile::{
     ProfileServer, ProfileWidget, RecentActivity, ServerTag, Wishlist, WishlistItem, WishlistPlace,
     is_frame_layer, moving_banner,
 };
+pub use roles::{PermissionLock, RoleLock, RoleRules, RoleTable, ServerInfo};
 pub use rooms::{
     Blocked, ChannelMark, ChatRoom, CustomStatus, Friend, FriendRequest, GroupAvatar, MAX_FILES,
     MarkKind, Playing, Reacts, RequestPreview,
@@ -56,10 +58,10 @@ pub use search::{
     Searched, Topic, UnreadPage, wire_emoji,
 };
 pub use servers::{
-    ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, Muting,
-    NotificationChange, Notifications, NotifyLevel, Permission, Permissions, Role, ServerEvent,
-    ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit, VoicePerson,
-    VoiceRegion,
+    ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, ListedCategory,
+    Muting, NotificationChange, Notifications, NotifyLevel, Permission, Permissions, Role,
+    ServerEvent, ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit,
+    VoicePerson, VoiceRegion,
 };
 pub use snippets::{notification_text, plain_snippet, reply_snippet, sort_members};
 pub use threads::{

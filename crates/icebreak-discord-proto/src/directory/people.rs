@@ -1,10 +1,8 @@
-//! The snapshot is the Discord account's [`Directory`]: an account's view
-//! shares the snapshot it was built from, so the app's rare questions about
-//! people and places read the service's own records and copy nothing.
+//! Who people are in the account's servers and groups.
 
-use std::{any::Any, sync::Arc};
+use std::sync::Arc;
 
-use icebreak_model::{chat::ServerPrivacy, directory::Directory, ids};
+use icebreak_model::{chat::ServerPrivacy, directory::People, ids};
 
 use crate::snapshot::Snapshot;
 
@@ -13,7 +11,11 @@ fn guild(server: &str) -> Option<&str> {
     ids::split_place(server).map(|(guild, _)| guild)
 }
 
-impl Directory for Snapshot {
+impl People for Snapshot {
+    fn own_id(&self) -> Option<&str> {
+        self.user_id.as_deref()
+    }
+
     fn member_name(&self, server: &str, user: &str) -> Option<String> {
         self.names
             .read()
@@ -67,9 +69,5 @@ impl Directory for Snapshot {
             .thread
             .as_ref()
             .map(|thread| (thread.joined, thread.archived))
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }

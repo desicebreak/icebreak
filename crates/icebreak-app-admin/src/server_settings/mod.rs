@@ -140,9 +140,10 @@ impl ServerSettingsQueries for Application {
     }
 
     fn mfa_rule(&self, server: &str) -> MfaRule {
-        #[cfg(feature = "discord")]
-        if let Some((known, _, me)) = self.discord_place(server)
-            && known.owner_id.as_deref() == Some(me)
+        let directory = self.state.directory_of(server);
+        if let Some(info) = directory.server_info(server)
+            && info.owner.is_some()
+            && info.owner.as_deref() == directory.own_id()
         {
             let on = self
                 .state
@@ -160,24 +161,8 @@ impl ServerSettingsQueries for Application {
     }
 
     fn settings_channels(&self, server: &str, voice: bool) -> Vec<(String, String)> {
-        #[cfg(feature = "discord")]
-        if let Some((known, _, _)) = self.discord_place(server) {
-            let channels = if voice {
-                &known.voice_channels
-            } else {
-                &known.text_channels
-            };
-            let mut found: Vec<_> = channels
-                .iter()
-                .filter(|channel| voice || (channel.forum.is_none() && !channel.announcement))
-                .collect();
-            found.sort_by_key(|channel| (channel.position, channel.id.clone()));
-            return found
-                .into_iter()
-                .map(|channel| (channel.id.clone(), channel.name.clone()))
-                .collect();
-        }
-        let _ = (server, voice);
-        vec![]
+        self.state
+            .directory_of(server)
+            .settings_channels(server, voice)
     }
 }

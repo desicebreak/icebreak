@@ -52,13 +52,12 @@ trait ServerSettingsOwnershipHelpers {
 
 impl ServerSettingsOwnershipQueries for Application {
     fn may_give_up(&self, place: &str) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, me)) = self.discord_place(place) {
-            return server.owner_id.as_deref() == Some(me)
-                && (self.own_mfa() || server.mfa_level == 0);
-        }
-        let _ = place;
-        false
+        let directory = self.state.directory_of(place);
+        directory.server_info(place).is_some_and(|info| {
+            info.owner.is_some()
+                && info.owner.as_deref() == directory.own_id()
+                && (self.own_mfa() || !info.mfa_required)
+        })
     }
 }
 
@@ -136,8 +135,10 @@ impl ServerSettingsOwnershipActions for Application {
         #[cfg(feature = "discord")]
         return self.may_give_up(place)
             && self
-                .discord_place(place)
-                .is_some_and(|(_, _, me)| me != user)
+                .state
+                .directory_of(place)
+                .own_id()
+                .is_some_and(|me| me != user)
             && self
                 .listed_member(place, user)
                 .is_some_and(|member| !member.bot);
@@ -198,8 +199,10 @@ impl ServerSettingsOwnershipHelpers for Application {
                 .map(|member| member.person.clone())
                 .unwrap_or_default();
             let verified = self
-                .discord_place(&server)
-                .is_some_and(|(known, _, _)| known.verified);
+                .state
+                .directory_of(&server)
+                .server_info(&server)
+                .is_some_and(|info| info.verified);
             (to, verified)
         };
         #[cfg(not(feature = "discord"))]

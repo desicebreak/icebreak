@@ -64,6 +64,7 @@ pub const NO_ACCESS: &str = "No Access";
 
 /// Discord's permission bits, as roles and channel overwrites carry them;
 /// see <https://docs.discord.food/topics/permissions>.
+pub mod allowed;
 pub mod permission;
 
 use permission::{

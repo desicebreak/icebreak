@@ -50,7 +50,7 @@ impl MembersHelpers for Application {
         !state.preview
             && state.discord().user.is_some()
             && !user.starts_with('@')
-            && self.discord_place(place).is_some()
+            && state.directory_of(place).knows(place)
     }
 
     #[cfg(feature = "discord")]
@@ -187,12 +187,11 @@ impl MembersHelpers for Application {
 
     #[cfg(feature = "discord")]
     fn timed_out(&self, place: &str, user: &str) -> bool {
-        if self.discord_place(place).is_none() {
+        let directory = self.state.directory_of(place);
+        if !directory.knows(place) {
             return false;
         }
-        let until = self
-            .state
-            .directory(Network::Discord)
+        let until = directory
             .timed_out_until(place, user)
             .or_else(|| {
                 self.state
@@ -208,11 +207,11 @@ impl MembersHelpers for Application {
 
     #[cfg(feature = "discord")]
     fn is_admin(&self, place: &str, user: &str) -> bool {
-        use icebreak_discord_proto::ready::permission::ADMINISTRATOR;
         let roles = self.member_roles(place, user);
-        self.discord_place(place).is_some_and(|(server, _, _)| {
-            server.server_permissions(user, &roles) & ADMINISTRATOR != 0
-        })
+        let server = ids::server_of(place).unwrap_or(place);
+        self.state
+            .directory_of(place)
+            .member_may(server, user, &roles, Permission::Administrator)
     }
 
     #[cfg(feature = "discord")]

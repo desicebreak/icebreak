@@ -1,7 +1,7 @@
 //! Discord's permission bits as the model's [`Permissions`]: what a room's
 //! or server's `allowed` holds, worked out once as the room is listed.
 
-use icebreak_discord_proto::ready::permission;
+use super::permission;
 
 use icebreak_model::chat::{Permission, Permissions};
 

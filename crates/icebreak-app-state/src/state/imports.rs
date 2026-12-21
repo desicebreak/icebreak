@@ -8,6 +8,7 @@ pub use icebreak_model::{
         AccountPresence, ChatMember, ChatMessage, ChatRoom, ChatServer, Contact, MemberRows,
         MentionGroup, Picture, Profile, ProfileRole, Reaction, Reacts, Reply, Role,
     },
+    directory::prelude::*,
     ids,
     network::{Markup, Network},
     voice::{JoinSound, Phase},

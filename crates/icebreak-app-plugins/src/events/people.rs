@@ -1,6 +1,7 @@
 //! How plugins hear of people, and what they say about how people look.
 
 use super::*;
+use icebreak_model::chat::RoleTable;
 
 #[doc(hidden)]
 pub trait PluginsEventsPeople {
@@ -329,14 +330,7 @@ impl PluginsEventsPeople for Application {
         }
         // The server's owner, role names and role permissions, which a badge
         // that marks owners, admins or a role reads.
-        let guild = self.discord_place(room).map(|(server, _, _)| {
-            (
-                server.owner_id.clone(),
-                Arc::clone(&server.role_names),
-                Arc::clone(&server.roles),
-                server.id.clone(),
-            )
-        });
+        let guild = self.state.directory_of(room).role_table(room);
         // The people as Icebreak made them, not as a plugin's identity dressed
         // them.
         let Some(members) = self.members_made().cloned() else {
@@ -378,7 +372,7 @@ impl PluginsEventsPeople for Application {
                             roles: member.roles.to_vec(),
                             role_names: guild
                                 .as_ref()
-                                .map(|(_, names, _, _)| {
+                                .map(|RoleTable { names, .. }| {
                                     member
                                         .roles
                                         .iter()
@@ -386,12 +380,12 @@ impl PluginsEventsPeople for Application {
                                         .collect()
                                 })
                                 .unwrap_or_default(),
-                            owner: guild.as_ref().is_some_and(|(owner, _, _, _)| {
-                                owner.as_deref() == Some(member.id.as_str())
+                            owner: guild.as_ref().is_some_and(|table| {
+                                table.owner.as_deref() == Some(member.id.as_str())
                             }),
                             permissions: guild
                                 .as_ref()
-                                .map(|(_, _, bits, everyone)| {
+                                .map(|RoleTable { bits, everyone, .. }| {
                                     let everyone = bits.get(everyone).copied().unwrap_or(0);
                                     member
                                         .roles

@@ -140,9 +140,13 @@ turns a snapshot into rooms and servers, making again only those that
 changed, and lists the channels hidden from the account as
 `AccountCommand::ShowHiddenChannels` last said. Matrix sends one as it signs
 in and as its room list changes. The rare questions about people and
-places, such as a member's roles or whether someone is a bot, go to the
-view's `Directory` (`icebreak-model`'s `directory.rs`), which Discord's
-snapshot itself answers, so publishing it copies nothing. Code that still
+places, such as a member's roles, whether someone is a bot, what a server's
+roles let this account do or how it notifies it, go to the view's
+`Directory` (`icebreak-model`'s `directory/`, a trait per area: `People`,
+`Servers`). Discord's snapshot itself answers them
+(`icebreak-discord-proto`'s `directory/`), so publishing it copies nothing,
+and the app asks `AppState::directory_of(place)` without naming the
+network. Code that still
 reads Discord's own types reaches the snapshot through
 `Application::discord_snapshot` until those types move into the Discord
 crates.

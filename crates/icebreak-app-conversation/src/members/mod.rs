@@ -162,33 +162,33 @@ impl MembersQueries for Application {
     }
 
     fn move_targets(&self, place: &str, user: &str) -> Vec<(String, String)> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(current), me)) = self.discord_place(place)
-            && self.voice_person(place, user).is_some()
-            && (user == me || self.may(place, Permission::MoveMembers))
+        let directory = self.state.directory_of(place);
+        let Some(me) = directory.own_id() else {
+            return vec![];
+        };
+        if !ids::in_server(place)
+            || !directory.knows(place)
+            || self.voice_person(place, user).is_none()
+            || !(user == me || self.may(place, Permission::MoveMembers))
         {
-            use icebreak_discord_proto::ready::permission::CONNECT;
-            let roles = self.member_roles(place, user);
-            return server
-                .voice_channels
-                .iter()
-                .filter(|channel| channel.id != current)
-                .filter_map(|channel| {
-                    let room = discord::room_id(&server.id, &channel.id);
-                    let may = |permission| self.may(&room, permission);
-                    let allowed = if user == me {
-                        may(Permission::Connect)
-                    } else {
-                        may(Permission::MoveMembers)
-                            && (may(Permission::Connect)
-                                || server.channel_permissions(channel, user, &roles) & CONNECT != 0)
-                    };
-                    allowed.then(|| (room, channel.name.clone()))
-                })
-                .collect();
+            return vec![];
         }
-        let _ = (place, user);
-        vec![]
+        let roles = self.member_roles(place, user);
+        directory
+            .voice_channels(place)
+            .into_iter()
+            .filter(|(room, _)| room != place)
+            .filter(|(room, _)| {
+                let may = |permission| self.may(room, permission);
+                if user == me {
+                    may(Permission::Connect)
+                } else {
+                    may(Permission::MoveMembers)
+                        && (may(Permission::Connect)
+                            || directory.member_may(room, user, &roles, Permission::Connect))
+                }
+            })
+            .collect()
     }
 
     fn move_to(&self, place: &str, user: &str, to: &str) -> Option<Action> {
@@ -212,15 +212,14 @@ impl MembersQueries for Application {
 
     #[cfg(feature = "discord")]
     fn member_roles(&self, place: &str, user: &str) -> Arc<[String]> {
-        let Some((server, _, me)) = self.discord_place(place) else {
+        let directory = self.state.directory_of(place);
+        let Some(mine) = directory.my_roles(place) else {
             return Arc::default();
         };
-        let known = self
-            .state
-            .directory(Network::Discord)
-            .member_roles(place, user);
-        known
-            .or_else(|| (user == me).then(|| server.marks.roles.as_slice().into()))
+        let me = directory.own_id() == Some(user);
+        directory
+            .member_roles(place, user)
+            .or_else(|| me.then_some(mine))
             .or_else(|| self.state.person(user).map(|person| person.roles))
             .or_else(|| {
                 self.listed_member(place, user)
@@ -282,8 +281,9 @@ impl MembersActions for Application {
         let Some(SettingsPage::Members(page)) = settings.page.as_ref() else {
             return None;
         };
-        let (server, _, _) = self.discord_place(place)?;
-        (discord::server_id(&server.id) == settings.server)
+        let server =
+            ids::server_of(place).filter(|_| self.state.directory_of(place).knows(place))?;
+        (server == settings.server)
             .then(|| page.members.iter().find(|member| member.person.id == user))?
     }
 
@@ -349,14 +349,16 @@ impl MembersActions for Application {
                 PersonAsk::Ban => self.may_moderate(&place, &user, Permission::Ban),
                 _ => false,
             };
-            let Some((server, _, _)) = self.discord_place(&place).filter(|_| allowed) else {
+            let Some(server) = ids::server_of(&place)
+                .filter(|_| allowed && self.state.directory_of(&place).knows(&place))
+                .map(str::to_owned)
+            else {
                 return vec![];
             };
             if !self.state.discord().online {
                 return vec![];
             }
-            let guild = server.id.clone();
-            let directory = self.state.directory(Network::Discord);
+            let directory = self.state.directory_of(&place);
             let (name, nickname) = (
                 directory.member_name(&place, &user),
                 directory.nickname(&place, &user),
@@ -376,7 +378,7 @@ impl MembersActions for Application {
                 text: Some(text),
                 saving: false,
                 error: None,
-                server: Some(discord::server_id(&guild)),
+                server: Some(server),
                 choice: 0,
             });
         }
@@ -417,10 +419,13 @@ impl MembersActions for Application {
                 }
                 _ => false,
             };
-            let server = self
-                .discord_place(&place)
-                .filter(|_| allowed && self.state.discord().online)
-                .map(|(server, _, _)| discord::server_id(&server.id));
+            let server = ids::server_of(&place)
+                .filter(|_| {
+                    allowed
+                        && self.state.discord().online
+                        && self.state.directory_of(&place).knows(&place)
+                })
+                .map(str::to_owned);
             if let Some(server) = server {
                 return vec![Effect::Backend(Command::People(PeopleCommand::Member {
                     server,

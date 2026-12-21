@@ -3,7 +3,7 @@ use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{Friend, MAX_FILES, Refusal};
-use icebreak_model::directory::{Directory, NoDirectory};
+use icebreak_model::directory::NoDirectory;
 use icebreak_protocol::chat::AccountView;
 
 impl AppState {
@@ -135,6 +135,11 @@ impl AppState {
             Some(view) => &*view.directory,
             None => &NoDirectory,
         }
+    }
+
+    /// The answers of the account a room or server id is of.
+    pub fn directory_of(&self, place: &str) -> &dyn Directory {
+        self.directory(Network::of(place))
     }
 
     /// Whether this Discord account blocked a Discord user.

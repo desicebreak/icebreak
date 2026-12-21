@@ -235,6 +235,16 @@ pub struct Notifications {
     pub inherited: NotifyLevel,
 }
 
+/// A server's category as the channel list heads its channels with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedCategory {
+    /// Its room id, which its menu takes.
+    pub id: String,
+    pub name: String,
+    /// No channel sits in it, so it shows as its heading alone.
+    pub empty: bool,
+}
+
 /// Effective privacy settings for one Discord server (true = allowed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ServerPrivacy {
