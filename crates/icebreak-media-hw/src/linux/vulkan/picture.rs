@@ -38,6 +38,11 @@ pub struct TestPicture {
 impl TestPicture {
     /// The picture in XRGB8888 on `node`, in one of `modifiers`.
     pub fn new(node: &RenderNode, modifiers: &[u64]) -> Result<Self> {
+        Self::sized(node, modifiers, (WIDTH, HEIGHT))
+    }
+
+    /// The picture at `(width, height)`, its quarters as large.
+    pub fn sized(node: &RenderNode, modifiers: &[u64], (width, height): (u32, u32)) -> Result<Self> {
         let context = Context::open(node, Want::Pictures)?;
         let device = &context.device;
         let format = vk::Format::B8G8R8A8_UNORM;
@@ -53,8 +58,8 @@ impl TestPicture {
                     .image_type(vk::ImageType::_2D)
                     .format(format)
                     .extent(vk::Extent3D {
-                        width: WIDTH,
-                        height: HEIGHT,
+                        width,
+                        height,
                         depth: 1,
                     })
                     .mip_levels(1)
@@ -76,8 +81,8 @@ impl TestPicture {
                     id: 1,
                     fourcc: DRM_FORMAT_XRGB8888,
                     modifier: 0,
-                    width: WIDTH,
-                    height: HEIGHT,
+                    width,
+                    height,
                     planes: Vec::new(),
                 }),
             };
@@ -118,8 +123,8 @@ impl TestPicture {
                 id: 1,
                 fourcc: DRM_FORMAT_XRGB8888,
                 modifier: chosen.drm_format_modifier,
-                width: WIDTH,
-                height: HEIGHT,
+                width,
+                height,
                 planes: vec![DmabufPlane {
                     fd,
                     offset: u32::try_from(layout.offset)?,
@@ -138,7 +143,8 @@ impl TestPicture {
         // called as the Vulkan spec gives them.
         unsafe {
             let device = &context.device;
-            let bytes = u64::from(WIDTH) * u64::from(HEIGHT) * 4;
+            let (width, height) = (self.buffer.width, self.buffer.height);
+            let bytes = u64::from(width) * u64::from(height) * 4;
             let staging = buffer(
                 context,
                 bytes,
@@ -148,8 +154,8 @@ impl TestPicture {
             )?;
             let pixels = std::slice::from_raw_parts_mut(staging.mapped.cast_mut(), bytes as usize);
             for (index, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                let (x, y) = (index as u32 % WIDTH, index as u32 / WIDTH);
-                let [b, g, r] = QUARTERS[quarter(x, y, WIDTH, HEIGHT)];
+                let (x, y) = (index as u32 % width, index as u32 / width);
+                let [b, g, r] = QUARTERS[quarter(x, y, width, height)];
                 *pixel = [b, g, r, 255];
             }
             let pool = device.create_command_pool(
@@ -192,8 +198,8 @@ impl TestPicture {
                     },
                     image_offset: vk::Offset3D { x: 0, y: 0, z: 0 },
                     image_extent: vk::Extent3D {
-                        width: WIDTH,
-                        height: HEIGHT,
+                        width,
+                        height,
                         depth: 1,
                     },
                 };

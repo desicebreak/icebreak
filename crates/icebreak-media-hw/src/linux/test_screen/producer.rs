@@ -25,7 +25,6 @@ use pipewire::{
     stream::{StreamFlags, StreamRc, StreamState},
 };
 
-use super::{HEIGHT, WIDTH};
 use crate::{
     frame::{DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_XRGB8888, DmabufBuffer},
     linux::screencast::{Offer, test_pods},
@@ -40,7 +39,7 @@ pub struct Producer {
 }
 
 impl Producer {
-    /// Shares `buffer`, a picture of the test screen's size.
+    /// Shares `buffer`, a picture of any size.
     pub fn start(buffer: Arc<DmabufBuffer>) -> Result<Self> {
         crate::linux::screencast::load()?;
         let (node, nodes) = mpsc::channel();
@@ -73,9 +72,9 @@ pub fn pipewire_runs() -> bool {
     dir.is_some_and(|dir| std::path::Path::new(&dir).join("pipewire-0").exists())
 }
 
-/// The producer's format: the picture's size, and `modifiers` to fixate
-/// from, or the one it fixated.
-fn format(modifiers: &[u64]) -> Vec<u8> {
+/// The producer's format: the picture's `(width, height)`, and `modifiers`
+/// to fixate from, or the one it fixated.
+fn format(modifiers: &[u64], (width, height): (u32, u32)) -> Vec<u8> {
     let Some(Value::Object(Object {
         type_,
         id,
@@ -86,10 +85,7 @@ fn format(modifiers: &[u64]) -> Vec<u8> {
     };
     for property in &mut properties {
         if property.key == pw::spa::param::format::FormatProperties::VideoSize.as_raw() {
-            property.value = Value::Rectangle(Rectangle {
-                width: WIDTH,
-                height: HEIGHT,
-            });
+            property.value = Value::Rectangle(Rectangle { width, height });
         }
     }
     test_pods::serialize(&Value::Object(Object {
@@ -99,8 +95,9 @@ fn format(modifiers: &[u64]) -> Vec<u8> {
     }))
 }
 
-/// The producer's buffers: four DMA-BUFs of one block, `stride` wide.
-fn producer_buffers(stride: u32) -> Vec<u8> {
+/// The producer's buffers: four DMA-BUFs of one block, `stride` wide and
+/// `height` rows tall.
+fn producer_buffers(stride: u32, height: u32) -> Vec<u8> {
     let int = |key, value: u32| Property {
         key,
         flags: PropertyFlags::empty(),
@@ -112,7 +109,7 @@ fn producer_buffers(stride: u32) -> Vec<u8> {
         properties: vec![
             int(spa_sys::SPA_PARAM_BUFFERS_buffers, 4),
             int(spa_sys::SPA_PARAM_BUFFERS_blocks, 1),
-            int(spa_sys::SPA_PARAM_BUFFERS_size, stride * HEIGHT),
+            int(spa_sys::SPA_PARAM_BUFFERS_size, stride * height),
             int(spa_sys::SPA_PARAM_BUFFERS_stride, stride),
             int(
                 spa_sys::SPA_PARAM_BUFFERS_dataType,
@@ -139,6 +136,7 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
     )
     .unwrap();
     let (modifier, stride) = (buffer.modifier, buffer.planes[0].stride);
+    let size = (buffer.width, buffer.height);
     let _listener = stream
         .add_local_listener_with_user_data(buffer)
         .state_changed(move |stream, _, _, now| {
@@ -156,9 +154,9 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
             // A compositor fixates the modifier it allocates in, then
             // gives DMA-BUFs.
             let reply = if matches!(offer.chosen(param), Some(test_pods::Chosen::Unfixed)) {
-                format(&[modifier])
+                format(&[modifier], size)
             } else {
-                producer_buffers(stride)
+                producer_buffers(stride, size.1)
             };
             stream
                 .update_params(&mut [Pod::from_bytes(&reply).unwrap()])
@@ -205,7 +203,7 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
         .register()
         .unwrap();
     // Two modifiers, so the compositor's side fixates.
-    let offered = format(&[modifier, DRM_FORMAT_MOD_LINEAR]);
+    let offered = format(&[modifier, DRM_FORMAT_MOD_LINEAR], size);
     stream
         .connect(
             Direction::Output,

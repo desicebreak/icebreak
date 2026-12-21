@@ -66,3 +66,9 @@ rune-wgsl = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5
 
 [dev-dependencies]
 serde_json.workspace = true
+
+# A PipeWire source of the test screen, for measuring a share without the
+# portal's dialog.
+[[example]]
+name = "test_screen_source"
+required-features = ["vaapi", "vulkan", "screencast", "fixtures"]

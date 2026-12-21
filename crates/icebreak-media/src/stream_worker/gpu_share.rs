@@ -37,6 +37,10 @@ pub(super) fn load_pipewire() -> bool {
     unsafe { webrtc_initialize_pipewire() }
 }
 
+/// Names a PipeWire node to share in place of what the portal's dialog
+/// picks, for measurements and tests that have no one to pick.
+const SHARE_NODE: &str = "ICEBREAK_SHARE_PIPEWIRE_NODE";
+
 /// The codecs a share may send, most wanted first, as Discord and the
 /// GPU's encoders name them.
 const CODECS: [(Codec, VideoCodec); 3] = [
@@ -74,9 +78,19 @@ pub(super) fn share(
     let offer = Offer {
         formats: share::offer(&engines),
     };
-    let picked = Portal::pick(!hide_cursor)
-        .context("Screen sharing was cancelled, or this desktop has no screen sharing dialog.")?;
-    let casting = Casting::connect(picked, offer)?;
+    let casting = match std::env::var(SHARE_NODE).ok().and_then(|node| node.parse().ok()) {
+        Some(node) => Casting {
+            capture: Stream::connect(None, node, offer.clone())?,
+            _portal: None,
+            offer,
+        },
+        None => {
+            let picked = Portal::pick(!hide_cursor).context(
+                "Screen sharing was cancelled, or this desktop has no screen sharing dialog.",
+            )?;
+            Casting::connect(picked, offer)?
+        }
+    };
     let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
     GpuShare::new(engines, sink, preview).run(casting, !hide_cursor, stop, report)
 }
@@ -438,6 +452,10 @@ impl GpuShare {
                 encoder.encode_shared(&picture, keyframe, &mut data)?
             }
         };
+        if self.sent.is_none() {
+            let after_ms = self.sink.started.elapsed().as_millis() as u64;
+            tracing::info!(after_ms, bytes = data.len(), "the share's first frame went out");
+        }
         self.sent = Some(Instant::now());
         let pts = self.sink.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;
         video.sender.send_at(
