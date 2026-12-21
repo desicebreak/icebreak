@@ -6,6 +6,7 @@ import { callCameras } from "./cameras.ts";
 import { OPUS_SILENCE, peers, sealRtp } from "./streaming.ts";
 import { av1Keyframe, h264Keyframe, h265Keyframe, validateAv1Payload, vp8Keyframe } from "./codecs.ts";
 import { udp } from "./udp.ts";
+import { assembleKeyframe } from "./keyframes.ts";
 
 /** Opens an "rtpsize" AES-GCM packet: the header is authenticated, the rest encrypted. */
 export function openRtp(packet: Buffer, key: Buffer, rtcp = false): Buffer | undefined {
@@ -191,4 +192,5 @@ export function receiveVideo(packet: Buffer) {
     [stream.width, stream.height] = size;
   }
   if (marker) stream.frames++;
+  assembleKeyframe(stream, stream.codec, payload, plain.readUInt16BE(2), plain.readUInt32BE(4), marker);
 }

@@ -135,17 +135,17 @@ pub async fn changed(changes: &mut watch::Receiver<()>) {
     }
 }
 
-/// Push-to-talk for Discord's microphone, block by block: whether each 10 ms
+/// Push-to-talk for a call's microphone chain, block by block: whether each 10 ms
 /// block is sent. It counts blocks rather than reading the clock, so the
 /// release delay is in the microphone's own time.
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 #[derive(Default)]
 pub struct Talk {
     /// Blocks still to send after the key came up.
     left: u32,
 }
 
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 impl Talk {
     /// One 10 ms block with the key `held` or not; whether to send it.
     pub fn block(&mut self, held: bool, delay_ms: u32) -> bool {
@@ -163,7 +163,7 @@ impl Talk {
 }
 
 /// The release delay in milliseconds, for [`Talk`].
-#[cfg(feature = "discord")]
+#[cfg(feature = "processing")]
 pub fn release_delay_ms() -> u32 {
     DELAY.load(Ordering::Relaxed)
 }
@@ -173,7 +173,7 @@ mod tests {
     use super::*;
 
     #[test]
-    #[cfg(feature = "discord")]
+    #[cfg(feature = "processing")]
     fn the_key_sends_while_held_and_for_the_delay_after() {
         let mut talk = Talk::default();
         assert!(!talk.block(false, 200), "nothing before the key");
@@ -189,7 +189,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "discord")]
+    #[cfg(feature = "processing")]
     fn pressing_again_in_the_delay_keeps_sending_and_starts_it_over() {
         let mut talk = Talk::default();
         talk.block(true, 100);
@@ -204,7 +204,7 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "discord")]
+    #[cfg(feature = "processing")]
     fn no_delay_stops_with_the_key_and_a_part_block_rounds_up() {
         let mut talk = Talk::default();
         assert!(talk.block(true, 0));

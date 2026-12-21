@@ -1,0 +1,357 @@
+# Video on the GPU
+
+Video is meant to stay on the GPU from decoder to screen, and from capture
+to encoder: AV1, H265 and H264 decoded and encoded only in hardware, a GPU
+without a codec not offering it, and VP9 decoded in hardware where the GPU
+has it. On Linux, watched Go Live streams decode that way today, and
+nothing decodes them on the CPU: a stream no GPU here decodes plays only
+its sound. What still runs on the CPU is listed under
+[Still on the CPU](#still-on-the-cpu).
+
+[`crates/icebreak-media-hw`](../../crates/icebreak-media-hw) holds what isn't
+tied to a service:
+
+- `Capabilities`: what one GPU decodes and encodes, per codec, and the
+  codecs to offer in each direction.
+- `GpuFrame`: a decoded picture as GPU memory. On Linux it is a DMA-BUF
+  (`DmabufFrame`): the buffer's planes as file descriptors, its DRM format
+  and modifier, and a hold that gives the buffer back to the decoder when
+  the window has drawn it.
+- `HwDecoder` and `HwEncoder`, one per codec and GPU.
+- `display`: whether the window draws with the GPU, and on which render
+  node. `display::unavailable` gives the reason video can't run one way,
+  which `tile_view::unavailable_words` in `icebreak-rune-calls` puts into
+  words.
+
+## Watching a stream on Linux
+
+1. The window says what it draws with. `run` records the CPU renderer
+   (`call_video::note_renderer`); with the GPU, `gpu_pictures::note_display`
+   records the render node Rune's Vulkan device imports DMA-BUFs on
+   (`rune::native_surface::linux::import_target`), and the formats and
+   modifiers it imports, once Rune has made it.
+2. `Worker::watch` starts the stream worker. Under the CPU renderer the
+   worker plays only the stream's sound and declares no video codec, and
+   the stream's tile says "Video needs the GPU renderer" with where to turn
+   it on. With a render node, the window makes a `SOCK_SEQPACKET` socket
+   pair (`linux::channel`), keeps its end in the stream's `Frames`, and
+   hands the other to the worker, which finds it by `ICEBREAK_GPU_FRAMES`.
+   It sets `LIBVA_DRIVER_NAME` for that node's kernel driver (`i915`/`xe`
+   → `iHD`, `amdgpu` → `radeonsi`, `nvidia` → `nvidia`), so a host default
+   for another GPU doesn't apply. A window that never said, as in tests,
+   has no decoder: see step 3.
+3. The worker probes the node (`probe`: the driver's profiles and
+   entrypoints, VLD to decode and EncSlice to encode, then a 256×256 and a
+   256×64 test surface exported as DMA-BUFs; a driver that can't export
+   decodes nothing, and one whose NV12 modifiers the window doesn't import
+   decodes nothing for it). The worker tells Discord it decodes those of
+   AV1, H265, H264 and VP9 the GPU has, most wanted first. With none, or
+   no GPU to probe, it declares no video codec, plays only the sound, and
+   reports `Undecodable`: the tile says "This stream's video can't be
+   decoded on this computer" (`tile_view::watch_status`). Intel's iHD decodes
+   all four, and NVIDIA's nvidia-vaapi-driver all but VP9: it parses each
+   VP9 frame's header again, with one GStreamer parser for the whole
+   process, for what NVDEC wants beside VA-API's parameters, and its
+   pictures drift from the first inter frame. Before a display opens on
+   NVIDIA's driver, `cuda::start_first` starts CUDA, once a process: the
+   driver starts it from its ELF constructor, under the dynamic loader's
+   lock, and another thread starting it at the same moment would leave
+   each waiting on the other's lock and hang the process.
+4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders
+   ([vendored](../building.md#dependency-sources)) into surfaces its pool
+   keeps: the decoder's reference pictures plus four for the window, of
+   the stream's coded size. Each is exported once, with its first picture,
+   as NV12, each plane a layer of its own at its own explicit modifier:
+   NVIDIA's driver tiles the chroma of a picture up to about 160 rows tall
+   in shorter blocks than its luma. A picture the window holds stays out
+   of the pool. Each frame gives its picture as soon as it's decoded: H264
+   and H265 frames end with an access unit delimiter, which finishes the
+   picture, and H264 pictures leave the DPB once more wait than the
+   stream reorders. AV1 frames come from the RTP receiver with their last
+   OBU unsized, as DAVE leaves them, and get their sizes back before
+   cros-codecs' parser takes them. H264 and H265 frames lose the zero
+   bytes after their last NAL unit (`VideoCodec::unpadded`), which a
+   constant bitrate pads a still screen's frames with and the parser
+   fails on; the encoders leave them out of what they send for the same
+   reason. A frame that panics the parser is an error: the worker starts
+   a new decoder and asks for a keyframe. A picture the window can't
+   import (`Unshowable`) stops the GPU decoding, and the worker reports
+   `Undecodable` as in step 3.
+5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
+   only its id per picture, and writes the frame line that wakes the
+   window. It holds back once three pictures are out, and counts the window
+   as not looking, so decoding rests, when they've all been out for
+   250 ms. A decoder let go, or a stream that changes size, makes the
+   worker tell the window to forget its buffers.
+6. `sync_call_video` takes the newest picture (`Frames::take_gpu`), imports
+   its buffer into Rune once (`DmabufBuffer::from_planes`), and pushes it
+   to the stream's `NativeSurface`, turned as the sender says. Rune
+   ([vendored](../building.md#dependency-sources)) takes the picture's
+   two planes as an R8 and an RG8 texture: on Intel it imports the buffer
+   as one NV12 image and copies each plane out on the GPU; on NVIDIA,
+   whose one-image import reads the chroma wrongly, it imports each plane
+   as an image of its own, at its own modifier, and samples them where
+   they are. It converts NV12 to RGB and scales it on the GPU as it draws
+   the tile (`El::native_surface`). Once Rune has read the picture, or
+   dropped it unread for a newer one, the window tells the worker, which
+   gives the buffer back to the decoder. The Stream tab names the engine,
+   such as `VA-API (renderD128 (iHD))`.
+
+A Matrix call on the Rust engine receives its streams itself, so a watched
+share decodes the same way in the program's own process:
+`GpuWatch::for_window` opens a socket pair whose window end the share's
+`Frames` keeps, and the share's decoding thread sends its pictures over
+the other.
+
+## Capturing the screen on Linux
+
+In a Wayland session the `screencast` feature of `icebreak-media-hw` takes
+a screen or window through the system's own APIs, without libwebrtc
+(outside one, X11 gives it: see
+[X11 and the test pattern](#x11-and-the-test-pattern)):
+
+1. `Portal::pick` asks the screen cast portal (ashpd, over D-Bus) for one
+   screen or window, the cursor drawn in or left out; the portal's dialog
+   picks it and opens a PipeWire remote that has only its stream.
+2. `Stream::connect` takes that node's pictures on a thread running
+   PipeWire's loop (the `pipewire` crate). It offers XRGB8888, ARGB8888,
+   XBGR8888 and ABGR8888 as DMA-BUFs in the modifiers the encoder imports
+   (`capture_formats`: Intel's Y and X tiling and rows; rows on other
+   drivers), each a choice the compositor fixates, as PipeWire's DMA-BUF
+   negotiation goes; then the same formats in shared memory, which a
+   compositor takes only when it has no DMA-BUF to give.
+3. Each buffer the compositor fills stays dequeued while it's held: only
+   the newest waits for the encoder, and one it replaces, or one the
+   encoder lets go of, goes back to the compositor. A DMA-BUF's files are
+   copied once per buffer, so the encoder's import of it stays valid.
+   Buffers that carry only the cursor, or are marked damaged, go straight
+   back.
+
+A camera is a PipeWire node too. `cameras` lists the nodes the session
+manager makes for V4L2 and libcamera devices (`Video/Source`, role
+`Camera`), each by its node name, which lasts across restarts. A stream
+whose `Offer` names a camera's size asks for NV12, YUY2 or I420 in
+shared memory: between half and all of that size at no less than half its rate
+first, then smaller or slower, then any size. A webcam fills its buffers
+from USB in system memory, so the one copy to the GPU is the upload below.
+`TestCamera` films the test picture as such a node.
+
+Discord's share runs this in its stream worker (`stream_worker::gpu_share`),
+which sends to Discord's stream server. A Matrix call on the Rust engine
+sends its own frames, so its share runs it on a thread of the program
+(`call_share` in `icebreak-media`) and hands each frame to the call. Both
+hand the window the captured DMA-BUFs over a socket pair, which the share's
+tile shows as a watched stream's (`call_video::take_stream`), or a small copy
+scaled and read back on the GPU where the window can't import them.
+`shares_the_test_screen_into_the_call_and_previews_it` shares the test
+screen through `call_share`, made on the first GPU that encodes H264.
+
+A DMA-BUF goes to `VaapiEncoder::encode` as it is. A picture in shared
+memory goes to `VaapiEncoder::encode_shared`, which copies it into a VA
+surface once, RGB or a camera's YUY2, NV12 or I420, then converts and
+encodes it the same way: the one copy a compositor without DMA-BUFs leaves.
+
+## Encoding on Linux
+
+A share encodes on a GPU, through Vulkan Video or VA-API, or not at all:
+nothing encodes a screen on the CPU. `share::engines` lists the encoders
+that can, in the order a share tries them:
+
+1. Vulkan Video on the GPU the window draws on, or VA-API there where
+   Vulkan Video doesn't encode;
+2. the same on each other GPU, which imports the capture's buffers in a
+   format both GPUs take: one the window imports, or rows when the window
+   didn't say, which every GPU makes. An integrated GPU doesn't encode for
+   a discrete one, whose memory it can't read (`vulkan::integrated`,
+   below).
+
+VA-API is asked of a GPU whose Vulkan Video encodes only when that encoder
+fails to open (`share::open`): loading a second driver costs a few hundred
+milliseconds. NVIDIA's VA-API driver, which only decodes, is never asked,
+nor is any GPU while `LIBVA_DRIVER_NAME` names it: starting it starts CUDA,
+most of a second and some 30 MiB for nothing. The probes ask each driver
+without making a device, on one Vulkan instance (`vulkan::keep`) that the
+share holds until its encoder has opened, so the drivers load once. The
+worker reports what it found (`Report::Engines`), and the window keeps it
+for the next share from the same window GPU, which starts without asking
+again; a share that ends in an error forgets it.
+
+With no window GPU (the window draws on the CPU, or "Encode streams with
+the GPU" is off), every GPU is tried in turn. Each engine says which
+codecs it encodes and which formats and modifiers it imports. The capture
+offers the compositor the first engine's formats, and the share opens the
+first engine that takes the format the compositor chose and the codec
+Discord picked (`share::open`), logging each that fails. The log says the
+order (`encoders for the share`), each GPU or API left out and why, and
+the one that opened (`encoding the share`, with its engine and codec); the
+Stream tab names the engine, such as `Vulkan Video (renderD129, NVIDIA
+GeForce RTX 4090)`. With none, the share ends saying hardware video
+encoding isn't available. A window that can't import the buffers the
+share encodes previews a copy the encoder scales on the GPU and reads back.
+
+Go Live shares a screen the portal picks this way
+([Go Live](../discord/go-live.md)); the fake Discord decodes the first
+keyframe it receives, in H264, H265 or AV1, which `goes_live_from_the_gpu`
+checks the colours of, in each codec each encoder encodes; it adds VA-API
+on a GPU whose Vulkan Video encodes too, which a share asks only when
+Vulkan Video fails.
+`scripts/test-fake-discord` runs it once for each GPU, with the VA-API
+driver its kernel driver goes with and ANV's encoder on, and fails unless
+that GPU encodes a share; `ICEBREAK_TEST_GPUS` names the render nodes to
+test instead.
+
+### VA-API
+
+`VaapiEncoder` encodes H264 from a screen capture's DMA-BUF through the
+GPU's VA-API driver, with no pixel on the CPU:
+
+1. `prime::import` hands the captured buffer to the driver as a DRM PRIME
+   surface: one plane of XRGB8888, ARGB8888, XBGR8888 or ABGR8888 with an
+   explicit modifier, imported once per buffer (`Converter` keeps the last
+   eight a capture cycles through).
+2. Video processing (VideoProc, `Converter::convert`) turns it into BT.601
+   NV12 of video's range (what a viewer takes a stream that doesn't say to
+   be, and what libyuv gives the CPU's encoders off Linux), scaled to the stream's size, in the top left of
+   a surface of the encoder's pool, whose size is the stream's rounded up
+   to whole 16-pixel blocks.
+3. cros-codecs' stateless encoder ([vendored](../building.md#dependency-sources))
+   compresses it: Main profile at a constant bitrate, a keyframe every 360
+   frames and whenever Discord asks, each an IDR picture with its SPS and
+   PPS, and each start code four bytes long, which cros-codecs' own
+   decoder needs.
+
+Intel's iHD encodes H264 and H265, but not AV1, and a share drives H264
+through it; NVIDIA's VA-API driver encodes nothing.
+
+### Vulkan Video
+
+`VulkanEncoder`, behind `icebreak-media-hw`'s `vulkan` feature, encodes AV1,
+H265 and H264 with `VK_KHR_video_encode_av1`, `_h265` and `_h264` through
+vulkanalia's bindings (ash's last release predates AV1 encode), on the
+Vulkan device whose render node is the GPU's (`VK_EXT_physical_device_drm`).
+`codec.rs` holds what the codecs share; `h264.rs`, `h265.rs` and `av1.rs`
+each fill in its profile, parameters, rate control and picture information.
+Rate control keeps a 500 ms buffer, as x264's VBV does, so a keyframe takes
+at most half a second of the bitrate: one asked for as a link narrows must
+fit the queue in front of it.
+
+1. Each captured buffer is imported once as an image of its DRM modifier
+   (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
+   its memory the buffer's; the last eight a capture cycles through stay
+   imported. `capture_formats` lists the formats and one-plane modifiers
+   the driver samples from an imported DMA-BUF. The compute queue takes
+   each from the compositor's (the foreign queue family) and gives it back
+   after.
+2. A compute pass (`convert.wgsl`, compiled to SPIR-V at build time by
+   Rune's WGSL compiler) samples it to the stream's size and writes BT.601
+   NV12 of video's range into a buffer, the columns and rows past the
+   picture repeating its edge to whole 16-pixel blocks; a copy puts the
+   planes in the encoder's input picture. A semaphore hands that to the
+   encode queue.
+3. The encode queue encodes it: Main profile, each picture after a
+   keyframe predicting from the one before, at a constant bitrate
+   (variable where the driver has no constant one), changed on the next
+   frame without a keyframe; a keyframe every 360 frames and whenever
+   Discord asks, each after the parameters the driver writes: H264's SPS
+   and PPS (CABAC, one slice), H265's VPS, SPS and PPS (one slice segment,
+   the largest coding and transform blocks the driver offers, the previous
+   picture named in each slice's short-term reference set), or AV1's
+   sequence header OBU (the previous frame as the first reference name the
+   driver takes for one reference). H264 and H265 code whole 16-pixel
+   blocks and crop them in the SPS; AV1 codes the stream's own size, as
+   decoders show an AV1 frame whole. A query says where the picture is in
+   the bitstream buffer, the one thing read back.
+
+A picture in shared memory is copied into images once, then converted the
+same way: a screen's RGB; a camera's YUY2 as an image of two bytes a
+pixel, which the pass reads as luma and, by column, U or V; NV12 as a
+luma image and a half-size chroma one; or I420 as three images. Discord's
+preview is the same pass writing RGBA, and so is a camera's self-view,
+`preview_uploaded`: the last picture uploaded, scaled to its tile and read
+back through a buffer kept while the tile's size stays. VA-API does the
+same through VideoProc.
+
+NVIDIA's driver encodes AV1, H265 and H264 through Vulkan Video (an RTX 4090
+on 620.85.02); Mesa's ANV encodes H265 and H264 on Intel only with
+`ANV_DEBUG=video-encode` set (a UHD 770 on Mesa 26.3). An integrated GPU can't read a
+buffer a discrete GPU made in its own memory: the import succeeds, but the
+kernel refuses the first submission that reads it, after retrying for
+seconds, and the device is lost, so `vulkan::integrated` tells such a pair
+apart for `share::engines`.
+`encodes_each_codec_from_each_gpu` encodes the test screen in each codec
+each GPU's Vulkan driver encodes, from a picture made on each GPU, and
+decodes it with ffmpeg to check its size and colours;
+`encodes_a_cameras_pictures_on_each_gpu` does the same from YUY2, NV12
+and I420 in shared memory, and checks the self-view's colours.
+
+## Cameras on Linux
+
+The app films its cameras through PipeWire (`camera/pipewire.rs` in
+`icebreak-media`), as the nodes above, and hands each picture on as the
+camera filmed it (`Camera::open_raw`), on the camera's own thread. A call's
+camera encodes in H264 on a GPU (`camera::gpu`): `Encoders::find` asks the
+GPUs which encode it, without making a device, before the camera opens, and
+a computer with none says so in the voice panel (`NO_CAMERA_ENCODING`);
+the encoder itself opens on the camera's thread, as VA-API's stays on the
+thread that made it. Each picture is uploaded once, scaled to the call's
+size and encoded there, and the self-view is the same upload scaled to its
+tile and read back, mirrored. The test pattern goes the same way, as I420.
+
+Go Live from a camera takes the portal's place in the GPU share
+(`gpu_share::Casting::camera`): the camera's stream is what's cast, its
+pictures are encoded as a compositor's in shared memory are, and both the
+window's preview and Discord's are read back from the upload. A share
+switches between a camera and a screen without ending.
+
+A Matrix call on the Rust engine sends its camera in simulcast layers
+(`camera::gpu_layers`): the picture is uploaded once, and each layer
+someone watches is scaled from that upload and encoded on the same GPU, an
+encoder per layer (`linux::simulcast` in `icebreak-media-hw`). On Vulkan
+the encoders share a device and a queue, so the upload's barrier covers
+each layer's scaling; on VA-API they share a display, and VideoProc scales
+the one uploaded surface into each layer's. The self-view is the same
+upload read back. A Matrix call on libwebrtc sends its camera through
+LiveKit, which takes I420: libyuv converts YUY2 and NV12 to it on the CPU
+(`pipewire::to_i420`).
+`a_call_camera_encodes_on_a_gpu` films a PipeWire test camera in each
+format through the call's encoder, and
+`a_call_camera_encodes_its_layers_on_a_gpu` through the layered one;
+`encodes_a_cameras_layers_from_one_upload_on_each_gpu` encodes three
+layers from YUY2 and NV12 on each GPU and decodes each with ffmpeg.
+
+## X11 and the test pattern
+
+Outside Wayland a share takes the X server's pictures (`linux::x11`): the
+server writes each into memory shared with it (MIT-SHM, a memfd handed
+over with `shm_attach_fd`), a window's from Composite's copy of it, and the
+cursor is drawn in from XFixes' image. The share lets go of each picture
+before it takes the next, since X11 gives it again when asked, so one
+segment of the screen's size does; a picture still held keeps its segment
+unwritten, and the next goes into another. The share
+(`gpu_share::Casting::open`) encodes those pictures as a camera's,
+uploaded once to the GPU, as XRGB8888. The test pattern, and the test
+pattern camera's bars, are made the same way, in memory, and encoded on a
+GPU; where no GPU encodes a share, nothing is shared. DRI3, which would give the server's
+pictures as DMA-BUFs, isn't used yet.
+
+## Still on the CPU
+
+- Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
+  FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
+- Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
+  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
+- Everyone else's camera in a Discord call, on Linux too: libwebrtc's
+  FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
+  `discord_video.rs`).
+- Video files (`native/video.c`).
+- A Matrix call's camera on the libwebrtc engine, converted to I420 for
+  LiveKit.
+- Windows, macOS, Android and iOS, which have no GPU decoding yet.
+
+## Known gaps
+
+- NVIDIA decodes no VP9: nvidia-vaapi-driver's pictures drift (step 3),
+  and its Vulkan driver's VP9 decoder (`VK_KHR_video_decode_vp9`) isn't
+  used yet. Discord sends such a viewer another codec.
+- On a machine with two GPUs, video decodes on the one the window draws
+  on; one whose GPU decodes nothing doesn't borrow the other's decoder.

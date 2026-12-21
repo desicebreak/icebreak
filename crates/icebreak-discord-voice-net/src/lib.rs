@@ -10,7 +10,7 @@ pub mod call_video;
 pub mod congestion;
 pub mod dave;
 pub mod ogg_opus;
-pub mod opus;
+pub use icebreak_opus as opus;
 pub mod pool;
 pub mod rtp;
 pub mod stream_connection;

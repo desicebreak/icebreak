@@ -156,8 +156,8 @@
           # Commits, and fetches back, the repositories the plugin tests
           # install from: those tests run it, they don't link it.
           git
-          # Assembles x264's x86-64 code (vendor/x264-src).
-          nasm
+          # An X server with no screen, for the X11 capture tests.
+          xvfb
         ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isAarch64 [ llvmPackages.lld ];
         buildInputs = libraries;
         # The libraries Icebreak opens at run time, such as the Vulkan loader,
@@ -169,12 +169,23 @@
         PROTOC = "${pkgs.protobuf}/bin/protoc";
         # webrtc-sys must not download binaries from inside a Nix build sandbox.
         LK_CUSTOM_WEBRTC = "${webrtc}";
+        # cros-libva (icebreak-media-hw's VA-API decoders) binds libva's
+        # headers and links libva and libva-drm. Named here rather than as a
+        # build input, which pkg-config would find, and webrtc-sys with it.
+        CROS_LIBVA_H_PATH = "${pkgs.libva.dev}/include";
+        CROS_LIBVA_LIB_PATH = "${pkgs.libva.out}/lib";
+        LIBRARY_PATH = "${pkgs.libva.out}/lib";
         shellHook = ''
           export LD_LIBRARY_PATH="/run/opengl-driver/lib:$LD_LIBRARY_PATH"
           # Only people see the greeting; commands run through the shell don't.
           [ -t 1 ] && echo "Icebreak dev shell. Run scripts/check --fast or cargo run --profile fast."
         '';
       } // pkgs.lib.optionalAttrs (system == "x86_64-linux") {
+        # Intel's VA-API driver, for the hardware decoding tests on an Intel
+        # GPU whose system has none: LIBVA_DRIVERS_PATH=$ICEBREAK_IHD_DRIVERS
+        # LIBVA_DRIVER_NAME=iHD. Not on the library path: the app finds the
+        # system's drivers in /run/opengl-driver/lib/dri.
+        ICEBREAK_IHD_DRIVERS = "${pkgs.intel-media-driver}/lib/dri";
         # The Nix ld wrapper adds the libraries' runpath for builds run outside the shell.
         CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER = pkgs.writeShellScript "icebreak-linker" ''
           exec ${llvmPackages.clang}/bin/clang --ld-path=${pkgs.mold}/bin/ld.mold "$@"

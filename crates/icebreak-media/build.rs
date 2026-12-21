@@ -1,7 +1,9 @@
 //! Builds the Go Live codec shims, the GIF thumbnail encoder, the video file
 //! reader and the cameras against the libvpx, FFmpeg, dav1d, libyuv and
 //! WebRTC headers in the same libwebrtc archive webrtc-sys links, so they
-//! match its code, and the H264 encoder against x264 (vendor/x264-src).
+//! match its code, and off Linux the H264 encoder against x264
+//! (vendor/x264-src) and the GPU encoders and HEVC decoder against FFmpeg
+//! (vendor/ffmpeg-src).
 
 #[path = "../icebreak-model/build/clang_cl.rs"]
 mod clang_cl;
@@ -28,9 +30,9 @@ fn main() {
     let include = webrtc_sys_build::webrtc_dir().join("include");
     let third_party = include.join("third_party");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    // Linux captures through V4L2, and Windows through DirectShow, both in
-    // the same module of the libwebrtc archive.
-    if matches!(target_os.as_str(), "linux" | "windows") {
+    // Windows captures through DirectShow, in the capture module of the
+    // libwebrtc archive; Linux through PipeWire, in Rust.
+    if target_os == "windows" {
         let mut camera = cc::Build::new();
         camera
             .cpp(true)
@@ -59,6 +61,7 @@ fn main() {
     }
     println!("cargo::rustc-check-cfg=cfg(hwenc)");
     println!("cargo::rustc-check-cfg=cfg(hevcdec)");
+    println!("cargo::rustc-check-cfg=cfg(x264)");
     if std::env::var_os("CARGO_FEATURE_DISCORD").is_none() {
         return;
     }
@@ -101,14 +104,17 @@ fn main() {
     if std::env::var("DEP_FFMPEG_ENCODERS").as_deref() == Ok("1") {
         codecs.define("ICEBREAK_FILE_HEVC", None);
     }
+    // x264-src's build script hands over its headers' folder, off Linux:
+    // Linux encodes H264 on a GPU only.
+    if let Some(x264) = std::env::var_os("DEP_X264_INCLUDE") {
+        codecs.file("native/h264.c").include(x264);
+        println!("cargo:rustc-cfg=x264");
+    }
     codecs
         .file("native/vp8.c")
-        .file("native/h264.c")
         .file("native/clip.c")
         .file("native/av1.c")
         .include(third_party.join("libvpx/source/libvpx"))
-        // x264-src's build script hands over its headers' folder.
-        .include(std::env::var_os("DEP_X264_INCLUDE").expect("x264-src's headers"))
         .include(third_party.join("ffmpeg"))
         .include(third_party.join("dav1d/libdav1d/include"))
         .include(third_party.join("libyuv/include"))

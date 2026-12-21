@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::{session::Session, test_support::Controller};
+use tokio::time::Instant;
 
 async fn wait(controller: &mut Controller, matches: impl Fn(&State) -> bool) -> State {
     tokio::time::timeout(Duration::from_secs(25), async {
@@ -59,6 +60,19 @@ async fn output_energy() -> f64 {
                 (real + value * phase.cos(), imaginary + value * phase.sin())
             });
     real.hypot(imaginary) * 2.0 / samples.len() as f64
+}
+
+/// Measures until `enough` holds, for up to `within`, and returns the last
+/// measurement: audio that takes a while to start, on a cold SFU or a busy
+/// machine, is waited for rather than failing the check.
+async fn energy_until(enough: impl Fn(f64) -> bool, within: Duration) -> f64 {
+    let deadline = tokio::time::Instant::now() + within;
+    loop {
+        let energy = output_energy().await;
+        if enough(energy) || tokio::time::Instant::now() >= deadline {
+            return energy;
+        }
+    }
 }
 
 async fn virtual_devices(controller: &mut Controller) {
@@ -182,6 +196,7 @@ fn cancel_pending_join() {
 #[test]
 #[ignore = "child process of the virtual-device integration test"]
 fn native_receiver() {
+    a_tone_opens_the_gate();
     let root = std::path::PathBuf::from(
         std::env::var("ICEBREAK_TEST_VOICE_ROOT").expect("test harness only"),
     );
@@ -267,6 +282,7 @@ fn join_errors_keep_the_cause_users_can_act_on() {
 #[ignore = "requires scripts/test-voice and scripts/test-stack up; uses virtual audio only"]
 fn persistent_encrypted_voice_and_native_audio() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    a_tone_opens_the_gate();
     let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
     runtime.block_on(async {
         let root = crate::voice_demo::provision().await.unwrap();
@@ -355,12 +371,52 @@ fn persistent_encrypted_voice_and_native_audio() {
         wait(&mut first, |state| state.participants.len() == 2).await;
         first.command(Command::Mute(false));
         wait(&mut first, |state| !state.muted).await;
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        // The first audio may take a few seconds to get through; the
+        // reference is a whole window once it does.
+        energy_until(|energy| energy > 50.0, Duration::from_secs(20)).await;
         let signal = output_energy().await;
         assert!(
             signal > 50.0,
             "native encrypted microphone did not reach virtual speakers: {signal}"
         );
+        #[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
+        {
+            // The whole chain runs: DeepFilterNet takes the steady tone out
+            // as noise and hears no speech in it, so the gate shuts.
+            icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::DeepFilterNet);
+            let suppressed =
+                energy_until(|energy| energy < signal * 0.05, Duration::from_secs(10)).await;
+            assert!(
+                suppressed < signal * 0.05,
+                "DeepFilterNet and the gate let the tone through: {suppressed} vs {signal}"
+            );
+            // The gain control and leveling, which raised the silence, take
+            // a moment to bring the tone back down.
+            a_tone_opens_the_gate();
+            let reopened =
+                energy_until(|energy| energy > signal * 0.25, Duration::from_secs(10)).await;
+            assert!(
+                reopened > signal * 0.25,
+                "the gate didn't open again: {reopened} vs {signal}"
+            );
+            // The stereo setting publishes the microphone again as stereo
+            // Opus, and turning it off as mono: the tone gets through both.
+            for stereo in [true, false] {
+                use icebreak_audio::voice_modules;
+                voice_modules::set(voice_modules::Modules {
+                    stereo,
+                    ..voice_modules::get()
+                });
+                // Past the microphone opening again and the new track.
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                let heard =
+                    energy_until(|energy| energy > signal * 0.25, Duration::from_secs(10)).await;
+                assert!(
+                    heard > signal * 0.25,
+                    "the tone didn't get through with stereo {stereo}: {heard} vs {signal}"
+                );
+            }
+        }
         receiver_command(&root, "deafen").await;
         tokio::time::sleep(Duration::from_secs(1)).await;
         let deafened = output_energy().await;
@@ -427,4 +483,15 @@ fn persistent_encrypted_voice_and_native_audio() {
 }
 
 mod participants;
+#[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
+mod sending;
 mod stress;
+#[cfg(all(feature = "matrix-rust-webrtc", not(feature = "matrix-libwebrtc")))]
+mod video;
+
+/// A tone isn't speech, but it's loud enough to open the gate with the
+/// suppressor off, which would take a steady tone out. On the pure-Rust
+/// engine the microphone runs Discord's chain; libwebrtc doesn't read it.
+fn a_tone_opens_the_gate() {
+    icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::Off);
+}

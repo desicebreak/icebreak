@@ -1,6 +1,6 @@
 # Application core and client UI
 
-Icebreak's Cargo workspace is the root `icebreak` package, 38 crates under
+Icebreak's Cargo workspace is the root `icebreak` package, 40 crates under
 `crates/`, and `testing/hosts`. The root package is the executable: the
 command-line entry point and what the desktop gives the window that Rune doesn't
 (links, starting at sign-in, keybinds, updates, the icons' artwork).
@@ -19,16 +19,19 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 |---|---|---|
 | Data | [`text`](../crates/icebreak-text) | the text the app reads and writes: Discord's and Matrix's Markdown, links and mentions, the clock and the translated strings, with the build step that compiles the catalogues |
 | | [`plugin-api`](../crates/icebreak-plugin-api) | the wire types the app and the plugin helper both build: frames, manifest, capabilities, limits; no workspace crate below it |
+| | [`media-hw`](../crates/icebreak-media-hw) | video on the GPU: what each GPU decodes and encodes, frames as GPU buffers between processes, screen capture through the portal and PipeWire, and the hardware codecs that make them; no C of its own and no service knowledge ([video on the GPU](client/video.md)) |
 | | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms, and the activities, feed entries and apps' commands every network's people can have. It builds `native/picture.c`, libyuv's scaling and conversion |
 | | [`discord-proto`](../crates/icebreak-discord-proto) | what Discord says: payload types and their reading from JSON, the HTTP client's setup, the gateway's WebSocket, and the account's `Snapshot` |
 | | [`plugin-types`](../crates/icebreak-plugin-types) | what the protocol and Discord's text service name of the plugin system (`MoreCall`, `Output`, `Note`, `News`, `envelope`), so neither names the plugin crates' modules; with `plugins` |
 | | [`protocol`](../crates/icebreak-protocol) | what the window and the networks say to each other: `Command` and `Event` with their payloads (`chat/`), the `Desktop` trait the window asks the desktop through, the keybinds both read, and the background runtime |
 | Services | [`plugins-spawn`](../crates/icebreak-plugins-spawn), [`plugins-store`](../crates/icebreak-plugins-store), [`plugins-ui`](../crates/icebreak-plugins-ui), [`plugins`](../crates/icebreak-plugins) | the plugin system's own half, in that order: finding the helper and building its sandbox; manifests, the registry, permissions, the network gate and the store; what the Plugins page and a plugin's widgets show; and `bridge/`, which owns the helper's pipes |
-| | [`discord-voice-net`](../crates/icebreak-discord-voice-net) | voice's transport: RTP, congestion control, DAVE, Opus; it knows no account |
+| | [`opus`](../crates/icebreak-opus) | Opus in Rust (ropus) and a per-speaker jitter buffer, for Discord's calls and Matrix's on the Rust engine |
+| | [`discord-voice-net`](../crates/icebreak-discord-voice-net) | voice's transport: RTP, congestion control, DAVE; it knows no account, and re-exports `opus` as its `opus` |
+| | [`livekit`](../crates/icebreak-livekit) | LiveKit's client side on a pure-Rust WebRTC stack (str0m), with no libwebrtc: signalling, the publisher and subscriber connections, Opus audio, simulcast video and LiveKit's frame encryption ([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md)) |
 | | [`discord-api`](../crates/icebreak-discord-api) | the session: sign-in, the gateway, the HTTP API, the cache on disk, Rich Presence and the service that publishes the snapshot |
-| | [`audio`](../crates/icebreak-audio) | everything with a thread of its own for sound and no network: the devices (`audio_io`), the sounds, a stream's sound and the microphone's processing (noise suppression, de-reverb, levelling, push to talk) |
+| | [`audio`](../crates/icebreak-audio) | everything with a thread of its own for sound and no network: the devices (`audio_io`), the sounds, a stream's sound and the microphone's processing (echo cancellation and gain control in `apm`, noise suppression, de-reverb, levelling, the voice gate and push to talk, which `microphone` runs in a call's order for Discord's calls and Matrix's on the Rust engine) |
 | | [`media`](../crates/icebreak-media) | what turns bytes into pictures and video: the decoders, Go Live's encoders, the camera, the video player and the stream worker; `voice_devices`, which every network's calls share. It builds the C in `native/`, a slow build that rarely changes |
-| | [`matrix`](../crates/icebreak-matrix) | Matrix: sign-in and the session store, encrypted rooms and their timelines, and MatrixRTC calls over LiveKit, with the Matrix SDK that nothing else waits for |
+| | [`matrix`](../crates/icebreak-matrix) | Matrix: sign-in and the session store, encrypted rooms and their timelines, and MatrixRTC calls over LiveKit, on `livekit` by default (`matrix-rust-webrtc`) or on libwebrtc with `matrix-libwebrtc`, with the Matrix SDK that nothing else waits for |
 | | [`discord-voice`](../crates/icebreak-discord-voice) | Discord's calls (`discord_voice`, `discord_audio`, `discord_video`), the soundboard, voice messages and their recorder |
 | | [`discord-text`](../crates/icebreak-discord-text) | Discord's text chat: the service that answers the window's commands (`discord_text`), the rooms and servers it lists (`discord`), linking the account and the network settings |
 | | [`themes`](../crates/icebreak-themes) | the window's colours as data, themes as packages and the template `icebreak theme new` writes |
@@ -89,12 +92,10 @@ state type rebuilds everything above it.
   name no network's crate (`scripts/crate-graph --check` fails on one): what a
   network says reaches them through the account's view, its `Directory` and
   the tables core fills.
-- `matrix` is Matrix beside Discord. The root turns it on, depends on
-  `icebreak-matrix` and registers its network; it turns it on in
-  `icebreak-rune` too, which forwards it down the window's crates to core. In
-  core it pulls in no crate: it only lists Matrix among the networks a build
-  signs in to where no program registered any, as in the window's tests. No
-  crate waits for the Matrix SDK unless it is on.
+- `matrix` adds Matrix alongside Discord. The program registers
+  `icebreak-matrix` and the tests use `ICEBREAK_TEST_NETWORKS` to select
+  the networks. Matrix calls use `icebreak-livekit` by default. The
+  `matrix-libwebrtc` feature selects the older libwebrtc engine.
 - `plugins` is the plugin system's state, the bridge to the helper and the
   window's plugin screens. It requires `discord`: what a plugin reaches is a
   Discord type. The root defaults to it, and the crates above the plugin crates
@@ -205,8 +206,8 @@ choices kept in `devices.toml` and sharing a window's sound. `audio_io.rs` and
 core installs the decoder for plugin sounds into `sounds::decoded::set_decoder`.
 
 `vendor/` holds patched copies of webrtc-sys, matrix-rtc-livekit, davey and
-tungstenite, plus x264's and FFmpeg's C source; see
-[dependency sources](building.md#dependency-sources). LiveKit itself comes
+tungstenite, plus x264's and FFmpeg's C source, which only builds off Linux
+use; see [dependency sources](building.md#dependency-sources). LiveKit itself comes
 from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in the
@@ -391,7 +392,7 @@ Icebreak's own sound outside LiveKit's calls goes through
 [`audio_io.rs`](../crates/icebreak-audio/src/audio_io.rs): Discord voice, the input
 meter, ringing, Icebreak's sounds, a watched stream's or a video's sound, and what
 other applications play for Go Live. It opens a microphone or speakers by the
-device id LiveKit lists, `None` being the system's default, and reads or writes
+device id `audio_io::listing` lists, `None` being the system's default, and reads or writes
 on the caller's thread in the caller's own buffers. That's libpulse on Linux
 (PulseAudio, or PipeWire's PulseAudio server), cpal on macOS, iOS and
 Android, and WASAPI in shared mode on Windows, with

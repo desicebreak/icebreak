@@ -16,9 +16,8 @@ pub(super) fn check_build() {
     check_opus();
 }
 
-/// Encodes a tone with Opus and decodes it again. Discord calls' Opus is the
-/// libopus inside libwebrtc's archive, called directly, so this checks it
-/// links and works on each platform.
+/// Encodes a tone and decodes it again to check the shared ropus codec
+/// works on each platform.
 fn check_opus() {
     use icebreak_discord_voice_net::opus::{Application, Decoder, Encoder};
     const RATE: u32 = 48_000;

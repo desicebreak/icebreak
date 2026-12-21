@@ -23,6 +23,14 @@ pub const WIDEST: f32 = 420.0;
 /// before it scrolls instead: a name, its mute and its avatar still read.
 pub const FITS: f32 = 120.0;
 
+/// The Hide/Show Members pill.
+pub const MEMBERS: (f32, f32) = (96.0, 28.0);
+
+/// Under a large tile beside others, the band the members pill sits in, clear
+/// of every tile and the buttons on them: over the strip, or, with the strip
+/// hidden, over the controls.
+pub const MEMBERS_BAND: f32 = MEMBERS.1 + 2.0 * 6.0;
+
 /// What a tile shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Slot {
@@ -259,8 +267,13 @@ pub fn tiles(
     };
     let strip_height =
         strip_rows as f32 * strip_width * ASPECT + (strip_rows as f32 - 1.0).max(0.0) * gap;
+    // The members pill shows while a tile is large beside others.
+    let pill = focusing && !full && count > 1;
     let under_focus = if strip_rows > 0 {
-        gap + strip_height
+        MEMBERS_BAND + strip_height
+    } else if pill {
+        // With the strip hidden it sits at the stage's foot, under the tile.
+        (MEMBERS_BAND - inset).max(0.0)
     } else {
         0.0
     };
@@ -297,7 +310,7 @@ pub fn tiles(
     let grid_height = rows as f32 * tile_height + (rows as f32 - 1.0).max(0.0) * gap;
     let grid_width = columns as f32 * tile_width + (columns as f32 - 1.0).max(0.0) * gap;
     let first_row = if focusing {
-        focus_top + focus_height + gap
+        focus_top + focus_height + MEMBERS_BAND
     } else {
         inset.max((height - grid_height) / 2.0)
     };

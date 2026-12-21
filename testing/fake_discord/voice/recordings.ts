@@ -3,13 +3,15 @@ import { readFileSync } from "node:fs";
 import { fixtures } from "../base/config.ts";
 import { oggPackets, type Recorded } from "./voice_types.ts";
 
-/** VP8 frames from an IVF file: a 32-byte header, then sized frames. */
-export function ivf(file: Buffer): Recorded {
+/** VP8 frames from an IVF file: a 32-byte header, then sized frames; or
+ *  VP9's, with `vp9`, whose profile 0 keyframes clear bit 2 of their
+ *  first byte (frame_type). */
+export function ivf(file: Buffer, vp9 = false): Recorded {
   const frames: Recorded = [];
   for (let at = file.readUInt16LE(6); at + 12 <= file.length; ) {
     const size = file.readUInt32LE(at);
     const data = file.subarray(at + 12, at + 12 + size);
-    frames.push({ data, keyframe: (data[0]! & 1) === 0 });
+    frames.push({ data, keyframe: (data[0]! & (vp9 ? 0x04 : 1)) === 0 });
     at += 12 + size;
   }
   return frames;

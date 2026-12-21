@@ -1,0 +1,543 @@
+diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
+--- a/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
++++ b/crates/rune-media-surface/src/native_surface/dmabuf_format/import.rs
+@@ -1,8 +1,9 @@
+ //! Validate dmabuf planes and select a Vulkan import mode from the device's modifiers.
+ 
+ use super::{
+-    DRM_FORMAT_MOD_LINEAR, DmabufFormatSpec, MAX_DMABUF_DIM, MAX_DMABUF_PLANES, SUPPORTED_FORMATS,
+-    VkFormatTag, checked_plane_span, format_fourcc, is_explicit_modifier, lookup_format,
++    DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12, DmabufFormatSpec,
++    MAX_DMABUF_DIM, MAX_DMABUF_PLANES, SUPPORTED_FORMATS, VkFormatTag, checked_plane_span,
++    format_fourcc, is_explicit_modifier, lookup_format,
+ };
+ 
+ /// One raw DRM modifier candidate reported by Vulkan before filtering.
+@@ -174,8 +175,13 @@
+             "dmabuf modifier {modifier:#x} (DRM_FORMAT_MOD_INVALID) is implicit and forbidden under VK_EXT_image_drm_format_modifier; pass an explicit modifier from import_formats()"
+         )));
+     }
++    // Icebreak: NVIDIA's VA-API driver tiles a short NV12 picture's chroma in shorter blocks
++    // than its luma; such a buffer is imported one plane per image (`linux/planes.rs`).
++    let nvidia_planes = fourcc == DRM_FORMAT_NV12
++        && planes.len() == 2
++        && planes.iter().all(|plane| plane.modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA);
+     for (i, plane) in planes.iter().enumerate().skip(1) {
+-        if plane.modifier != modifier {
++        if plane.modifier != modifier && !nvidia_planes {
+             return Err(dmabuf_err(format_args!(
+                 "dmabuf plane {i} modifier {:#x} doesn't match plane 0 modifier {modifier:#x}",
+                 plane.modifier
+diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
+--- a/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
++++ b/crates/rune-media-surface/src/native_surface/dmabuf_format.rs
+@@ -41,6 +41,8 @@
+ 
+ /// `DRM_FORMAT_MOD_LINEAR` (`0`): explicit linear pitch layout.
+ pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
++/// Icebreak: `DRM_FORMAT_MOD_VENDOR_NVIDIA`, the top byte of NVIDIA's modifiers.
++pub(crate) const DRM_FORMAT_MOD_VENDOR_NVIDIA: u64 = 0x03;
+ /// `DRM_FORMAT_MOD_INVALID` (`0x00ff_ffff_ffff_ffff`): implicit/invalid modifier sentinel.
+ ///
+ /// Forbidden under `VK_EXT_image_drm_format_modifier` (`VkImageDrmFormatModifierExplicitCreateInfoEXT`);
+diff -ruN a/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs b/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
+--- a/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
++++ b/crates/rune-media-surface/src/native_surface/dmabuf_format_tests.rs
+@@ -236,6 +236,13 @@
+     ];
+     let err = validate_buffer_planes(&mismatch, [64, 64], DRM_FORMAT_ABGR8888).unwrap_err();
+     assert!(err.contains("doesn't match plane 0 modifier"), "unexpected error: {err}");
++    // Icebreak: NVIDIA's short NV12, its chroma in shorter blocks than its luma.
++    let nvidia = [
++        plane(0, 320, 0x0300_0000_0060_6014, 65536, Some((1, 90))),
++        plane(0, 320, 0x0300_0000_0060_6013, 32768, Some((1, 91))),
++    ];
++    assert!(validate_buffer_planes(&nvidia, [320, 128], DRM_FORMAT_NV12).is_ok());
++    assert!(validate_buffer_planes(&mismatch, [64, 64], DRM_FORMAT_NV12).is_err());
+ 
+     assert!(validate_buffer_planes(&[], [64, 64], DRM_FORMAT_ABGR8888).is_err());
+     let five = vec![plane(0, 64, MOD_AMD_GFX11_TILED, 4096, Some((1, 81))); MAX_DMABUF_PLANES + 1];
+diff -ruN a/crates/rune-media-surface/src/native_surface/linux/importer.rs b/crates/rune-media-surface/src/native_surface/linux/importer.rs
+--- a/crates/rune-media-surface/src/native_surface/linux/importer.rs
++++ b/crates/rune-media-surface/src/native_surface/linux/importer.rs
+@@ -2,6 +2,7 @@
+ //! fallback with 3-slot copy target pool, and batched submission.
+ 
+ use super::acquire;
++use super::planes::{self, PlaneModifiers};
+ use super::post::PostProcess;
+ use super::vulkan::{self, DeviceModifiers};
+ use super::{DirectSampleState, Dmabuf, DmabufBuffer, DmabufState};
+@@ -30,9 +31,8 @@
+ 
+ #[derive(Clone)]
+ struct DirectOpened {
+-    texture: rune_gpu::Texture,
+-    raw_image: rune_gpu::vk::Image,
+-    aspects: BarrierAspects,
++    textures: [rune_gpu::Texture; 2],
++    images: [(rune_gpu::vk::Image, BarrierAspects); 2],
+ }
+ 
+ struct CopySlot {
+@@ -62,6 +62,8 @@
+     external_queue_family: ExternalQueueFamily,
+     has_external_semaphore_fd: bool,
+     modifiers: DeviceModifiers,
++    // Icebreak: NVIDIA's NV12, imported one plane per image.
++    planes: PlaneModifiers,
+     direct_opened: DmabufSlotRing<DmabufBuffer, DirectOpened>,
+     opened: VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
+     copies: Vec<CopyPool>,
+@@ -106,6 +108,7 @@
+             external_queue_family,
+             has_external_semaphore_fd,
+             modifiers,
++            planes: PlaneModifiers::query(device),
+             direct_opened: DmabufSlotRing::new(OPENED, OPENED_BYTES),
+             opened: VecDeque::new(),
+             copies: Vec::new(),
+@@ -231,14 +234,19 @@
+             );
+         }
+         let spec = frame.buffer.spec;
+-        let plan = dmabuf_format::plan_import(
+-            spec,
+-            frame.buffer.modifier,
+-            frame.buffer.planes.len(),
+-            frame.buffer.same_backing,
+-            self.modifiers.for_tag(spec.vk_format),
+-            self.device.features(),
+-        )?;
++        // Icebreak: `None` imports NVIDIA's NV12 one plane per image.
++        let plan = if self.planes.applies(&frame.buffer) {
++            None
++        } else {
++            Some(dmabuf_format::plan_import(
++                spec,
++                frame.buffer.modifier,
++                frame.buffer.planes.len(),
++                frame.buffer.same_backing,
++                self.modifiers.for_tag(spec.vk_format),
++                self.device.features(),
++            )?)
++        };
+ 
+         let mut wait_sem = None;
+         if let Some(acq) = &frame.acquire {
+@@ -260,14 +268,38 @@
+             }
+         }
+ 
+-        match plan.mode {
+-            ImportMode::DirectSample { .. } => {
+-                let aspects = dmabuf_format::barrier_aspects(spec, plan.binding);
++        match plan {
++            Some(plan @ ImportPlan { mode: ImportMode::Copy, .. }) => {
++                let (textures, lease) = match self.encode_copy(surface, &frame.buffer, plan) {
++                    Ok(ok) => ok,
++                    Err(e) => {
++                        if let Some(sem) = wait_sem {
++                            acquire::destroy_semaphores(&self.device, vec![sem]);
++                        }
++                        return Err(e);
++                    }
++                };
++                if let Some(sem) = wait_sem {
++                    self.pending_wait_sems.push(sem);
++                }
++                let reusable = lease.is_some();
++                self.pending_batch.push(PendingCopy {
++                    surface,
++                    state: frame.state.clone(),
++                    textures: textures.clone(),
++                    lease,
++                });
++                if !batch {
++                    self.flush_batch(queue);
++                }
++                Ok(fence::ImportStep::Ready((textures, reusable)))
++            }
++            plan => {
+                 let (entry, lease) = match self.direct_opened.lookup(&frame.buffer) {
+                     CacheLookup::Hit { value, lease } => (value, Some(lease)),
+                     lookup @ (CacheLookup::Miss | CacheLookup::InUse) => {
+                         let imported =
+-                            match self.import_direct_texture(&frame.buffer, plan, aspects) {
++                            match self.import_direct(&frame.buffer, plan) {
+                                 Ok(ok) => ok,
+                                 Err(e) => {
+                                     if let Some(sem) = wait_sem {
+@@ -289,12 +321,11 @@
+                     }
+                 };
+                 let reusable = lease.is_some();
+-                let textures = [entry.texture.clone(), entry.texture];
++                let textures = entry.textures;
+                 *crate::native_surface::lock::lock(&frame.state.direct) = Some(DirectSampleState {
+                     device: self.device.clone(),
+                     textures: textures.clone(),
+-                    raw_image: entry.raw_image,
+-                    aspects: entry.aspects,
++                    images: entry.images,
+                     external_queue_family: self.external_queue_family,
+                     queue_family_index: self.queue_family_index,
+                     lease,
+@@ -303,31 +334,6 @@
+                 });
+                 Ok(fence::ImportStep::Ready((textures, reusable)))
+             }
+-            ImportMode::Copy => {
+-                let (textures, lease) = match self.encode_copy(surface, &frame.buffer, plan) {
+-                    Ok(ok) => ok,
+-                    Err(e) => {
+-                        if let Some(sem) = wait_sem {
+-                            acquire::destroy_semaphores(&self.device, vec![sem]);
+-                        }
+-                        return Err(e);
+-                    }
+-                };
+-                if let Some(sem) = wait_sem {
+-                    self.pending_wait_sems.push(sem);
+-                }
+-                let reusable = lease.is_some();
+-                self.pending_batch.push(PendingCopy {
+-                    surface,
+-                    state: frame.state.clone(),
+-                    textures: textures.clone(),
+-                    lease,
+-                });
+-                if !batch {
+-                    self.flush_batch(queue);
+-                }
+-                Ok(fence::ImportStep::Ready((textures, reusable)))
+-            }
+         }
+     }
+ 
+@@ -471,13 +477,18 @@
+         Ok((targets, lease))
+     }
+ 
++    /// Icebreak: `plan` is `None` for NV12 imported one plane per image.
+     #[allow(unsafe_code)]
+-    fn import_direct_texture(
++    fn import_direct(
+         &self,
+         buffer: &DmabufBuffer,
+-        plan: ImportPlan,
+-        aspects: BarrierAspects,
++        plan: Option<ImportPlan>,
+     ) -> Result<DirectOpened, String> {
++        let Some(plan) = plan else {
++            let (textures, images) = planes::import(&self.device, buffer)?;
++            return Ok(DirectOpened { textures, images });
++        };
++        let aspects = dmabuf_format::barrier_aspects(buffer.spec, plan.binding);
+         let [width, height] = buffer.size;
+         let desc = pipeline::descriptor(width, height, buffer.spec.hal_format);
+         let (texture, raw_image) = vulkan::import_vk_image(
+@@ -487,7 +498,7 @@
+             &desc,
+             rune_gpu::vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+         )?;
+-        Ok(DirectOpened { texture, raw_image, aspects })
++        Ok(DirectOpened { textures: [texture.clone(), texture], images: [(raw_image, aspects); 2] })
+     }
+ 
+     #[allow(unsafe_code)]
+diff -ruN a/crates/rune-media-surface/src/native_surface/linux/planes.rs b/crates/rune-media-surface/src/native_surface/linux/planes.rs
+--- a/crates/rune-media-surface/src/native_surface/linux/planes.rs
++++ b/crates/rune-media-surface/src/native_surface/linux/planes.rs
+@@ -0,0 +1,218 @@
++//! Icebreak: `NV12` in NVIDIA's block-linear layout, imported one plane per image.
++//!
++//! NVIDIA's driver reads the chroma of a `G8_B8R8_2PLANE_420_UNORM` image imported from a
++//! dmabuf as zeros when the planes come in two dmabufs, and mis-detiles it when they share one.
++//! mpv and GStreamer import such buffers one plane per image instead: luma as `R8`, chroma as
++//! `RG8`, each from its plane's file, offset, pitch and modifier. This does the same, and the
++//! YUV pass samples the two images directly, as it samples the copy fallback's two textures.
++
++use super::DmabufBuffer;
++use super::vulkan;
++use crate::native_surface::dmabuf_format::{
++    BarrierAspects, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12,
++};
++use crate::native_surface::pipeline;
++use rune_gpu::vk;
++
++/// The modifiers this device imports and samples as single-plane `R8` and `RG8` images.
++pub(super) struct PlaneModifiers {
++    luma: Vec<u64>,
++    chroma: Vec<u64>,
++}
++
++impl PlaneModifiers {
++    pub(super) fn query(device: &rune_gpu::Device) -> Self {
++        let (Some(instance), Some(physical)) =
++            (device.try_raw_vk_instance(), device.try_raw_physical_device())
++        else {
++            return Self { luma: Vec::new(), chroma: Vec::new() };
++        };
++        Self {
++            luma: sampled_modifiers(instance, physical, vk::Format::R8_UNORM),
++            chroma: sampled_modifiers(instance, physical, vk::Format::R8G8_UNORM),
++        }
++    }
++
++    /// Whether `buffer` is two-plane `NV12` in NVIDIA's layout that this device imports per plane.
++    /// A short picture's chroma may be tiled in shorter blocks than its luma: each plane is
++    /// checked at its own modifier.
++    pub(super) fn applies(&self, buffer: &DmabufBuffer) -> bool {
++        let [luma, chroma] = match buffer.planes.as_slice() {
++            [luma, chroma] => [luma.modifier, chroma.modifier],
++            _ => return false,
++        };
++        buffer.spec.fourcc == DRM_FORMAT_NV12
++            && [luma, chroma].iter().all(|modifier| modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA)
++            && self.luma.contains(&luma)
++            && self.chroma.contains(&chroma)
++    }
++}
++
++#[allow(unsafe_code)]
++fn sampled_modifiers(
++    instance: &vk::Instance,
++    physical: vk::PhysicalDevice,
++    format: vk::Format,
++) -> Vec<u64> {
++    let mut count = vk::DrmFormatModifierPropertiesListEXT::default();
++    let mut props = vk::FormatProperties2::default();
++    // SAFETY: Vulkan 1.1+ read-only count query on live handles; the list pointer is null.
++    unsafe {
++        vk::push_next(&mut props, &mut count);
++        instance.get_physical_device_format_properties2(physical, format, &mut props);
++    }
++    let mut raw =
++        vec![vk::DrmFormatModifierPropertiesEXT::default(); count.drm_format_modifier_count as usize];
++    if raw.is_empty() {
++        return Vec::new();
++    }
++    let mut list = vk::DrmFormatModifierPropertiesListEXT {
++        drm_format_modifier_count: raw.len() as u32,
++        p_drm_format_modifier_properties: raw.as_mut_ptr(),
++        ..Default::default()
++    };
++    let mut props = vk::FormatProperties2::default();
++    // SAFETY: `raw` holds `drm_format_modifier_count` writable elements for the call.
++    unsafe {
++        vk::push_next(&mut props, &mut list);
++        instance.get_physical_device_format_properties2(physical, format, &mut props);
++    }
++    raw.truncate(list.drm_format_modifier_count as usize);
++    let sampled =
++        vk::FormatFeatureFlags::SAMPLED_IMAGE | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR;
++    raw.iter()
++        .filter(|m| {
++            m.drm_format_modifier_plane_count == 1
++                && m.drm_format_modifier_tiling_features.contains(sampled)
++                && vulkan::query_importable(
++                    instance,
++                    physical,
++                    format,
++                    m.drm_format_modifier,
++                    vk::ImageUsageFlags::SAMPLED,
++                    vk::ImageCreateFlags::empty(),
++                )
++        })
++        .map(|m| m.drm_format_modifier)
++        .collect()
++}
++
++/// Imports `buffer`'s luma and chroma planes as two sampled images, `R8` and `RG8`.
++pub(super) fn import(
++    device: &rune_gpu::Device,
++    buffer: &DmabufBuffer,
++) -> Result<([rune_gpu::Texture; 2], [(vk::Image, BarrierAspects); 2]), String> {
++    let [luma_size, chroma_size] = [0, 1].map(|i| buffer.spec.plane_copy_extent(buffer.size, i));
++    let (luma, luma_image) = import_plane(device, buffer, 0, luma_size)?;
++    let (chroma, chroma_image) = import_plane(device, buffer, 1, chroma_size)?;
++    Ok((
++        [luma, chroma],
++        [(luma_image, BarrierAspects::Color), (chroma_image, BarrierAspects::Color)],
++    ))
++}
++
++#[allow(unsafe_code)]
++fn import_plane(
++    device: &rune_gpu::Device,
++    buffer: &DmabufBuffer,
++    index: usize,
++    size: [u32; 2],
++) -> Result<(rune_gpu::Texture, vk::Image), String> {
++    let (Some(instance), Some(physical), Some(raw_device)) = (
++        device.try_raw_vk_instance(),
++        device.try_raw_physical_device(),
++        device.try_raw_vk_device(),
++    ) else {
++        return Err("dmabufs need Rune's Vulkan backend".to_string());
++    };
++    let plane = &buffer.planes[index];
++    let (format, texture_format) = match index {
++        0 => (vk::Format::R8_UNORM, rune_gpu::TextureFormat::R8Unorm),
++        _ => (vk::Format::R8G8_UNORM, rune_gpu::TextureFormat::Rg8Unorm),
++    };
++    let layout = vk::SubresourceLayout {
++        offset: u64::from(plane.offset),
++        row_pitch: u64::from(plane.stride),
++        ..Default::default()
++    };
++    let mut ext_info = vk::ExternalMemoryImageCreateInfo {
++        handle_types: vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT,
++        ..Default::default()
++    };
++    let mut drm_info = vk::ImageDrmFormatModifierExplicitCreateInfoEXT {
++        drm_format_modifier: plane.modifier,
++        drm_format_modifier_plane_count: 1,
++        p_plane_layouts: &layout,
++        ..Default::default()
++    };
++    let mut create_info = vk::ImageCreateInfo {
++        image_type: vk::ImageType::TYPE_2D,
++        format,
++        extent: vk::Extent3D { width: size[0], height: size[1], depth: 1 },
++        mip_levels: 1,
++        array_layers: 1,
++        samples: vk::SampleCountFlags::TYPE_1,
++        tiling: vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT,
++        usage: vk::ImageUsageFlags::SAMPLED,
++        sharing_mode: vk::SharingMode::EXCLUSIVE,
++        initial_layout: vk::ImageLayout::UNDEFINED,
++        ..Default::default()
++    };
++    // SAFETY: the modifier was checked importable for this format and usage with one plane;
++    // `ext_info`, `drm_info` and `layout` outlive the call.
++    let image = unsafe {
++        vk::push_next(&mut create_info, &mut ext_info);
++        vk::push_next(&mut create_info, &mut drm_info);
++        raw_device.create_image(&create_info)
++    }
++    .map_err(|e| format!("create dmabuf plane {index} VkImage: {e}"))?;
++    let destroy = || {
++        // SAFETY: `image` was created above and isn't bound or wrapped yet.
++        unsafe { raw_device.destroy_image(image) }
++    };
++    // SAFETY: `image` is a live, non-disjoint `VkImage` created on `raw_device`.
++    let req = unsafe { raw_device.get_image_memory_requirements(image) };
++    let fd = plane.fd.try_clone().map_err(|e| {
++        destroy();
++        format!("dup dmabuf plane {index}: {e}")
++    })?;
++    let memory = vulkan::allocate_dmabuf_memory(
++        instance,
++        physical,
++        raw_device,
++        fd,
++        buffer.fd_lens[index],
++        req,
++        Some(image),
++    )
++    .inspect_err(|_| destroy())?;
++    // SAFETY: `memory` is a dedicated allocation satisfying `req`; the plane's offset is in
++    // `drm_info`.
++    if let Err(e) = unsafe { raw_device.bind_image_memory(image, memory, 0) } {
++        // SAFETY: `memory` was allocated above and is bound to nothing.
++        unsafe { raw_device.free_memory(memory) };
++        destroy();
++        return Err(format!("bind dmabuf plane {index} memory: {e}"));
++    }
++    let drop_device = raw_device.clone();
++    let drop_cb: Box<dyn FnOnce() + Send + Sync> = Box::new(move || {
++        // SAFETY: runs once the GPU no longer uses `image`, while the `VkDevice` lives.
++        unsafe {
++            drop_device.destroy_image(image);
++            drop_device.free_memory(memory);
++        }
++    });
++    let desc = pipeline::descriptor(size[0], size[1], texture_format);
++    // SAFETY: `image` and its dedicated `memory` belong to `device`, match `desc`, and stay
++    // alive until `drop_cb` runs.
++    let texture = unsafe {
++        device.texture_from_vk_image_with_components(
++            image,
++            &desc,
++            Some(drop_cb),
++            vk::ComponentMapping::default(),
++            vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
++        )
++    };
++    Ok((texture, image))
++}
+diff -ruN a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs b/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
+--- a/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
++++ b/crates/rune-media-surface/src/native_surface/linux/vulkan.rs
+@@ -228,7 +228,7 @@
+ }
+ 
+ #[allow(unsafe_code)]
+-fn query_importable(
++pub(super) fn query_importable(
+     instance: &vk::Instance,
+     physical: vk::PhysicalDevice,
+     format: vk::Format,
+@@ -592,7 +592,7 @@
+ }
+ 
+ #[allow(unsafe_code, clippy::too_many_arguments)]
+-fn allocate_dmabuf_memory(
++pub(super) fn allocate_dmabuf_memory(
+     instance: &vk::Instance,
+     physical: vk::PhysicalDevice,
+     raw_device: &vk::Device,
+diff -ruN a/crates/rune-media-surface/src/native_surface/linux.rs b/crates/rune-media-surface/src/native_surface/linux.rs
+--- a/crates/rune-media-surface/src/native_surface/linux.rs
++++ b/crates/rune-media-surface/src/native_surface/linux.rs
+@@ -16,6 +16,10 @@
+ //!   bracketed by `FOREIGN`/`EXTERNAL` <-> graphics-queue acquire and release barriers.
+ //! - **Copy fallback:** biplanar YCbCr (`NV12`, `P010`), `ARGB2101010`/`XRGB2101010` (10-bit R<->B
+ //!   swizzle), and `TRANSFER_SRC`-only modifiers copy into a 3-slot pooled texture.
++//! - **Per-plane zero-copy (Icebreak):** two-plane `NV12` with an NVIDIA block-linear modifier is
++//!   imported as two direct-sampled images, `R8` luma and `RG8` chroma, each from its plane's
++//!   file, offset, pitch and modifier (`planes.rs`): NVIDIA reads the chroma of a one-image import
++//!   wrong, and tiles a short picture's chroma in shorter blocks than its luma.
+ //!
+ //! Once Rune's GPU has finished reading the frame (and, for direct-sampled frames, once the frame
+ //! is no longer retained by the surface), [`on_read`](Dmabuf::on_read) runs with `Ok`, and the
+@@ -25,6 +29,7 @@
+ 
+ mod acquire;
+ mod importer;
++mod planes;
+ mod post;
+ mod vulkan;
+ 
+@@ -77,7 +82,8 @@
+     }
+ 
+     /// A `1..=4` plane `size` (`[width, height]`) buffer of DRM format `fourcc`. All planes must
+-    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]); the plane count is
++    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]), but for NVIDIA's `NV12`,
++    /// whose planes may each have their own; the plane count is
+     /// verified against the device's `drmFormatModifierPlaneCount` at import time.
+     #[allow(unsafe_code)]
+     pub fn from_planes(planes: Vec<DmabufPlane>, size: [u32; 2], fourcc: u32) -> Result<Self, String> {
+@@ -160,8 +166,8 @@
+ struct DirectSampleState {
+     device: rune_gpu::Device,
+     textures: [rune_gpu::Texture; 2],
+-    raw_image: rune_gpu::vk::Image,
+-    aspects: BarrierAspects,
++    // Icebreak: one image per texture, the same one twice unless NV12 is imported per plane.
++    images: [(rune_gpu::vk::Image, BarrierAspects); 2],
+     external_queue_family: ExternalQueueFamily,
+     queue_family_index: u32,
+     lease: Option<Arc<()>>,
+@@ -458,7 +464,7 @@
+         }
+         ds.sampled = true;
+         barrier_params.get_or_insert((ds.external_queue_family, ds.queue_family_index));
+-        raw_images.push((ds.raw_image, ds.aspects));
++        raw_images.extend(ds.images);
+         if let Some(sem) = ds.wait_sem.take() {
+             wait_sems.push(sem);
+         }

@@ -196,7 +196,9 @@ export async function serverControls(req: Request, path: string, origin: string,
   }
   if (req.method === "POST" && path === "/_control/stream-codec") {
     const codec = (await req.text()).trim();
-    if (codec !== "vp8" && codec !== "h264" && codec !== "h265" && codec !== "av1") return new Response("vp8, h264, h265 or av1\n", { status: 400 });
+    if (codec !== "vp8" && codec !== "vp9" && codec !== "h264" && codec !== "h265" && codec !== "av1") {
+      return new Response("vp8, vp9, h264, h265 or av1\n", { status: 400 });
+    }
     setStreamCodec(codec);
     return new Response(`streams are ${codec}\n`);
   }

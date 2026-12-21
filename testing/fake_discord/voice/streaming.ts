@@ -17,7 +17,10 @@ const h265Recording = annexB(readFileSync(new URL("stream-h265.h265", fixtures))
 /** And in AV1, for viewers that decode that. */
 const av1Recording = obus(readFileSync(new URL("stream-av1.obu", fixtures)));
 
-export let streamCodec: "vp8" | "h264" | "h265" | "av1" = "vp8";
+/** And in VP9. */
+const vp9Recording = ivf(readFileSync(new URL("stream-vp9.ivf", fixtures)), true);
+
+export let streamCodec: "vp8" | "vp9" | "h264" | "h265" | "av1" = "vp8";
 export function setStreamCodec<T extends typeof streamCodec>(value: T): T {
   streamCodec = value;
   return value;
@@ -137,6 +140,18 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
       for (let at = 0; at < data.length; at += 1100) {
         const descriptor = Buffer.from([at === 0 ? 0x90 : 0x80, 0x80, 0x80 | (picture >> 8), picture & 0xff]);
         send(Buffer.concat([descriptor, data.subarray(at, at + 1100)]), at + 1100 >= data.length, timestamp, 105);
+      }
+      picture = (picture + 1) & 0x7fff;
+    } else if (watcher.codec === "vp9") {
+      // RFC 9628, non-flexible with one layer: I with a 15-bit picture ID,
+      // P on a frame that predicts from earlier ones, B and E on its first
+      // and last packets.
+      const { data, keyframe } = vp9Recording[frame % vp9Recording.length]!;
+      for (let at = 0; at < data.length; at += 1100) {
+        const end = at + 1100 >= data.length;
+        const flags = 0x80 | (keyframe ? 0 : 0x40) | (at === 0 ? 0x08 : 0) | (end ? 0x04 : 0);
+        const descriptor = Buffer.from([flags, 0x80 | (picture >> 8), picture & 0xff]);
+        send(Buffer.concat([descriptor, data.subarray(at, at + 1100)]), end, timestamp, 109);
       }
       picture = (picture + 1) & 0x7fff;
     } else if (watcher.codec === "av1") {

@@ -108,22 +108,41 @@ run on Icebreak's own voice connection, the one Go Live uses, rather than
 [songbird](https://github.com/serenity-rs/songbird); [How calls carry
 video](#how-calls-carry-video) says why.
 
-Icebreak's current audio path runs inside LiveKit's libwebrtc. Discord voice
+Matrix calls' audio runs inside LiveKit's libwebrtc. Discord voice
 needs its own Opus encoding and decoding plus the same audio processing.
 libwebrtc's device module can't be reused outside a LiveKit room: it hands
-captured audio straight to WebRTC and only plays remote WebRTC streams. Its
-audio processing module can, through
-`livekit::webrtc::native::apm::AudioProcessingModule`. So Discord voice gets a
-small path of its own: `audio_io.rs` for the microphone and speakers at 48 kHz,
-the processing module for echo cancellation and gain (noise suppression is
+captured audio straight to WebRTC and only plays remote WebRTC streams. So
+Discord voice gets a small path of its own, with no libwebrtc in it:
+`audio_io.rs` for the microphone and speakers at 48 kHz, WebRTC's audio
+processing in [sonora](https://crates.io/crates/sonora)'s Rust port
+(`icebreak-audio`'s `apm`, which Matrix calls on the Rust engine share) for echo cancellation and gain (noise suppression is
 DeepFilterNet; see [Microphone](#microphone)), then Icebreak's voice connection
 for Opus and DAVE. Feed the speaker mix to the processing module's reverse
 stream so echo cancellation has its reference.
 
-Opus comes from the libopus inside Icebreak's libwebrtc archive, called directly
-(`icebreak_discord_voice_net::opus`), not from a crate such as `opus2` that builds a
-libopus of its own: two copies of the same symbols risk a clash when
-linking, particularly with MSVC on Windows.
+sonora is configured as LiveKit's `AudioProcessingModule` configured
+libwebrtc's before it, with the defaults of the libwebrtc Icebreak links
+(`webrtc-51ef663`): AEC3 and the high-pass filter in one module, AGC2's
+adaptive digital controller alone in another, processing at up to 32 kHz,
+the speakers' stereo mixed to mono. `icebreak_audio::apm`'s A/B test,
+against LiveKit's module, plays a spoken sentence back into the microphone
+through a made-up room, then talks over it: both take 39 dB of echo out
+(ERLE), keep the near voice about as well in double talk, and raise a
+-50 dBFS voice to within 1 dB of each other.
+
+Opus is [ropus](https://crates.io/crates/ropus) (`crates/icebreak-opus`, re-exported as
+`icebreak_discord_voice_net::opus`, and the Opus of Matrix calls on the Rust
+engine too), a Rust port of libopus that encodes and decodes bit-exactly as libopus's
+fixed-point build does and takes libopus's controls, so the wrapper sets
+the same ones (bitrate, variable bitrate, and FEC with a 5% loss estimate
+for voice). It was picked over opus-rs, the other Rust Opus with an encoder,
+for that conformance claim, a tenth of the `unsafe`, and an API that is
+libopus's own, including decoding into 16-bit samples, FEC from the next
+packet and concealment. `icebreak-opus`'s `libopus_ab` compares it with the libopus in
+libwebrtc's archive, which Discord voice used before and the crate's tests
+still link: on a spoken sentence at a call's settings it comes within
+0.6 dB of libopus's signal-to-noise ratio, spends the same bytes to
+within 1%, and each decodes the other's packets as its own.
 
 ## How long a channel's call has gone on
 
@@ -279,7 +298,8 @@ grade or the encryption does. `talks_to_the_fake_server` checks the ping and
 the loss are measured.
 
 While this account's screen is live, a Stream tab says how it goes out:
-the encoder and where it runs ("NVENC on the GPU", "x264 on the CPU"), the
+the encoder and where it runs ("Vulkan Video on renderD129 (nvidia)", or off
+Linux "NVENC on the GPU" and "x264 on the CPU"), the
 codec Discord chose, what's captured and its size before it's fitted to the
 stream ("2560×1440 screen"), the size and frame rate sent, the bitrate sent
 over the last second beside the one aimed for, which follows what the uplink
@@ -317,7 +337,7 @@ Calls run on the connection Go Live uses (`voice_connection/`, shared by
 added. Video in songbird would have meant patching most of its driver, which
 speaks version 4 of the voice gateway and has DAVE for Opus only, and keeping
 those patches through its releases, while Icebreak already had a version 8
-connection carrying video with DAVE. It also leaves one libopus, libwebrtc's.
+connection carrying video with DAVE.
 `icebreak_core` drives a call through `Call`, `Microphone`, `Track` and
 `Listener`, and the fake voice server exchanges audio both ways to test it.
 
@@ -357,8 +377,10 @@ when a new call connection opens. Windows uses qWAVE and Linux
 marks the packets with DSCP 46. The call continues normally if the OS
 rejects the request. Network equipment decides whether to honor the priority.
 
-Received audio waits in a jitter buffer per speaker (`Speaker` in
-`call_connection/`). Playing starts once 60 ms has arrived, and each 20 ms
+Received audio waits in a jitter buffer per speaker (`Playout` in
+`crates/icebreak-opus/src/playout.rs`, which Matrix calls on the Rust engine
+play through too; `Speaker` in `call_connection/` adds who and when last
+heard). Playing starts once 60 ms has arrived, and each 20 ms
 tick of the call's thread decodes one frame from everyone and mixes them
 (`Hearing` in `hearing.rs`). A packet that hasn't come yet plays as
 Opus's loss concealment, and the packet itself plays next when it comes, so
@@ -414,7 +436,7 @@ priority, as PipeWire's set them for its group; otherwise they stay as they
 were. The microphone's thread, which runs the noise suppressor, raises its
 priority a step below theirs (`audio_io::raise_capture_priority`): MMCSS's
 "Audio" task on Windows, `SCHED_FIFO` at 9 on Linux. Above every ordinary
-thread, a stream's x264 encoder or a game on a weak processor doesn't hold it
+thread, a stream's x264 encoder off Linux or a game on a weak processor doesn't hold it
 up past the microphone's buffer, which others hear as a robotic voice; see
 [Microphone](#microphone) for how it catches up when it's held up all the
 same. Each thread logs at info level, once as it starts, whether it was
@@ -461,8 +483,10 @@ stream at rid "100", at most 1280×720 and 30 frames a second. Discord's
 clients offer a second layer at quality 50; Icebreak sends one, as its Go Live
 does. Turning it off sends op 12 again with a video SSRC of 0 and no
 streams. Icebreak offers H264 to encode, as for Go Live, and both H264 and VP8 to
-decode. The camera's pictures go to x264 on the camera's own thread, at Go
-Live's lighter effort and 1.5 Mbit/s, and each frame to the call's thread, which encrypts it with DAVE
+decode. The camera's pictures are encoded on the camera's own thread at
+1.5 Mbit/s: on Linux by a GPU, which also scales the self-view, and nothing
+else (see [Cameras on Linux](../client/video.md#cameras-on-linux)); elsewhere
+by x264 at Go Live's lighter effort. Each frame goes to the call's thread, which encrypts it with DAVE
 and sends it as Go Live's packetizer does: sender reports, a resend from RTX
 for each NACK, and a keyframe when someone asks with a PLI. A frame the
 call's thread can't take in time is dropped, and the next one is a keyframe.
@@ -668,7 +692,11 @@ runs, in 10 ms blocks: WebRTC's echo cancellation and high-pass filter; if
 asked, taking the room's echo out; a noise suppressor, which also tells the
 gate which blocks are speech; WebRTC's gain control on what's left; then
 Icebreak's leveling and the microphone's volume, from
-[Settings](../voice.md#sounds). On Windows the microphone skips the system's
+[Settings](../voice.md#sounds); then the gate, or the push-to-talk keys. The
+chain is `icebreak_audio::microphone`, whose `Chain` runs it a pair of blocks
+at a time on the microphone's thread; Matrix calls on the pure-Rust engine run
+the same one ([its doc](../matrix/rust-webrtc.md#the-matrixrtc-transport)).
+On Windows the microphone skips the system's
 own effects unless asked; see [Windows](../windows-beta.md#discord-voice-on-windows).
 
 Echo cancellation takes each block as it's read, between what the speakers
@@ -718,7 +746,7 @@ call going on switches at its next pair, after DeepFilterNet's 60 ms load if
 switching to it.
 
 The microphone's thread keeps an estimate of how much audio waits in the
-microphone's buffer (`Pace` in `discord_audio.rs`): a read that waits found
+microphone's buffer (`Pace` in `icebreak_audio::microphone`): a read that waits found
 it empty, and one that doesn't took a block of what waited while the last
 block was processed. Once 40 ms waits, past what a device's larger packets
 leave, DeepFilterNet runs only its encoder, as in a pause, but passes the
@@ -839,7 +867,7 @@ processor; LocalVQE does at 16 kHz.
 synthetic rooms (a direct sound, then a decaying diffuse tail) and the whole
 microphone.
 
-Echo cancellation is WebRTC's AEC3 with its defaults, fed the speakers' mix
+Echo cancellation is WebRTC's AEC3 (sonora's) with its defaults, fed the speakers' mix
 as it's written to PulseAudio. It takes no echo out with the speakers 600 ms
 or more behind, past what its delay search covers. A room reverberating for
 0.65 s or more leaves enough of the echo for the gate to send some of it,

@@ -147,18 +147,20 @@ pub(super) async fn calls_and_goes_live() {
     assert!(!watched.session_id.is_empty() && !watched.endpoint.is_empty());
 
     // Bob's video arrives whole: the recording's frames, in order, from the
-    // first keyframe, in VP8, in H264, and in H265 or AV1 to a viewer that
-    // decodes it, while one that doesn't gets H264, though the fake loses
+    // first keyframe, in VP8, in H264, and in H265, AV1 or VP9 to a viewer
+    // that decodes it, while one that doesn't gets H264, though the fake loses
     // one packet on the way and delivers another late each time.
     let older = vec![Codec::H264, Codec::Vp8];
-    let all = vec![Codec::Av1, Codec::H265, Codec::H264, Codec::Vp8];
+    let all = vec![Codec::Av1, Codec::H265, Codec::H264, Codec::Vp9, Codec::Vp8];
     for (codec, name, decodes) in [
         (Codec::Vp8, "vp8", older.clone()),
         (Codec::H264, "h264", older.clone()),
         (Codec::H265, "h265", all.clone()),
         (Codec::H264, "h265", older.clone()),
-        (Codec::Av1, "av1", all),
-        (Codec::H264, "av1", older),
+        (Codec::Av1, "av1", all.clone()),
+        (Codec::H264, "av1", older.clone()),
+        (Codec::Vp9, "vp9", all),
+        (Codec::H264, "vp9", older),
     ] {
         stream_codec(server, name);
         let watched = watched.clone();
@@ -179,7 +181,7 @@ pub(super) async fn calls_and_goes_live() {
     let repairs = serde_json::from_slice::<serde_json::Value>(&body).unwrap()["repairs"].clone();
     assert_eq!(
         (repairs["dropped"].as_u64(), repairs["reordered"].as_u64()),
-        (Some(6), Some(6))
+        (Some(8), Some(8))
     );
     assert!(
         repairs["nacks"].as_u64() >= Some(2) && repairs["resent"].as_u64() >= Some(2),
@@ -360,6 +362,37 @@ pub(super) async fn calls_and_goes_live() {
     assert_eq!(
         video["announced"],
         serde_json::json!({"type": "fixed", "width": 320, "height": 180})
+    );
+    // The fake decodes the first keyframe, as a viewer would show it.
+    let decoded = timeout(WAIT, async {
+        loop {
+            let body = discord
+                .download(&format!("{server}/_control/video"), 1 << 16)
+                .await
+                .unwrap();
+            let streams: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let found = streams["received"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|found| found["stream"] == mine.stream_key.as_str())
+                .cloned()
+                .unwrap();
+            if found.get("decoded").is_some() || found.get("decodeError").is_some() {
+                return found;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the fake decoded no keyframe");
+    assert_eq!(decoded.get("decodeError"), None, "{decoded}");
+    assert_eq!(
+        (
+            decoded["decoded"]["width"].as_u64(),
+            decoded["decoded"]["height"].as_u64()
+        ),
+        (Some(320), Some(180))
     );
     // What the call's details show: the video's bytes and packets, and the
     // one packet the fake reported lost, resent.

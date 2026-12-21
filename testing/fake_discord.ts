@@ -84,8 +84,9 @@
 // is decrypted and its frames counted; GET /_control/call-video lists what
 // each call connection sent and asked for.
 // A Go Live stream's video is decrypted and its frames and keyframes
-// counted, and AV1's RTP aggregation and OBU framing are checked too. GET
-// /_control/video lists what each stream received.
+// counted, and AV1's RTP aggregation and OBU framing are checked too; the
+// first H264, H265 or AV1 keyframe decodes with ffmpeg (`decoded`,
+// voice/keyframes.ts). GET /_control/video lists what each stream received.
 // /_control/voice-move moves Alice's call in the server to another voice
 // server, or with ?channel=ID moves her to that channel on another voice
 // server, as a member who drags her there does; POST /_control/voice-kick
@@ -107,8 +108,8 @@
 // live as well, in the channel she's in, and with &stop stop. Watching
 // Bob's stream, or hers, gets testing/fixtures' recording once the viewer asks for video
 // with op 15: VP8 or, after POST /_control/stream-codec with "h264", H264;
-// with "h265" or "av1", that codec to viewers that decode it, and H264 to
-// the rest.
+// with "h265", "av1" or "vp9", that codec to viewers that decode it, and
+// H264 to the rest.
 // Alice has a DM with Bob, whose last two messages she hasn't read, and a
 // group DM, "Weekend plans", with Bob and Carol. POST /_control/dm makes Dave
 // write to her, opening a DM with her the first time, and POST

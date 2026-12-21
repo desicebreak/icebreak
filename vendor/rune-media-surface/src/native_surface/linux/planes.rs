@@ -1,0 +1,218 @@
+//! Icebreak: `NV12` in NVIDIA's block-linear layout, imported one plane per image.
+//!
+//! NVIDIA's driver reads the chroma of a `G8_B8R8_2PLANE_420_UNORM` image imported from a
+//! dmabuf as zeros when the planes come in two dmabufs, and mis-detiles it when they share one.
+//! mpv and GStreamer import such buffers one plane per image instead: luma as `R8`, chroma as
+//! `RG8`, each from its plane's file, offset, pitch and modifier. This does the same, and the
+//! YUV pass samples the two images directly, as it samples the copy fallback's two textures.
+
+use super::DmabufBuffer;
+use super::vulkan;
+use crate::native_surface::dmabuf_format::{
+    BarrierAspects, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12,
+};
+use crate::native_surface::pipeline;
+use rune_gpu::vk;
+
+/// The modifiers this device imports and samples as single-plane `R8` and `RG8` images.
+pub(super) struct PlaneModifiers {
+    luma: Vec<u64>,
+    chroma: Vec<u64>,
+}
+
+impl PlaneModifiers {
+    pub(super) fn query(device: &rune_gpu::Device) -> Self {
+        let (Some(instance), Some(physical)) =
+            (device.try_raw_vk_instance(), device.try_raw_physical_device())
+        else {
+            return Self { luma: Vec::new(), chroma: Vec::new() };
+        };
+        Self {
+            luma: sampled_modifiers(instance, physical, vk::Format::R8_UNORM),
+            chroma: sampled_modifiers(instance, physical, vk::Format::R8G8_UNORM),
+        }
+    }
+
+    /// Whether `buffer` is two-plane `NV12` in NVIDIA's layout that this device imports per plane.
+    /// A short picture's chroma may be tiled in shorter blocks than its luma: each plane is
+    /// checked at its own modifier.
+    pub(super) fn applies(&self, buffer: &DmabufBuffer) -> bool {
+        let [luma, chroma] = match buffer.planes.as_slice() {
+            [luma, chroma] => [luma.modifier, chroma.modifier],
+            _ => return false,
+        };
+        buffer.spec.fourcc == DRM_FORMAT_NV12
+            && [luma, chroma].iter().all(|modifier| modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA)
+            && self.luma.contains(&luma)
+            && self.chroma.contains(&chroma)
+    }
+}
+
+#[allow(unsafe_code)]
+fn sampled_modifiers(
+    instance: &vk::Instance,
+    physical: vk::PhysicalDevice,
+    format: vk::Format,
+) -> Vec<u64> {
+    let mut count = vk::DrmFormatModifierPropertiesListEXT::default();
+    let mut props = vk::FormatProperties2::default();
+    // SAFETY: Vulkan 1.1+ read-only count query on live handles; the list pointer is null.
+    unsafe {
+        vk::push_next(&mut props, &mut count);
+        instance.get_physical_device_format_properties2(physical, format, &mut props);
+    }
+    let mut raw =
+        vec![vk::DrmFormatModifierPropertiesEXT::default(); count.drm_format_modifier_count as usize];
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    let mut list = vk::DrmFormatModifierPropertiesListEXT {
+        drm_format_modifier_count: raw.len() as u32,
+        p_drm_format_modifier_properties: raw.as_mut_ptr(),
+        ..Default::default()
+    };
+    let mut props = vk::FormatProperties2::default();
+    // SAFETY: `raw` holds `drm_format_modifier_count` writable elements for the call.
+    unsafe {
+        vk::push_next(&mut props, &mut list);
+        instance.get_physical_device_format_properties2(physical, format, &mut props);
+    }
+    raw.truncate(list.drm_format_modifier_count as usize);
+    let sampled =
+        vk::FormatFeatureFlags::SAMPLED_IMAGE | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR;
+    raw.iter()
+        .filter(|m| {
+            m.drm_format_modifier_plane_count == 1
+                && m.drm_format_modifier_tiling_features.contains(sampled)
+                && vulkan::query_importable(
+                    instance,
+                    physical,
+                    format,
+                    m.drm_format_modifier,
+                    vk::ImageUsageFlags::SAMPLED,
+                    vk::ImageCreateFlags::empty(),
+                )
+        })
+        .map(|m| m.drm_format_modifier)
+        .collect()
+}
+
+/// Imports `buffer`'s luma and chroma planes as two sampled images, `R8` and `RG8`.
+pub(super) fn import(
+    device: &rune_gpu::Device,
+    buffer: &DmabufBuffer,
+) -> Result<([rune_gpu::Texture; 2], [(vk::Image, BarrierAspects); 2]), String> {
+    let [luma_size, chroma_size] = [0, 1].map(|i| buffer.spec.plane_copy_extent(buffer.size, i));
+    let (luma, luma_image) = import_plane(device, buffer, 0, luma_size)?;
+    let (chroma, chroma_image) = import_plane(device, buffer, 1, chroma_size)?;
+    Ok((
+        [luma, chroma],
+        [(luma_image, BarrierAspects::Color), (chroma_image, BarrierAspects::Color)],
+    ))
+}
+
+#[allow(unsafe_code)]
+fn import_plane(
+    device: &rune_gpu::Device,
+    buffer: &DmabufBuffer,
+    index: usize,
+    size: [u32; 2],
+) -> Result<(rune_gpu::Texture, vk::Image), String> {
+    let (Some(instance), Some(physical), Some(raw_device)) = (
+        device.try_raw_vk_instance(),
+        device.try_raw_physical_device(),
+        device.try_raw_vk_device(),
+    ) else {
+        return Err("dmabufs need Rune's Vulkan backend".to_string());
+    };
+    let plane = &buffer.planes[index];
+    let (format, texture_format) = match index {
+        0 => (vk::Format::R8_UNORM, rune_gpu::TextureFormat::R8Unorm),
+        _ => (vk::Format::R8G8_UNORM, rune_gpu::TextureFormat::Rg8Unorm),
+    };
+    let layout = vk::SubresourceLayout {
+        offset: u64::from(plane.offset),
+        row_pitch: u64::from(plane.stride),
+        ..Default::default()
+    };
+    let mut ext_info = vk::ExternalMemoryImageCreateInfo {
+        handle_types: vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT,
+        ..Default::default()
+    };
+    let mut drm_info = vk::ImageDrmFormatModifierExplicitCreateInfoEXT {
+        drm_format_modifier: plane.modifier,
+        drm_format_modifier_plane_count: 1,
+        p_plane_layouts: &layout,
+        ..Default::default()
+    };
+    let mut create_info = vk::ImageCreateInfo {
+        image_type: vk::ImageType::TYPE_2D,
+        format,
+        extent: vk::Extent3D { width: size[0], height: size[1], depth: 1 },
+        mip_levels: 1,
+        array_layers: 1,
+        samples: vk::SampleCountFlags::TYPE_1,
+        tiling: vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT,
+        usage: vk::ImageUsageFlags::SAMPLED,
+        sharing_mode: vk::SharingMode::EXCLUSIVE,
+        initial_layout: vk::ImageLayout::UNDEFINED,
+        ..Default::default()
+    };
+    // SAFETY: the modifier was checked importable for this format and usage with one plane;
+    // `ext_info`, `drm_info` and `layout` outlive the call.
+    let image = unsafe {
+        vk::push_next(&mut create_info, &mut ext_info);
+        vk::push_next(&mut create_info, &mut drm_info);
+        raw_device.create_image(&create_info)
+    }
+    .map_err(|e| format!("create dmabuf plane {index} VkImage: {e}"))?;
+    let destroy = || {
+        // SAFETY: `image` was created above and isn't bound or wrapped yet.
+        unsafe { raw_device.destroy_image(image) }
+    };
+    // SAFETY: `image` is a live, non-disjoint `VkImage` created on `raw_device`.
+    let req = unsafe { raw_device.get_image_memory_requirements(image) };
+    let fd = plane.fd.try_clone().map_err(|e| {
+        destroy();
+        format!("dup dmabuf plane {index}: {e}")
+    })?;
+    let memory = vulkan::allocate_dmabuf_memory(
+        instance,
+        physical,
+        raw_device,
+        fd,
+        buffer.fd_lens[index],
+        req,
+        Some(image),
+    )
+    .inspect_err(|_| destroy())?;
+    // SAFETY: `memory` is a dedicated allocation satisfying `req`; the plane's offset is in
+    // `drm_info`.
+    if let Err(e) = unsafe { raw_device.bind_image_memory(image, memory, 0) } {
+        // SAFETY: `memory` was allocated above and is bound to nothing.
+        unsafe { raw_device.free_memory(memory) };
+        destroy();
+        return Err(format!("bind dmabuf plane {index} memory: {e}"));
+    }
+    let drop_device = raw_device.clone();
+    let drop_cb: Box<dyn FnOnce() + Send + Sync> = Box::new(move || {
+        // SAFETY: runs once the GPU no longer uses `image`, while the `VkDevice` lives.
+        unsafe {
+            drop_device.destroy_image(image);
+            drop_device.free_memory(memory);
+        }
+    });
+    let desc = pipeline::descriptor(size[0], size[1], texture_format);
+    // SAFETY: `image` and its dedicated `memory` belong to `device`, match `desc`, and stay
+    // alive until `drop_cb` runs.
+    let texture = unsafe {
+        device.texture_from_vk_image_with_components(
+            image,
+            &desc,
+            Some(drop_cb),
+            vk::ComponentMapping::default(),
+            vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+        )
+    };
+    Ok((texture, image))
+}
