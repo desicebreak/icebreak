@@ -291,6 +291,21 @@ pub fn checkbox(look: &Look, ticked: bool) -> El {
     }
 }
 
+/// A single choice's radio, in the checkbox's style: 18 points, a round
+/// outline in the muted ink, or in the accent with a dot in it while `on`.
+pub fn radio(look: &Look, on: bool) -> El {
+    let ring = row()
+        .size(18.0, 18.0)
+        .center()
+        .radius(9.0)
+        .border(1.5, if on { look.accent } else { look.muted });
+    if on {
+        ring.child(row().size(8.0, 8.0).radius(4.0).fill(look.accent))
+    } else {
+        ring
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

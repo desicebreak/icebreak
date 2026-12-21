@@ -130,10 +130,7 @@ fn card(w: &Window, message: &ChatMessage, poll: &Poll, interactive: bool) -> El
             line = line.child(if poll.multiselect {
                 icons::checkbox(look, on)
             } else {
-                // iced's kit drew no radio, so a single choice keeps its marks.
-                text(if on { "◉" } else { "○" })
-                    .font(type_::TITLE)
-                    .color(if on { look.accent } else { look.muted })
+                icons::radio(look, on)
             });
         }
         let mut option = col()
