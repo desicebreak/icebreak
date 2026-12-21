@@ -81,6 +81,7 @@ pub(super) fn share(
     screencast::set_loader(load_pipewire);
     let offer = Offer {
         formats: share::offer(&engines),
+        camera: None,
     };
     let casting = match std::env::var(SHARE_NODE)
         .ok()

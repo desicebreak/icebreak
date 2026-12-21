@@ -7,7 +7,7 @@ use cros_codecs::libva::Image;
 use super::*;
 use crate::{
     GpuFrame, HwEncoder,
-    frame::{DRM_FORMAT_XRGB8888, DmabufFrame, Hold, Shared},
+    frame::{DRM_FORMAT_NV12, DRM_FORMAT_XRGB8888, DRM_FORMAT_YUYV, DmabufFrame, Hold, Shared},
     linux::test_screen::{self, HEIGHT, QUARTERS, WIDTH, YUV, quarter},
 };
 
@@ -129,5 +129,35 @@ fn encodes_h264_from_shared_memory() {
             .expect("the keyframe decodes");
         let GpuFrame::Dmabuf(decoded) = decoded.frame;
         assert_quarters(&decoder, decoded.buffer.id, (WIDTH, HEIGHT));
+    }
+}
+
+#[test]
+fn encodes_h264_from_a_cameras_pictures() {
+    for fourcc in [DRM_FORMAT_YUYV, DRM_FORMAT_NV12] {
+        let (bytes, stride) = test_screen::filmed(fourcc, WIDTH, HEIGHT);
+        let picture = Shared {
+            fourcc,
+            width: WIDTH,
+            height: HEIGHT,
+            stride,
+            bytes: &bytes,
+        };
+        for (node, capabilities) in gpus() {
+            if !capabilities.has(VideoCodec::H264, Direction::Encode) {
+                continue;
+            }
+            let mut encoder =
+                VaapiEncoder::new(&node, VideoCodec::H264, (WIDTH, HEIGHT), 30, 2000).unwrap();
+            let mut decoder = VaapiDecoder::new(&node, VideoCodec::H264, &[]).unwrap();
+            let mut out = Vec::new();
+            assert!(encoder.encode_shared(&picture, true, &mut out).unwrap());
+            let decoded = decoder
+                .decode(&out, Orientation::default())
+                .unwrap()
+                .expect("the keyframe decodes");
+            let GpuFrame::Dmabuf(decoded) = decoded.frame;
+            assert_quarters(&decoder, decoded.buffer.id, (WIDTH, HEIGHT));
+        }
     }
 }

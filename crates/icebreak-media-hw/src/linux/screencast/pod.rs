@@ -19,7 +19,8 @@ use pipewire::spa::{
 };
 
 use crate::frame::{
-    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888, DRM_FORMAT_XRGB8888,
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_NV12, DRM_FORMAT_XBGR8888,
+    DRM_FORMAT_XRGB8888, DRM_FORMAT_YUYV,
 };
 
 /// The pictures a capture takes: each DRM fourcc with the modifiers its
@@ -28,6 +29,9 @@ use crate::frame::{
 #[derive(Clone, Debug, Default)]
 pub struct Offer {
     pub formats: Vec<(u32, Vec<u64>)>,
+    /// For a camera, the largest picture and how many a second to ask for:
+    /// the capture takes one that fits, and calls itself a camera.
+    pub camera: Option<(u32, u32, u32)>,
 }
 
 /// What the compositor and the capture agreed on.
@@ -51,11 +55,13 @@ pub(crate) enum Chosen {
 }
 
 /// PipeWire's name for a DRM fourcc, and back: the same bytes in memory.
-const FORMATS: [(VideoFormat, u32); 4] = [
+const FORMATS: [(VideoFormat, u32); 6] = [
     (VideoFormat::BGRx, DRM_FORMAT_XRGB8888),
     (VideoFormat::BGRA, DRM_FORMAT_ARGB8888),
     (VideoFormat::RGBx, DRM_FORMAT_XBGR8888),
     (VideoFormat::RGBA, DRM_FORMAT_ABGR8888),
+    (VideoFormat::YUY2, DRM_FORMAT_YUYV),
+    (VideoFormat::NV12, DRM_FORMAT_NV12),
 ];
 
 fn video_format(fourcc: u32) -> Option<VideoFormat> {
@@ -179,6 +185,9 @@ impl Offer {
     /// each in its modifiers, then each in shared memory, which a
     /// compositor takes only when it has no DMA-BUF to give.
     pub(super) fn formats(&self) -> Vec<Vec<u8>> {
+        if let Some(camera) = self.camera {
+            return self.camera_formats(camera);
+        }
         let dmabufs = self
             .formats
             .iter()
@@ -190,6 +199,68 @@ impl Offer {
         dmabufs
             .chain(memory)
             .map(|value| serialize(&value))
+            .collect()
+    }
+
+    /// A camera's EnumFormats, in shared memory, from most wanted to least:
+    /// between half and all of `width` by `height` at no less than half
+    /// `fps`; then smaller or slower; then any size, which the GPU scales
+    /// down. PipeWire takes the first a camera can give, in its own order
+    /// within each.
+    fn camera_formats(&self, (width, height, fps): (u32, u32, u32)) -> Vec<Vec<u8>> {
+        let size = |min: (u32, u32), max: (u32, u32)| {
+            (
+                Rectangle {
+                    width: min.0,
+                    height: min.1,
+                },
+                Rectangle {
+                    width: max.0,
+                    height: max.1,
+                },
+            )
+        };
+        let tiers = [
+            (
+                size((width / 2, height / 2), (width, height)),
+                (fps / 2).max(1),
+            ),
+            (size((1, 1), (width, height)), 1),
+            (size((1, 1), (8192, 8192)), 1),
+        ];
+        let rate = |min| Fraction { num: min, denom: 1 };
+        tiers
+            .iter()
+            .flat_map(|&((min, max), slowest)| {
+                self.formats.iter().filter_map(move |(fourcc, _)| {
+                    let mut format = enum_format(*fourcc, None)?;
+                    let Value::Object(object) = &mut format else {
+                        return None;
+                    };
+                    for property in &mut object.properties {
+                        if property.key == FormatProperties::VideoSize.as_raw() {
+                            property.value = Value::Choice(ChoiceValue::Rectangle(Choice(
+                                ChoiceFlags::empty(),
+                                ChoiceEnum::Range {
+                                    default: max,
+                                    min,
+                                    max,
+                                },
+                            )));
+                        } else if property.key == FormatProperties::VideoFramerate.as_raw() {
+                            property.value = Value::Choice(ChoiceValue::Fraction(Choice(
+                                ChoiceFlags::empty(),
+                                ChoiceEnum::Range {
+                                    default: rate(fps),
+                                    min: rate(slowest),
+                                    max: rate(fps * 2),
+                                },
+                            )));
+                        }
+                    }
+                    Some(serialize(&format))
+                })
+            })
             .collect()
     }
 
@@ -297,6 +368,7 @@ mod tests {
     fn offer() -> Offer {
         Offer {
             formats: vec![(DRM_FORMAT_XRGB8888, vec![Y_TILED, 0])],
+            camera: None,
         }
     }
 
@@ -357,5 +429,56 @@ mod tests {
                 modifier: None,
             }))
         );
+    }
+
+    /// The size range of each of a camera's EnumFormats, in order.
+    #[test]
+    fn a_camera_asks_for_its_own_size_first() {
+        let offer = Offer {
+            formats: vec![(DRM_FORMAT_NV12, vec![]), (DRM_FORMAT_YUYV, vec![])],
+            camera: Some((1280, 720, 30)),
+        };
+        let sizes: Vec<_> = offer
+            .formats()
+            .iter()
+            .map(|bytes| {
+                let (_, Value::Object(object)) =
+                    PodDeserializer::deserialize_any_from(bytes).unwrap()
+                else {
+                    unreachable!()
+                };
+                object
+                    .properties
+                    .iter()
+                    .find_map(|property| match &property.value {
+                        Value::Choice(ChoiceValue::Rectangle(Choice(
+                            _,
+                            ChoiceEnum::Range { min, max, .. },
+                        ))) => Some((min.width, max.width)),
+                        _ => None,
+                    })
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(
+            sizes,
+            [
+                (640, 1280),
+                (640, 1280),
+                (1, 1280),
+                (1, 1280),
+                (1, 8192),
+                (1, 8192)
+            ]
+        );
+        let chosen = offer.chosen(Pod::from_bytes(&offer.formats()[1]).unwrap());
+        assert!(matches!(
+            chosen,
+            Some(Chosen::Settled(Format {
+                fourcc: DRM_FORMAT_YUYV,
+                modifier: None,
+                ..
+            }))
+        ));
     }
 }

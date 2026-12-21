@@ -2,7 +2,7 @@
 //! BGRx picture in four colours that VA-API makes and exports as a
 //! DMA-BUF, as a compositor shares one, and, with the `screencast`
 //! feature, a PipeWire stream in this process that shares it as a
-//! compositor does.
+//! compositor does, and a PipeWire camera that films it in YUY2 or NV12.
 
 use std::{rc::Rc, sync::Arc};
 
@@ -11,7 +11,11 @@ use cros_codecs::libva::{self, Display, Image, UsageHint};
 use crate::frame::{DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane};
 
 #[cfg(feature = "screencast")]
+mod camera;
+#[cfg(feature = "screencast")]
 mod producer;
+#[cfg(feature = "screencast")]
+pub use camera::TestCamera;
 #[cfg(feature = "screencast")]
 pub use producer::{Producer, pipewire_runs};
 
@@ -37,6 +41,34 @@ pub fn quarter(x: u32, y: u32, width: u32, height: u32) -> usize {
         (false, false) => 2,
         (true, false) => 3,
     }
+}
+
+/// The picture as a camera films it, in shared memory: YUYV, or NV12's
+/// luma then its chroma, at a row length of `width` pixels, with the
+/// stride.
+pub fn filmed(fourcc: u32, width: u32, height: u32) -> (Vec<u8>, u32) {
+    let at = |x, y| YUV[quarter(x, y, width, height)];
+    if fourcc == crate::frame::DRM_FORMAT_YUYV {
+        let stride = width * 2;
+        let mut bytes = Vec::with_capacity((stride * height) as usize);
+        for y in 0..height {
+            for x in (0..width).step_by(2) {
+                let ([y0, u, v], [y1, ..]) = (at(x, y), at(x + 1, y));
+                bytes.extend_from_slice(&[y0, u, y1, v]);
+            }
+        }
+        return (bytes, stride);
+    }
+    let mut bytes: Vec<u8> = (0..height)
+        .flat_map(|y| (0..width).map(move |x| at(x, y)[0]))
+        .collect();
+    for y in (0..height).step_by(2) {
+        for x in (0..width).step_by(2) {
+            let [_, u, v] = at(x, y);
+            bytes.extend_from_slice(&[u, v]);
+        }
+    }
+    (bytes, width)
 }
 
 /// A BGRx picture in four colours, in a surface VA-API made and exported as

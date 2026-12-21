@@ -33,6 +33,7 @@ fn captures_a_dmabuf_through_pipewire_and_encodes_it() {
     let (_source, buffer) = test_screen::picture(&display);
     let offer = Offer {
         formats: capture_formats(&display),
+        camera: None,
     };
     assert!(
         offer.formats[0].1.contains(&buffer.modifier),

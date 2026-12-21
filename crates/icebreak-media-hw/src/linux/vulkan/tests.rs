@@ -9,10 +9,13 @@ use std::io::Write as _;
 use super::*;
 use crate::{
     GpuFrame, HwEncoder,
-    frame::{DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_XRGB8888, DmabufFrame, Hold, Orientation},
+    frame::{
+        DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_NV12, DRM_FORMAT_XRGB8888, DRM_FORMAT_YUYV, DmabufFrame,
+        Hold, Orientation, Shared,
+    },
     linux::{
         nodes::render_nodes,
-        test_screen::{HEIGHT, QUARTERS, WIDTH},
+        test_screen::{self, HEIGHT, QUARTERS, WIDTH},
     },
 };
 
@@ -95,19 +98,31 @@ fn units(codec: VideoCodec, stream: &[u8]) -> Vec<u8> {
     }
 }
 
-/// Encodes ten frames of `codec`, keyframes at the first and sixth, and
-/// checks them.
+/// Encodes ten frames of `codec` from `picture`, keyframes at the first and
+/// sixth, and checks them.
 fn encode_from(node: &RenderNode, codec: VideoCodec, picture: &TestPicture, label: &str) {
-    let mut encoder = VulkanEncoder::new(node, codec, (WIDTH, HEIGHT), 30, 2000).unwrap();
-    let (mut out, mut stream) = (Vec::new(), Vec::new());
-    for index in 0..10 {
+    encode_each(node, codec, label, |encoder, keyframe, out| {
         let frame = GpuFrame::Dmabuf(DmabufFrame {
             buffer: picture.buffer.clone(),
             orientation: Orientation::default(),
             hold: Hold::none(),
         });
-        let keyframe = encoder
-            .encode(&frame, index % 5 == 0, &mut out)
+        encoder.encode(&frame, keyframe, out)
+    });
+}
+
+/// Encodes ten frames of `codec` through `encode`, keyframes at the first
+/// and sixth, and checks them.
+fn encode_each(
+    node: &RenderNode,
+    codec: VideoCodec,
+    label: &str,
+    mut encode: impl FnMut(&mut VulkanEncoder, bool, &mut Vec<u8>) -> Result<bool>,
+) {
+    let mut encoder = VulkanEncoder::new(node, codec, (WIDTH, HEIGHT), 30, 2000).unwrap();
+    let (mut out, mut stream) = (Vec::new(), Vec::new());
+    for index in 0..10 {
+        let keyframe = encode(&mut encoder, index % 5 == 0, &mut out)
             .unwrap_or_else(|error| panic!("{label}: frame {index}: {error:#}"));
         assert_eq!(keyframe, index % 5 == 0, "{label}: frame {index}");
         assert!(!out.is_empty(), "{label}: frame {index}");
@@ -183,6 +198,33 @@ fn encodes_each_codec_from_each_gpu() {
             for &codec in &encodes.codecs {
                 let label = format!("{codec:?} on {} from {}", node.label(), source.label());
                 encode_from(node, codec, &picture, &label);
+            }
+        }
+    }
+}
+
+/// A camera's pictures, in shared memory as PipeWire hands them over, YUY2
+/// and NV12, encoded on each GPU in each codec.
+#[test]
+fn encodes_a_cameras_pictures_on_each_gpu() {
+    for node in &render_nodes() {
+        let Ok(encodes) = probe(node) else {
+            continue;
+        };
+        for (fourcc, name) in [(DRM_FORMAT_YUYV, "YUY2"), (DRM_FORMAT_NV12, "NV12")] {
+            let (bytes, stride) = test_screen::filmed(fourcc, WIDTH, HEIGHT);
+            let picture = Shared {
+                fourcc,
+                width: WIDTH,
+                height: HEIGHT,
+                stride,
+                bytes: &bytes,
+            };
+            for &codec in &encodes.codecs {
+                let label = format!("{codec:?} on {} from {name}", node.label());
+                encode_each(node, codec, &label, |encoder, keyframe, out| {
+                    encoder.encode_shared(&picture, keyframe, out)
+                });
             }
         }
     }

@@ -150,6 +150,7 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
             };
             let offer = Offer {
                 formats: vec![(DRM_FORMAT_XRGB8888, vec![modifier])],
+                camera: None,
             };
             // A compositor fixates the modifier it allocates in, then
             // gives DMA-BUFs.

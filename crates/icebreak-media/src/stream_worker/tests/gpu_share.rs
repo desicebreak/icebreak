@@ -82,6 +82,7 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
             let producer = Producer::start(buffer).unwrap();
             let offer = Offer {
                 formats: vaapi::capture_formats(&display),
+                camera: None,
             };
             let casting = Casting {
                 capture: Stream::connect(None, producer.node, offer.clone()).unwrap(),

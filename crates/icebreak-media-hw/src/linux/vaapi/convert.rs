@@ -1,4 +1,5 @@
-//! A capture's RGB picture turned into the NV12 an encoder takes, and
+//! A capture's picture, a screen's RGB or a camera's YUY2 or NV12, turned
+//! into the NV12 an encoder takes, and
 //! scaled to the stream's size, by VA-API's video processing on the GPU
 //! (VideoProc): no pixel goes through the CPU.
 
@@ -12,7 +13,7 @@ use cros_codecs::libva::{
 };
 
 use super::prime::{self, Prime};
-use crate::frame::{DmabufBuffer, Shared};
+use crate::frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUYV, DmabufBuffer, Shared};
 
 /// What a screen is in: sRGB of the full range.
 const SRGB: Colour = Colour {
@@ -97,22 +98,55 @@ impl Converter {
     ) -> Result<()> {
         let source = self.source(buffer)?;
         let source = self.imported[source].1.id();
-        self.process(source, target, size, VIDEO)
+        self.process((source, SRGB), target, size, VIDEO)
     }
 
     /// Copies a picture in shared memory, `stride` bytes a row, to the GPU,
-    /// then converts it as [`Self::convert`] does. The one copy a compositor
-    /// without DMA-BUFs leaves.
+    /// then converts it as [`Self::convert`] does: RGB from a compositor
+    /// without DMA-BUFs, or a camera's YUY2 or NV12. The one copy either
+    /// leaves.
     pub fn upload(
         &mut self,
         picture: &Shared<'_>,
         target: &Surface<()>,
         size: (u32, u32),
     ) -> Result<()> {
-        let fourcc = prime::va_fourcc(picture.fourcc).context("not a format VA-API reads")?;
-        let row = picture.width as usize * 4;
-        let needed = (picture.stride as usize * picture.height.saturating_sub(1) as usize) + row;
-        if (picture.stride as usize) < row || picture.bytes.len() < needed {
+        let (width, height, stride) = (picture.width, picture.height, picture.stride as usize);
+        // The format, each plane's bytes a row and rows, and its colours.
+        let (fourcc, rt_format, planes, colour) = match picture.fourcc {
+            DRM_FORMAT_YUYV => (
+                libva::VA_FOURCC_YUY2,
+                libva::VA_RT_FORMAT_YUV422,
+                vec![(width * 2, height)],
+                VIDEO,
+            ),
+            DRM_FORMAT_NV12 => (
+                libva::VA_FOURCC_NV12,
+                libva::VA_RT_FORMAT_YUV420,
+                vec![(width, height), (width.div_ceil(2) * 2, height.div_ceil(2))],
+                VIDEO,
+            ),
+            drm => (
+                prime::va_fourcc(drm).context("not a format VA-API reads")?,
+                libva::VA_RT_FORMAT_RGB32,
+                vec![(width * 4, height)],
+                SRGB,
+            ),
+        };
+        // Where each plane starts in the picture's bytes, one after another.
+        let starts: Vec<usize> = planes
+            .iter()
+            .scan(0, |at, &(_, rows)| {
+                let start = *at;
+                *at += stride * rows as usize;
+                Some(start)
+            })
+            .collect();
+        let short = planes.iter().zip(&starts).any(|(&(row, rows), start)| {
+            let needed = start + stride * rows.saturating_sub(1) as usize + row as usize;
+            stride < row as usize || picture.bytes.len() < needed
+        });
+        if short {
             anyhow::bail!("the shared picture is smaller than its size");
         }
         let made = (fourcc, picture.width, picture.height);
@@ -121,7 +155,7 @@ impl Converter {
             let surface = self
                 .display
                 .create_surfaces(
-                    libva::VA_RT_FORMAT_RGB32,
+                    rt_format,
                     Some(fourcc),
                     picture.width,
                     picture.height,
@@ -143,20 +177,22 @@ impl Converter {
         let size_of = (picture.width, picture.height);
         {
             let mut image = Image::create_from(surface, format, size_of, size_of)?;
-            let (pitch, offset) = (image.image().pitches[0], image.image().offsets[0]);
+            let (pitches, offsets) = (image.image().pitches, image.image().offsets);
             let into = image.as_mut();
-            for (y, from) in picture
-                .bytes
-                .chunks(picture.stride as usize)
-                .take(picture.height as usize)
-                .enumerate()
-            {
-                let at = (offset + y as u32 * pitch) as usize;
-                into[at..at + row].copy_from_slice(&from[..row]);
+            for (plane, (&(row, rows), &start)) in planes.iter().zip(&starts).enumerate() {
+                let row = row as usize;
+                for (y, from) in picture.bytes[start..]
+                    .chunks(stride)
+                    .take(rows as usize)
+                    .enumerate()
+                {
+                    let at = (offsets[plane] + y as u32 * pitches[plane]) as usize;
+                    into[at..at + row].copy_from_slice(&from[..row]);
+                }
             }
         }
         let source = surface.id();
-        self.process(source, target, size, VIDEO)
+        self.process((source, colour), target, size, VIDEO)
     }
 
     /// A small copy of `buffer`, scaled to `size` on the GPU and read back
@@ -177,7 +213,7 @@ impl Converter {
             .context("VA-API made no surface for the preview")?
             .pop()
             .context("VA-API made no surface for the preview")?;
-        self.process(source, &target, size, SRGB)?;
+        self.process((source, SRGB), &target, size, SRGB)?;
         let format = self
             .display
             .query_image_formats()?
@@ -199,7 +235,7 @@ impl Converter {
 
     fn process(
         &mut self,
-        source: VASurfaceID,
+        (source, input): (VASurfaceID, Colour),
         target: &Surface<()>,
         size: (u32, u32),
         output: Colour,
@@ -207,7 +243,7 @@ impl Converter {
         let params = ProcPipelineParameterBuffer::new(
             source,
             None,
-            SRGB,
+            input,
             Some(Rectangle {
                 x: 0,
                 y: 0,

@@ -9,7 +9,7 @@ use vulkanalia::{
 use super::{
     codec::{self, CodecRate, Frame, Targets},
     context::Context,
-    convert::{Converter, Output},
+    convert::{Converter, Output, Sampled},
     session::{SLOTS, Session},
 };
 use crate::VideoCodec;
@@ -87,7 +87,7 @@ pub(super) unsafe fn convert(
     session: &Session,
     converter: &Converter,
     command: vk::CommandBuffer,
-    source: (vk::Image, vk::ImageView),
+    source: (vk::Image, Sampled),
     imported: bool,
 ) {
     // SAFETY: the caller keeps this function's contract: the handles it

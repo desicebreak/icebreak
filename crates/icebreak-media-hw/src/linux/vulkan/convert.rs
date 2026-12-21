@@ -12,12 +12,45 @@ use super::context::Context;
 /// The pass's SPIR-V, compiled from `convert.wgsl` by the build script.
 const SHADER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vulkan_convert.spv"));
 
-/// The shader's push constants: the stream's size and the coded size.
+/// The shader's push constants: the stream's size, the coded size and
+/// what it samples, padded to the struct's alignment.
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Sizes {
     visible: [u32; 2],
     coded: [u32; 2],
+    kind: u32,
+    _pad: u32,
+}
+
+/// What a captured picture holds, as the shader reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    Rgb = 0,
+    /// Two bytes a pixel, viewed as red and green: luma, then U or V by
+    /// column.
+    Yuyv = 1,
+    /// Luma, with a half-size view of U and V.
+    Nv12 = 2,
+}
+
+/// What the pass samples: a picture's view and, for NV12, its chroma's,
+/// which is the same view for the others and goes unread.
+#[derive(Clone, Copy)]
+pub(super) struct Sampled {
+    pub view: vk::ImageView,
+    pub halves: vk::ImageView,
+    pub kind: Kind,
+}
+
+impl Sampled {
+    pub fn rgb(view: vk::ImageView) -> Self {
+        Self {
+            view,
+            halves: view,
+            kind: Kind::Rgb,
+        }
+    }
 }
 
 /// What a pass writes: NV12 for the encoder, or RGBA for the preview.
@@ -49,6 +82,7 @@ impl Converter {
                 binding(0, vk::DescriptorType::SAMPLED_IMAGE),
                 binding(1, vk::DescriptorType::SAMPLER),
                 binding(2, vk::DescriptorType::STORAGE_BUFFER),
+                binding(3, vk::DescriptorType::SAMPLED_IMAGE),
             ];
             let set_layout = device.create_descriptor_set_layout(
                 &vk::DescriptorSetLayoutCreateInfo::builder().bindings(&bindings),
@@ -91,7 +125,7 @@ impl Converter {
             let sizes = [
                 vk::DescriptorPoolSize {
                     type_: vk::DescriptorType::SAMPLED_IMAGE,
-                    descriptor_count: 1,
+                    descriptor_count: 2,
                 },
                 vk::DescriptorPoolSize {
                     type_: vk::DescriptorType::SAMPLER,
@@ -142,7 +176,7 @@ impl Converter {
     pub unsafe fn record(
         &self,
         command: vk::CommandBuffer,
-        source: vk::ImageView,
+        source: Sampled,
         out: vk::Buffer,
         output: Output,
         visible: (u32, u32),
@@ -155,7 +189,12 @@ impl Converter {
             let device = &self.context.device;
             let image = [vk::DescriptorImageInfo {
                 sampler: vk::Sampler::null(),
-                image_view: source,
+                image_view: source.view,
+                image_layout: vk::ImageLayout::GENERAL,
+            }];
+            let halves = [vk::DescriptorImageInfo {
+                sampler: vk::Sampler::null(),
+                image_view: source.halves,
                 image_layout: vk::ImageLayout::GENERAL,
             }];
             let sampler = [vk::DescriptorImageInfo {
@@ -184,6 +223,11 @@ impl Converter {
                     .dst_binding(2)
                     .descriptor_type(vk::DescriptorType::STORAGE_BUFFER)
                     .buffer_info(&buffer),
+                vk::WriteDescriptorSet::builder()
+                    .dst_set(self.set)
+                    .dst_binding(3)
+                    .descriptor_type(vk::DescriptorType::SAMPLED_IMAGE)
+                    .image_info(&halves),
             ];
             device.update_descriptor_sets(&writes, &[] as &[vk::CopyDescriptorSet]);
             let (pipeline, groups) = match output {
@@ -203,6 +247,8 @@ impl Converter {
             let sizes = Sizes {
                 visible: [visible.0, visible.1],
                 coded: [coded.0, coded.1],
+                kind: source.kind as u32,
+                _pad: 0,
             };
             // SAFETY: `Sizes` is plain `u32`s with no padding.
             let bytes =

@@ -71,6 +71,7 @@ fn encode(
         let producer = Producer::start(buffer.clone()).unwrap();
         let offer = Offer {
             formats: vec![(DRM_FORMAT_XRGB8888, vec![modifier])],
+            camera: None,
         };
         let capture = Stream::connect(None, producer.node, offer).unwrap();
         (producer, capture)

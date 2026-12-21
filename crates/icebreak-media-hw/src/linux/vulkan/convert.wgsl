@@ -1,8 +1,9 @@
-// A captured picture, sampled to the stream's size, as the NV12 a video
-// encoder takes (BT.601, limited range, as VA-API's VideoProc makes it and
-// viewers assume of a stream that doesn't say), or as RGBA for Discord's
-// preview. The output is a buffer of 32-bit words, four bytes to a word:
-// NV12's luma rows, then its interleaved chroma rows, each `coded.x` bytes.
+// A captured picture (RGB from a screen, YUY2 or NV12 from a camera),
+// sampled to the stream's size, as the NV12 a video encoder takes
+// (BT.601, limited range, as VA-API's VideoProc makes it and viewers
+// assume of a stream that doesn't say), or as RGBA for Discord's preview.
+// The output is a buffer of 32-bit words, four bytes to a word: NV12's
+// luma rows, then its interleaved chroma rows, each `coded.x` bytes.
 
 struct Sizes {
     // The stream's size; the picture is scaled to it.
@@ -10,18 +11,46 @@ struct Sizes {
     // The size the encoder codes, a whole number of its blocks; rows and
     // columns past `visible` repeat its edge.
     coded: vec2<u32>,
+    // What `source` holds: 0 RGB; 1 YUY2 as two bytes a pixel, luma in red
+    // and U or V in green by column; 2 NV12's luma, with `halves` its
+    // half-size U and V.
+    kind: u32,
 }
 
 @group(0) @binding(0) var source: texture_2d<f32>;
 @group(0) @binding(1) var filtered: sampler;
 @group(0) @binding(2) var<storage, read_write> out: array<u32>;
+@group(0) @binding(3) var halves: texture_2d<f32>;
 var<immediate> sizes: Sizes;
 
 // The source's colour at the stream's pixel (x, y), clamped to its edge.
 fn rgb(x: u32, y: u32) -> vec3<f32> {
     let pixel = min(vec2<u32>(x, y), sizes.visible - vec2<u32>(1u, 1u));
     let at = (vec2<f32>(pixel) + vec2<f32>(0.5, 0.5)) / vec2<f32>(sizes.visible);
-    return textureSampleLevel(source, filtered, at, 0.0).rgb;
+    if (sizes.kind == 0u) {
+        return textureSampleLevel(source, filtered, at, 0.0).rgb;
+    }
+    let bright = textureSampleLevel(source, filtered, at, 0.0).r;
+    var uv: vec2<f32>;
+    if (sizes.kind == 1u) {
+        // The pair of columns sharing U and V; nearest, not filtered.
+        let size = textureDimensions(source);
+        let texel = min(vec2<u32>(at * vec2<f32>(size)), size - vec2<u32>(1u, 1u));
+        let even = vec2<u32>(texel.x & ~1u, texel.y);
+        uv = vec2<f32>(textureLoad(source, even, 0).g, textureLoad(source, even + vec2<u32>(1u, 0u), 0).g);
+    } else {
+        uv = textureSampleLevel(halves, filtered, at, 0.0).rg;
+    }
+    return from_yuv(bright, uv);
+}
+
+// BT.601 limited range, as cameras film, back to RGB; the inverse of the
+// functions below, so YUV in comes out as it went in.
+fn from_yuv(y: f32, uv: vec2<f32>) -> vec3<f32> {
+    let l = (y * 255.0 - 16.0) / 219.0;
+    let b = (uv.x * 255.0 - 128.0) / 224.0;
+    let r = (uv.y * 255.0 - 128.0) / 224.0;
+    return vec3<f32>(l + 1.402 * r, l - 0.344136 * b - 0.714136 * r, l + 1.772 * b);
 }
 
 fn byte(value: f32) -> u32 {

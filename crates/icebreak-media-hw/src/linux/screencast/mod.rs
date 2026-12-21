@@ -1,12 +1,15 @@
-//! Screen capture on Linux: the screen cast portal picks a screen or
-//! window, and a PipeWire stream takes its pictures as DMA-BUFs in the
-//! modifiers the encoder imports, or in shared memory where the compositor
-//! has nothing else. See docs/client/video.md.
+//! Capture on Linux through PipeWire. The screen cast portal picks a screen
+//! or window, and a stream takes its pictures as DMA-BUFs in the modifiers
+//! the encoder imports, or in shared memory where the compositor has
+//! nothing else. A camera is a PipeWire node of its own, whose pictures
+//! come in shared memory. See docs/client/video.md.
 
+mod cameras;
 mod pod;
 mod portal;
 mod stream;
 
+pub use cameras::{Camera, cameras};
 pub use pod::Offer;
 pub use portal::{Picked, Portal};
 pub use stream::{MemoryFrame, Picture, Stream};

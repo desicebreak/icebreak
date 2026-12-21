@@ -36,6 +36,9 @@ mod linux {
     pub const DRM_FORMAT_NV12: u32 = u32::from_le_bytes(*b"NV12");
     /// DRM's fourcc for P010: NV12's layout at 10 bits a sample.
     pub const DRM_FORMAT_P010: u32 = u32::from_le_bytes(*b"P010");
+    /// DRM's fourcc for YUYV: 4:2:2 packed into one plane, Y, U, Y, V for
+    /// each two pixels. What most webcams film in.
+    pub const DRM_FORMAT_YUYV: u32 = u32::from_le_bytes(*b"YUYV");
     /// DRM's 32-bit RGB formats, named by their order in a little-endian
     /// word: XRGB8888 is B, G, R, then an unused byte in memory. What a
     /// compositor shares a screen in.

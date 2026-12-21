@@ -1,7 +1,7 @@
-//! A PipeWire stream that takes a screen's pictures, on a thread of its own
-//! running PipeWire's loop. Each picture stays with the capture until whoever
-//! encodes it lets go; only the newest waits, and one it replaces goes back
-//! to the compositor unread.
+//! A PipeWire stream that takes a screen's or a camera's pictures, on a
+//! thread of its own running PipeWire's loop. Each picture stays with the
+//! capture until whoever encodes it lets go; only the newest waits, and one
+//! it replaces goes back to the compositor unread.
 
 use std::{
     cell::RefCell,
@@ -220,13 +220,17 @@ fn run(
         None => context.connect_rc(None),
     }
     .context("no PipeWire to capture from")?;
+    let (name, role) = match offer.camera {
+        Some(_) => ("Icebreak camera", "Camera"),
+        None => ("Icebreak screen capture", "Screen"),
+    };
     let stream = StreamRc::new(
         core,
-        "Icebreak screen capture",
+        name,
         properties! {
             *pw::keys::MEDIA_TYPE => "Video",
             *pw::keys::MEDIA_CATEGORY => "Capture",
-            *pw::keys::MEDIA_ROLE => "Screen",
+            *pw::keys::MEDIA_ROLE => role,
         },
     )?;
     let buffers = Rc::new(RefCell::new(Buffers::default()));
@@ -241,7 +245,7 @@ fn run(
         .add_local_listener_with_user_data(state)
         .state_changed(|_, state, _, now| match now {
             StreamState::Error(error) => state.shared.end(error),
-            StreamState::Unconnected => state.shared.end("the screen capture ended".to_owned()),
+            StreamState::Unconnected => state.shared.end("the capture ended".to_owned()),
             _ => {}
         })
         .param_changed(param_changed)
@@ -289,7 +293,7 @@ fn run(
     let _ = started.send(Ok(()));
     main_loop.run();
     let _ = stream.disconnect();
-    shared.end("the screen capture stopped".to_owned());
+    shared.end("the capture stopped".to_owned());
     Ok(())
 }
 

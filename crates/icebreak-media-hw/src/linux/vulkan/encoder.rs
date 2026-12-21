@@ -11,7 +11,7 @@ use vulkanalia::{prelude::v1_3::*, vk};
 use super::{
     codec::Frame,
     context::{Context, Want},
-    convert::{Converter, Output},
+    convert::{Converter, Output, Sampled},
     import::Importer,
     memory::buffer,
     record::{self, Encode, Rate},
@@ -151,8 +151,14 @@ impl VulkanEncoder {
                     &[record::source(context, image, true)],
                     &[],
                 );
-                self.converter
-                    .record(compute.buffer, view, out.buffer, Output::Rgba, size, size);
+                self.converter.record(
+                    compute.buffer,
+                    Sampled::rgb(view),
+                    out.buffer,
+                    Output::Rgba,
+                    size,
+                    size,
+                );
                 let written = vk::BufferMemoryBarrier2::builder()
                     .src_stage_mask(vk::PipelineStageFlags2::COMPUTE_SHADER)
                     .src_access_mask(vk::AccessFlags2::SHADER_STORAGE_WRITE)
@@ -246,18 +252,18 @@ impl VulkanEncoder {
             let (compute, coder) = (&held.compute, &held.encode);
             device.reset_fences(&[compute.done, coder.done])?;
             begin(context, compute.buffer)?;
-            let (image, view, imported) = match source {
-                Source::Imported(image, view) => (image, view, true),
+            let (image, sampled, imported) = match source {
+                Source::Imported(image, view) => (image, Sampled::rgb(view), true),
                 Source::Uploaded(upload, picture) => {
                     upload.record(compute.buffer, picture)?;
-                    (vk::Image::null(), upload.view, false)
+                    (vk::Image::null(), upload.sampled(), false)
                 }
             };
             record::convert(
                 &self.session,
                 &self.converter,
                 compute.buffer,
-                (image, view),
+                (image, sampled),
                 imported,
             );
             device
