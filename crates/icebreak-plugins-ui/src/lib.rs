@@ -255,7 +255,7 @@ mod wire {
     use serde::Deserialize;
 
     use icebreak_plugin_api::manifest::{
-        ButtonDecl, MenuDecl, MenuTarget, NetworkName, UiDecl, UiRow, WhenClause,
+        ButtonDecl, MenuDecl, MenuTarget, UiDecl, UiRow, WhenClause,
     };
 
     use super::ui;
@@ -337,10 +337,7 @@ mod wire {
     impl From<WhenClause> for ui::When {
         fn from(clause: WhenClause) -> Self {
             ui::When {
-                network: clause.network.map(|network| match network {
-                    NetworkName::Discord => ui::NetworkName::Discord,
-                    NetworkName::Matrix => ui::NetworkName::Matrix,
-                }),
+                network: clause.network,
                 own: clause.own,
                 permission: clause.permission,
                 dm: clause.dm,

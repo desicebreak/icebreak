@@ -119,7 +119,8 @@ rest, in words a plugin's page can show:
   editable row; not both. Labels are plain text on one line, 1 to 64
   characters.
 - **`when`** is a closed set of fields, all of which must match: `network`
-  (`discord` or `matrix`), `own` (the account's own message, or the account
+  (a network's id, such as `discord` or `matrix`; one this build doesn't have
+  never matches), `own` (the account's own message, or the account
   itself), `dm`, `has_attachment`, `has_embeds`, `voice` (a voice channel's
   menu), `is_bot` and
   `role`, a role id the person the menu is about has where the open member

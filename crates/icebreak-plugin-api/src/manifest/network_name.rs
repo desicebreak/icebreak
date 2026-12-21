@@ -27,14 +27,6 @@ pub const PERMISSIONS: [&str; 22] = [
     "administrator",
 ];
 
-/// A network as a manifest names it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NetworkName {
-    Discord,
-    Matrix,
-}
-
 /// The most characters a label can have, on a menu row, a button or the label a
 /// `ui` section puts on a built-in row.
 ///

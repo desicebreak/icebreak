@@ -5,7 +5,7 @@
 #[cfg(feature = "plugins")]
 use crate::look::on::WindowPluginsLookOn;
 use icebreak_model::chat::ChatMessage;
-use icebreak_plugins_ui::ui::{NetworkName, Subject, Target};
+use icebreak_plugins_ui::ui::{Subject, Target};
 
 use super::{
     Editable, Surface,
@@ -52,10 +52,10 @@ impl WindowPluginsLookSurfaces for Window {
         let state = self.client.state();
         let room = state.selected_room();
         Subject {
-            network: match room.map(|room| room.network) {
-                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
-                _ => NetworkName::Matrix,
-            },
+            network: room.map_or_else(
+                || icebreak_model::network::Network::default().info().id,
+                |room| room.network.info().id,
+            ),
             own: false,
             dm: room.is_some_and(|room| room.direct),
             has_attachment: false,
@@ -110,10 +110,10 @@ impl WindowPluginsLookSurfaces for Window {
         let author =
             icebreak_model::ids::sender_of(&message.sender).and_then(|user| state.person(user));
         let subject = Subject {
-            network: match room.map(|room| room.network) {
-                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
-                _ => NetworkName::Matrix,
-            },
+            network: room.map_or_else(
+                || icebreak_model::network::Network::default().info().id,
+                |room| room.network.info().id,
+            ),
             own: message.own,
             dm: room.is_some_and(|room| room.direct),
             has_attachment: !message.attachments.is_empty(),

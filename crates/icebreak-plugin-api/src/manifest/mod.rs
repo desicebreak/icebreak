@@ -402,8 +402,11 @@ pub struct MenuDecl {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WhenClause {
+    /// The id of a network, such as `discord` or `matrix`: the row applies
+    /// on that network only. The interface knows which networks exist, so
+    /// one it doesn't have never matches.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub network: Option<NetworkName>,
+    pub network: Option<String>,
     /// Whether the message or person is the account's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own: Option<bool>,
