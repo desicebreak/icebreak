@@ -647,7 +647,8 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
   (`Window::open_plugin_rows`). A row names its plugin under it, and an emoji
   row tells its plugin what the emoji is.
 - Kit icons (`crates/icebreak-rune-plugins-ui/src/kit_icons.rs`): every name in `ui::ICONS` is one of
-  Icebreak's own SVGs (`assets/icons/ui`), drawn tinted by `rune::icon`. A rail
+  Icebreak's own SVGs (`assets/icons/ui`), the window's own statics from
+  `crates/icebreak-rune-kit/src/icons.rs`, drawn tinted by `rune::icon`. A rail
   item or header button that names one draws it in place of the label's first
   letter or the label; a menu row (`Row::icon`) and a widget tree's Icon and
   Button cells draw it too, a button's text then being its tip.

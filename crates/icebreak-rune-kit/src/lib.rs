@@ -18,6 +18,7 @@ pub mod dialogs;
 pub mod fonts;
 pub mod form;
 pub mod hooks;
+pub mod icons;
 pub mod idle;
 pub mod info_cards;
 pub mod layer;

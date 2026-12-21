@@ -1,133 +1,97 @@
 //! The kit's icons a plugin's button, menu row or cell may name
-//! (`ui::ICONS`), drawn from Icebreak's own SVGs under `assets/icons/ui`, so a
-//! plugin's button looks like the ones beside it. Each is a static `Icon`,
-//! tinted by the colour the view gives it.
+//! (`ui::ICONS`): the window's own statics from `icebreak_rune_kit::icons`,
+//! by the name a plugin gives, so a plugin's button looks like the ones
+//! beside it and each SVG is parsed and drawn once.
 
-use rune::{Color, El, Icon, row};
+use rune::Icon;
 
-use icebreak_rune_kit::{look::Look, widgets::Kind, window::Window};
+use icebreak_rune_kit::icons::*;
 
-macro_rules! kit {
-    ($($name:literal => $file:literal),* $(,)?) => {
-        /// Every icon a plugin may name, by its manifest name.
-        static KIT: &[Icon] = &[
-            $(Icon::svg($name, include_str!(concat!("../../../assets/icons/ui/", $file)))),*
-        ];
-    };
-}
-
-kit! {
-    "previous" => "skip-back.svg",
-    "shuffle" => "shuffle.svg",
-    "repeat" => "repeat.svg",
-    "repeat-one" => "repeat-one.svg",
-    "play" => "play.svg",
-    "pause" => "pause.svg",
-    "next" => "skip-forward.svg",
-    "stop" => "circle-stop.svg",
-    "volume" => "volume-2.svg",
-    "volume-off" => "volume-x.svg",
-    "music" => "music.svg",
-    "star" => "star.svg",
-    "bell" => "bell.svg",
-    "pin" => "pin.svg",
-    "link" => "external-link.svg",
-    "download" => "download.svg",
-    "refresh" => "refresh-cw.svg",
-    "search" => "search.svg",
-    "settings" => "settings.svg",
-    "inbox" => "inbox.svg",
-    "users" => "users.svg",
-    "user" => "user.svg",
-    "message" => "message-circle.svg",
-    "image" => "image.svg",
-    "clock" => "clock.svg",
-    "eye" => "eye.svg",
-    "eye-off" => "eye-off.svg",
-    "shield" => "shield.svg",
-    "file" => "file.svg",
-    "sticker" => "sticker.svg",
-    "gif" => "gif.svg",
-    "trash" => "trash-2.svg",
-    "copy" => "copy.svg",
-    "pencil" => "pencil.svg",
-    "plus" => "circle-plus.svg",
-    "check" => "check.svg",
-    "close" => "x.svg",
-    "mic" => "mic.svg",
-    "hash" => "hash.svg",
-    "palette" => "palette.svg",
-    "history" => "history.svg",
-    "ban" => "ban.svg",
-    "at" => "at-sign.svg",
-    "calendar" => "calendar.svg",
-    "globe" => "globe.svg",
-    "smile" => "smile.svg",
-    "forward" => "forward.svg",
-    "bell-off" => "bell-off.svg",
-    "pin-off" => "pin-off.svg",
-    "folder" => "folder.svg",
-    "headphones" => "headphones.svg",
-    "mic-off" => "mic-off.svg",
-    "crown" => "crown.svg",
-    "gamepad" => "gamepad.svg",
-    "platform-desktop" => "platform-desktop.svg",
-    "platform-web" => "platform-web.svg",
-    "platform-mobile" => "platform-mobile.svg",
-    "platform-console" => "platform-console.svg",
-    "platform-vr" => "platform-vr.svg",
-    "lock" => "lock.svg",
-    "reply" => "reply.svg",
-    "translate" => "translate.svg",
-    "bold" => "bold.svg",
-    "italic" => "italic.svg",
-    "strikethrough" => "strikethrough.svg",
-    "code" => "code.svg",
-    "pencil-off" => "pencil-off.svg",
-    "text-case" => "text-case.svg",
-    "bot" => "bot.svg",
-    "sparkles" => "sparkles.svg",
-    "chevron-left" => "chevron-left.svg",
-    "chevron-right" => "chevron-right.svg",
-    "id" => "id-filled.svg",
-    "external" => "external-link.svg",
-    "chain" => "link.svg",
-    "arrows-left-right" => "arrows-left-right.svg",
-}
-
-/// A button drawn as the kit icon `icon`, as `small_button` draws a label:
-/// `label` is what a screen reader and the tip say.
-pub fn icon_button(
-    look: &Look,
-    key: String,
-    icon: &'static Icon,
-    label: &str,
-    kind: Kind,
-    press: impl Fn(&mut Window) + 'static,
-) -> El {
-    let (ground, ink): (Color, Color) = match kind {
-        Kind::Primary => (look.accent, look.on_accent),
-        Kind::Plain => (look.raised, look.text),
-        Kind::Danger => (look.danger, look.on_accent),
-    };
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .help(label)
-        .focusable(true)
-        .size(30.0, 30.0)
-        .center()
-        .radius(6.0)
-        .fill(ground)
-        .hover(ground.mix(look.text, 0.08))
-        .child(rune::icon(icon, 16.0).color(ink))
-        .on_press(press)
-}
+/// Every icon a plugin may name, by its manifest name.
+static KIT: &[(&str, &Icon)] = &[
+    ("previous", &SKIP_BACK),
+    ("shuffle", &SHUFFLE),
+    ("repeat", &REPEAT),
+    ("repeat-one", &REPEAT_ONE),
+    ("play", &PLAY),
+    ("pause", &PAUSE),
+    ("next", &SKIP_FORWARD),
+    ("stop", &CIRCLE_STOP),
+    ("volume", &VOLUME),
+    ("volume-off", &VOLUME_OFF),
+    ("music", &MUSIC),
+    ("star", &STAR),
+    ("bell", &BELL),
+    ("pin", &PIN),
+    ("link", &LINK),
+    ("download", &DOWNLOAD),
+    ("refresh", &REFRESH),
+    ("search", &SEARCH),
+    ("settings", &SETTINGS),
+    ("inbox", &INBOX),
+    ("users", &USERS),
+    ("user", &USER),
+    ("message", &MESSAGE_CIRCLE),
+    ("image", &IMAGE),
+    ("clock", &CLOCK),
+    ("eye", &EYE),
+    ("eye-off", &EYE_OFF),
+    ("shield", &SHIELD),
+    ("file", &FILE),
+    ("sticker", &STICKER),
+    ("gif", &GIF),
+    ("trash", &TRASH),
+    ("copy", &COPY),
+    ("pencil", &PENCIL),
+    ("plus", &PLUS),
+    ("check", &CHECK),
+    ("close", &X),
+    ("mic", &MIC),
+    ("hash", &HASH),
+    ("palette", &PALETTE),
+    ("history", &HISTORY),
+    ("ban", &BAN),
+    ("at", &AT_SIGN),
+    ("calendar", &CALENDAR),
+    ("globe", &GLOBE),
+    ("smile", &SMILE),
+    ("forward", &FORWARD),
+    ("bell-off", &BELL_OFF),
+    ("pin-off", &PIN_OFF),
+    ("folder", &FOLDER),
+    ("headphones", &HEADPHONES),
+    ("mic-off", &MIC_OFF),
+    ("crown", &CROWN),
+    ("gamepad", &GAMEPAD),
+    ("platform-desktop", &PLATFORM_DESKTOP),
+    ("platform-web", &PLATFORM_WEB),
+    ("platform-mobile", &PLATFORM_MOBILE),
+    ("platform-console", &PLATFORM_CONSOLE),
+    ("platform-vr", &PLATFORM_VR),
+    ("lock", &LOCK),
+    ("reply", &REPLY),
+    ("translate", &TRANSLATE),
+    ("bold", &BOLD),
+    ("italic", &ITALIC),
+    ("strikethrough", &STRIKETHROUGH),
+    ("code", &CODE),
+    ("pencil-off", &PENCIL_OFF),
+    ("text-case", &TEXT_CASE),
+    ("bot", &BOT),
+    ("sparkles", &SPARKLES),
+    ("chevron-left", &CHEVRON_LEFT),
+    ("chevron-right", &CHEVRON_RIGHT),
+    ("id", &ID),
+    ("external", &LINK),
+    ("chain", &CHAIN),
+    ("arrows-left-right", &ARROWS_LEFT_RIGHT),
+];
 
 /// The kit icon a plugin names `name` (`ui::ICONS`), if Icebreak has it.
 pub fn kit_icon(name: &str) -> Option<&'static Icon> {
-    KIT.iter().find(|icon| icon.name == name)
+    KIT.iter()
+        .find(|(named, _)| *named == name)
+        .map(|(_, icon)| *icon)
 }
 
 #[cfg(test)]

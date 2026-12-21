@@ -244,7 +244,7 @@ fn render_cell(
             // A button that names one of the kit's icons draws it, its text
             // then what the tip says.
             let btn = match super::kit_icons::kit_icon(&cell.icon) {
-                Some(icon) => super::kit_icons::icon_button(
+                Some(icon) => icebreak_rune_kit::icons::icon_button(
                     look,
                     key.to_owned(),
                     icon,
