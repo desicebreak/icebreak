@@ -126,7 +126,7 @@ pub fn choices(
     chosen: usize,
     choose: fn(&mut Window, usize),
 ) -> El {
-    let mut list = row().w_full().gap(6.0).wrap();
+    let mut list = row().w_full().gap(6.0).flex_wrap();
     for (index, label) in labels.iter().enumerate() {
         let on = index == chosen;
         list = list.child(

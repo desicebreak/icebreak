@@ -59,7 +59,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
         details = details.child(line);
     }
     if !profile.badges.is_empty() {
-        let mut badges = row().w_full().gap(4.0).wrap();
+        let mut badges = row().w_full().gap(4.0).flex_wrap();
         for badge in &profile.badges {
             if let Some(icon) = w.icon(Some(&badge.icon), 20.0, 4.0) {
                 badges = badges.child(icon.label(&badge.description));

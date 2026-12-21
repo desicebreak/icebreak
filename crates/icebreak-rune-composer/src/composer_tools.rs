@@ -254,7 +254,7 @@ pub fn tools_bar(w: &Window) -> Option<El> {
         .pb(6.0)
         .gap(6.0)
         .items_center()
-        .wrap();
+        .flex_wrap();
     if w.client.app.can_create_polls() {
         strip = strip.child(small_button(
             look,
@@ -410,7 +410,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         ));
     }
 
-    let mut durations = row().w_full().gap(6.0).wrap();
+    let mut durations = row().w_full().gap(6.0).flex_wrap();
     for (idx, &hours) in POLL_HOURS.iter().enumerate() {
         let label = match hours {
             1 => tr("1 hour"),

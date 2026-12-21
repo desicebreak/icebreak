@@ -302,7 +302,7 @@ fn card(w: &Window, message: &ChatMessage) -> El {
         }
     }
     if !files.is_empty() {
-        let mut gallery = row().w_full().gap(4.0).wrap();
+        let mut gallery = row().w_full().gap(4.0).flex_wrap();
         for image in files {
             gallery = gallery.child(image);
         }

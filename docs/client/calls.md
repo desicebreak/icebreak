@@ -149,14 +149,16 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   to save, or select it with Up or Down and adjust with Left or Right.
 - The dock (`dock.rs`) at the sidebar's foot: the connection's state
   and the call's time, the channel line (underlined under the pointer)
-  that shows the call, noise suppression's toggle, which turns back on the
-  kind last used, leave; with Voice & video's switch on (`dock_people`, off
-  by default), who else is in the call, up to eight rows then "and N more",
-  each a click from their card and a right click from their voice menu
-  (Icebreak's own list, not Discord's; see `docs/discord/voice.md`);
-  while sharing its state with a stop; the soundboard, camera and Go Live
-  buttons; an error with Dismiss. In a narrow sidebar the connection's
-  status ends in an ellipsis so the full call time stays visible.
+  that shows the call, and leave; with Voice & video's switch on
+  (`dock_people`, off by default), who else is in the call, up to eight rows
+  then "and N more", each a click from their card and a right click from
+  their voice menu (Icebreak's own list, not Discord's; see
+  `docs/discord/voice.md`); while sharing its state with a stop; in Discord
+  calls noise suppression's toggle, which turns back on the kind last used,
+  then the soundboard, camera and Go Live buttons, wrapping onto a second
+  line rather than running past the sidebar; an error with Dismiss. In a
+  narrow sidebar the connection's status ends in an ellipsis so the full
+  call time stays visible.
 - More Options (…) switches between Grid View and a large tile, opens
   Voice & Video Settings and toggles the local camera tile and the tiles
   of participants without video. Both are shown by default. Hiding those

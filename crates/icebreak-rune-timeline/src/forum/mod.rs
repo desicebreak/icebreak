@@ -307,7 +307,7 @@ fn controls(w: &Window, forum: &ForumView, info: &ForumInfo) -> El {
         );
     if !info.tags.is_empty() {
         let active_tags = forum.tags();
-        let mut pills = row().grow(1.0).min_w(0.0).gap(6.0).wrap();
+        let mut pills = row().grow(1.0).min_w(0.0).gap(6.0).flex_wrap();
         for tag in &info.tags {
             let selected = active_tags.iter().any(|t| t == &tag.id);
             let tag_id = tag.id.clone();

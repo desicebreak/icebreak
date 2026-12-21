@@ -1,9 +1,9 @@
 //! The call's dock above the account's card: what the connection is doing
-//! and for how long, its channel's line (which opens the call), noise
-//! suppression and leaving; who's in the call, with their marks, when
-//! Settings turn the list on; while sharing, that it's live; the
-//! soundboard, camera and share buttons; and what went wrong, with a way to
-//! dismiss it.
+//! and for how long, its channel's line (which opens the call), and
+//! leaving; who's in the call, with their marks, when Settings turn the list
+//! on; while sharing, that it's live; noise suppression and the soundboard,
+//! camera and share buttons, which wrap in a narrow sidebar; and what went
+//! wrong, with a way to dismiss it.
 
 use icebreak_model::voice::{Participant, SharePhase, Sharing};
 use std::time::{Duration, Instant};
@@ -112,24 +112,9 @@ pub fn view(w: &Window) -> Option<El> {
     if active {
         status = status.child(detail_line(w));
     }
+    // The status keeps the room beside Leave voice; the noise switch, which
+    // took it all in the sidebar's width, is with the other buttons.
     let mut top = row().w_full().gap(6.0).items_center().child(status);
-    let discord = voice.room.as_deref().is_some_and(|room| {
-        icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
-    });
-    if active && discord {
-        let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
-        top = top.child(control(
-            look,
-            "voice/noise",
-            if on {
-                tr("Turn off noise suppression")
-            } else {
-                tr("Turn on noise suppression")
-            },
-            !on,
-            pressing(device::toggle_noise),
-        ));
-    }
     if active {
         top = top.child(control(
             look,
@@ -411,13 +396,31 @@ fn devices_row(w: &Window, ok: bool) -> El {
         ))
 }
 
-/// The soundboard, camera and share buttons.
+/// The noise switch and the soundboard, camera and share buttons. They wrap
+/// onto a second line rather than run past the sidebar's edge.
 fn buttons(w: &Window, ok: bool) -> El {
     let look = &w.look;
     let voice = &w.client.state().voice;
     let can_share = super::can_share(w);
     let sharing = voice.sharing.is_some();
-    let mut buttons = row().key("voice/buttons").w_full().gap(4.0);
+    let mut buttons = row().key("voice/buttons").w_full().gap(4.0).flex_wrap();
+    let discord = voice.room.as_deref().is_some_and(|room| {
+        icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
+    });
+    if discord {
+        let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
+        buttons = buttons.child(control(
+            look,
+            "voice/noise",
+            if on {
+                tr("Turn off noise suppression")
+            } else {
+                tr("Turn on noise suppression")
+            },
+            !on,
+            pressing(device::toggle_noise),
+        ));
+    }
     if voice.soundboard.is_some() {
         buttons = buttons.child(
             control(

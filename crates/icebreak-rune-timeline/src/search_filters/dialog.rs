@@ -251,7 +251,7 @@ fn chooser(
 ) -> El {
     let look = &w.look;
     let open = filters.open == Some(field);
-    let mut chips = row().w_full().gap(6.0).items_center().wrap();
+    let mut chips = row().w_full().gap(6.0).items_center().flex_wrap();
     for (index, value) in chosen.iter().enumerate() {
         chips = chips.child(chip(w, field, index, value));
     }

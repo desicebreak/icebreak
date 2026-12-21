@@ -169,3 +169,73 @@ fn incoming_dm_call_shows_banner_with_accept_and_decline() {
         Some(dm_id.as_str())
     );
 }
+
+/// In a Discord call in the sidebar's width, the dock's status keeps room
+/// beside Leave voice, and every button stays inside the dock: noise
+/// suppression and the soundboard, camera and share buttons wrap rather
+/// than run past its edge.
+#[test]
+fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
+    let mut runtime = preview();
+    let voice_room = {
+        let state = &mut runtime.state.client.app.state;
+        state.discord_online = true;
+        let room = state
+            .rooms
+            .iter_mut()
+            .find(|r| r.voice)
+            .expect("preview has a voice channel");
+        let room = Arc::make_mut(room);
+        room.network = icebreak_model::network::Network::Discord;
+        // The dock knows a Discord call by its room's id.
+        room.id = format!("{}{}", icebreak_model::ids::PREFIX, room.id);
+        room.id.clone()
+    };
+    runtime
+        .state
+        .dispatch(Action::RequestJoinVoice(voice_room.clone()));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert_eq!(
+        runtime.state.client.state().voice.room.as_deref(),
+        Some(voice_room.as_str())
+    );
+    runtime.state.client.app.state.voice.can_film = true;
+    runtime.invalidate();
+    for _ in 0..10 {
+        runtime.frame(1.0 / 60.0);
+    }
+
+    let rect = |key: &str| {
+        runtime
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .map(|e| e.rect)
+            .unwrap_or_else(|| panic!("no element {key}"))
+    };
+    let dock = rect("voice/dock");
+    let inside = |inner: [f32; 4]| {
+        inner[0] >= dock[0]
+            && inner[1] >= dock[1]
+            && inner[0] + inner[2] <= dock[0] + dock[2] + 0.5
+            && inner[1] + inner[3] <= dock[1] + dock[3] + 0.5
+    };
+    for key in [
+        "voice/status",
+        "voice/leave",
+        "voice/noise",
+        "voice/mute",
+        "voice/deafen",
+        "voice/output",
+        "voice/camera",
+    ] {
+        let at = rect(key);
+        assert!(inside(at), "{key} {at:?} runs out of the dock {dock:?}");
+    }
+    let status = rect("voice/status");
+    assert!(
+        status[2] >= 60.0,
+        "the status has room to say what the call is doing: {status:?}"
+    );
+}

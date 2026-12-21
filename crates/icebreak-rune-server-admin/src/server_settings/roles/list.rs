@@ -266,7 +266,7 @@ fn role_row(
 /// A role's More menu, open under its row: Move Up, Move Down,
 /// Duplicate Role and Delete.
 fn role_menu(look: &Look, role: &RoleDetail, up: Option<usize>, down: Option<usize>) -> El {
-    let mut menu = row().w_full().gap(6.0).wrap().px(32.0).pb(6.0);
+    let mut menu = row().w_full().gap(6.0).flex_wrap().px(32.0).pb(6.0);
     for (label, key, to) in [(tr("Move Up"), "up", up), (tr("Move Down"), "down", down)] {
         if let Some(to) = to {
             let id = role.id.clone();

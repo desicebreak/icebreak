@@ -231,6 +231,13 @@ fn create_poll_modal_edits_question_answers_and_closes_on_escape() {
             .map(|d| d.answers.len()),
         Some(3)
     );
+    // The durations wrap onto a second line, which puts the switch below
+    // the dialog's fold: scroll to it as a person would.
+    let (x, y) = runtime.find("poll-draft/dur/6").expect("a duration");
+    runtime.wheel(x, y, -400.0);
+    for _ in 0..20 {
+        runtime.frame(1.0 / 60.0);
+    }
     press(&mut runtime, "poll-draft/multiselect");
     assert!(
         runtime
