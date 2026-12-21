@@ -17,7 +17,7 @@ use icebreak_media_hw::{
 use std::sync::mpsc as channel_sender;
 
 use super::*;
-use crate::stream_worker::gpu_share::{Casting, GpuShare, load_pipewire};
+use crate::stream_worker::gpu_share::{Casting, GpuShare};
 
 /// A share's sink with nothing to send to yet, its preview in the frames
 /// file at `frames`.
@@ -68,7 +68,7 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
         eprintln!("no PipeWire daemon: GPU share not tested");
         return;
     }
-    icebreak_media_hw::linux::screencast::set_loader(load_pipewire);
+    crate::pipewire::ready();
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
     let (window, worker_end) = channel::pair().unwrap();
     let stop = Arc::new(AtomicBool::new(false));

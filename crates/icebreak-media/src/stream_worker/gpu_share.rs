@@ -10,7 +10,7 @@ use icebreak_media_hw::{
     frame::{DmabufBuffer, DmabufFrame, Hold, Orientation, Shared},
     linux::{
         FrameSender, RenderNode,
-        screencast::{self, MemoryFrame, Offer, Picked, Picture, Portal, Stream},
+        screencast::{MemoryFrame, Offer, Picked, Picture, Portal, Stream},
         share::{self, Engine, ShareEncoder},
         vulkan,
     },
@@ -19,24 +19,12 @@ use icebreak_model::voice::NO_HARDWARE_ENCODING;
 
 use super::{sink::Video, *};
 
+mod camera;
+pub(super) use camera::share as share_camera;
+
 /// The longest a still screen goes without a frame sent: PipeWire sends
 /// none while nothing on it changes.
 const STILL_EVERY: Duration = Duration::from_secs(1);
-
-unsafe extern "C" {
-    /// libwebrtc's `webrtc::InitializePipeWire()`, which loads libpipewire
-    /// for the `pw_*` stubs libwebrtc defines in its place, once.
-    #[link_name = "_ZN6webrtc18InitializePipeWireEv"]
-    fn webrtc_initialize_pipewire() -> bool;
-}
-
-/// Readies PipeWire's functions, which libwebrtc's stubs stand in for in
-/// this binary; see [`screencast::set_loader`].
-pub(super) fn load_pipewire() -> bool {
-    // SAFETY: takes nothing, and loads the library once however often
-    // it's called.
-    unsafe { webrtc_initialize_pipewire() }
-}
 
 /// Names a PipeWire node to share in place of what the portal's dialog
 /// picks, for measurements and tests that have no one to pick.
@@ -64,6 +52,21 @@ pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
     Ok(engines)
 }
 
+/// The engines the window found before, or found now and reported, so the
+/// next share starts without asking the GPUs again.
+pub(super) fn found(
+    found: Option<Vec<Engine>>,
+    gpu: Option<&GpuTarget>,
+    report: &mut dyn FnMut(Report),
+) -> Result<Vec<Engine>> {
+    if let Some(found) = found.filter(|found| !found.is_empty()) {
+        return Ok(found);
+    }
+    let found = engines(gpu)?;
+    report(Report::Engines(found.clone()));
+    Ok(found)
+}
+
 /// Shares the screen or window the portal's dialog picks, encoding it with
 /// the first of `engines` that opens, on `vulkan`'s instance where it's
 /// Vulkan Video.
@@ -78,7 +81,7 @@ pub(super) fn share(
 ) -> Result<()> {
     let order: Vec<String> = engines.iter().map(Engine::label).collect();
     tracing::info!(?order, "encoders for the share");
-    screencast::set_loader(load_pipewire);
+    crate::pipewire::ready();
     let offer = Offer {
         formats: share::offer(&engines),
         camera: None,
@@ -190,29 +193,24 @@ impl GpuShare {
             if fps != self.sink.fps {
                 due = Instant::now() + Duration::from_secs(1) / self.sink.fps;
             }
-            if matches!(switch, Some(Source::Screen)) && switching.is_none() {
-                let (picked, picking) = channel::channel();
-                std::thread::spawn(move || picked.send(Portal::pick(cursor)));
-                switching = Some(picking);
+            let mut next = None;
+            match switch {
+                Some(Source::Screen) if switching.is_none() => {
+                    let (picked, picking) = channel::channel();
+                    std::thread::spawn(move || picked.send(Portal::pick(cursor)));
+                    switching = Some(picking);
+                }
+                Some(Source::Camera(id)) => next = Some(Casting::camera(&id, &self.sink)),
+                _ => {}
             }
             match switching.as_ref().map(channel::Receiver::try_recv) {
                 Some(Ok(Ok(picked))) => {
                     switching = None;
-                    match Casting::connect(picked, casting.offer.clone()) {
-                        Ok(next) => {
-                            // The window lets go of the first one's buffers.
-                            if let Some((sender, _)) = &mut self.preview {
-                                for id in self.shown.drain() {
-                                    sender.forget(id)?;
-                                }
-                            }
-                            casting = next;
-                        }
-                        Err(error) => tracing::warn!(
-                            error = format!("{error:#}"),
-                            "sharing the same screen or window"
-                        ),
-                    }
+                    let offer = Offer {
+                        formats: share::offer(&self.engines),
+                        camera: None,
+                    };
+                    next = Some(Casting::connect(picked, offer));
                 }
                 Some(Ok(Err(error))) => {
                     switching = None;
@@ -223,6 +221,22 @@ impl GpuShare {
                 }
                 Some(Err(channel::TryRecvError::Disconnected)) => switching = None,
                 _ => {}
+            }
+            match next {
+                Some(Ok(next)) => {
+                    // The window lets go of the first one's buffers.
+                    if let Some((sender, _)) = &mut self.preview {
+                        for id in self.shown.drain() {
+                            sender.forget(id)?;
+                        }
+                    }
+                    casting = next;
+                }
+                Some(Err(error)) => tracing::warn!(
+                    error = format!("{error:#}"),
+                    "sharing the same screen, window or camera"
+                ),
+                None => {}
             }
             let capture = &casting.capture;
             for id in capture.take_removed() {
@@ -254,12 +268,21 @@ impl GpuShare {
                 report(Report::SourceSize { width, height });
                 reported = Some((fitted, (width, height)));
             }
-            self.sink.captured = Some(("screen", width, height));
+            let what = if casting.offer.camera.is_some() {
+                "camera"
+            } else {
+                "screen"
+            };
+            self.sink.captured = Some((what, width, height));
             if fresh {
                 self.show();
             }
             self.thumbnail()?;
             self.send(fitted, fresh)?;
+            // A picture in shared memory previews once it's uploaded.
+            if fresh {
+                self.show_uploaded();
+            }
             self.stats(report);
         }
         Ok(())
@@ -348,16 +371,20 @@ impl GpuShare {
         {
             return Ok(());
         }
-        let (Some((encoder, _, _)), Some(Last::Gpu(buffer, _))) = (&mut self.encoder, &self.last)
-        else {
+        let (Some((encoder, _, _)), Some(last)) = (&mut self.encoder, &self.last) else {
             return Ok(());
         };
-        let size = fit(
-            buffer.width,
-            buffer.height,
-            (THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
-        );
-        let rgba = encoder.snapshot(buffer, size)?;
+        let bounds = (THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+        let (size, rgba) = match last {
+            Last::Gpu(buffer, _) => {
+                let size = fit(buffer.width, buffer.height, bounds);
+                (size, encoder.snapshot(buffer, size)?)
+            }
+            Last::Memory(frame) => {
+                let size = fit(frame.width, frame.height, bounds);
+                (size, camera::uploaded(encoder, size)?)
+            }
+        };
         // A screen is black before what's shared draws.
         if rgba
             .as_chunks::<4>()

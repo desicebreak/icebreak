@@ -155,18 +155,12 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
                 // Through the portal, a share encodes on a GPU, or not at all.
+                // So does a camera, but the test pattern.
                 #[cfg(target_os = "linux")]
                 Source::Screen if portal_picks() => {
                     // One Vulkan instance for the probes and the encoder.
                     let vulkan = icebreak_media_hw::linux::vulkan::keep();
-                    let engines = match found {
-                        Some(found) if !found.is_empty() => found,
-                        _ => {
-                            let found = gpu_share::engines(gpu.as_ref())?;
-                            report(Report::Engines(found.clone()));
-                            found
-                        }
-                    };
+                    let engines = gpu_share::found(found, gpu.as_ref(), report)?;
                     gpu_share::share(
                         gpu.as_ref(),
                         engines,
@@ -176,6 +170,13 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                         &stop,
                         report,
                     )
+                }
+                #[cfg(target_os = "linux")]
+                Source::Camera(id) if id != crate::camera::TEST_PATTERN => {
+                    let vulkan = icebreak_media_hw::linux::vulkan::keep();
+                    let engines = gpu_share::found(found, gpu.as_ref(), report)?;
+                    let gpu = gpu.as_ref();
+                    gpu_share::share_camera(&id, gpu, engines, vulkan, sink, &stop, report)
                 }
                 source => capture_screen(source, sink, hide_cursor, &stop, report),
             }

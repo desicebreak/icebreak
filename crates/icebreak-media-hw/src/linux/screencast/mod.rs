@@ -15,7 +15,7 @@ pub use portal::{Picked, Portal};
 pub use stream::{MemoryFrame, Picture, Stream};
 
 /// The pods the test screen's PipeWire source offers.
-#[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
+#[cfg(any(test, feature = "fixtures"))]
 pub(crate) mod test_pods {
     pub(crate) use super::pod::{Chosen, enum_format, serialize};
 }

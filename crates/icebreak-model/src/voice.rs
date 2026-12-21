@@ -10,6 +10,11 @@ use icebreak_text::i18n::later;
 pub const NO_HARDWARE_ENCODING: &str =
     later("Screen sharing needs hardware video encoding, which isn't available on this computer.");
 
+/// Why a camera didn't start where no GPU encodes it, which the voice panel
+/// shows translated.
+pub const NO_CAMERA_ENCODING: &str =
+    later("Your camera needs hardware video encoding, which isn't available on this computer.");
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
     #[default]

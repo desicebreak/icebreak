@@ -9,7 +9,7 @@ pub mod nodes;
 pub mod screencast;
 #[cfg(all(feature = "vaapi", feature = "vulkan"))]
 pub mod share;
-#[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
+#[cfg(any(test, feature = "fixtures"))]
 pub mod test_screen;
 #[cfg(feature = "vaapi")]
 pub mod vaapi;

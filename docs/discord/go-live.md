@@ -123,12 +123,17 @@ Linux, its DirectShow filter on Windows). The share menu lists the cameras
 [the call's camera](voice.md#camera-video) lists, under CAMERAS, after the
 screens and windows; on Wayland, where the portal picks a screen or window, a
 "Screen or window" choice comes first. The menu stays available while live
-so audio can be changed without opening the portal again. The worker films the camera through the same
-capture module (`camera::Camera::open_at`), asking for the stream's
-resolution and frame rate rather than the call camera's 720p at 30, and
-copies each picture into one buffer it keeps for the next before the encoder
-takes it. Switching between a camera and a screen works as between two
-screens. `ICEBREAK_CAMERA_TEST_PATTERN=1` lists a test pattern camera to share.
+so audio can be changed without opening the portal again. The worker films
+the camera at the stream's resolution and frame rate rather than the call
+camera's 720p at 30. On Linux its PipeWire stream takes the portal's place
+in the GPU share (`gpu_share::share_camera`), and each picture is uploaded
+once to the GPU that encodes it ([Cameras on
+Linux](../client/video.md#cameras-on-linux)); elsewhere, and for the test
+pattern, the worker films through the camera's own capture
+(`camera::Camera::open_at`) and copies each picture into one buffer it keeps
+for the next before the encoder takes it. Switching between a camera and a
+screen works as between two screens. `ICEBREAK_CAMERA_TEST_PATTERN=1` lists a
+test pattern camera to share.
 
 Once Discord has started the stream, Icebreak unpauses it with op 22, as
 Discord-video-stream does, and the worker gets its server and sends the video
@@ -537,7 +542,7 @@ whatever the setting says, as above.
 It's on by default because it takes almost no processor time and looks better
 than x264 at low bitrates. Intel graphics encode with x264 on Windows so far.
 The setting lives in `layout.toml` and reaches the worker with each
-`Job::Share`; the camera stays on x264. When the GPU's H264 encoder fails
+`Job::Share`; a camera off Linux stays on x264. When the GPU's H264 encoder fails
 during a stream, x264 takes over from that frame with a keyframe. When a
 stream that had a GPU encoder goes on with x264, the voice panel shows a
 warning while it does; one on x264 from the start, as on Intel graphics on

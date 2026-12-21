@@ -15,6 +15,8 @@ pub mod dominant_colour;
 pub mod encode;
 #[cfg(feature = "discord")]
 mod lottie;
+#[cfg(target_os = "linux")]
+mod pipewire;
 #[cfg(feature = "discord")]
 pub mod playback;
 #[cfg(feature = "discord")]

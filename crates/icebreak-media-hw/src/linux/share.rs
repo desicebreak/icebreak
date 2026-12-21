@@ -68,9 +68,9 @@ impl Engine {
             Api::Vulkan => ShareEncoder::Vulkan(Box::new(VulkanEncoder::new(
                 &self.node, codec, size, fps, kbps,
             )?)),
-            Api::Vaapi => {
-                ShareEncoder::Vaapi(VaapiEncoder::new(&self.node, codec, size, fps, kbps)?)
-            }
+            Api::Vaapi => ShareEncoder::Vaapi(Box::new(VaapiEncoder::new(
+                &self.node, codec, size, fps, kbps,
+            )?)),
         })
     }
 }
@@ -267,16 +267,17 @@ pub fn offer(engines: &[Engine]) -> Vec<(u32, Vec<u64>)> {
 
 /// A share's encoder, whichever engine made it.
 pub enum ShareEncoder {
-    // Boxed: it holds its Vulkan session's state, near a kilobyte.
+    // Boxed: each holds its session's state, from hundreds of bytes to
+    // near a kilobyte.
     Vulkan(Box<VulkanEncoder>),
-    Vaapi(VaapiEncoder),
+    Vaapi(Box<VaapiEncoder>),
 }
 
 impl ShareEncoder {
     fn encoder(&mut self) -> &mut dyn HwEncoder {
         match self {
             Self::Vulkan(encoder) => &mut **encoder,
-            Self::Vaapi(encoder) => encoder,
+            Self::Vaapi(encoder) => &mut **encoder,
         }
     }
 

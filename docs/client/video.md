@@ -253,15 +253,41 @@ decodes it with ffmpeg to check its size and colours;
 `encodes_a_cameras_pictures_on_each_gpu` does the same from YUY2, NV12
 and I420 in shared memory, and checks the self-view's colours.
 
+## Cameras on Linux
+
+The app films its cameras through PipeWire (`camera/pipewire.rs` in
+`icebreak-media`), as the nodes above, and hands each picture on as the
+camera filmed it (`Camera::open_raw`), on the camera's own thread. A call's
+camera encodes in H264 on a GPU (`camera::gpu`): `Encoders::find` asks the
+GPUs which encode it, without making a device, before the camera opens, and
+a computer with none says so in the voice panel (`NO_CAMERA_ENCODING`);
+the encoder itself opens on the camera's thread, as VA-API's stays on the
+thread that made it. Each picture is uploaded once, scaled to the call's
+size and encoded there, and the self-view is the same upload scaled to its
+tile and read back, mirrored. The test pattern goes the same way, as I420.
+
+Go Live from a camera takes the portal's place in the GPU share
+(`gpu_share::share_camera`): the camera's stream is what's cast, its
+pictures are encoded as a compositor's in shared memory are, and both the
+window's preview and Discord's are read back from the upload. A share
+switches between a camera and a screen without ending.
+
+Matrix sends its camera through LiveKit, which takes I420: libyuv converts
+YUY2 and NV12 to it on the CPU (`pipewire::to_i420`).
+`a_call_camera_encodes_on_a_gpu` films a PipeWire test camera in each
+format through the call's encoder.
+
 ## Still on the CPU
 
 - Video in a GPU-drawn window whose GPU doesn't decode the stream's codec
   in hardware, or whose driver fails the probe, decodes with libwebrtc's
   dav1d and FFmpeg and FFmpeg's HEVC decoder as before, until those paths
   go. VP8 always does.
-- Cameras in calls, and Go Live's capture and encoders (x264 and FFmpeg's
-  GPU encoders) where the portal doesn't pick the screen: off Linux and
-  outside Wayland; and video files.
+- Cameras in calls off Linux, and Go Live's capture and encoders (x264 and
+  FFmpeg's GPU encoders) where neither the portal nor a camera's PipeWire
+  node gives the pictures: off Linux, outside Wayland, the test pattern,
+  and video files.
+- A Matrix call's camera, converted to I420 for LiveKit.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 
 ## Known gaps

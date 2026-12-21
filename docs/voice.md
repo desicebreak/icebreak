@@ -79,15 +79,20 @@ preview there until stopped, or until settings close. An unplugged camera
 gives way to the first one listed until it returns, as audio devices do.
 `--audio-devices` lists cameras too.
 
-Icebreak films through libwebrtc's own capture module, which its libwebrtc
-archive already holds (`crates/icebreak-media/native/camera.cc`), through V4L2 on
-Linux and DirectShow on Windows. The module reads the device on a thread of its
-own. Icebreak registers for the device's raw frames, so the module hands over
-the driver's buffer without converting it, and libyuv converts each one (YUY2,
-MJPEG, NV12, RGB and the rest) into the same I420 buffer, frame after frame. It
-asks for 1280×720 at 30 frames a second, as Discord's client films without
-Nitro and as LiveKit's default camera does, and scales down a camera that can't
-film that small.
+On Linux, Icebreak films through PipeWire, from the nodes the session manager
+makes for V4L2 and libcamera cameras, in Rust (`camera/pipewire.rs`), on a
+thread of the camera's own. Each picture comes in YUY2, NV12 or I420, as the
+camera filmed it, and goes on that way to a GPU's encoder, which uploads and
+converts it ([Cameras on Linux](client/video.md#cameras-on-linux)); LiveKit,
+which takes I420, gets YUY2 and NV12 converted by libyuv. A camera that films
+only MJPEG isn't offered. On Windows, Icebreak films through libwebrtc's own
+capture module, which its libwebrtc archive already holds
+(`crates/icebreak-media/native/camera.cc`): Icebreak registers for the device's
+raw frames, so the module hands over the driver's buffer without converting
+it, and libyuv converts each one (YUY2, MJPEG, NV12, RGB and the rest) into the
+same I420 buffer, frame after frame. Either asks for 1280×720 at 30 frames a
+second, as Discord's client films without Nitro and as LiveKit's default
+camera does, and scales down a camera that can't film that small.
 
 A picture on screen, such as the preview, is a `picture::Feed`: whoever makes
 the frames converts each straight to RGBA at the size it shows, in one of at
@@ -146,26 +151,24 @@ sight, or muted, is paused at the server: nothing arrives to decode, and its
 buffers go. `testing/measure_cameras.py` measures a five-person call as the
 others' cameras and then Alice's turn on.
 
-In a Discord call, Icebreak encodes the camera in H264 itself and sends it over
+In a Discord call, Icebreak encodes the camera in H264 itself, on a GPU on
+Linux, and sends it over
 the call's own voice connection, and decodes each remote camera on one
 thread, into its tile's feed; [Camera video](discord/voice.md#camera-video)
 has the details.
 
-libwebrtc's module was chosen over V4L2 directly, PipeWire's camera portal
-and nokhwa: it adds no dependency, converts once into a reused buffer where
-nokhwa makes a new one each frame, and films on Windows too.
+PipeWire on Linux is the library a screen share reads already, sees every
+camera the session manager does, V4L2 or libcamera, and needs no dialog
+outside a sandbox; in one, the camera portal hands over the same kind of
+PipeWire remote.
 
-The portal is in the same module: `VideoCaptureOptions` with PipeWire allowed
-asks it over D-Bus, as screen sharing asks its own portal. Icebreak will turn it
-on when it ships in a sandbox; until then V4L2 needs no dialog.
-
-On Windows the same module films through DirectShow (`VideoCaptureDS`), from
+On Windows libwebrtc's module films through DirectShow (`VideoCaptureDS`), from
 the Windows libwebrtc archive, and libyuv flips DirectShow's bottom-up RGB in
 the same conversion. The module's device list joins COM's multithreaded
 apartment on the thread that opens a camera, and leaves it on the thread that
 closes it. A camera there is opened, kept and closed by a thread of its own,
-`icebreak-camera`, so no other thread's apartment is joined or left by mistake;
-it's one thread more than on Linux, parked while the camera films. A camera's
+`icebreak-camera`, so no other thread's apartment is joined or left by mistake,
+and it stays parked while the camera films. A camera's
 id is its device path (`\\?\usb#vid_…&pid_…#…`), which stays the same across
 restarts; a camera without a serial number may get a new one in another USB
 port, and the first camera stands in until it's chosen again. A camera
@@ -175,7 +178,10 @@ aren't listed. [Windows beta](windows-beta.md#cameras-on-windows) has what
 was checked under Wine.
 
 `ICEBREAK_CAMERA_TEST_PATTERN=1` adds a "Test pattern" camera that films moving
-bars, for tests and machines without a camera. `cargo test -p icebreak-core
+bars, for tests and machines without a camera. On Linux, `cargo run -p
+icebreak-media-hw --example test_screen_source --features
+vaapi,vulkan,screencast,fixtures -- camera yuy2` adds a PipeWire camera that
+films the test picture until its input closes. `cargo test -p icebreak-media
 films_a_real_camera -- --ignored` films the first real camera for a second,
 or the first whose name holds `ICEBREAK_TEST_CAMERA`; a V4L2 loopback device fed
 by `ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -pix_fmt yuyv422 -f

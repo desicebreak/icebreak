@@ -203,7 +203,8 @@ dependency in Cargo.toml:
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of
-its configure and Makefile. Go Live and the camera encode H264 with it; NASM
+its configure and Makefile. Go Live off Linux's GPU paths and the camera off
+Linux encode H264 with it; NASM
 assembles its x86-64 code, so every shell, package and native build needs
 `nasm`.
 
@@ -240,8 +241,10 @@ files named here are in `crates/icebreak-media/native/`.
   H264 and the sound, libvpx VP8 and VP9, dav1d AV1, and libyuv converts to
   RGBA. It also decodes the soundboard's MP3
   and Ogg sounds, which have no pictures. `vp8.c` and `clip.c` encode VP8 and VP9
-  with libvpx, `picture.c` scales with libyuv, and `camera.cc` captures
-  through libwebrtc's capture module.
+  with libvpx, `picture.c` scales with libyuv, and on Windows `camera.cc`
+  captures through libwebrtc's capture module. On Linux, cameras film
+  through PipeWire in Rust, and libyuv converts their pictures to I420 for
+  LiveKit.
 - `vendor/ffmpeg-src` holds only the GPU encoders, which `hwenc.c` drives,
   and the HEVC decoder for watched H265 streams, in `hevc.c`, and video
   attachments, in `video_hevc.c`. HEVC file playback is enabled on targets
