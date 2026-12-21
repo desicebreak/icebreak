@@ -42,7 +42,7 @@ fn message_and_modal_channel_selects_only_offer_allowed_types() {
             ],
             ..Default::default()
         })),
-        ..Default::default()
+        ..new_application()
     };
     app.state.rooms = [0, 2, 5, 13, 15, 16]
         .into_iter()

@@ -152,7 +152,7 @@ fn caught_up(w: &Window) -> El {
         .child(
             row()
                 .gap(4.0)
-                .wrap()
+                .flex_wrap()
                 .child(text(tr("Protip: ")).font(type_::HEADING).color(look.accent))
                 .child(text(tip).font(type_::SMALL).color(look.secondary).wrap()),
         )

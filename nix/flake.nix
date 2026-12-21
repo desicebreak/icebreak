@@ -1,6 +1,16 @@
 {
   description = "Icebreak native desktop development environment";
 
+  # The public cache at nix.desu.re, which holds these shells: the
+  # maintainer's builder on desu builds every shell here and the root flake's
+  # package each time main moves, and pushes what cache.nixos.org lacks.
+  # Nix asks before it uses a flake's nixConfig; accept it (or add both lines
+  # to nix.conf) and the shell downloads instead of building.
+  nixConfig = {
+    extra-substituters = [ "https://nix.desu.re/desu" ];
+    extra-trusted-public-keys = [ "desu:hGuTEgUS2RSA7zMvzOjAqHYNV3LUs6gZGym8Lkdkcck=" ];
+  };
+
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = { nixpkgs, ... }: {

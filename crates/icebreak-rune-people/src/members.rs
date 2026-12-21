@@ -117,7 +117,7 @@ fn member_menu(w: &Window) -> Option<El> {
         .and_then(|list| list.iter().find(|m| m.id == *user))
         .map(|m| m.name.as_str())?;
     let choices = w.client.app.person_choices(user);
-    let mut buttons = row().w_full().gap(4.0).wrap();
+    let mut buttons = row().w_full().gap(4.0).flex_wrap();
     let id = user.clone();
     buttons = buttons.child(small_button(
         look,

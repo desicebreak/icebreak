@@ -180,7 +180,7 @@ pub fn pills_bar(w: &Window) -> Option<El> {
         .pb(6.0)
         .gap(6.0)
         .items_center()
-        .wrap()
+        .flex_wrap()
         .child(
             row()
                 .px(8.0)
