@@ -365,16 +365,6 @@ async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     };
     chosen(gpu).await.expect("Discord chose the GPU's codec");
     assert!(sender.take_keyframe_request());
-    let send = |codec, from: usize| {
-        for (index, data) in recording(codec).into_iter().take(3).enumerate() {
-            sender.send(Frame {
-                data: data.into(),
-                codec,
-                timestamp: (from + index) as u32 * 3000,
-                keyframe: index == 0,
-            });
-        }
-    };
     let received = |frames| async move {
         timeout(WAIT, async {
             loop {
@@ -398,7 +388,7 @@ async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
         .await
         .unwrap_or_else(|_| panic!("the fake didn't get {frames} frames"))
     };
-    send(gpu, 0);
+    send_recording(&sender, gpu, 0, 3).await;
     let video = received(3).await;
     assert_eq!(
         (
@@ -424,8 +414,8 @@ async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     chosen(Codec::H264).await.expect("Discord switched to H264");
     assert!(sender.take_keyframe_request(), "the new codec starts whole");
     // Frames still in the GPU's codec are dropped rather than sent as H264.
-    send(gpu, 3);
-    send(Codec::H264, 6);
+    send_recording(&sender, gpu, 3, 3).await;
+    send_recording(&sender, Codec::H264, 6, 3).await;
     let video = received(6).await;
     assert_eq!(
         (
