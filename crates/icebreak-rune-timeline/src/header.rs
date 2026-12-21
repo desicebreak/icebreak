@@ -1,7 +1,7 @@
 //! The open conversation's header: its name, then the buttons for its call,
 //! threads, notifications, pins, the people it holds, search, the inbox and
-//! help. Each button's name is its label and its tooltip, as Discord's
-//! toolbar words them.
+//! help. Each button is the icon the iced toolbar drew for it, and its name
+//! is its label and its tooltip, as Discord's toolbar words them.
 
 use crate::search_filters::pick::WindowSearchFiltersPick;
 use icebreak_app_state::{Action, MenuChoice};
@@ -14,18 +14,19 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_text::i18n::{self, tr};
-use rune::{Align, El, Tx, el, row, text, text_input};
+use rune::{Align, El, Icon, Tx, el, row, text, text_input};
 
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{icons, look::type_, window::Window};
 
 const SUPPORT: &str = "https://support.discord.com";
 
-/// A header button: `face` on its key, named `label`, lit while its panel is
+/// A header button: `icon` on its key, as the iced toolbar drew it, named
+/// `label` (its tip and what a screen reader says), lit while its panel is
 /// open, and what it does.
 fn tool(
     w: &Window,
     key: &'static str,
-    face: &str,
+    icon: &'static Icon,
     label: &str,
     lit: bool,
     press: impl Fn(&mut Window, &mut Tx) + 'static,
@@ -37,17 +38,18 @@ fn tool(
         .label(label)
         .help(label)
         .focusable(true)
-        .px(10.0)
+        .px(6.0)
         .h(30.0)
+        .gap(6.0)
         .center()
         .radius(6.0)
         .fill(if lit { look.active } else { look.chat })
         .hover(look.hover)
-        .child(
-            text(face.to_owned())
-                .font(type_::SMALL)
-                .color(look.secondary),
-        )
+        .child(icons::draw(
+            icon,
+            20.0,
+            if lit { look.text } else { look.secondary },
+        ))
         .on_press(press)
 }
 
@@ -81,7 +83,7 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
     out.push(tool(
         w,
         "conversation/call",
-        "📞",
+        &icons::PHONE,
         label,
         false,
         move |w, _| {
@@ -95,7 +97,7 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
         out.push(tool(
             w,
             "conversation/video",
-            "🎥",
+            &icons::VIDEO,
             tr("Start Video Call"),
             false,
             move |w, _| {
@@ -145,7 +147,7 @@ pub fn inbox_tool(w: &Window) -> El {
     tool(
         w,
         "inbox/toggle",
-        tr("Inbox"),
+        &icons::INBOX,
         tr("Inbox"),
         w.inbox_ui.open,
         |w, _| w.toggle_inbox(),
@@ -154,7 +156,7 @@ pub fn inbox_tool(w: &Window) -> El {
 
 /// Help, which opens Discord's support site.
 pub fn help_tool(w: &Window) -> El {
-    tool(w, "help/open", "?", tr("Help"), false, |_, tx| {
+    tool(w, "help/open", &icons::HELP, tr("Help"), false, |_, tx| {
         let _ = tx.open_url(SUPPORT);
     })
 }
@@ -164,20 +166,20 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     let look = &w.look;
     let state = w.client.state();
     let glyph = if room.direct {
-        "@"
+        &icons::AT_SIGN
     } else if room.voice {
-        "🔊"
+        &icons::VOICE
     } else if room.forum {
-        "💬"
+        &icons::FORUM
     } else {
-        "#"
+        &icons::HASH
     };
     let mut name = row()
         .key("conversation/name")
         .gap(8.0)
         .items_center()
         .min_w(0.0)
-        .child(text(glyph).font(type_::TITLE).color(look.faint))
+        .child(icons::draw(glyph, 22.0, look.faint))
         .child(
             text(room.name.clone())
                 .font(type_::TITLE)
@@ -206,7 +208,11 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         tools.push(tool(
             w,
             "voice/chat-toggle",
-            if chat_open { "🔊" } else { "💬" },
+            if chat_open {
+                &icons::VOICE
+            } else {
+                &icons::FORUM
+            },
             label,
             chat_open,
             move |w, _| w.dispatch(Action::ShowVoiceChat(!chat_open)),
@@ -218,7 +224,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         tools.push(tool(
             w,
             "threads/toggle",
-            tr("Threads"),
+            &icons::THREAD,
             tr("Threads"),
             open,
             move |w, _| w.dispatch(Action::ShowThreads(!open)),
@@ -237,7 +243,11 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         tools.push(tool(
             w,
             "notify/toggle",
-            if room.muted { "🔕" } else { "🔔" },
+            if room.muted {
+                &icons::BELL_OFF
+            } else {
+                &icons::BELL
+            },
             label,
             bell_open,
             |w, _| w.areas.messages.bell = !w.areas.messages.bell,
@@ -248,7 +258,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         tools.push(tool(
             w,
             "pins/toggle",
-            "📌",
+            &icons::PIN,
             tr("Pinned messages"),
             open,
             |w, _| toggle_pins(w),
@@ -261,7 +271,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             tr("Add friends to the group")
         };
         let open = state.add_people.is_some();
-        tools.push(tool(w, "people/add", "👤+", label, open, move |w, _| {
+        tools.push(tool(w, "people/add", &icons::USER_PLUS, label, open, move |w, _| {
             w.dispatch(if open {
                 Action::CloseAddPeople
             } else {
@@ -279,20 +289,23 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         } else {
             tr("Show member list")
         };
-        let count = match room.members {
-            _ if room.forum => String::new(),
-            0 => String::new(),
-            n => i18n::trn("{n} member", "{n} members", n as usize),
-        };
-        let face = if count.is_empty() { "👥" } else { &count };
-        tools.push(tool(
+        let mut toggle = tool(
             w,
             "members/toggle",
-            face,
+            &icons::USERS,
             label,
             active,
             move |w, _| toggle_members(w, members),
-        ));
+        );
+        // A group's toggle counts its people, as the iced one did.
+        if room.direct && room.members > 0 {
+            toggle = toggle.child(
+                text(room.members.to_string())
+                    .font(type_::SMALL)
+                    .color(look.secondary),
+            );
+        }
+        tools.push(toggle);
     } else if room.direct && room.person.is_some() {
         let open = state.profile.is_some();
         let dm = room.id.clone();
@@ -304,7 +317,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         tools.push(tool(
             w,
             "profile/toggle",
-            "👤",
+            &icons::USER,
             label,
             open,
             move |w, _| {

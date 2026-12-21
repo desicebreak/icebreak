@@ -198,7 +198,9 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   `onboarding.rs`, `interactions.rs`, `interaction_modals.rs`, `inbox.rs`,
   `mfa.rs`, `person_dialog.rs` and the shared primitives in `kit.rs`. Right-click menus are described in [menus](menus.md).
   `chrome/` holds the pieces around the timeline that `area/chrome.rs` hooks
-  in: the composer (its hint strip, request bar, tooltip buttons and
+  in: the composer (its hint strip, request bar, icon buttons with tips
+  (+, attach, the eye, mic, GIF, sticker and emoji, as the iced composer
+  drew them) and
   formatting preview), the Unreads tab and its Mark All as Read question
   and notification settings, the thread list, Select Friends, system
   notices, Active Now beside the friends list (wide windows only), the
@@ -330,7 +332,7 @@ Saved by Settings and not read by the Rune window yet, with why:
 - The conversation: header (buttons named and worded as Discord's: voice
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
   notification bell with its mute and levels, Pinned messages, Add friends
-  to the DM or group, member list with its count, profile, Search in the
+  to the DM or group, member list (a group's with its count), profile, Search in the
   server or room, Inbox, Help; a group's name opens Edit Group); global status
   banners (Discord stopped /
   relink, dismissible notices, voice errors); grouped messages, replies,

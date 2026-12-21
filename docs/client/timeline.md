@@ -7,7 +7,11 @@ ellipsis where it is wider than the room the buttons leave it), what a DM's pers
 up to; then the room's buttons in this order (in a Discord DM with
 someone who isn't a friend, Add Friend, or Accept Friend Request in the
 accent when they asked; calls, threads, notifications, pins, add people,
-the member list, the profile) and the search box.
+the member list, the profile) and the search box. Each button is the icon
+the iced toolbar drew for it (a phone, a camera, the thread, a bell or a
+crossed one while muted, the pin, a person with a plus, the people, with a
+group's count beside them, a person; the Inbox and Help after the search),
+its words its tip and what a screen reader says.
 
 The header's popovers (`header_popovers.rs`) open under
 their button, its right edge level with theirs (each header button's
