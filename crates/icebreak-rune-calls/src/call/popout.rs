@@ -126,7 +126,7 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
         Focus::Person(id) => {
             let person = voice.participants.iter().find(|person| &person.id == id)?;
             Some(Source {
-                picture: frames.participant_frames.get(id).map(Shown::Pixels),
+                picture: frames.participant_frames.get(id).map(Shown::Stream),
                 title: person.user.clone(),
                 status: stage::status(person).to_owned(),
                 live: false,

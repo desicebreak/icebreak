@@ -9,8 +9,9 @@ pub struct CallVideoUi {
     /// Preview camera feed requested by Settings → Voice & Video.
     pub preview_feed: Option<Feed>,
     pub preview_frame: Option<Pixels>,
-    /// Live camera frames keyed by participant ID.
-    pub participant_frames: HashMap<String, Pixels>,
+    /// Live camera frames keyed by participant ID: RGBA, or the GPU's
+    /// own pictures.
+    pub participant_frames: HashMap<String, StreamPicture>,
     /// Live preview frame of this account's shared screen.
     pub share_frame: Option<StreamPicture>,
     /// Whether the last view drew this account's stream, in its tile or in

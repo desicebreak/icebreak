@@ -101,22 +101,28 @@ impl WindowCallVideo for Window {
             return changed;
         }
 
-        let active_video_ids: Vec<String> = voice
-            .participants
-            .iter()
-            .filter(|p| p.video.is_some())
-            .map(|p| p.id.clone())
-            .collect();
-        self.call_video
-            .participant_frames
-            .retain(|id, _| active_video_ids.contains(id));
+        let filmed = &mut self.call_video.participant_frames;
+        let before = filmed.len();
+        filmed.retain(|id, _| {
+            voice
+                .participants
+                .iter()
+                .any(|person| person.video.is_some() && person.id == *id)
+        });
+        changed |= filmed.len() != before;
         for person in &voice.participants {
             if let Some(feed) = &person.video {
                 feed.show_at(Some((480, 270)));
+                if let Some(frames) = feed.gpu_frames() {
+                    changed |= take_remote(filmed, &person.id, frames);
+                }
                 if let Some(pixels) = take_feed_frame(feed) {
-                    self.call_video
-                        .participant_frames
-                        .insert(person.id.clone(), pixels);
+                    let picture = StreamPicture::Pixels(pixels);
+                    if let Some(current) = filmed.get_mut(&person.id) {
+                        *current = picture;
+                    } else {
+                        filmed.insert(person.id.clone(), picture);
+                    }
                     changed = true;
                 }
             }
@@ -131,51 +137,74 @@ impl WindowCallVideo for Window {
             let shown = popped || (seen && self.around.focused);
             sharing.frames.set_preview_paused(!shown);
             sharing.frames.want(640, 360);
-            changed |= take_stream(&sharing.frames, &mut self.call_video.share_frame);
+            let preview = &mut self.call_video.share_frame;
+            if let Some(first) = take_stream(&sharing.frames, preview.as_mut(), &mut changed) {
+                *preview = Some(first);
+            }
         } else if self.call_video.share_frame.take().is_some() {
             changed = true;
         }
 
-        let watching_ids: Vec<String> = voice.watching.iter().map(|s| s.user.clone()).collect();
-        self.call_video
-            .watching_frames
-            .retain(|id, _| watching_ids.contains(id));
+        let watching = &mut self.call_video.watching_frames;
+        let before = watching.len();
+        watching.retain(|id, _| voice.watching.iter().any(|stream| stream.user == *id));
+        changed |= watching.len() != before;
         for stream in &voice.watching {
             if let Some(frames) = &stream.frames {
                 frames.want(640, 360);
-                let watching = &mut self.call_video.watching_frames;
-                let (key, mut picture) = match watching.remove_entry(&stream.user) {
-                    Some((key, picture)) => (Some(key), Some(picture)),
-                    None => (None, None),
-                };
-                changed |= take_stream(frames, &mut picture);
-                if let Some(picture) = picture {
-                    watching.insert(key.unwrap_or_else(|| stream.user.clone()), picture);
-                }
+                changed |= take_remote(watching, &stream.user, frames);
             }
         }
         changed
     }
 }
 
-/// Takes a stream's newest picture into `picture`: a buffer the GPU made,
-/// shown on the same surface as the last, or RGBA. True when one came.
-fn take_stream(frames: &Frames, picture: &mut Option<StreamPicture>) -> bool {
+/// Keep the key and imported GPU buffers across frames.
+fn take_remote(
+    pictures: &mut std::collections::HashMap<String, StreamPicture>,
+    id: &str,
+    frames: &Frames,
+) -> bool {
     let mut changed = false;
-    #[cfg(target_os = "linux")]
-    if let Some(frame) = frames.take_gpu() {
-        if !matches!(picture, Some(StreamPicture::Gpu(_))) {
-            *picture = Some(StreamPicture::Gpu(GpuStream::default()));
-        }
-        if let Some(StreamPicture::Gpu(gpu)) = picture {
-            changed |= crate::gpu_pictures::show(frame, gpu);
-        }
-    }
-    if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
-        *picture = Some(StreamPicture::Pixels(pixels));
-        changed = true;
+    if let Some(first) = take_stream(frames, pictures.get_mut(id), &mut changed) {
+        pictures.insert(id.to_owned(), first);
     }
     changed
+}
+
+/// Update the existing picture in place. Only the first frame needs a new slot.
+fn take_stream(
+    frames: &Frames,
+    current: Option<&mut StreamPicture>,
+    changed: &mut bool,
+) -> Option<StreamPicture> {
+    #[cfg(target_os = "linux")]
+    let gpu = frames.take_gpu();
+    let next =
+        if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
+            *changed = true;
+            StreamPicture::Pixels(pixels)
+        } else {
+            #[cfg(not(target_os = "linux"))]
+            return None;
+            #[cfg(target_os = "linux")]
+            {
+                let frame = gpu?;
+                if let Some(StreamPicture::Gpu(stream)) = current {
+                    *changed |= crate::gpu_pictures::show(frame, stream);
+                    return None;
+                }
+                let mut stream = GpuStream::default();
+                *changed |= crate::gpu_pictures::show(frame, &mut stream);
+                StreamPicture::Gpu(stream)
+            }
+        };
+    if let Some(slot) = current {
+        *slot = next;
+        None
+    } else {
+        Some(next)
+    }
 }
 
 /// Records what the window draws with, for the stream workers: with the

@@ -5,7 +5,7 @@ use crate::{
     frame::{DmabufFrame, Orientation},
     linux::nodes::RenderNode,
 };
-use anyhow::{Result, bail};
+use anyhow::Result;
 pub struct VaapiDecoder {
     codec: VideoCodec,
     engine: String,
@@ -37,7 +37,7 @@ impl VaapiDecoder {
             VideoCodec::H265 => c"hevc",
             VideoCodec::Av1 => c"av1",
             VideoCodec::Vp9 => c"vp9",
-            VideoCodec::Vp8 => bail!("no hardware VP8 decoder"),
+            VideoCodec::Vp8 => c"vp8",
         };
         Ok(Self {
             codec,

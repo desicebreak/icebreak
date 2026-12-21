@@ -169,3 +169,11 @@ fn a_turning_sink_shows_pictures_upright() {
         "flipped"
     );
 }
+
+#[test]
+fn a_feed_on_the_gpu_hands_out_its_frames() {
+    let frames = Arc::new(crate::frames::Frames::create(16, 16).unwrap());
+    let feed = Feed::watched_on_gpu(Arc::default(), Arc::clone(&frames));
+    assert!(Arc::ptr_eq(feed.gpu_frames().unwrap(), &frames));
+    assert!(Feed::new().gpu_frames().is_none());
+}

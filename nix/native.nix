@@ -13,10 +13,19 @@ rec {
     }.${arch};
   };
   webrtc = pkgs.runCommand "talk-libwebrtc-51ef663" {
-    nativeBuildInputs = [ pkgs.unzip ];
+    nativeBuildInputs = [ pkgs.unzip pkgs.binutils ];
   } ''
     unzip -q ${webrtcArchive} -d unpacked
     mv unpacked/linux-${arch}-release "$out"
+    # Keep the SDK peer's private FFmpeg and weak PipeWire stubs out of
+    # Icebreak's calls. Otherwise archive order can silently replace the
+    # VA-API decoders or route camera discovery through uninitialized stubs.
+    archive="$out/lib/libwebrtc.a"
+    nm -g --defined-only --format=posix "$archive" |
+      awk '/^(av(codec|format|io|priv|subtitle|util)?_|ff(io|url)?_|swr_|sws_|pw_)/ {
+        print $1, "icebreak_sdk_" $1
+      }' | sort -u > private-symbols
+    objcopy --redefine-syms=private-symbols "$archive"
   '';
   libraries = with pkgs; [
     alsa-lib libpulseaudio fontconfig freetype glib libxkbcommon openssl

@@ -20,8 +20,8 @@ use std::time::Duration;
 use matrix_rtc_media::MediaStreamKind;
 use tokio::sync::mpsc;
 
-/// The codecs a hardware-only client may offer. H264 is the one every
-/// LiveKit client decodes; VP8 is never offered.
+/// The codecs available to the publisher. H264 is the one every
+/// LiveKit client decodes; VP8 is receive-only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum VideoCodec {
     H264,
