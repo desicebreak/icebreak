@@ -186,8 +186,10 @@ fn delimiter(codec: VideoCodec) -> &'static [u8] {
 }
 
 impl VaapiDecoder {
-    /// Decodes a frame in the form cros-codecs' parser takes.
+    /// Decodes a frame in the form cros-codecs' parser takes, without the
+    /// padding it fails on.
     fn decode_whole(&mut self, unit: &[u8], orientation: Orientation) -> Result<Option<Decoded>> {
+        let unit = self.codec.unpadded(unit);
         self.units += 1;
         let mut newest = None;
         self.feed(unit, &mut newest)?;

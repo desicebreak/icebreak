@@ -62,7 +62,11 @@ tied to a service:
    access unit delimiter, which finishes the picture, and H264 pictures
    leave the DPB once more wait than the stream reorders. AV1 frames come
    from the RTP receiver with their last OBU unsized, as DAVE leaves them,
-   and get their sizes back before cros-codecs' parser takes them. A frame
+   and get their sizes back before cros-codecs' parser takes them. H264
+   and H265 frames lose the zero bytes after their last NAL unit
+   (`VideoCodec::unpadded`), which a constant bitrate pads a still
+   screen's frames with and the parser fails on; the encoders leave them
+   out of what they send for the same reason. A frame
    that panics the parser is an error: the worker starts a new decoder and
    asks for a keyframe. A picture the window can't import (`Unshowable`)
    makes the worker decode the stream on the CPU from its next keyframe.

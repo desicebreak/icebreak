@@ -235,7 +235,7 @@ impl VulkanEncoder {
                 if key {
                     out.extend_from_slice(&self.session.headers);
                 }
-                out.extend_from_slice(written);
+                out.extend_from_slice(self.codec.unpadded(written));
             }
             Err(error) => {
                 // Start over with a keyframe, its references laid out again.

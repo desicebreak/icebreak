@@ -186,14 +186,30 @@ fn low_power(display: &Rc<Display>, profile: VAProfile::Type) -> Result<bool> {
 
 /// Appends Annex B `stream` to `out` with each start code four bytes long:
 /// cros-codecs writes a zero byte more before the first slice, which its
-/// own parser, and so a viewer's decoder, doesn't take.
-fn tidy(stream: &[u8], out: &mut Vec<u8>) {
+/// own parser, and so a viewer's decoder, doesn't take. The padding after
+/// the last NAL unit goes too ([`VideoCodec::unpadded`]).
+fn tidy(codec: VideoCodec, stream: &[u8], out: &mut Vec<u8>) {
+    let stream = codec.unpadded(stream);
     for (index, &byte) in stream.iter().enumerate() {
         let extra = byte == 0 && stream[index + 1..].starts_with(&[0, 0, 0, 1]);
         if !extra {
             out.push(byte);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn tidies_start_codes_and_padding() {
+    let mut out = Vec::new();
+    tidy(
+        VideoCodec::H264,
+        &[
+            0, 0, 0, 1, 0x67, 0x4d, 0, 0, 0, 0, 1, 0x65, 0xb8, 0x80, 0, 0, 0, 0,
+        ],
+        &mut out,
+    );
+    assert_eq!(out, [0, 0, 0, 1, 0x67, 0x4d, 0, 0, 0, 1, 0x65, 0xb8, 0x80]);
 }
 
 /// Whether an Annex B bitstream of `codec` holds a keyframe its decoder
@@ -295,7 +311,7 @@ impl VaapiEncoder {
             .poll()
             .map_err(|error| anyhow!("VA-API didn't encode: {error:?}"))?
         {
-            tidy(&coded.bitstream, out);
+            tidy(self.codec, &coded.bitstream, out);
         }
         Ok(is_keyframe(self.codec, out))
     }
