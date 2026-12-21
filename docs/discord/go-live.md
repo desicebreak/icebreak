@@ -116,7 +116,10 @@ encodes: AV1, H265 and H264 through Vulkan Video where the driver encodes
 them, H264 through VA-API; and resends the newest picture when a viewer asks for
 a keyframe or the screen has been still for a second, since PipeWire sends
 nothing while a screen doesn't change. A switch opens the dialog again on a
-thread of its own while the first screen goes on.
+thread of its own while the first screen goes on. A share the CPU captures,
+such as the test pattern camera's, switched to the portal's pick or to a
+camera, hands its stream over to the GPU share, which goes on with it on
+the same connection; libwebrtc's own portal capture is never asked.
 
 A camera can be shared too, such as OBS's virtual camera (v4l2loopback on
 Linux, its DirectShow filter on Windows). The share menu lists the cameras
@@ -537,7 +540,7 @@ With "Encode streams with the GPU" in Settings, Voice & Video, on unless turned 
 a stream's H264 goes to the graphics card's encoder where it has one:
 `native/hwenc.c` opens FFmpeg's NVENC encoder, then on Windows its AMF one
 (AMD) and on Linux its VA-API one (AMD and Intel), and x264 when none opens.
-A screen the portal picks on Wayland doesn't come here: it encodes on a GPU
+A screen the portal picks on Wayland, or a camera on Linux, doesn't come here: it encodes on a GPU
 whatever the setting says, as above.
 It's on by default because it takes almost no processor time and looks better
 than x264 at low bitrates. Intel graphics encode with x264 on Windows so far.

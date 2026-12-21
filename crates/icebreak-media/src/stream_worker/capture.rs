@@ -13,28 +13,6 @@ pub(super) fn i420(picture: &I420Buffer) -> I420<'_> {
     }
 }
 
-// libwebrtc asks the screen sharing portal over D-Bus through GIO, but
-// webrtc-sys only compiles against its headers.
-#[cfg(target_os = "linux")]
-#[link(name = "gio-2.0")]
-#[link(name = "gobject-2.0")]
-#[link(name = "glib-2.0")]
-unsafe extern "C" {
-    fn g_main_context_iteration(
-        context: *mut std::ffi::c_void,
-        may_block: std::ffi::c_int,
-    ) -> std::ffi::c_int;
-}
-
-/// Runs what's due on GLib's main context. The portal's D-Bus replies arrive
-/// there, and nothing else runs it in this process: without this the
-/// dialog never opens.
-pub(super) fn run_glib() {
-    #[cfg(target_os = "linux")]
-    // SAFETY: the default context; only the capture thread iterates it.
-    while unsafe { g_main_context_iteration(std::ptr::null_mut(), 0) } != 0 {}
-}
-
 #[derive(Default)]
 pub(super) struct Captured {
     // Update both sizes together after a successful frame. A camera
@@ -45,13 +23,16 @@ pub(super) struct Captured {
     pub(super) failed: Option<String>,
 }
 
+/// Captures `source` on the CPU until stopped. On Linux, a switch to what a
+/// GPU share takes (`gpu_share::takes`) ends it and gives back what to share
+/// and the sink, for the GPU share to go on with.
 pub(super) fn capture_screen(
     source: Source,
     sink: Sink,
     hide_cursor: bool,
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
-) -> Result<()> {
+) -> Result<Option<(Source, Sink)>> {
     let mut fps = sink.fps;
     let sink = Arc::new(Mutex::new(sink));
     let start = |source| Capture::start(source, &sink, !hide_cursor);
@@ -63,19 +44,13 @@ pub(super) fn capture_screen(
     let mut reported = None;
     let mut reported_source = None;
     while next_frame(&mut due, fps, stop) {
-        run_glib();
         capture.capture_frame();
         if let Some(next) = &mut switching {
             next.capture_frame();
         }
         let seen = capture.seen();
         if let Some(failure) = &seen.failed {
-            bail!(if reported.is_none() && portal_picks() {
-                "Screen sharing was cancelled, or this desktop has no screen sharing dialog."
-                    .to_owned()
-            } else {
-                failure.clone()
-            });
+            bail!(failure.clone());
         }
         if seen.size != reported
             && let Some((width, height)) = seen.size
@@ -124,6 +99,16 @@ pub(super) fn capture_screen(
         if let Some(source) = switch {
             // A switch asked for while another waits replaces it.
             switching = None;
+            #[cfg(target_os = "linux")]
+            if super::gpu_share::takes(&source) {
+                // Each capture's callback lets go of the sink as it goes.
+                drop(capture);
+                let sink = Arc::into_inner(sink).context("the capture kept the share's sink")?;
+                let sink = sink
+                    .into_inner()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                return Ok(Some((source, sink)));
+            }
             match start(source) {
                 Ok(next) => switching = Some(next),
                 Err(error) => tracing::warn!(
@@ -133,7 +118,7 @@ pub(super) fn capture_screen(
             }
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 /// A capturer sending a screen's, window's or camera's frames to the sink.
@@ -147,8 +132,7 @@ pub(super) struct Capture {
 }
 
 impl Capture {
-    /// Starts capturing `source`, or the screen or window chosen in the
-    /// system's dialog where [`portal_picks`].
+    /// Starts capturing `source`: a screen, window or camera.
     pub(super) fn start(
         source: Source,
         sink: &Arc<Mutex<Sink>>,

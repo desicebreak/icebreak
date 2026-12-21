@@ -157,28 +157,31 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 // Through the portal, a share encodes on a GPU, or not at all.
                 // So does a camera, but the test pattern.
                 #[cfg(target_os = "linux")]
-                Source::Screen if portal_picks() => {
-                    // One Vulkan instance for the probes and the encoder.
-                    let vulkan = icebreak_media_hw::linux::vulkan::keep();
-                    let engines = gpu_share::found(found, gpu.as_ref(), report)?;
-                    gpu_share::share(
-                        gpu.as_ref(),
-                        engines,
-                        vulkan,
-                        sink,
-                        hide_cursor,
-                        &stop,
-                        report,
-                    )
-                }
-                #[cfg(target_os = "linux")]
-                Source::Camera(id) if id != crate::camera::TEST_PATTERN => {
-                    let vulkan = icebreak_media_hw::linux::vulkan::keep();
-                    let engines = gpu_share::found(found, gpu.as_ref(), report)?;
+                source if gpu_share::takes(&source) => {
                     let gpu = gpu.as_ref();
-                    gpu_share::share_camera(&id, gpu, engines, vulkan, sink, &stop, report)
+                    gpu_share::start(source, found, gpu, sink, hide_cursor, &stop, report)
                 }
-                source => capture_screen(source, sink, hide_cursor, &stop, report),
+                source => {
+                    // Switched to what a GPU share takes, the CPU's capture
+                    // hands it over.
+                    let handed = capture_screen(source, sink, hide_cursor, &stop, report)?;
+                    #[cfg(target_os = "linux")]
+                    if let Some((source, sink)) = handed {
+                        let gpu = gpu.as_ref();
+                        return gpu_share::start(
+                            source,
+                            None,
+                            gpu,
+                            sink,
+                            hide_cursor,
+                            &stop,
+                            report,
+                        );
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    let _ = handed;
+                    Ok(())
+                }
             }
         }
         Job::Watch {

@@ -20,7 +20,7 @@ use icebreak_model::voice::NO_HARDWARE_ENCODING;
 use super::{sink::Video, *};
 
 mod camera;
-pub(super) use camera::share as share_camera;
+use camera::share as share_camera;
 
 /// The longest a still screen goes without a frame sent: PipeWire sends
 /// none while nothing on it changes.
@@ -52,9 +52,39 @@ pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
     Ok(engines)
 }
 
+/// Whether a GPU share takes `source`: a screen the portal picks, or a
+/// camera's PipeWire node. The rest is captured on the CPU.
+pub(super) fn takes(source: &Source) -> bool {
+    match source {
+        Source::Screen => portal_picks(),
+        Source::Camera(id) => id != crate::camera::TEST_PATTERN,
+        _ => false,
+    }
+}
+
+/// Shares `source`, which [`takes`] says a GPU share takes, with the
+/// engines the window found before, or those found now.
+pub(super) fn start(
+    source: Source,
+    found_before: Option<Vec<Engine>>,
+    gpu: Option<&GpuTarget>,
+    sink: Sink,
+    hide_cursor: bool,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(Report),
+) -> Result<()> {
+    // One Vulkan instance for the probes and the encoder.
+    let vulkan = vulkan::keep();
+    let engines = found(found_before, gpu, report)?;
+    match source {
+        Source::Camera(id) => share_camera(&id, gpu, engines, vulkan, sink, stop, report),
+        _ => share(gpu, engines, vulkan, sink, hide_cursor, stop, report),
+    }
+}
+
 /// The engines the window found before, or found now and reported, so the
 /// next share starts without asking the GPUs again.
-pub(super) fn found(
+fn found(
     found: Option<Vec<Engine>>,
     gpu: Option<&GpuTarget>,
     report: &mut dyn FnMut(Report),
@@ -70,7 +100,7 @@ pub(super) fn found(
 /// Shares the screen or window the portal's dialog picks, encoding it with
 /// the first of `engines` that opens, on `vulkan`'s instance where it's
 /// Vulkan Video.
-pub(super) fn share(
+fn share(
     gpu: Option<&GpuTarget>,
     engines: Vec<Engine>,
     vulkan: Option<vulkan::Keep>,

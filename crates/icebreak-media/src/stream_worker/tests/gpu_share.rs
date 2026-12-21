@@ -135,3 +135,74 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
     stop.store(true, Ordering::Relaxed);
     sharing.join().unwrap().unwrap();
 }
+
+/// A share on the CPU, of the test pattern camera, switched to a camera's
+/// PipeWire node, hands over to the GPU share, which goes on with the
+/// camera's pictures.
+#[test]
+fn a_cpu_share_switched_to_a_camera_goes_on_on_the_gpu() {
+    let _limit = TimeLimit::new(
+        "a_cpu_share_switched_to_a_camera_goes_on_on_the_gpu",
+        Duration::from_secs(30),
+    );
+    if !test_screen::pipewire_runs() {
+        eprintln!("no PipeWire daemon: the handover not tested");
+        return;
+    }
+    if icebreak_media_hw::linux::share::engines(None, &[]).is_empty() {
+        eprintln!("no GPU encodes a share: the handover not tested");
+        return;
+    }
+    crate::pipewire::ready();
+    // SAFETY: tests that read this variable all set it the same way.
+    unsafe { std::env::set_var("ICEBREAK_CAMERA_TEST_PATTERN", "1") };
+    let filming =
+        test_screen::TestCamera::start(icebreak_media_hw::frame::DRM_FORMAT_YUYV, (WIDTH, HEIGHT))
+            .unwrap();
+    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let job = Job::Share {
+        audio: StreamAudio::Off,
+        source: Source::Camera(crate::camera::TEST_PATTERN.into()),
+        hide_cursor: true,
+        frames: frames.path().unwrap(),
+        width: 1920,
+        height: 1080,
+        fps: 30,
+        effort: Effort::Light,
+        hardware: true,
+        gpu_effort: Effort::Light,
+        enhanced_preview: false,
+        gpu: None,
+        engines: None,
+    };
+    let (input, mut feed) = std::io::pipe().unwrap();
+    writeln!(feed, "{}", serde_json::to_string(&job).unwrap()).unwrap();
+    let (sender, reports) = channel_sender::channel();
+    let serving = std::thread::spawn(move || {
+        serve(Box::new(BufReader::new(input)), &mut |report| {
+            sender.send(report).unwrap();
+        });
+    });
+    let wait = Duration::from_secs(5);
+    let until = |wanted: Report| loop {
+        let report = reports.recv_timeout(wait).unwrap();
+        assert!(!matches!(report, Report::Ended { .. }), "{report:?}");
+        if report == wanted {
+            break;
+        }
+    };
+    until(Report::Sharing {
+        width: 640,
+        height: 360,
+    });
+    let switch = Control::Switch(Source::Camera(filming.id.clone()));
+    writeln!(feed, "{}", serde_json::to_string(&switch).unwrap()).unwrap();
+    until(Report::Sharing {
+        width: WIDTH,
+        height: HEIGHT,
+    });
+    writeln!(feed, "stop").unwrap();
+    serving.join().unwrap();
+    let ended = reports.iter().last();
+    assert_eq!(ended, Some(Report::Ended { error: None }));
+}

@@ -26,6 +26,16 @@ use icebreak_model::picture::fit;
 /// before giving the last it took, or none.
 const GLANCE_WAIT: Duration = Duration::from_millis(1500);
 
+// libwebrtc's desktop capturer brings its screen sharing portal client,
+// which asks over D-Bus through GIO, though Icebreak captures the portal's
+// pick itself (`gpu_share`): webrtc-sys compiles against GIO's headers only,
+// so it's linked here.
+#[cfg(target_os = "linux")]
+#[link(name = "gio-2.0")]
+#[link(name = "gobject-2.0")]
+#[link(name = "glib-2.0")]
+unsafe extern "C" {}
+
 fn display_title(index: usize, count: usize) -> String {
     if count == 1 {
         "Entire screen".to_owned()
@@ -91,28 +101,17 @@ impl Capturer {
     }
 }
 
-/// Starts capturing `source`, or the screen or window chosen in the system's
-/// dialog where [`portal_picks`]: the capturer, the title of what it
-/// captures, and what the frames' callback keeps of them.
+/// Starts capturing `source`: the capturer, the title of what it captures,
+/// and what the frames' callback keeps of them. A screen the portal picks
+/// isn't captured here, but on the GPU (`gpu_share`).
 pub(super) fn start(
     source: Source,
     sink: &Arc<Mutex<Sink>>,
     include_cursor: bool,
 ) -> Result<(Capturer, String, Arc<Mutex<Captured>>)> {
-    let portal = portal_picks();
-    let what = match source {
-        _ if portal => "screen or window",
-        Source::Window(_) => "window",
-        _ => "screen",
-    };
-    let kind = match source {
-        // The system's screen sharing dialog picks a screen or window.
-        // libwebrtc has the generic capturer only on Linux and macOS, and
-        // `portal_picks` is false elsewhere.
-        #[cfg(target_os = "linux")]
-        _ if portal => DesktopCaptureSourceType::Generic,
-        Source::Window(_) => DesktopCaptureSourceType::Window,
-        _ => DesktopCaptureSourceType::Screen,
+    let (what, kind) = match source {
+        Source::Window(_) => ("window", DesktopCaptureSourceType::Window),
+        _ => ("screen", DesktopCaptureSourceType::Screen),
     };
     let mut options = DesktopCapturerOptions::new(kind);
     options.set_include_cursor(include_cursor);
@@ -120,32 +119,27 @@ pub(super) fn start(
         DesktopCapturer::new(options).context("Screen sharing isn't available on this system.")?;
     let captured = Arc::new(Mutex::new(Captured::default()));
     let (into, seen) = (sink.clone(), captured.clone());
-    let (source, title) = if portal {
-        (None, "Screen or window".to_owned())
-    } else {
-        let listed = capturer.get_source_list();
-        let count = listed.len();
-        let (index, found) = listed
-            .into_iter()
-            .enumerate()
-            .find(|(_, candidate)| match source {
-                Source::Display(id) | Source::Window(id) => candidate.id() == id,
-                _ => true,
-            })
-            .context("That screen or window is gone.")?;
-        let title = if kind == DesktopCaptureSourceType::Window {
-            let title = found.title();
-            if title.trim().is_empty() {
-                "Application window".to_owned()
-            } else {
-                title
-            }
+    let listed = capturer.get_source_list();
+    let count = listed.len();
+    let (index, found) = listed
+        .into_iter()
+        .enumerate()
+        .find(|(_, candidate)| match source {
+            Source::Display(id) | Source::Window(id) => candidate.id() == id,
+            _ => true,
+        })
+        .context("That screen or window is gone.")?;
+    let title = if kind == DesktopCaptureSourceType::Window {
+        let title = found.title();
+        if title.trim().is_empty() {
+            "Application window".to_owned()
         } else {
-            display_title(index, count)
-        };
-        (Some(found), title)
+            title
+        }
+    } else {
+        display_title(index, count)
     };
-    capturer.start_capture(source, move |result| {
+    capturer.start_capture(Some(found), move |result| {
         let mut seen = seen.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         match result {
             Ok(frame) => {
@@ -168,7 +162,7 @@ pub(super) fn start(
                     Err(error) => seen.failed = Some(format!("{error:#}")),
                 }
             }
-            // While the dialog is open, or between frames.
+            // Between frames.
             Err(CaptureError::Temporary) => {}
             Err(CaptureError::Permanent) => {
                 seen.failed
