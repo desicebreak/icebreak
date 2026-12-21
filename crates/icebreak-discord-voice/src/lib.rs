@@ -11,22 +11,3 @@ pub mod discord_voice;
 pub mod soundboard;
 pub mod voice_message;
 pub mod voice_recorder;
-
-// What these modules name by the paths they had in `icebreak-core`.
-pub(crate) use icebreak_audio::{audio_io, hearing, noise, ring, voice_modules, volume};
-#[cfg(test)]
-pub(crate) use icebreak_audio::{leveling, push_to_talk};
-pub(crate) use icebreak_media::{camera, decode, encode, stream_worker, video, video_player};
-#[cfg(test)]
-pub(crate) use icebreak_model::frames;
-pub(crate) use icebreak_model::picture;
-
-pub(crate) mod chat {
-    pub use icebreak_model::chat::*;
-    pub use icebreak_protocol::chat::*;
-}
-
-pub(crate) mod voice {
-    pub use icebreak_media::voice_devices::{Chosen, ShareAudio, devices, trim_after_call};
-    pub use icebreak_model::voice::*;
-}

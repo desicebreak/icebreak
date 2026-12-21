@@ -11,13 +11,11 @@ use std::{
     sync::Arc,
 };
 
-use icebreak_core::{
-    desktop::{Desktop, Heard, IconChoice, IconTarget, Tell, TrayChoice},
-    i18n::tr,
-};
+use icebreak_protocol::desktop::{Desktop, Heard, IconChoice, IconTarget, Tell, TrayChoice};
+use icebreak_text::i18n::tr;
 use rune::{TrayEvent, TrayIcon, TrayItem, TraySpec};
 
-use crate::activation::Token;
+use icebreak_rune_kit::activation::Token;
 
 /// The sizes the icon is drawn at; the host picks the nearest.
 const SIZES: &[u32] = if cfg!(windows) {
@@ -43,7 +41,7 @@ pub fn start(
     source: IconTarget,
     choice: &IconChoice,
     token: Arc<Token>,
-) -> Option<Box<dyn icebreak_core::desktop::Tray>> {
+) -> Option<Box<dyn icebreak_protocol::desktop::Tray>> {
     let Some(icon) = icon(desktop.as_ref(), root, source, choice, false) else {
         tracing::info!("no tray icon: Icebreak's picture could not be drawn");
         return None;
@@ -93,7 +91,7 @@ impl Shown {
     }
 }
 
-impl icebreak_core::desktop::Tray for Shown {
+impl icebreak_protocol::desktop::Tray for Shown {
     /// The host shows the icon now. Until Linux's bus says which, it does:
     /// the icon appears once a host starts, and `HostChanged` tells if none.
     fn available(&self) -> bool {

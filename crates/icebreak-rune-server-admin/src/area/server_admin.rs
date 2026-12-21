@@ -2,7 +2,7 @@
 //! channels' Show All, the Events list under a server's name and the Server
 //! Boosts dialog.
 
-use icebreak_core::application::Navigation;
+use icebreak_app_state::Navigation;
 use rune::{El, TextEdit, Tx, WakeKey};
 
 use icebreak_rune_kit::layer::Layer;
@@ -91,7 +91,8 @@ fn mfa_wait(w: &mut Window, tx: &mut Tx) -> bool {
 /// Keeps the verification form's text answers and the core's in step:
 /// what is typed goes to the core, once per change.
 fn verification_answers(w: &mut Window) {
-    use icebreak_core::{application::Action, chat::VerificationAnswer};
+    use icebreak_app_state::Action;
+    use icebreak_protocol::chat::VerificationAnswer;
     let fields: Vec<String> = match w
         .client
         .state()

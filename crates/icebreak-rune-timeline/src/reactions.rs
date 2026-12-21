@@ -5,10 +5,8 @@
 
 use std::ops::Range;
 
-use icebreak_core::{
-    application::{Action, ReactionsWindow},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, ReactionsWindow};
+use icebreak_text::i18n::tr;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{avatar, line};

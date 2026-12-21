@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(test)]
+use icebreak_model::chat::sync_list;
+use icebreak_model::chat::{ServerFolder, ServerTag, share_list};
 
 /// When the session of a voice channel with people in it started; none
 /// once it's empty, though Discord's word that it ended may lag.
@@ -23,9 +26,9 @@ pub(super) fn in_voice(snapshot: &Snapshot, channel: &str) -> Vec<VoicePerson> {
 }
 
 /// A server tag as Icebreak's chat shows it.
-pub fn server_tag(tag: Option<icebreak_discord_proto::message::Tag>) -> Option<chat::ServerTag> {
+pub fn server_tag(tag: Option<icebreak_discord_proto::message::Tag>) -> Option<ServerTag> {
     let tag = tag?;
-    Some(chat::ServerTag {
+    Some(ServerTag {
         text: tag.text,
         badge: tag.badge,
         guild: tag.guild,
@@ -33,14 +36,16 @@ pub fn server_tag(tag: Option<icebreak_discord_proto::message::Tag>) -> Option<c
 }
 
 /// Discord's presence as Icebreak's chat names it.
-pub fn presence(presence: icebreak_discord_proto::member_list::Presence) -> chat::Presence {
+pub fn presence(
+    presence: icebreak_discord_proto::member_list::Presence,
+) -> icebreak_model::chat::Presence {
     use icebreak_discord_proto::member_list::Presence as Discord;
     match presence {
-        Discord::Online => chat::Presence::Online,
-        Discord::Mobile => chat::Presence::Mobile,
-        Discord::Idle => chat::Presence::Idle,
-        Discord::DoNotDisturb => chat::Presence::DoNotDisturb,
-        Discord::Offline => chat::Presence::Offline,
+        Discord::Online => icebreak_model::chat::Presence::Online,
+        Discord::Mobile => icebreak_model::chat::Presence::Mobile,
+        Discord::Idle => icebreak_model::chat::Presence::Idle,
+        Discord::DoNotDisturb => icebreak_model::chat::Presence::DoNotDisturb,
+        Discord::Offline => icebreak_model::chat::Presence::Offline,
     }
 }
 
@@ -232,13 +237,11 @@ impl Index {
                 .flat_map(|folder| folder.servers.iter().map(move |id| (id.as_str(), folder)))
                 .collect();
         for server in &snapshot.servers {
-            let folder = folders
-                .get(server.id.as_str())
-                .map(|folder| chat::ServerFolder {
-                    id: format!("{FOLDER_PREFIX}{}", folder.id),
-                    name: folder.name.clone(),
-                    color: folder.color,
-                });
+            let folder = folders.get(server.id.as_str()).map(|folder| ServerFolder {
+                id: format!("{FOLDER_PREFIX}{}", folder.id),
+                name: folder.name.clone(),
+                color: folder.color,
+            });
             let mut indexed = match kept.remove(&server.id) {
                 Some(indexed) if indexed.current(snapshot, server, show_hidden, premium) => indexed,
                 last => {
@@ -249,7 +252,7 @@ impl Index {
                         Some(last) => (last.rooms, Arc::new(listed)),
                         None => (vec![], Arc::new(listed)),
                     };
-                    chat::share_list(&mut rooms, made);
+                    share_list(&mut rooms, made);
                     Indexed {
                         source: server.clone(),
                         show_hidden,
@@ -335,6 +338,6 @@ impl Index {
         servers: &mut Vec<Arc<ChatServer>>,
     ) -> bool {
         self.update(snapshot, show_hidden);
-        chat::sync_list(rooms, self.rooms()) | chat::sync_list(servers, self.servers())
+        sync_list(rooms, self.rooms()) | sync_list(servers, self.servers())
     }
 }

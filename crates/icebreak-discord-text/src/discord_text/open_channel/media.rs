@@ -265,7 +265,10 @@ impl OpenChannel {
         };
         let (discord, done) = (discord.clone(), done.clone());
         self.tasks.spawn(async move {
-            let size = (crate::chat::VIEW_WIDTH, crate::chat::VIEW_HEIGHT);
+            let size = (
+                icebreak_model::chat::VIEW_WIDTH,
+                icebreak_model::chat::VIEW_HEIGHT,
+            );
             let picture = if let Some(kept) = super::render::cached_still(&url, size).await {
                 Ok(kept)
             } else {

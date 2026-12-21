@@ -1,7 +1,9 @@
 //! The menu a caret by the account's mic or headphones opens above it: the
 //! devices to choose from, the one in use marked.
 
-use icebreak_core::{application::Action, i18n::tr, voice};
+use icebreak_app_state::Action;
+use icebreak_model::voice::{Command, Device};
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use crate::{look::type_, window::Window};
@@ -16,7 +18,7 @@ impl WindowDeviceMenu for Window {
         let open = self.areas.profile.device_menu == Some(input);
         self.areas.profile.device_menu = (!open).then_some(input);
         if !open {
-            self.dispatch(Action::Voice(voice::Command::Devices));
+            self.dispatch(Action::Voice(Command::Devices));
         }
     }
 }
@@ -30,7 +32,7 @@ pub fn overlay(w: &Window) -> Option<El> {
     let input = w.areas.profile.device_menu?;
     let look = &w.look;
     let voice = &w.client.state().voice;
-    let (devices, chosen): (&[voice::Device], Option<&str>) = if input {
+    let (devices, chosen): (&[Device], Option<&str>) = if input {
         (&voice.microphones, voice.microphone.as_deref())
     } else {
         (&voice.speakers, voice.speaker.as_deref())
@@ -69,9 +71,9 @@ pub fn overlay(w: &Window) -> Option<El> {
                     let id = id.clone();
                     w.areas.profile.device_menu = None;
                     w.dispatch(Action::Voice(if input {
-                        voice::Command::Microphone(id)
+                        Command::Microphone(id)
                     } else {
-                        voice::Command::Speaker(id)
+                        Command::Speaker(id)
                     }));
                 })
                 .child(

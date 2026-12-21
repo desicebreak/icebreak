@@ -4,7 +4,7 @@
 //! client does: on a tile's edge, before or after it; in its
 //! middle, into a folder it makes or joins (`Action::FileServer`).
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{DragPayload, El, PayloadHover, PointerEvent, Tx, el};
 
 use super::ICON;
@@ -26,7 +26,7 @@ fn destination(item: &Item, dragged: &str, y: f32, height: f32) -> Option<(Strin
     if item.id == dragged {
         return None;
     }
-    let moving_folder = icebreak_core::discord::parse_folder(dragged).is_some();
+    let moving_folder = icebreak_app_state::discord::parse_folder(dragged).is_some();
     let top = y < height / 2.0;
     if moving_folder {
         // A folder moves among the rail's top level: before or after a

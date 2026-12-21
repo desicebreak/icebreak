@@ -1,5 +1,5 @@
 use super::*;
-use crate::registry::Entry;
+use icebreak_plugins_store::registry::Entry;
 
 impl Session {
     pub(super) fn answer_preferences(
@@ -22,7 +22,9 @@ impl Session {
                 // into links, is `messages.intercept`'s, the grant to change
                 // what is sent. `{}` takes back what the plugin asked under
                 // either.
-                let holds = |capability| crate::permissions::check(permissions, capability);
+                let holds = |capability| {
+                    icebreak_plugins_store::permissions::check(permissions, capability)
+                };
                 let denied = if request == call::PickerOptions::default() {
                     holds(Capability::UiModify)
                         .err()
@@ -42,57 +44,69 @@ impl Session {
                     };
                 }
                 if request == call::PickerOptions::default() {
-                    return self.ask_pref(plugin, crate::prefs::Pref::Picker(None));
+                    return self.ask_pref(plugin, icebreak_plugins_ui::prefs::Pref::Picker(None));
                 }
                 match super::super::session_more::picker_options(request) {
-                    Ok(options) => self.ask_pref(plugin, crate::prefs::Pref::Picker(Some(options))),
+                    Ok(options) => self.ask_pref(
+                        plugin,
+                        icebreak_plugins_ui::prefs::Pref::Picker(Some(options)),
+                    ),
                     Err(message) => HostReturn::Error { message },
                 }
             }
             call::method::UI_MEDIA_OPTIONS => {
-                if let Err(denial) = crate::permissions::check(permissions, Capability::UiModify) {
+                if let Err(denial) =
+                    icebreak_plugins_store::permissions::check(permissions, Capability::UiModify)
+                {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
                     };
                 }
                 match call.parse::<call::MediaOptions>() {
                     Ok(request) if request == call::MediaOptions::default() => {
-                        self.ask_pref(plugin, crate::prefs::Pref::Media(None))
+                        self.ask_pref(plugin, icebreak_plugins_ui::prefs::Pref::Media(None))
                     }
                     Ok(request) => match super::super::session_more::media_options(request) {
-                        Ok(options) => {
-                            self.ask_pref(plugin, crate::prefs::Pref::Media(Some(options)))
-                        }
+                        Ok(options) => self.ask_pref(
+                            plugin,
+                            icebreak_plugins_ui::prefs::Pref::Media(Some(options)),
+                        ),
                         Err(message) => HostReturn::Error { message },
                     },
                     Err(error) => wrong_payload(method, error),
                 }
             }
             call::method::VOICE_HIDE_VIDEO => {
-                if let Err(denial) =
-                    crate::permissions::check(permissions, Capability::VoiceControl)
-                {
+                if let Err(denial) = icebreak_plugins_store::permissions::check(
+                    permissions,
+                    Capability::VoiceControl,
+                ) {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
                     };
                 }
                 match call.parse::<call::VoiceHideVideo>() {
                     Ok(request) => match super::super::session_more::hidden_video(request) {
-                        Ok(hidden) => self.ask_pref(plugin, crate::prefs::Pref::HideVideo(hidden)),
+                        Ok(hidden) => self
+                            .ask_pref(plugin, icebreak_plugins_ui::prefs::Pref::HideVideo(hidden)),
                         Err(message) => HostReturn::Error { message },
                     },
                     Err(error) => wrong_payload(method, error),
                 }
             }
             call::method::UI_TIME_OPTIONS => {
-                if let Err(denial) = crate::permissions::check(permissions, Capability::UiModify) {
+                if let Err(denial) =
+                    icebreak_plugins_store::permissions::check(permissions, Capability::UiModify)
+                {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
                     };
                 }
                 match call.parse::<call::TimeOptions>() {
                     Ok(request) => match super::super::session_more::time_options(request) {
-                        Ok(options) => self.ask_pref(plugin, crate::prefs::Pref::Time(options)),
+                        Ok(options) => {
+                            self.ask_pref(plugin, icebreak_plugins_ui::prefs::Pref::Time(options))
+                        }
                         Err(message) => HostReturn::Error { message },
                     },
                     Err(error) => wrong_payload(method, error),
@@ -101,7 +115,7 @@ impl Session {
             call::method::MESSAGES_REVEAL_SPOILERS => match call.parse::<call::RevealSpoilers>() {
                 Ok(request) => self.ask_pref(
                     plugin,
-                    crate::prefs::Pref::Reveal {
+                    icebreak_plugins_ui::prefs::Pref::Reveal {
                         room: request.room,
                         message: request.message,
                     },
@@ -110,7 +124,9 @@ impl Session {
             },
             call::method::UI_SET_SUGGESTIONS => match call.parse::<call::SetSuggestions>() {
                 Ok(request) => match super::super::session_more::suggestions(request) {
-                    Ok(items) => self.ask_pref(plugin, crate::prefs::Pref::Suggestions(items)),
+                    Ok(items) => {
+                        self.ask_pref(plugin, icebreak_plugins_ui::prefs::Pref::Suggestions(items))
+                    }
                     Err(message) => HostReturn::Error { message },
                 },
                 Err(error) => wrong_payload(method, error),

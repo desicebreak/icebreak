@@ -3,11 +3,10 @@
 //! still to come, the command a reply tells of, how a message being sent is
 //! doing, and the note on an answer only this account sees.
 
-use icebreak_core::{
-    application::Action,
-    chat::{self, ChatMessage, UsedCommand},
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::Delivery;
+use icebreak_model::chat::{ChatMessage, UsedCommand};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use super::timeline::GUTTER;
@@ -87,7 +86,7 @@ pub fn forwarded(w: &Window) -> El {
 /// waited too long, that it didn't respond.
 pub fn thinking(w: &Window, message: &ChatMessage) -> El {
     let timed_out = message.timestamp != 0
-        && icebreak_core::clock::now_ms() / 1000 >= message.timestamp + THINKING_SECS;
+        && icebreak_text::clock::now_ms() / 1000 >= message.timestamp + THINKING_SECS;
     if timed_out {
         text(tr("The application did not respond"))
             .font(w.look.size.body())
@@ -146,39 +145,37 @@ pub fn used(w: &Window, used: &UsedCommand) -> El {
 pub fn delivery(w: &Window, message: &ChatMessage) -> Option<El> {
     let look = &w.look;
     let (words, retry, cancel): (String, bool, bool) = match message.delivery {
-        chat::Delivery::Sent => return None,
-        chat::Delivery::Sending if message.attachments.is_empty() => return None,
-        chat::Delivery::Sending => (tr("Sending...").into(), false, true),
+        Delivery::Sent => return None,
+        Delivery::Sending if message.attachments.is_empty() => return None,
+        Delivery::Sending => (tr("Sending...").into(), false, true),
         // Discord's client words a finished upload "Processing..." until
         // the message arrives.
-        chat::Delivery::Uploading(100) => (tr("Processing...").into(), false, false),
-        chat::Delivery::Uploading(percent) => (
+        Delivery::Uploading(100) => (tr("Processing...").into(), false, false),
+        Delivery::Uploading(percent) => (
             i18n::fill(tr("Uploading... {}%"), &[&percent]),
             false,
             false,
         ),
-        chat::Delivery::Waiting => (
+        Delivery::Waiting => (
             tr("Not sent yet. Icebreak sends it when the connection returns.").into(),
             false,
             true,
         ),
         // An app's command, whose row says why.
-        chat::Delivery::Failed if message.item.starts_with("c:") => {
-            (tr("Not sent.").into(), true, true)
-        }
-        chat::Delivery::Failed => (
+        Delivery::Failed if message.item.starts_with("c:") => (tr("Not sent.").into(), true, true),
+        Delivery::Failed => (
             tr("Not sent. The server refused this message.").into(),
             true,
             true,
         ),
     };
-    let failed = message.delivery == chat::Delivery::Failed;
+    let failed = message.delivery == Delivery::Failed;
     let mut line = row().gap(8.0).items_center().child(
         text(words)
             .font(w.look.size.small())
             .color(if failed { look.danger } else { look.muted }),
     );
-    if let chat::Delivery::Uploading(percent) = message.delivery {
+    if let Delivery::Uploading(percent) = message.delivery {
         line = line.child(
             el().w(96.0).h(4.0).radius(2.0).fill(look.raised).child(
                 el().w(96.0 * f32::from(percent.min(100)) / 100.0)
@@ -248,7 +245,7 @@ pub fn post_author(w: &Window) -> Option<&str> {
     let state = w.client.state();
     let room = state.selected_room()?;
     let parent = room.parent.as_deref()?;
-    if room.network != icebreak_core::network::Network::Discord
+    if room.network != icebreak_model::network::Network::Discord
         || !state
             .rooms
             .iter()

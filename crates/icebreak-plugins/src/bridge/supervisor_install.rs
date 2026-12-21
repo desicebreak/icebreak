@@ -8,7 +8,7 @@ impl Bridge {
     /// with what it decided. Every enabled plugin's declaration is given to the
     /// gate here, so a request is checked against the manifest the person
     /// reviewed rather than against what the guest claims.
-    pub fn install_network(&mut self, gate: Arc<crate::network::NetworkGate>) {
+    pub fn install_network(&mut self, gate: Arc<icebreak_plugins_store::network::NetworkGate>) {
         *self
             .shared
             .gate
@@ -34,7 +34,7 @@ impl Bridge {
     /// The parent never fetches a picture for a plugin: bytes come from what a
     /// conversation, a member list or a profile has already shown, which is what
     /// keeps `media.get` from being a request the network gate never saw.
-    pub fn install_pictures(&mut self, pictures: Arc<dyn crate::media::Pictures>) {
+    pub fn install_pictures(&mut self, pictures: Arc<dyn icebreak_plugins_store::media::Pictures>) {
         *self
             .shared
             .pictures
@@ -53,16 +53,21 @@ impl Bridge {
         let inside = (Arc::clone(&shared), url.clone());
         let task = match self.tasks().spawn(Box::pin(async move {
             let (shared, url) = inside;
-            let found = tokio::task::spawn_blocking(move || crate::installing::fetch(&asked)).await;
+            let found = tokio::task::spawn_blocking(move || {
+                icebreak_plugins_store::installing::fetch(&asked)
+            })
+            .await;
             let result = match found {
-                Ok(Ok(crate::installing::Outcome::Plugin(fetched))) => Ok(fetched),
+                Ok(Ok(icebreak_plugins_store::installing::Outcome::Plugin(fetched))) => Ok(fetched),
                 // A repository that holds several plugins: each is installed
                 // by its own address, so say how rather than picking one.
-                Ok(Ok(crate::installing::Outcome::Index { paths, .. })) => Err(format!(
-                    "That repository holds several plugins; install one by its \
+                Ok(Ok(icebreak_plugins_store::installing::Outcome::Index { paths, .. })) => {
+                    Err(format!(
+                        "That repository holds several plugins; install one by its \
                          address, as …#path={}.",
-                    paths.first().cloned().unwrap_or_default()
-                )),
+                        paths.first().cloned().unwrap_or_default()
+                    ))
+                }
                 Ok(Err(error)) => Err(error),
                 Err(error) => Err(format!("the fetch didn't finish: {error}")),
             };
@@ -99,7 +104,7 @@ impl Bridge {
         let task = match self.tasks().spawn(Box::pin(async move {
             let (shared, url) = inside;
             let read = tokio::task::spawn_blocking(move || {
-                crate::marketplace::load_cached(&asked, &cache, refresh)
+                icebreak_plugins_ui::marketplace::load_cached(&asked, &cache, refresh)
             })
             .await;
             let result = match read {
@@ -138,7 +143,10 @@ impl Bridge {
     /// The helper stays up when it is up: its instances are swapped in order,
     /// with the plugins that need this one stopped first and started again after,
     /// so an update leaves no moment in which a dependent runs against nothing.
-    pub fn install(&mut self, package: &crate::store::Package) -> anyhow::Result<()> {
+    pub fn install(
+        &mut self,
+        package: &icebreak_plugins_store::store::Package,
+    ) -> anyhow::Result<()> {
         let plugin = package.id.clone();
         {
             let mut store = self.shared.store();

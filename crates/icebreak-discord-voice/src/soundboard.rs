@@ -2,7 +2,7 @@
 //! playing one for everyone, hearing it first, its favourites, its join
 //! sound, and hearing the sounds others play. Discord only passes on who
 //! played what; each client downloads the sound and mixes it into its own
-//! speakers, which [`crate::hearing::Hearing`] does here, so echo
+//! speakers, which [`icebreak_audio::hearing::Hearing`] does here, so echo
 //! cancellation hears it too.
 
 use std::{
@@ -18,12 +18,9 @@ use icebreak_discord_proto::{
     soundboard::{DEFAULT_VOLUME, JoinSound, MOST_FAVORITES, Sound},
 };
 
-use crate::{
-    hearing::Hearing,
-    video::Video,
-    video_player::Resampler,
-    voice::{SoundChoice, SoundGroup},
-};
+use icebreak_audio::hearing::Hearing;
+use icebreak_media::{video::Video, video_player::Resampler};
+use icebreak_model::voice::{SoundChoice, SoundGroup};
 
 /// Discord takes sounds up to 5.2 s; anything longer is cut there and a
 /// little after, so a file that claims more can't fill the memory.
@@ -444,7 +441,7 @@ impl Files {
 
 /// A sound's file, MP3 or Ogg, as 48 kHz interleaved stereo.
 pub fn decode(data: &[u8]) -> Result<Vec<i16>> {
-    let longest = LONGEST_SECONDS * crate::audio_io::RATE as usize * 2;
+    let longest = LONGEST_SECONDS * icebreak_audio::audio_io::RATE as usize * 2;
     let mut samples = Vec::new();
     stream(data, |piece| {
         samples.extend_from_slice(piece);
@@ -502,7 +499,7 @@ mod tests {
         // sounds come.
         for (name, seconds) in [("soundboard-tone.mp3", 0.5), ("voice-tone.ogg", 2.0)] {
             let samples = decode(&fixture(name)).unwrap();
-            let length = samples.len() as f32 / 2.0 / crate::audio_io::RATE as f32;
+            let length = samples.len() as f32 / 2.0 / icebreak_audio::audio_io::RATE as f32;
             assert!((length - seconds).abs() < 0.1, "{name} lasts {length} s");
             let loudest = samples
                 .iter()

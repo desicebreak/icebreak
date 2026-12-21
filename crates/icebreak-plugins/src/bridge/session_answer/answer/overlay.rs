@@ -1,5 +1,5 @@
 use super::*;
-use crate::registry::Entry;
+use icebreak_plugins_store::registry::Entry;
 
 impl Session {
     pub(super) fn answer_overlay(
@@ -13,7 +13,9 @@ impl Session {
         let method = call.method.as_str();
         match method {
             call::method::OVERLAY_SET | call::method::OVERLAY_CLEAR => {
-                if let Err(denial) = crate::permissions::check(permissions, Capability::Overlay) {
+                if let Err(denial) =
+                    icebreak_plugins_store::permissions::check(permissions, Capability::Overlay)
+                {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
                     };
@@ -45,7 +47,9 @@ impl Session {
                 HostReturn::Ok(serde_json::Value::Bool(true))
             }
             call::method::OVERLAY_PICTURE => {
-                if let Err(denial) = crate::permissions::check(permissions, Capability::Overlay) {
+                if let Err(denial) =
+                    icebreak_plugins_store::permissions::check(permissions, Capability::Overlay)
+                {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
                     };

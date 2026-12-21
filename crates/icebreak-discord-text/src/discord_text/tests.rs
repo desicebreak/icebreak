@@ -1,6 +1,6 @@
 use super::{open_channel::*, render::*, rendered::rendered, *};
-use crate::chat::{self, ForwardFailure};
 use icebreak_discord_proto::ready::Deletes;
+use icebreak_protocol::chat::ForwardFailure;
 
 mod cards;
 mod fake_server;

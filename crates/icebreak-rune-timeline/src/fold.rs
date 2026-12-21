@@ -5,7 +5,7 @@
 //! tall ones; the next cuts them. Shown whole stays in `Window::revealed`,
 //! under `<item>/more`, and goes with the room.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

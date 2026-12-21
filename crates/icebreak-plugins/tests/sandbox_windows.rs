@@ -16,7 +16,7 @@ use std::ffi::OsString;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use icebreak_plugins::spawn::{self, Confine, Stderr};
+use icebreak_plugins_spawn::{self as spawn, Confine, Stderr};
 
 fn helper() -> Option<PathBuf> {
     let program = PathBuf::from(std::env::var_os("ICEBREAK_PLUGINS")?);
@@ -57,10 +57,10 @@ fn contained_check(program: &Path, root: &Path) -> (BTreeMap<String, String>, Ve
         OsString::from(listener.local_addr().unwrap().to_string()),
         module.into_os_string(),
     ];
-    let mut helper = spawn::launch(
+    let mut helper = icebreak_plugins_spawn::launch(
         program,
         &arguments,
-        &spawn::environment(),
+        &icebreak_plugins_spawn::environment(),
         Stderr::Inherit,
         &confine,
     )
@@ -74,7 +74,7 @@ fn contained_check(program: &Path, root: &Path) -> (BTreeMap<String, String>, Ve
     let status = helper.child.wait().expect("it ends");
     assert!(status.success(), "{status:?}\n{text}");
     assert!(
-        spawn::windows::folder_is_low(&confine.cache),
+        icebreak_plugins_spawn::windows::folder_is_low(&confine.cache),
         "the cache isn't labelled Low after the launch"
     );
 
@@ -158,10 +158,10 @@ fn the_helper_starts_and_exits_cleanly_in_its_appcontainer_and_job() {
         memory_bytes: 256 << 20,
     };
     std::fs::create_dir_all(&confine.store).unwrap();
-    let mut helper = spawn::launch(
+    let mut helper = icebreak_plugins_spawn::launch(
         &program,
         &[OsString::from("help")],
-        &spawn::environment(),
+        &icebreak_plugins_spawn::environment(),
         Stderr::Inherit,
         &confine,
     )
@@ -176,7 +176,7 @@ fn the_helper_starts_and_exits_cleanly_in_its_appcontainer_and_job() {
         Some(0),
         "exit {}: {}\n{text}",
         code.map_or("none".to_owned(), |code| format!("{code:#010X}")),
-        code.map_or("", spawn::exit_meaning)
+        code.map_or("", icebreak_plugins_spawn::exit_meaning)
     );
     assert!(text.contains("icebreak-plugins"), "{text}");
 }
@@ -233,7 +233,7 @@ fn the_launched_helper_is_contained_with_its_data_under_the_drive_root() {
 /// found in: missing (made with the label), plain (labelled in place, or
 /// replaced where that is refused), labelled (left alone).
 fn label_the_cache_in(root: &Path) {
-    use spawn::windows::{LowFolder, folder_is_low, prepare_low_folder};
+    use icebreak_plugins_spawn::windows::{LowFolder, folder_is_low, prepare_low_folder};
     let fresh = root.join("fresh").join("cache");
     assert_eq!(prepare_low_folder(&fresh), Ok(LowFolder::Created));
     assert!(folder_is_low(&fresh));
@@ -301,10 +301,10 @@ fn closing_the_job_ends_the_helper() {
         OsString::from("--store"),
         confine.store.clone().into_os_string(),
     ];
-    let mut helper = spawn::launch(
+    let mut helper = icebreak_plugins_spawn::launch(
         &program,
         &arguments,
-        &spawn::environment(),
+        &icebreak_plugins_spawn::environment(),
         Stderr::Null,
         &confine,
     )

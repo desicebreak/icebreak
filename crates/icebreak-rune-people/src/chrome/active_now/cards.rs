@@ -3,11 +3,9 @@
 
 use std::{cmp::Reverse, collections::HashMap};
 
-use icebreak_core::{
-    application::AppState,
-    chat::{Activity, ActivityKind, ChatRoom, Friend, Presence},
-    i18n::{self, tr},
-};
+use icebreak_app_state::AppState;
+use icebreak_model::chat::{Activity, ActivityKind, ChatRoom, Friend, Presence};
+use icebreak_text::i18n::{self, tr};
 
 /// The most faces a row shows before "+N".
 const FACES: usize = 3;

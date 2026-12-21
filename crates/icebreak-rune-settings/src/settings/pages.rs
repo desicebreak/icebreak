@@ -1,9 +1,7 @@
 //! User Settings' Messages page.
 
-use icebreak_core::{
-    application::Action,
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
 use super::{

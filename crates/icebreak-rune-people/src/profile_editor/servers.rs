@@ -1,9 +1,7 @@
 //! Settings' Profiles tabs, and the server the Per-server tab edits.
 
-use icebreak_core::{
-    application::{Action, ProfileEditor},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, ProfileEditor};
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
 use super::{Tab, page_editor, unsaved};

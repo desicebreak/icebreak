@@ -1,6 +1,6 @@
 //! Camera video in Discord calls, over the call's own voice connection.
-//! Icebreak encodes its camera in H264 on the camera's thread and hands each
-//! frame to the call. Everyone else's camera arrives as whole frames, which
+//! Icebreak encodes its camera in H264 on the camera's thread, on a GPU on
+//! Linux and with x264 elsewhere, and hands each frame to the call. Everyone else's camera arrives as whole frames, which
 //! one thread decodes into a feed made at the size its tile shows. A camera
 //! whose tile is out of sight isn't asked for, and its decoder goes.
 
@@ -21,12 +21,14 @@ use icebreak_discord_voice_net::{
 };
 use tokio::sync::Notify;
 
-use crate::{
+#[cfg(not(target_os = "linux"))]
+use icebreak_media::encode::{Effort, Encoder};
+use icebreak_media::{
     camera::{self, Camera},
     decode::Decoder,
-    encode::{CLOCK, Effort, Encoder},
-    picture::{Feed, I420, Turn},
+    encode::CLOCK,
 };
+use icebreak_model::picture::{Feed, I420, Turn};
 
 /// The camera's bitrate, in kbit/s: about what Discord's clients send 720p
 /// at.
@@ -76,7 +78,45 @@ impl Filming {
     /// Opens the camera `id`, or the first, off the call's loop, once the
     /// one filming has closed: one camera at a time. It films into the call
     /// as soon as it opens, and resolves with its first picture, for
+    /// [`Self::opened`]. On Linux a GPU encodes it, and the self-view is
+    /// read back from there; with no GPU that encodes, it fails.
+    #[cfg(target_os = "linux")]
+    pub fn open(&mut self, id: Option<&str>) -> impl Future<Output = Result<Camera>> + use<> {
+        use icebreak_media::camera::gpu::{Encoders, VideoCodec};
+        // SEND_CODEC, as the GPU's encoders name it.
+        const SEND: VideoCodec = VideoCodec::H264;
+        let (replaced, id) = (self.camera.take(), id.map(str::to_owned));
+        let (feed, sender, started) = (self.feed.clone(), self.sender.clone(), self.started);
+        async move {
+            let find = || Encoders::find(SEND, camera::FPS, BITRATE);
+            let encoders = tokio::task::spawn_blocking(find).await??;
+            let make: camera::MakeRawSink = Box::new(move || {
+                let mut encoder = encoders.start();
+                Box::new(move |picture| {
+                    let bounds = (camera::WIDTH, camera::HEIGHT);
+                    let keyframe = sender.take_keyframe_request();
+                    if let Some((data, keyframe)) = encoder.encode(picture, bounds, keyframe) {
+                        let pts = started.elapsed().as_micros() as u64 * CLOCK / 1_000_000;
+                        sender.send(Frame {
+                            data: data.into(),
+                            codec: SEND_CODEC,
+                            timestamp: pts as u32,
+                            keyframe,
+                        });
+                    }
+                    encoder.show(&feed, picture.width, picture.height);
+                })
+            });
+            let size = (camera::WIDTH, camera::HEIGHT, camera::FPS);
+            Camera::start_raw(replaced, id, size, make).await
+        }
+    }
+
+    /// Opens the camera `id`, or the first, off the call's loop, once the
+    /// one filming has closed: one camera at a time. It films into the call
+    /// as soon as it opens, and resolves with its first picture, for
     /// [`Self::opened`].
+    #[cfg(not(target_os = "linux"))]
     pub fn open(&mut self, id: Option<&str>) -> impl Future<Output = Result<Camera>> + use<> {
         Camera::start(self.camera.take(), id.map(str::to_owned), self.sink())
     }
@@ -95,6 +135,7 @@ impl Filming {
 
     /// Where a camera's pictures go: mirrored into the feed, and encoded
     /// into the call.
+    #[cfg(not(target_os = "linux"))]
     fn sink(&self) -> camera::Sink {
         let mut view = self.feed.mirrored_sink();
         let (sender, started) = (self.sender.clone(), self.started);

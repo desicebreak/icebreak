@@ -18,18 +18,18 @@ doctest = false
 default = ["discord"]
 # A theme's .ogg, .opus and .mp3 sounds, which core decodes with the video
 # file reader of its Discord build.
-discord = ["icebreak-core/discord"]
+discord = ["icebreak-audio/discord", "dep:icebreak-discord-voice"]
 # The colours plugins lay over a theme, and the check that they stay readable.
-plugins = ["dep:icebreak-plugins"]
+plugins = ["dep:icebreak-plugins-ui"]
 
 [dependencies]
 anyhow.workspace = true
-# Core's event sounds, their decoder and sample rate, and the old names a
-# theme file may still carry (`legacy`): what keeps this crate under core
-# until the audio crate exists.
-icebreak-core = { path = "../icebreak-core", default-features = false }
+# The event sounds and their sample rate.
+icebreak-audio = { path = "../icebreak-audio" }
+# The decoder of a theme's .ogg, .opus and .mp3 sounds, with Discord.
+icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
 # The check that a colour a plugin sets stays readable.
-icebreak-plugins = { path = "../icebreak-plugins", optional = true }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 # Reads a theme's pictures and checks their size before the window draws them.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
 resvg = { version = "0.51", default-features = false }

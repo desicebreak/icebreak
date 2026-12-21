@@ -9,10 +9,10 @@ pub(super) fn measure(
     playback: Option<SyncSender<Vec<i16>>>,
 ) -> Result<()> {
     if playback.is_some() {
-        crate::audio_io::raise_capture_priority();
+        icebreak_audio::audio_io::raise_capture_priority();
     }
     // Voice settings start the meter again when these change.
-    let modules = crate::voice_modules::get();
+    let modules = icebreak_audio::voice_modules::get();
     let channels = modules.channels();
     let mut stream = open_microphone(microphone, channels)?;
     if !modules.processed() {
@@ -24,7 +24,7 @@ pub(super) fn measure(
     let mut shown = f32::NEG_INFINITY;
     let mut silent = 0u32;
     while !shared.stop.load(Ordering::Relaxed) {
-        let gain = crate::voice_modules::get().boost();
+        let gain = icebreak_audio::voice_modules::get().boost();
         for block in &mut blocks {
             stream.read(block);
             boost(block, gain);
@@ -70,7 +70,7 @@ pub(super) fn measure_raw(
     let mut shown = f32::NEG_INFINITY;
     let mut silent = 0u32;
     while !shared.stop.load(Ordering::Relaxed) {
-        let gain = crate::voice_modules::get().boost();
+        let gain = icebreak_audio::voice_modules::get().boost();
         for block in pair.chunks_mut(BLOCK * usize::from(channels)) {
             stream.read(block);
             silent = if block.iter().all(|sample| *sample == 0) {

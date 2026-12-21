@@ -56,7 +56,7 @@ async fn shows_a_forum_as_discords_client_does() {
     let discord = &fixture.discord;
     let server = fixture.server;
     let guild = fixture.guild.as_str();
-    use icebreak_discord::forum::Emoji;
+    use icebreak_discord_proto::forum::Emoji;
     // Viewing the server subscribes to its threads, and so its forum posts.
     discord.view(guild, Some(&fixture.general));
     // The forum lists among the text channels, and its active posts came
@@ -324,7 +324,7 @@ async fn posts_in_a_forum_as_discords_client_does() {
     assert_eq!(body["auto_archive_duration"], 4320);
     assert_eq!(body["message"]["content"], "It closes.");
     assert_eq!(body["message"]["attachments"][0]["filename"], "notes.txt");
-    use icebreak_discord::notifications::{Change, Level};
+    use icebreak_discord_proto::notifications::{Change, Level};
     let idea = details_tag(&ideas, 0);
     discord
         .edit_thread(&post, &serde_json::json!({"name": "Dragging files"}))
@@ -390,6 +390,6 @@ async fn posts_in_a_forum_as_discords_client_does() {
 }
 
 /// The id of a forum's `index`th tag.
-fn details_tag(forum: &icebreak_discord::ready::Channel, index: usize) -> String {
+fn details_tag(forum: &icebreak_discord_proto::ready::Channel, index: usize) -> String {
     forum.forum.as_deref().unwrap().tags[index].id.clone()
 }

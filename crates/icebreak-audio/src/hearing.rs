@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use icebreak_discord::voice::{CHANNELS, FRAME, Listener};
+use icebreak_discord_voice_net::voice::{CHANNELS, FRAME, Listener};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Someone counts as speaking for this long after their last loud frame.

@@ -1,4 +1,6 @@
 use super::*;
+use icebreak_media::decoders::{ICON_SIDE, decode_icon, decode_picture, decode_svg};
+use icebreak_model::chat::{EFFECT_PICTURE, Picture, VIEW_AVATAR, VIEW_AVATAR_SIDE};
 
 /// Encoded bytes held until a decoder takes its turn. Public pictures
 /// above one cache chunk can be read in place. Small files stay cheaper
@@ -40,7 +42,7 @@ impl Encoded {
 /// A picture decoded from what was downloaded from `url`. When it's an
 /// animation and Icebreak keeps the file on disk, its frames read from there
 /// rather than from a copy in memory.
-pub(crate) fn read_kept(url: &str, mut picture: chat::Picture) -> chat::Picture {
+pub(crate) fn read_kept(url: &str, mut picture: Picture) -> Picture {
     if picture.animation.is_some()
         && let Some(file) = icebreak_discord_api::cache::kept_picture(url)
     {
@@ -305,11 +307,11 @@ impl PictureLoads {
                 None => return,
             },
         };
-        let (width, height) = if pending.url.ends_with(chat::VIEW_AVATAR) {
-            (chat::VIEW_AVATAR_SIDE, chat::VIEW_AVATAR_SIDE)
+        let (width, height) = if pending.url.ends_with(VIEW_AVATAR) {
+            (VIEW_AVATAR_SIDE, VIEW_AVATAR_SIDE)
         } else if pending.url.contains("/banners/") {
             BANNER_SIZE
-        } else if pending.url.ends_with(chat::EFFECT_PICTURE) {
+        } else if pending.url.ends_with(EFFECT_PICTURE) {
             EFFECT_SIZE
         } else if is_frame_layer(&pending.url) {
             FRAME_SIZE
@@ -318,7 +320,7 @@ impl PictureLoads {
         } else if pending.url.contains("/badge-icons/") {
             (BADGE_SIZE, BADGE_SIZE)
         } else {
-            (chat::ICON_SIDE, chat::ICON_SIDE)
+            (ICON_SIDE, ICON_SIDE)
         };
         let Some(decoding) = self.decodes.take(&pending.batch).await else {
             return;
@@ -329,13 +331,13 @@ impl PictureLoads {
             // Keep both bounds in force until that work actually finishes.
             let (_buffer, _decoding) = (buffer, decoding);
             let picture = if icebreak_discord_proto::ready::is_asset_svg(&address) {
-                chat::decode_svg(data.bytes(), width, height)
-            } else if (width, height) == (chat::ICON_SIDE, chat::ICON_SIDE)
+                decode_svg(data.bytes(), width, height)
+            } else if (width, height) == (ICON_SIDE, ICON_SIDE)
                 && let Encoded::Bytes(bytes) = data
             {
-                chat::decode_icon(bytes)
+                decode_icon(bytes)
             } else {
-                chat::decode_picture(data.bytes(), width, height)
+                decode_picture(data.bytes(), width, height)
             };
             picture.map(|picture| read_kept(&address, picture))
         })
@@ -428,7 +430,7 @@ impl Pending {
 
     /// Cancellation and replacement may happen while a blocking decode runs.
     /// Keep the identity check and send under the same lock as cancellation.
-    pub(super) fn show(&self, picture: chat::Picture) {
+    pub(super) fn show(&self, picture: Picture) {
         let pending = locked(&self.pending);
         if let Some(waiting) = pending.get(&self.url)
             && Arc::ptr_eq(&waiting.batch, &self.batch)

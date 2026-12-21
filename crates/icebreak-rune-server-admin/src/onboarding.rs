@@ -1,11 +1,9 @@
 //! Discord server onboarding questions and membership verification (rules
 //! screening) screen (`AppState::onboarding`).
 
-use icebreak_core::{
-    application::{Action, OnboardingScreen},
-    chat::{VerificationAnswer, VerificationKind},
-    i18n::{fill, tr},
-};
+use icebreak_app_state::{Action, OnboardingScreen};
+use icebreak_protocol::chat::{VerificationAnswer, VerificationKind};
+use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};

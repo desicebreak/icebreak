@@ -2,12 +2,13 @@
 //! in what order, where each goes at a size, which the corner shows, the
 //! pixels a tile's frames are made at, and the words under a tile.
 
+use icebreak_model::voice::State;
 use std::collections::BTreeSet;
 
-use icebreak_core::i18n::tr;
-use icebreak_core::voice::{self, Participant};
+use icebreak_model::voice::Participant;
 pub use icebreak_rune_kit::ui::call::Focus;
 pub use icebreak_rune_kit::ui::call::Size;
+use icebreak_text::i18n::tr;
 
 /// Between tiles, and round the stage's edge; none full screen.
 pub const GAP: f32 = 12.0;
@@ -59,7 +60,7 @@ pub fn camera_shown(person: &Participant, disabled: Option<&BTreeSet<String>>) -
 }
 
 impl<'a> Stage<'a> {
-    pub fn of(voice: &'a voice::State) -> Self {
+    pub fn of(voice: &'a State) -> Self {
         Self {
             participants: if voice.active() {
                 &voice.participants

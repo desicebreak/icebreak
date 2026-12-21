@@ -1,7 +1,7 @@
 //! An article or bot card. Attachments reference their embed by index.
 
-use icebreak_core::{
-    chat::{ChatMessage, Embed, Placement},
+use icebreak_model::chat::{ChatMessage, Embed, Placement};
+use icebreak_text::{
     i18n::{self, tr},
     links,
 };
@@ -63,7 +63,7 @@ pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> E
     }
     let mut fields = embed.fields.iter().enumerate().peekable();
     while let Some((i, field)) = fields.next() {
-        let cell = |i: usize, field: &icebreak_core::chat::EmbedField| {
+        let cell = |i: usize, field: &icebreak_model::chat::EmbedField| {
             col()
                 .grow(1.0)
                 .shrink()

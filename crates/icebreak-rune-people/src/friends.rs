@@ -3,11 +3,10 @@
 
 use std::ops::Range;
 
-use icebreak_core::{
-    application::{Action, AppState, DmScreen},
-    chat::{Blocked, Friend, Presence, RelationshipChange},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, AppState, DmScreen};
+use icebreak_model::chat::{Blocked, Friend, Presence};
+use icebreak_protocol::chat::RelationshipChange;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, GrowthSpec, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
 pub use icebreak_rune_kit::ui::friends::FriendTab;

@@ -5,7 +5,8 @@
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{preview, settings_catalog::tap};
-use crate::{prefs::Prefs, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::prefs::Prefs;
 use icebreak_rune_settings::settings::theme_look;
 
 fn open(runtime: &mut Runtime<Window>, section: &str) {

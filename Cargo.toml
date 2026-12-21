@@ -11,7 +11,7 @@ license = "GPL-3.0-or-later"
 # Every crate under crates/ is a member, so a new crate needs no line here.
 members = ["crates/*", "testing/hosts"]
 default-members = [".", "crates/icebreak-plugin-host"]
-exclude = ["vendor/matrix-rtc-livekit", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "plugin-kit"]
+exclude = ["vendor/matrix-rtc-livekit", "vendor/cros-codecs", "vendor/cros-libva", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "vendor/rune-gpu", "vendor/rune-media-surface", "plugin-kit"]
 # icebreak-plugin-host links Luau (mlua) and gix for a helper that only runs
 # while a plugin does. It is a default member because the plugin system is on
 # by default: a build without the helper has the feature and can't run a plugin
@@ -55,7 +55,7 @@ workspace = true
 # The release's features: the window, with Discord. Matrix is optional beside
 # it; scripts/check --matrix checks the builds with Matrix.
 default = ["desktop", "discord", "plugins"]
-matrix = ["icebreak-core/matrix", "icebreak-rune?/matrix"]
+matrix = ["icebreak-core/matrix", "dep:icebreak-matrix", "icebreak-rune?/matrix"]
 # Matrix, with calls on libwebrtc rather than the pure-Rust WebRTC engine
 # they run on by default (docs/matrix/rust-webrtc.md). Going away.
 matrix-libwebrtc = ["matrix", "icebreak-core/matrix-libwebrtc"]
@@ -68,7 +68,7 @@ discord = ["icebreak-core/discord", "icebreak-core/default"]
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
 # the program has only the commands that need no window.
-desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
+desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-rune-kit", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
@@ -81,7 +81,15 @@ serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 icebreak-core = { path = "crates/icebreak-core", default-features = false }
+# What the binary names beside core: the state, the text and the protocol it
+# shares with the window, the push-to-talk keybinds, and Matrix's probes.
+icebreak-app-state = { path = "crates/icebreak-app-state" }
+icebreak-audio = { path = "crates/icebreak-audio" }
+icebreak-matrix = { path = "crates/icebreak-matrix", optional = true }
+icebreak-protocol = { path = "crates/icebreak-protocol" }
+icebreak-text = { path = "crates/icebreak-text" }
 icebreak-rune = { path = "crates/icebreak-rune", optional = true }
+icebreak-rune-kit = { path = "crates/icebreak-rune-kit", default-features = false, optional = true }
 # The themes the icons are drawn in.
 icebreak-themes = { path = "crates/icebreak-themes", default-features = false, optional = true }
 # Its scan code tables, which keybinds heard in other apps are named by, as
@@ -189,11 +197,17 @@ webrtc-sys = { path = "vendor/webrtc-sys" }
 webrtc-sys-build = { path = "vendor/webrtc-sys-build" }
 davey = { path = "vendor/davey" }
 tungstenite = { path = "vendor/tungstenite" }
+cros-codecs = { path = "vendor/cros-codecs" }
+cros-libva = { path = "vendor/cros-libva" }
 const_panic = { git = "https://github.com/jplatte/const_panic", rev = "e0b317a9a7bde2d48a7d15b6a60d70e4a41d3b5f" }
 
-# Icebreak reads Rune's system fonts from /nix/store through a mapping (README.icebreak.md).
+# Rune's crates Icebreak patches, each with its README.icebreak.md: system fonts read
+# from /nix/store through a mapping, and Vulkan imports of NV12 video, one plane per
+# image on NVIDIA.
 [patch."https://github.com/anomalyco/rune"]
 rune-text-fonts = { path = "vendor/rune-text-fonts" }
+rune-gpu = { path = "vendor/rune-gpu" }
+rune-media-surface = { path = "vendor/rune-media-surface" }
 
 [profile.dev]
 debug = "line-tables-only"

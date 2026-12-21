@@ -19,7 +19,7 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 use futures_util::{Stream, StreamExt};
-use icebreak_discord::api::FilePart;
+use icebreak_discord_api::api::FilePart;
 use tokio::{
     sync::mpsc::{self, UnboundedReceiver, UnboundedSender},
     time::{Duration, Instant},
@@ -180,6 +180,7 @@ impl Playback {
             Wake::Report(Some(
                 Report::AudioError(_)
                 | Report::GpuEncodingFallback { .. }
+                | Report::Engines(_)
                 | Report::Sharing { .. }
                 | Report::SourceSize { .. }
                 | Report::SourceTitle(_)

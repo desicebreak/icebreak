@@ -1,10 +1,8 @@
 //! The dialogs a Discord link opens beside the invite's: an application's
 //! authorization with its server list, a gift, and a scheduled event.
 
-use icebreak_core::{
-    application::OAuthDialog,
-    chat::{OAuthGuild, OAuthPreview},
-};
+use icebreak_app_state::OAuthDialog;
+use icebreak_protocol::chat::{OAuthGuild, OAuthPreview};
 
 use super::{press, preview};
 

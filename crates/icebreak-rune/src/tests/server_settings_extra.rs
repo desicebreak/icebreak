@@ -1,15 +1,13 @@
 //! Headless tests for Server Settings' Integrations, Template, Emoji, Stickers,
 //! Soundboard, and Roles pages.
 
-use icebreak_core::{
-    application::{
-        EmojiPage, IntegrationsPage, RoleDraft, RoleTab, RolesPage, ServerSettings, SettingsPage,
-        SoundDraft, SoundboardPage, StickerDraft, StickersPage, TemplatePage,
-    },
-    chat::{
-        GuildSettings, RoleDetail, ServerEmoji, ServerIntegration, ServerRoles, ServerSound,
-        ServerSticker, ServerTemplate, ServerWebhook, SettingsSection, SoundForm, StickerForm,
-    },
+use icebreak_app_state::{
+    EmojiPage, IntegrationsPage, RoleDraft, RoleTab, RolesPage, ServerSettings, SettingsPage,
+    SoundDraft, SoundboardPage, StickerDraft, StickersPage, TemplatePage,
+};
+use icebreak_protocol::chat::{
+    GuildSettings, RoleDetail, ServerEmoji, ServerIntegration, ServerRoles, ServerSound,
+    ServerSticker, ServerTemplate, ServerWebhook, SettingsSection, SoundForm, StickerForm,
 };
 use rune::{Key, KeyEvent, Mods, Runtime};
 
@@ -287,7 +285,7 @@ fn roles_renders_list_and_editor_tabs() {
         hoist: false,
         mentionable: false,
         permissions: 0,
-        icon: icebreak_core::application::PictureEdit::Keep,
+        icon: icebreak_app_state::PictureEdit::Keep,
         emoji: None,
         members: Some(Ok(vec![])),
         member_search: String::new(),

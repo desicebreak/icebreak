@@ -8,13 +8,13 @@
 
 use std::time::{Duration, Instant};
 
-use icebreak_core::{
-    application::Action,
+use icebreak_app_state::Action;
+use icebreak_model::{
     call_details as words,
     chat::{ChatRoom, VoiceRegion},
-    i18n::{self, later, tr},
     voice::{LinkStats, Phase},
 };
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, Tx, WakeKey, col, el, row, text};
 
 use super::popups::Popup;

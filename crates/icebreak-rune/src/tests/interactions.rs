@@ -3,13 +3,11 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{Action, DiscordStopped, MfaPrompt, SelectChoice, SelectMenu},
-    chat::{
-        ButtonStyle, Card, CardButton, CardOption, CardRow, ChatMessage, Event, MfaMethod,
-        UnreadPage,
-    },
+use icebreak_app_state::{Action, DiscordStopped, MfaPrompt, SelectChoice, SelectMenu};
+use icebreak_model::chat::{
+    ButtonStyle, Card, CardButton, CardOption, CardRow, ChatMessage, UnreadPage,
 };
+use icebreak_protocol::chat::{Event, MfaMethod};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

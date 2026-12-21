@@ -1,7 +1,7 @@
 //! Apps' commands: the index the `/` picker reads.
 
 use super::*;
-use icebreak_discord::commands::CommandIndex;
+use icebreak_discord_api::commands::CommandIndex;
 
 const GENERAL: &str = "discord:10:11";
 

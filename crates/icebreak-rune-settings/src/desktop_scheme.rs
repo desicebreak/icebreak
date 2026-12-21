@@ -35,7 +35,10 @@ impl WindowDesktopScheme for Window {
         let Some(handle) = self.around.handle.clone() else {
             return;
         };
+        let root = self.client.root().to_owned();
         self.around.discord_links.work = Some(self.client.runtime().spawn(async move {
+            // An old install's claim becomes this one's first, which Windows has.
+            crate::legacy::carry_links(&handle, &root).await;
             let on = current(&handle).await;
             handle.update(move |window, _| window.around.discord_links.on = on);
         }));
@@ -120,6 +123,17 @@ async fn give_back(handle: &AppHandle<Window>, root: &Path) {
     }
 }
 
+/// Keeps `token` as the previous handler of `scheme` unless one is kept
+/// already: the first, which is the one a person had, stands.
+pub fn keep(root: &Path, scheme: &str, token: &UrlSchemeRestoreToken) -> std::io::Result<()> {
+    let mut kept = read_kept(root);
+    if kept.iter().any(|(kept, _)| kept == scheme) {
+        return Ok(());
+    }
+    kept.push((scheme.to_owned(), token.clone()));
+    write_kept(root, &kept)
+}
+
 pub fn read_kept(root: &Path) -> Vec<(String, UrlSchemeRestoreToken)> {
     std::fs::read_to_string(root.join(KEPT)).map_or_else(|_| Vec::new(), |text| parse_kept(&text))
 }
@@ -173,5 +187,26 @@ mod tests {
         let text = kept_text(&[("discord".to_owned(), token.clone())]);
         assert_eq!(parse_kept(&text), [("discord".to_owned(), token)]);
         assert!(parse_kept("discord not-a-token\n\nnonsense").is_empty());
+    }
+
+    #[test]
+    fn a_note_is_kept_once_and_the_first_stands() {
+        let note = |id: &str| -> UrlSchemeRestoreToken {
+            format!("rune-url-scheme-restore:v1:macos:discord:path={id}")
+                .parse()
+                .expect("a token")
+        };
+        let root = tempfile::tempdir().unwrap();
+        keep(root.path(), "discord", &note("61")).unwrap();
+        keep(root.path(), "discord", &note("62")).unwrap();
+        keep(root.path(), "icebreak", &note("63")).unwrap();
+        let kept = read_kept(root.path());
+        assert_eq!(
+            kept,
+            [
+                ("discord".to_owned(), note("61")),
+                ("icebreak".to_owned(), note("63"))
+            ]
+        );
     }
 }

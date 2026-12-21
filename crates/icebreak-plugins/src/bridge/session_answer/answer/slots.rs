@@ -1,5 +1,5 @@
 use super::*;
-use crate::registry::Entry;
+use icebreak_plugins_store::registry::Entry;
 
 impl Session {
     pub(super) fn answer_slots(
@@ -37,9 +37,10 @@ impl Session {
                 self.paint_slot(shared, plugin, &entry.manifest.parts, request)
             }
             call::method::UI_MARK_ROW | call::method::UI_CLEAR_ROWS => {
-                if let Err(denial) =
-                    crate::permissions::check(permissions, Capability::ChannelsDecorate)
-                {
+                if let Err(denial) = icebreak_plugins_store::permissions::check(
+                    permissions,
+                    Capability::ChannelsDecorate,
+                ) {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
                     };
@@ -61,7 +62,11 @@ impl Session {
                         || request.name.is_some()
                         || request.colour.is_some()
                         || request.section.is_some())
-                        && crate::permissions::check(permissions, Capability::UiModify).is_err()
+                        && icebreak_plugins_store::permissions::check(
+                            permissions,
+                            Capability::UiModify,
+                        )
+                        .is_err()
                     {
                         return HostReturn::Denied {
                             reason: "an order, a name, a colour or a section changes Icebreak's \
@@ -123,7 +128,8 @@ impl Session {
                 // Keeping the person out of their own window is a grant of
                 // its own, red in the review.
                 if request.lock
-                    && let Err(denial) = crate::permissions::check(permissions, Capability::UiLock)
+                    && let Err(denial) =
+                        icebreak_plugins_store::permissions::check(permissions, Capability::UiLock)
                 {
                     return HostReturn::Denied {
                         reason: denial.reason().to_owned(),
@@ -158,7 +164,9 @@ impl Session {
                     .unwrap_or_else(PoisonError::into_inner)
                     .clone();
                 match pictures {
-                    Some(pictures) => crate::media::answer(pictures.as_ref(), &request.url),
+                    Some(pictures) => {
+                        icebreak_plugins_store::media::answer(pictures.as_ref(), &request.url)
+                    }
                     None => HostReturn::Unsupported,
                 }
             }

@@ -37,32 +37,14 @@ mod window;
 #[cfg(test)]
 mod tests;
 
-// What the areas share lives in the `icebreak-rune-kit` crate;
-// each module keeps the path it had.
-#[allow(
-    unused_imports,
-    reason = "kit's modules by the names the rest of the crate has always used"
-)]
-#[cfg(feature = "plugins")]
-pub(crate) use icebreak_rune_kit::plugin_files;
-#[allow(
-    unused_imports,
-    reason = "kit's modules by the names the rest of the crate has always used"
-)]
-pub(crate) use icebreak_rune_kit::{
-    activation, appearance, apply, client, clipboard, code, control_file, custom_sounds, dialogs,
-    fonts, form, idle, link_tip, links, lists, look, markdown, message_table, mobile, notify,
-    permissions, pictures, placement, prefs, profile_kit, profile_look, pump, qr, rail, rich_text,
-    see_through, sidebar_rows, staging, system_clock, theme_art, titlebar, ui, uploads,
-    voice_prefs, widgets, zoom,
-};
-
 use std::{path::PathBuf, sync::Arc};
 
-use icebreak_core::{application::Action, desktop::Desktop, runtime::BackgroundRuntime};
+use icebreak_app_state::Action;
+use icebreak_protocol::{desktop::Desktop, runtime::BackgroundRuntime};
 use rune::{App, AppSpec, ColorScheme, CpuFirst, Titlebar, WindowOptions};
 
-use crate::{client::Client, prefs::Prefs, window::Window};
+use crate::window::Window;
+use icebreak_rune_kit::{client::Client, prefs::Prefs};
 
 #[cfg(desktop)]
 pub use crash_dialog::show as show_crash_dialog;
@@ -71,7 +53,6 @@ pub use desktop::release_discord_links;
 pub use icebreak_rune_settings::updates::{Build, Exit};
 #[cfg(desktop)]
 pub use instance::{claim_instance, instance_id, release_instance};
-pub use links::link_to_open;
 
 /// The app's spec: its title and size, its fonts and its hooks, which the tests
 /// run the window with too.
@@ -88,8 +69,8 @@ pub(crate) fn app_spec() -> AppSpec<Window> {
     // Narrower than the compact layout's breakpoint the window shows one page at a time.
     spec.min_size = Some((360.0, 480.0));
     // DM Sans and Twemoji, which Rune is given in place of its Inter.
-    spec.fonts = fonts::STARTUP;
-    spec.families = (fonts::SANS, "ui-monospace");
+    spec.fonts = icebreak_rune_kit::fonts::STARTUP;
+    spec.families = (icebreak_rune_kit::fonts::SANS, "ui-monospace");
     spec.setup = Some(Window::setup);
     spec.poll = Some(Window::poll);
     spec.on_key = Some(Window::on_key);
@@ -134,13 +115,14 @@ pub fn run(
     root: PathBuf,
     options: Options,
 ) -> anyhow::Result<Exit> {
-    pictures::install();
+    icebreak_rune_kit::pictures::install();
     icebreak_rune_calls::call_video::install_frames();
     let restore = !options.preview && icebreak_core::chat::can_restore(&root);
     let prefs = Prefs::load(&root);
     prefs.voice.apply();
     icebreak_rune_settings::settings::apply(&prefs);
     let gpu = options.gpu.unwrap_or(!prefs.software_rendering);
+    icebreak_rune_calls::call_video::note_renderer(gpu);
     let mut client = Client::new(runtime, root);
     if options.preview {
         client.dispatch(Action::Preview);
@@ -155,7 +137,7 @@ pub fn run(
         crate::shell::set_linux_desktop_id(app_id);
     }
     // Before the window opens, so Windows groups it with its notifications.
-    notify::identity(options.desktop.as_ref(), client.root());
+    icebreak_rune_kit::notify::identity(options.desktop.as_ref(), client.root());
     if let Some(png) = options
         .desktop
         .window_icon_png(client.root(), &prefs.application_icon)
@@ -175,11 +157,11 @@ pub fn run(
     rune::orderly_exit();
     // Closing the window leaves Icebreak running in the tray where there
     // is one; `Window::on_close_request` quits otherwise.
-    let mut app = links::hear_links(keybinds_heard::hear_keys(App::new(spec)))
+    let mut app = icebreak_rune_kit::links::hear_links(keybinds_heard::hear_keys(App::new(spec)))
         .cpu_first(renderer(gpu))
         // Follows the desktop's light or dark, live (see `appearance`).
         .color_scheme(ColorScheme::System)
-        .emoji_family(fonts::TWEMOJI)
+        .emoji_family(icebreak_rune_kit::fonts::TWEMOJI)
         .font_smoothing(prefs.font_smoothing())
         .keep_running()
         .on_focus(Window::on_focus)
@@ -204,17 +186,19 @@ pub fn run(
         window_handle.update(move |w, _| w.window_made(window));
     });
     // Scroll speed: Rune takes the wheel's line when the app is made.
-    if let Some(line) = apply::wheel_line(&prefs) {
+    if let Some(line) = icebreak_rune_kit::apply::wheel_line(&prefs) {
         app = app.wheel_line(line);
     }
     // Icebreak's own title bar: the window opens without the desktop's frame, and
     // the view draws the band (`view/title_bar.rs`). Appearance's switch
     // applies at the next start, as the frame is chosen when the window is made.
-    let own_bar = titlebar::own(&prefs);
-    titlebar::started(own_bar);
+    let own_bar = icebreak_rune_kit::titlebar::own(&prefs);
+    icebreak_rune_kit::titlebar::started(own_bar);
     if own_bar {
-        let discord = titlebar::discord(&prefs);
-        app = app.titlebar(Titlebar::new(titlebar::height(true, discord)).own_frame(true));
+        let discord = icebreak_rune_kit::titlebar::discord(&prefs);
+        app = app.titlebar(
+            Titlebar::new(icebreak_rune_kit::titlebar::height(true, discord)).own_frame(true),
+        );
     }
     // See-through: a window that starts transparent isn't made again for it.
     let backdrop = prefs.see_through.wanted(gpu);

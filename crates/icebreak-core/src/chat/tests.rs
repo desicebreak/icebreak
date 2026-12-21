@@ -1,7 +1,7 @@
 //! Tests of the chat module.
 
-use super::*;
-use crate::voice;
+use icebreak_model::chat::*;
+use icebreak_protocol::chat::*;
 
 #[test]
 fn room_changes_reach_every_network_and_the_rest_their_own() {
@@ -70,7 +70,10 @@ fn room_changes_reach_every_network_and_the_rest_their_own() {
             },
             Route::Matrix,
         ),
-        (Command::Voice(voice::Command::Leave), Route::Voice),
+        (
+            Command::Voice(icebreak_model::voice::Command::Leave),
+            Route::Voice,
+        ),
         (Command::Logout, Route::Matrix),
     ] {
         assert_eq!(command.route(), route);

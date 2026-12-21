@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::message::DecorateRequest;
 
-use crate::slots;
+use icebreak_plugins_ui::slots;
 
 /// How many (plugin, message) answers are kept, the least recently asked
 /// going first: four screenfuls each for a handful of plugins.

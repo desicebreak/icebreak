@@ -11,7 +11,7 @@ use std::{
 };
 
 use anyhow::{Result, bail};
-use icebreak_discord::{
+use icebreak_discord_voice_net::{
     pool::{Encoded, Pool},
     rtp::Codec,
 };
@@ -330,7 +330,8 @@ impl Encoder {
 
     /// Encodes a camera's picture, at least the encoder's size: its top left
     /// corner, when it's larger, as a picture an odd size loses a row or a
-    /// column.
+    /// column. On Linux a Discord call's camera encodes on a GPU
+    /// (`camera::gpu`); a Matrix call's on the Rust engine still comes here.
     pub fn encode_picture(
         &mut self,
         picture: &icebreak_model::picture::I420<'_>,
@@ -519,6 +520,11 @@ fn open_hardware(
         Codec::Av1 => 2,
         Codec::Vp8 => return None,
     };
+    // NVENC, the first encoder the shim tries, starts CUDA, which can hang
+    // beside a VA-API display opening on NVIDIA's driver unless it's
+    // started first.
+    #[cfg(target_os = "linux")]
+    icebreak_media_hw::linux::cuda::start_first();
     let mut report = [0u8; 512];
     // SAFETY: plain values and a buffer of the size given, which the shim
     // ends with a zero.

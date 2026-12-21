@@ -3,10 +3,10 @@
 //! (`reaction_digits`) each carries its number, 1 to 4, in its corner, and
 //! that key reacts from the menu.
 
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
 use std::collections::HashSet;
 
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use rune::{El, Tx, row, text};
 
 pub use icebreak_rune_kit::ui::message_quick::Quick;
@@ -32,7 +32,7 @@ impl WindowMessageQuick for Window {
             return Vec::new();
         };
         let reacts = state.message(item).is_some_and(|message| {
-            message.can_react && state.reacts_in(&room) == icebreak_core::chat::Reacts::Any
+            message.can_react && state.reacts_in(&room) == icebreak_model::chat::Reacts::Any
         });
         if !reacts {
             return Vec::new();

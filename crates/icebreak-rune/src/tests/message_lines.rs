@@ -5,10 +5,8 @@ use icebreak_rune_composer::picker::WindowPicker2;
 use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Action,
-    chat::{ChatMessage, Delivery, Poll, PollAnswer},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatMessage, Delivery, Poll, PollAnswer};
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview};
@@ -65,7 +63,7 @@ fn a_message_still_to_come_says_the_app_is_thinking() {
     let mut runtime = preview();
     let message = last(&mut runtime);
     message.flags = 1 << 7;
-    message.timestamp = icebreak_core::clock::now_ms() / 1000;
+    message.timestamp = icebreak_text::clock::now_ms() / 1000;
     let author = message.author.clone();
     settle(&mut runtime);
     assert!(shows(&runtime, &format!("{author} is thinking…")));
@@ -148,7 +146,7 @@ fn a_poll_picks_before_it_votes_and_shows_results_on_ask() {
                 mine: false,
             },
         ],
-        expiry: Some(icebreak_core::clock::now_ms() / 1000 + 3 * 3600 + 5),
+        expiry: Some(icebreak_text::clock::now_ms() / 1000 + 3 * 3600 + 5),
         finalized: false,
         multiselect: false,
         can_end: false,
@@ -223,7 +221,7 @@ fn the_bell_popover_opens_and_closes_with_its_button() {
 
 #[test]
 fn a_pictures_menu_offers_copy_save_and_links() {
-    use icebreak_core::chat::{Attachment, Placement};
+    use icebreak_model::chat::{Attachment, Placement};
     let mut runtime = preview();
     let message = last(&mut runtime);
     message.attachments = vec![Attachment {
@@ -267,7 +265,7 @@ fn hovering_a_reaction_asks_for_who_reacted() {
     let mut runtime = preview();
     let message = last(&mut runtime);
     message.can_react = true;
-    message.reactions = vec![icebreak_core::chat::Reaction {
+    message.reactions = vec![icebreak_model::chat::Reaction {
         key: "🎉".into(),
         count: 2,
         mine: false,

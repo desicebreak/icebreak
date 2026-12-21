@@ -1,10 +1,8 @@
 //! Renders plugin `Slot::*` trees at their host locations in the Rune window.
 
-use icebreak_core::{
-    application::Action,
-    i18n::tr,
-    plugins::{Input, slots::Slot},
-};
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::{Input, slots::Slot};
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use super::tree;

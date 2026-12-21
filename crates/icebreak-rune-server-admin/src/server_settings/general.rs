@@ -3,17 +3,16 @@
 //! dialog; what's chosen is read by the core and shows before it's saved.
 
 use crate::server_settings::state::WindowServerSettingsState;
-use icebreak_core::application::prelude::*;
+use icebreak_app_admin::prelude::*;
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{
-        AFK_TIMEOUTS, Action, BOOSTED, BoostPage, DESCRIPTION_LIMIT, EngagementPage, ProfilePage,
-        SETUP_TIPS, ServerSettings, SettingsChoice, SettingsToggle, WELCOME, WELCOME_STICKER,
-    },
-    chat::{Picture, ServerPicture},
-    i18n::{self, later, tr},
+use icebreak_app_state::{
+    AFK_TIMEOUTS, Action, BOOSTED, BoostPage, DESCRIPTION_LIMIT, EngagementPage, ProfilePage,
+    SETUP_TIPS, ServerSettings, SettingsChoice, SettingsToggle, WELCOME, WELCOME_STICKER,
 };
+use icebreak_model::chat::Picture;
+use icebreak_protocol::chat::ServerPicture;
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, SurfaceFit, col, el, row, text, text_input};
 
 use super::Drop;

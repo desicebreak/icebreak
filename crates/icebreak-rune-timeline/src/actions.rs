@@ -2,16 +2,14 @@
 //! pending deletion and edit. Rune's edit field is separate from the draft.
 
 use crate::message_menu::WindowMessageMenu;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, Compose},
-    chat::ChatMessage,
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, Compose};
+use icebreak_model::chat::ChatMessage;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, TextEdit, Tx, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button};
@@ -127,7 +125,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             && state
                 .selected
                 .as_deref()
-                .is_some_and(|room| state.reacts_in(room) == icebreak_core::chat::Reacts::Any)
+                .is_some_and(|room| state.reacts_in(room) == icebreak_model::chat::Reacts::Any)
         {
             actions = actions.child(choice(
                 "like",
@@ -161,7 +159,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
                 tr("Create Thread"),
                 |item| Action::NewThread {
                     message: Some(item),
-                    from: icebreak_core::application::ThreadFrom::Message,
+                    from: icebreak_app_state::ThreadFrom::Message,
                 },
                 Some("new-thread/name"),
             ));

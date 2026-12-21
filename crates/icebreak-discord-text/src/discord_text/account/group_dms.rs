@@ -113,12 +113,12 @@ pub(super) fn group_dms(
             let result = discord
                 .discover_servers(category, &query, 24, offset)
                 .await
-                .map(|page| crate::chat::DiscoveryPage {
+                .map(|page| icebreak_model::chat::DiscoveryPage {
                     total: page.total,
                     guilds: page
                         .guilds
                         .into_iter()
-                        .map(|guild| crate::chat::DiscoverableServer {
+                        .map(|guild| icebreak_model::chat::DiscoverableServer {
                             id: guild.id,
                             name: guild.name,
                             description: guild.description,

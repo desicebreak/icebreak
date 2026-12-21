@@ -5,7 +5,7 @@ use super::*;
 fn a_call_sends_what_the_microphone_hears() {
     // A beep isn't speech, but it's loud enough to open the gate anyway
     // with the suppressor off, which would take a steady tone out.
-    crate::noise::set(crate::noise::Suppressor::Off);
+    icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::Off);
     let call = in_the_lounge(async |server| {
         tokio::task::spawn_blocking(beep).await.unwrap();
         tokio::time::sleep(Duration::from_millis(500)).await;
@@ -24,20 +24,22 @@ fn a_call_sends_what_the_microphone_hears() {
 #[test]
 #[ignore = "needs testing/fake_discord.ts, ICEBREAK_DISCORD_TEST_SERVER, ICEBREAK_TEST_AUDIO and sound devices"]
 fn push_to_talk_sends_only_while_the_key_is_held() {
-    crate::noise::set(crate::noise::Suppressor::Off);
-    crate::push_to_talk::set_on(true);
-    crate::push_to_talk::set_release_delay(crate::push_to_talk::DEFAULT_RELEASE_DELAY);
+    icebreak_audio::noise::set(icebreak_audio::noise::Suppressor::Off);
+    icebreak_audio::push_to_talk::set_on(true);
+    icebreak_audio::push_to_talk::set_release_delay(
+        icebreak_audio::push_to_talk::DEFAULT_RELEASE_DELAY,
+    );
     let (up, held) = in_the_lounge(async |server| {
         tokio::task::spawn_blocking(beep).await.unwrap();
         tokio::time::sleep(Duration::from_millis(500)).await;
         let up = newest(&spoken(server));
-        crate::push_to_talk::hold(true);
+        icebreak_audio::push_to_talk::hold(true);
         tokio::task::spawn_blocking(beep).await.unwrap();
-        crate::push_to_talk::hold(false);
+        icebreak_audio::push_to_talk::hold(false);
         tokio::time::sleep(Duration::from_millis(500)).await;
         (up, newest(&spoken(server)))
     });
-    crate::push_to_talk::set_on(false);
+    icebreak_audio::push_to_talk::set_on(false);
     eprintln!("with the key up the fake heard {up}, held {held}");
     assert_eq!(
         up["voiced"].as_u64().unwrap_or(0),
@@ -53,7 +55,7 @@ fn push_to_talk_sends_only_while_the_key_is_held() {
 /// Joins the fake Discord's Lounge, unmutes, runs `during` with the
 /// fake's address, and leaves.
 fn in_the_lounge<T>(during: impl AsyncFnOnce(&str) -> T) -> T {
-    use crate::voice::{Command, Phase, State};
+    use icebreak_model::voice::{Command, Phase, State};
     let server =
         icebreak_discord_proto::client::test_server().expect("ICEBREAK_DISCORD_TEST_SERVER");
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -133,7 +135,7 @@ fn newest(sent: &serde_json::Value) -> serde_json::Value {
 
 /// Two seconds of beeps on the default speakers.
 fn beep() {
-    let mut output = crate::audio_io::Output::<i16>::open(
+    let mut output = icebreak_audio::audio_io::Output::<i16>::open(
         None,
         "Test beeps",
         SAMPLE_RATE,

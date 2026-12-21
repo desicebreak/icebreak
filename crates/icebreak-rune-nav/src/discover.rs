@@ -1,11 +1,9 @@
 //! Server Discovery screen (`DmScreen::Discover`) and Browse Channels screen
 //! (`AppState::browse`) for Community servers.
 
-use icebreak_core::{
-    application::{Action, DiscoverState},
-    chat::DiscoverableServer,
-    i18n::{self, later, tr},
-};
+use icebreak_app_state::{Action, DiscoverState};
+use icebreak_model::chat::DiscoverableServer;
+use icebreak_text::i18n::{self, later, tr};
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, initials, line, small_button};
@@ -202,7 +200,7 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
         .state()
         .servers
         .iter()
-        .any(|s| s.id == icebreak_core::discord::server_id(&guild.id));
+        .any(|s| s.id == icebreak_app_state::discord::server_id(&guild.id));
     let open = id.clone();
     let icon = w
         .icon(guild.icon.as_deref(), 40.0, 12.0)

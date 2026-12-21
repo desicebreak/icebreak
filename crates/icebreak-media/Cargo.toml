@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys"]
+discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan"]
 # The decoders Matrix's pictures use.
 matrix = []
 
@@ -38,7 +38,11 @@ resvg = { version = "0.51", default-features = false }
 gif = "0.14"
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-model = { path = "../icebreak-model" }
-icebreak-discord = { path = "../icebreak-discord", optional = true }
+icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
+icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
+# Decodes watched streams on the GPU, where it can; see docs/client/video.md.
+icebreak-media-hw = { path = "../icebreak-media-hw" }
 livekit.workspace = true
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
@@ -73,7 +77,17 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Cameras, which PipeWire lists and films; see docs/client/video.md.
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["screencast"] }
+
 [dev-dependencies]
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Animated PNGs to read frame timings from, the version the image crate uses.
 png = "0.18"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The test screen a GPU share captures, through PipeWire.
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }
+# Ends a test binary that a hung test holds up, without exit handlers.
+libc = "0.2.191"

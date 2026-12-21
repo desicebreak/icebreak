@@ -10,7 +10,7 @@ pub(super) async fn supervise(
     shared: Arc<Shared>,
     mut commands: tokio::sync::mpsc::UnboundedReceiver<Request>,
     data_dir: PathBuf,
-    stderr: fn() -> spawn::Stderr,
+    stderr: fn() -> icebreak_plugins_spawn::Stderr,
 ) {
     // The last helper finishes stopping first, so this one's process never
     // runs beside it and its exit can't clear what this one set up.
@@ -52,7 +52,7 @@ pub(super) async fn supervise(
             Ending::Asked => return,
             Ending::Idle => continue,
             Ending::Gone(reason) => match restarts.crashed(Instant::now()) {
-                spawn::Next::After(wait) => {
+                icebreak_plugins_spawn::Next::After(wait) => {
                     tracing::warn!(
                         %reason,
                         wait_ms = wait.as_millis() as u64,
@@ -60,7 +60,7 @@ pub(super) async fn supervise(
                     );
                     tokio::time::sleep(wait).await;
                 }
-                spawn::Next::Off(reason) => {
+                icebreak_plugins_spawn::Next::Off(reason) => {
                     stand_down(&shared, &mut commands, None, reason).await;
                     return;
                 }

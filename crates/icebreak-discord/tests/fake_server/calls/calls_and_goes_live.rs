@@ -68,7 +68,7 @@ pub(super) async fn calls_and_goes_live() {
 
     // The call's audio, on the server it moved to: Alice's microphone goes
     // out as Opus, marked speaking, then five silent frames when it stops.
-    let (microphone, input) = icebreak_discord::voice::live_microphone();
+    let (microphone, input) = icebreak_discord_voice_net::voice::live_microphone();
     let track = call.play(input);
     say(&microphone, 15).await;
     track.pause().unwrap();
@@ -360,6 +360,37 @@ pub(super) async fn calls_and_goes_live() {
     assert_eq!(
         video["announced"],
         serde_json::json!({"type": "fixed", "width": 320, "height": 180})
+    );
+    // The fake decodes the first keyframe, as a viewer would show it.
+    let decoded = timeout(WAIT, async {
+        loop {
+            let body = discord
+                .download(&format!("{server}/_control/video"), 1 << 16)
+                .await
+                .unwrap();
+            let streams: serde_json::Value = serde_json::from_slice(&body).unwrap();
+            let found = streams["received"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|found| found["stream"] == mine.stream_key.as_str())
+                .cloned()
+                .unwrap();
+            if found.get("decoded").is_some() || found.get("decodeError").is_some() {
+                return found;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the fake decoded no keyframe");
+    assert_eq!(decoded.get("decodeError"), None, "{decoded}");
+    assert_eq!(
+        (
+            decoded["decoded"]["width"].as_u64(),
+            decoded["decoded"]["height"].as_u64()
+        ),
+        (Some(320), Some(180))
     );
     // What the call's details show: the video's bytes and packets, and the
     // one packet the fake reported lost, resent.

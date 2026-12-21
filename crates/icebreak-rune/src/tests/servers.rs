@@ -3,15 +3,14 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{
-        Action, BrowseChannels, BrowsedChannel, BrowsedKind, InviteDialog, LeaveDialog, Navigation,
-        OnboardingScreen,
-    },
-    chat::{
-        DiscoverableServer, InvitePreview, OnboardingOption, OnboardingPrompt, VerificationAnswer,
-        VerificationField, VerificationForm, VerificationKind,
-    },
+use icebreak_app_state::{
+    Action, BrowseChannels, BrowsedChannel, BrowsedKind, InviteDialog, LeaveDialog, Navigation,
+    OnboardingScreen,
+};
+use icebreak_model::chat::{DiscoverableServer, InvitePreview};
+use icebreak_protocol::chat::{
+    OnboardingOption, OnboardingPrompt, VerificationAnswer, VerificationField, VerificationForm,
+    VerificationKind,
 };
 use rune::{Key, KeyEvent, Mods, Runtime};
 

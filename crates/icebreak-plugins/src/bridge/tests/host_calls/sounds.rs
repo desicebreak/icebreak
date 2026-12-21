@@ -378,7 +378,7 @@ permissions = { capabilities = ["voice.soundboard"] }
 
 #[test]
 fn a_soundboard_sounds_file_is_the_one_discord_address_a_plugin_reaches() {
-    use crate::network::{Target, is_soundboard_sound};
+    use icebreak_plugins_store::network::{Target, is_soundboard_sound};
     let target = |url: &str| Target::parse(url).expect("a URL");
     assert!(is_soundboard_sound(&target(
         "https://cdn.discordapp.com/soundboard-sounds/1234567890"

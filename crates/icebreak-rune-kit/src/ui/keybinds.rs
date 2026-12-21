@@ -1,10 +1,10 @@
 //! State the window keeps between frames for `keybinds`, `keybinds/record`.
 
-use icebreak_core::keybinds::Action;
-use icebreak_core::keybinds::Recorder;
-use icebreak_core::keybinds::Status;
-use icebreak_core::keybinds::TALK_SHORTCUT;
-use icebreak_core::keybinds::Watched;
+use icebreak_protocol::keybinds::Action;
+use icebreak_protocol::keybinds::Recorder;
+use icebreak_protocol::keybinds::Status;
+use icebreak_protocol::keybinds::TALK_SHORTCUT;
+use icebreak_protocol::keybinds::Watched;
 
 /// The watcher, what it watches and what it said of where they work, and
 /// how many watches there have been, so a word from an old one is let go.

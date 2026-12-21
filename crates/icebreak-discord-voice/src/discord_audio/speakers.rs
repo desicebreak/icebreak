@@ -7,7 +7,7 @@ pub(super) const SPEAKER_QUEUE: Duration = Duration::from_millis(60);
 /// Capture works in WebRTC's 10 ms blocks, which are the suppressors'
 /// frames too.
 pub(super) const BLOCK: usize = SAMPLE_RATE as usize / 100;
-const _: () = assert!(BLOCK == crate::noise::BLOCK);
+const _: () = assert!(BLOCK == icebreak_audio::noise::BLOCK);
 /// Opens the speakers and returns them with the queue that feeds them.
 /// Every played frame also goes to `reverse` for echo cancellation.
 pub fn speakers(
@@ -22,7 +22,7 @@ pub fn speakers(
     thread::Builder::new()
         .name("icebreak-discord-out".into())
         .spawn(move || {
-            crate::audio_io::raise_thread_priority("speakers");
+            icebreak_audio::audio_io::raise_thread_priority("speakers");
             // Speakers that go away, such as Bluetooth headphones, open
             // again when they come back.
             let stream = LastingOutput::<i16>::open(

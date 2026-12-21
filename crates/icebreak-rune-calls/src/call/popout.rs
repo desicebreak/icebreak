@@ -2,10 +2,8 @@
 //! the person's picture, with its title) and the window it pops out into
 //! (`popout_window.rs`); the stage and the corner leave out what is popped.
 
-use icebreak_core::{
-    i18n::{self, tr},
-    voice::{Command, SharePhase},
-};
+use icebreak_model::voice::{Command, SharePhase};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, Pixels, SurfaceFit, Tx, col, el, text};
 
 use super::{
@@ -13,10 +11,19 @@ use super::{
     stage::{self, Focus},
     tile_view::watch_status,
 };
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{look::type_, ui::call_video::StreamPicture, window::Window};
+
+/// A tile's picture: a camera's or the share preview's pixels, or a
+/// watched stream's.
+#[derive(Clone, Copy)]
+pub enum Shown<'a> {
+    Pixels(&'a Pixels),
+    Stream(&'a StreamPicture),
+}
+
 /// What a tile shows, wherever it is drawn: the corner, or its window.
 pub struct Source<'a> {
-    pub pixels: Option<&'a Pixels>,
+    pub picture: Option<Shown<'a>>,
     pub title: String,
     /// What the stream or camera is doing while it has no picture.
     pub status: String,
@@ -84,7 +91,7 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
                 _ => tr("Your screen").to_owned(),
             };
             Some(Source {
-                pixels: frames.share_frame.as_ref(),
+                picture: frames.share_frame.as_ref().map(Shown::Pixels),
                 title,
                 status: share_status(voice).to_owned(),
                 live: sharing.phase == SharePhase::Live,
@@ -106,7 +113,7 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
                 &[&name],
             );
             Some(Source {
-                pixels: frames.watching_frames.get(id),
+                picture: frames.watching_frames.get(id).map(Shown::Stream),
                 title,
                 status: watching.map(watch_status).unwrap_or_default(),
                 live: false,
@@ -119,7 +126,7 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
         Focus::Person(id) => {
             let person = voice.participants.iter().find(|person| &person.id == id)?;
             Some(Source {
-                pixels: frames.participant_frames.get(id),
+                picture: frames.participant_frames.get(id).map(Shown::Pixels),
                 title: person.user.clone(),
                 status: stage::status(person).to_owned(),
                 live: false,
@@ -134,8 +141,9 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
 /// The picture of `source`, `width` by `height`, or what it says instead.
 pub fn picture(w: &Window, source: &Source<'_>, width: f32, height: f32) -> El {
     let look = &w.look;
-    match source.pixels {
-        Some(pixels) => el().size(width, height).pixels_fit(pixels, SurfaceFit::Fit),
+    match source.picture {
+        Some(Shown::Pixels(pixels)) => el().size(width, height).pixels_fit(pixels, SurfaceFit::Fit),
+        Some(Shown::Stream(picture)) => picture.fill(el().size(width, height), SurfaceFit::Fit),
         None => col().size(width, height).center().px(16.0).child(
             text(&source.status)
                 .font(type_::ROW)

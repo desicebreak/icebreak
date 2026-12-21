@@ -1,16 +1,44 @@
-use super::*;
+use super::{gpu_watch::GpuWatch, types::GpuTarget, *};
 
-/// Shows someone's stream: whole frames from the connection, decoded, then
-/// scaled down if they don't fit, and plays its sound.
+/// What a watched stream shows, and where it decodes.
+pub(super) struct Shows {
+    /// The largest picture the frames file takes.
+    pub(super) bounds: (u32, u32),
+    /// The GPU to decode on in hardware, when the window handed the
+    /// worker its socket for GPU pictures.
+    pub(super) gpu: Option<GpuTarget>,
+    /// No video at all: the window draws on the CPU.
+    pub(super) sound_only: bool,
+}
+
+/// Shows someone's stream: whole frames from the connection, decoded on
+/// the GPU the window draws on where it can and sent there as they are, or
+/// decoded on the CPU and scaled down if they don't fit; and plays its
+/// sound.
 pub(super) fn watch(
     server: StreamServer,
     mut writer: Writer,
-    (max_width, max_height): (u32, u32),
+    shows: Shows,
     sound: Sound,
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
-    let mut receiver = StreamReceiver::start(server, crate::decode::DECODES.to_vec())?;
+    let (max_width, max_height) = shows.bounds;
+    let mut gpu = match shows.gpu {
+        Some(target) if !shows.sound_only => GpuWatch::open(&target),
+        _ => None,
+    };
+    let decodes = match &gpu {
+        _ if shows.sound_only => {
+            tracing::info!(
+                "the window draws on the CPU, which shows no video: only the sound plays"
+            );
+            vec![]
+        }
+        Some(gpu) => gpu.decodes(),
+        None => crate::decode::DECODES.to_vec(),
+    };
+    let mut receiver = StreamReceiver::start(server, decodes)?;
     let _player = receiver.take_sounds().and_then(|sounds| {
         stream_audio::Player::start(
             sounds,
@@ -34,6 +62,8 @@ pub(super) fn watch(
     // pictures decoded and their size since.
     let mut measured = (Instant::now(), ReceivedSoFar::default());
     let (mut decoded, mut size) = (0u32, (0, 0));
+    // The codec of the last picture, and whether the GPU decoded it.
+    let mut last: Option<(Codec, bool)> = None;
     while !stop.load(Ordering::Relaxed) {
         while let Ok(control) = sound.controls.try_recv() {
             match control {
@@ -49,11 +79,12 @@ pub(super) fn watch(
             let milliseconds = now.duration_since(since).as_millis().max(1) as u64;
             let bits = received.video_bytes.saturating_sub(before.video_bytes) * 8;
             report(Report::Receiving(WatchStats {
-                decoder: decoder.as_ref().map_or("", Decoder::engine).to_owned(),
-                codec: decoder
-                    .as_ref()
-                    .map_or("", |decoder| decoder.codec().name())
-                    .to_owned(),
+                decoder: match (last, &gpu) {
+                    (Some((_, true)), Some(gpu)) => gpu.engine(),
+                    _ => decoder.as_ref().map_or("", Decoder::engine),
+                }
+                .to_owned(),
+                codec: last.map_or("", |(codec, _)| codec.name()).to_owned(),
                 width: size.0,
                 height: size.1,
                 fps: (u64::from(decoded) * 1000 / milliseconds) as u32,
@@ -79,7 +110,7 @@ pub(super) fn watch(
         // Once nothing has shown the stream for a while, its frames aren't
         // decoded either. When the window takes its last picture again, the
         // decoder starts again at a keyframe, which it asks for.
-        if waiting.is_none() && writer.unseen() {
+        if waiting.is_none() && unseen(&writer, gpu.as_ref()) {
             let since = *unseen_since.get_or_insert_with(Instant::now);
             if !resting && since.elapsed() >= REST_AFTER {
                 tracing::info!("nothing shows the stream; decoding stops until something does");
@@ -99,20 +130,54 @@ pub(super) fn watch(
             }
             (resting, asked) = (false, None);
         }
-        if decoder
-            .as_ref()
-            .is_none_or(|decoder| decoder.codec() != frame.codec)
-        {
-            decoder = Some(Decoder::new(frame.codec)?);
-        }
-        let Some(decoder) = decoder.as_mut() else {
-            continue;
+        // Decoded all the same until the decoder rests, since the frames
+        // after it build on it, but not shown while nothing shows them.
+        let show = waiting.is_some() || !unseen(&writer, gpu.as_ref());
+        let on_gpu = gpu.as_ref().is_some_and(|gpu| gpu.takes(frame.codec));
+        let made = match gpu.as_mut() {
+            Some(gpu) if on_gpu => gpu.decode(frame.codec, &frame.data, frame.orientation, show),
+            _ => {
+                if decoder
+                    .as_ref()
+                    .is_none_or(|decoder| decoder.codec() != frame.codec)
+                {
+                    decoder = Some(Decoder::new(frame.codec)?);
+                }
+                let Some(decoder) = decoder.as_mut() else {
+                    continue;
+                };
+                // At the size the window draws it, which is mostly smaller
+                // than the stream's: scaling the picture before it's made
+                // RGBA costs less than the window scaling the RGBA.
+                let most = match writer.wanted() {
+                    Some((width, height)) => (width.min(max_width), height.min(max_height)),
+                    None => (max_width, max_height),
+                };
+                decoder.decode(&frame.data).map(|picture| {
+                    picture.map(|picture| {
+                        if show {
+                            show_stream_picture(
+                                &mut writer,
+                                picture.i420(),
+                                Turn {
+                                    turns: frame.orientation.turns,
+                                    flip: frame.orientation.flip,
+                                },
+                                most,
+                                &mut scratch,
+                                &mut turned,
+                            );
+                        }
+                        (picture.width, picture.height)
+                    })
+                })
+            }
         };
-        let picture = match decoder.decode(&frame.data) {
-            Ok(Some(picture)) => {
+        match made {
+            Ok(Some(made)) => {
                 decoded += 1;
-                size = (picture.width, picture.height);
-                picture
+                size = made;
+                last = Some((frame.codec, on_gpu));
             }
             Ok(None) => continue,
             Err(error) => {
@@ -124,42 +189,27 @@ pub(super) fn watch(
                         failures,
                         keyframe = frame.keyframe,
                         size = frame.data.len(),
+                        on_gpu,
                         "a stream frame didn't decode"
                     );
                 }
                 receiver.request_keyframe();
                 continue;
             }
-        };
-        // Decoded all the same until the decoder rests, since the frames
-        // after it build on it, but not made into a picture nothing shows.
-        if waiting.is_none() && writer.unseen() {
-            continue;
         }
-        // At the size the window draws it, which is mostly smaller than the
-        // stream's: scaling the picture before it's made RGBA costs less than
-        // the window scaling the RGBA.
-        let most = match writer.wanted() {
-            Some((width, height)) => (width.min(max_width), height.min(max_height)),
-            None => (max_width, max_height),
-        };
-        let (width, height) = show_stream_picture(
-            &mut writer,
-            picture.i420(),
-            Turn {
-                turns: frame.orientation.turns,
-                flip: frame.orientation.flip,
-            },
-            most,
-            &mut scratch,
-            &mut turned,
-        );
-        if waiting.take().is_some() {
-            tracing::info!(width, height, codec = ?frame.codec, "showing the stream");
+        if show && waiting.take().is_some() {
+            let (width, height) = size;
+            tracing::info!(width, height, codec = ?frame.codec, on_gpu, "showing the stream");
             report(Report::Streaming);
         }
     }
     Ok(())
+}
+
+/// Whether nothing has taken the stream's pictures for a while, those the
+/// CPU decodes or those the GPU does.
+fn unseen(writer: &Writer, gpu: Option<&GpuWatch>) -> bool {
+    writer.unseen() || gpu.is_some_and(GpuWatch::unseen)
 }
 
 /// Sleeps until the next frame is due, or returns false once told to stop.

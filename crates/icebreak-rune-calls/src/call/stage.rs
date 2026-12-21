@@ -2,11 +2,9 @@
 //! and the words over the stage. Its tiles are `stage_layout.rs`; what it
 //! draws is `stage_view.rs`.
 
-use icebreak_core::{
-    chat::VoicePerson,
-    i18n::{self, tr},
-    voice,
-};
+use icebreak_model::chat::VoicePerson;
+use icebreak_model::voice::State;
+use icebreak_text::i18n::{self, tr};
 
 pub use super::stage_layout::*;
 use icebreak_rune_kit::window::Window;
@@ -150,11 +148,7 @@ pub fn description(w: &Window) -> String {
 }
 
 /// Who watches a stream, in the call's order, but its streamer, in words.
-pub fn stream_viewers(
-    voice: &voice::State,
-    ids: &[String],
-    streamer: Option<&str>,
-) -> Option<String> {
+pub fn stream_viewers(voice: &State, ids: &[String], streamer: Option<&str>) -> Option<String> {
     let names: Vec<&str> = voice
         .participants
         .iter()

@@ -1,13 +1,11 @@
 //! Side panel displaying an open Discord thread (`AppState::aside`) alongside
 //! the current channel, with its timeline, history loader, and composer.
 
-use icebreak_core::{
-    application::{Action, Compose},
-    chat::ChatMessage,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, Compose};
+use icebreak_model::chat::ChatMessage;
 use icebreak_rune_kit::threads::WindowThreads;
 use icebreak_rune_kit::times::WindowTimes;
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, line, small_button};

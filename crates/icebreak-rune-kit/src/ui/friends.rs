@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/friends`.
 
-use icebreak_core::application::AppState;
+use icebreak_app_state::AppState;
 use rune::TextEdit;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

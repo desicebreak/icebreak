@@ -1,7 +1,7 @@
 //! State the window keeps between frames for `plugins`, `plugins/look`.
 
 #[cfg(feature = "plugins")]
-use icebreak_core::plugins::page::View as PluginPageView;
+use icebreak_plugins_ui::page::View as PluginPageView;
 #[cfg(feature = "plugins")]
 use rune::TextEdit;
 #[cfg(feature = "plugins")]
@@ -59,7 +59,7 @@ pub struct PluginsUi {
 #[derive(Default)]
 pub struct Look {
     #[cfg(feature = "plugins")]
-    pub overrides: Option<std::sync::Arc<icebreak_core::plugins::ui::UiOverrides>>,
+    pub overrides: Option<std::sync::Arc<icebreak_plugins_ui::ui::UiOverrides>>,
     /// The development folders' stand-in slots, shown once.
     #[cfg(feature = "plugins")]
     pub previewed: bool,
@@ -101,7 +101,7 @@ impl crate::window::Window {
     /// What a plugin sets of `size`, while one does.
     #[cfg(feature = "plugins")]
     pub fn plugin_size(&self, size: Sized) -> Option<f32> {
-        use icebreak_core::plugins::ui::Size;
+        use icebreak_plugins_ui::ui::Size;
         let size = match size {
             Sized::Text => Size::TextSize,
             Sized::SidebarWidth => Size::SidebarWidth,

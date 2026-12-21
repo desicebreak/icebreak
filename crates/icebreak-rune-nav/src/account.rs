@@ -3,7 +3,8 @@
 //! headphones, Reconnect while offline and Settings. Its popover is
 //! `status`, and the device menus the carets open are `device_menu`.
 
-use icebreak_core::{application::Action, i18n::tr, voice};
+use icebreak_app_state::Action;
+use icebreak_model::voice::{Command, Phase};
 use icebreak_rune_kit::device_menu::WindowDeviceMenu;
 use icebreak_rune_people::status::WindowStatus;
 #[cfg(not(feature = "plugins"))]
@@ -11,6 +12,7 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_settings::settings::WindowSettings;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::avatar;
@@ -122,10 +124,7 @@ fn devices(w: &Window) -> El {
     let state = w.client.state();
     let voice = &state.voice;
     let in_call = voice.active();
-    let ready = matches!(
-        voice.phase,
-        voice::Phase::Connected | voice::Phase::Reconnecting
-    );
+    let ready = matches!(voice.phase, Phase::Connected | Phase::Reconnecting);
     let blocked = voice.speaking_blocked();
     let join = (w.prefs.unmute_on_join, w.prefs.deafen_on_join);
     let muted = if in_call {
@@ -185,7 +184,7 @@ fn devices(w: &Window) -> El {
                 return;
             }
             if in_call {
-                w.dispatch(Action::Voice(voice::Command::Mute(!muted_now)));
+                w.dispatch(Action::Voice(Command::Mute(!muted_now)));
             } else {
                 toggle_on_join(w, false);
             }
@@ -202,7 +201,7 @@ fn devices(w: &Window) -> El {
                     return;
                 }
                 if in_call {
-                    w.dispatch(Action::Voice(voice::Command::Deafen(!deafened_now)));
+                    w.dispatch(Action::Voice(Command::Deafen(!deafened_now)));
                 } else {
                     toggle_on_join(w, true);
                 }

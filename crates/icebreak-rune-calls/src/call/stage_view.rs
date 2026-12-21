@@ -1,7 +1,9 @@
 //! The call as the window draws it: a voice channel's Join, the line over
 //! the stage, the stage's tiles, and the controls under them.
 
-use icebreak_core::{application::Action, chat::ChatRoom, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_model::chat::ChatRoom;
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::{

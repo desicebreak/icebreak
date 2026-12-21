@@ -1,0 +1,29 @@
+[package]
+name = "icebreak-app-admin"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+discord = ["icebreak-app-conversation/discord", "icebreak-app-state/discord", "dep:icebreak-discord-proto"]
+plugins = ["discord", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins"]
+test-fixtures = ["icebreak-app-conversation/test-fixtures", "icebreak-app-state/test-fixtures"]
+
+# The admin area of the application, as extension traits on `Application`.
+[dependencies]
+icebreak-model = { path = "../icebreak-model" }
+icebreak-protocol = { path = "../icebreak-protocol" }
+icebreak-text = { path = "../icebreak-text" }
+icebreak-app-conversation = { path = "../icebreak-app-conversation" }
+icebreak-app-state = { path = "../icebreak-app-state" }
+icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }

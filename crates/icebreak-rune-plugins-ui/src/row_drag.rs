@@ -7,7 +7,8 @@
 //! (`ui.open_beside`); let go anywhere else, or Escape, and nothing happens.
 //! The window draws all of it itself: the plugin never sees the pointer.
 
-use icebreak_core::{i18n::tr, plugins::Input};
+use icebreak_plugins_ui::Input;
+use icebreak_text::i18n::tr;
 use rune::{DragPayload, El, PayloadHover, PointerEvent, Tx, col, el, row, text};
 
 use super::{kit_icons::kit_icon, tabs::send_input};

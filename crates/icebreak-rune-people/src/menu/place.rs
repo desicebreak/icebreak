@@ -7,16 +7,15 @@
 //! switches tick. The header's bell opens the open channel's notification
 //! choices.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::MenuChoice,
-    chat::{Muting, NotificationChange},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::MenuChoice;
+use icebreak_model::chat::{Muting, NotificationChange};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+use icebreak_text::i18n::tr;
 
 use super::{
     Act, Check, Menu, Row,
@@ -76,7 +75,7 @@ impl WindowMenuPlace for Window {
         {
             choices.insert(0, MenuChoice::ExpandThread);
         }
-        if core.may(room, icebreak_core::chat::Permission::ReadHistory) {
+        if core.may(room, icebreak_model::chat::Permission::ReadHistory) {
             let at = choices
                 .iter()
                 .position(|choice| {

@@ -28,9 +28,9 @@ fn main() {
     let include = webrtc_sys_build::webrtc_dir().join("include");
     let third_party = include.join("third_party");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
-    // Linux captures through V4L2, and Windows through DirectShow, both in
-    // the same module of the libwebrtc archive.
-    if matches!(target_os.as_str(), "linux" | "windows") {
+    // Windows captures through DirectShow, in the capture module of the
+    // libwebrtc archive; Linux through PipeWire, in Rust.
+    if target_os == "windows" {
         let mut camera = cc::Build::new();
         camera
             .cpp(true)

@@ -10,10 +10,11 @@ use super::{
     render::{chat_badges, chat_profile, found_in, hits_in, mentioned, with_previews},
     *,
 };
-use crate::chat::{
-    self, EventPreview, GiftPreview, InvitePreview, JoinedServer, MemberChange, Muting,
-    NotificationChange, NotifyLevel, OAuthGuild, OAuthPreview, RelationshipChange, SearchSort,
-    Searched,
+use icebreak_model::chat::{
+    InvitePreview, JoinedServer, Muting, NotificationChange, NotifyLevel, SearchSort, Searched,
+};
+use icebreak_protocol::chat::{
+    EventPreview, GiftPreview, MemberChange, OAuthGuild, OAuthPreview, RelationshipChange,
 };
 
 mod call_requests;

@@ -1,0 +1,138 @@
+//! VA-API on Linux: what a GPU's driver decodes and encodes, decoding
+//! through cros-codecs into DMA-BUFs the window imports, and encoding a
+//! capture's DMA-BUFs after converting them on the GPU.
+//!
+//! libva picks the driver from `LIBVA_DRIVER_NAME`, or from the kernel
+//! driver when it's unset; the window starts the stream worker with the
+//! variable naming [`RenderNode::va_driver`] for the node it decodes on.
+
+use std::rc::Rc;
+
+use anyhow::{Context, Result};
+use cros_codecs::libva::{
+    self, Display, UsageHint, VA_FOURCC_NV12, VA_RT_FORMAT_YUV420, VAEntrypoint, VAProfile,
+};
+
+use super::nodes::RenderNode;
+use crate::{Capabilities, VideoCodec};
+
+mod convert;
+mod decoder;
+mod encoder;
+mod export;
+mod obus;
+mod pool;
+mod prime;
+
+pub use decoder::{Unshowable, VaapiDecoder};
+pub use encoder::VaapiEncoder;
+pub use prime::{CAPTURED_FORMATS, capture_formats};
+
+/// The 8-bit 4:2:0 profiles each codec decodes and encodes in: what
+/// Discord's streams use, and what the decoder imports buffers for.
+const PROFILES: &[(VideoCodec, &[VAProfile::Type])] = &[
+    (
+        VideoCodec::H264,
+        &[
+            VAProfile::VAProfileH264ConstrainedBaseline,
+            VAProfile::VAProfileH264Main,
+            VAProfile::VAProfileH264High,
+        ],
+    ),
+    (VideoCodec::H265, &[VAProfile::VAProfileHEVCMain]),
+    (VideoCodec::Av1, &[VAProfile::VAProfileAV1Profile0]),
+    (VideoCodec::Vp9, &[VAProfile::VAProfileVP9Profile0]),
+];
+
+/// Opens the VA-API display of `node`, with whatever driver libva picks.
+pub fn open(node: &RenderNode) -> Result<Rc<Display>> {
+    if super::cuda::loads_nvidia(node.va_driver()) {
+        super::cuda::start_first();
+    }
+    Display::open_drm_display(&node.path)
+        .with_context(|| format!("VA-API didn't open {}", node.label()))
+}
+
+/// What `node`'s VA-API driver decodes and encodes in hardware. When
+/// `importable` lists the window's `(fourcc, modifier)` pairs, a driver
+/// whose exported NV12 the window can't import decodes nothing.
+pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilities> {
+    let display = open(node)?;
+    let profiles = display
+        .query_config_profiles()
+        .context("VA-API listed no profiles")?;
+    let mut capabilities = Capabilities {
+        gpu: node.label(),
+        ..Capabilities::default()
+    };
+    for &(codec, wanted) in PROFILES {
+        let Some(support) = capabilities.support_mut(codec) else {
+            continue;
+        };
+        for &profile in wanted.iter().filter(|profile| profiles.contains(profile)) {
+            let entrypoints = display
+                .query_config_entrypoints(profile)
+                .unwrap_or_default();
+            support.decode |= entrypoints.contains(&VAEntrypoint::VAEntrypointVLD);
+            support.encode |= entrypoints.iter().any(|entrypoint| {
+                matches!(
+                    *entrypoint,
+                    VAEntrypoint::VAEntrypointEncSlice | VAEntrypoint::VAEntrypointEncSliceLP
+                )
+            });
+        }
+    }
+    if !capabilities
+        .declared()
+        .iter()
+        .any(|(_, support)| support.decode)
+    {
+        return Ok(capabilities);
+    }
+    // A picture tall enough that NVIDIA tiles both its planes alike; the
+    // decoder checks each stream's own pictures too.
+    let refused = match pool::exported_now(&display, (256, 256)) {
+        Ok(buffer) => {
+            let format = (buffer.fourcc, buffer.modifier);
+            (!importable.is_empty() && !importable.contains(&format)).then(|| {
+                format!(
+                    "the window can't import its NV12 with modifier {:#x}",
+                    format.1
+                )
+            })
+        }
+        Err(error) => Some(format!("{error:#}")),
+    };
+    if let Some(refused) = refused {
+        tracing::warn!(
+            gpu = capabilities.gpu,
+            refused,
+            "VA-API decodes, but not into buffers the window can show"
+        );
+        for codec in VideoCodec::ALL {
+            if let Some(support) = capabilities.support_mut(codec) {
+                support.decode = false;
+            }
+        }
+    }
+    Ok(capabilities)
+}
+
+/// A VA surface of `width` by `height` NV12 pixels for the decoder to write.
+fn nv12_surface(display: &Rc<Display>, width: u32, height: u32) -> Result<libva::Surface<()>> {
+    display
+        .create_surfaces(
+            VA_RT_FORMAT_YUV420,
+            Some(VA_FOURCC_NV12),
+            width,
+            height,
+            Some(UsageHint::USAGE_HINT_DECODER),
+            vec![()],
+        )
+        .context("VA-API made no NV12 surface")?
+        .pop()
+        .context("VA-API made no NV12 surface")
+}
+
+#[cfg(test)]
+mod tests;

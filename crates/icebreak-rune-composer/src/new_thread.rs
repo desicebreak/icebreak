@@ -4,10 +4,8 @@
 use icebreak_rune_kit::threads::WindowThreads;
 use std::rc::Rc;
 
-use icebreak_core::{
-    application::{Action, NewThread},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, NewThread};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
 use icebreak_rune_kit::{

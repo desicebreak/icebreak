@@ -4,20 +4,20 @@
 
 use crate::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::picker::WindowPicker;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, AppState},
-    chat::ChatRoom,
-    clock,
-    i18n::{self, tr},
-    network::Network,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_expressions::prelude::*;
+use icebreak_app_state::{Action, AppState};
+use icebreak_model::{chat::ChatRoom, network::Network};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
+use icebreak_text::{
+    clock,
+    i18n::{self, tr},
+};
 use rune::{Align, El, col, el, row, text, text_input};
 
 use crate::composer_tools;
@@ -59,7 +59,7 @@ pub(super) fn look(state: &AppState, room: Option<&ChatRoom>) -> Look {
             )
         });
     let request = room.filter(|room| room.request).map(|room| {
-        if room.category == icebreak_core::discord::SPAM {
+        if room.category == icebreak_app_state::discord::SPAM {
             i18n::fill(tr("Discord thinks {} may be spam"), &[&room.name])
         } else {
             i18n::fill(tr("{} wants to message you"), &[&room.name])

@@ -1,12 +1,13 @@
 //! The chat actor: starts the networks and voice, and routes the UI's commands
 //! to the one a command is for.
+use crate::voice::{Calls, Controller};
+use icebreak_media::voice_devices::DEVICES;
 use std::path::PathBuf;
 
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 #[cfg(feature = "discord")]
-use crate::network::Network;
-use crate::voice;
+use icebreak_model::network::Network;
 
 use icebreak_protocol::chat::*;
 
@@ -19,7 +20,7 @@ pub fn can_restore(root: &std::path::Path) -> bool {
     #[cfg(all(not(feature = "matrix"), feature = "discord"))]
     return {
         let _ = root;
-        icebreak_discord::token::load().is_ok()
+        icebreak_discord_api::token::load().is_ok()
     };
     #[cfg(not(any(feature = "matrix", feature = "discord")))]
     {
@@ -39,7 +40,7 @@ enum Wake {
     #[cfg(feature = "matrix")]
     Matrix(icebreak_matrix::chat::Wake),
     #[cfg(feature = "discord")]
-    Discord(crate::discord_text::Wake),
+    Discord(icebreak_discord_text::discord_text::Wake),
 }
 
 pub async fn run(
@@ -48,7 +49,7 @@ pub async fn run(
     mut commands: UnboundedReceiver<Command>,
     events: UnboundedSender<Event>,
 ) {
-    let remembered = root.join(voice::DEVICES);
+    let remembered = root.join(DEVICES);
     #[cfg(feature = "matrix")]
     let session = match icebreak_matrix::chat::open(root, start).await {
         Ok(session) => session,
@@ -60,14 +61,18 @@ pub async fn run(
     // Discord connects when this device has a linked account; see docs/discord/README.md.
     // Why a linked account isn't running answers the commands that need it.
     #[cfg(feature = "discord")]
-    let (mut discord, mut discord_error) = match crate::discord_text::Chat::start() {
+    let (mut discord, mut discord_error) = match icebreak_discord_text::discord_text::Chat::start()
+    {
         Ok(discord) => (discord, None),
         Err(error) => (None, Some(discord_failed(&error))),
     };
     // Voice reaches Discord through this, so linking and unlinking reach it too.
     #[cfg(feature = "discord")]
-    let linked =
-        tokio::sync::watch::Sender::new(discord.as_ref().map(crate::discord_text::Chat::service));
+    let linked = tokio::sync::watch::Sender::new(
+        discord
+            .as_ref()
+            .map(icebreak_discord_text::discord_text::Chat::service),
+    );
     #[cfg(not(feature = "matrix"))]
     {
         let refused = match start {
@@ -91,13 +96,13 @@ pub async fn run(
             return;
         }
     }
-    let calls = voice::Calls {
+    let calls = Calls {
         #[cfg(feature = "matrix")]
         session: session.lease(),
         #[cfg(feature = "discord")]
         discord: linked.subscribe(),
     };
-    let Ok(mut voice) = voice::Controller::start_remembering(calls, Some(remembered)) else {
+    let Ok(mut voice) = Controller::start_remembering(calls, Some(remembered)) else {
         let _ = events.send(Event::Error(
             "Could not start the voice worker. Restart Icebreak and retry.".into(),
         ));
@@ -115,7 +120,7 @@ pub async fn run(
     let _ = events.send(Event::Connected {
         user: "Discord".into(),
         trusted: true,
-        storage: crate::discord_link::login_storage(),
+        storage: icebreak_discord_text::discord_link::login_storage(),
     });
 
     // The actor waits on network events rather than polling the account or the UI.
@@ -174,7 +179,7 @@ pub async fn run(
                         send_discord_accounts(&events);
                     }
                     Command::Discord(DiscordCommand::SwitchAccount(id)) => {
-                        match icebreak_discord::token::switch(&id) {
+                        match icebreak_discord_api::token::switch(&id) {
                             Ok(()) => {
                                 connect_discord(
                                     &mut discord,
@@ -195,14 +200,14 @@ pub async fn run(
                         send_discord_accounts(&events);
                     }
                     Command::Discord(DiscordCommand::RemoveAccount(id)) => {
-                        let active = icebreak_discord::token::listing()
+                        let active = icebreak_discord_api::token::listing()
                             .ok()
                             .and_then(|listing| listing.active);
                         if active.as_deref() == Some(id.as_str()) {
                             // Its session ends, if Icebreak's QR login made it, and
                             // the next account, if any, takes its place.
                             let kept = stop_discord(&mut discord, &linked, &voice, true);
-                            let remaining = icebreak_discord::token::forget_account(&id);
+                            let remaining = icebreak_discord_api::token::forget_account(&id);
                             match remaining {
                                 Ok(Some(_)) => {
                                     connect_discord(
@@ -230,7 +235,7 @@ pub async fn run(
                             }
                         } else {
                             end_other_session(&id);
-                            if let Err(error) = icebreak_discord::token::forget_account(&id) {
+                            if let Err(error) = icebreak_discord_api::token::forget_account(&id) {
                                 tracing::warn!(%error, "could not forget the Discord login");
                                 let _ = events.send(Event::Error(
                                     "Could not log out of that Discord account.".into(),
@@ -250,11 +255,11 @@ pub async fn run(
                     }
                     command => match discord.as_mut() {
                         Some(discord) => discord.command(command, &events),
-                        None => crate::discord_text::without(
+                        None => icebreak_discord_text::discord_text::without(
                             command,
                             discord_error
                                 .as_deref()
-                                .unwrap_or(crate::discord_text::NOT_LINKED),
+                                .unwrap_or(icebreak_discord_text::discord_text::NOT_LINKED),
                             &events,
                         ),
                     },
@@ -274,13 +279,13 @@ pub async fn run(
                         let mut kept = false;
                         #[cfg(feature = "discord")]
                         {
-                            let active = icebreak_discord::token::listing()
+                            let active = icebreak_discord_api::token::listing()
                                 .ok()
                                 .and_then(|listing| listing.active);
                             if let Some(active) = active {
                                 kept = stop_discord(&mut discord, &linked, &voice, true);
                                 if matches!(
-                                    icebreak_discord::token::forget_account(&active),
+                                    icebreak_discord_api::token::forget_account(&active),
                                     Ok(Some(_))
                                 ) {
                                     connect_discord(
@@ -341,14 +346,14 @@ fn discord_failed(error: &anyhow::Error) -> String {
 /// takes its files. Why it couldn't connect answers the commands that need it.
 #[cfg(feature = "discord")]
 fn connect_discord(
-    discord: &mut Option<crate::discord_text::Chat>,
+    discord: &mut Option<icebreak_discord_text::discord_text::Chat>,
     discord_error: &mut Option<String>,
-    linked: &tokio::sync::watch::Sender<Option<icebreak_discord::service::Discord>>,
-    voice: &voice::Controller,
+    linked: &tokio::sync::watch::Sender<Option<icebreak_discord_api::service::Discord>>,
+    voice: &Controller,
     events: &UnboundedSender<Event>,
 ) {
     stop_discord(discord, linked, voice, false);
-    let started = crate::discord_text::Chat::start()
+    let started = icebreak_discord_text::discord_text::Chat::start()
         .and_then(|started| started.ok_or_else(|| anyhow::anyhow!("its login wasn't saved")));
     match started {
         Ok(started) => {
@@ -361,13 +366,17 @@ fn connect_discord(
             *discord_error = Some(error);
         }
     }
-    linked.send_replace(discord.as_ref().map(crate::discord_text::Chat::service));
+    linked.send_replace(
+        discord
+            .as_ref()
+            .map(icebreak_discord_text::discord_text::Chat::service),
+    );
 }
 
 /// Says which Discord accounts are linked, and which is active.
 #[cfg(feature = "discord")]
 fn send_discord_accounts(events: &UnboundedSender<Event>) {
-    let listing = match icebreak_discord::token::listing() {
+    let listing = match icebreak_discord_api::token::listing() {
         Ok(listing) => listing,
         Err(error) => {
             tracing::warn!(%error, "could not list the Discord accounts");
@@ -401,9 +410,9 @@ fn send_discord_accounts(events: &UnboundedSender<Event>) {
 /// forgotten, which takes how it was linked.
 #[cfg(feature = "discord")]
 fn stop_discord(
-    discord: &mut Option<crate::discord_text::Chat>,
-    linked: &tokio::sync::watch::Sender<Option<icebreak_discord::service::Discord>>,
-    voice: &voice::Controller,
+    discord: &mut Option<icebreak_discord_text::discord_text::Chat>,
+    linked: &tokio::sync::watch::Sender<Option<icebreak_discord_api::service::Discord>>,
+    voice: &Controller,
     log_out: bool,
 ) -> bool {
     if voice
@@ -413,7 +422,7 @@ fn stop_discord(
         .as_deref()
         .is_some_and(|room| Network::of(room) == Network::Discord)
     {
-        voice.command(voice::Command::Leave);
+        voice.command(icebreak_model::voice::Command::Leave);
     }
     linked.send_replace(None);
     let Some(chat) = discord.take() else {
@@ -422,7 +431,7 @@ fn stop_discord(
     if !log_out {
         return false;
     }
-    let origin = icebreak_discord::token::origin();
+    let origin = icebreak_discord_api::token::origin();
     let service = chat.service();
     tokio::spawn(async move {
         if let Err(error) = service.sign_out(origin).await {
@@ -440,14 +449,14 @@ fn stop_discord(
 /// does.
 #[cfg(feature = "discord")]
 fn end_other_session(id: &str) {
-    if !icebreak_discord::token::origin_of(id).ends_session() {
+    if !icebreak_discord_api::token::origin_of(id).ends_session() {
         return;
     }
-    let Ok(token) = icebreak_discord::token::token_of(id) else {
+    let Ok(token) = icebreak_discord_api::token::token_of(id) else {
         return;
     };
     tokio::spawn(async move {
-        let ended = match icebreak_discord::api::Api::new(token) {
+        let ended = match icebreak_discord_api::api::Api::new(token) {
             Ok(api) => api.logout().await,
             Err(error) => Err(error),
         };
@@ -465,12 +474,12 @@ fn end_other_session(id: &str) {
 /// stops it; says whether that session stays, as [`stop_discord`] does.
 #[cfg(feature = "discord")]
 fn unlink_discord(
-    discord: &mut Option<crate::discord_text::Chat>,
-    linked: &tokio::sync::watch::Sender<Option<icebreak_discord::service::Discord>>,
-    voice: &voice::Controller,
+    discord: &mut Option<icebreak_discord_text::discord_text::Chat>,
+    linked: &tokio::sync::watch::Sender<Option<icebreak_discord_api::service::Discord>>,
+    voice: &Controller,
 ) -> bool {
     let kept = stop_discord(discord, linked, voice, true);
-    if let Err(error) = icebreak_discord::token::forget() {
+    if let Err(error) = icebreak_discord_api::token::forget() {
         tracing::warn!(%error, "could not forget the Discord login");
     }
     kept

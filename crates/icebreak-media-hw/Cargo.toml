@@ -1,0 +1,74 @@
+[package]
+name = "icebreak-media-hw"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+[features]
+# Hardware decoding through VA-API on Linux, with cros-codecs, for the stream
+# worker. A binary with it links libva and libva-drm.
+vaapi = ["dep:cros-codecs", "dep:libloading", "dep:tracing"]
+# Screen capture on Linux: the screen cast portal picks a screen or window,
+# and PipeWire hands its pictures over as DMA-BUFs.
+screencast = ["dep:pipewire", "dep:ashpd", "dep:async-io", "dep:tracing"]
+# Hardware encoding through Vulkan Video on Linux, from a capture's DMA-BUFs.
+# A binary with it loads libvulkan when a share starts.
+vulkan = ["dep:vulkanalia", "dep:rune-wgsl"]
+# The test recordings, split into frames, for other crates' tests.
+fixtures = []
+
+# Video on the GPU: what each GPU decodes and encodes in hardware, the frames
+# it hands between processes as GPU buffers (DMA-BUFs on Linux), and the
+# codecs that make them. No CPU codec and no service knowledge: services
+# build their codec lists from `Capabilities`. See
+# docs/client/video.md.
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Sends DMA-BUF file descriptors from the stream worker to the window over a
+# Unix socket (SCM_RIGHTS), without C.
+rustix = { version = "1.1.6", features = ["net", "fs"] }
+# The messages that go with the descriptors.
+serde_json.workspace = true
+# VA-API's stateless decoders (H264, H265, AV1, VP9) and the libva bindings
+# they drive; libva loads the GPU's driver.
+cros-codecs = { version = "0.0.6", features = ["vaapi"], optional = true }
+tracing = { workspace = true, optional = true }
+# Loads libcuda to start CUDA before NVIDIA's VA-API driver does; see
+# src/linux/cuda.rs.
+libloading = { version = "0.8.9", optional = true }
+# PipeWire, the OS's API for screen capture, as libva is for codecs. 0.3.34
+# brings the modifier negotiation DMA-BUFs need, and driving a stream.
+pipewire = { version = "0.10.1", features = ["v0_3_34"], optional = true }
+# The screen cast portal, over D-Bus without C, and a way to wait on it.
+ashpd = { version = "0.13.13", default-features = false, features = ["async-io", "screencast"], optional = true }
+async-io = { version = "2.6", optional = true }
+# Vulkan's API, generated from its registry, for Vulkan Video's encoders
+# (ash's last release has no AV1 encode). Loads libvulkan with libloading.
+vulkanalia = { version = "0.35", features = ["libloading"], optional = true }
+
+[build-dependencies]
+# Compiles the Vulkan encoder's convert pass from WGSL to SPIR-V: Rune's
+# compiler, pure Rust with no dependencies.
+rune-wgsl = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", optional = true }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+# A PipeWire source of the test screen, for measuring a share without the
+# portal's dialog.
+[[example]]
+name = "test_screen_source"
+required-features = ["vaapi", "vulkan", "screencast", "fixtures"]

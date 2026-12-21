@@ -46,6 +46,10 @@ impl Worker {
         let frames = Frames::create(preview_width, preview_height)?;
         frames.set_preview_paused(true);
         let hardware = HARDWARE.load(Ordering::Relaxed);
+        // The window's GPU captures and encodes a screen where it can, and
+        // the window previews the same pictures.
+        let display = icebreak_media_hw::display::get().filter(|display| hardware && display.gpu);
+        let gpu = window_gpu(display, &frames)?;
         // The menu shows the checkbox of the encoding Settings chose, so
         // x264 standing in for a GPU without an encoder follows the GPU's.
         let high_quality = if hardware {
@@ -73,8 +77,10 @@ impl Worker {
                 Effort::Light
             },
             enhanced_preview,
+            engines: engines::cached(gpu.as_ref().map(|(target, _)| target)),
+            gpu: gpu.as_ref().map(|(target, _)| target.clone()),
         };
-        let (worker, reports) = Self::start(&job)?;
+        let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
         Ok((worker, frames, reports))
     }
 
@@ -104,6 +110,11 @@ impl Worker {
         volume: f32,
     ) -> Result<(Self, Frames, mpsc::UnboundedReceiver<Report>)> {
         let frames = Frames::create(WATCH_WIDTH, WATCH_HEIGHT)?;
+        let display = icebreak_media_hw::display::get();
+        // A window that said it draws on the CPU shows no video; one that
+        // hasn't said, as in tests, gets the CPU's pictures.
+        let sound_only = cfg!(target_os = "linux") && display.as_ref().is_some_and(|d| !d.gpu);
+        let gpu = window_gpu(display.filter(|_| !sound_only), &frames)?;
         let job = Job::Watch {
             server: server.clone(),
             frames: frames.path().context("the video frames file has no name")?,
@@ -112,8 +123,10 @@ impl Worker {
             speakers,
             deafened,
             volume,
+            gpu: gpu.as_ref().map(|(target, _)| target.clone()),
+            sound_only,
         };
-        let (worker, reports) = Self::start(&job)?;
+        let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
         Ok((worker, frames, reports))
     }
 
@@ -183,6 +196,14 @@ impl Worker {
     }
 
     pub(super) fn start(job: &Job) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
+        Self::start_with(job, |_| {})
+    }
+
+    /// As [`Self::start`], with `configure` adding to the worker's command.
+    fn start_with(
+        job: &Job,
+        configure: impl FnOnce(&mut Command),
+    ) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
         // Tests run from their own binary, so they name Icebreak's.
         let program = match std::env::var_os("ICEBREAK_STREAM_WORKER") {
             Some(program) => PathBuf::from(program),
@@ -199,9 +220,11 @@ impl Worker {
         if icebreak_model::picture::wakes_for_frames() {
             command.env(FRAME_LINES, "1");
         }
-        let mut child = command
-            .spawn()
-            .context("could not start the stream worker")?;
+        configure(&mut command);
+        let spawned = command.spawn();
+        // The worker's ends of anything handed over close here with it.
+        drop(command);
+        let mut child = spawned.context("could not start the stream worker")?;
         let mut stdin = child.stdin.take();
         let stdout = child.stdout.take();
         if let Some(stderr) = child.stderr.take()
@@ -221,6 +244,11 @@ impl Worker {
         };
         let child = Arc::new(Mutex::new(child));
         let mut last = Last::new(job);
+        // A share keeps what encodes it for the next, or forgets it if it fails.
+        let share_gpu = match job {
+            Job::Share { gpu, .. } => Some(gpu.clone()),
+            _ => None,
+        };
         let waited = child.clone();
         // The caller's, so a test's logger hears this thread too.
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
@@ -238,7 +266,17 @@ impl Worker {
                         continue;
                     }
                     match serde_json::from_str::<Report>(&line) {
+                        Ok(Report::Engines(found)) => {
+                            if let Some(gpu) = &share_gpu {
+                                engines::remember(gpu.clone(), found);
+                            }
+                        }
                         Ok(report) => {
+                            if share_gpu.is_some()
+                                && matches!(report, Report::Ended { error: Some(_) })
+                            {
+                                engines::forget();
+                            }
                             ended |= matches!(report, Report::Ended { .. });
                             last.saw(&report);
                             if reports.send(report).is_err() {
@@ -249,6 +287,9 @@ impl Worker {
                     }
                 }
                 if !ended {
+                    if share_gpu.is_some() {
+                        engines::forget();
+                    }
                     last.log(exited(&waited));
                     let _ = reports.send(Report::Ended {
                         error: Some(unexpected.into()),
@@ -422,3 +463,50 @@ impl Drop for Worker {
         let _ = child.wait();
     }
 }
+
+/// The window's GPU, for a worker to decode or encode on, and the end of
+/// the socket the worker sends the window its pictures over; none where
+/// the window hasn't named its GPU, and off Linux.
+#[cfg(target_os = "linux")]
+fn window_gpu(
+    display: Option<icebreak_media_hw::display::Display>,
+    frames: &Frames,
+) -> Result<Option<(GpuTarget, std::os::fd::OwnedFd)>> {
+    display
+        .and_then(|display| Some((display.render_node?, display.formats)))
+        .map(|(node, importable)| {
+            let (receiver, worker_end) = icebreak_media_hw::linux::channel::pair()?;
+            frames.set_gpu(receiver);
+            let target = GpuTarget {
+                node: node.into(),
+                importable,
+            };
+            Ok((target, worker_end))
+        })
+        .transpose()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn window_gpu(
+    _: Option<icebreak_media_hw::display::Display>,
+    _: &Frames,
+) -> Result<Option<(GpuTarget, ())>> {
+    Ok(None)
+}
+
+/// Hands the worker the window's GPU [`window_gpu`] found: names its libva
+/// driver, which a host may set for another GPU, and gives it its end of
+/// the socket.
+#[cfg(target_os = "linux")]
+fn hand_gpu(command: &mut Command, gpu: Option<(GpuTarget, std::os::fd::OwnedFd)>) {
+    if let Some((target, worker_end)) = gpu {
+        let node = icebreak_media_hw::linux::RenderNode::at(target.node);
+        if let Some(driver) = node.va_driver() {
+            command.env("LIBVA_DRIVER_NAME", driver);
+        }
+        icebreak_media_hw::linux::channel::hand_to_child(command, worker_end);
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hand_gpu(_: &mut Command, _: Option<(GpuTarget, ())>) {}

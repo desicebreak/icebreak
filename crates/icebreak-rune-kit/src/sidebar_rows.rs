@@ -6,11 +6,9 @@
 
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
-use icebreak_core::{
-    application::{AppState, Navigation},
-    chat::ChatRoom,
-    i18n::tr,
-};
+use icebreak_app_state::{AppState, Navigation};
+use icebreak_model::chat::ChatRoom;
+use icebreak_text::i18n::tr;
 
 use crate::lists::Row;
 
@@ -97,7 +95,7 @@ fn server_rows(
     rows: &mut Vec<Row>,
     query: &str,
     voice_all: bool,
-    server: &icebreak_core::chat::ChatServer,
+    server: &icebreak_model::chat::ChatServer,
     matches: &dyn Fn(&ChatRoom) -> bool,
 ) -> Range<usize> {
     let voice_open = !query.is_empty() || voice_all;

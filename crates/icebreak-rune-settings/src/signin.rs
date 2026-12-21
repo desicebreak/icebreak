@@ -3,10 +3,8 @@
 //! "Signing in"). The words are in the catalogs under their
 //! English text.
 
-use icebreak_core::{
-    application::{Action, DiscordLink},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, DiscordLink};
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line};

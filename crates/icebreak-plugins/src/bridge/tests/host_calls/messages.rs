@@ -99,7 +99,7 @@ permissions = { capabilities = ["messages.send"] }
     assert!(matches!(answer, HostReturn::Pending { .. }), "{answer:?}");
     let notices: Vec<Notice> = notices.try_iter().collect();
     assert!(notices.iter().any(|notice| matches!(notice,
-        Notice::Slot(slots::Output::Pref { pref: crate::prefs::Pref::Reveal { room, message: None }, .. })
+        Notice::Slot(slots::Output::Pref { pref: icebreak_plugins_ui::prefs::Pref::Reveal { room, message: None }, .. })
             if room == "discord:1:2")));
     assert!(notices.iter().any(|notice| matches!(
         notice,
@@ -193,7 +193,7 @@ permissions = { capabilities = ["ui.modify"] }
     session.paint(&shared, Instant::now());
     let given = notices.try_iter().any(|notice| {
         matches!(notice,
-        Notice::Slot(slots::Output::Pref { pref: crate::prefs::Pref::Time(Some(time)), .. })
+        Notice::Slot(slots::Output::Pref { pref: icebreak_plugins_ui::prefs::Pref::Time(Some(time)), .. })
             if time.same_day.as_deref() == Some("[Today at] HH:mm"))
     });
     assert!(given);

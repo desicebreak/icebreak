@@ -2,11 +2,10 @@
 //! to a row, each played on a click, heard first from its speaker and
 //! starred as a favourite.
 
-use icebreak_core::{
-    application::Action,
-    i18n::{self, tr},
-    voice::{self, Command},
-};
+use icebreak_app_state::Action;
+use icebreak_model::voice::Command;
+use icebreak_model::voice::{SoundChoice, SoundGroup};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
@@ -25,7 +24,7 @@ const SOUND: f32 = 36.0;
 pub fn sound_board(
     w: &Window,
     title: &str,
-    groups: &[voice::SoundGroup],
+    groups: &[SoundGroup],
     note: Option<&str>,
     extras: bool,
     chosen: fn(&mut Window, &str),
@@ -85,7 +84,7 @@ pub fn sound_board(
 /// its star.
 fn sound_button(
     w: &Window,
-    sound: &voice::SoundChoice,
+    sound: &SoundChoice,
     enabled: bool,
     extras: bool,
     chosen: fn(&mut Window, &str),

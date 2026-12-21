@@ -1,9 +1,9 @@
 //! Round 20 in the application: streamer mode's say for plugins.
 
 use super::*;
-use crate::plugins::prefs::{Pref, PrivacyAsk};
-use crate::plugins::slots::{Output, Slots};
-use crate::plugins::ui::PluginName;
+use icebreak_plugins_ui::prefs::{Pref, PrivacyAsk};
+use icebreak_plugins_ui::slots::{Output, Slots};
+use icebreak_plugins_ui::ui::PluginName;
 
 /// Plugins' says in streamer mode are read back with their names and
 /// reasons, holding it on apart from keeping it off; a plugin turned off

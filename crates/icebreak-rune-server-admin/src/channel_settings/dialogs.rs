@@ -2,12 +2,11 @@
 //! when a change would take a permission from this account, and Add's
 //! picker of roles and members.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ChannelInput, ChannelSettingsScreen, OverwriteConfirm},
-    chat::ChannelOverwrite,
-    i18n::{fill, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, OverwriteConfirm};
+use icebreak_protocol::chat::ChannelOverwrite;
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::super::server_settings::over;
@@ -28,7 +27,7 @@ pub fn confirm_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
     };
     let channel = {
         let title = app.channel_title(&core.room);
-        if core.kind == icebreak_core::chat::ChannelKind::Text {
+        if core.kind == icebreak_model::chat::ChannelKind::Text {
             format!("#{title}")
         } else {
             title

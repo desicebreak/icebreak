@@ -1,13 +1,10 @@
 //! Voice's camera and streams card, with the camera tried in Settings, and
 //! the folded card of how Discord calls send the microphone.
 
-use icebreak_core::{
-    camera::Camera,
-    i18n::{self, tr},
-    picture::Feed,
-    voice::Command,
-    voice_modules::{DEFAULT_KBPS, LEAST_KBPS, MOST_BOOST_DB, MOST_KBPS},
-};
+use icebreak_audio::voice_modules::{DEFAULT_KBPS, LEAST_KBPS, MOST_BOOST_DB, MOST_KBPS};
+use icebreak_media::camera::Camera;
+use icebreak_model::{picture::Feed, voice::Command};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, SurfaceFit, col, el, text};
 
 use super::super::{
@@ -34,7 +31,7 @@ pub(super) fn test_camera(w: &mut Window) {
     match Camera::open(camera.as_deref(), Box::new(feed.sink())) {
         Ok(camera) => ui.camera = Some((camera, feed)),
         Err(error) => {
-            ui.camera_note = icebreak_core::voice::said(
+            ui.camera_note = icebreak_model::voice::said(
                 &error.to_string(),
                 tr("Could not start your camera."),
                 tr("No camera found. Connect one and try again."),

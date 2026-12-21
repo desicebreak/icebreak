@@ -84,6 +84,20 @@ way or a voice state of its own session.
 Camera video works in server voice channels and DM calls; see
 [Camera video](#camera-video). Go Live is in [go-live.md](go-live.md).
 
+A call is `crates/icebreak-discord-voice/src/discord_voice.rs` and its modules
+in `discord_voice/`. `discord_voice::call` joins (`join.rs`: asking Discord,
+then connecting, with commands answered meanwhile), then runs a `CallSession`
+(`session.rs`), which holds everything the call keeps. Its loop brings the
+call up to date with Discord's snapshot, waits on one `select!`, and hands
+what happened to a method in the module for that part of the call: commands
+and the camera in `commands.rs`, going live in `streams.rs`, watching streams
+in `watching.rs`, ringing a DM call in `ringing.rs`, the soundboard in
+`sounds.rs`, and the gateway's events in `live.rs`. A method that can end the
+call returns a `Flow`, `Leave` when the user or Discord ended it; one that
+fails returns the error the call ends with. Either way `CallSession::leave`
+then waits briefly for soundboard sounds still being sent, stops sharing,
+watching and the camera, and leaves the voice server and Discord.
+
 Since March 2026, Discord voice requires its end-to-end encryption, DAVE, and
 [rejects clients without
 it](https://support.discord.com/hc/en-us/articles/38749827197591-A-V-E2EE-Enforcement-for-Non-Stage-Voice-Calls).
@@ -115,8 +129,8 @@ through a made-up room, then talks over it: both take 39 dB of echo out
 -50 dBFS voice to within 1 dB of each other.
 
 Opus is [ropus](https://crates.io/crates/ropus) (`crates/icebreak-opus`, re-exported as
-`icebreak_discord::opus`, and the Opus of Matrix calls on the Rust engine
-too), a Rust port of libopus that encodes and decodes bit-exactly as libopus's
+`icebreak_discord_voice_net::opus`, and the Opus of Matrix calls on the Rust
+engine too), a Rust port of libopus that encodes and decodes bit-exactly as libopus's
 fixed-point build does and takes libopus's controls, so the wrapper sets
 the same ones (bitrate, variable bitrate, and FEC with a 5% loss estimate
 for voice). It was picked over opus-rs, the other Rust Opus with an encoder,
@@ -275,7 +289,7 @@ and unknown until two reports came. The grades are Discord's: bad past
 500 ms or 10% lost, average past 250 ms or 5%, fine below; the icon is
 grey until the first ping.
 
-The call's thread writes these into `icebreak_discord::call_stats::CallStats`.
+The call's thread writes these into `icebreak_discord_voice_net::call_stats::CallStats`.
 Icebreak copies the pings out only when the tooltip opens and each second while
 the popout is open. The state the UI refreshes from changes only when the
 grade or the encryption does. `talks_to_the_fake_server` checks the ping and
@@ -466,8 +480,10 @@ stream at rid "100", at most 1280×720 and 30 frames a second. Discord's
 clients offer a second layer at quality 50; Icebreak sends one, as its Go Live
 does. Turning it off sends op 12 again with a video SSRC of 0 and no
 streams. Icebreak offers H264 to encode, as for Go Live, and both H264 and VP8 to
-decode. The camera's pictures go to x264 on the camera's own thread, at Go
-Live's lighter effort and 1.5 Mbit/s, and each frame to the call's thread, which encrypts it with DAVE
+decode. The camera's pictures are encoded on the camera's own thread at
+1.5 Mbit/s: on Linux by a GPU, which also scales the self-view, and nothing
+else (see [Cameras on Linux](../client/video.md#cameras-on-linux)); elsewhere
+by x264 at Go Live's lighter effort. Each frame goes to the call's thread, which encrypts it with DAVE
 and sends it as Go Live's packetizer does: sender reports, a resend from RTX
 for each NACK, and a keyframe when someone asks with a PLI. A frame the
 call's thread can't take in time is dropped, and the next one is a keyframe.
@@ -574,7 +590,7 @@ Discord never hears of, as its client's `sendBotMessage` makes one: "It
 appears you've been by yourself in this call for more than 3 minutes. The
 bandwidth patrol has asked me to disconnect you to save bandwidth. That stuff
 doesn't grow on trees!" It stays until dismissed or Icebreak closes. The
-timer is in `discord_voice.rs`, the note `Discord::bot_message`;
+timer is in `discord_voice/session.rs`, the note `Discord::bot_message`;
 `a_dm_call_left_alone_ends_with_a_note` checks both against the fake with a
 shorter wait.
 
@@ -910,7 +926,7 @@ settings finds them in one place.
   sends. Patched voice modules send up to 510 or 512; Icebreak stops at 384,
   so Discord's servers never see more than its own app sends. A bitrate
   kept past 384 by an earlier build reads as 384, and
-  `icebreak_discord::voice::set_bitrate` holds the encoder within 8 to 384
+  `icebreak_discord_voice_net::voice::set_bitrate` holds the encoder within 8 to 384
   too.
 - Microphone boost (`boost_db`, 0 to 40 dB) raises the microphone as it's
   read, before anything else hears it, clipping at full scale.

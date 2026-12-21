@@ -4,7 +4,8 @@
 //! (the corner of it away from the window's) makes it larger or smaller,
 //! its shape kept.
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{Drag, El, Phase, col, el, row, text};
 
 use super::{

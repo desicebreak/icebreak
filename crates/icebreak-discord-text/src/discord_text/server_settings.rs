@@ -14,7 +14,7 @@ use super::{
     own_profile::{picture, read_shaped},
     *,
 };
-use crate::chat::{
+use icebreak_protocol::chat::{
     Ban, BansAction, GuildSettings, MfaMethod, RoleMember, ServerIntegration, ServerPicture,
     ServerProfile, ServerSettingsChange, ServerSettingsExtraAction, ServerSettingsExtraOutcome,
     ServerSettingsPage, ServerTemplate, ServerWebhook, SettingsSection,

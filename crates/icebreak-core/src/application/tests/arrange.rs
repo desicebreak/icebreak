@@ -1,8 +1,8 @@
 //! Dragging a Discord server's channels and categories in its channel list.
 
 use super::*;
-use crate::chat::ChannelPlacement;
-use icebreak_discord::{marked::MarkedServer, ready::permission};
+use icebreak_discord_proto::{marked::MarkedServer, ready::permission};
+use icebreak_model::chat::ChannelPlacement;
 
 /// The channel list as it shows, by room id: #rules outside any category,
 /// Talk with #general, #news and Lounge, Games with #chess and Arena, and
@@ -21,9 +21,9 @@ const SHOWN: [&str; 9] = [
 
 /// The server with `me` in it, holding `roles`; user 1 owns it.
 fn server(me: &str, roles: &[&str]) -> Application {
-    use icebreak_discord::service::{Snapshot, Status};
+    use icebreak_discord_api::service::{Snapshot, Status};
     let bits = |bits: u64| bits.to_string();
-    let server = icebreak_discord::ready::server(&serde_json::json!({
+    let server = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "10", "owner_id": "1",
         "properties": {"name": "Test"},
         "roles": [
@@ -52,11 +52,11 @@ fn server(me: &str, roles: &[&str]) -> Application {
         ],
     }))
     .unwrap();
-    let marks = icebreak_discord::marked::ServerMarks {
+    let marks = icebreak_discord_proto::marked::ServerMarks {
         roles: roles.iter().map(|role| (*role).to_owned()).collect(),
         ..Default::default()
     };
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(Snapshot {
         status: Status::Online,
         user_id: Some(me.into()),

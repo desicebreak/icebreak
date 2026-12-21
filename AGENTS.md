@@ -21,19 +21,32 @@
   `docs/building.md#windows`. Nix is not required on Windows.
 - On Linux, run every cargo command in the Nix dev shell, with the `fast`
   profile: `nix develop path:./nix --command cargo build --locked --profile fast`.
-- While working, build and test only what changed, such as
+- The `fast` profile builds the workspace's own crates at opt-level 1 and
+  dependencies at 3; the Linux dev shell links with mold. While working, build
+  and test only the crate you changed, such as
   `cargo test --profile fast -p icebreak-core history`; incremental builds take
-  seconds. On Linux, run `scripts/check --fast` once, before the last commit of a piece
+  seconds. `-p` turns on only that crate's default features, so a crate that
+  doesn't default to `discord` or `plugins` needs `--features discord`
+  (`docs/building.md#building-and-testing-one-crate`).
+  On Linux, run `scripts/check --fast` once, before the last commit of a piece
   of work, not before each commit. It enters the dev shell itself and checks
-  the default build, the window with Discord; `--matrix` adds the builds with
-  Matrix, for changes to code Matrix shares and before a release. It prints
-  each step's time. Its steps run one after another: running compiles
+  formatting, doc links, the crate graph and the default build, the window with
+  Discord; `--matrix` adds the builds with Matrix, for changes to code Matrix
+  shares and before a release. It prints each step's time. Its steps run one after another: running compiles
   together ran the machine out of memory.
   On Windows, run the Cargo checks directly as listed in `CONTRIBUTING.md`,
   and report any checks that need Linux and could not be run.
 - In a new Linux worktree, run `scripts/warm-worktree` before building. It copies
   the main checkout's build, so the first check compiles only the crates in
   the repository, about 3.5 minutes.
+- The workspace is 38 crates in layers (data, services, app, core, window):
+  `docs/architecture.md#the-crates` lists them and the rules between them;
+  `docs/architecture.md#where-new-code-goes` says where a screen, an area or a
+  Discord feature goes. `scripts/crate-graph` prints the graph and
+  `scripts/crate-graph --check` fails on a dependency edge the layers don't
+  allow (it needs no build; `scripts/check` runs it). Put a type below the
+  crate that needs it rather than add an edge to `icebreak-core` from a window
+  crate.
 - See the app on Linux: `scripts/ui-session` (private display, screenshots,
   input; run it with `--help`). On Windows, use `cargo run --locked --profile
   fast -- --preview`, or run against the fake as described in
@@ -42,14 +55,15 @@
   from the `fast` ones everyday work replaces.
 - Discord's API, as its own apps use it: https://docs.discord.food. Look up
   an endpoint, payload or gateway event there before adding or changing one,
-  and give the fake the same shape. How Icebreak does each Discord feature,
+  and give the fake the same shape (its code is in `testing/fake_discord/`, laid
+  out in `docs/discord/fake.md`). How Icebreak does each Discord feature,
   one doc per area: `docs/discord/`; adding a feature, layer by layer:
   `docs/discord/adding-a-feature.md`.
 - Discord service tests on Linux: `scripts/test-fake-discord [FILTER]`. While
   working, run the tests of the area you changed by name (`forum`,
   `calls_in_dms`), a second or so each. Run the whole suite, about 30 s, once
-  before the last commit of work on `crates/icebreak-discord*`,
-  `discord_text` or `testing/fake_discord.ts`; `scripts/check` doesn't run
+  before the last commit of work on `crates/icebreak-discord*` or
+  `testing/fake_discord.ts`; `scripts/check` doesn't run
   it. On Windows, run the available Cargo tests directly and report any
   Linux service checks not run. Matrix and LiveKit: `scripts/test-stack up`.
 - Where code lives, and how a UI change flows from the window to

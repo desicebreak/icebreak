@@ -16,18 +16,25 @@ doctest = false
 [features]
 default = ["plugins"]
 # Matrix beside Discord, as icebreak-rune's feature of the same name.
-matrix = ["icebreak-core/matrix", "icebreak-rune-kit/matrix"]
+matrix = ["icebreak-app-state/matrix", "icebreak-rune-kit/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
-plugins = ["icebreak-core/plugins", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins"]
+plugins = ["icebreak-app-account/plugins", "icebreak-app-state/plugins", "icebreak-protocol/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api", "icebreak-rune-kit/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
 testing = ["icebreak-rune-kit/testing"]
 
 [dependencies]
+icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
+icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
+icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
+icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
+icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together. The kit picks Rune's features by platform, and
 # Cargo takes the union.
 rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
-icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
 icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
 tracing.workspace = true

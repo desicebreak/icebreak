@@ -2,7 +2,7 @@
 //! voice channel's stage and the switch-voice question; they live in
 //! `call/`.
 
-use icebreak_core::chat::ChatRoom;
+use icebreak_model::chat::ChatRoom;
 use rune::El;
 
 use icebreak_rune_kit::window::Window;

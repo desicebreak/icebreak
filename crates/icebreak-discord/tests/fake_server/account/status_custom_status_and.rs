@@ -112,7 +112,7 @@ pub(super) async fn shows_the_accounts_own_activities_from_its_other_sessions() 
     post_control(server, "/_control/other-session", "");
     let snapshot = snapshot_where(&discord, |snapshot| !snapshot.own_activities.is_empty()).await;
     let song = &snapshot.own_activities[0];
-    assert_eq!(song.kind, icebreak_discord::activity::Kind::Listening);
+    assert_eq!(song.kind, icebreak_discord_proto::activity::Kind::Listening);
     assert_eq!(song.details.as_deref(), Some("Song on the phone"));
     assert!(song.start.is_some() && song.end.is_some());
 }

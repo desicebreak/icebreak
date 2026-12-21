@@ -17,7 +17,7 @@ use std::{
 };
 
 use handy_keys::{Error, KeyboardListener};
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 
 use super::{
     Sink, keys,

@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/chrome/emoji_suggest`, `view/chrome/tag_card`.
 
-use icebreak_core::emoji::Found;
+use icebreak_model::emoji::Found;
 
 /// The composer's `:name` word and what it suggests.
 #[derive(Default)]

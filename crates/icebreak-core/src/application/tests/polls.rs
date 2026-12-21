@@ -5,11 +5,9 @@ use super::*;
 #[test]
 #[cfg(feature = "discord")]
 fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
-    use crate::chat::{NewPoll, NewPollAnswer};
-    use icebreak_discord::{
-        ready::{self, permission},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{self, permission};
+    use icebreak_model::chat::{NewPoll, NewPollAnswer};
     let bits = |bits: u64| bits.to_string();
     let server = ready::server(&serde_json::json!({
         "id": "10", "owner_id": "99", "properties": {"name": "Test"},
@@ -23,7 +21,7 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
         ],
     }))
     .unwrap();
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
@@ -153,7 +151,7 @@ fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
 
 #[test]
 fn votes_go_to_discord_and_the_window_lists_who_voted() {
-    use crate::chat::{Poll, PollAnswer};
+    use icebreak_model::chat::{Poll, PollAnswer};
     let mut app = connected();
     let answer = |id, votes, mine| PollAnswer {
         id,
@@ -242,7 +240,7 @@ fn votes_go_to_discord_and_the_window_lists_who_voted() {
         key: "1".into(),
         after: None,
         limit: 100,
-        result: Ok(vec![crate::chat::Reactor {
+        result: Ok(vec![icebreak_model::chat::Reactor {
             id: "a".into(),
             me: true,
             ..Default::default()

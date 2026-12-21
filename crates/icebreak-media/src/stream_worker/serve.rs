@@ -120,7 +120,11 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             hardware,
             gpu_effort,
             enhanced_preview,
+            gpu,
+            engines: found,
         } => {
+            #[cfg(not(target_os = "linux"))]
+            let _ = (&gpu, found);
             let fps = share_fps(fps);
             let sink = Sink {
                 writer: Writer::open(&frames)?,
@@ -150,7 +154,34 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             report(Report::Ready);
             match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
-                source => capture_screen(source, sink, hide_cursor, &stop, report),
+                // Through the portal, a share encodes on a GPU, or not at all.
+                // So does a camera, but the test pattern.
+                #[cfg(target_os = "linux")]
+                source if gpu_share::takes(&source) => {
+                    let gpu = gpu.as_ref();
+                    gpu_share::start(source, found, gpu, sink, hide_cursor, &stop, report)
+                }
+                source => {
+                    // Switched to what a GPU share takes, the CPU's capture
+                    // hands it over.
+                    let handed = capture_screen(source, sink, hide_cursor, &stop, report)?;
+                    #[cfg(target_os = "linux")]
+                    if let Some((source, sink)) = handed {
+                        let gpu = gpu.as_ref();
+                        return gpu_share::start(
+                            source,
+                            None,
+                            gpu,
+                            sink,
+                            hide_cursor,
+                            &stop,
+                            report,
+                        );
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    let _ = handed;
+                    Ok(())
+                }
             }
         }
         Job::Watch {
@@ -161,6 +192,8 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             speakers,
             deafened,
             volume,
+            gpu,
+            sound_only,
         } => {
             let writer = Writer::open(&frames)?;
             report(Report::Ready);
@@ -171,7 +204,12 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 volume: Arc::new(stream_audio::Volume::new(volume)),
                 controls: received,
             };
-            watch(server, writer, (width, height), sound, &stop, report)
+            let shows = Shows {
+                bounds: (width, height),
+                gpu,
+                sound_only,
+            };
+            watch(server, writer, shows, sound, &stop, report)
         }
         Job::Play {
             file,

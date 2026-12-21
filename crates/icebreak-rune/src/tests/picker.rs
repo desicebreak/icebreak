@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{GifView, ServerStickers},
+use icebreak_app_state::{GifView, ServerStickers};
+use icebreak_model::{
     chat::{Gif, GifCategory, Sticker},
     network::Network,
 };

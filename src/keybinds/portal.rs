@@ -16,11 +16,11 @@ use ashpd::{
     },
 };
 use futures_util::{StreamExt, stream};
-use icebreak_core::{
-    i18n::tr,
+use icebreak_protocol::{
     keybinds::{Reach, Status, Watched},
     runtime::BackgroundRuntime,
 };
+use icebreak_text::i18n::tr;
 
 use super::{Sink, matcher::Matcher, watcher::Report};
 

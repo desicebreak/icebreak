@@ -22,7 +22,7 @@ impl Chat {
         room: String,
         item: String,
         speakers: Option<String>,
-        tuning: crate::chat::VoiceTuning,
+        tuning: icebreak_model::chat::VoiceTuning,
         moved_to: Option<u64>,
         events: &UnboundedSender<Event>,
     ) {
@@ -58,10 +58,13 @@ impl Chat {
             return;
         };
         let discord = self.discord.clone();
-        let player =
-            crate::voice_message::Player::start(playback, speakers, tuning, moved_to, async move {
-                discord.download_now(&url, MAX_VOICE_MESSAGE_BYTES).await
-            });
+        let player = icebreak_discord_voice::voice_message::Player::start(
+            playback,
+            speakers,
+            tuning,
+            moved_to,
+            async move { discord.download_now(&url, MAX_VOICE_MESSAGE_BYTES).await },
+        );
         let _ = events.send(Event::VoiceMessage(Some(player.playback.clone())));
         self.voice_message = Some(player);
     }
@@ -122,7 +125,7 @@ impl Chat {
             let (discord, url) = (discord.clone(), url.clone());
             async move { discord.download_part(&url, from, to, MAX_VIDEO_BYTES).await }
         };
-        match crate::playback::Playback::start(
+        match icebreak_media::playback::Playback::start(
             video.clone(),
             &directory,
             size,

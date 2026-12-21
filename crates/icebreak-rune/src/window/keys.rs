@@ -3,7 +3,7 @@
 
 use crate::area::display::WindowAreaDisplay2;
 use crate::keybinds_heard::WindowKeybindsHeard;
-use icebreak_core::application::Action;
+use icebreak_app_state::Action;
 use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_nav::inbox::WindowInbox;

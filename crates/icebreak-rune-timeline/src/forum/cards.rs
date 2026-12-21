@@ -2,11 +2,9 @@
 //! draws them: pinned mark, tags, title, who wrote the first message and
 //! what, the reaction most given, replies and how long ago.
 
-use icebreak_core::{
-    application::{Action, ForumInfo, ForumPost, ForumPosts},
-    chat::ShownEmoji,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, ForumInfo, ForumPost, ForumPosts};
+use icebreak_model::chat::ShownEmoji;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, SurfaceFit, col, el, row, text};
 
 use icebreak_rune_kit::{
@@ -49,7 +47,7 @@ pub(super) fn list(
     info: &ForumInfo,
     by_creation: bool,
 ) -> Vec<Card> {
-    let now = icebreak_core::clock::now_ms();
+    let now = icebreak_text::clock::now_ms();
     let card = |post: &ForumPost| card(post, info, by_creation, now);
     match &posts.found {
         Some(Some(Ok(found))) => found.iter().map(card).collect(),

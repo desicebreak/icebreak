@@ -5,12 +5,10 @@
 
 use std::time::{Duration, Instant};
 
-use icebreak_core::{
-    application::Action,
-    chat::ChatRoom,
-    i18n::{self, tr},
-    ring::{Ringer, Tone},
-};
+use icebreak_app_state::Action;
+use icebreak_audio::ring::{Ringer, Tone};
+use icebreak_model::chat::ChatRoom;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, Tx, WakeKey, col, el, row, text};
 
 use super::stage::{call_summary, joins_muted, voice_here};
@@ -48,7 +46,7 @@ fn dm_call_shown(w: &Window) -> Option<&ChatRoom> {
 }
 
 /// The DMs whose calls ring this account, outside the call it's in.
-pub fn ringing(state: &icebreak_core::application::AppState) -> impl Iterator<Item = &ChatRoom> {
+pub fn ringing(state: &icebreak_app_state::AppState) -> impl Iterator<Item = &ChatRoom> {
     let voice = &state.voice;
     state
         .rooms
@@ -79,7 +77,7 @@ pub fn panel(w: &Window) -> Option<El> {
     )
 }
 
-fn incoming_note(people: &[icebreak_core::chat::VoicePerson]) -> String {
+fn incoming_note(people: &[icebreak_model::chat::VoicePerson]) -> String {
     call_summary(people, tr("{} is calling you."), tr("{} are calling you."))
 }
 

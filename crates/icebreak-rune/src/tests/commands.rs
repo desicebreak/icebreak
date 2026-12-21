@@ -2,20 +2,17 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{Action, Navigation},
-    chat::{CommandIndex, Event, VoiceMessage},
-};
+use icebreak_app_state::{Action, Navigation};
+use icebreak_model::chat::{CommandIndex, VoiceMessage};
+use icebreak_protocol::chat::Event;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
 use crate::window::Window;
 
 fn in_discord_channel() -> (Runtime<Window>, String) {
-    use icebreak_core::icebreak_discord::{
-        ready::{Channel, Server},
-        service::{Snapshot, Status},
-    };
+    use icebreak_discord_api::service::{Snapshot, Status};
+    use icebreak_discord_proto::ready::{Channel, Server};
     let mut rt = preview();
     let room = "discord:10:21".to_owned();
     rt.state.client.app.state.account = Some("1".into());

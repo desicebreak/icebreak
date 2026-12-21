@@ -7,9 +7,9 @@ impl Bridge {
     /// a notice left the screen — so nothing here answers into it. The input
     /// goes to the plugin that declared the thing: a menu row names its plugin,
     /// a slot belongs to one, and a notice is the one that drew it.
-    pub fn input(&mut self, input: &crate::Input) {
+    pub fn input(&mut self, input: &icebreak_plugins_ui::Input) {
         let (plugin, event) = match input {
-            crate::Input::Menu {
+            icebreak_plugins_ui::Input::Menu {
                 plugin,
                 action,
                 target,
@@ -25,7 +25,7 @@ impl Bridge {
                     emoji: emoji.as_deref().cloned(),
                 },
             ),
-            crate::Input::Widget {
+            icebreak_plugins_ui::Input::Widget {
                 plugin,
                 slot,
                 id,
@@ -40,23 +40,23 @@ impl Bridge {
                     subject: subject.clone(),
                 },
             ),
-            crate::Input::Dismissed { plugin, slot, .. } => (
+            icebreak_plugins_ui::Input::Dismissed { plugin, slot, .. } => (
                 plugin.clone(),
                 icebreak_plugin_api::message::InputEvent::Dismissed {
                     slot: slot.id().to_owned(),
                 },
             ),
-            crate::Input::Keybind { plugin, action } => (
+            icebreak_plugins_ui::Input::Keybind { plugin, action } => (
                 plugin.clone(),
                 icebreak_plugin_api::message::InputEvent::Keybind {
                     action: action.clone(),
                 },
             ),
-            crate::Input::OverlayClick { plugin, id } => (
+            icebreak_plugins_ui::Input::OverlayClick { plugin, id } => (
                 plugin.clone(),
                 icebreak_plugin_api::message::InputEvent::OverlayClick { id: id.clone() },
             ),
-            crate::Input::RowClick {
+            icebreak_plugins_ui::Input::RowClick {
                 plugin,
                 room,
                 click,
@@ -67,42 +67,44 @@ impl Bridge {
                     click: click.clone(),
                 },
             ),
-            crate::Input::RowDrop { plugin, room, zone } => (
+            icebreak_plugins_ui::Input::RowDrop { plugin, room, zone } => (
                 plugin.clone(),
                 icebreak_plugin_api::message::InputEvent::RowDrop {
                     room: room.clone(),
                     zone: zone.clone(),
                 },
             ),
-            crate::Input::Tab { plugin, act } => (
+            icebreak_plugins_ui::Input::Tab { plugin, act } => (
                 plugin.clone(),
                 match act {
-                    crate::TabAct::Select { id, bookmark } => {
+                    icebreak_plugins_ui::TabAct::Select { id, bookmark } => {
                         icebreak_plugin_api::message::InputEvent::TabSelect {
                             id: id.clone(),
                             bookmark: *bookmark,
                         }
                     }
-                    crate::TabAct::Close { id } => {
+                    icebreak_plugins_ui::TabAct::Close { id } => {
                         icebreak_plugin_api::message::InputEvent::TabClose { id: id.clone() }
                     }
-                    crate::TabAct::Reorder { id, to } => {
+                    icebreak_plugins_ui::TabAct::Reorder { id, to } => {
                         icebreak_plugin_api::message::InputEvent::TabReorder {
                             id: id.clone(),
                             to: *to,
                         }
                     }
-                    crate::TabAct::Add => icebreak_plugin_api::message::InputEvent::TabAdd {},
+                    icebreak_plugins_ui::TabAct::Add => {
+                        icebreak_plugin_api::message::InputEvent::TabAdd {}
+                    }
                 },
             ),
-            crate::Input::Column { plugin, kind, id } => (
+            icebreak_plugins_ui::Input::Column { plugin, kind, id } => (
                 plugin.clone(),
                 icebreak_plugin_api::message::InputEvent::ColumnClick {
                     entry: kind.clone(),
                     id: id.clone(),
                 },
             ),
-            crate::Input::Clicked {
+            icebreak_plugins_ui::Input::Clicked {
                 plugin,
                 notification,
                 id,
@@ -128,27 +130,27 @@ impl Bridge {
         };
         // A keybind reaches only a plugin that declared it and the action:
         // a layout that kept a binding after the plugin changed is let go.
-        if let crate::Input::Keybind { action, .. } = input
+        if let icebreak_plugins_ui::Input::Keybind { action, .. } = input
             && !self.shared.declares_keybind(&plugin, action)
         {
             tracing::debug!(%plugin, %action, "a keybind for an action the plugin doesn't declare");
             return;
         }
         // A row's click reaches only a plugin whose manifest takes that click.
-        if let crate::Input::RowClick { click, .. } = input
+        if let icebreak_plugins_ui::Input::RowClick { click, .. } = input
             && self.shared.row_click_taker(click).as_ref() != Some(&plugin)
         {
             return;
         }
         // A row's drop, only a plugin whose manifest takes that drop.
-        if let crate::Input::RowDrop { zone, .. } = input
+        if let icebreak_plugins_ui::Input::RowDrop { zone, .. } = input
             && self.shared.row_drag_taker(zone).as_ref() != Some(&plugin)
         {
             return;
         }
         // A row chosen, a widget used or a keybind pressed is the person
         // asking this plugin for something; a notice closed is not.
-        if !matches!(input, crate::Input::Dismissed { .. }) {
+        if !matches!(input, icebreak_plugins_ui::Input::Dismissed { .. }) {
             self.shared.gesture(&plugin);
         }
         self.send(Request::Input {
@@ -245,7 +247,7 @@ impl Bridge {
     pub fn set_scope(
         &mut self,
         plugin: &PluginId,
-        scope: crate::scopes::Scope,
+        scope: icebreak_plugins_store::scopes::Scope,
     ) -> anyhow::Result<bool> {
         let changed = self.shared.registry_mut().set_scope(plugin, scope);
         if !changed {
@@ -258,17 +260,21 @@ impl Bridge {
     }
 
     /// Where a plugin runs.
-    pub fn scope(&self, plugin: &PluginId) -> crate::scopes::Scope {
+    pub fn scope(&self, plugin: &PluginId) -> icebreak_plugins_store::scopes::Scope {
         self.shared.registry().scopes().of(plugin)
     }
 
     /// Whether a plugin runs in `place`.
-    pub fn runs_in(&self, plugin: &PluginId, place: &crate::scopes::Place) -> bool {
+    pub fn runs_in(
+        &self,
+        plugin: &PluginId,
+        place: &icebreak_plugins_store::scopes::Place,
+    ) -> bool {
         self.shared.registry().scopes().allows(plugin, place)
     }
 
     /// The plugins the person turned off in `place`.
-    pub fn off_in(&self, place: &crate::scopes::Place) -> Vec<PluginId> {
+    pub fn off_in(&self, place: &icebreak_plugins_store::scopes::Place) -> Vec<PluginId> {
         self.shared.registry().scopes().off_in(place)
     }
 
@@ -277,8 +283,8 @@ impl Bridge {
     pub fn note_rate(
         &self,
         plugin: &PluginId,
-        note: &crate::rates::Note,
-    ) -> Option<crate::rates::Warning> {
+        note: &icebreak_plugins_store::rates::Note,
+    ) -> Option<icebreak_plugins_store::rates::Warning> {
         self.shared
             .rates
             .lock()
@@ -369,7 +375,7 @@ impl Bridge {
     pub fn set_limits(&mut self, chosen: limits::Limits) -> anyhow::Result<()> {
         let chosen = chosen.snapped();
         let root = self.shared.store().root().to_owned();
-        let saved = crate::budget::save(&root, chosen);
+        let saved = icebreak_plugins_store::budget::save(&root, chosen);
         self.shared.set_limits(chosen);
         if self.shared.helper_pid().is_some() {
             self.send(Request::Limits {
