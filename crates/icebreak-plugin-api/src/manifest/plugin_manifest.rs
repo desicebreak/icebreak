@@ -29,6 +29,13 @@ pub struct PluginManifest {
     pub source: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_icebreak: Option<Version>,
+    /// The networks it works on, by the id each gives (`discord`, `matrix`,
+    /// `fluxer`). Absent, it works on any network. It sees only the rooms,
+    /// messages and events of the networks it lists, and a call aimed at
+    /// another is refused. An id no build carries is allowed: the plugin
+    /// simply has nothing to run on there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub networks: Option<Vec<String>>,
 
     /// The Luau module, relative to the manifest. Absent for a plugin
     /// that only sets named points or changes the interface.

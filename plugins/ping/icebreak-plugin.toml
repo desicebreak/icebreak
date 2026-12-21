@@ -1,4 +1,5 @@
 api = 1
+networks = ["discord", "matrix", "fluxer"]
 id = "com.example.ping"
 name = "Ping"
 version = "1.0.0"

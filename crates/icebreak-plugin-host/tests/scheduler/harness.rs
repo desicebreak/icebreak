@@ -120,7 +120,7 @@ pub(super) fn command(name: &str) -> CommandInvocation {
 pub(super) fn event(label: &str) -> EventEnvelope {
     EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 0,
         room: None,
         author: None,

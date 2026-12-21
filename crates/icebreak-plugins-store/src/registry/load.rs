@@ -324,6 +324,7 @@ impl Registry {
     /// room, or that reads no messages, costs the others nothing.
     pub fn subscribers(&self, event: &EventEnvelope) -> Vec<PluginId> {
         let needed = crate::permissions::event_capability(event.kind);
+        let network = event.network.id();
         let place = event
             .room
             .as_deref()
@@ -331,6 +332,7 @@ impl Registry {
             .map(crate::scopes::Place::of_room);
         self.matching(|entry| {
             entry.subscriptions.wants(event.kind)
+                && entry.manifest.works_on(network)
                 && needed.is_none_or(|capability| entry.manifest.permissions.allows(capability))
                 && entry.subscriptions.allows(event)
                 && place
@@ -353,11 +355,22 @@ impl Registry {
     /// plugins the person turned off where it is.
     pub fn chain_in(&self, hook: HookKind, room: &str) -> Vec<PluginId> {
         let mut chain = self.chain(hook);
+        let network = crate::networks::id_of(room);
+        chain.retain(|plugin| {
+            self.entry(plugin)
+                .is_none_or(|entry| entry.manifest.works_on(network))
+        });
         if self.scopes.any() {
             let place = crate::scopes::Place::of_room(room);
             chain.retain(|plugin| self.scopes.allows(plugin, &place));
         }
         chain
+    }
+
+    /// The plugins that list the networks they work on, and which: empty when
+    /// every plugin works everywhere, which is most installs.
+    pub fn limits(&self) -> crate::networks::Limits {
+        self.network_limits.clone()
     }
 
     /// Where each plugin runs.
@@ -443,6 +456,15 @@ impl Registry {
 impl Registry {
     /// Rebuilds the order and the summary after the enabled set changed.
     pub(super) fn recompute(&mut self) {
+        self.network_limits = crate::networks::Limits::new(
+            self.entries
+                .values()
+                .filter_map(|entry| {
+                    let listed = entry.manifest.networks.clone()?;
+                    Some((entry.manifest.id.clone(), listed))
+                })
+                .collect(),
+        );
         let nodes: Vec<GraphNode> = self
             .entries
             .values()

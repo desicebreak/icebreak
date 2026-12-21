@@ -52,7 +52,7 @@ fn loopback_is_reachable_only_through_network_local_on_its_own_port() {
 fn a_plugin_without_messages_read_never_receives_a_message_event() {
     let event = EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 0,
         room: Some("room-1".to_owned()),
         author: Some("person-1".to_owned()),

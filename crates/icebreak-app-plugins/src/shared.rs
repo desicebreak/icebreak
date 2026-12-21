@@ -54,10 +54,7 @@ pub fn hold_opened(
 ///
 /// The network an event came from, as the plugin API names it.
 pub(crate) fn plugin_network(network: Network) -> PluginNetwork {
-    match network {
-        Network::Discord => PluginNetwork::Discord,
-        Network::Matrix => PluginNetwork::Matrix,
-    }
+    PluginNetwork::new(network.info().id)
 }
 
 /// The server a room id belongs to, as the plugin API names one: nothing for a

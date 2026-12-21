@@ -80,7 +80,7 @@ impl PluginsEventsVoice for Application {
         });
         let event = envelope(
             EventKind::CallIncoming,
-            icebreak_plugin_api::event::Network::Discord,
+            plugin_network(icebreak_model::network::Network::of(&room)),
             Some(room),
             Some(caller).filter(|caller| !caller.is_empty()),
             false,
@@ -120,14 +120,7 @@ impl PluginsEventsVoice for Application {
         let account = self.state.discord().user.clone();
         let mut envelopes = Vec::new();
         for (room, person, name) in voice_moves(&before, &self.plugin_voice_told) {
-            let network = self
-                .state
-                .rooms
-                .iter()
-                .find(|listed| listed.id == room)
-                .map_or(icebreak_plugin_api::event::Network::Discord, |listed| {
-                    plugin_network(listed.network)
-                });
+            let network = plugin_network(icebreak_model::network::Network::of(&room));
             let own = account.as_deref() == Some(person.as_str());
             let (kind, payload) = match name {
                 Some(name) => (
@@ -171,7 +164,7 @@ impl PluginsEventsVoice for Application {
         let payload = serde_json::json!({ "entries": entries });
         self.plugins_observe(envelope(
             EventKind::FoldersChange,
-            icebreak_plugin_api::event::Network::Discord,
+            icebreak_plugin_api::event::Network::new("discord"),
             None,
             None,
             false,
@@ -270,7 +263,7 @@ impl PluginsEventsVoice for Application {
             });
             self.plugins_observe(envelope(
                 EventKind::FolderToggle,
-                icebreak_plugin_api::event::Network::Discord,
+                icebreak_plugin_api::event::Network::new("discord"),
                 None,
                 None,
                 false,
@@ -293,7 +286,7 @@ impl PluginsEventsVoice for Application {
             .map(|(guild, _)| guild.to_owned())
             .filter(|guild| guild != ids::DM);
         let view = RoomView {
-            network,
+            network: network.clone(),
             server,
             ..icebreak_app_state::plugins::world::room_view(
                 listed,
@@ -416,7 +409,7 @@ impl PluginsEventsVoice for Application {
             .map(|(person, speaking, own)| {
                 envelope(
                     EventKind::Speaking,
-                    network,
+                    network.clone(),
                     after.room.clone(),
                     Some(person.clone()),
                     own,

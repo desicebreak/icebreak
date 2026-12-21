@@ -1,7 +1,12 @@
 use super::*;
 
 impl Session {
-    pub(super) fn answer_app(&self, shared: &Shared, call: HostCall) -> HostReturn {
+    pub(super) fn answer_app(
+        &self,
+        shared: &Shared,
+        call: HostCall,
+        manifest: &icebreak_plugin_api::PluginManifest,
+    ) -> HostReturn {
         match call.method.as_str() {
             call::method::APP_NOW => HostReturn::Ok(serde_json::json!(
                 std::time::SystemTime::now()
@@ -19,13 +24,27 @@ impl Session {
                     message: "no account is signed in".to_owned(),
                 },
             },
-            call::method::ROOMS_SELECTED => answered_option(shared.world.selected()),
+            call::method::ROOMS_SELECTED => answered_option(
+                shared
+                    .world
+                    .selected()
+                    .filter(|room| manifest.works_on(room.network.id())),
+            ),
             call::method::ROOMS_GET => match parsed::<RoomGet>(&call) {
-                Ok(request) => answered_option(shared.world.room(&request.room)),
+                Ok(request) => answered_option(
+                    shared
+                        .world
+                        .room(&request.room)
+                        .filter(|room| manifest.works_on(room.network.id())),
+                ),
                 Err(answer) => answer,
             },
             call::method::ROOMS_LIST => match parsed::<RoomsList>(&call) {
-                Ok(request) => answered(shared.world.rooms(request.limit)),
+                Ok(request) => answered(
+                    shared
+                        .world
+                        .rooms(request.limit, &|id| manifest.works_on(id)),
+                ),
                 Err(answer) => answer,
             },
             call::method::MESSAGES_GET => match parsed::<MessageGet>(&call) {

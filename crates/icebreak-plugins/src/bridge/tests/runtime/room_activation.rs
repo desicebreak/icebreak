@@ -30,7 +30,7 @@ fn world_with_a_room() -> Arc<StubWorld> {
         vec![icebreak_plugin_api::event::RoomView {
             id: "discord:1:2".to_owned(),
             name: "general".to_owned(),
-            network: Network::Discord,
+            network: Network::new("discord"),
             server: Some("1".to_owned()),
             dm: false,
             group: false,

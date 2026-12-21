@@ -33,6 +33,13 @@
     "description": {
       "type": "string"
     },
+    "networks": {
+      "description": "Chat network IDs supported by the plugin. Omit to support any network.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+    },
     "authors": {
       "type": "array",
       "items": { "type": "string" }

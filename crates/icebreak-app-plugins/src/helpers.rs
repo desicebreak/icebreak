@@ -196,8 +196,10 @@ impl PluginsHelpers for Application {
         if invocation.room.is_none() {
             invocation.room.clone_from(&self.state.selected);
         }
-        if let Some(plugins) = self.state.plugins.as_mut() {
-            plugins.run_command(&plugin, invocation);
+        if let Some(plugins) = self.state.plugins.as_mut()
+            && let Err(reason) = plugins.run_command(&plugin, invocation)
+        {
+            self.state.notice = Some(reason);
         }
         vec![]
     }

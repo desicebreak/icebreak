@@ -413,7 +413,7 @@ impl PluginsEventsWorld for Application {
             });
             self.plugins_observe(envelope(
                 EventKind::ProfileOpen,
-                network,
+                network.clone(),
                 selected.clone(),
                 None,
                 false,
@@ -432,7 +432,7 @@ impl PluginsEventsWorld for Application {
         });
         let event = envelope(
             EventKind::IdleChange,
-            icebreak_plugin_api::event::Network::Discord,
+            icebreak_plugin_api::event::Network::new("discord"),
             None,
             None,
             true,

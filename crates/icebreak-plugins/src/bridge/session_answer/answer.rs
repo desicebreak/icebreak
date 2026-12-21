@@ -148,7 +148,7 @@ impl Session {
             | call::method::MESSAGES_HISTORY
             | call::method::PEOPLE_GET
             | call::method::PEOPLE_MEMBERS
-            | call::method::PEOPLE_MEMBER => self.answer_app(shared, call),
+            | call::method::PEOPLE_MEMBER => self.answer_app(shared, call, &entry.manifest),
             call::method::UI_SET_SLOT
             | call::method::UI_MARK_ROW
             | call::method::UI_CLEAR_ROWS

@@ -7,7 +7,7 @@ pub(super) fn id(text: &str) -> PluginId {
 pub(super) fn event(kind: EventKind, body: &str) -> EventEnvelope {
     EventEnvelope {
         kind,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 1,
         room: Some("room-1".to_owned()),
         author: Some("person-1".to_owned()),

@@ -400,7 +400,7 @@ fn fixtures() -> PathBuf {
 fn an_event(at: u64) -> EventEnvelope {
     EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at,
         room: Some("discord:123456789012345678:234567890123456789".into()),
         author: Some("345678901234567890".into()),

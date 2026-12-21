@@ -259,7 +259,7 @@ pub(super) fn the_controls_sample_turns_keys_and_buttons_into_its_calls() {
         &controls,
         EventEnvelope {
             kind: icebreak_plugin_api::event::EventKind::SpotifyState,
-            network: icebreak_plugin_api::event::Network::Discord,
+            network: icebreak_plugin_api::event::Network::new("discord"),
             at: 0,
             room: None,
             author: None,

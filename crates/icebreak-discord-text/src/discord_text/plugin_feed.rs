@@ -57,7 +57,7 @@ pub fn plugins_ready(snapshot: &Snapshot, connected: bool, events: &UnboundedSen
     let payload = serde_json::json!({ "account": &account });
     let envelope = envelope(
         icebreak_plugin_api::event::EventKind::AccountReady,
-        icebreak_plugin_api::event::Network::Discord,
+        icebreak_plugin_api::event::Network::new("discord"),
         None,
         Some(account),
         true,
@@ -209,7 +209,7 @@ pub(super) fn plugin_said(
     use icebreak_plugin_types::{News, envelope};
     let envelope = envelope(
         kind,
-        icebreak_plugin_api::event::Network::Discord,
+        icebreak_plugin_api::event::Network::new("discord"),
         Some(room),
         author,
         own,

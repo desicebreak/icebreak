@@ -112,7 +112,7 @@ mod tests {
         let batch = EventBatch {
             events: vec![EventEnvelope {
                 kind: EventKind::MessageCreate,
-                network: Network::Discord,
+                network: Network::new("discord"),
                 at: 0,
                 room: Some("room-1".into()),
                 author: None,
