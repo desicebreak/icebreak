@@ -230,7 +230,7 @@ pub fn keep_in(data_dir: PathBuf) {
             && !previews.exists()
         {
             let _ = std::fs::rename(&pictures, &earlier);
-            let _ = std::fs::create_dir_all(previews);
+            let _ = media::private_folder(previews);
         }
         std::thread::spawn(move || {
             let _ = std::fs::remove_dir_all(&earlier);

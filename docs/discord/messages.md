@@ -210,7 +210,10 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   without it, the page is read before connecting.
 
 Icebreak encrypts the account, messages, profiles, favourite GIFs and
-previews with a key kept beside the token in the system credential store.
+previews with a key kept beside the token in the system credential store. The
+media folders (`discord-pictures/`, `discord-previews/`, `discord-gifs/`,
+`discord-gif-home/` and `discord-videos/`) are made readable only by their
+owner (mode 700), as the public pictures still tell whom the account sees.
 The encrypted files identify their login by a hash of the token. Another
 linked account starts empty, and unlinking deletes the files. Each write
 creates a file beside the old one and swaps it in. If the folder has gone,
