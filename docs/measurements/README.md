@@ -872,4 +872,3 @@ compatibility, and all chat/host-call latencies (2.6–65× faster). Pure Luau V
 only trails Wasm on dense per-pixel loops (2.48 ms vs 0.17–0.54 ms), which
 either belong in host Rust image primitives or a single selectively JIT-enabled
 VM if real-time DSP/pixel workloads ever need it.
-

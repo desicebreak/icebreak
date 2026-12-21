@@ -35,6 +35,11 @@ https://nix.desu.re/desu. The maintainer's
 compiling; that build follows the package flake's own nixpkgs, so this flake's
 build is a different store path and is cached only when built for it.
 It also builds the AppDir that the [AppImage](packaging.md#linux-appimage) is packed from.
+The development shells in `nix/flake.nix` offer the same cache in their own
+`nixConfig`. Each time `main` moves, the maintainer's builder builds every
+shell and the root flake's package and pushes what cache.nixos.org lacks to
+it, and the self-hosted CI runners substitute from it, so a job downloads the
+shell instead of building it.
 `nix/package.nix` holds one hash per Git dependency's repository and commit,
 in `outputHashes`. Moving a Git dependency to another commit needs a new
 hash there; a `nix build` with the old one prints it.
