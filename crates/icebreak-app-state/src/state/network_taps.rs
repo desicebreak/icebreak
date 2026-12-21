@@ -11,7 +11,8 @@
 use std::path::Path;
 use std::sync::OnceLock;
 
-use icebreak_model::network::NetworkInfo;
+use icebreak_model::network::{Network, NetworkInfo};
+use icebreak_protocol::backend::SignInFlow;
 
 #[cfg(feature = "plugins")]
 use icebreak_protocol::chat::PickedPicture;
@@ -20,6 +21,8 @@ use icebreak_protocol::chat::PickedPicture;
 pub struct NetworkTaps {
     /// The networks this build signs in to, Discord's first.
     pub networks: &'static [&'static NetworkInfo],
+    /// How a network adds an account, as the sign-in screen draws it.
+    pub sign_in: fn(Network) -> Option<&'static SignInFlow>,
     /// The invite code in what someone typed or pasted into Join a Server.
     pub invite_code: fn(&str) -> Option<&str>,
     /// Whether an invite lookup's error says the invite is to a friend or a
@@ -70,6 +73,7 @@ pub trait VoiceEncoder: Send {
 /// The table before the assembler fills it, and in a build without networks.
 pub const NO_NETWORK_TAPS: NetworkTaps = NetworkTaps {
     networks: &[],
+    sign_in: |_| None,
     invite_code: |_| None,
     not_a_server: |_| false,
     on_network_site: |_| false,

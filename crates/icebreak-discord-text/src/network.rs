@@ -1,15 +1,21 @@
 //! Discord as one of the networks a program registers: its session, which
 //! runs the linked account and manages the others saved on this device
-//! (`accounts`) and offers that account's calls to the voice thread.
+//! (`accounts`), links new ones (`linking`), and offers the running
+//! account's calls to the voice thread.
 
 use std::path::Path;
 
 use icebreak_model::network::NetworkInfo;
-use icebreak_protocol::backend::{Network, SavedAccount, Session, SessionContext, Which};
+use icebreak_protocol::backend::{
+    Network, SavedAccount, Session, SessionContext, SignInFlow, Which,
+};
 
 mod accounts;
 mod checks;
+mod linking;
 mod session;
+
+pub use linking::login_storage;
 
 #[cfg(test)]
 mod tests;
@@ -49,10 +55,15 @@ impl Network for DiscordNetwork {
             .collect()
     }
 
-    fn start(&self, context: SessionContext, _which: Which) -> anyhow::Result<Session> {
+    fn sign_in(&self) -> &'static SignInFlow {
+        &linking::SIGN_IN
+    }
+
+    /// Starts the session; signing in, it links the account first.
+    fn start(&self, context: SessionContext, which: Which) -> anyhow::Result<Session> {
         let (commands, receiver) = tokio::sync::mpsc::unbounded_channel();
         let runtime = context.runtime.clone();
-        let task = runtime.spawn(session::run(context, receiver));
+        let task = runtime.spawn(session::run(context, which, receiver));
         Ok(Session { commands, task })
     }
 

@@ -210,16 +210,28 @@ fn another_room_shows_its_own_draft() {
 }
 
 #[test]
-#[cfg(not(feature = "matrix"))]
 fn entering_preview_discards_the_pasted_token() {
+    use icebreak_model::network::Network;
     let mut runtime = signed_out();
+    if runtime.find("signin/network/discord").is_some() {
+        press(&mut runtime, "signin/network/discord");
+    }
     press(&mut runtime, "signin/use-token");
     press(&mut runtime, "signin/token");
     runtime.paste("test-only");
     runtime.frame(1.0 / 60.0);
-    assert_eq!(runtime.state.token.text, "test-only");
+    let typed = |runtime: &Runtime<Window>| {
+        runtime
+            .state
+            .areas
+            .servers
+            .sign_in
+            .text(Network::Discord, "token")
+            .to_owned()
+    };
+    assert_eq!(typed(&runtime), "test-only");
     press(&mut runtime, "signin/preview");
-    assert!(runtime.state.token.text.is_empty());
+    assert!(typed(&runtime).is_empty());
     assert!(runtime.find("preview/banner").is_some());
 }
 

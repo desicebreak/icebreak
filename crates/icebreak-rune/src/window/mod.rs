@@ -40,8 +40,8 @@ pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, DiscordLink, OverlayAction, PlaceAction, SettingsAction};
-use rune::{TextEdit, Tx};
+use icebreak_app_state::{Action, OverlayAction, PlaceAction, SettingsAction, SignInPhase};
+use rune::Tx;
 
 use icebreak_rune_kit::pump::Inbound;
 
@@ -73,7 +73,6 @@ impl WindowWindow for Window {
                     }
                 }
                 Inbound::Stopped => self.client.stopped(),
-                Inbound::Link(step) => self.client.linking(step),
                 Inbound::Picked(kind, path) => {
                     self.client
                         .dispatch(Action::Settings(SettingsAction::PickServerPicture {
@@ -199,17 +198,13 @@ impl WindowWindow for Window {
         changed |= icebreak_rune_kit::code::poll();
         self.follow();
         let state = self.client.state();
-        if (state.preview || state.primary().signed_in.is_some() || state.discord().linked)
-            && state.manage_accounts.is_none()
-            && !self.token.text.is_empty()
-        {
-            // Drop the editor and its undo history on leaving sign-in.
-            self.token = TextEdit::new("").secure();
-        }
-        let address = match &state.discord().link {
-            Some(DiscordLink::Code(address)) => Some(address.as_str()),
-            _ => None,
-        };
+        let address = state
+            .accounts
+            .iter()
+            .find_map(|account| match &account.sign_in {
+                Some(SignInPhase::Code(address)) => Some(address.as_str()),
+                _ => None,
+            });
         self.qr.follow(address);
         self.roster.follow(state);
         self.friends.sync(state);

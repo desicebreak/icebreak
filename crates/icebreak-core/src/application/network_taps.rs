@@ -5,7 +5,8 @@
 use std::sync::OnceLock;
 
 use icebreak_app_state::state::NetworkTaps;
-use icebreak_model::network::NetworkInfo;
+use icebreak_model::network::{Network, NetworkInfo};
+use icebreak_protocol::backend::SignInFlow;
 
 /// The networks a build carries when no program registered any, as in
 /// tests: core's features name them for those.
@@ -32,12 +33,76 @@ fn networks() -> &'static [&'static NetworkInfo] {
     })
 }
 
+/// How the registered network adds an account; in tests, which register
+/// none, Discord's where core has it, and a stand-in form for the others.
+fn sign_in(network: Network) -> Option<&'static SignInFlow> {
+    let registered = crate::chat::registered();
+    if let Some(found) = registered
+        .iter()
+        .find(|found| found.info() == network.info())
+    {
+        return Some(found.sign_in());
+    }
+    #[cfg(feature = "discord")]
+    if registered.is_empty() && network == Network::Discord {
+        use icebreak_protocol::backend::Network as _;
+        return Some(icebreak_discord_text::network::DiscordNetwork.sign_in());
+    }
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if registered.is_empty() {
+        return Some(&stand_in::FORM);
+    }
+    None
+}
+
+/// The sign-in tests give a network core can't name: a form shaped like
+/// Matrix's.
+#[cfg(any(test, feature = "test-fixtures"))]
+mod stand_in {
+    use icebreak_protocol::backend::{FieldKind, SignInField, SignInFlow, SignInStep};
+
+    pub(super) static FORM: SignInFlow = SignInFlow {
+        intro: "Use your existing account.",
+        warning: None,
+        kept: None,
+        steps: &[SignInStep::Form {
+            fields: &[
+                SignInField {
+                    key: "homeserver",
+                    label: "HOMESERVER",
+                    kind: FieldKind::Url,
+                    placeholder: "",
+                    initial: "https://example.org",
+                },
+                SignInField {
+                    key: "username",
+                    label: "USER",
+                    kind: FieldKind::Text,
+                    placeholder: "@you:example.org",
+                    initial: "",
+                },
+                SignInField {
+                    key: "password",
+                    label: "PASSWORD",
+                    kind: FieldKind::Password,
+                    placeholder: "",
+                    initial: "",
+                },
+            ],
+            submit: "Sign in",
+            note: None,
+        }],
+        beside: false,
+    };
+}
+
 /// The table for this build: Discord's readers and codecs where it has
 /// Discord, nothing where it doesn't.
 pub(crate) fn network_taps() -> NetworkTaps {
     #[cfg(feature = "discord")]
     return NetworkTaps {
         networks: networks(),
+        sign_in,
         invite_code: icebreak_discord_proto::invite::typed_code,
         not_a_server: |error| error == icebreak_discord_proto::invite::NOT_A_SERVER,
         on_network_site: icebreak_discord_proto::link::on_discord,
@@ -47,6 +112,7 @@ pub(crate) fn network_taps() -> NetworkTaps {
     #[cfg(not(feature = "discord"))]
     NetworkTaps {
         networks: networks(),
+        sign_in,
         ..icebreak_app_state::state::NO_NETWORK_TAPS
     }
 }

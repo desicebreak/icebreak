@@ -1,12 +1,10 @@
-//! The linked Discord account: linking, switching and forgetting Discord accounts, and the account's absence.
+//! The linked Discord account: switching and forgetting Discord accounts, and the account's absence.
 
 use crate::application::prelude::SigningOut;
 use icebreak_app_account::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
-#[cfg(feature = "discord")]
-use icebreak_protocol::backend::Which;
 
 #[doc(hidden)]
 pub trait DiscordLinking {
@@ -16,9 +14,6 @@ pub trait DiscordLinking {
     /// `presence.wake`, and `after_minutes` sets when idle shows. The plugins
     /// hear `idle_change` as the absence starts or ends.
     fn tell_discord_away(&mut self, since: Option<u64>, show_idle: bool) -> Vec<Effect>;
-    /// How linking a Discord account goes, from [`Effect::LinkDiscord`].
-    #[cfg(feature = "discord")]
-    fn linking(&mut self, progress: icebreak_discord_text::discord_link::Progress) -> Vec<Effect>;
     /// Takes what the connected account says of itself into its row of the
     /// switcher. The list is read when Icebreak starts, before the account
     /// has connected, so a login linked before there could be several has
@@ -26,11 +21,6 @@ pub trait DiscordLinking {
     /// them in, and keeps them current when they change.
     #[cfg(feature = "discord")]
     fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str);
-    /// Whether linking a Discord account can start: with none linked, or from
-    /// Manage Accounts, which adds one to those linked.
-    fn can_link_discord(&self) -> bool;
-    /// Whether a Discord account with this id is linked on this device.
-    fn linked_account(&self, id: &str) -> bool;
     /// Leaves what belonged to the Discord account before after another
     /// became the active one: everything it showed goes, and the new
     /// account's snapshots fill it in again as they come.
@@ -77,50 +67,6 @@ impl DiscordLinking for Application {
     }
 
     #[cfg(feature = "discord")]
-    fn linking(&mut self, progress: icebreak_discord_text::discord_link::Progress) -> Vec<Effect> {
-        use icebreak_discord_text::discord_link::Progress;
-        // Linking that was stopped says nothing more.
-        let Some(link) = &mut self.state.discord_mut().link else {
-            return vec![];
-        };
-        match progress {
-            Progress::Code(address) => *link = DiscordLink::Code(address),
-            Progress::Scanned(name) => *link = DiscordLink::Scanned(name),
-            // The browser shows the captcha; the dialog says so and can
-            // open it again.
-            Progress::Captcha(page) => {
-                *link = DiscordLink::Captcha(page.clone());
-                return vec![Effect::OpenPage(page)];
-            }
-            // A code that showed expired, so a new one replaces it. Without
-            // one, the service turned Icebreak away.
-            Progress::Expired if *link == DiscordLink::Starting => {
-                *link = DiscordLink::Failed(
-                    "Discord's login service closed the connection. Try again.".into(),
-                );
-            }
-            Progress::Expired => {
-                *link = DiscordLink::Starting;
-                return vec![Effect::LinkDiscord];
-            }
-            Progress::NoKeyring => *link = DiscordLink::NoKeyring,
-            Progress::Failed(error) => *link = DiscordLink::Failed(error),
-            Progress::Linked => {
-                self.state.discord_mut().link = None;
-                self.state.discord_mut().linked = true;
-                // A running Icebreak connects the account; one without Matrix
-                // signs in with it.
-                return if self.state.primary().signed_in.is_some() {
-                    vec![Effect::Backend(Command::Account(AccountCommand::Start))]
-                } else {
-                    self.start(Which::Saved)
-                };
-            }
-        }
-        vec![]
-    }
-
-    #[cfg(feature = "discord")]
     fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str) {
         let discord = self.state.discord_mut();
         let Some(row) = discord
@@ -139,21 +85,6 @@ impl DiscordLinking for Application {
         if !avatar.is_empty() && row.avatar.as_deref() != Some(avatar) {
             row.avatar = Some(avatar.to_owned());
         }
-    }
-
-    fn can_link_discord(&self) -> bool {
-        let state = &self.state;
-        cfg!(feature = "discord")
-            && !state.preview
-            && (!state.discord().linked || state.manage_accounts.is_some())
-    }
-
-    fn linked_account(&self, id: &str) -> bool {
-        self.state
-            .discord()
-            .saved
-            .iter()
-            .any(|account| account.id == id)
     }
 
     fn switched_discord(&mut self) -> Vec<Effect> {

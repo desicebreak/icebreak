@@ -233,11 +233,21 @@ pub enum Action {
     /// The emoji picker opened: every custom emoji's picture not yet in the
     /// disk cache is fetched to it, once a session, after whatever shows.
     CacheEmojiPictures,
-    Login {
-        homeserver: String,
-        username: String,
-        password: String,
-    },
+    /// Offer this network's sign-in, to add an account of it: on the
+    /// sign-in screen, or beside the accounts signed in.
+    AddAccount(Network),
+    /// Sign in with these answers to the network's sign-in flow: a form's
+    /// fields, a pasted token, or the button that asks for a QR code. With
+    /// no keyring running on Linux, they go again with
+    /// [`icebreak_protocol::backend::IN_FILE`].
+    SignInAnswer(icebreak_protocol::backend::SignInAnswers),
+    /// Stop the sign-in under way.
+    CancelSignIn,
+    /// Make this account of the network, by id, the active one.
+    SwitchAccount(Network, String),
+    /// Forget this account of the network on this device, by id, or the
+    /// active one with none.
+    RemoveAccount(Network, Option<String>),
     Restore,
     Recover(String),
     RefreshTrust,

@@ -25,12 +25,29 @@ pub fn button(
     kind: Kind,
     press: Option<fn(&mut Window)>,
 ) -> El {
+    let enabled = press.is_some();
+    button_with(look, key, label, kind, enabled, move |w| {
+        if let Some(press) = press {
+            press(w);
+        }
+    })
+}
+
+/// A labelled [`button`] taking any closure, which runs only while it's
+/// `enabled`.
+pub fn button_with(
+    look: &Look,
+    key: &str,
+    label: &str,
+    kind: Kind,
+    enabled: bool,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
     let (ground, ink) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
         Kind::Plain => (look.raised, look.text),
         Kind::Danger => (look.danger, look.on_accent),
     };
-    let enabled = press.is_some();
     let mut button = row()
         .key(key)
         .role("button")
@@ -42,7 +59,7 @@ pub fn button(
         .radius(8.0)
         .fill(if enabled { ground } else { ground.alpha(0.5) })
         .child(text(label).font(type_::ROW).color(ink));
-    if let Some(press) = press {
+    if enabled {
         button = button.hover(ground.mix(look.text, 0.08)).on_press(press);
     }
     button

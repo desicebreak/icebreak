@@ -1,4 +1,4 @@
-//! Carries the backend's events and linking's progress from the Tokio
+//! Carries the backend's events from the Tokio
 //! runtime to the window's thread. A task per stream receives on the
 //! runtime, hands what came in batches to a channel and wakes the window,
 //! whose `poll` takes them ([`Pump::next`]). No timer polls: an idle window
@@ -10,7 +10,6 @@ use std::{
     sync::mpsc::{Receiver, Sender, channel},
 };
 
-use icebreak_discord_text::discord_link::Progress;
 use icebreak_model::chat::Picture;
 use icebreak_protocol::{
     chat::{Event, ServerPicture},
@@ -37,7 +36,6 @@ pub enum Inbound {
     Events(Vec<Event>),
     /// The backend's events ended: it stopped.
     Stopped,
-    Link(Progress),
     /// A picture chosen in the system's file dialog for a server's settings (by local path).
     Picked(ServerPicture, PathBuf),
     /// A picture chosen for the account's own profile.
@@ -99,10 +97,8 @@ pub struct Pump {
     receiver: Receiver<(u64, Inbound)>,
     /// Counts the backends followed; what an earlier one sent is dropped.
     generation: u64,
-    link_generation: u64,
     /// The tasks receiving, which stop when dropped.
     backend: Option<BackgroundTask<()>>,
-    linking: Option<BackgroundTask<()>>,
     /// Device enumeration task, kept alive until delivered.
     devices: Option<BackgroundTask<()>>,
     /// Test control file watcher (`scripts/ui-session`), when enabled.
@@ -119,9 +115,7 @@ impl Default for Pump {
             sender,
             receiver,
             generation: 0,
-            link_generation: 0,
             backend: None,
-            linking: None,
             devices: None,
             control: None,
             previews: std::collections::HashMap::new(),
@@ -182,28 +176,6 @@ impl Pump {
                 waker();
             }
             if sender.send((generation, Inbound::Stopped)).is_ok() {
-                waker();
-            }
-        }));
-    }
-
-    /// Follows linking's progress in place of an earlier linking's.
-    pub fn follow_linking(
-        &mut self,
-        runtime: &BackgroundRuntime,
-        mut progress: UnboundedReceiver<Progress>,
-    ) {
-        let Some(waker) = self.waker.clone() else {
-            return;
-        };
-        self.link_generation += 1;
-        let generation = self.link_generation;
-        let sender = self.sender.clone();
-        self.linking = Some(runtime.spawn(async move {
-            while let Some(step) = progress.recv().await {
-                if sender.send((generation, Inbound::Link(step))).is_err() {
-                    return;
-                }
                 waker();
             }
         }));
@@ -289,19 +261,11 @@ impl Pump {
         }));
     }
 
-    /// Linking stopped: its task goes.
-    pub fn stop_linking(&mut self) {
-        if self.linking.take().is_some() {
-            self.link_generation += 1;
-        }
-    }
-
-    /// Check the source again after each delivery. A sign-in update can
-    /// start a replacement stream while older updates are still queued.
+    /// Check the source again after each delivery: a new backend can
+    /// start while an older one's events are still queued.
     pub fn next(&self) -> Option<Inbound> {
         self.receiver.try_iter().find_map(|(source, inbound)| {
             let current = match inbound {
-                Inbound::Link(_) => self.link_generation,
                 Inbound::Picked(..)
                 | Inbound::ProfilePicked(..)
                 | Inbound::PickedIcon(..)
@@ -338,14 +302,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn replacing_sign_in_discards_queued_progress_but_keeps_backend_events() {
+    fn a_new_backend_discards_the_old_ones_queued_events_but_not_files() {
         let mut pump = Pump::default();
-        pump.sender
-            .send((0, Inbound::Link(Progress::Expired)))
-            .unwrap();
         pump.sender.send((0, Inbound::Stopped)).unwrap();
-        pump.link_generation += 1;
-        assert!(matches!(pump.next(), Some(Inbound::Stopped)));
+        pump.sender
+            .send((0, Inbound::PickedSound(PathBuf::from("a.ogg"))))
+            .unwrap();
+        pump.generation += 1;
+        assert!(matches!(pump.next(), Some(Inbound::PickedSound(_))));
         assert!(pump.next().is_none());
     }
 }

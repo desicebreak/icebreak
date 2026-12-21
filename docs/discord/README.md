@@ -153,6 +153,13 @@ that a pasted token can make Discord sign the app it came from out, as the
 same session suddenly speaks as another client, and that the code is the
 safe way.
 
+The login runs in Discord's session, on the backend's runtime
+(`crates/icebreak-discord-text/src/network/linking.rs`): the sign-in screen's
+answers ([Sign-in](../client/people.md#sign-in)) start the backend for it when
+no account is signed in yet, and otherwise reach the running session as
+`AccountCommand::SignIn`. The session reports each step as `SignInProgress`,
+and connects the account once the login is saved.
+
 HTTPS requests and WebSockets alike trust the certificates the system trusts,
 through `rustls-platform-verifier`, so a reverse proxy whose CA is in the
 system's store works. The WebSockets share one TLS setup,

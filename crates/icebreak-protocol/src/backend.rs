@@ -22,8 +22,12 @@ use crate::{
 };
 
 mod calls;
+mod sign_in;
 
 pub use calls::{CallContext, CallOffer, CallProvider, CallRegistry, LocalBoxFuture, VoiceHandle};
+pub use sign_in::{
+    FieldKind, IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInProgress, SignInStep,
+};
 
 /// One per network a build carries, registered as the program starts and
 /// kept for its life.
@@ -33,6 +37,8 @@ pub trait Network: Send + Sync + 'static {
     /// The accounts saved on this device, from files alone: whether
     /// Icebreak can start without the sign-in screen, and which is active.
     fn saved(&self, root: &Path) -> Vec<SavedAccount>;
+    /// How to add an account, as data the window draws.
+    fn sign_in(&self) -> &'static SignInFlow;
     /// Starts a session for the saved account or the one signing in, on
     /// `context.runtime`. It runs until its commands end or it signs out.
     fn start(&self, context: SessionContext, which: Which) -> anyhow::Result<Session>;
@@ -62,23 +68,6 @@ pub enum Which {
     Saved,
     /// One the person signs in to now.
     SignIn(SignInAnswers),
-}
-
-/// What the person gave a network's sign-in, by the fields it asked for.
-#[derive(Clone)]
-pub struct SignInAnswers {
-    pub network: icebreak_model::network::Network,
-    pub answers: Vec<(&'static str, String)>,
-}
-
-impl SignInAnswers {
-    /// The answer to the field `key`; empty if it wasn't asked.
-    pub fn get(&self, key: &str) -> &str {
-        self.answers
-            .iter()
-            .find(|(asked, _)| *asked == key)
-            .map_or("", |(_, answer)| answer)
-    }
 }
 
 /// What a session is started with.

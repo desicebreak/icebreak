@@ -6,6 +6,7 @@
 //! Account step.
 
 use icebreak_app_state::{Action, SettingsAction};
+use icebreak_model::network::Network;
 use icebreak_protocol::chat::DiscordAccount;
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
@@ -18,16 +19,16 @@ use icebreak_rune_kit::{
 };
 
 fn close(w: &mut Window) {
-    // Closing stops the linking, too.
+    // Closing stops the sign-in, too.
     w.areas.profile.accounts.adding = false;
-    w.token = rune::TextEdit::new("").secure();
+    w.areas.servers.sign_in.drop_secrets();
     w.dispatch(Action::Settings(SettingsAction::CloseManageAccounts));
 }
 
 fn back(w: &mut Window) {
     w.areas.profile.accounts.adding = false;
-    w.token = rune::TextEdit::new("").secure();
-    w.dispatch(Action::Settings(SettingsAction::CancelDiscordLink));
+    w.areas.servers.sign_in.drop_secrets();
+    w.dispatch(Action::CancelSignIn);
 }
 
 /// Escape: the account's menu first, then Add Account's step, then the
@@ -63,7 +64,7 @@ pub fn sync(w: &mut Window) -> bool {
     }
     if accounts.adding && linked > accounts.linked {
         accounts.adding = false;
-        w.token = rune::TextEdit::new("").secure();
+        w.areas.servers.sign_in.drop_secrets();
         return true;
     }
     false
@@ -88,7 +89,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         .wrap(),
     ];
     if linking {
-        parts.push(signin::link_panel(w));
+        parts.push(signin::panel(w, Network::Discord));
         parts.push(row().child(button(
             look,
             "accounts/back",
@@ -181,9 +182,7 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
             "Switch",
             Kind::Plain,
             move |w| {
-                w.dispatch(Action::Settings(SettingsAction::SwitchDiscordAccount(
-                    id.clone(),
-                )));
+                w.dispatch(Action::SwitchAccount(Network::Discord, id.clone()));
             },
         ));
     }
@@ -217,9 +216,7 @@ fn card(w: &Window, account: &DiscordAccount, menu: bool) -> El {
                 .fill(look.raised)
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::Settings(SettingsAction::LogOutDiscordAccount(
-                        id.clone(),
-                    )));
+                    w.dispatch(Action::RemoveAccount(Network::Discord, Some(id.clone())));
                 })
                 .child(text("Log out").font(type_::ROW).color(look.danger)),
         ),

@@ -11,10 +11,13 @@ pub enum AccountCommand {
     RetrySync,
     /// Signs the account on this network out; the other networks' run on.
     Logout(Network),
-    /// Connect the Discord account that is active on this device, in place
-    /// of the one running: after linking another, which becomes the active
-    /// one. [`AccountEvent::Accounts`] follows.
-    Start,
+    /// Add an account with these answers to its network's sign-in, beside
+    /// any already signed in; [`AccountEvent::SignIn`] says how it goes.
+    /// Discord's becomes the active account once linked, and connects in
+    /// place of the one running; [`AccountEvent::Accounts`] follows.
+    SignIn(crate::backend::SignInAnswers),
+    /// Stop the sign-in under way on this network.
+    CancelSignIn(Network),
     /// Retry a disconnected gateway without resetting its limits.
     Reconnect,
     /// List the channels hidden from the account, locked, or not, as the
@@ -24,14 +27,14 @@ pub enum AccountCommand {
     /// connect it in place of the one running; [`AccountEvent::Switched`]
     /// and [`AccountEvent::Accounts`] follow, or [`Event::Error`] when it
     /// can't.
-    SwitchAccount(String),
+    SwitchAccount(Network, String),
     /// Forget the linked Discord account with this id on this device, ending
     /// its session on Discord if Icebreak's QR login made it.
     /// [`AccountEvent::Accounts`] follows; so does [`AccountEvent::Switched`]
     /// when it was the active one and another takes its place, or
     /// [`AccountEvent::Unlinked`] when it was the last, then
     /// [`AccountEvent::SessionKept`] for a pasted token.
-    RemoveAccount(String),
+    RemoveAccount(Network, String),
     /// Forget every linked Discord account on this device, ending the
     /// running one's session on Discord if Icebreak's QR login made it;
     /// [`AccountEvent::Unlinked`] follows, then [`AccountEvent::SessionKept`]
@@ -110,7 +113,11 @@ impl AccountCommand {
     /// rest.
     pub(super) fn route(&self) -> Route {
         match self {
-            Self::Logout(network) => Route::of_network(*network),
+            Self::Logout(network)
+            | Self::CancelSignIn(network)
+            | Self::SwitchAccount(network, _)
+            | Self::RemoveAccount(network, _) => Route::of_network(*network),
+            Self::SignIn(answers) => Route::of_network(answers.network),
             Self::Recover(_) | Self::RefreshTrust | Self::RetrySync => Route::Matrix,
             _ => Route::Discord,
         }

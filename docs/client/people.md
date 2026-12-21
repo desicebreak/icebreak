@@ -231,37 +231,49 @@ would show for a moment at each start, and its
 text, at sizes the workspace doesn't use, would stay in the renderer's
 glyph cache. The card shows if the restore fails.
 
-- Discord, in a build without Matrix: "Show the code" asks the core to link
-  (`SettingsAction::LinkDiscord`); the client runs `discord_link` on the runtime and
-  hands each step to the core, and the screen shows the QR code (drawn once
-  per code, whole pixels per module), who scanned it, the captcha's notice
-  with "Open it again", or the error with "Try again". "Use a token" opens
-  the field instead; Link checks it with Discord. Under the buttons, a note
-  says a pasted token can make Discord sign its app out, and that the QR
-  code is the safe way. After unlinking or signing out of the last account
-  when it was a pasted token's (the Discord account's `session_kept` in the core's `AccountState`), the panel
-  says Icebreak forgot the login and that the app a pasted token came from is
-  still signed in, until linking starts again. In the compact layout
-  (`crates/icebreak-rune-settings/src/signin_compact.rs`) the screen is one scrolling column under the safe
-  area, its buttons 48 points tall, and the token's field and Link come first:
-  a phone can't scan its own screen, so the code, still there, is for another
-  device. The warning and the notes are the same words; "Just looking?" and its
-  button follow. A refused token stays
-  to fix; once the account is linked it's let go, its field closed. A
-  linked account starts the workspace. Manage Accounts' "Add an account" shows
-  the same steps over the workspace (see [Dialogs](dialogs.md)), so with an
-  account in use the code and the token stay while that dialog is open.
-  The screen's secrets (token,
-  password, recovery key) are overwritten as they go and never show in a
-  log line of the screen or what's typed.
-- Matrix, with `matrix`: the homeserver, Matrix ID and password go to the
-  core's `Login`; the password is let go once it's sent. The Matrix ID
-  takes the keys as the window opens and each time the screen comes back
-  with no account (the core's `reset_version` moved: signed out, the
-  preview left). "Retry saved
-  session" shows when there's one to retry. Until this device is verified,
-  a banner over the timeline takes a recovery key ("Recover") or checks
-  again after verifying from another device.
+- Each network says how it adds an account as data, its `SignInFlow`
+  (`icebreak_protocol::backend`): an intro, a warning, its ways in (a form of
+  fields, a QR code, a pasted token) and their words, which the screen draws
+  with its own widgets. Where the build signs in to more than one network,
+  a button per network above the intro picks the one shown
+  (`Action::AddAccount`). Every way in sends its answers to the core
+  (`Action::SignInAnswer`): with no account yet they start the backend for
+  that network's session, which signs in and reports each step
+  (`SignInProgress`); beside accounts already signed in, a network that
+  can (Discord) gets them as `AccountCommand::SignIn`. The core keeps the
+  step as the account's `sign_in` phase, and stopping (`CancelSignIn`) stops
+  the session's sign-in, or the backend that ran only for it.
+- Discord: "Show the code" asks for a code, and the screen shows it (drawn
+  once per code, whole pixels per module), who scanned it, the captcha's
+  notice with "Open it again", or the error with "Try again"; a code that
+  expires makes way for a new one. "Use a token" opens the field instead;
+  Link checks it with Discord. Under the buttons, a note says a pasted token
+  can make Discord sign its app out, and that the QR code is the safe way.
+  Without a keyring, the panel offers to keep the login in a file, which
+  sends the answers again. After unlinking or signing out of the last
+  account when it was a pasted token's (the account's `session_kept` in the
+  core's `AccountState`), the panel says Icebreak forgot the login and that
+  the app a pasted token came from is still signed in, until signing in
+  starts again. In the compact layout
+  (`crates/icebreak-rune-settings/src/signin_compact.rs`) the screen is one
+  scrolling column under the safe area, its buttons 48 points tall, and a
+  token's field and Link come first: a phone can't scan its own screen, so
+  the code, still there, is for another device. The warning and the notes
+  are the same words; "Just looking?" and its button follow. A refused token
+  stays to fix. A linked account starts the workspace. Manage Accounts' "Add
+  an account" and Settings' Discord page show the same panel over the
+  workspace (see [Dialogs](dialogs.md)).
+- Matrix: the homeserver (starting at matrix.org), Matrix ID and password,
+  and Sign in; the password is let go once it's sent. "Retry saved session"
+  shows when there's one to retry. Until this device is verified, a banner
+  over the timeline (`crates/icebreak-rune-settings/src/verify.rs`) takes a
+  recovery key ("Recover") or checks again after verifying from another
+  device.
+- What's typed is kept per network and answer
+  (`crates/icebreak-rune-kit/src/ui/signin.rs`). The secrets (token,
+  password, recovery key) are overwritten as they go: once used, when an
+  account signs in, the preview opens or Manage Accounts closes. They never
+  show in a log line of the screen or what's typed.
 - Discord's two-factor prompt (`crates/icebreak-rune-settings/src/mfa.rs`):
   for a request Discord holds back, with an authenticator's code, a text,
   the password or a backup code, the warning before a backup code and its

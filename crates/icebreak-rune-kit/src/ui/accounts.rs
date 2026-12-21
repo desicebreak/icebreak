@@ -20,6 +20,6 @@ impl Accounts {
 
     /// Whether the linking steps show in place of the accounts.
     pub fn linking(&self, state: &AppState) -> bool {
-        self.adding || state.discord().link.is_some()
+        self.adding || state.discord().sign_in.is_some()
     }
 }

@@ -1,6 +1,6 @@
 //! The arms of the `Event` match for sending, editing and drafts, history, the connection and signing out.
 
-use crate::application::prelude::SigningOut;
+use crate::application::prelude::{SigningIn, SigningOut};
 use icebreak_app_account::prelude::*;
 use icebreak_app_expressions::prelude::*;
 #[cfg(feature = "plugins")]
@@ -143,6 +143,9 @@ impl EventsMessages for Application {
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::SpotifyShared(now)) => self.plugins_spotify_shared(now),
             Event::Account(network, AccountEvent::LoggedOut) => return self.logged_out(network),
+            Event::Account(network, AccountEvent::SignIn(progress)) => {
+                return self.sign_in_progress(network, progress);
+            }
             _ => unreachable!("the `match` in `mod.rs` sends only this group's events here"),
         }
         vec![]

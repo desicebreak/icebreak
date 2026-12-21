@@ -1,11 +1,9 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
 use crate::*;
-use icebreak_protocol::backend::{SignInAnswers, Which};
 
 #[doc(hidden)]
 pub trait SessionActions {
-    fn login(&mut self, homeserver: String, username: String, password: String) -> Vec<Effect>;
     fn recover(&mut self, key: String) -> Vec<Effect>;
     fn logout(&mut self) -> Vec<Effect>;
     /// Call when the backend could not accept an effect's command.
@@ -22,27 +20,6 @@ trait SessionHelpers {
 }
 
 impl SessionActions for Application {
-    fn login(&mut self, homeserver: String, username: String, password: String) -> Vec<Effect> {
-        if self.state.busy || self.state.primary().signed_in.is_some() || self.state.preview {
-            return vec![];
-        }
-        let homeserver = homeserver.trim().to_owned();
-        let username = username.trim().to_owned();
-        if homeserver.is_empty() || username.is_empty() || password.is_empty() {
-            self.state.notice = Some("Enter your homeserver, Matrix ID, and password.".into());
-            return vec![];
-        }
-        // The fields Matrix's sign-in reads; see `icebreak_matrix::chat::open`.
-        self.start(Which::SignIn(SignInAnswers {
-            network: Network::Matrix,
-            answers: vec![
-                ("homeserver", homeserver),
-                ("username", username),
-                ("password", password),
-            ],
-        }))
-    }
-
     fn recover(&mut self, key: String) -> Vec<Effect> {
         if self.state.busy || self.state.preview || self.state.primary().signed_in.is_none() {
             return vec![];
@@ -131,6 +108,12 @@ impl SessionActions for Application {
     fn stopped(&mut self) {
         let was_busy = self.state.busy;
         self.state.busy = false;
+        // A sign-in the backend ran for ends with it.
+        if std::mem::take(&mut self.state.sign_in_backend) {
+            for account in self.state.accounts.iter_mut() {
+                account.sign_in = None;
+            }
+        }
         self.state.online = false;
         self.state.sending = None;
         self.state.loading_history = false;

@@ -299,7 +299,7 @@ msgstr "@ Uit"
 msgid "@ On"
 msgstr "@ In"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "@you:matrix.org"
 msgstr "@you:matrix.org"
 
@@ -1291,7 +1291,7 @@ msgstr "Antwoorden"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "Alle wijzigingen die je hebt gemaakt, gaan verloren als je nu afsluit."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Iedereen met je token kan je account gebruiken. Plak het alleen hier en deel het nooit met anderen."
 
@@ -1835,7 +1835,7 @@ msgstr "Kanalen die je in Icebreak hebt gelezen, worden ook als gelezen weergege
 msgid "Chat message display"
 msgstr "Weergave chatberichten"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Check again"
 msgstr "Controleer opnieuw"
 
@@ -2127,7 +2127,7 @@ msgstr "Verbonden met andere client"
 msgid "Connecting to {}'s stream..."
 msgstr "Verbindt met de stream van {}..."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Connecting..."
 msgstr "Verbinding maken…"
 
@@ -2831,7 +2831,7 @@ msgstr "Discord vraagt eerst om een captcha. Los het op in je browser."
 msgid "Discord asks for a passkey or security key, which Icebreak can't use. Confirm in Discord's app, then try again."
 msgstr "Discord vraagt om een wachtwoord of beveiligingskey, die Icebreak niet kan gebruiken. Bevestig in de Discord-app, dan probeer je opnieuw."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord staat apps zoals Icebreak niet toe voor persoonlijke accounts. Als je je account koppelt, loop je het risico dat Discord het schorst."
 
@@ -2863,17 +2863,13 @@ msgstr "Discord toont dit allemaal als de getypte tekst. Uit toont berichten zoa
 msgid "Discord thinks {} may be spam"
 msgstr "Discord denkt dat {} mogelijk spam is"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Discord token"
 msgstr "Discord token"
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Discord voice and its level aren't available on this system yet."
 msgstr "Discord-telefoon en zijn niveau zijn op dit systeem nog niet beschikbaar."
-
-#: crates/icebreak-rune-settings/src/signin.rs
-msgid "Discord wants to check you're a person before it links your account. Icebreak opened the check in your browser; linking finishes once it's solved."
-msgstr "Discord controleert of je een persoon bent voordat het je account verbindt. Icebreak heeft de controle in je browser geopend; het koppelen is klaar zodra het is opgelost."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord's own app sends the channel's bitrate, 64 kbps unless the server changes it, and at most 384 kbps on a server with three boosts, which is as far as this goes."
@@ -3895,7 +3891,7 @@ msgstr "Houd Alt ingedrukt boven een kanal of DM om de nieuwste berichten te zie
 msgid "Hold shift when clearing embeds to skip this modal."
 msgstr "Hou shift ingedrukt tijdens het verwijderen van embeds om deze pop-up over te slaan."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "HOMESERVER"
 msgstr "HOMESERVER"
 
@@ -4014,6 +4010,10 @@ msgstr "Icebreak tekent met de CPU."
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak tekent met de GPU, en met de CPU als er geen GPU start."
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr ""
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4643,7 +4643,7 @@ msgstr "Licht"
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
 msgstr "Regelnummers naast codeblokken van meer dan drie regels. Kopiëren laat ze weg."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link"
 msgstr "Link"
 
@@ -4659,7 +4659,7 @@ msgstr "Link opnieuw"
 msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
 msgstr "Koppel je Discord-account om servers en DM's te zien in Icebreak en om de calls te joinen. De inlogsessie blijft op dit apparaat."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
 msgstr "Koppel je Discord-account aan je telefoon."
 
@@ -4667,7 +4667,7 @@ msgstr "Koppel je Discord-account aan je telefoon."
 msgid "Linked Channel"
 msgstr "Gekoppeld kanaal"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Linking {}. Tap Log in on your phone to finish."
 msgstr "Koppelen {}. Tik op Inloggen op je telefoon om te voltooien."
 
@@ -4987,7 +4987,7 @@ msgstr "Mark {} als spoiler"
 msgid "Marketplace"
 msgstr "Markt"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "MATRIX ID"
 msgstr "MATRIX ID"
 
@@ -6023,7 +6023,7 @@ msgstr "op @{}"
 msgid "On hover"
 msgstr "Op hover"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "On your phone, open Discord, go to Settings, tap Scan QR Code, and point the camera here. A new code replaces this one after a couple of minutes."
 msgstr "Op je telefoon: open Discord, ga naar Instellingen, tik op QR-code scannen en richt de camera hier. Een nieuwe code vervangt deze na een paar minuten."
 
@@ -6211,7 +6211,7 @@ msgstr "Pagina {0} van {1}"
 msgid "Partnered or Verified servers must reach out to the Community team for ownership transfer requests. However, our Partner and Verified Server Programs are currently paused and not able to handle any requests."
 msgstr "Partnerservers of geverifieerde servers moeten contact opnemen met het communityteam voor verzoeken met betrekking tot eigendomsoverdracht. Momenteel zijn onze programma's voor partnerservers en geverifieerde servers echter gepauzeerd en kun je geen verzoeken indienen."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "PASSWORD"
 msgstr "Wachtwoord"
 
@@ -6234,6 +6234,10 @@ msgstr "Plak een uitnodigingslink of code om een server te join waar je uitgenod
 #: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
 msgid "Paste the token or redirect URL"
 msgstr "Plak het token of de omleidings-URL"
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Pasting a token from another app can make Discord sign that app out. The QR code is the safe way to link."
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs
 msgid "Pause"
@@ -6757,11 +6761,11 @@ msgstr "Spraakbericht opnemen"
 msgid "Records both channels of your microphone or audio interface and sends them apart."
 msgstr "Opneemt beide kanalen van je microfoon of audiointerface en stuurt ze apart"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Recover"
 msgstr "Herstellen"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Recovery key"
 msgstr "Herstel sleutel"
 
@@ -7009,7 +7013,7 @@ msgstr "Opnieuw starten..."
 msgid "Retry"
 msgstr "Opnieuw proberen"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Retry saved session"
 msgstr "Geselecteerde sessie opnieuw proberen"
 
@@ -7141,7 +7145,7 @@ msgstr "bespaar {}"
 msgid "Saving..."
 msgstr "Opslaan..."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Scan it with the Discord app"
 msgstr "Scan het met de Discord-app"
 
@@ -7729,7 +7733,7 @@ msgstr "Serverlabels weergeven"
 msgid "Show Styles"
 msgstr "Stijlen tonen"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Show the code"
 msgstr "Toon de code"
 
@@ -7777,15 +7781,15 @@ msgstr "De voorbeeldweergave van je eigen stream wordt weergegeven op zijn resol
 msgid "Sidebar and member list"
 msgstr "Sidebar en lidlijst"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in"
 msgstr "Inloggen"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Sign in to Icebreak"
 msgstr "Inloggen bij Icebreak"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
 msgstr "Inloggen met je Matrix-wachtwoord. Single sign-on is nog niet beschikbaar."
 
@@ -8421,11 +8425,11 @@ msgstr "De klembord bevat geen tekst."
 msgid "The colours that run across a name with a gradient or holographic role colour."
 msgstr "De kleuren die over een naam lopen met een gradient of holografische rolkleur."
 
-#: crates/icebreak-discord-text/src/discord_link.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "The Discord token is stored in a file on this computer that only your user can read."
 msgstr "De Discord-token wordt opgeslagen in een bestand op deze computer dat alleen jouw gebruiker kan lezen."
 
-#: crates/icebreak-discord-text/src/discord_link.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "The Discord token is stored in the OS credential store."
 msgstr "De Discord-token wordt opgeslagen in de systeemgegevens."
 
@@ -8989,7 +8993,7 @@ msgstr "Tray-icoon"
 msgid "Trending GIFs"
 msgstr "Trending GIF's"
 
-#: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "Probeer het opnieuw"
 
@@ -9421,7 +9425,7 @@ msgstr "Een naar je mobiel verstuurde code gebruiken"
 msgid "Use a passkey or security key"
 msgstr "Gebruik een passkey of beveiligingscode"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Use a token"
 msgstr "Gebruik een token"
 
@@ -9501,11 +9505,11 @@ msgstr "Spraakactivatie gebruiken"
 msgid "Use your authenticator app"
 msgstr "Gebruik je authenticator-app"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Use your existing Matrix account."
 msgstr "Gebruik je bestaande Matrix-account"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Use your Matrix recovery key, or verify Icebreak in another client and check again."
 msgstr "Gebruik je Matrix-recovery-sleutel, of verifieer Icebreak in een ander client en controleer opnieuw"
 
@@ -9577,7 +9581,7 @@ msgstr "Verificatiecode verstuurd."
 msgid "VERIFICATION LEVEL"
 msgstr "Verificatieniveau"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Verify this device to send messages"
 msgstr "Verifieer dit apparaat om berichten te sturen"
 
@@ -10636,6 +10640,10 @@ msgstr "{} updateert deze kopie."
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "{} Volume"
 msgstr "{} Volume"
+
+#: crates/icebreak-rune-settings/src/signin.rs
+msgid "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."
+msgstr ""
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "{} wants to message you"

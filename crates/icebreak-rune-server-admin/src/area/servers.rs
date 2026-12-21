@@ -100,24 +100,39 @@ pub trait WindowAreaServers {
 impl WindowAreaServers for Window {
     fn sync_sign_in(&mut self) -> bool {
         let state = self.client.state();
-        let signed = state.preview || state.primary().signed_in.is_some();
-        let ui = &mut self.areas.servers;
-        if signed {
-            let was = ui.token_open;
-            ui.token_open = false;
-            return was;
+        let taps = icebreak_app_state::state::network_taps();
+        let fields = &mut self.areas.servers.sign_in;
+        for info in taps.networks {
+            let network = icebreak_model::network::Network::of_info(info);
+            if let Some(flow) = (taps.sign_in)(network) {
+                fields.follow(network, flow);
+            }
         }
-        if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
-            let available = icebreak_core::chat::has_saved(
-                icebreak_model::network::Network::Matrix,
-                self.client.root(),
-            );
-            let ui = &mut self.areas.servers;
-            let changed = ui.matrix.restore_available != available;
-            ui.matrix.restore_available = available;
+        // What was typed goes once it's used: an account signed in or
+        // linked, the preview opened, or Manage Accounts closed.
+        let seen = (
+            state.preview,
+            state
+                .accounts
+                .iter()
+                .filter(|account| account.linked || account.signed_in.is_some())
+                .count(),
+            state.manage_accounts.is_some(),
+        );
+        let was = std::mem::replace(&mut fields.seen, seen);
+        let mut changed = false;
+        if (seen.0 && !was.0) || seen.1 > was.1 || (was.2 && !seen.2) {
+            changed = fields.token_open;
+            fields.drop_secrets();
+        }
+        if state.preview || state.primary().signed_in.is_some() {
             return changed;
         }
-        false
+        let available = icebreak_core::chat::has_saved(state.signing_in(), self.client.root());
+        let fields = &mut self.areas.servers.sign_in;
+        changed |= fields.restore_available != available;
+        fields.restore_available = available;
+        changed
     }
 
     fn sync_group_edit(&mut self) -> bool {

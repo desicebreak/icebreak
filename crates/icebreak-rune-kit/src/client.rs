@@ -7,16 +7,14 @@
 use icebreak_app_account::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
-use icebreak_core::application::discord_account::traits::*;
 use std::{path::PathBuf, sync::Arc};
 
 use icebreak_app_state::{Action, AppState, Application, Effect};
 use icebreak_audio::sounds::Sound;
 use icebreak_core::{application::new_application, backend::Backend};
-use icebreak_discord_text::discord_link::Progress;
 use icebreak_protocol::{
     chat::{Alert, Event},
-    runtime::{BackgroundRuntime, BackgroundTask},
+    runtime::BackgroundRuntime,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -29,9 +27,6 @@ pub struct Client {
     backend: Option<Backend>,
     /// The backend's events, until the window's pump takes them.
     events: Option<UnboundedReceiver<Event>>,
-    /// Linking a Discord account, while it runs: dropping it stops it.
-    linking: Option<BackgroundTask<()>>,
-    link_progress: Option<UnboundedReceiver<Progress>>,
     /// An external URL the core asked to confirm before opening.
     ask_to_open: Option<String>,
     /// Queued request to refresh audio/video devices.
@@ -85,8 +80,6 @@ impl Client {
             share_typing: true,
             backend: None,
             events: None,
-            linking: None,
-            link_progress: None,
             ask_to_open: None,
             list_devices: false,
             preview_camera: None,
@@ -126,11 +119,6 @@ impl Client {
     /// The backend's events once it has started, for the pump.
     pub fn take_events(&mut self) -> Option<UnboundedReceiver<Event>> {
         self.events.take()
-    }
-
-    /// Linking's progress once linking has started, for the pump.
-    pub fn take_linking(&mut self) -> Option<UnboundedReceiver<Progress>> {
-        self.link_progress.take()
     }
 
     /// An external link the core asked to confirm before leaving Icebreak.
@@ -224,11 +212,6 @@ impl Client {
         self.execute(effects);
     }
 
-    pub fn linking(&mut self, step: Progress) {
-        let effects = self.app.linking(step);
-        self.execute(effects);
-    }
-
     /// The backend's events ended: it stopped.
     pub fn stopped(&mut self) {
         self.app.stopped();
@@ -261,15 +244,9 @@ impl Client {
                         self.app.backend_failed(&command);
                     }
                 }
-                Effect::LinkDiscord => self.link_discord(None),
-                Effect::LinkDiscordToken(token) => self.link_discord(Some(token)),
-                Effect::KeepDiscordLoginInFile => {
-                    icebreak_discord_text::discord_link::keep_login_in_file();
-                }
-                Effect::StopDiscordLink => {
-                    self.linking = None;
-                    self.link_progress = None;
-                }
+                // Dropped, the backend stops; its events end, and the
+                // pump drops what it still sent.
+                Effect::Stop => self.backend = None,
                 Effect::OpenPage(page) => self.open_urls.push(page),
                 Effect::AskToOpen(url) => self.ask_to_open = Some(url),
                 Effect::Notify(alert) => self.for_desktop.alerts.push(alert),
@@ -316,11 +293,5 @@ impl Client {
                 _ => tracing::debug!("ignoring unported core effect in Rune window"),
             }
         }
-    }
-
-    fn link_discord(&mut self, token: Option<String>) {
-        let (task, progress) = icebreak_discord_text::discord_link::start(&self.runtime, token);
-        self.linking = Some(task);
-        self.link_progress = Some(progress);
     }
 }

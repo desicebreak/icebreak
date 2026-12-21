@@ -198,7 +198,9 @@ impl ApplierActions for Application {
             | Event::Account(_, AccountEvent::Trust { .. })
             | Event::Account(_, AccountEvent::Sync(..))
             | Event::Error(..)
-            | Event::Account(_, AccountEvent::LoggedOut) => self.events_messages(event),
+            | Event::Account(_, AccountEvent::LoggedOut | AccountEvent::SignIn(_)) => {
+                self.events_messages(event)
+            }
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::Slot(..)) => self.events_session(event),
             #[cfg(feature = "plugins")]

@@ -64,23 +64,25 @@ pub struct NewDm {
     pub error: Option<String>,
 }
 
-/// Linking a Discord account by QR code or token, while it's under way.
+/// Adding an account while it's under way, as its network's session
+/// reports it ([`icebreak_protocol::backend::SignInProgress`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DiscordLink {
-    /// Icebreak is asking Discord for a code.
+pub enum SignInPhase {
+    /// Icebreak is asking the network for a code.
     Starting,
-    /// Discord is checking a pasted token.
+    /// The network is checking the answers, such as a pasted token.
     Checking,
     /// The code to scan, as the address it carries.
     Code(String),
-    /// Someone scanned it, by their username, and confirms on their phone.
+    /// Someone scanned it, by their name, and confirms on their device.
     Scanned(String),
-    /// They confirmed, and Discord wants a captcha solved first, on the page
-    /// at this address, open in the browser.
+    /// They confirmed, and the network wants a captcha solved first, on the
+    /// page at this address, open in the browser.
     Captcha(String),
     /// No keyring is running on this Linux desktop to keep the login in:
-    /// keeping it in a file is offered ([`SettingsAction::KeepDiscordLoginInFile`]),
-    /// and [`KEYRING_GUIDE`] beside it.
+    /// keeping it in a file is offered
+    /// ([`icebreak_protocol::backend::IN_FILE`]), and [`KEYRING_GUIDE`]
+    /// beside it.
     NoKeyring,
     Failed(String),
 }

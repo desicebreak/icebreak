@@ -2,7 +2,11 @@
 //! (Discord disconnected, dismissible notices, voice errors).
 
 use icebreak_app_state::{Action, MfaPrompt, SettingsAction};
-use icebreak_protocol::chat::MfaMethod;
+use icebreak_model::network::Network;
+use icebreak_protocol::{
+    backend::{QR, SignInAnswers},
+    chat::MfaMethod,
+};
 use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
@@ -94,7 +98,12 @@ pub fn global_banners(w: &Window) -> Option<El> {
                 "banner/relink",
                 "Link Discord",
                 Kind::Primary,
-                |w| w.dispatch(Action::Settings(SettingsAction::LinkDiscord)),
+                |w| {
+                    w.dispatch(Action::SignInAnswer(SignInAnswers {
+                        network: Network::Discord,
+                        answers: vec![(QR.0, QR.1.to_owned())],
+                    }));
+                },
             ));
         }
         stack = stack.child(bar).child(line(look));

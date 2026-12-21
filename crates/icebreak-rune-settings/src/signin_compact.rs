@@ -1,17 +1,21 @@
 //! The sign-in screen in the compact layout (docs/client/people.md, "Signing
 //! in"): one column across the window under the safe area, scrolling, with
 //! each button a finger's size. The QR code is for scanning from another
-//! device, so on a phone, which can't scan its own screen, the token leads;
-//! Discord's warning and the words around the token are the desktop's.
+//! device, so on a phone, which can't scan its own screen, a token leads;
+//! the network's warning and the words around the token are the desktop's.
 
-use icebreak_app_state::{Action, DiscordLink, SettingsAction};
+use icebreak_app_state::Action;
+use icebreak_model::network::Network;
+use icebreak_protocol::backend::{QR, SignInFlow, SignInStep};
 use icebreak_text::i18n::tr;
-use rune::{Align, El, ScrollSpec, col, text, text_input};
+use rune::{El, ScrollSpec, col, text};
+
+use super::signin;
 
 use icebreak_rune_kit::{look::type_, window::Window};
 use icebreak_rune_kit::{
     mobile::TAP,
-    widgets::{Kind, button, line},
+    widgets::{Kind, button, button_with, line},
 };
 
 /// The whole screen: the sign-in form, then the local preview.
@@ -71,79 +75,78 @@ pub fn tall(w: &Window, key: &str, label: &str, kind: Kind, press: Option<fn(&mu
         .h(TAP + 4.0)
 }
 
-/// Before linking, or after it failed: the warning, the token's field and
-/// its Link button, then the code for another device.
-pub fn start_panel(w: &Window) -> El {
+/// Before signing in, or after it failed: what the network warns of, a
+/// token's field and its button, then the form or the code for another
+/// device.
+pub fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
     let look = &w.look;
     let state = w.client.state();
     let mut panel = col().gap(12.0).w_full();
-    if state.discord().session_kept {
-        panel = panel.child(super::signin::words(
-            look,
-            "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in.",
-        ));
+    for above in signin::above(w, network, flow) {
+        panel = panel.child(above);
     }
-    panel = panel.child(
-        col()
-            .w_full()
-            .padding(12.0)
-            .radius(8.0)
-            .fill(look.danger.alpha(0.1))
-            .child(super::signin::words(
-                look,
-                tr("Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."),
-            )),
-    );
-    if let Some(DiscordLink::Failed(note)) = &state.discord().link {
-        panel = panel.child(
-            text(note.clone())
-                .font(type_::BODY)
-                .color(look.danger)
-                .wrap()
-                .w_full(),
-        );
+    // A phone can't scan its own screen: a token leads.
+    for step in flow.steps {
+        if let SignInStep::PasteToken {
+            key,
+            label,
+            submit,
+            help,
+            ..
+        } = step
+        {
+            panel = panel
+                .child(text(tr("TOKEN")).font(type_::HEADING).color(look.muted))
+                .child(
+                    signin::token_field(w, network, key, label)
+                        .w_full()
+                        .h(TAP + 4.0),
+                )
+                .child(
+                    signin::submit_token(w, network, key, submit)
+                        .w_full()
+                        .h(TAP + 4.0),
+                )
+                .child(signin::words(look, tr(help)));
+        }
     }
-    let token = text_input(&w.token, type_::BODY)
-        .key("signin/token")
-        .label(tr("Discord token"))
-        .placeholder(tr("Discord token"), look.faint)
-        .align_y(Align::Center)
-        .color(look.text)
-        .w_full()
-        .h(TAP + 4.0)
-        .px(12.0)
-        .radius(8.0)
-        .fill(look.field)
-        .on_edit(|w: &mut Window| &mut w.token)
-        .on_submit(|w: &mut Window, _| super::signin::link_token(w));
-    let again = state.discord().link.is_some();
+    let again = state.account_on(network).sign_in.is_some();
+    for step in flow.steps {
+        match step {
+            SignInStep::Form {
+                fields,
+                submit,
+                note,
+            } => {
+                panel = panel.child(signin::form_fields(w, network, fields, submit));
+                if let Some(note) = note {
+                    panel = panel.child(signin::words(look, tr(note)));
+                }
+            }
+            SignInStep::Qr {
+                start,
+                again: retry,
+                note,
+                ..
+            } => {
+                if let Some(note) = note {
+                    panel = panel.child(signin::words(look, tr(note)));
+                }
+                panel = panel.child(
+                    button_with(
+                        look,
+                        "signin/code",
+                        tr(if again { retry } else { start }),
+                        Kind::Plain,
+                        true,
+                        move |w| signin::answer(w, network, vec![signin::answer_of(QR)]),
+                    )
+                    .w_full()
+                    .h(TAP + 4.0),
+                );
+            }
+            SignInStep::PasteToken { .. } => {}
+        }
+    }
     panel
-        .child(text(tr("TOKEN")).font(type_::HEADING).color(look.muted))
-        .child(token)
-        .child(tall(
-            w,
-            "signin/link",
-            tr("Link"),
-            Kind::Primary,
-            (!w.token.text.is_empty()).then_some(super::signin::link_token),
-        ))
-        .child(super::signin::words(
-            look,
-            tr("Anyone with your token can use your account. Paste it only here, and never share it."),
-        ))
-        .child(super::signin::words(
-            look,
-            "Pasting a token from another app can make Discord sign that app out. The QR code is the safe way to link.",
-        ))
-        .child(tall(
-            w,
-            "signin/code",
-            if again {
-                tr("Try again")
-            } else {
-                tr("Show the code")
-            },
-            Kind::Plain,
-            Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::LinkDiscord))),
-        ))
 }

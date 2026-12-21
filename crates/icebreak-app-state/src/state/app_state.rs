@@ -73,6 +73,12 @@ pub struct AppState {
     /// Every sound a join sound may be, once Settings asked for them.
     pub sound_catalog: Option<Arc<[SoundGroup]>>,
     pub manage_accounts: Option<ManageAccounts>,
+    /// The network the sign-in screen offers, once the person picked one;
+    /// the first this build signs in to before then.
+    pub sign_in_network: Option<Network>,
+    /// The backend runs only for a sign-in under way, with no account yet:
+    /// stopping the sign-in stops it.
+    pub sign_in_backend: bool,
     pub add_friend: Option<AddFriend>,
     /// A screen of the DM list open in place of a conversation.
     pub dm_screen: Option<DmScreen>,

@@ -368,8 +368,9 @@ A visible change usually touches each of these steps:
    call is made of and core's `voice/runner.rs` drives one; `audio_io/listing.rs`
    in `icebreak-audio` lists the audio devices. Matrix lives
    in `crates/icebreak-matrix` (`chat.rs`, `voice.rs`); Discord in
-   `discord.rs`, `discord_text.rs` with its modules in `discord_text/` and
-   `discord_link.rs`, in `crates/icebreak-discord-text/src/`, and `discord_voice.rs`
+   `discord.rs`, `discord_text.rs` with its modules in `discord_text/`, and
+   `network/` (the session, and its sign-in in `linking.rs`), in
+   `crates/icebreak-discord-text/src/`, and `discord_voice.rs`
    with its modules in `discord_voice/`, `discord_audio.rs` and `discord_video.rs`,
    in `crates/icebreak-discord-voice/src/`. The Discord protocol itself is in
    `crates/icebreak-discord-api` (payloads in `crates/icebreak-discord-proto`,

@@ -21,6 +21,8 @@ pub enum AccountEvent {
     /// The active Discord account is another now: what Icebreak showed of the
     /// one before belongs to it no longer.
     Switched,
+    /// How the sign-in [`AccountCommand::SignIn`] asked for goes.
+    SignIn(crate::backend::SignInProgress),
     /// The account just unlinked, or signed out of, with none left, was
     /// linked with a pasted token, or before Icebreak kept how, so its session
     /// stays signed in: a pasted token's is the app or browser it came from.

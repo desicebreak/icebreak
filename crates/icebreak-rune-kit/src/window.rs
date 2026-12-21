@@ -47,9 +47,7 @@ pub struct Window {
     /// What the composer last told the core, so a frame with no typing
     /// sends nothing.
     pub told_draft: String,
-    /// The Discord token being pasted on the sign-in screen.
-    pub token: TextEdit,
-    /// The code to scan while linking shows one.
+    /// The code to scan while a sign-in shows one.
     pub qr: qr::Code,
     /// What the rail and the sidebar list.
     pub lists: Lists,
@@ -132,7 +130,6 @@ impl Window {
             composer,
             composer_selection,
             told_draft,
-            token: TextEdit::new("").secure(),
             qr: qr::Code::default(),
             lists,
             roster: Default::default(),
@@ -242,12 +239,6 @@ impl Window {
         let runtime = self.client.runtime().clone();
         if let Some(events) = self.client.take_events() {
             self.pump.follow_events(&runtime, events);
-        }
-        if let Some(progress) = self.client.take_linking() {
-            self.pump.follow_linking(&runtime, progress);
-        }
-        if self.client.state().discord().link.is_none() {
-            self.pump.stop_linking();
         }
     }
 }

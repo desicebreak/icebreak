@@ -8,16 +8,56 @@ use std::path::{Path, PathBuf};
 use icebreak_model::network::NetworkInfo;
 use icebreak_protocol::{
     backend::{
-        CallOffer, CallRegistry, Network, SavedAccount, Session, SessionContext, VoiceHandle, Which,
+        CallOffer, CallRegistry, FieldKind, Network, SavedAccount, Session, SessionContext,
+        SignInField, SignInFlow, SignInProgress, SignInStep, VoiceHandle, Which,
     },
-    chat::{Command, Event},
+    chat::{AccountEvent, Command, Event},
 };
+use icebreak_text::i18n::later;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use super::{Matrix, MatrixCalls, open};
 
 /// Matrix, with one account saved on this device.
 pub struct MatrixNetwork;
+
+/// Matrix's sign-in: the homeserver, Matrix ID and password, which
+/// [`open`] reads.
+static SIGN_IN: SignInFlow = SignInFlow {
+    intro: later("Use your existing Matrix account."),
+    warning: None,
+    kept: None,
+    beside: false,
+    steps: &[SignInStep::Form {
+        fields: &[
+            SignInField {
+                key: "homeserver",
+                label: later("HOMESERVER"),
+                kind: FieldKind::Url,
+                placeholder: "",
+                initial: "https://matrix.org",
+            },
+            SignInField {
+                key: "username",
+                label: later("MATRIX ID"),
+                kind: FieldKind::Text,
+                placeholder: later("@you:matrix.org"),
+                initial: "",
+            },
+            SignInField {
+                key: "password",
+                label: later("PASSWORD"),
+                kind: FieldKind::Password,
+                placeholder: "",
+                initial: "",
+            },
+        ],
+        submit: later("Sign in"),
+        note: Some(later(
+            "Sign in with your Matrix password. Single sign-on isn't available yet.",
+        )),
+    }],
+};
 
 impl Network for MatrixNetwork {
     fn info(&self) -> &'static NetworkInfo {
@@ -35,6 +75,10 @@ impl Network for MatrixNetwork {
             name: String::new(),
             active: true,
         }]
+    }
+
+    fn sign_in(&self) -> &'static SignInFlow {
+        &SIGN_IN
     }
 
     fn start(&self, context: SessionContext, which: Which) -> anyhow::Result<Session> {
@@ -114,7 +158,16 @@ pub(crate) async fn run(
     which: Which,
     mut commands: UnboundedReceiver<Command>,
 ) {
+    let signing_in = matches!(which, Which::SignIn(_));
     let session = match open(root, which).await {
+        // Signed in, the screen's sign-in is over.
+        Ok(session) if signing_in => {
+            let _ = events.send(Event::Account(
+                icebreak_model::network::Network::Matrix,
+                AccountEvent::SignIn(SignInProgress::Done),
+            ));
+            session
+        }
         Ok(session) => session,
         // Beside the window's network, Matrix without a session of its
         // own has nothing to say: the window doesn't show it.

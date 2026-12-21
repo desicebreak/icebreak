@@ -32,16 +32,8 @@ pub enum Effect {
     /// List the system's audio devices for the preview, then report them
     /// through [`Application::preview_devices`].
     ListDevices,
-    /// Link a Discord account by QR code, with `crate::discord_link::run`,
-    /// reporting through `Application::linking`; this replaces any linking
-    /// under way. The same with a pasted token. Stop linking.
-    LinkDiscord,
-    LinkDiscordToken(String),
-    StopDiscordLink,
-    /// Keep the Discord logins in a file only the person's user reads from
-    /// now on, with `crate::discord_link::keep_login_in_file`, before the
-    /// link that follows.
-    KeepDiscordLoginInFile,
+    /// Stop the backend, which ran only for a sign-in that stopped.
+    Stop,
     /// Open this web page in the browser.
     OpenPage(String),
     /// Ask before opening this address outside Icebreak, as a masked link

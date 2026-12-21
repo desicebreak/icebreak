@@ -108,7 +108,7 @@ impl WindowTaking for Application {
             Network::Discord,
             "Discord".into(),
             true,
-            icebreak_discord_text::discord_link::login_storage(),
+            icebreak_discord_text::network::login_storage(),
         );
         if let Some(view) = self.state.discord().view.clone() {
             self.show_discord_card(&view);

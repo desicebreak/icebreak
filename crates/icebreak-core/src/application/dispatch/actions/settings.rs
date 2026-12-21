@@ -89,65 +89,8 @@ impl ActionsSettings for Application {
                 user,
                 change,
             } => self.change_member(place, user, change),
-            SettingsAction::LinkDiscord => {
-                if !self.can_link_discord() {
-                    return vec![];
-                }
-                self.state.discord_mut().link = Some(DiscordLink::Starting);
-                self.state.discord_mut().session_kept = false;
-                vec![Effect::LinkDiscord]
-            }
-            SettingsAction::LinkDiscordToken(token) => {
-                if !self.can_link_discord() {
-                    return vec![];
-                }
-                if token.trim().is_empty() {
-                    return vec![];
-                }
-                self.state.discord_mut().link = Some(DiscordLink::Checking);
-                self.state.discord_mut().session_kept = false;
-                vec![Effect::LinkDiscordToken(token)]
-            }
-            SettingsAction::OpenDiscordCaptcha => match &self.state.discord().link {
-                Some(DiscordLink::Captcha(page)) => vec![Effect::OpenPage(page.clone())],
-                _ => vec![],
-            },
-            SettingsAction::KeepDiscordLoginInFile(token) => {
-                if self.state.discord().link != Some(DiscordLink::NoKeyring) {
-                    return vec![];
-                }
-                let link = match token.filter(|token| !token.trim().is_empty()) {
-                    Some(token) => {
-                        self.state.discord_mut().link = Some(DiscordLink::Checking);
-                        Effect::LinkDiscordToken(token)
-                    }
-                    None => {
-                        self.state.discord_mut().link = Some(DiscordLink::Starting);
-                        Effect::LinkDiscord
-                    }
-                };
-                vec![Effect::KeepDiscordLoginInFile, link]
-            }
             SettingsAction::OpenKeyringGuide => {
                 vec![Effect::OpenPage(KEYRING_GUIDE.into())]
-            }
-            SettingsAction::CancelDiscordLink => match self.state.discord_mut().link.take() {
-                Some(_) => vec![Effect::StopDiscordLink],
-                None => vec![],
-            },
-            SettingsAction::UnlinkDiscord => {
-                if self.state.discord().linked && self.state.primary().signed_in.is_some() {
-                    // Only the active account, as logging out in Discord does.
-                    vec![Effect::Backend(Command::Account(
-                        if self.state.discord().active.is_empty() {
-                            AccountCommand::Unlink
-                        } else {
-                            AccountCommand::RemoveAccount(self.state.discord().active.clone())
-                        },
-                    ))]
-                } else {
-                    vec![]
-                }
             }
             SettingsAction::OpenManageAccounts => {
                 if !self.state.discord().saved.is_empty() {
@@ -156,11 +99,9 @@ impl ActionsSettings for Application {
                 vec![]
             }
             SettingsAction::CloseManageAccounts => {
+                let effects = self.cancel_sign_in();
                 self.state.manage_accounts = None;
-                match self.state.discord_mut().link.take() {
-                    Some(_) => vec![Effect::StopDiscordLink],
-                    None => vec![],
-                }
+                effects
             }
             SettingsAction::OpenAccountMenu(id) => {
                 if let Some(dialog) = &mut self.state.manage_accounts {
@@ -168,28 +109,6 @@ impl ActionsSettings for Application {
                     dialog.menu = (!id.is_empty() && !open).then_some(id);
                 }
                 vec![]
-            }
-            SettingsAction::SwitchDiscordAccount(id) => {
-                if let Some(dialog) = &mut self.state.manage_accounts {
-                    dialog.menu = None;
-                }
-                if id == self.state.discord().active || !self.linked_account(&id) {
-                    return vec![];
-                }
-                vec![Effect::Backend(Command::Account(
-                    AccountCommand::SwitchAccount(id),
-                ))]
-            }
-            SettingsAction::LogOutDiscordAccount(id) => {
-                if let Some(dialog) = &mut self.state.manage_accounts {
-                    dialog.menu = None;
-                }
-                if !self.linked_account(&id) {
-                    return vec![];
-                }
-                vec![Effect::Backend(Command::Account(
-                    AccountCommand::RemoveAccount(id),
-                ))]
             }
             SettingsAction::OpenAddFriend => {
                 if self.state.discord().user.is_some() {

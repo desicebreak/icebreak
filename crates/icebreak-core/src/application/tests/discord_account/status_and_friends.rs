@@ -311,13 +311,16 @@ fn going_idle_while_signed_out_tells_nobody() {
 fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     let mut app = connected();
     app.state.discord_mut().linked = true;
-    app.dispatch(Action::Settings(SettingsAction::UnlinkDiscord));
+    app.dispatch(Action::RemoveAccount(Network::Discord, None));
     app.apply(Event::Account(Network::Discord, AccountEvent::Unlinked));
     app.apply(Event::Account(Network::Discord, AccountEvent::SessionKept));
     assert!(app.state.discord().session_kept);
-    app.dispatch(Action::Settings(SettingsAction::LinkDiscordToken(
-        "abc.def.ghi".into(),
-    )));
+    app.dispatch(Action::SignInAnswer(
+        icebreak_protocol::backend::SignInAnswers {
+            network: Network::Discord,
+            answers: vec![("token", "abc.def.ghi".into())],
+        },
+    ));
     assert!(!app.state.discord().session_kept);
 
     // Signing out of a build without Matrix: the screen it resets to says so.
@@ -325,7 +328,15 @@ fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     app.apply(Event::Account(Network::Matrix, AccountEvent::LoggedOut));
     app.apply(Event::Account(Network::Discord, AccountEvent::SessionKept));
     assert!(app.state.discord().session_kept);
-    app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
+    app.dispatch(Action::SignInAnswer(
+        icebreak_protocol::backend::SignInAnswers {
+            network: Network::Discord,
+            answers: vec![(
+                icebreak_protocol::backend::QR.0,
+                icebreak_protocol::backend::QR.1.into(),
+            )],
+        },
+    ));
     assert!(!app.state.discord().session_kept);
 }
 

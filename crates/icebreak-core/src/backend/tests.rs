@@ -6,7 +6,7 @@ use std::{path::Path, time::Duration};
 use super::*;
 use icebreak_model::network::{self, DISCORD, MATRIX, NetworkInfo};
 use icebreak_protocol::{
-    backend::{Network, SavedAccount, Session, SessionContext},
+    backend::{Network, SavedAccount, Session, SessionContext, SignInFlow},
     chat::{AccountCommand, RoomCommand},
 };
 
@@ -26,6 +26,17 @@ impl Network for StandIn {
 
     fn saved(&self, _: &Path) -> Vec<SavedAccount> {
         Vec::new()
+    }
+
+    fn sign_in(&self) -> &'static SignInFlow {
+        static FLOW: SignInFlow = SignInFlow {
+            intro: "",
+            warning: None,
+            kept: None,
+            steps: &[],
+            beside: false,
+        };
+        &FLOW
     }
 
     fn start(&self, context: SessionContext, _: Which) -> anyhow::Result<Session> {

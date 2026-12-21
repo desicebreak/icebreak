@@ -14,11 +14,11 @@ pub(super) trait ActionsSession {
 impl ActionsSession for Application {
     fn actions_session(&mut self, action: Action) -> Vec<Effect> {
         match action {
-            Action::Login {
-                homeserver,
-                username,
-                password,
-            } => self.login(homeserver, username, password),
+            Action::AddAccount(network) => self.add_account(network),
+            Action::SignInAnswer(answers) => self.sign_in_answer(answers),
+            Action::CancelSignIn => self.cancel_sign_in(),
+            Action::SwitchAccount(network, id) => self.switch_account(network, id),
+            Action::RemoveAccount(network, id) => self.remove_account(network, id),
             Action::Restore => {
                 if self.state.busy || self.state.primary().signed_in.is_some() || self.state.preview
                 {

@@ -2,7 +2,7 @@
 //! the blocked and ignored accounts.
 
 use icebreak_app_state::{Action, SettingsAction};
-use icebreak_model::chat::Blocked;
+use icebreak_model::{chat::Blocked, network::Network};
 use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
@@ -37,7 +37,7 @@ pub(super) fn page(w: &Window) -> El {
                 w,
                 tr("Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."),
             ))
-            .child(crate::signin::link_panel(w));
+            .child(crate::signin::panel(w, Network::Discord));
     }
     let state = w.client.state();
     let prefs = &w.prefs;
@@ -53,7 +53,7 @@ pub(super) fn page(w: &Window) -> El {
                 "settings/discord/unlink/button",
                 tr("Unlink Discord"),
                 Kind::Danger,
-                Some(|w| w.dispatch(Action::Settings(SettingsAction::UnlinkDiscord))),
+                Some(|w| w.dispatch(Action::RemoveAccount(Network::Discord, None))),
             )),
         );
         page = page.child(form::titled(w, tr("Account"), vec![unlink]));

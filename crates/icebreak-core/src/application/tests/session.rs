@@ -86,23 +86,33 @@ fn security_gates_are_shared_by_every_ui_adapter() {
     ));
 }
 
+/// A form's answers start the backend, trimmed but for the password; one
+/// left empty asks for it.
 #[test]
-fn login_recovery_and_error_state_do_not_depend_on_widgets() {
-    let mut app = new_application();
-    assert!(
-        app.dispatch(Action::Login {
-            homeserver: "".into(),
-            username: "alice".into(),
-            password: "secret".into()
+#[cfg(feature = "matrix")]
+fn signs_in_with_a_forms_answers() {
+    let form = |homeserver: &str, username: &str, password: &str| {
+        Action::SignInAnswer(icebreak_protocol::backend::SignInAnswers {
+            network: Network::Matrix,
+            answers: vec![
+                ("homeserver", homeserver.into()),
+                ("username", username.into()),
+                ("password", password.into()),
+            ],
         })
-        .is_empty()
-    );
+    };
+    let mut app = new_application();
+    assert!(app.dispatch(form("", "alice", "secret")).is_empty());
     assert!(!app.state.busy);
-    let effects = app.dispatch(Action::Login {
-        homeserver: " https://example.org ".into(),
-        username: " @alice:example.org ".into(),
-        password: " secret ".into(),
-    });
+    assert_eq!(
+        app.state.notice.as_deref(),
+        Some("Fill in every field to sign in.")
+    );
+    let effects = app.dispatch(form(
+        " https://example.org ",
+        " @alice:example.org ",
+        " secret ",
+    ));
     assert!(
         matches!(effects.as_slice(), [Effect::Start(icebreak_protocol::backend::Which::SignIn(answers))]
             if answers.network == Network::Matrix
@@ -111,11 +121,34 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
                 && answers.get("password") == " secret ")
     );
     assert!(app.state.busy);
+    assert_eq!(
+        app.state.account_on(Network::Matrix).sign_in,
+        Some(SignInPhase::Checking)
+    );
+}
+
+#[test]
+fn login_recovery_and_error_state_do_not_depend_on_widgets() {
+    let mut app = new_application();
+    let effects = app.dispatch(Action::SignInAnswer(
+        icebreak_protocol::backend::SignInAnswers {
+            network: Network::Discord,
+            answers: vec![("token", "abc.def".into())],
+        },
+    ));
+    assert!(matches!(
+        effects.as_slice(),
+        [Effect::Start(icebreak_protocol::backend::Which::SignIn(_))]
+    ));
+    assert!(app.state.busy);
     assert!(app.dispatch(Action::Restore).is_empty());
     app.apply(Event::Error("Wrong credentials".into()));
     app.stopped();
     assert_eq!(app.state.notice.as_deref(), Some("Wrong credentials"));
     assert!(!app.state.busy);
+    // The sign-in the backend ran for ended with it.
+    assert_eq!(app.state.discord().sign_in, None);
+    assert!(!app.state.sign_in_backend);
     app = connected();
     assert!(
         matches!(app.dispatch(Action::Recover(" key ".into())).as_slice(), [Effect::Backend(Command::Account(AccountCommand::Recover(key)))] if key == "key")

@@ -183,12 +183,12 @@ impl Application {
 
 impl Application {
     pub fn start(&mut self, which: Which) -> Vec<Effect> {
+        let network = match &which {
+            Which::SignIn(answers) => answers.network,
+            Which::Saved => self.state.primary().network,
+        };
         self.state.busy = true;
-        self.state.notice = Some(if crate::signs_in(Network::Matrix) {
-            "Connecting to Matrix...".into()
-        } else {
-            "Connecting to Discord...".into()
-        });
+        self.state.notice = Some(format!("Connecting to {}...", network.info().name));
         let mut effects = vec![Effect::Start(which)];
         // The network lists its rooms by the preference from its start.
         if self.state.show_hidden_channels {

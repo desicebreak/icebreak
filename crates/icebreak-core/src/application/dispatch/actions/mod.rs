@@ -120,7 +120,11 @@ impl DispatcherActions for Application {
             | Action::KeepEmojiPictures(..)
             | Action::CacheEmojiPictures
             | Action::Earlier => self.actions_messages(action),
-            Action::Login { .. }
+            Action::AddAccount(..)
+            | Action::SignInAnswer(..)
+            | Action::CancelSignIn
+            | Action::SwitchAccount(..)
+            | Action::RemoveAccount(..)
             | Action::Restore
             | Action::Recover(..)
             | Action::RefreshTrust

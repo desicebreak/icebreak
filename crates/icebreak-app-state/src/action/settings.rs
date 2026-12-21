@@ -113,29 +113,14 @@ pub enum SettingsAction {
     OpenAddFriend,
     AddFriend(String),
     CloseAddFriend,
-    /// Link a Discord account by QR code, or start again with a new code;
-    /// link one with a pasted token; open the captcha Discord asked for
-    /// again; with no keyring running on Linux, keep the logins in a file
-    /// from now on and link again (with the token, if one was pasted), or
-    /// open the guide to setting a keyring up; stop linking; or forget the
-    /// linked account on this device.
-    LinkDiscord,
-    LinkDiscordToken(String),
-    OpenDiscordCaptcha,
-    KeepDiscordLoginInFile(Option<String>),
+    /// With no keyring running on Linux, open the guide to setting one up.
     OpenKeyringGuide,
-    CancelDiscordLink,
-    UnlinkDiscord,
-    /// Open Manage Accounts, or close it. Closing it stops linking too.
+    /// Open Manage Accounts, or close it. Closing it stops a sign-in too.
     OpenManageAccounts,
     CloseManageAccounts,
     /// Open one account's "more" menu in Manage Accounts, or close the one
     /// open with an empty id.
     OpenAccountMenu(String),
-    /// Make this Discord account, by id, the active one.
-    SwitchDiscordAccount(String),
-    /// Log this Discord account, by id, out on this device.
-    LogOutDiscordAccount(String),
     /// Open the custom status dialog, set the status, clear it, or close it.
     /// The emoji is a Unicode one or a custom one's `:name:`, which needs Nitro.
     OpenStatusEditor,

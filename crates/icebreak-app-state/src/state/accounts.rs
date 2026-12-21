@@ -71,9 +71,9 @@ pub struct AccountState {
     /// shows first.
     pub emojis: DiscordEmojiLists,
     /// An account of this network is linked on this device, whether or not
-    /// it's connected, and linking one, while that's under way.
+    /// it's connected, and adding one, while that's under way.
     pub linked: bool,
-    pub link: Option<DiscordLink>,
+    pub sign_in: Option<SignInPhase>,
     /// The accounts of this network saved on this device, in the order they
     /// were linked, and the active one's id, which is empty while none is.
     pub saved: Vec<DiscordAccount>,
@@ -127,7 +127,7 @@ impl AccountState {
             favorites_muted: false,
             emojis: DiscordEmojiLists::default(),
             linked: false,
-            link: None,
+            sign_in: None,
             saved: Vec::new(),
             active: String::new(),
             session_kept: false,
@@ -252,6 +252,12 @@ impl AppState {
     /// The account the window signed in with, whose session its notices are
     /// about and whose card the sidebar shows: the first signed in, Matrix's
     /// before Discord's; the first account before any is.
+    /// The network the sign-in screen offers: the one picked, or the
+    /// window's.
+    pub fn signing_in(&self) -> Network {
+        self.sign_in_network.unwrap_or(self.primary().network)
+    }
+
     pub fn primary(&self) -> &AccountState {
         let mut accounts = self.accounts.iter();
         let signed_in = accounts.clone().find(|account| account.signed_in.is_some());

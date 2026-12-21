@@ -1,17 +1,20 @@
 //! The Discord session's task: it waits on the linked account's
-//! connection and on the commands the router hands it, and carries out
-//! those that change which account runs.
+//! connection, on a login under way, and on the commands the router hands
+//! it, and carries out those that change which account runs.
 
 use std::ops::ControlFlow;
 
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::{sync::mpsc::UnboundedReceiver, task::JoinHandle};
 
 use icebreak_protocol::{
-    backend::SessionContext,
+    backend::{SessionContext, SignInAnswers, Which},
     chat::{AccountCommand, AccountEvent, Command, Route},
 };
 
-use super::accounts::{Accounts, end_other_session};
+use super::{
+    accounts::{Accounts, end_other_session},
+    linking::{self, Linked},
+};
 use crate::discord_text::{self, NOT_LINKED, Wake};
 
 /// What woke the session.
@@ -22,11 +25,25 @@ use crate::discord_text::{self, NOT_LINKED, Wake};
 enum Woke {
     Command(Option<Command>),
     Discord(Wake),
+    Linked(Linked),
+}
+
+/// The session's state beside its accounts: whether the window signs in
+/// with it, and the login under way, with the answers it started with.
+struct Session {
+    accounts: Accounts,
+    signs_in_window: bool,
+    linking: Option<(JoinHandle<Linked>, SignInAnswers)>,
 }
 
 /// Runs the session until its commands end, or, as the window's account,
-/// until it signs out or finds no account to run.
-pub(super) async fn run(context: SessionContext, mut commands: UnboundedReceiver<Command>) {
+/// until it signs out or finds no account to run. Signing in, it links an
+/// account first, and waits for one while that fails.
+pub(super) async fn run(
+    context: SessionContext,
+    which: Which,
+    mut commands: UnboundedReceiver<Command>,
+) {
     let SessionContext {
         events,
         voice,
@@ -34,54 +51,136 @@ pub(super) async fn run(context: SessionContext, mut commands: UnboundedReceiver
         signs_in_window,
         ..
     } = context;
-    let mut accounts = Accounts::start(events.clone(), voice, calls);
-    if signs_in_window && accounts.chat.is_none() {
-        let refused = accounts
-            .error
-            .as_deref()
-            .unwrap_or("Link your Discord account to sign in.");
-        accounts.error(refused);
-        return;
-    }
-    if let Some(error) = &accounts.error {
-        accounts.error(error);
-    }
-    accounts.send_list();
-    if signs_in_window {
-        // The window signs in with this account, which has no sign-in of
-        // its own: the account linked on this device is it.
-        accounts.send(AccountEvent::Connected {
-            user: "Discord".into(),
-            trusted: true,
-            storage: crate::discord_link::login_storage(),
-        });
+    let mut session = Session {
+        accounts: Accounts::start(events.clone(), voice, calls),
+        signs_in_window,
+        linking: None,
+    };
+    let linked = session.accounts.chat.is_some();
+    match which {
+        Which::SignIn(answers) if !linked => session.link(answers),
+        _ if signs_in_window && !linked => {
+            let accounts = &session.accounts;
+            let refused = accounts
+                .error
+                .as_deref()
+                .unwrap_or("Link your Discord account to sign in.");
+            accounts.error(refused);
+            return;
+        }
+        _ => {
+            if let Some(error) = &session.accounts.error {
+                session.accounts.error(error);
+            }
+            session.connected();
+        }
     }
     loop {
         let woke = {
+            let Session {
+                accounts, linking, ..
+            } = &mut session;
             let discord = async {
                 match accounts.chat.as_mut() {
                     Some(chat) => chat.wait().await,
                     None => std::future::pending().await,
                 }
             };
+            let linked = async {
+                match linking.as_mut() {
+                    Some((task, _)) => task.await.unwrap_or(Linked::Ended),
+                    None => std::future::pending().await,
+                }
+            };
             tokio::select! {
                 command = commands.recv() => Woke::Command(command),
                 wake = discord => Woke::Discord(wake),
+                linked = linked => Woke::Linked(linked),
             }
         };
         match woke {
             Woke::Command(None) => break,
             Woke::Command(Some(command)) => {
-                if command_for(&mut accounts, command, signs_in_window).is_break() {
+                if session.command(command).is_break() {
                     break;
                 }
             }
             Woke::Discord(wake) => {
-                if let Some(chat) = accounts.chat.as_mut() {
+                if let Some(chat) = session.accounts.chat.as_mut() {
                     chat.handle(wake, &events);
                 }
             }
+            Woke::Linked(linked) => session.linked(linked),
         }
+    }
+    session.stop_linking();
+}
+
+impl Session {
+    /// Starts linking an account with these answers, in place of a login
+    /// under way.
+    fn link(&mut self, answers: SignInAnswers) {
+        self.stop_linking();
+        let task = linking::start(&answers, &self.accounts.events);
+        self.linking = Some((task, answers));
+    }
+
+    fn stop_linking(&mut self) {
+        if let Some((task, _)) = self.linking.take() {
+            task.abort();
+        }
+    }
+
+    /// A login ended: a new code replaces one that expired, and a linked
+    /// account connects in place of the one running.
+    fn linked(&mut self, linked: Linked) {
+        let Some((_, answers)) = self.linking.take() else {
+            return;
+        };
+        match linked {
+            Linked::Expired => self.link(answers),
+            Linked::Ended => {}
+            Linked::Done => {
+                let replacing = self.accounts.chat.is_some();
+                self.accounts.connect();
+                if replacing {
+                    self.accounts.send(AccountEvent::Switched);
+                    self.accounts.send_list();
+                } else {
+                    self.connected();
+                }
+            }
+        }
+    }
+
+    /// Says which accounts are linked; the window signing in with this
+    /// one, which has no sign-in of its own, hears it signed in.
+    fn connected(&self) {
+        self.accounts.send_list();
+        if self.signs_in_window {
+            self.accounts.send(AccountEvent::Connected {
+                user: "Discord".into(),
+                trusted: true,
+                storage: linking::login_storage(),
+            });
+        }
+    }
+
+    /// Carries out a command for Discord, or for every network; breaks once
+    /// the window's account signed out or stopped signing in, and none is
+    /// left.
+    fn command(&mut self, command: Command) -> ControlFlow<()> {
+        match command {
+            Command::Account(AccountCommand::SignIn(answers)) => self.link(answers),
+            Command::Account(AccountCommand::CancelSignIn(_)) => {
+                self.stop_linking();
+                if self.signs_in_window && self.accounts.chat.is_none() {
+                    return ControlFlow::Break(());
+                }
+            }
+            command => return command_for(&mut self.accounts, command, self.signs_in_window),
+        }
+        ControlFlow::Continue(())
     }
 }
 
@@ -103,16 +202,7 @@ fn command_for(
             accounts.show_hidden = show;
             run_command(accounts, command);
         }
-        Command::Account(AccountCommand::Start) => {
-            // Linking saved the login and made it the active one.
-            let replacing = accounts.chat.is_some();
-            accounts.connect();
-            if replacing {
-                accounts.send(AccountEvent::Switched);
-            }
-            accounts.send_list();
-        }
-        Command::Account(AccountCommand::SwitchAccount(id)) => {
+        Command::Account(AccountCommand::SwitchAccount(_, id)) => {
             match icebreak_discord_api::token::switch(&id) {
                 Ok(()) => {
                     accounts.connect();
@@ -125,7 +215,7 @@ fn command_for(
             }
             accounts.send_list();
         }
-        Command::Account(AccountCommand::RemoveAccount(id)) => {
+        Command::Account(AccountCommand::RemoveAccount(_, id)) => {
             remove(accounts, &id);
             accounts.send_list();
         }

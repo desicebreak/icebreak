@@ -36,6 +36,15 @@ impl Network {
         }
     }
 
+    /// The network these facts are of.
+    pub fn of_info(info: &NetworkInfo) -> Self {
+        if *info == DISCORD {
+            Self::Discord
+        } else {
+            Self::Matrix
+        }
+    }
+
     /// Its static facts.
     pub fn info(self) -> &'static NetworkInfo {
         match self {

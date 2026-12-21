@@ -446,9 +446,10 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
             .hover(look.hover)
             .on_press(move |w: &mut Window| {
                 w.account_ui.open = false;
-                w.dispatch(Action::Settings(SettingsAction::SwitchDiscordAccount(
+                w.dispatch(Action::SwitchAccount(
+                    icebreak_model::network::Network::Discord,
                     id.clone(),
-                )));
+                ));
             })
             .child(avatar(
                 w,
