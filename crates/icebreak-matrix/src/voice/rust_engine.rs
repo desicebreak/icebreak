@@ -94,6 +94,7 @@ async fn run(
     let gains: Gains = Arc::default();
     let mut volumes = icebreak_audio::volume::changes();
     let mut keys = super::rust_keys::KeyProblems::default();
+    let mut encryption_fault = false;
     let mut checks = tokio::time::interval(super::connected::KEY_CHECK_INTERVAL);
     checks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     let deafened = Arc::new(AtomicBool::new(state.deafened));
@@ -209,6 +210,24 @@ async fn run(
                 Ok(CallEvent::Ended { reason }) => break Some(reason),
                 Ok(CallEvent::MediaConnectionState { degraded }) => {
                     state.phase = if degraded { Phase::Reconnecting } else { Phase::Connected };
+                }
+                // Only our own frames failing to encrypt leaves our audio
+                // unprotected: the microphone mutes, as on libwebrtc.
+                Ok(CallEvent::FrameEncryptionState { member_id, state: encryption, .. }) => {
+                    if people.iter().any(|person| person.is_local && person.member_id == member_id) {
+                        if encryption.is_failure() {
+                            let _ = microphone.set_muted(true);
+                            state.muted = true;
+                            state.end_to_end = false;
+                            state.error = Some("Audio encryption failed. Your microphone is muted. Check device verification or rejoin.".into());
+                            encryption_fault = true;
+                        } else if std::mem::take(&mut encryption_fault) {
+                            state.end_to_end = true;
+                            state.error = None;
+                        }
+                    } else {
+                        keys.verdict(member_id, encryption, now);
+                    }
                 }
                 Ok(CallEvent::KeyDiscarded { .. }) => {
                     state.error = Some("A participant's audio key was refused. They may need to verify their device.".into());

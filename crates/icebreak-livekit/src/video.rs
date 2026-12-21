@@ -17,7 +17,7 @@ use str0m::media::Mid;
 use tokio::sync::{broadcast, mpsc};
 use tracing::debug;
 
-use crate::e2ee::{KeyRing, decrypt_video};
+use crate::e2ee::{KeyRing, Verdict, decrypt_video};
 use crate::peer::Command;
 use crate::room::lock;
 use crate::track::TrackSource;
@@ -83,7 +83,9 @@ struct Inner {
     sid: String,
     participant: String,
     source: TrackSource,
-    keys: Option<Arc<KeyRing>>,
+    /// The keys frames are decrypted with, on an encrypted track, and how
+    /// they fare.
+    keys: Option<(Arc<KeyRing>, Verdict)>,
     /// Gone once the track is unsubscribed, which ends every listener's
     /// frames.
     frames: std::sync::Mutex<Option<Feed>>,
@@ -117,7 +119,7 @@ impl RemoteVideoTrack {
     /// Starts the track's task; the room feeds it with the returned sender.
     pub(crate) fn start(
         (sid, participant, source): (String, String, TrackSource),
-        keys: Option<Arc<KeyRing>>,
+        keys: Option<(Arc<KeyRing>, Verdict)>,
         (peer, mid): (mpsc::Sender<Command>, Mid),
         signal: Arc<SignalClient>,
     ) -> (Self, Frames) {
@@ -283,17 +285,21 @@ async fn receive(inner: Arc<Inner>, mut incoming: mpsc::Receiver<Incoming>) {
         }
         let data = match &inner.keys {
             None => frame.data,
-            Some(keys) => match decrypt_video(keys, &inner.participant, frame.codec, &frame.data) {
-                Some(data) => data.into(),
-                None => {
-                    debug!(sid = inner.sid, "undecryptable video frame");
-                    broken = true;
-                    if listened(&inner) {
-                        request_keyframe(&inner);
+            Some((keys, verdict)) => {
+                let opened = decrypt_video(keys, &inner.participant, frame.codec, &frame.data);
+                verdict.report(&opened);
+                match opened {
+                    Ok(data) => data.into(),
+                    Err(state) => {
+                        debug!(sid = inner.sid, ?state, "undecryptable video frame");
+                        broken = true;
+                        if listened(&inner) {
+                            request_keyframe(&inner);
+                        }
+                        continue;
                     }
-                    continue;
                 }
-            },
+            }
         };
         broken = !deliver(
             &inner,

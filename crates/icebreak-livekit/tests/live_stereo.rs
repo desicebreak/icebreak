@@ -1,5 +1,6 @@
 //! Live: a stereo microphone on the pure-Rust engine reaches another Rust
-//! engine in two channels, each its own.
+//! engine in two channels, each its own; and an encrypted microphone's
+//! verdicts follow the keys on both sides.
 //!
 //! Needs the local stack (`scripts/test-stack up`), then:
 //!
@@ -12,10 +13,19 @@
 //! libwebrtc's own subscribers decode mono, as their answers don't ask for
 //! stereo, so the receiver here is Rust too. `ICEBREAK_LIVEKIT_URL`,
 //! `_KEY` and `_SECRET` point it at another server.
+//!
+//! The encrypted speaker starts without its own key, so sends nothing,
+//! then gets one; the listener, listening, starts without the speaker's,
+//! then gets a wrong one, then the right one. Each step must report as libwebrtc's
+//! frame cryptor would: `MissingKey`, `Ok`, `MissingKey`,
+//! `DecryptionFailed`, `Ok`.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use icebreak_livekit::{ConnectOptions, Room, RoomEvent, TrackSource};
+use icebreak_livekit::{
+    ConnectOptions, EncryptionState, KeyRing, Room, RoomEvent, RoomEvents, TrackSource,
+};
 use livekit_api::access_token::{AccessToken, VideoGrants};
 use livekit_api::services::room::{CreateRoomOptions, RoomClient};
 use tokio::sync::broadcast;
@@ -164,6 +174,104 @@ async fn stereo_reaches_a_rust_subscriber_in_two_channels() {
     let right: Vec<i16> = samples.iter().skip(1).step_by(2).copied().collect();
     assert_channel("left", &left, LEFT, RIGHT);
     assert_channel("right", &right, RIGHT, LEFT);
+
+    sender.abort();
+    listener.close().await;
+    speaker.close().await;
+}
+
+/// The next verdict on `identity`'s frames.
+async fn verdict(events: &mut RoomEvents, identity: &str) -> EncryptionState {
+    timeout(Duration::from_secs(10), async {
+        loop {
+            match events.recv().await.expect("room events") {
+                RoomEvent::EncryptionState {
+                    identity: about,
+                    state,
+                } if about == identity => break state,
+                other => println!("{other:?}"),
+            }
+        }
+    })
+    .await
+    .expect("a verdict within 10 s")
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs a LiveKit server: scripts/test-stack up"]
+async fn encryption_verdicts_follow_the_keys() {
+    let url = setting("ICEBREAK_LIVEKIT_URL", "ws://localhost:17880");
+    let room = format!("rust-webrtc-{}-verdicts", std::process::id());
+    RoomClient::with_api_key(&url.replacen("ws", "http", 1), &key(), &secret())
+        .create_room(&room, CreateRoomOptions::default())
+        .await
+        .expect("the test room");
+    let encrypted = |keys: &Arc<KeyRing>| ConnectOptions {
+        encryption: Some(Arc::clone(keys)),
+        ..ConnectOptions::default()
+    };
+
+    let speaker_keys = Arc::new(KeyRing::default());
+    let (speaker, mut speaker_events) =
+        Room::connect(&url, &token(&room, "speaker"), encrypted(&speaker_keys))
+            .await
+            .expect("the speaker joins");
+    let microphone = speaker
+        .publish_audio("microphone", TrackSource::Microphone, false, false)
+        .await
+        .expect("the speaker publishes");
+    let sender = tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_millis(10));
+        for chunk in 0u64.. {
+            tick.tick().await;
+            let tone: Vec<i16> = stereo_tone(chunk * CHUNK as u64)
+                .into_iter()
+                .step_by(2)
+                .collect();
+            if microphone.capture(&tone, RATE, 1).await.is_err() {
+                break;
+            }
+        }
+    });
+    assert_eq!(
+        verdict(&mut speaker_events, "speaker").await,
+        EncryptionState::MissingKey,
+        "without its own key the speaker sends nothing"
+    );
+    speaker_keys.set_key("speaker", 0, b"the speaker's key");
+    assert_eq!(
+        verdict(&mut speaker_events, "speaker").await,
+        EncryptionState::Ok
+    );
+
+    let listener_keys = Arc::new(KeyRing::default());
+    let (listener, mut events) =
+        Room::connect(&url, &token(&room, "listener"), encrypted(&listener_keys))
+            .await
+            .expect("the listener joins");
+    // A track decrypts what it receives while someone listens.
+    let track = timeout(Duration::from_secs(10), async {
+        loop {
+            if let RoomEvent::TrackSubscribed { track } = events.recv().await.expect("room events")
+            {
+                break track;
+            }
+        }
+    })
+    .await
+    .expect("the listener subscribes");
+    let _frames = track.frames();
+    assert_eq!(
+        verdict(&mut events, "speaker").await,
+        EncryptionState::MissingKey
+    );
+    listener_keys.set_key("speaker", 0, b"not the speaker's key");
+    assert_eq!(
+        verdict(&mut events, "speaker").await,
+        EncryptionState::DecryptionFailed
+    );
+    listener_keys.set_key("speaker", 0, b"the speaker's key");
+    assert_eq!(verdict(&mut events, "speaker").await, EncryptionState::Ok);
 
     sender.abort();
     listener.close().await;

@@ -16,7 +16,10 @@ use aes_gcm::{Aes128Gcm, Nonce};
 
 use crate::room::lock;
 
+mod verdict;
 mod video;
+pub use verdict::EncryptionState;
+pub(crate) use verdict::Verdict;
 pub(crate) use video::{decrypt_video, encrypts};
 
 const SALT: &[u8] = b"LKFrameEncryptionKey";
@@ -113,14 +116,15 @@ impl FrameEncryptor {
         }
     }
 
-    /// Encrypts an audio frame sent at RTP time `timestamp`. `None` while
-    /// there's no key to send with: the frame is dropped, not sent in clear.
+    /// Encrypts an audio frame sent at RTP time `timestamp`. `MissingKey`
+    /// while there's no key to send with: the frame is dropped, not sent in
+    /// the clear.
     pub(crate) fn encrypt_audio(
         &self,
         keys: &KeyRing,
         timestamp: u32,
         frame: &[u8],
-    ) -> Option<Vec<u8>> {
+    ) -> Result<Vec<u8>, EncryptionState> {
         let iv = self.iv(timestamp);
         self.seal(keys, frame, AUDIO_CLEAR_BYTES.min(frame.len()), iv)
     }
@@ -144,32 +148,38 @@ impl FrameEncryptor {
         frame: &[u8],
         clear: usize,
         iv: [u8; IV_LENGTH],
-    ) -> Option<Vec<u8>> {
+    ) -> Result<Vec<u8>, EncryptionState> {
         let (header, payload) = frame.split_at(clear);
         let index = keys.local_index.load(Ordering::Acquire);
         let identity = lock(&keys.local_identity).clone();
-        let sealed = keys.with_key(&identity, index, |key| {
-            key.encrypt(
-                &Nonce::from(iv),
-                Payload {
-                    msg: payload,
-                    aad: header,
-                },
-            )
-        })?;
-        let sealed = sealed.ok()?;
+        let sealed = keys
+            .with_key(&identity, index, |key| {
+                key.encrypt(
+                    &Nonce::from(iv),
+                    Payload {
+                        msg: payload,
+                        aad: header,
+                    },
+                )
+            })
+            .ok_or(EncryptionState::MissingKey)?
+            .map_err(|_| EncryptionState::EncryptionFailed)?;
         let mut out = Vec::with_capacity(clear + sealed.len() + TRAILER);
         out.extend_from_slice(header);
         out.extend_from_slice(&sealed);
         out.extend_from_slice(&iv);
         out.extend_from_slice(&[IV_LENGTH as u8, index]);
-        Some(out)
+        Ok(out)
     }
 }
 
-/// Decrypts an audio frame from `identity`. `None` when it isn't one this
-/// side can decrypt: no key at its index, or it doesn't authenticate.
-pub(crate) fn decrypt_audio(keys: &KeyRing, identity: &str, frame: &[u8]) -> Option<Vec<u8>> {
+/// Decrypts an audio frame from `identity`: `MissingKey` without a key at
+/// its index, `DecryptionFailed` when it doesn't authenticate.
+pub(crate) fn decrypt_audio(
+    keys: &KeyRing,
+    identity: &str,
+    frame: &[u8],
+) -> Result<Vec<u8>, EncryptionState> {
     open(keys, identity, frame, AUDIO_CLEAR_BYTES, false)
 }
 
@@ -181,14 +191,14 @@ fn open(
     frame: &[u8],
     clear: usize,
     escaped: bool,
-) -> Option<Vec<u8>> {
+) -> Result<Vec<u8>, EncryptionState> {
     if frame.len() < clear + TAG + TRAILER {
-        return None;
+        return Err(EncryptionState::DecryptionFailed);
     }
     let (rest, trailer) = frame.split_at(frame.len() - 2);
     let (iv_length, index) = (usize::from(trailer[0]), trailer[1]);
     if iv_length != IV_LENGTH {
-        return None;
+        return Err(EncryptionState::DecryptionFailed);
     }
     let (rest, iv) = rest.split_at(rest.len() - IV_LENGTH);
     let (header, sealed) = rest.split_at(clear);
@@ -199,21 +209,23 @@ fn open(
     } else {
         sealed
     };
-    let nonce = Nonce::try_from(iv).ok()?;
-    let opened = keys.with_key(identity, index, |key| {
-        key.decrypt(
-            &nonce,
-            Payload {
-                msg: sealed,
-                aad: header,
-            },
-        )
-    })?;
-    let opened = opened.ok()?;
+    let nonce = Nonce::try_from(iv).map_err(|_| EncryptionState::DecryptionFailed)?;
+    let opened = keys
+        .with_key(identity, index, |key| {
+            key.decrypt(
+                &nonce,
+                Payload {
+                    msg: sealed,
+                    aad: header,
+                },
+            )
+        })
+        .ok_or(EncryptionState::MissingKey)?
+        .map_err(|_| EncryptionState::DecryptionFailed)?;
     let mut out = Vec::with_capacity(header.len() + opened.len());
     out.extend_from_slice(header);
     out.extend_from_slice(&opened);
-    Some(out)
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -236,12 +248,14 @@ mod tests {
 
         let mut tampered = sealed.clone();
         tampered[0] ^= 1;
-        assert!(
-            decrypt_audio(&keys, "alice", &tampered).is_none(),
+        assert_eq!(
+            decrypt_audio(&keys, "alice", &tampered),
+            Err(EncryptionState::DecryptionFailed),
             "the header is authenticated"
         );
-        assert!(
-            decrypt_audio(&keys, "bob", &sealed).is_none(),
+        assert_eq!(
+            decrypt_audio(&keys, "bob", &sealed),
+            Err(EncryptionState::MissingKey),
             "Bob has no key"
         );
     }
@@ -250,16 +264,15 @@ mod tests {
     fn never_sends_without_a_key() {
         let keys = KeyRing::default();
         keys.set_local_identity("alice");
-        assert!(
-            FrameEncryptor::new()
-                .encrypt_audio(&keys, 0, &[1, 2])
-                .is_none()
+        assert_eq!(
+            FrameEncryptor::new().encrypt_audio(&keys, 0, &[1, 2]),
+            Err(EncryptionState::MissingKey)
         );
         keys.set_shared_key(0, b"shared");
         assert!(
             FrameEncryptor::new()
                 .encrypt_audio(&keys, 0, &[1, 2])
-                .is_some()
+                .is_ok()
         );
     }
 }

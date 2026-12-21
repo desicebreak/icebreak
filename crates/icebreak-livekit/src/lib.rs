@@ -33,7 +33,7 @@ mod turn_link;
 mod video;
 
 pub use audio::{AudioCodecs, AudioEncoder, Ropus};
-pub use e2ee::KeyRing;
+pub use e2ee::{EncryptionState, KeyRing};
 pub use error::Error;
 pub use local_video::{
     LocalVideoTrack, VideoLayer, VideoPublishOptions, VideoRequest, VideoRequests,

@@ -213,6 +213,17 @@ switches the key our frames go out under. While the ring has no key for us,
 frames are dropped, never sent in the clear; a frame that doesn't decrypt is
 dropped too. RustCrypto's `aes-gcm`, `hkdf` and `sha2` do the cryptography.
 
+Each encrypted track reports how its frames fare as
+`RoomEvent::EncryptionState`, by participant identity, when that changes,
+as libwebrtc's frame cryptor does: `MissingKey` when a frame names a key
+index the ring has nothing at (our own included, while we have no key),
+`DecryptionFailed` when the key there doesn't open it, `EncryptionFailed`
+when our own doesn't seal, and `Ok` once frames go through again. A
+remote audio track decrypts only while someone listens, so reports only
+then. Neither side ratchets keys or asks for them: MSC4195's
+per-participant keys never ratchet, and LiveKit's E2EE has no key request,
+since MatrixRTC sends keys over to-device messages.
+
 Sent video is encrypted in H264 only, as LiveKit's cryptor does it: in the
 clear up to the first slice's NAL header and one byte more, the rest
 ciphertext, tag, IV and trailer escaped as RBSP so no start code appears in
@@ -428,10 +439,14 @@ chosen for that person: their voice's, and for a share's sound their
 stream's, which starts at Discord's default for a stream.
 A participant's tile warns, as on libwebrtc (`voice/rust_keys.rs`), when
 their device isn't cross-signed or their identity changed since it was
-verified, both checked again every 5 seconds, or when their media key
-hasn't arrived 10 seconds after they appeared; the first warning is the
-call's. A refused key is an error, and a link the engine is re-establishing
-shows the call reconnecting.
+verified, both checked again every 5 seconds; when their frames don't
+decrypt with the key that came (at once, until they do); or when their
+media key hasn't arrived, by their frames' word for 10 seconds or 10
+seconds after they appeared; the first warning is the call's. The
+transport passes the engine's verdicts on as `EncryptionStateChanged`.
+Our own frames failing to encrypt mutes the microphone with an error
+until they encrypt again. A refused key is an error, and a link the
+engine is re-establishing shows the call reconnecting.
 A member gets a tile while the SFU has them in its room, or for ten seconds
 after their membership arrives while they connect: a client that crashed
 keeps its membership for up to an hour, but the SFU lets it go within about
@@ -482,12 +497,6 @@ engine. The tests' publisher shares in simulcast layers.
 - **Frame encryption** for received H265, and for sent AV1 and H265. Key
   ratcheting on decryption failure, which LiveKit's shared-key mode can use
   and MatrixRTC doesn't, isn't implemented.
-- **Decryption verdicts**: libwebrtc's frame cryptor reports whether each
-  person's frames decrypt, so its tiles also warn when someone's key is
-  there but their audio doesn't decrypt, and a failure to encrypt this
-  account's own audio mutes it with an error. The engine drops a frame
-  that doesn't decrypt, and sends nothing it can't encrypt, but reports
-  neither to the transport yet.
 - **Quicker layer switches on a link that narrows**: when the link drops
   below what's sent, pictures nearly stop for some seconds while the
   bottleneck's queue drains and the server switches viewers to a smaller
@@ -558,7 +567,10 @@ cargo test --profile fast -p icebreak-livekit --test live_libwebrtc -- --ignored
 # subscribed.
 cargo test --profile fast -p icebreak-livekit --test live_video -- --ignored --nocapture
 # A stereo track from one engine to another: 440 Hz on the left and 550 Hz
-# on the right must arrive in two channels, each tone in its own.
+# on the right must arrive in two channels, each tone in its own. And an
+# encrypted one, whose verdicts must follow the keys: the speaker's own
+# MissingKey then Ok; the listener's MissingKey, DecryptionFailed under a
+# wrong key, then Ok.
 cargo test --profile fast -p icebreak-livekit --test live_stereo -- --ignored --nocapture
 # Two disposable Matrix accounts through RustLiveKitTransport, with SFU tokens
 # from the authorisation service and media under per-participant keys; and
@@ -634,9 +646,8 @@ lacks for each:
   (cameras through libwebrtc tracks, sent from pooled `webrtc-sys`
   buffers), the libwebrtc half of `voice.rs`, and `calls.rs`, the call
   experiment (`--call-experiment`) and its frame cryptor. The engine lacks,
-  of what this does: **decryption verdicts** (see What is missing), **sharing
-  the screen**, which waits for #17's GPU share path, and **receiving
-  VP8**, the owner's decision. It does more than libwebrtc's here: watching
+  of what this does: **sharing the screen**, which waits for #17's GPU
+  share path, and **receiving VP8**, the owner's decision. It does more than libwebrtc's here: watching
   screen shares, and dropping a crashed participant's tile.
 - **The vendored `matrix-rtc-livekit`**: `Call` (memberships, keys, the
   SFU's token) and its own transport over the LiveKit SDK (`session.rs`,
@@ -671,9 +682,8 @@ lacks for each:
 
 The deletion steps, in order:
 
-1. Settle VP8 (receive it in the engine, or not), land the screen share on
-   #17's path, and report decryption verdicts from `icebreak-livekit` to the
-   transport (`EncryptionStateChanged`), with the own-encryption failure.
+1. Settle VP8 (receive it in the engine, or not), and land the screen
+   share on #17's path.
 2. In `icebreak-matrix`, delete the libwebrtc engine: `matrix-libwebrtc`,
    `voice/connected.rs`, `voice/controls.rs`, `video.rs`, `calls.rs` and
    the call experiment, the libwebrtc half of `voice.rs`; make the engine's

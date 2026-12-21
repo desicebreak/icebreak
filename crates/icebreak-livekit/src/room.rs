@@ -13,7 +13,7 @@ use tokio::task::JoinHandle;
 
 use crate::Error;
 use crate::audio::{AudioCodecs, Ropus};
-use crate::e2ee::KeyRing;
+use crate::e2ee::{EncryptionState, KeyRing};
 use crate::engine::Engine;
 use crate::local_video::{LocalVideoTrack, VideoPublishOptions, VideoRequests};
 use crate::net::{Connectivity, IceServer};
@@ -108,6 +108,13 @@ pub enum RoomEvent {
         muted: bool,
     },
     ActiveSpeakers(Vec<Speaker>),
+    /// How a participant's frames decrypt, or for our own identity,
+    /// encrypt, on an encrypted room: reported by each track when it
+    /// changes.
+    EncryptionState {
+        identity: String,
+        state: EncryptionState,
+    },
     /// The subscriber connection is up: remote media can flow.
     Connected,
     /// The signal connection or a peer connection broke, and the session
@@ -166,6 +173,9 @@ impl std::fmt::Debug for RoomEvent {
                 write!(f, "TrackMuted({sid} from {identity}: {muted})")
             }
             Self::ActiveSpeakers(speakers) => write!(f, "ActiveSpeakers({speakers:?})"),
+            Self::EncryptionState { identity, state } => {
+                write!(f, "EncryptionState({state:?} for {identity})")
+            }
             Self::Connected => f.write_str("Connected"),
             Self::Reconnecting => f.write_str("Reconnecting"),
             Self::Reconnected => f.write_str("Reconnected"),
@@ -421,8 +431,12 @@ impl Room {
         let closed = Arc::new(AtomicBool::new(false));
         let opened = session::open(url, token, &options, Arc::clone(&closed)).await?;
         let identity = opened.local.identity.clone();
-        let current = Arc::new(Current::new(Arc::clone(&opened.shared), closed));
         let (events, receiver) = mpsc::unbounded_channel();
+        let current = Arc::new(Current::new(
+            Arc::clone(&opened.shared),
+            closed,
+            (identity.clone(), events.clone()),
+        ));
         let engine = Engine::new(
             Arc::clone(&current),
             url.to_owned(),
@@ -468,7 +482,7 @@ impl Room {
             name,
             (source, stereo),
             (sid, mid, shared),
-            Arc::clone(&self.current.closed),
+            &self.current,
             &self.options,
             muted,
         );

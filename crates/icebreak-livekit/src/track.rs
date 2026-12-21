@@ -11,10 +11,10 @@ use crate::Error;
 use icebreak_opus::Playout;
 
 use crate::audio::{AudioCodecs, AudioEncoder, FRAME_MS, OPUS_CLOCK_HZ, audio_level};
-use crate::e2ee::{FrameEncryptor, KeyRing, decrypt_audio};
+use crate::e2ee::{FrameEncryptor, KeyRing, Verdict, decrypt_audio};
 use crate::peer::Command;
 use crate::room::{ConnectOptions, Shared, lock};
-use crate::session::{Republish, Republishing};
+use crate::session::{Current, Republish, Republishing};
 
 /// What a track carries, as LiveKit names it to other participants.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,7 +77,7 @@ pub(crate) struct LocalInner {
     codecs: Arc<dyn AudioCodecs>,
     /// The keys and IV state frames are encrypted with, on an encrypted
     /// publication.
-    encryption: Option<(Arc<KeyRing>, FrameEncryptor)>,
+    encryption: Option<(Arc<KeyRing>, FrameEncryptor, Verdict)>,
     muted: AtomicBool,
     unpublished: AtomicBool,
     encoding: Mutex<Encoding>,
@@ -119,7 +119,7 @@ impl LocalAudioTrack {
         name: &str,
         (source, stereo): (TrackSource, bool),
         published: (String, Mid, Arc<Shared>),
-        closed: Arc<AtomicBool>,
+        current: &Current,
         options: &ConnectOptions,
         muted: bool,
     ) -> Self {
@@ -129,12 +129,12 @@ impl LocalAudioTrack {
                 source,
                 stereo,
                 binding: std::sync::Mutex::new(Binding::new(published)),
-                closed,
+                closed: Arc::clone(&current.closed),
                 codecs: Arc::clone(&options.audio_codecs),
                 encryption: options
                     .encryption
                     .clone()
-                    .map(|keys| (keys, FrameEncryptor::new())),
+                    .map(|keys| (keys, FrameEncryptor::new(), current.verdict())),
                 muted: AtomicBool::new(muted),
                 unpublished: AtomicBool::new(false),
                 encoding: Mutex::default(),
@@ -222,11 +222,13 @@ impl LocalAudioTrack {
             let data: Arc<[u8]> = match &inner.encryption {
                 None => encoding.packet.as_slice().into(),
                 // The RTP time in the IV wraps as RTP's does.
-                Some((keys, encryptor)) => {
-                    match encryptor.encrypt_audio(keys, rtp_time as u32, &encoding.packet) {
-                        Some(sealed) => sealed.into(),
+                Some((keys, encryptor, verdict)) => {
+                    let sealed = encryptor.encrypt_audio(keys, rtp_time as u32, &encoding.packet);
+                    verdict.report(&sealed);
+                    match sealed {
+                        Ok(sealed) => sealed.into(),
                         // No key to send with yet: drop the frame.
-                        None => continue,
+                        Err(_) => continue,
                     }
                 }
             };
@@ -296,8 +298,9 @@ struct RemoteInner {
     sid: String,
     participant: String,
     source: TrackSource,
-    /// The keys frames are decrypted with, on an encrypted track.
-    keys: Option<Arc<KeyRing>>,
+    /// The keys frames are decrypted with, on an encrypted track, and how
+    /// they fare.
+    keys: Option<(Arc<KeyRing>, Verdict)>,
     frames: broadcast::Sender<PcmFrame>,
     packets: AtomicU64,
 }
@@ -322,7 +325,7 @@ impl RemoteAudioTrack {
         sid: String,
         participant: String,
         (source, stereo): (TrackSource, bool),
-        keys: Option<Arc<KeyRing>>,
+        keys: Option<(Arc<KeyRing>, Verdict)>,
     ) -> Result<(Self, Packets), Error> {
         // 48 kHz, in two channels for a stereo track and one otherwise.
         let channels = if stereo { 2 } else { 1 };
@@ -420,14 +423,18 @@ async fn play(
 fn receive(inner: &RemoteInner, playout: &mut Playout, packet: &Packet) {
     let opus = match &inner.keys {
         None => packet.data.to_vec(),
-        Some(keys) => match decrypt_audio(keys, &inner.participant, &packet.data) {
-            Some(frame) => frame,
-            None => {
-                debug!(sid = inner.sid, "undecryptable frame");
-                playout.skip(packet.sequence, packet.timestamp);
-                return;
+        Some((keys, verdict)) => {
+            let opened = decrypt_audio(keys, &inner.participant, &packet.data);
+            verdict.report(&opened);
+            match opened {
+                Ok(frame) => frame,
+                Err(state) => {
+                    debug!(sid = inner.sid, ?state, "undecryptable frame");
+                    playout.skip(packet.sequence, packet.timestamp);
+                    return;
+                }
             }
-        },
+        }
     };
     playout.push(packet.sequence, packet.timestamp, opus);
 }

@@ -14,7 +14,7 @@
 //! OBU headers, which an encrypted AV1 frame keeps none of, and LiveKit's
 //! cryptor names no clear bytes for H265.
 
-use super::{FrameEncryptor, IV_LENGTH, KeyRing, TRAILER, open};
+use super::{EncryptionState, FrameEncryptor, IV_LENGTH, KeyRing, TRAILER, open};
 use crate::video::VideoCodec;
 
 /// H264's coded slices: an IDR picture's, and any other's.
@@ -33,20 +33,21 @@ pub(crate) fn encrypts(codec: VideoCodec) -> bool {
 impl FrameEncryptor {
     /// Encrypts an H264 frame sent at RTP time `timestamp`, as LiveKit's
     /// cryptor does: in the clear up to the first slice's header and a byte
-    /// more, and everything after escaped as RBSP. `None` while there's no
-    /// key, or for a codec this side doesn't encrypt: the frame is dropped,
-    /// not sent in the clear.
+    /// more, and everything after escaped as RBSP. `MissingKey` while
+    /// there's no key, `EncryptionFailed` for a codec this side doesn't
+    /// encrypt or a frame without a slice: the frame is dropped, not sent in
+    /// the clear.
     pub(crate) fn encrypt_video(
         &self,
         keys: &KeyRing,
         codec: VideoCodec,
         timestamp: u32,
         frame: &[u8],
-    ) -> Option<Vec<u8>> {
+    ) -> Result<Vec<u8>, EncryptionState> {
         if !encrypts(codec) {
-            return None;
+            return Err(EncryptionState::EncryptionFailed);
         }
-        let frame = &as_received(frame)?;
+        let frame = &as_received(frame).ok_or(EncryptionState::EncryptionFailed)?;
         let clear = h264_clear_bytes(frame);
         // An IV must leave the frame readable: receivers read the IV and
         // trailer at the frame's end before they unescape, so they must come
@@ -82,27 +83,27 @@ impl FrameEncryptor {
                 continue;
             }
             if slice_header(&out[clear - 1..]) == header {
-                return Some(out);
+                return Ok(out);
             }
             readable = Some(out);
         }
-        readable
+        readable.ok_or(EncryptionState::EncryptionFailed)
     }
 }
 
-/// Decrypts a video frame from `identity`. `None` when it isn't one this
-/// side can decrypt. LiveKit's cryptor names no clear bytes for H265, so
-/// encrypted H265 isn't decrypted.
+/// Decrypts a video frame from `identity`, failing as `decrypt_audio`
+/// does. LiveKit's cryptor names no clear bytes for H265, so encrypted H265
+/// isn't decrypted.
 pub(crate) fn decrypt_video(
     keys: &KeyRing,
     identity: &str,
     codec: VideoCodec,
     frame: &[u8],
-) -> Option<Vec<u8>> {
+) -> Result<Vec<u8>, EncryptionState> {
     match codec {
         VideoCodec::H264 => open(keys, identity, frame, h264_clear_bytes(frame), true),
         VideoCodec::Av1 => open(keys, identity, frame, 0, false),
-        VideoCodec::H265 => None,
+        VideoCodec::H265 => Err(EncryptionState::DecryptionFailed),
     }
 }
 
@@ -287,7 +288,7 @@ mod tests {
         assert!(
             encryptor
                 .encrypt_video(&keys, VideoCodec::Av1, 0, &frame)
-                .is_none()
+                .is_err()
         );
     }
 

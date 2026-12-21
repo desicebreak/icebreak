@@ -23,7 +23,7 @@ use tokio::sync::{mpsc, oneshot};
 use tracing::debug;
 
 use crate::Error;
-use crate::e2ee::{FrameEncryptor, KeyRing, encrypts};
+use crate::e2ee::{FrameEncryptor, KeyRing, Verdict, encrypts};
 use crate::peer::{Command, FIRST_ESTIMATE, Role};
 use crate::room::{ConnectOptions, Shared, lock, within};
 use crate::session::{Current, Republish, Republishing};
@@ -84,7 +84,7 @@ pub(crate) struct VideoInner {
     binding: Mutex<Binding>,
     /// The room's: once closed, frames that can't be sent are an error.
     closed: Arc<AtomicBool>,
-    encryption: Option<(Arc<KeyRing>, FrameEncryptor)>,
+    encryption: Option<(Arc<KeyRing>, FrameEncryptor, Verdict)>,
     requests: mpsc::UnboundedSender<VideoRequest>,
     /// Which layers anyone watches, as the server last said.
     wanted: Mutex<Vec<bool>>,
@@ -127,7 +127,7 @@ impl LocalVideoTrack {
                 encryption: connect
                     .encryption
                     .clone()
-                    .map(|keys| (keys, FrameEncryptor::new())),
+                    .map(|keys| (keys, FrameEncryptor::new(), current.verdict())),
                 requests,
                 unpublished: AtomicBool::new(false),
             }),
@@ -169,10 +169,12 @@ impl LocalVideoTrack {
         let codec = inner.options.codec;
         let data: Arc<[u8]> = match &inner.encryption {
             None => frame,
-            Some((keys, encryptor)) => {
-                match encryptor.encrypt_video(keys, codec, rtp_time, &frame) {
-                    Some(sealed) => sealed.into(),
-                    None => return Ok(()),
+            Some((keys, encryptor, verdict)) => {
+                let sealed = encryptor.encrypt_video(keys, codec, rtp_time, &frame);
+                verdict.report(&sealed);
+                match sealed {
+                    Ok(sealed) => sealed.into(),
+                    Err(_) => return Ok(()),
                 }
             }
         };

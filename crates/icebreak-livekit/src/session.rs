@@ -19,9 +19,10 @@ use tokio::sync::mpsc;
 use tracing::{info, warn};
 
 use crate::Error;
+use crate::e2ee::Verdict;
 use crate::net::IceServer;
 use crate::peer::{Command, Peer, PeerEvent, Role};
-use crate::room::{ConnectOptions, Shared, lock};
+use crate::room::{ConnectOptions, RoomEvent, Shared, lock};
 use crate::signal::server_address;
 
 /// A published track, audio or video, which a full reconnect publishes
@@ -59,15 +60,30 @@ pub(crate) struct Current {
     pub(crate) closed: Arc<AtomicBool>,
     /// The published tracks, which a full reconnect publishes again.
     tracks: Mutex<Vec<Weak<dyn Republish>>>,
+    /// This participant's identity and the room's events, for what our own
+    /// tracks report.
+    identity: String,
+    events: mpsc::UnboundedSender<RoomEvent>,
 }
 
 impl Current {
-    pub(crate) fn new(shared: Arc<Shared>, closed: Arc<AtomicBool>) -> Self {
+    pub(crate) fn new(
+        shared: Arc<Shared>,
+        closed: Arc<AtomicBool>,
+        (identity, events): (String, mpsc::UnboundedSender<RoomEvent>),
+    ) -> Self {
         Self {
             session: Mutex::new(shared),
             closed,
             tracks: Mutex::default(),
+            identity,
+            events,
         }
+    }
+
+    /// Reports how one of our own tracks' frames encrypt.
+    pub(crate) fn verdict(&self) -> Verdict {
+        Verdict::new(self.identity.clone(), self.events.clone())
     }
 
     pub(crate) fn shared(&self) -> Arc<Shared> {

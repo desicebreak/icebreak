@@ -29,15 +29,17 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use icebreak_livekit::{ConnectOptions, Room, RoomEvent, RoomEvents, TokenSource, TrackSource};
+use icebreak_livekit::{
+    ConnectOptions, EncryptionState, Room, RoomEvent, RoomEvents, TokenSource, TrackSource,
+};
 use matrix_rtc_core::{JoinedMembership, RtcIdentityMapper, RtcTransport};
 use matrix_rtc_livekit::identity::pseudonymous_identity;
 use matrix_rtc_livekit::token::{MemberClaims, SfuToken, get_legacy_token, get_token};
 use matrix_rtc_livekit::{OpenIdTokenSource, TokenEndpoint};
 use matrix_rtc_media::{
-    ConnectionContext, ConnectionEvent, LocalTrackHandle, MediaStreamKind, MediaTransport,
-    PublishOptions, RemoteTrackHandle, ResolvedConstraints, SpeakingParticipant, StreamDemand,
-    TransportConnection, TransportError,
+    ConnectionContext, ConnectionEvent, FrameEncryptionState, LocalTrackHandle, MediaStreamKind,
+    MediaTransport, PublishOptions, RemoteTrackHandle, ResolvedConstraints, SpeakingParticipant,
+    StreamDemand, TransportConnection, TransportError,
 };
 
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -449,6 +451,20 @@ async fn translate(
                     })
                     .collect(),
             },
+            // As libwebrtc's frame cryptor reports, which the call keeps
+            // by member: frames that don't decrypt, and our own that don't
+            // encrypt.
+            RoomEvent::EncryptionState { identity, state } => {
+                ConnectionEvent::EncryptionStateChanged {
+                    identity,
+                    state: match state {
+                        EncryptionState::Ok => FrameEncryptionState::Ok,
+                        EncryptionState::MissingKey => FrameEncryptionState::MissingKey,
+                        EncryptionState::DecryptionFailed => FrameEncryptionState::DecryptionFailed,
+                        EncryptionState::EncryptionFailed => FrameEncryptionState::EncryptionFailed,
+                    },
+                }
+            }
             RoomEvent::Connected => continue,
             RoomEvent::Reconnecting => ConnectionEvent::Reconnecting,
             RoomEvent::Reconnected => ConnectionEvent::Reconnected,

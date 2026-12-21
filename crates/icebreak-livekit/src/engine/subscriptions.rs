@@ -7,6 +7,7 @@ use str0m::media::{MediaKind, Mid};
 use tracing::{debug, warn};
 
 use super::{Engine, Next};
+use crate::e2ee::Verdict;
 use crate::peer::{PeerEvent, Role};
 use crate::room::RoomEvent;
 use crate::track::{Packet, Packets, RemoteAudioTrack};
@@ -132,7 +133,11 @@ impl Engine {
         let identity = owner.identity.clone();
         let state = owner.tracks[&sid];
         let keys = if state.encrypted {
-            self.options.encryption.clone()
+            let verdict = || Verdict::new(identity.clone(), self.events.clone());
+            self.options
+                .encryption
+                .clone()
+                .map(|keys| (keys, verdict()))
         } else {
             None
         };
