@@ -203,6 +203,9 @@ vulkanalia's bindings (ash's last release predates AV1 encode), on the
 Vulkan device whose render node is the GPU's (`VK_EXT_physical_device_drm`).
 `codec.rs` holds what the codecs share; `h264.rs`, `h265.rs` and `av1.rs`
 each fill in its profile, parameters, rate control and picture information.
+Rate control keeps a 500 ms buffer, as x264's VBV does, so a keyframe takes
+at most half a second of the bitrate: one asked for as a link narrows must
+fit the queue in front of it.
 
 1. Each captured buffer is imported once as an image of its DRM modifier
    (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),

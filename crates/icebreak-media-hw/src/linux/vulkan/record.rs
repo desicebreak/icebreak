@@ -350,8 +350,8 @@ impl RateControl {
             codec: CodecRate::new(codec, rate.gop),
             info: vk::VideoEncodeRateControlInfoKHR::builder()
                 .rate_control_mode(rate.mode)
-                .virtual_buffer_size_in_ms(1000)
-                .initial_virtual_buffer_size_in_ms(500)
+                .virtual_buffer_size_in_ms(500)
+                .initial_virtual_buffer_size_in_ms(250)
                 .build(),
         })
     }
