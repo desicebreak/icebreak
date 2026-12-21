@@ -12,6 +12,7 @@ mod encoder;
 mod formats;
 mod h264;
 mod import;
+mod instance;
 mod memory;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 mod picture;
@@ -26,6 +27,7 @@ use anyhow::Result;
 
 pub use context::integrated;
 pub use encoder::VulkanEncoder;
+pub use instance::{Keep, keep};
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 pub use picture::TestPicture;
 
@@ -38,12 +40,9 @@ pub struct Encodes {
     pub formats: Vec<(u32, Vec<u64>)>,
 }
 
-/// What `node` encodes through Vulkan Video; an error where Vulkan has no
-/// device for the node or the device has no video encode queue.
+/// What `node` encodes through Vulkan Video, asked of its driver without
+/// making a device; an error where Vulkan has no device for the node or the
+/// device has no video encode queue.
 pub fn probe(node: &RenderNode) -> Result<Encodes> {
-    let context = context::Context::open(node, context::Want::Encode(None))?;
-    Ok(Encodes {
-        codecs: context.codecs(),
-        formats: context.capture_formats(),
-    })
+    context::encodes(node)
 }

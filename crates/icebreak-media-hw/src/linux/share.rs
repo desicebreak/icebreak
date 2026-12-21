@@ -6,11 +6,13 @@
 use std::sync::Arc;
 
 use anyhow::{Result, bail};
+use serde::{Deserialize, Serialize};
 
 use crate::{
     Direction, GpuFrame, HwEncoder, VideoCodec,
     frame::{DRM_FORMAT_MOD_LINEAR, DmabufBuffer, Shared},
     linux::{
+        cuda,
         nodes::{RenderNode, render_nodes},
         vaapi::{self, VaapiEncoder},
         vulkan::{self, VulkanEncoder},
@@ -18,7 +20,7 @@ use crate::{
 };
 
 /// The API an engine encodes through.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Api {
     Vulkan,
     Vaapi,
@@ -26,7 +28,7 @@ pub enum Api {
 
 /// One way to encode a share: an API on a GPU, the codecs it encodes, best
 /// first, and the capture formats it takes, `(fourcc, modifiers)`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Engine {
     pub api: Api,
     pub node: RenderNode,
@@ -74,13 +76,15 @@ impl Engine {
 }
 
 /// The engines that encode a share, in the order to try them: Vulkan
-/// Video, then VA-API, on `window`'s GPU, then on each other GPU. On
-/// another GPU an engine keeps only the formats `window_formats` lists
-/// too, which the window's GPU, where the compositor draws, makes and the
+/// Video, or VA-API where it doesn't, on `window`'s GPU, then on each other
+/// GPU. On another GPU an engine keeps only the formats `window_formats`
+/// lists too, which the window's GPU, where the compositor draws, makes and the
 /// window imports; none when it didn't say. An integrated GPU, which can't
 /// read a discrete one's memory, doesn't encode for a discrete window GPU,
 /// nor where Vulkan can't say which it is. Each that's left out is logged.
 pub fn engines(window: Option<&RenderNode>, window_formats: &[(u32, u64)]) -> Vec<Engine> {
+    // One Vulkan instance answers every probe here.
+    let _vulkan = vulkan::keep();
     let mut nodes = render_nodes();
     if let Some(window) = window {
         nodes.retain(|node| node.path != window.path);
@@ -102,6 +106,12 @@ pub fn engines(window: Option<&RenderNode>, window_formats: &[(u32, u64)]) -> Ve
             continue;
         }
         for api in [Api::Vulkan, Api::Vaapi] {
+            // VA-API is asked of a GPU only where Vulkan Video doesn't
+            // encode, or when it fails to open (see `open`): loading a
+            // second driver costs most of a second, NVIDIA's starting CUDA.
+            if api == Api::Vaapi && found.last().is_some_and(|last: &Engine| last.node == node) {
+                continue;
+            }
             let engine = match probe(api, &node) {
                 Ok(engine) => engine,
                 Err(error) => {
@@ -141,6 +151,11 @@ fn probe(api: Api, node: &RenderNode) -> Result<Engine> {
             (found.codecs, found.formats)
         }
         Api::Vaapi => {
+            // nvidia-vaapi-driver only decodes, on NVIDIA's GPUs only, and
+            // loading it starts CUDA: most of a second and 30 MiB, for nothing.
+            if cuda::loads_nvidia(node.va_driver()) {
+                bail!("NVIDIA's VA-API driver encodes nothing");
+            }
             let found = vaapi::probe(node, &[])?;
             let codecs: Vec<_> = [VideoCodec::H264]
                 .into_iter()
@@ -180,7 +195,9 @@ fn shared_with(mut engine: Engine, window_formats: &[(u32, u64)]) -> Engine {
 
 /// An encoder of `codec` from the first of `engines` that imports buffers
 /// of `format`, `(fourcc, modifier)`, or any engine for a picture in shared
-/// memory, and opens; each that fails is logged. None when none opens.
+/// memory, and opens; each that fails is logged. Where Vulkan Video fails
+/// on a GPU whose VA-API [`engines`] didn't ask, VA-API is tried there
+/// next. None when none opens.
 pub fn open(
     engines: &[Engine],
     format: Option<(u32, u64)>,
@@ -189,30 +206,51 @@ pub fn open(
     fps: u32,
     kbps: u32,
 ) -> Option<ShareEncoder> {
-    let fits = |engine: &&Engine| {
+    let fits = |engine: &Engine| {
         engine.codecs.contains(&codec)
             && format.is_none_or(|(fourcc, modifier)| engine.imports(fourcc, modifier))
     };
-    for engine in engines.iter().filter(fits) {
-        match engine.open(codec, size, fps, kbps) {
-            Ok(encoder) => {
-                let (width, height) = size;
-                tracing::info!(
-                    engine = engine.label(),
-                    ?codec,
-                    width,
-                    height,
-                    "encoding the share"
-                );
-                return Some(encoder);
+    let attempt = |engine: &Engine| match engine.open(codec, size, fps, kbps) {
+        Ok(encoder) => {
+            let (width, height) = size;
+            tracing::info!(
+                engine = engine.label(),
+                ?codec,
+                width,
+                height,
+                "encoding the share"
+            );
+            Some(encoder)
+        }
+        Err(error) => {
+            tracing::warn!(
+                engine = engine.label(),
+                error = format!("{error:#}"),
+                "no encoder opened"
+            );
+            None
+        }
+    };
+    for engine in engines.iter().filter(|engine| fits(engine)) {
+        if let Some(encoder) = attempt(engine) {
+            return Some(encoder);
+        }
+        let asked = |other: &Engine| other.api == Api::Vaapi && other.node == engine.node;
+        if engine.api != Api::Vulkan || engines.iter().any(asked) {
+            continue;
+        }
+        match probe(Api::Vaapi, &engine.node) {
+            Ok(fallback) if fits(&fallback) => {
+                if let Some(encoder) = attempt(&fallback) {
+                    return Some(encoder);
+                }
             }
-            Err(error) => {
-                tracing::warn!(
-                    engine = engine.label(),
-                    error = format!("{error:#}"),
-                    "no encoder opened"
-                );
-            }
+            Ok(_) => {}
+            Err(error) => tracing::info!(
+                gpu = engine.node.label(),
+                error = format!("{error:#}"),
+                "VA-API doesn't encode a share"
+            ),
         }
     }
     None

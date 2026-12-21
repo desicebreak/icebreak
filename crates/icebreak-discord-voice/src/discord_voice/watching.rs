@@ -210,6 +210,7 @@ impl CallSession<'_> {
             WatchEvent::Report(Some(
                 Report::AudioError(_)
                 | Report::GpuEncodingFallback { .. }
+                | Report::Engines(_)
                 | Report::Sharing { .. }
                 | Report::SourceSize { .. }
                 | Report::SourceTitle(_)

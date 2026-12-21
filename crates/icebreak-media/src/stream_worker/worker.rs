@@ -77,6 +77,7 @@ impl Worker {
                 Effort::Light
             },
             enhanced_preview,
+            engines: engines::cached(gpu.as_ref().map(|(target, _)| target)),
             gpu: gpu.as_ref().map(|(target, _)| target.clone()),
         };
         let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
@@ -243,6 +244,11 @@ impl Worker {
         };
         let child = Arc::new(Mutex::new(child));
         let mut last = Last::new(job);
+        // A share keeps what encodes it for the next, or forgets it if it fails.
+        let share_gpu = match job {
+            Job::Share { gpu, .. } => Some(gpu.clone()),
+            _ => None,
+        };
         let waited = child.clone();
         // The caller's, so a test's logger hears this thread too.
         let dispatch = tracing::dispatcher::get_default(Clone::clone);
@@ -260,7 +266,17 @@ impl Worker {
                         continue;
                     }
                     match serde_json::from_str::<Report>(&line) {
+                        Ok(Report::Engines(found)) => {
+                            if let Some(gpu) = &share_gpu {
+                                engines::remember(gpu.clone(), found);
+                            }
+                        }
                         Ok(report) => {
+                            if share_gpu.is_some()
+                                && matches!(report, Report::Ended { error: Some(_) })
+                            {
+                                engines::forget();
+                            }
                             ended |= matches!(report, Report::Ended { .. });
                             last.saw(&report);
                             if reports.send(report).is_err() {
@@ -271,6 +287,9 @@ impl Worker {
                     }
                 }
                 if !ended {
+                    if share_gpu.is_some() {
+                        engines::forget();
+                    }
                     last.log(exited(&waited));
                     let _ = reports.send(Report::Ended {
                         error: Some(unexpected.into()),

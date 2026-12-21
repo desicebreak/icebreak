@@ -42,7 +42,11 @@ impl TestPicture {
     }
 
     /// The picture at `(width, height)`, its quarters as large.
-    pub fn sized(node: &RenderNode, modifiers: &[u64], (width, height): (u32, u32)) -> Result<Self> {
+    pub fn sized(
+        node: &RenderNode,
+        modifiers: &[u64],
+        (width, height): (u32, u32),
+    ) -> Result<Self> {
         let context = Context::open(node, Want::Pictures)?;
         let device = &context.device;
         let format = vk::Format::B8G8R8A8_UNORM;

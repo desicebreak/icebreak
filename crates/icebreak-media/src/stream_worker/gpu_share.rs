@@ -12,6 +12,7 @@ use icebreak_media_hw::{
         FrameSender, RenderNode,
         screencast::{self, MemoryFrame, Offer, Picked, Picture, Portal, Stream},
         share::{self, Engine, ShareEncoder},
+        vulkan,
     },
 };
 use icebreak_model::voice::NO_HARDWARE_ENCODING;
@@ -50,7 +51,8 @@ const CODECS: [(Codec, VideoCodec); 3] = [
 ];
 
 /// What encodes a share, in the order to try: the GPU the window draws on
-/// (`gpu`) first. An error the voice panel shows when nothing encodes.
+/// (`gpu`) first, found by asking each GPU. An error the voice panel shows
+/// when nothing encodes.
 pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
     let window = gpu.map(|gpu| RenderNode::at(&gpu.node));
     let importable = gpu.map(|gpu| gpu.importable.as_slice()).unwrap_or_default();
@@ -59,26 +61,31 @@ pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
         tracing::warn!("no GPU encodes a share");
         bail!(NO_HARDWARE_ENCODING);
     }
-    let order: Vec<String> = engines.iter().map(Engine::label).collect();
-    tracing::info!(?order, "encoders for the share");
     Ok(engines)
 }
 
 /// Shares the screen or window the portal's dialog picks, encoding it with
-/// the first of `engines` that opens.
+/// the first of `engines` that opens, on `vulkan`'s instance where it's
+/// Vulkan Video.
 pub(super) fn share(
     gpu: Option<&GpuTarget>,
     engines: Vec<Engine>,
+    vulkan: Option<vulkan::Keep>,
     sink: Sink,
     hide_cursor: bool,
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
+    let order: Vec<String> = engines.iter().map(Engine::label).collect();
+    tracing::info!(?order, "encoders for the share");
     screencast::set_loader(load_pipewire);
     let offer = Offer {
         formats: share::offer(&engines),
     };
-    let casting = match std::env::var(SHARE_NODE).ok().and_then(|node| node.parse().ok()) {
+    let casting = match std::env::var(SHARE_NODE)
+        .ok()
+        .and_then(|node| node.parse().ok())
+    {
         Some(node) => Casting {
             capture: Stream::connect(None, node, offer.clone())?,
             _portal: None,
@@ -92,7 +99,9 @@ pub(super) fn share(
         }
     };
     let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
-    GpuShare::new(engines, sink, preview).run(casting, !hide_cursor, stop, report)
+    let mut share = GpuShare::new(engines, sink, preview);
+    share.vulkan = vulkan;
+    share.run(casting, !hide_cursor, stop, report)
 }
 
 /// A screen or window being captured, and the portal session that keeps
@@ -137,6 +146,9 @@ pub(super) struct GpuShare {
     /// The buffers the window was sent, which it forgets when they go.
     shown: std::collections::HashSet<u64>,
     sent: Option<Instant>,
+    /// The Vulkan instance the probes made, kept until the first encoder
+    /// opens, which takes it up rather than load the drivers again.
+    vulkan: Option<vulkan::Keep>,
 }
 
 impl GpuShare {
@@ -153,6 +165,7 @@ impl GpuShare {
             last: None,
             shown: std::collections::HashSet::new(),
             sent: None,
+            vulkan: None,
         }
     }
 
@@ -420,6 +433,7 @@ impl GpuShare {
                 return Ok(());
             };
             self.encoder = Some((encoder, (size.0, size.1, fps), kbps));
+            self.vulkan = None;
         }
         let (encoder, _, aimed) = self.encoder.as_mut().expect("opened above");
         if kbps.abs_diff(*aimed) > *aimed / 10 {
@@ -454,7 +468,11 @@ impl GpuShare {
         };
         if self.sent.is_none() {
             let after_ms = self.sink.started.elapsed().as_millis() as u64;
-            tracing::info!(after_ms, bytes = data.len(), "the share's first frame went out");
+            tracing::info!(
+                after_ms,
+                bytes = data.len(),
+                "the share's first frame went out"
+            );
         }
         self.sent = Some(Instant::now());
         let pts = self.sink.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;

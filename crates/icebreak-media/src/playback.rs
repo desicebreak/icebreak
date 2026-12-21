@@ -180,6 +180,7 @@ impl Playback {
             Wake::Report(Some(
                 Report::AudioError(_)
                 | Report::GpuEncodingFallback { .. }
+                | Report::Engines(_)
                 | Report::Sharing { .. }
                 | Report::SourceSize { .. }
                 | Report::SourceTitle(_)

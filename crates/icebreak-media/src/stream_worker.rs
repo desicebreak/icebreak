@@ -51,6 +51,7 @@ use crate::{
 };
 
 mod capture;
+mod engines;
 #[cfg(target_os = "linux")]
 mod gpu_share;
 mod serve;
@@ -65,7 +66,7 @@ pub use serve::{Host, run, set_host};
 use sink::{REST_AFTER, Sink, Sound, is_black, retry_first_picture, show_stream_picture};
 use types::picked;
 pub use types::{
-    Control, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
+    Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
 };
 use watch::{Shows, next_frame, test_pattern, watch};
 pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_cursor};

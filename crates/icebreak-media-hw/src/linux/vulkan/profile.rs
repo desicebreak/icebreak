@@ -72,6 +72,7 @@ pub(super) unsafe fn capabilities(context: &Context, profile: &Profile) -> Resul
             ..Default::default()
         };
         context
+            .vulkan
             .instance
             .get_physical_device_video_capabilities_khr(context.physical, &profile.info, &mut video)
             .context("Vulkan's driver doesn't encode this profile")?;
@@ -114,6 +115,7 @@ unsafe fn video_formats(
     // called as the Vulkan spec gives them.
     unsafe {
         let get = context
+            .vulkan
             .instance
             .commands()
             .get_physical_device_video_format_properties_khr;

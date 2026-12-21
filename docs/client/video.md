@@ -120,13 +120,24 @@ A share encodes on a GPU, through Vulkan Video or VA-API, or not at all:
 nothing encodes a screen on the CPU. `share::engines` lists the encoders
 that can, in the order a share tries them:
 
-1. Vulkan Video on the GPU the window draws on;
-2. VA-API on that GPU;
-3. Vulkan Video, then VA-API, on each other GPU, which imports the
-   capture's buffers in a format both GPUs take: one the window imports,
-   or rows when the window didn't say, which every GPU makes. An
-   integrated GPU doesn't encode for a discrete one, whose memory it can't
-   read (`vulkan::integrated`, below).
+1. Vulkan Video on the GPU the window draws on, or VA-API there where
+   Vulkan Video doesn't encode;
+2. the same on each other GPU, which imports the capture's buffers in a
+   format both GPUs take: one the window imports, or rows when the window
+   didn't say, which every GPU makes. An integrated GPU doesn't encode for
+   a discrete one, whose memory it can't read (`vulkan::integrated`,
+   below).
+
+VA-API is asked of a GPU whose Vulkan Video encodes only when that encoder
+fails to open (`share::open`): loading a second driver costs a few hundred
+milliseconds. NVIDIA's VA-API driver, which only decodes, is never asked,
+nor is any GPU while `LIBVA_DRIVER_NAME` names it: starting it starts CUDA,
+most of a second and some 30 MiB for nothing. The probes ask each driver
+without making a device, on one Vulkan instance (`vulkan::keep`) that the
+share holds until its encoder has opened, so the drivers load once. The
+worker reports what it found (`Report::Engines`), and the window keeps it
+for the next share from the same window GPU, which starts without asking
+again; a share that ends in an error forgets it.
 
 With no window GPU (the window draws on the CPU, or "Encode streams with
 the GPU" is off), every GPU is tried in turn. Each engine says which

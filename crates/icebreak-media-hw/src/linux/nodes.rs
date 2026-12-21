@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 /// One GPU's render node.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RenderNode {
     /// Such as `/dev/dri/renderD128`.
     pub path: PathBuf,

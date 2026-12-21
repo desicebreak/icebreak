@@ -4,13 +4,13 @@
 use std::{ffi::CStr, os::unix::fs::MetadataExt, sync::Arc};
 
 use anyhow::{Context as _, Result, anyhow, bail};
-use vulkanalia::{
-    Device, Entry, Instance,
-    loader::{LIBRARY, LibloadingLoader},
-    prelude::v1_3::*,
-    vk,
-};
+use vulkanalia::{Device, Instance, prelude::v1_3::*, vk};
 
+use super::{
+    Encodes,
+    formats::capture_formats,
+    instance::{Vulkan, vulkan},
+};
 use crate::{VideoCodec, linux::nodes::RenderNode};
 
 /// The codecs the encoder drives, best first, with the extension and the
@@ -51,9 +51,7 @@ pub(super) enum Want {
 /// A Vulkan device, its two queues and what it encodes. Everything made on
 /// it holds it in an [`Arc`], so it outlives them.
 pub(super) struct Context {
-    // Kept loaded while the instance lives.
-    _entry: Entry,
-    pub instance: Instance,
+    pub vulkan: Arc<Vulkan>,
     pub physical: vk::PhysicalDevice,
     pub device: Device,
     pub encode_family: u32,
@@ -66,34 +64,21 @@ pub(super) struct Context {
     pub memory: vk::PhysicalDeviceMemoryProperties,
     /// The device's name, as the Stream tab shows the engine.
     pub name: String,
-    codecs: Vec<VideoCodec>,
 }
 
 impl Context {
     /// The device of `node`, set up for what's `wanted`.
     pub fn open(node: &RenderNode, wanted: Want) -> Result<Arc<Self>> {
         let numbers = numbers(node)?;
-        // SAFETY: the instance is destroyed here, or kept in the context
-        // with the loader it came from.
+        let vulkan = vulkan()?;
+        // SAFETY: the device is made on the shared instance, which the
+        // context holds.
         unsafe {
-            let (entry, instance) = instance()?;
-            match pick(&instance, numbers, wanted) {
-                Ok(Some(found)) => Self::finish(entry, instance, found),
-                Ok(None) => {
-                    instance.destroy_instance(None);
-                    bail!("Vulkan has no video encoder for {}", node.label())
-                }
-                Err(error) => {
-                    instance.destroy_instance(None);
-                    Err(error)
-                }
+            match pick(&vulkan.instance, numbers, wanted)? {
+                Some(found) => Self::finish(vulkan, found),
+                None => bail!("Vulkan has no video encoder for {}", node.label()),
             }
         }
-    }
-
-    /// The codecs this device was set up for, best first.
-    pub fn codecs(&self) -> Vec<VideoCodec> {
-        self.codecs.clone()
     }
 
     /// A memory type of `bits` with `flags`.
@@ -109,7 +94,7 @@ impl Context {
     }
 
     /// Makes the device from what [`pick`] found.
-    unsafe fn finish(entry: Entry, instance: Instance, found: Found) -> Result<Arc<Self>> {
+    unsafe fn finish(vulkan: Arc<Vulkan>, found: Found) -> Result<Arc<Self>> {
         // SAFETY: the caller keeps this function's contract: the handles it
         // passes were made on this device and live; the commands are
         // called as the Vulkan spec gives them.
@@ -140,27 +125,23 @@ impl Context {
                 .enabled_extension_names(&extensions)
                 .push_next(&mut features13)
                 .push_next(&mut features12);
+            let instance = &vulkan.instance;
             let device = match instance.create_device(found.physical, &info, None) {
                 Ok(device) => device,
-                Err(error) => {
-                    instance.destroy_instance(None);
-                    bail!("Vulkan made no device on {}: {error}", found.name);
-                }
+                Err(error) => bail!("Vulkan made no device on {}: {error}", found.name),
             };
             let memory = instance.get_physical_device_memory_properties(found.physical);
             Ok(Arc::new(Self {
                 encode_queue: device.get_device_queue(found.encode_family, 0),
                 compute_queue: device.get_device_queue(found.compute_family, 0),
-                _entry: entry,
                 physical: found.physical,
                 encode_family: found.encode_family,
                 compute_family: found.compute_family,
                 foreign: found.foreign,
                 memory,
                 name: found.name,
-                codecs: found.codecs,
                 device,
-                instance,
+                vulkan,
             }))
         }
     }
@@ -173,7 +154,6 @@ impl Drop for Context {
         unsafe {
             let _ = self.device.device_wait_idle();
             self.device.destroy_device(None);
-            self.instance.destroy_instance(None);
         }
     }
 }
@@ -184,22 +164,32 @@ impl Drop for Context {
 /// retrying for seconds, and the device is lost.
 pub fn integrated(node: &RenderNode) -> Result<bool> {
     let numbers = numbers(node)?;
-    // SAFETY: the instance is made, asked and destroyed here, and the
-    // loader outlives it.
+    let vulkan = vulkan()?;
+    let instance = &vulkan.instance;
+    // SAFETY: queries of the shared instance, which is held here.
     unsafe {
-        let (_entry, instance) = instance()?;
-        let found = (|| {
-            for physical in instance.enumerate_physical_devices()? {
-                if let Some(properties) = properties(&instance, physical, numbers)? {
-                    return Ok(Some(properties.device_type));
-                }
+        for physical in instance.enumerate_physical_devices()? {
+            if let Some(properties) = properties(instance, physical, numbers)? {
+                return Ok(properties.device_type == vk::PhysicalDeviceType::INTEGRATED_GPU);
             }
-            Ok::<_, anyhow::Error>(None)
-        })();
-        instance.destroy_instance(None);
-        match found? {
-            Some(kind) => Ok(kind == vk::PhysicalDeviceType::INTEGRATED_GPU),
-            None => bail!("Vulkan has no device for {}", node.label()),
+        }
+    }
+    bail!("Vulkan has no device for {}", node.label())
+}
+
+/// What `node` encodes through Vulkan Video, best first, and the capture
+/// formats it imports, asked of the driver without making a device.
+pub(super) fn encodes(node: &RenderNode) -> Result<Encodes> {
+    let numbers = numbers(node)?;
+    let vulkan = vulkan()?;
+    // SAFETY: queries of the shared instance, which is held here.
+    unsafe {
+        match pick(&vulkan.instance, numbers, Want::Encode(None))? {
+            Some(found) => Ok(Encodes {
+                codecs: found.codecs,
+                formats: capture_formats(&vulkan.instance, found.physical),
+            }),
+            None => bail!("Vulkan has no video encoder for {}", node.label()),
         }
     }
 }
@@ -212,28 +202,6 @@ fn numbers(node: &RenderNode) -> Result<(i64, i64)> {
     let major = ((rdev >> 8) & 0xfff) | ((rdev >> 32) & !0xfff);
     let minor = (rdev & 0xff) | ((rdev >> 12) & !0xff);
     Ok((major as i64, minor as i64))
-}
-
-/// The system's Vulkan loader and an instance of it, which the caller
-/// destroys before the loader goes.
-unsafe fn instance() -> Result<(Entry, Instance)> {
-    // SAFETY: libvulkan is the system's Vulkan loader; its functions are
-    // called as the spec gives them.
-    unsafe {
-        let loader =
-            LibloadingLoader::new(LIBRARY).map_err(|error| anyhow!("no Vulkan loader: {error}"))?;
-        let entry = Entry::new(loader).map_err(|error| anyhow!("no Vulkan loader: {error}"))?;
-        let application = vk::ApplicationInfo::builder()
-            .application_name(b"Icebreak\0")
-            .api_version(vk::make_version(1, 3, 0));
-        let instance = entry
-            .create_instance(
-                &vk::InstanceCreateInfo::builder().application_info(&application),
-                None,
-            )
-            .context("Vulkan made no instance")?;
-        Ok((entry, instance))
-    }
 }
 
 /// `physical`'s properties if its render node is `node`, with the

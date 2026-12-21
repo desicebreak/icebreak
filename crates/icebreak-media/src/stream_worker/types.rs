@@ -30,6 +30,10 @@ pub enum Job {
         /// its pictures over the socket it handed the worker.
         #[serde(default)]
         gpu: Option<GpuTarget>,
+        /// What encodes it, as an earlier share on this GPU found; none
+        /// asks each GPU, and reports what it found.
+        #[serde(default)]
+        engines: Option<Engines>,
     },
     /// Receives and decodes the stream at `server`, writing pictures that
     /// fit `width` by `height` to the frames file at `frames`.
@@ -107,6 +111,13 @@ impl Job {
         }
     }
 }
+
+/// The encoders a share may use, best first.
+#[cfg(target_os = "linux")]
+pub type Engines = Vec<icebreak_media_hw::linux::share::Engine>;
+/// None off Linux, where a share finds its encoder as it starts.
+#[cfg(not(target_os = "linux"))]
+pub type Engines = Vec<()>;
 
 /// The GPU the window draws on, for a watched stream to decode on.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -307,6 +318,9 @@ pub enum Report {
         #[serde(with = "base64_pixels")]
         rgba: Vec<u8>,
     },
+    /// Sharing: what encodes a share here, as the worker found it, for the
+    /// next share to start without asking each GPU again.
+    Engines(Engines),
     /// The job ended: without an error when it was told to stop.
     Ended { error: Option<String> },
 }
