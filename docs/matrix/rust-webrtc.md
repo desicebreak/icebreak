@@ -273,14 +273,35 @@ encoders make. It never waits: a frame the publisher's queue has no room
 for is dropped, and the layer's next must be a keyframe. While muted,
 frames are dropped; unmuting asks every layer for a keyframe.
 
-What receivers ask comes as `VideoRequest`s: `Keyframe { layer }` for a
-PLI or FIR on the layer's stream, and `Layers` with a flag per layer when
-LiveKit's `SubscribedQualityUpdate` (dynacast) changes which qualities
-anyone watches, so an encoder skips the rest; a layer wanted again asks
-for a keyframe. A one-layer track is wanted whenever any quality is.
-A rejoin publishes the track again and asks every layer for a keyframe.
-str0m sends each frame's packets at once: the engine has no pacer or
-bandwidth estimate yet.
+What the encoder must do comes as `VideoRequest`s: `Keyframe { layer }`
+for a PLI or FIR on the layer's stream, and `Bitrates` with each layer's
+bitrate, or `None` to pause it, whenever which layers send or a bitrate
+changes by an eighth or more. A layer that starts again asks for a
+keyframe. A rejoin publishes the track again and asks every layer for a
+keyframe.
+
+The bitrates come from what anyone watches and what the link carries. The
+publisher's peer runs str0m's bandwidth estimate, Google's congestion
+control over transport-wide feedback, starting from 1 Mbit/s, and its
+pacer, which sends at the estimate. The subscriber's peer only gives the
+server its feedback. The estimate is shared as libwebrtc's simulcast
+allocator does (`local_video/bitrates.rs`):
+
+1. 64 kbit/s is set aside for sound.
+2. Each track's layers that LiveKit's `SubscribedQualityUpdate` (dynacast)
+   says anyone watches take their least, a quarter of their ceiling,
+   smallest first. A one-layer track is watched whenever any quality is.
+3. A layer the rest can't start is paused, with every larger one, though
+   a track's smallest watched layer always sends. A paused layer starts
+   again only with a fifth more than its least to spare.
+4. What's left tops the sending layers up to their ceilings, smallest
+   first.
+
+Screen shares go before cameras. The estimate is told what every watched
+layer would send, so it probes for that. The estimate grows only with
+what's sent, so while a layer is paused the publisher pads its media, as
+str0m advises an SFU to, up to what would start that layer again, within
+the estimate.
 
 ## Video: the interface to the hardware layer
 
@@ -291,8 +312,9 @@ from `icebreak-media`'s hardware encoders and decoders to publish:
   encoded frames (`EncodedFrame`: Annex B or OBUs in an `Arc<[u8]>`, key frame
   flag, layer, capture time) sent to a channel the transport gives it, and
   two controls the transport drives: `request_keyframe` (PLI/FIR, a new
-  subscriber) and `set_layer_bitrate` (bandwidth estimate and LiveKit's
-  `SubscribedQualityUpdate`; `None` pauses a layer for dynacast);
+  subscriber) and `set_layer_bitrate` (the layer's share of the bandwidth
+  estimate among what LiveKit's `SubscribedQualityUpdate` says anyone
+  watches; `None` pauses it);
 - `VideoDecoders`: which codecs this machine decodes in hardware, which the
   subscriber's SDP offers, and an `EncodedVideoSink` per subscribed track
   taking whole decrypted frames, answering `NeedKeyframe` when it lost its
@@ -324,8 +346,9 @@ and a camera or screen share from the source the program put in
 `VideoSources` for it (`rust_webrtc/sending.rs`): a task moves the
 source's frames into the engine's `LocalVideoTrack`, each at its capture
 time on the 90 kHz clock, and its receivers' requests back to the
-source, keyframes by layer and dynacast's layers as `set_layer_bitrate`
-(the layer's ceiling, or `None` to pause it). What it receives from the
+source, keyframes by layer and each layer's bitrate as
+`set_layer_bitrate` (`None` to pause it). The program's camera source
+aims each layer's encoder at that bitrate. What it receives from the
 others goes into a `Remote` registry the program reads: received cameras and
 screen shares, keyed by person and kind, rather than through
 matrix-rtc-media's `video_frames`, which would hand over decoded pictures;
@@ -417,8 +440,10 @@ engine. The tests' publisher shares in simulcast layers.
 - **Frame encryption** for received H265, and for sent AV1 and H265. Key
   ratcheting on decryption failure, which LiveKit's shared-key mode can use
   and MatrixRTC doesn't, isn't implemented.
-- **Pacing and bandwidth estimation** for sent video: a layer's bitrate is
-  its ceiling, and a keyframe's packets go out at once.
+- **Quicker layer switches on a link that narrows**: when the link drops
+  below what's sent, pictures nearly stop for some seconds while the
+  bottleneck's queue drains and the server switches viewers to a smaller
+  layer, which needs a keyframe through the same narrow link.
 - **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake. The stack's server (livekit-server 1.10.1) serves it at
@@ -501,6 +526,17 @@ cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc rust_
 # keyframe within a second (only a request makes one so soon); libwebrtc
 # must show the full picture.
 cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc send_tests -- --ignored --nocapture --test-threads 1
+# The camera on a link that narrows to 700 kbit/s and opens again, inside
+# the stack's network namespace, where `tc` works without root and shapes
+# only what goes to the server's media port. Each second it prints each
+# layer's bitrate and what reaches a viewer at full size; the largest
+# layer must pause within 15 s with the rest under 700 kbit/s, and come
+# back within 20 s of the link opening.
+cargo test --profile fast -p icebreak-matrix --features matrix-rust-webrtc link_tests --no-run
+ns=$(podman inspect icebreak-test-livekit-1 --format '{{.NetworkSettings.SandboxKey}}')
+tc=$(nix build --no-link --print-out-paths "nixpkgs#iproute2^out")/bin/tc
+nix develop path:./nix --command podman unshare nsenter --net="$ns" \
+  env ICEBREAK_TC="$tc" <test binary> link_tests --ignored --nocapture
 ```
 
 ```sh

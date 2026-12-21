@@ -84,11 +84,6 @@ async fn pump(
     mut frames: mpsc::Receiver<EncodedFrame>,
     mut requests: VideoRequests,
 ) {
-    let ceilings: Vec<u32> = track
-        .layers()
-        .iter()
-        .map(|layer| layer.max_bitrate)
-        .collect();
     loop {
         tokio::select! {
             frame = frames.recv() => {
@@ -102,10 +97,9 @@ async fn pump(
                 Some(VideoRequest::Keyframe { layer }) => {
                     source.request_keyframe(u8::try_from(layer).unwrap_or(u8::MAX));
                 }
-                Some(VideoRequest::Layers(wanted)) => {
-                    for (layer, (&wanted, &ceiling)) in wanted.iter().zip(&ceilings).enumerate() {
-                        let layer = u8::try_from(layer).unwrap_or(u8::MAX);
-                        source.set_layer_bitrate(layer, wanted.then_some(ceiling));
+                Some(VideoRequest::Bitrates(rates)) => {
+                    for (layer, rate) in rates.into_iter().enumerate() {
+                        source.set_layer_bitrate(u8::try_from(layer).unwrap_or(u8::MAX), rate);
                     }
                 }
                 None => break,

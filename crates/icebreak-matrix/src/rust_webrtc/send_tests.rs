@@ -42,14 +42,14 @@ use super::sending;
 use super::video::{VideoLayer, VideoSources};
 use crate::voice::rust_simulcast::{Layered, Simulcast, camera_layers};
 
-const URL: &str = "ws://localhost:17880";
-const KEY: &str = "icebreak-test";
-const SECRET: &str = "icebreak-test-secret-do-not-deploy";
+pub(super) const URL: &str = "ws://localhost:17880";
+pub(super) const KEY: &str = "icebreak-test";
+pub(super) const SECRET: &str = "icebreak-test-secret-do-not-deploy";
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;
 const SHARED_KEY: &[u8] = b"icebreak live sending shared key";
 
-fn token(room: &str, identity: &str) -> String {
+pub(super) fn token(room: &str, identity: &str) -> String {
     AccessToken::with_api_key(KEY, SECRET)
         .with_identity(identity)
         .with_grants(VideoGrants {
@@ -279,7 +279,7 @@ fn film(source: Arc<Layered>) -> Arc<AtomicBool> {
 }
 
 /// The next video track subscribed.
-async fn subscribed(events: &mut RoomEvents) -> RemoteVideoTrack {
+pub(super) async fn subscribed(events: &mut RoomEvents) -> RemoteVideoTrack {
     timeout(Duration::from_secs(20), async {
         loop {
             match events.recv().await.expect("room events") {
@@ -309,7 +309,10 @@ async fn picture_size(
 }
 
 /// The next frame, skipping any the listener lagged past.
-async fn next(frames: &mut broadcast::Receiver<EncodedFrame>, within: Duration) -> EncodedFrame {
+pub(super) async fn next(
+    frames: &mut broadcast::Receiver<EncodedFrame>,
+    within: Duration,
+) -> EncodedFrame {
     timeout(within, async {
         loop {
             match frames.recv().await {

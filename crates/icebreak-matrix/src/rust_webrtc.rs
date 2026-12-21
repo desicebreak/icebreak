@@ -12,6 +12,8 @@
 
 mod backend;
 mod keys;
+#[cfg(test)]
+mod link_tests;
 mod remote;
 #[cfg(test)]
 mod send_tests;

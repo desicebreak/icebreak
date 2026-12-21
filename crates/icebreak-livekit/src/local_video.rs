@@ -1,7 +1,8 @@
 //! Published video: whole encoded frames from the program's encoder, one
 //! stream for each simulcast layer, encrypted as LiveKit's cryptor does,
-//! and what receivers ask of that encoder in return: a keyframe, and which
-//! layers anyone watches.
+//! and what that encoder is asked in return: a keyframe for a receiver, and
+//! each layer's bitrate, from which layers anyone watches and what the link
+//! carries ([`bitrates`]).
 //!
 //! Layers go largest first, as LiveKit's clients make them: a 720p camera
 //! as 1280×720, 640×360 and 320×180, each its own encode of the same
@@ -9,8 +10,10 @@
 //! with one layer sends one stream without a rid, announced as the high
 //! quality, which is what LiveKit's server expects of one.
 
+mod bitrates;
+
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, Weak};
 
 use livekit_protocol as proto;
@@ -21,7 +24,7 @@ use tracing::debug;
 
 use crate::Error;
 use crate::e2ee::{FrameEncryptor, KeyRing, encrypts};
-use crate::peer::{Command, Role};
+use crate::peer::{Command, FIRST_ESTIMATE, Role};
 use crate::room::{ConnectOptions, Shared, lock, within};
 use crate::session::{Current, Republish, Republishing};
 use crate::track::{Binding, TrackSource};
@@ -51,15 +54,18 @@ pub struct VideoPublishOptions {
     pub muted: bool,
 }
 
-/// What a published track's receivers ask of its encoder.
+pub(crate) use bitrates::estimated;
+
+/// What a published track's encoder is asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VideoRequest {
     /// The layer's next frame must be a keyframe: a receiver lost the
     /// picture, a new one came, or the layer is wanted again.
     Keyframe { layer: usize },
-    /// Which layers anyone watches, one flag per layer: an encoder may skip
-    /// the others until they're wanted again.
-    Layers(Vec<bool>),
+    /// Each layer's bitrate, in bits per second: `None` pauses a layer
+    /// nobody watches, or that the link can't carry, until it's asked for
+    /// again, with a keyframe.
+    Bitrates(Vec<Option<u32>>),
 }
 
 /// A published track's [`VideoRequest`]s, for as long as it's published.
@@ -82,6 +88,8 @@ pub(crate) struct VideoInner {
     requests: mpsc::UnboundedSender<VideoRequest>,
     /// Which layers anyone watches, as the server last said.
     wanted: Mutex<Vec<bool>>,
+    /// Each layer's bitrate as the encoder was last asked, `None` paused.
+    sending: Mutex<Vec<Option<u32>>>,
     muted: AtomicBool,
     unpublished: AtomicBool,
 }
@@ -111,6 +119,7 @@ impl LocalVideoTrack {
         let track = Self {
             inner: Arc::new(VideoInner {
                 wanted: Mutex::new(vec![true; options.layers.len()]),
+                sending: Mutex::new(vec![None; options.layers.len()]),
                 muted: AtomicBool::new(options.muted),
                 options,
                 binding: Mutex::new(Binding::new((sid, mid, Arc::clone(&shared)))),
@@ -123,8 +132,9 @@ impl LocalVideoTrack {
                 unpublished: AtomicBool::new(false),
             }),
         };
-        lock(&shared.videos).insert(mid, Arc::downgrade(&track.inner));
+        lock(&shared.videos.tracks).insert(mid, Arc::downgrade(&track.inner));
         current.add_track(Arc::downgrade(&track.inner) as Weak<dyn Republish>);
+        bitrates::reallocate(&shared);
         Ok((track, receiver))
     }
 
@@ -211,6 +221,7 @@ impl LocalVideoTrack {
                 let binding = lock(&inner.binding);
                 (Arc::clone(&binding.shared), binding.sid.clone())
             };
+            bitrates::reallocate(&shared);
             shared.set_muted(&sid, muted).await;
         });
     }
@@ -228,7 +239,8 @@ impl LocalVideoTrack {
             let binding = lock(&self.inner.binding);
             (Arc::clone(&binding.shared), binding.mid)
         };
-        lock(&shared.videos).remove(&mid);
+        lock(&shared.videos.tracks).remove(&mid);
+        bitrates::reallocate(&shared);
         shared.unpublish(mid).await
     }
 }
@@ -271,16 +283,8 @@ impl VideoInner {
                 .map(|layer| enabled(quality(count, layer)))
                 .collect()
         };
-        let before = std::mem::replace(&mut *lock(&self.wanted), wanted.clone());
         debug!(sid = update.track_sid, ?wanted, "layers wanted");
-        for (layer, (&was, &is)) in before.iter().zip(&wanted).enumerate() {
-            if is && !was {
-                let _ = self.requests.send(VideoRequest::Keyframe { layer });
-            }
-        }
-        if before != wanted {
-            let _ = self.requests.send(VideoRequest::Layers(wanted));
-        }
+        *lock(&self.wanted) = wanted;
     }
 
     /// The layer a rid names, or the only one.
@@ -302,8 +306,9 @@ impl Republish for VideoInner {
             let encrypted = self.encryption.is_some();
             let (sid, mid) = shared.add_video(&self.options, muted, encrypted).await?;
             debug!(sid, "published again");
-            lock(&shared.videos).insert(mid, Arc::downgrade(&self));
+            lock(&shared.videos.tracks).insert(mid, Arc::downgrade(&self));
             *lock(&self.binding) = Binding::new((sid, mid, Arc::clone(shared)));
+            bitrates::reallocate(shared);
             if self.muted.load(Ordering::Acquire) != muted {
                 let sid = lock(&self.binding).sid.clone();
                 shared.set_muted(&sid, !muted).await;
@@ -429,7 +434,9 @@ pub(crate) fn keyframe_requested(shared: &Shared, (role, mid, rid): (Role, Mid, 
     if role != Role::Publisher {
         return;
     }
-    let track = lock(&shared.videos).get(&mid).and_then(Weak::upgrade);
+    let track = lock(&shared.videos.tracks)
+        .get(&mid)
+        .and_then(Weak::upgrade);
     if let Some(track) = track {
         let layer = track.layer(rid);
         debug!(%mid, ?rid, layer, "keyframe asked for");
@@ -439,17 +446,36 @@ pub(crate) fn keyframe_requested(shared: &Shared, (role, mid, rid): (Role, Mid, 
 
 /// The server says which qualities of a published track anyone watches.
 pub(crate) fn qualities_wanted(shared: &Shared, update: &proto::SubscribedQualityUpdate) {
-    let track = lock(&shared.videos)
+    let track = lock(&shared.videos.tracks)
         .values()
         .filter_map(Weak::upgrade)
         .find(|track| lock(&track.binding).sid == update.track_sid);
     if let Some(track) = track {
         track.want(update);
+        bitrates::reallocate(shared);
     }
 }
 
-/// The published video tracks on a session, by m-line.
-pub(crate) type Videos = Mutex<HashMap<Mid, Weak<VideoInner>>>;
+/// The video a session publishes, and what its link carries.
+pub(crate) struct Videos {
+    /// The published tracks, by m-line.
+    tracks: Mutex<HashMap<Mid, Weak<VideoInner>>>,
+    /// The publisher's estimate, in bits per second.
+    estimate: AtomicU64,
+    /// What the publisher sends at least, padding if need be, and what
+    /// every layer anyone watches would send, which the estimate probes for.
+    targets: Mutex<(u64, u64)>,
+}
+
+impl Default for Videos {
+    fn default() -> Self {
+        Self {
+            tracks: Mutex::default(),
+            estimate: AtomicU64::new(FIRST_ESTIMATE),
+            targets: Mutex::new((0, 0)),
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

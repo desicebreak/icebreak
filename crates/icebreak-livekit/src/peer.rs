@@ -11,8 +11,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use livekit_protocol as proto;
+use str0m::bwe::{Bitrate, BweKind};
 use str0m::change::{SdpAnswer, SdpOffer, SdpPendingOffer};
-use str0m::media::{Direction, Mid, Rid};
+use str0m::media::{Mid, Rid};
 use str0m::net::{Protocol, Receive};
 use str0m::{Candidate, Event, IceConnectionState, Input, Output, Rtc, RtcConfig};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -22,6 +23,11 @@ use crate::Error;
 use crate::net::{Connectivity, Net, NetEvent};
 use crate::sdp;
 use crate::video::VideoCodec;
+
+/// What the publisher's estimate starts from, in bits per second, until
+/// the link's feedback says more: a 720p camera's two smaller layers and
+/// its largest at its least.
+pub(crate) const FIRST_ESTIMATE: u64 = 1_000_000;
 
 mod send;
 
@@ -97,6 +103,13 @@ pub(crate) enum Command {
         rtp_time: u32,
         data: Arc<[u8]>,
     },
+    /// The publisher pads its media up to `minimum` bits per second, within
+    /// its estimate, and would send `desired`, which the estimate probes the
+    /// link for.
+    SetBitrate {
+        minimum: u64,
+        desired: u64,
+    },
     /// Ask the sender of a received video m-line for a keyframe.
     RequestKeyframe {
         mid: Mid,
@@ -132,6 +145,9 @@ pub(crate) enum PeerEvent {
         mid: Mid,
         rid: Option<Rid>,
     },
+    /// What the publisher's link carries, in bits per second, as its
+    /// estimate has it now.
+    Estimate(u64),
     /// A frame on an m-line was lost: what follows may need a keyframe.
     MediaLost {
         mid: Mid,
@@ -175,7 +191,7 @@ impl Peer {
         events: mpsc::UnboundedSender<(Role, PeerEvent)>,
     ) -> Result<Self, Error> {
         let net = Net::open(server, connectivity, ice_servers).await?;
-        let rtc = RtcConfig::new()
+        let config = RtcConfig::new()
             .set_crypto_provider(Arc::new(str0m::crypto::from_feature_flags()))
             .clear_codecs()
             .enable_opus(true, false)
@@ -186,8 +202,16 @@ impl Peer {
             // decodes and every GPU encodes, H265 and AV1. Not VP8 or VP9.
             .enable_h264(true)
             .enable_h265(true)
-            .enable_av1(true)
-            .build(Instant::now());
+            .enable_av1(true);
+        // The publisher estimates what the link carries (Google's congestion
+        // control, over transport-wide feedback) and paces what it sends to
+        // that; the subscriber only gives the server its feedback.
+        let config = if role == Role::Publisher {
+            config.enable_bwe(Some(Bitrate::bps(FIRST_ESTIMATE)))
+        } else {
+            config
+        };
+        let rtc = config.build(Instant::now());
         let (commands, receiver) = mpsc::channel(64);
         let (ice_sender, ice) = watch::channel(false);
         let driver = Driver {
@@ -411,6 +435,9 @@ impl Driver {
                 mid: request.mid,
                 rid: request.rid,
             },
+            Event::EgressBitrateEstimate(BweKind::Twcc { estimate, .. }) => {
+                PeerEvent::Estimate(estimate.as_u64())
+            }
             Event::ChannelOpen(_, label) => {
                 debug!(?role, label, "data channel open");
                 return;
@@ -451,21 +478,10 @@ impl Driver {
                 let _ = reply.send(self.offer_video(track_id, &rids));
             }
             Command::OfferStop { mid, reply } => {
-                let mut api = self.rtc.sdp_api();
-                api.set_direction(mid, Direction::Inactive);
-                let offer = api.apply().map(|(offer, pending)| {
-                    self.pending = Some(pending);
-                    sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo)
-                });
-                let _ = reply.send(Ok(offer));
+                let _ = reply.send(Ok(self.offer_stop(mid)));
             }
             Command::IceRestart { reply } => {
-                let mut api = self.rtc.sdp_api();
-                api.ice_restart(true);
-                let offer = api.apply().map(|(offer, pending)| {
-                    self.pending = Some(pending);
-                    sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo)
-                });
+                let offer = self.offer_ice_restart();
                 let _ = reply
                     .send(offer.ok_or_else(|| Error::Protocol("nothing to restart".to_owned())));
             }
@@ -489,6 +505,10 @@ impl Driver {
                 rtp_time,
                 data,
             } => self.write_video((mid, rid), codec, rtp_time, data),
+            Command::SetBitrate { minimum, desired } => {
+                let (minimum, desired) = (Bitrate::bps(minimum), Bitrate::bps(desired));
+                self.rtc.bwe().set_bitrate(minimum, desired);
+            }
             Command::RequestKeyframe { mid } => self.request_keyframe(mid),
         }
     }

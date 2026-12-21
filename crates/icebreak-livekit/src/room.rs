@@ -231,7 +231,7 @@ impl Shared {
             tracks: Mutex::new(Vec::new()),
             auto_subscribe,
             declined: Mutex::default(),
-            videos: Mutex::default(),
+            videos: crate::local_video::Videos::default(),
             closed,
         }
     }

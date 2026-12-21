@@ -6,7 +6,7 @@
 //! watches, as LiveKit says, isn't encoded, and nothing is until the
 //! transport publishes the source.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -60,6 +60,9 @@ pub(crate) struct Layered {
     frames: Mutex<Option<mpsc::Sender<EncodedFrame>>>,
     keyframes: Vec<AtomicBool>,
     paused: Vec<AtomicBool>,
+    /// What each layer aims for, in bits per second: its ceiling until the
+    /// transport shares out what the link carries.
+    bitrates: Vec<AtomicU32>,
 }
 
 impl Layered {
@@ -69,6 +72,10 @@ impl Layered {
         Arc::new(Self {
             keyframes: flags(true),
             paused: flags(false),
+            bitrates: layers
+                .iter()
+                .map(|layer| AtomicU32::new(layer.max_bitrate))
+                .collect(),
             frames: Mutex::new(None),
             layers,
         })
@@ -80,6 +87,16 @@ impl Layered {
 
     fn paused(&self, layer: usize) -> bool {
         self.paused[layer].load(Ordering::Relaxed)
+    }
+
+    /// What each layer aims for now, `None` while paused.
+    #[cfg(test)]
+    pub(crate) fn aims(&self) -> Vec<Option<u32>> {
+        (0..self.layers.len())
+            .map(|layer| {
+                (!self.paused(layer)).then(|| self.bitrates[layer].load(Ordering::Relaxed))
+            })
+            .collect()
     }
 }
 
@@ -110,6 +127,9 @@ impl EncodedVideoSource for Layered {
         let Some(paused) = self.paused.get(layer) else {
             return;
         };
+        if let Some(bitrate) = bits_per_second {
+            self.bitrates[layer].store(bitrate, Ordering::Relaxed);
+        }
         let was = paused.swap(bits_per_second.is_none(), Ordering::Relaxed);
         if was && bits_per_second.is_some() {
             self.keyframes[layer].store(true, Ordering::Relaxed);
@@ -195,7 +215,8 @@ impl Simulcast {
     }
 }
 
-/// Encodes one layer's picture, with a new encoder at a new size.
+/// Encodes one layer's picture, with a new encoder at a new size, at the
+/// bitrate the layer aims for now.
 fn encode(
     source: &Layered,
     (encoder, fps): (&mut Option<Encoder>, u32),
@@ -208,13 +229,18 @@ fn encode(
     let fresh = encoder
         .as_ref()
         .is_none_or(|encoder| encoder.size() != size);
+    let kbps = (source.bitrates[layer].load(Ordering::Relaxed) / 1000).max(1);
     if fresh {
-        let kbps = source.layers[layer].max_bitrate / 1000;
         *encoder = Encoder::new(Codec::H264, size.0, size.1, fps, kbps, Effort::Light, None)
             .inspect_err(|error| tracing::warn!(%error, layer, "could not encode the video"))
             .ok();
     }
     let encoder = encoder.as_mut()?;
+    if encoder.bitrate() != kbps
+        && let Err(error) = encoder.set_bitrate(kbps)
+    {
+        tracing::debug!(%error, layer, "kept the bitrate");
+    }
     let keyframe = source.keyframes[layer].swap(false, Ordering::Relaxed) || fresh;
     match encoder.encode_picture(picture, pts, keyframe) {
         Ok(frame) => frame,
@@ -324,9 +350,10 @@ mod tests {
         }
         source.set_layer_bitrate(1, None);
         assert!(source.paused(1));
-        source.set_layer_bitrate(1, Some(450_000));
+        source.set_layer_bitrate(1, Some(300_000));
         assert!(!source.paused(1));
         assert!(source.keyframes[1].load(Ordering::Relaxed));
+        assert_eq!(source.bitrates[1].load(Ordering::Relaxed), 300_000);
         assert!(!source.keyframes[0].load(Ordering::Relaxed));
     }
 }

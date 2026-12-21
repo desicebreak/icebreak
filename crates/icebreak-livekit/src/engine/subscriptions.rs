@@ -33,6 +33,10 @@ impl Engine {
     pub(super) fn peer(&mut self, role: Role, event: PeerEvent) -> Next {
         match (role, event) {
             (_, PeerEvent::LocalCandidate(_)) => {}
+            (Role::Publisher, PeerEvent::Estimate(bitrate)) => {
+                crate::local_video::estimated(&self.shared, bitrate);
+            }
+            (_, PeerEvent::Estimate(_)) => {}
             (role, PeerEvent::KeyframeRequested { mid, rid }) => {
                 crate::local_video::keyframe_requested(&self.shared, (role, mid, rid));
             }

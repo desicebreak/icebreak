@@ -50,6 +50,26 @@ impl Driver {
         Ok((sdp::mark_stereo(&offer, &self.stereo), mid))
     }
 
+    /// Offers to stop sending an m-line; `None` if nothing changes.
+    pub(super) fn offer_stop(&mut self, mid: Mid) -> Option<String> {
+        let mut api = self.rtc.sdp_api();
+        api.set_direction(mid, Direction::Inactive);
+        api.apply().map(|(offer, pending)| {
+            self.pending = Some(pending);
+            sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo)
+        })
+    }
+
+    /// Offers new ICE credentials, keeping the local candidates.
+    pub(super) fn offer_ice_restart(&mut self) -> Option<String> {
+        let mut api = self.rtc.sdp_api();
+        api.ice_restart(true);
+        api.apply().map(|(offer, pending)| {
+            self.pending = Some(pending);
+            sdp::mark_stereo(&offer.to_sdp_string(), &self.stereo)
+        })
+    }
+
     /// Adds a sending m-line and makes the offer, its stereo m-lines not
     /// marked yet. The first offer also opens LiveKit's data channels.
     fn offer_media(
