@@ -36,9 +36,9 @@ fn captures_a_dmabuf_through_pipewire_and_encodes_it() {
         camera: None,
     };
     assert!(
-        offer.formats[0].1.contains(&buffer.modifier),
+        offer.formats[0].1.contains(&buffer.modifier()),
         "VA-API exports in {:#x}, which it doesn't import",
-        buffer.modifier
+        buffer.modifier()
     );
     let producer = Producer::start(buffer.clone()).unwrap();
 
@@ -55,8 +55,8 @@ fn captures_a_dmabuf_through_pipewire_and_encodes_it() {
             panic!("shared memory, not a DMA-BUF");
         };
         assert_eq!(
-            (frame.buffer.fourcc, frame.buffer.modifier),
-            (DRM_FORMAT_XRGB8888, buffer.modifier)
+            (frame.buffer.fourcc, frame.buffer.modifier()),
+            (DRM_FORMAT_XRGB8888, buffer.modifier())
         );
         assert_eq!(frame.buffer.planes[0].stride, buffer.planes[0].stride);
         assert_ne!(

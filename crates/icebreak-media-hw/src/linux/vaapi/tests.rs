@@ -57,8 +57,8 @@ fn probes_each_gpu() {
 }
 
 /// The picture in buffer `id`, read back through VA-API: its shown
-/// 320×180 rows of NV12, hashed with FNV-1a 64.
-fn hash_of(decoder: &VaapiDecoder, id: u64) -> u64 {
+/// 320 by `height` rows of NV12, hashed with FNV-1a 64.
+fn hash_of(decoder: &VaapiDecoder, id: u64, height: usize) -> u64 {
     let (display, surface) = decoder.pool().surface(id).unwrap();
     let format = display
         .query_image_formats()
@@ -69,7 +69,7 @@ fn hash_of(decoder: &VaapiDecoder, id: u64) -> u64 {
     let image = libva::Image::create_from(surface, format, surface.size(), surface.size()).unwrap();
     let (va, bytes) = (image.image(), image.as_ref());
     let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for (plane, rows) in [(0, 180), (1, 90)] {
+    for (plane, rows) in [(0, height), (1, height / 2)] {
         for row in 0..rows {
             let start = va.offsets[plane] as usize + row * va.pitches[plane] as usize;
             for &byte in &bytes[start..start + 320] {
@@ -80,11 +80,11 @@ fn hash_of(decoder: &VaapiDecoder, id: u64) -> u64 {
     hash
 }
 
-/// Decodes a whole 320×180 recording on each GPU that decodes its codec,
+/// Decodes a whole recording 320 by `height` on each GPU that decodes its codec,
 /// into DMA-BUFs of the picture's size: a picture for each frame, as soon
 /// as it's decoded. The last must be the recording's last, bit for bit:
 /// `last` is the hash `hash_of` gives of FFmpeg's software decode of it.
-fn decodes(codec: VideoCodec, units: &[&[u8]], last: u64) {
+fn decodes(codec: VideoCodec, height: u32, units: &[&[u8]], last: u64) {
     for (node, capabilities) in gpus() {
         if !capabilities.has(codec, Direction::Decode) {
             eprintln!("{} doesn't decode {codec:?} in hardware", node.label());
@@ -99,11 +99,13 @@ fn decodes(codec: VideoCodec, units: &[&[u8]], last: u64) {
                 continue;
             };
             pictures += 1;
-            assert_eq!((decoded.width, decoded.height), (320, 180), "{codec:?}");
+            assert_eq!((decoded.width, decoded.height), (320, height), "{codec:?}");
             let crate::GpuFrame::Dmabuf(frame) = decoded.frame;
             assert_eq!(frame.buffer.fourcc, crate::frame::DRM_FORMAT_NV12);
-            assert_eq!((frame.buffer.width, frame.buffer.height), (320, 180));
-            assert_ne!(frame.buffer.modifier, crate::frame::DRM_FORMAT_MOD_INVALID);
+            assert_eq!((frame.buffer.width, frame.buffer.height), (320, height));
+            for plane in &frame.buffer.planes {
+                assert_ne!(plane.modifier, crate::frame::DRM_FORMAT_MOD_INVALID);
+            }
             assert_eq!(frame.buffer.planes.len(), 2);
             buffers.insert(frame.buffer.id);
             newest = frame.buffer.id;
@@ -119,10 +121,10 @@ fn decodes(codec: VideoCodec, units: &[&[u8]], last: u64) {
         // Pictures go back to the pool once dropped: a few buffers serve all.
         assert!(buffers.len() <= 16, "{} buffers", buffers.len());
         assert_eq!(
-            hash_of(&decoder, newest),
+            hash_of(&decoder, newest, height as usize),
             last,
             "{codec:?}: {:#x}",
-            hash_of(&decoder, newest)
+            hash_of(&decoder, newest, height as usize)
         );
     }
 }
@@ -132,6 +134,7 @@ fn decodes_h264_on_the_gpu() {
     let file = recording(VideoCodec::H264);
     decodes(
         VideoCodec::H264,
+        180,
         &units(VideoCodec::H264, &file),
         0x2612_6229_2325_dcf0,
     );
@@ -142,8 +145,33 @@ fn decodes_h265_on_the_gpu() {
     let file = recording(VideoCodec::H265);
     decodes(
         VideoCodec::H265,
+        180,
         &units(VideoCodec::H265, &file),
         0x685e_92a1_2ba0_e8e6,
+    );
+}
+
+#[test]
+fn decodes_vp9_on_the_gpu() {
+    let file = recording(VideoCodec::Vp9);
+    decodes(
+        VideoCodec::Vp9,
+        180,
+        &units(VideoCodec::Vp9, &file),
+        0xe19c_3ec4_2001_d3f7,
+    );
+}
+
+/// NVIDIA's driver tiles so short a picture's chroma in shorter blocks
+/// than its luma: each plane goes to the window at its own modifier.
+#[test]
+fn decodes_a_short_picture_on_the_gpu() {
+    let file = crate::fixtures::short_recording();
+    decodes(
+        VideoCodec::H264,
+        128,
+        &units(VideoCodec::H264, &file),
+        0x21de_1c4b_9d3b_9dda,
     );
 }
 
@@ -152,14 +180,14 @@ fn decodes_av1_on_the_gpu() {
     const AV1_LAST: u64 = 0x6808_3602_0a42_c689;
     let file = recording(VideoCodec::Av1);
     let units = units(VideoCodec::Av1, &file);
-    decodes(VideoCodec::Av1, &units, AV1_LAST);
+    decodes(VideoCodec::Av1, 180, &units, AV1_LAST);
     // As DAVE leaves a frame: its last OBU without its size.
     let dave: Vec<Vec<u8>> = units
         .iter()
         .map(|unit| super::obus::without_last_size(unit))
         .collect();
     let dave: Vec<&[u8]> = dave.iter().map(Vec::as_slice).collect();
-    decodes(VideoCodec::Av1, &dave, AV1_LAST);
+    decodes(VideoCodec::Av1, 180, &dave, AV1_LAST);
 }
 
 #[cfg(feature = "screencast")]

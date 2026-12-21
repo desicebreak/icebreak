@@ -260,7 +260,7 @@ impl Share {
             return;
         };
         let (buffer, hold) = (buffer.clone(), hold.clone());
-        let wanted = (buffer.fourcc, buffer.modifier);
+        let wanted = (buffer.fourcc, buffer.modifier());
         let imports = self
             .preview
             .as_ref()
@@ -359,7 +359,7 @@ impl Share {
         {
             self.encoder = None;
             let format = match last {
-                Last::Gpu(buffer, ..) => Some((buffer.fourcc, buffer.modifier)),
+                Last::Gpu(buffer, ..) => Some((buffer.fourcc, buffer.modifier())),
                 Last::Memory(..) => None,
             };
             let encoder = share::open(engines, format, VideoCodec::H264, size, fps, kbps)

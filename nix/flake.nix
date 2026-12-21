@@ -146,8 +146,8 @@
           # Commits, and fetches back, the repositories the plugin tests
           # install from: those tests run it, they don't link it.
           git
-          # Assembles x264's x86-64 code (vendor/x264-src).
-          nasm
+          # An X server with no screen, for the X11 capture tests.
+          xvfb
         ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isAarch64 [ llvmPackages.lld ];
         buildInputs = libraries;
         # The libraries Icebreak opens at run time, such as the Vulkan loader,

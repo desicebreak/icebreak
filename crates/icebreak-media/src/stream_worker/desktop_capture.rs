@@ -1,5 +1,6 @@
-//! Screens and windows, captured with libwebrtc's desktop capturer, which
-//! Android and iOS don't have: `unsupported_capture.rs` stands in there.
+//! Screens and windows on Windows and macOS, captured with libwebrtc's
+//! desktop capturer. Linux has `x11_capture.rs` and shares on the GPU;
+//! Android and iOS have none: `unsupported_capture.rs` stands in there.
 
 use std::{
     sync::{
@@ -19,22 +20,12 @@ use livekit::webrtc::{
     video_frame::{I420Buffer, VideoBuffer},
 };
 
-use super::{Captured, Shareable, Sink, Source, is_black, portal_picks};
+use super::{Captured, Shareable, Sink, Source, cpu_share::is_black};
 use icebreak_model::picture::fit;
 
 /// How long [`glance_at`] waits for a picture of a screen that isn't black,
 /// before giving the last it took, or none.
 const GLANCE_WAIT: Duration = Duration::from_millis(1500);
-
-// libwebrtc's desktop capturer brings its screen sharing portal client,
-// which asks over D-Bus through GIO, though Icebreak captures the portal's
-// pick itself (`gpu_share`): webrtc-sys compiles against GIO's headers only,
-// so it's linked here.
-#[cfg(target_os = "linux")]
-#[link(name = "gio-2.0")]
-#[link(name = "gobject-2.0")]
-#[link(name = "glib-2.0")]
-unsafe extern "C" {}
 
 fn display_title(index: usize, count: usize) -> String {
     if count == 1 {
@@ -46,9 +37,6 @@ fn display_title(index: usize, count: usize) -> String {
 
 /// What [`shareable`](super::shareable) lists of screens and windows.
 pub(super) fn screens_and_windows() -> Vec<Shareable> {
-    if portal_picks() {
-        return Vec::new();
-    }
     let screens = sources(DesktopCaptureSourceType::Screen);
     let count = screens.len();
     let screens = screens
@@ -102,8 +90,7 @@ impl Capturer {
 }
 
 /// Starts capturing `source`: the capturer, the title of what it captures,
-/// and what the frames' callback keeps of them. A screen the portal picks
-/// isn't captured here, but on the GPU (`gpu_share`).
+/// and what the frames' callback keeps of them.
 pub(super) fn start(
     source: Source,
     sink: &Arc<Mutex<Sink>>,

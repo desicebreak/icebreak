@@ -45,11 +45,10 @@ enum ToWindow {
     Buffer {
         id: u64,
         fourcc: u32,
-        modifier: u64,
         width: u32,
         height: u32,
-        /// Each plane's offset and stride.
-        planes: Vec<(u32, u32)>,
+        /// Each plane's offset, stride and modifier.
+        planes: Vec<(u32, u32, u64)>,
     },
     /// A finished picture in buffer `buffer`.
     Frame {
@@ -200,13 +199,12 @@ impl FrameSender {
             let message = ToWindow::Buffer {
                 id: buffer.id,
                 fourcc: buffer.fourcc,
-                modifier: buffer.modifier,
                 width: buffer.width,
                 height: buffer.height,
                 planes: buffer
                     .planes
                     .iter()
-                    .map(|plane| (plane.offset, plane.stride))
+                    .map(|plane| (plane.offset, plane.stride, plane.modifier))
                     .collect(),
             };
             send(self.socket.as_fd(), &message, &fds)?;
@@ -279,7 +277,6 @@ impl FrameReceiver {
                 ToWindow::Buffer {
                     id,
                     fourcc,
-                    modifier,
                     width,
                     height,
                     planes,
@@ -294,12 +291,16 @@ impl FrameReceiver {
                     let planes = fds
                         .into_iter()
                         .zip(planes)
-                        .map(|(fd, (offset, stride))| DmabufPlane { fd, offset, stride })
+                        .map(|(fd, (offset, stride, modifier))| DmabufPlane {
+                            fd,
+                            offset,
+                            stride,
+                            modifier,
+                        })
                         .collect();
                     let buffer = DmabufBuffer {
                         id,
                         fourcc,
-                        modifier,
                         width,
                         height,
                         planes,

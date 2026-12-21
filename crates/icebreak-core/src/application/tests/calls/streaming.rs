@@ -147,6 +147,7 @@ fn a_second_stream_replaces_the_first_unless_watched_alongside() {
                 user: user.into(),
                 name: user.into(),
                 opening: false,
+                undecodable: false,
                 frames: None,
                 viewers: vec![],
             })
@@ -232,6 +233,7 @@ fn streams_sound_as_others_start_and_stop_watching() {
                 user: "sam".into(),
                 name: "sam".into(),
                 opening: false,
+                undecodable: false,
                 frames: None,
                 viewers: viewers.iter().map(|&viewer| viewer.into()).collect(),
             })

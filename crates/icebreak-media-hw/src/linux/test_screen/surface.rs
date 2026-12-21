@@ -49,13 +49,13 @@ pub fn picture(display: &Rc<Display>) -> (libva::Surface<()>, Arc<DmabufBuffer>)
     let buffer = DmabufBuffer {
         id: 1,
         fourcc: layer.drm_format,
-        modifier: object.drm_format_modifier,
         width: WIDTH,
         height: HEIGHT,
         planes: vec![DmabufPlane {
             fd: object.fd.try_clone().unwrap(),
             offset: layer.offset[0],
             stride: layer.pitch[0],
+            modifier: object.drm_format_modifier,
         }],
     };
     (surface, Arc::new(buffer))

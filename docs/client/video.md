@@ -2,10 +2,11 @@
 
 Video is meant to stay on the GPU from decoder to screen, and from capture
 to encoder: AV1, H265 and H264 decoded and encoded only in hardware, a GPU
-without a codec not offering it, VP9 decoded in hardware where the GPU has
-it, and VP8, which has no hardware path, on the CPU. On Linux, watched Go
-Live streams decode that way today; what still runs on the CPU is listed
-under [Still on the CPU](#still-on-the-cpu).
+without a codec not offering it, and VP9 decoded in hardware where the GPU
+has it. On Linux, watched Go Live streams decode that way today, and
+nothing decodes them on the CPU: a stream no GPU here decodes plays only
+its sound. What still runs on the CPU is listed under
+[Still on the CPU](#still-on-the-cpu).
 
 [`crates/icebreak-media-hw`](../../crates/icebreak-media-hw) holds what isn't
 tied to a service:
@@ -38,45 +39,50 @@ tied to a service:
    It sets `LIBVA_DRIVER_NAME` for that node's kernel driver (`i915`/`xe`
    → `iHD`, `amdgpu` → `radeonsi`, `nvidia` → `nvidia`), so a host default
    for another GPU doesn't apply. A window that never said, as in tests,
-   gets pictures the CPU decodes.
+   has no decoder: see step 3.
 3. The worker probes the node (`probe`: the driver's profiles and
-   entrypoints, VLD to decode and EncSlice to encode, then a 256×256 test
-   surface exported as a DMA-BUF; a driver that can't export decodes
-   nothing, and one whose NV12 modifier the window doesn't import decodes
-   nothing for it). If it decodes AV1, H265 or H264, the worker tells
-   Discord it decodes those it has, most wanted first, then VP8; otherwise
-   it declares the CPU's list as before. Intel's iHD and NVIDIA's
-   nvidia-vaapi-driver decode all three. Before a display opens on
-   NVIDIA's driver, and before FFmpeg's NVENC opens, `cuda::start_first`
-   starts CUDA, once a process: the driver starts it from its ELF
-   constructor, under the dynamic loader's lock, and NVENC starting it
-   at the same moment would leave each waiting on the other's lock and
-   hang the process.
+   entrypoints, VLD to decode and EncSlice to encode, then a 256×256 and a
+   256×64 test surface exported as DMA-BUFs; a driver that can't export
+   decodes nothing, and one whose NV12 modifiers the window doesn't import
+   decodes nothing for it). The worker tells Discord it decodes those of
+   AV1, H265, H264 and VP9 the GPU has, most wanted first. With none, or
+   no GPU to probe, it declares no video codec, plays only the sound, and
+   reports `Undecodable`: the tile says "This stream's video can't be
+   decoded on this computer" (`tile_view::watch_status`). Intel's iHD decodes
+   all four, and NVIDIA's nvidia-vaapi-driver all but VP9: it parses each
+   VP9 frame's header again, with one GStreamer parser for the whole
+   process, for what NVDEC wants beside VA-API's parameters, and its
+   pictures drift from the first inter frame. Before a display opens on
+   NVIDIA's driver, `cuda::start_first` starts CUDA, once a process: the
+   driver starts it from its ELF constructor, under the dynamic loader's
+   lock, and another thread starting it at the same moment would leave
+   each waiting on the other's lock and hang the process.
 4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders
    ([vendored](../building.md#dependency-sources)) into surfaces its pool
    keeps: the decoder's reference pictures plus four for the window, of
    the stream's coded size. Each is exported once, with its first picture,
-   as NV12 with an explicit modifier, each plane a layer of its own; a
-   picture the window holds stays out of the pool. Each frame gives its
-   picture as soon as it's decoded: H264 and H265 frames end with an
-   access unit delimiter, which finishes the picture, and H264 pictures
-   leave the DPB once more wait than the stream reorders. AV1 frames come
-   from the RTP receiver with their last OBU unsized, as DAVE leaves them,
-   and get their sizes back before cros-codecs' parser takes them. H264
-   and H265 frames lose the zero bytes after their last NAL unit
-   (`VideoCodec::unpadded`), which a constant bitrate pads a still
-   screen's frames with and the parser fails on; the encoders leave them
-   out of what they send for the same reason. A frame
-   that panics the parser is an error: the worker starts a new decoder and
-   asks for a keyframe. A picture the window can't import (`Unshowable`)
-   makes the worker decode the stream on the CPU from its next keyframe.
+   as NV12, each plane a layer of its own at its own explicit modifier:
+   NVIDIA's driver tiles the chroma of a picture up to about 160 rows tall
+   in shorter blocks than its luma. A picture the window holds stays out
+   of the pool. Each frame gives its picture as soon as it's decoded: H264
+   and H265 frames end with an access unit delimiter, which finishes the
+   picture, and H264 pictures leave the DPB once more wait than the
+   stream reorders. AV1 frames come from the RTP receiver with their last
+   OBU unsized, as DAVE leaves them, and get their sizes back before
+   cros-codecs' parser takes them. H264 and H265 frames lose the zero
+   bytes after their last NAL unit (`VideoCodec::unpadded`), which a
+   constant bitrate pads a still screen's frames with and the parser
+   fails on; the encoders leave them out of what they send for the same
+   reason. A frame that panics the parser is an error: the worker starts
+   a new decoder and asks for a keyframe. A picture the window can't
+   import (`Unshowable`) stops the GPU decoding, and the worker reports
+   `Undecodable` as in step 3.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
-   as not looking, so decoding rests as it does for the CPU's pictures,
-   when they've all been out for 250 ms. A decoder let go, or a stream
-   that changes size, makes the worker tell the window to forget its
-   buffers.
+   as not looking, so decoding rests, when they've all been out for
+   250 ms. A decoder let go, or a stream that changes size, makes the
+   worker tell the window to forget its buffers.
 6. `sync_call_video` takes the newest picture (`Frames::take_gpu`), imports
    its buffer into Rune once (`DmabufBuffer::from_planes`), and pushes it
    to the stream's `NativeSurface`, turned as the sender says. Rune
@@ -84,12 +90,12 @@ tied to a service:
    two planes as an R8 and an RG8 texture: on Intel it imports the buffer
    as one NV12 image and copies each plane out on the GPU; on NVIDIA,
    whose one-image import reads the chroma wrongly, it imports each plane
-   as an image of its own and samples them where they are. It converts
-   NV12 to RGB and scales it on the GPU as it draws the tile
-   (`El::native_surface`). Once Rune has read the picture, or dropped it
-   unread for a newer one, the window tells the worker, which gives the
-   buffer back to the decoder. The Stream tab names the engine, such as
-   `VA-API (renderD128 (iHD))`.
+   as an image of its own, at its own modifier, and samples them where
+   they are. It converts NV12 to RGB and scales it on the GPU as it draws
+   the tile (`El::native_surface`). Once Rune has read the picture, or
+   dropped it unread for a newer one, the window tells the worker, which
+   gives the buffer back to the decoder. The Stream tab names the engine,
+   such as `VA-API (renderD128 (iHD))`.
 
 A Matrix call on the Rust engine receives its streams itself, so a watched
 share decodes the same way in the program's own process:
@@ -99,8 +105,10 @@ the other.
 
 ## Capturing the screen on Linux
 
-The `screencast` feature of `icebreak-media-hw` takes a screen or window
-through the system's own APIs, without libwebrtc:
+In a Wayland session the `screencast` feature of `icebreak-media-hw` takes
+a screen or window through the system's own APIs, without libwebrtc
+(outside one, X11 gives it: see
+[X11 and the test pattern](#x11-and-the-test-pattern)):
 
 1. `Portal::pick` asks the screen cast portal (ashpd, over D-Bus) for one
    screen or window, the cursor drawn in or left out; the portal's dialog
@@ -203,7 +211,7 @@ GPU's VA-API driver, with no pixel on the CPU:
    eight a capture cycles through).
 2. Video processing (VideoProc, `Converter::convert`) turns it into BT.601
    NV12 of video's range (what a viewer takes a stream that doesn't say to
-   be, and what libyuv gives x264), scaled to the stream's size, in the top left of
+   be, and what libyuv gives the CPU's encoders off Linux), scaled to the stream's size, in the top left of
    a surface of the encoder's pool, whose size is the stream's rounded up
    to whole 16-pixel blocks.
 3. cros-codecs' stateless encoder ([vendored](../building.md#dependency-sources))
@@ -290,7 +298,7 @@ size and encoded there, and the self-view is the same upload scaled to its
 tile and read back, mirrored. The test pattern goes the same way, as I420.
 
 Go Live from a camera takes the portal's place in the GPU share
-(`gpu_share::share_camera`): the camera's stream is what's cast, its
+(`gpu_share::Casting::camera`): the camera's stream is what's cast, its
 pictures are encoded as a compositor's in shared memory are, and both the
 window's preview and Discord's are read back from the upload. A share
 switches between a camera and a screen without ending.
@@ -311,26 +319,39 @@ format through the call's encoder, and
 `encodes_a_cameras_layers_from_one_upload_on_each_gpu` encodes three
 layers from YUY2 and NV12 on each GPU and decodes each with ffmpeg.
 
+## X11 and the test pattern
+
+Outside Wayland a share takes the X server's pictures (`linux::x11`): the
+server writes each into memory shared with it (MIT-SHM, a memfd handed
+over with `shm_attach_fd`), a window's from Composite's copy of it, and the
+cursor is drawn in from XFixes' image. The share lets go of each picture
+before it takes the next, since X11 gives it again when asked, so one
+segment of the screen's size does; a picture still held keeps its segment
+unwritten, and the next goes into another. The share
+(`gpu_share::Casting::open`) encodes those pictures as a camera's,
+uploaded once to the GPU, as XRGB8888. The test pattern, and the test
+pattern camera's bars, are made the same way, in memory, and encoded on a
+GPU; where no GPU encodes a share, nothing is shared. DRI3, which would give the server's
+pictures as DMA-BUFs, isn't used yet.
+
 ## Still on the CPU
 
-- Video in a GPU-drawn window whose GPU doesn't decode the stream's codec
-  in hardware, or whose driver fails the probe, decodes with libwebrtc's
-  dav1d and FFmpeg and FFmpeg's HEVC decoder as before, until those paths
-  go. VP8 always does.
-- Cameras in calls off Linux, and Go Live's capture and encoders (x264 and
-  FFmpeg's GPU encoders) where neither the portal nor a camera's PipeWire
-  node gives the pictures: off Linux, outside Wayland, the test pattern,
-  and video files.
+- Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
+  FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
+- Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
+  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
+- Everyone else's camera in a Discord call, on Linux too: libwebrtc's
+  FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
+  `discord_video.rs`).
+- Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 
 ## Known gaps
 
-- nvidia-vaapi-driver tiles the two planes of a picture up to about 144
-  rows tall differently, which the window can't import as one picture, so
-  such a stream decodes on the CPU on NVIDIA. A taller surface doesn't
-  help: the driver copies each picture's chroma from as far down as the
-  surface is tall.
+- NVIDIA decodes no VP9: nvidia-vaapi-driver's pictures drift (step 3),
+  and its Vulkan driver's VP9 decoder (`VK_KHR_video_decode_vp9`) isn't
+  used yet. Discord sends such a viewer another codec.
 - On a machine with two GPUs, video decodes on the one the window draws
   on; one whose GPU decodes nothing doesn't borrow the other's decoder.

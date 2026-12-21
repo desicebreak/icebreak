@@ -68,6 +68,7 @@ impl Watch {
             user: user.to_owned(),
             name,
             opening: true,
+            undecodable: false,
             frames: None,
             viewers: vec![],
         });
@@ -192,6 +193,12 @@ impl CallSession<'_> {
             }
             WatchEvent::Report(Some(Report::Streaming)) => {
                 if let Some(watching) = self.watches[at].shown(self.state) {
+                    watching.opening = false;
+                }
+            }
+            WatchEvent::Report(Some(Report::Undecodable)) => {
+                if let Some(watching) = self.watches[at].shown(self.state) {
+                    watching.undecodable = true;
                     watching.opening = false;
                 }
             }

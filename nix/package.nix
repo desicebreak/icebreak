@@ -62,8 +62,6 @@ rustPlatform.buildRustPackage {
   buildFeatures = features;
   nativeBuildInputs = with pkgs; [
     pkg-config cmake llvmPackages.clang llvmPackages.llvm protobuf
-    # Assembles x264's x86-64 code (vendor/x264-src).
-    nasm
     makeWrapper (rustPlatform.bindgenHook.override { inherit (llvmPackages) clang; })
   ] ++ lib.optionals isAarch64 [ llvmPackages.lld ];
   buildInputs = native.libraries;

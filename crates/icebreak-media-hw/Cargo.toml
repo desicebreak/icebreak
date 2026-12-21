@@ -24,6 +24,9 @@ screencast = ["dep:pipewire", "dep:ashpd", "dep:async-io", "dep:tracing"]
 # Hardware encoding through Vulkan Video on Linux, from a capture's DMA-BUFs.
 # A binary with it loads libvulkan when a share starts.
 vulkan = ["dep:vulkanalia", "dep:rune-wgsl"]
+# Screens and windows on an X11 server, captured through MIT-SHM, for a
+# share outside Wayland.
+x11 = ["dep:x11rb", "dep:tracing"]
 # The test recordings, split into frames, for other crates' tests.
 fixtures = []
 
@@ -39,7 +42,7 @@ serde.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 # Sends DMA-BUF file descriptors from the stream worker to the window over a
 # Unix socket (SCM_RIGHTS), without C.
-rustix = { version = "1.1.6", features = ["net", "fs"] }
+rustix = { version = "1.1.6", features = ["net", "fs", "mm"] }
 # The messages that go with the descriptors.
 serde_json.workspace = true
 # VA-API's stateless decoders (H264, H265, AV1, VP9) and the libva bindings
@@ -58,6 +61,10 @@ async-io = { version = "2.6", optional = true }
 # Vulkan's API, generated from its registry, for Vulkan Video's encoders
 # (ash's last release has no AV1 encode). Loads libvulkan with libloading.
 vulkanalia = { version = "0.35", features = ["libloading"], optional = true }
+# X11's protocol in Rust, for capture outside Wayland: MIT-SHM for the
+# pictures, RandR for the screens, Composite for a covered window and XFixes
+# for the cursor.
+x11rb = { version = "0.14.0", default-features = false, features = ["shm", "randr", "composite", "xfixes"], optional = true }
 
 [build-dependencies]
 # Compiles the Vulkan encoder's convert pass from WGSL to SPIR-V: Rune's

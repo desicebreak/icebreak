@@ -125,6 +125,9 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
         } => {
             #[cfg(not(target_os = "linux"))]
             let _ = (&gpu, found);
+            // Linux encodes on a GPU only, at its own effort.
+            #[cfg(target_os = "linux")]
+            let _ = (effort, hardware, gpu_effort);
             let fps = share_fps(fps);
             let sink = Sink {
                 writer: Writer::open(&frames)?,
@@ -139,7 +142,9 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 video: None,
                 bounds: (width, height),
                 fps,
+                #[cfg(not(target_os = "linux"))]
                 effort,
+                #[cfg(not(target_os = "linux"))]
                 hardware: hardware.then_some(gpu_effort),
                 enhanced_preview,
                 next_local_preview: None,
@@ -152,37 +157,23 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 captured: None,
             };
             report(Report::Ready);
-            match source {
+            // On Linux everything shared encodes on a GPU, or not at all.
+            #[cfg(target_os = "linux")]
+            let shared = gpu_share::start(
+                source,
+                found,
+                gpu.as_ref(),
+                sink,
+                hide_cursor,
+                &stop,
+                report,
+            );
+            #[cfg(not(target_os = "linux"))]
+            let shared = match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
-                // Through the portal, a share encodes on a GPU, or not at all.
-                // So does a camera, but the test pattern.
-                #[cfg(target_os = "linux")]
-                source if gpu_share::takes(&source) => {
-                    let gpu = gpu.as_ref();
-                    gpu_share::start(source, found, gpu, sink, hide_cursor, &stop, report)
-                }
-                source => {
-                    // Switched to what a GPU share takes, the CPU's capture
-                    // hands it over.
-                    let handed = capture_screen(source, sink, hide_cursor, &stop, report)?;
-                    #[cfg(target_os = "linux")]
-                    if let Some((source, sink)) = handed {
-                        let gpu = gpu.as_ref();
-                        return gpu_share::start(
-                            source,
-                            None,
-                            gpu,
-                            sink,
-                            hide_cursor,
-                            &stop,
-                            report,
-                        );
-                    }
-                    #[cfg(not(target_os = "linux"))]
-                    let _ = handed;
-                    Ok(())
-                }
-            }
+                source => capture_screen(source, sink, hide_cursor, &stop, report),
+            };
+            shared
         }
         Job::Watch {
             server,

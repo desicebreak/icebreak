@@ -66,7 +66,7 @@ async fn decodes_on_the_gpu(remote: &icebreak_livekit::RemoteVideoTrack) {
     let decoding = std::thread::spawn({
         let (remote, frames) = (remote.clone(), Arc::clone(&frames));
         let (showing, shown) = (Arc::clone(&showing), Arc::clone(&shown));
-        move || rust_gpu_screens::show(&remote, &frames, &showing, &shown)
+        move || rust_gpu_screens::show(&remote, &frames, (&showing, &Default::default()), &shown)
     });
     remote.request_keyframe();
     timeout(Duration::from_secs(10), shown.notified())

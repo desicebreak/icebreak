@@ -3,9 +3,10 @@
 //! and drives a call is `runner`.
 use std::sync::Arc;
 
-pub use crate::voice_link::{Link, LinkStats, Quality, StreamStats, WatchStats};
-
 use icebreak_text::i18n::later;
+
+mod stats;
+pub use stats::*;
 
 /// Why a screen share ended where no GPU encodes it: the stream worker says
 /// it, and the voice panel shows it translated.
@@ -91,6 +92,8 @@ pub struct Watching {
     pub name: String,
     /// Until the first picture shows.
     pub opening: bool,
+    /// No decoder here takes the stream's video, so only its sound plays.
+    pub undecodable: bool,
     /// Their stream's pictures, once the worker has started.
     pub frames: Option<Arc<crate::frames::Frames>>,
     /// Who watches it, this account included, by user id, as Discord lists

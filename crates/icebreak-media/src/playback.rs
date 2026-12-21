@@ -186,6 +186,7 @@ impl Playback {
                 | Report::SourceTitle(_)
                 | Report::Sending(_)
                 | Report::Receiving(_)
+                | Report::Undecodable
                 | Report::Streaming
                 | Report::Preview { .. }
                 | Report::Screen { .. },

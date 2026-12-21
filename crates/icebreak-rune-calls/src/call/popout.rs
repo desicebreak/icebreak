@@ -152,3 +152,13 @@ pub fn picture(w: &Window, source: &Source<'_>, width: f32, height: f32) -> El {
         ),
     }
 }
+
+/// This account's stream's `picture`, telling the window it's drawn and,
+/// as Rune reports it, on screen, so the stream worker makes the preview
+/// only while it shows (`sync_call_video`).
+pub fn watch_own(w: &Window, picture: El) -> El {
+    w.call_video.own_drawn.set(true);
+    picture.on_visible(|w: &mut Window, on: bool, _: &mut rune::Tx| {
+        w.call_video.own_visible = on;
+    })
+}

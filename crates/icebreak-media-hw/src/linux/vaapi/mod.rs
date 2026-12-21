@@ -14,7 +14,7 @@ use cros_codecs::libva::{
 };
 
 use super::nodes::RenderNode;
-use crate::{Capabilities, VideoCodec};
+use crate::{Capabilities, VideoCodec, frame::DmabufBuffer};
 
 mod convert;
 mod decoder;
@@ -84,6 +84,12 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
             });
         }
     }
+    // nvidia-vaapi-driver parses each VP9 frame's header again with one
+    // GStreamer parser for the whole process, for what NVDEC wants beside
+    // VA-API's parameters; its pictures drift from the first inter frame.
+    if node.va_driver() == Some("nvidia") {
+        capabilities.vp9.decode = false;
+    }
     if !capabilities
         .declared()
         .iter()
@@ -91,20 +97,14 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
     {
         return Ok(capabilities);
     }
-    // A picture tall enough that NVIDIA tiles both its planes alike; the
+    // A tall picture and a short one, which NVIDIA tiles differently; the
     // decoder checks each stream's own pictures too.
-    let refused = match pool::exported_now(&display, (256, 256)) {
-        Ok(buffer) => {
-            let format = (buffer.fourcc, buffer.modifier);
-            (!importable.is_empty() && !importable.contains(&format)).then(|| {
-                format!(
-                    "the window can't import its NV12 with modifier {:#x}",
-                    format.1
-                )
-            })
+    let refused = [(256, 256), (256, 64)].into_iter().find_map(|size| {
+        match pool::exported_now(&display, size) {
+            Ok(buffer) => refused(&buffer, importable),
+            Err(error) => Some(format!("{error:#}")),
         }
-        Err(error) => Some(format!("{error:#}")),
-    };
+    });
     if let Some(refused) = refused {
         tracing::warn!(
             gpu = capabilities.gpu,
@@ -118,6 +118,21 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
         }
     }
     Ok(capabilities)
+}
+
+/// Why the window can't import `buffer`, when `importable` lists the
+/// `(fourcc, modifier)` pairs it does and one of its planes' isn't there.
+fn refused(buffer: &DmabufBuffer, importable: &[(u32, u64)]) -> Option<String> {
+    let modifiers = buffer.planes.iter().map(|plane| plane.modifier);
+    modifiers
+        .clone()
+        .any(|modifier| !importable.is_empty() && !importable.contains(&(buffer.fourcc, modifier)))
+        .then(|| {
+            format!(
+                "the window can't import this GPU's NV12 with modifiers {:#x?}",
+                modifiers.collect::<Vec<_>>()
+            )
+        })
 }
 
 /// A VA surface of `width` by `height` NV12 pixels for the decoder to write.

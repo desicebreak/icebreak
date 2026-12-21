@@ -12,17 +12,24 @@ use icebreak_media::stream_worker::GpuWatch;
 use icebreak_model::frames::Frames;
 use tokio::sync::{Notify, broadcast::error::RecvError};
 
-/// Decodes `track` on the GPU until its frames end, true; false at once
-/// where the window's GPU can't, or from a frame on that it can't decode,
-/// as one in another codec, for the CPU to go on from the next keyframe.
+/// Decodes `track` on the GPU until its frames end. Where the window's GPU
+/// decodes none of the codecs, or from a frame on that it can't decode,
+/// nothing here does, as on Linux video decodes only on the GPU: the share
+/// is `undecodable` and the window says so.
 pub(crate) fn show(
     track: &RemoteVideoTrack,
     frames: &Frames,
-    showing: &AtomicBool,
+    (showing, undecodable): (&AtomicBool, &AtomicBool),
     shown: &Notify,
-) -> bool {
+) {
+    let cannot = || {
+        undecodable.store(true, Ordering::Relaxed);
+        shown.notify_one();
+    };
     let Some(mut gpu) = GpuWatch::for_window(frames) else {
-        return false;
+        tracing::warn!("no GPU here decodes video: a screen share shows only its sound");
+        cannot();
+        return;
     };
     let mut received = track.frames();
     // Until a keyframe starts the picture.
@@ -35,13 +42,13 @@ pub(crate) fn show(
                 track.request_keyframe();
                 continue;
             }
-            Err(RecvError::Closed) => return true,
+            Err(RecvError::Closed) => return,
         };
         let codec = codec(frame.codec);
         if !gpu.takes(codec) {
-            tracing::info!(?codec, "the CPU decodes a screen share from here");
-            track.request_keyframe();
-            return false;
+            tracing::warn!(?codec, "nothing here decodes a screen share's video");
+            cannot();
+            return;
         }
         if !started {
             if !frame.keyframe {

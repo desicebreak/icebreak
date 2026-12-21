@@ -1,7 +1,4 @@
-//! How a call's connection and its streams are doing, as the UI shows them
-//! in the call's details and its signal icon: what the call measures
-//! ([`LinkStats`], read through [`Link`]), how this account's share goes
-//! out ([`StreamStats`]) and how a watched one comes in ([`WatchStats`]).
+//! How a call's connection, and the streams it sends and watches, are doing.
 
 use std::sync::Arc;
 

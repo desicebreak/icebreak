@@ -68,16 +68,17 @@ pub(super) fn list(devices: &mut Vec<Device>) {
 }
 
 /// Connects to the camera `id`'s PipeWire node, asking for pictures at
-/// most `size`, in shared memory.
-pub(crate) fn connect(id: &str, size: Size) -> Result<Stream> {
+/// most `size`, in shared memory: the stream, and the camera's name.
+pub(crate) fn connect(id: &str, size: Size) -> Result<(Stream, String)> {
     crate::pipewire::ready();
     let cameras = screencast::cameras()?;
     let camera = cameras
         .iter()
         .find(|camera| camera.id == id)
         .context("That camera is gone. Connect it and try again.")?;
-    Stream::connect(None, camera.node, offer(size))
-        .context("Could not start your camera. It may be in use by another app.")
+    let stream = Stream::connect(None, camera.node, offer(size))
+        .context("Could not start your camera. It may be in use by another app.")?;
+    Ok((stream, camera.name.clone()))
 }
 
 /// What a camera is asked for: [`FORMATS`] at most `size`.
@@ -91,7 +92,7 @@ pub(crate) fn offer(size: Size) -> Offer {
 /// Films the camera `id` at most `size` into the sink `make` makes on the
 /// camera's thread, until dropped.
 pub(super) fn film(id: &str, size: Size, make: MakeRawSink) -> Result<Camera> {
-    let stream = connect(id, size)?;
+    let (stream, _) = connect(id, size)?;
     let camera = Camera::spawn(move |stop| {
         let mut sink = make();
         while !stop.load(Ordering::Relaxed) {

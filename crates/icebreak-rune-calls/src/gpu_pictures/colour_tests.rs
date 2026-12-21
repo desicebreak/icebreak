@@ -10,7 +10,7 @@
 
 use icebreak_media_hw::{
     GpuFrame, HwDecoder, VideoCodec,
-    fixtures::{recording, units},
+    fixtures::{recording, short_recording, units},
     frame::Orientation,
     linux::{render_nodes, vaapi::VaapiDecoder},
 };
@@ -21,7 +21,6 @@ use rune::native_surface::{SurfaceDraw, SurfaceRenderer};
 use super::show;
 
 const WIDTH: u32 = 320;
-const HEIGHT: u32 = 180;
 const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8UnormSrgb;
 
 /// The PCI vendor of the GPU a VA-API driver drives.
@@ -52,19 +51,19 @@ fn device(vendor: u32) -> Option<(gpu::Device, gpu::Queue)> {
     adapter.request_device(&descriptor).into_inner().ok()
 }
 
-/// Draws `stream`'s picture into a texture of its size and reads it back,
-/// as RGBA rows.
-fn draw(device: &gpu::Device, queue: &gpu::Queue, stream: &GpuStream) -> Vec<u8> {
+/// Draws `stream`'s picture, `height` rows tall, into a texture of its
+/// size and reads it back, as RGBA rows.
+fn draw(device: &gpu::Device, queue: &gpu::Queue, stream: &GpuStream, height: u32) -> Vec<u8> {
     let mut renderer = SurfaceRenderer::new(device, FORMAT);
-    let rect = [0.0, 0.0, WIDTH as f32, HEIGHT as f32];
+    let rect = [0.0, 0.0, WIDTH as f32, height as f32];
     let draws = [SurfaceDraw::new(stream.surface.clone(), rect)];
-    renderer.prepare(device, queue, &draws, (WIDTH, HEIGHT));
+    renderer.prepare(device, queue, &draws, (WIDTH, height));
     assert_eq!(stream.surface.last_error(), None);
     let target = device.create_texture(&gpu::TextureDescriptor {
         label: Some("colour test"),
         size: gpu::Extent3d {
             width: WIDTH,
-            height: HEIGHT,
+            height,
             depth_or_array_layers: 1,
         },
         mip_level_count: 1,
@@ -78,7 +77,7 @@ fn draw(device: &gpu::Device, queue: &gpu::Queue, stream: &GpuStream) -> Vec<u8>
     let row = WIDTH * 4;
     let readback = device.create_buffer(&gpu::BufferDescriptor {
         label: Some("colour test"),
-        size: u64::from(row * HEIGHT),
+        size: u64::from(row * height),
         usage: gpu::BufferUsages::COPY_DST | gpu::BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
@@ -109,7 +108,7 @@ fn draw(device: &gpu::Device, queue: &gpu::Queue, stream: &GpuStream) -> Vec<u8>
             layout: gpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(row),
-                rows_per_image: Some(HEIGHT),
+                rows_per_image: Some(height),
             },
         },
         target.size(),
@@ -129,16 +128,19 @@ fn at(pixels: &[u8], x: u32, y: u32) -> [u8; 3] {
     [pixels[start], pixels[start + 1], pixels[start + 2]]
 }
 
-/// Decodes `codec`'s recording on each GPU, shows each picture, and checks
-/// the last one's bars.
-fn keeps_colours(codec: VideoCodec) {
+/// Decodes `file`, a recording `height` rows tall in `codec`, on each GPU,
+/// shows each picture, and checks the last one's bars on row `row`.
+fn keeps_colours(codec: VideoCodec, file: &[u8], height: u32, row: u32) {
     let named = std::env::var("LIBVA_DRIVER_NAME").ok();
-    let file = recording(codec);
     for node in render_nodes() {
         let Some(driver) = node.va_driver() else {
             continue;
         };
         if named.as_deref().is_some_and(|named| named != driver) {
+            continue;
+        }
+        if !icebreak_media_hw::probe(&node, &[]).has(codec, icebreak_media_hw::Direction::Decode) {
+            eprintln!("{}: decodes no {codec:?}", node.label());
             continue;
         }
         let (Some(vendor), Ok(mut decoder)) =
@@ -152,7 +154,7 @@ fn keeps_colours(codec: VideoCodec) {
             continue;
         };
         let mut stream = GpuStream::default();
-        for unit in units(codec, &file) {
+        for unit in units(codec, file) {
             let decoded = decoder.decode(unit, Orientation::default()).unwrap();
             if let Some(decoded) = decoded {
                 let GpuFrame::Dmabuf(frame) = decoded.frame else {
@@ -161,9 +163,9 @@ fn keeps_colours(codec: VideoCodec) {
                 assert!(show(frame, &mut stream), "{codec:?} on {}", node.label());
             }
         }
-        let pixels = draw(&device, &queue, &stream);
+        let pixels = draw(&device, &queue, &stream, height);
         // Below the grey box, clear of the moving band: red, green, blue.
-        let bars = [(25, 0), (80, 1), (185, 2)].map(|(x, channel)| (at(&pixels, x, 157), channel));
+        let bars = [(25, 0), (80, 1), (185, 2)].map(|(x, channel)| (at(&pixels, x, row), channel));
         eprintln!("{} {codec:?}: bars {bars:?}", decoder.engine());
         for (colour, channel) in bars {
             for (other, &value) in colour.iter().enumerate() {
@@ -181,15 +183,26 @@ fn keeps_colours(codec: VideoCodec) {
 
 #[test]
 fn h264_keeps_its_colours() {
-    keeps_colours(VideoCodec::H264);
+    keeps_colours(VideoCodec::H264, &recording(VideoCodec::H264), 180, 157);
 }
 
 #[test]
 fn h265_keeps_its_colours() {
-    keeps_colours(VideoCodec::H265);
+    keeps_colours(VideoCodec::H265, &recording(VideoCodec::H265), 180, 157);
 }
 
 #[test]
 fn av1_keeps_its_colours() {
-    keeps_colours(VideoCodec::Av1);
+    keeps_colours(VideoCodec::Av1, &recording(VideoCodec::Av1), 180, 157);
+}
+
+#[test]
+fn vp9_keeps_its_colours() {
+    keeps_colours(VideoCodec::Vp9, &recording(VideoCodec::Vp9), 180, 157);
+}
+
+/// NVIDIA tiles a short picture's chroma in shorter blocks than its luma.
+#[test]
+fn a_short_picture_keeps_its_colours() {
+    keeps_colours(VideoCodec::H264, &short_recording(), 128, 105);
 }

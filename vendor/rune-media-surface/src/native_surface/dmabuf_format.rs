@@ -41,6 +41,8 @@ pub const DRM_FORMAT_P010: u32 = u32::from_le_bytes(*b"P010");
 
 /// `DRM_FORMAT_MOD_LINEAR` (`0`): explicit linear pitch layout.
 pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
+/// Icebreak: `DRM_FORMAT_MOD_VENDOR_NVIDIA`, the top byte of NVIDIA's modifiers.
+pub(crate) const DRM_FORMAT_MOD_VENDOR_NVIDIA: u64 = 0x03;
 /// `DRM_FORMAT_MOD_INVALID` (`0x00ff_ffff_ffff_ffff`): implicit/invalid modifier sentinel.
 ///
 /// Forbidden under `VK_EXT_image_drm_format_modifier` (`VkImageDrmFormatModifierExplicitCreateInfoEXT`);

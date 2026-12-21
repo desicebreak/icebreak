@@ -203,12 +203,8 @@ impl VaapiDecoder {
         // The picture's buffer stays out of the pool while this lives.
         drop(handle);
         let buffer = self.pool.exported(&frame)?;
-        let format = (buffer.fourcc, buffer.modifier);
-        if !self.importable.is_empty() && !self.importable.contains(&format) {
-            return Err(anyhow::Error::new(Unshowable(format!(
-                "the window can't import this GPU's NV12 with modifier {:#x}",
-                format.1
-            ))));
+        if let Some(refused) = super::refused(&buffer, &self.importable) {
+            return Err(anyhow::Error::new(Unshowable(refused)));
         }
         Ok(Some(Decoded {
             frame: GpuFrame::Dmabuf(DmabufFrame {

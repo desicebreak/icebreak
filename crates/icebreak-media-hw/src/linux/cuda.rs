@@ -4,7 +4,7 @@
 //! NVIDIA's VA-API driver starts CUDA from its ELF constructor, which runs
 //! under the dynamic loader's lock, and CUDA's first start takes CUDA's own
 //! lock and then loads a library, which takes the loader's. When one thread
-//! opens a VA-API display on NVIDIA's driver while another opens NVENC, each
+//! opens a VA-API display on NVIDIA's driver while another starts CUDA, each
 //! holds the lock the other waits for, and every thread that starts after
 //! them waits too: the process hangs. Started here first, on a thread that
 //! holds neither lock, CUDA is running when either of them asks.
@@ -13,10 +13,9 @@ use std::sync::OnceLock;
 
 /// Starts CUDA where NVIDIA's driver is installed, and does nothing where
 /// it isn't. Call it before whatever would start CUDA anyway, such as a
-/// VA-API display on NVIDIA's driver or FFmpeg's NVENC, so it costs no
-/// more than they do.
+/// VA-API display on NVIDIA's driver, so it costs no more than it does.
 pub fn start_first() {
-    // CUDA stays loaded, as NVIDIA's driver and NVENC keep it.
+    // CUDA stays loaded, as NVIDIA's driver keeps it.
     static CUDA: OnceLock<Option<libloading::Library>> = OnceLock::new();
     CUDA.get_or_init(|| {
         // SAFETY: loading libcuda runs only its own initialisers, and

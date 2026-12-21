@@ -16,10 +16,14 @@ use std::sync::{
 };
 use std::{collections::HashSet, thread::JoinHandle};
 
-use anyhow::{Context, Result};
+#[cfg(not(target_os = "linux"))]
+use anyhow::Context;
+use anyhow::Result;
 use icebreak_media::stream_worker::{WATCH_HEIGHT, WATCH_WIDTH};
+#[cfg(not(target_os = "linux"))]
+use icebreak_model::frames::Writer;
 use icebreak_model::{
-    frames::{Frames, Writer},
+    frames::Frames,
     voice::{Participant, Watching},
 };
 use matrix_rtc_livekit::Call;
@@ -44,6 +48,9 @@ struct Screen {
     /// The track decoding into the frames, once received.
     sid: Option<String>,
     showing: Arc<AtomicBool>,
+    /// No decoder here takes the share's video: on Linux video decodes only
+    /// on the GPU, and the window says so.
+    undecodable: Arc<AtomicBool>,
     /// Ends with the track's frames: when it's unsubscribed, or the call
     /// ends.
     _decoding: Option<JoinHandle<()>>,
@@ -102,6 +109,7 @@ impl Screens {
                 frames,
                 sid: None,
                 showing: Arc::default(),
+                undecodable: Arc::default(),
                 _decoding: None,
             },
         ));
@@ -136,12 +144,13 @@ impl Screens {
                 continue;
             }
             screen.sid = Some(track.sid().to_owned());
-            let writer = screen
+            #[cfg(not(target_os = "linux"))]
+            let writer = match screen
                 .frames
                 .path()
                 .context("the video frames file has no name")
-                .and_then(|path| Writer::open(&path));
-            let writer = match writer {
+                .and_then(|path| Writer::open(&path))
+            {
                 Ok(writer) => writer,
                 Err(error) => {
                     tracing::warn!(
@@ -152,16 +161,22 @@ impl Screens {
                 }
             };
             screen.frames.unlink();
+            screen.undecodable.store(false, Ordering::Relaxed);
             let (showing, shown) = (Arc::clone(&screen.showing), Arc::clone(&self.shown));
-            let frames = Arc::clone(&screen.frames);
+            #[cfg(target_os = "linux")]
+            let (frames, undecodable) =
+                (Arc::clone(&screen.frames), Arc::clone(&screen.undecodable));
             screen._decoding = std::thread::Builder::new()
                 .name("matrix-screen".into())
                 .spawn(move || {
                     #[cfg(target_os = "linux")]
-                    if super::rust_gpu_screens::show(&track, &frames, &showing, &shown) {
-                        return;
-                    }
-                    drop(frames);
+                    super::rust_gpu_screens::show(
+                        &track,
+                        &frames,
+                        (&showing, &undecodable),
+                        &shown,
+                    );
+                    #[cfg(not(target_os = "linux"))]
                     show(&track, writer, &showing, &shown);
                 })
                 .ok();
@@ -178,7 +193,9 @@ impl Screens {
                     .iter()
                     .find(|person| &person.id == member)
                     .map_or_else(|| member.clone(), |person| person.user.clone()),
-                opening: !screen.showing.load(Ordering::Relaxed),
+                opening: !screen.showing.load(Ordering::Relaxed)
+                    && !screen.undecodable.load(Ordering::Relaxed),
+                undecodable: screen.undecodable.load(Ordering::Relaxed),
                 frames: Some(Arc::clone(&screen.frames)),
                 viewers: Vec::new(),
             })
@@ -203,9 +220,10 @@ fn set_watched(call: &Call, member: &str, watched: bool) {
     }
 }
 
-/// Decodes a share on the CPU into `writer` until its frames end, each
+/// Decodes a share on the CPU, off Linux, into `writer` until its frames end, each
 /// picture scaled to fit the size the window draws it at. Once the window
 /// stops taking them, pictures are decoded but not made.
+#[cfg(not(target_os = "linux"))]
 fn show(
     track: &icebreak_livekit::RemoteVideoTrack,
     mut writer: Writer,

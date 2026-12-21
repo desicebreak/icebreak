@@ -8,12 +8,11 @@
 
 use super::DmabufBuffer;
 use super::vulkan;
-use crate::native_surface::dmabuf_format::{BarrierAspects, DRM_FORMAT_NV12};
+use crate::native_surface::dmabuf_format::{
+    BarrierAspects, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12,
+};
 use crate::native_surface::pipeline;
 use rune_gpu::vk;
-
-/// `DRM_FORMAT_MOD_VENDOR_NVIDIA`, the top byte of NVIDIA's modifiers.
-const VENDOR_NVIDIA: u64 = 0x03;
 
 /// The modifiers this device imports and samples as single-plane `R8` and `RG8` images.
 pub(super) struct PlaneModifiers {
@@ -35,12 +34,17 @@ impl PlaneModifiers {
     }
 
     /// Whether `buffer` is two-plane `NV12` in NVIDIA's layout that this device imports per plane.
+    /// A short picture's chroma may be tiled in shorter blocks than its luma: each plane is
+    /// checked at its own modifier.
     pub(super) fn applies(&self, buffer: &DmabufBuffer) -> bool {
+        let [luma, chroma] = match buffer.planes.as_slice() {
+            [luma, chroma] => [luma.modifier, chroma.modifier],
+            _ => return false,
+        };
         buffer.spec.fourcc == DRM_FORMAT_NV12
-            && buffer.planes.len() == 2
-            && buffer.modifier >> 56 == VENDOR_NVIDIA
-            && self.luma.contains(&buffer.modifier)
-            && self.chroma.contains(&buffer.modifier)
+            && [luma, chroma].iter().all(|modifier| modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA)
+            && self.luma.contains(&luma)
+            && self.chroma.contains(&chroma)
     }
 }
 

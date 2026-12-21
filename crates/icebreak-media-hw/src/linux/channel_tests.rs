@@ -10,7 +10,6 @@ fn buffer(id: u64) -> Arc<DmabufBuffer> {
     Arc::new(DmabufBuffer {
         id,
         fourcc: crate::frame::DRM_FORMAT_NV12,
-        modifier: 0,
         width: 64,
         height: 48,
         planes: vec![
@@ -18,11 +17,13 @@ fn buffer(id: u64) -> Arc<DmabufBuffer> {
                 fd,
                 offset: 0,
                 stride: 64,
+                modifier: 0,
             },
             DmabufPlane {
                 fd: uv,
                 offset: 64 * 48,
                 stride: 64,
+                modifier: 0,
             },
         ],
     })

@@ -19,10 +19,11 @@ use super::*;
 use icebreak_discord_voice_net::rtp::Orientation;
 
 /// The codecs a stream can come in, most wanted first, as the GPU's.
-const CODECS: [(Codec, VideoCodec); 3] = [
+const CODECS: [(Codec, VideoCodec); 4] = [
     (Codec::Av1, VideoCodec::Av1),
     (Codec::H265, VideoCodec::H265),
     (Codec::H264, VideoCodec::H264),
+    (Codec::Vp9, VideoCodec::Vp9),
 ];
 
 pub struct GpuWatch {
@@ -74,18 +75,16 @@ impl GpuWatch {
             })
     }
 
-    /// What this viewer decodes: the GPU's codecs, then VP8, which only
-    /// the CPU decodes.
+    /// What this viewer decodes: the GPU's codecs, most wanted first.
     pub(super) fn decodes(&self) -> Vec<Codec> {
         CODECS
             .iter()
             .filter(|&&(_, codec)| self.capabilities.has(codec, Direction::Decode))
             .map(|&(codec, _)| codec)
-            .chain([Codec::Vp8])
             .collect()
     }
 
-    /// Whether this GPU decodes `codec`; the CPU decodes what it doesn't.
+    /// Whether this GPU decodes `codec`.
     pub fn takes(&self, codec: Codec) -> bool {
         hardware(codec).is_some_and(|codec| self.capabilities.has(codec, Direction::Decode))
     }
@@ -132,12 +131,12 @@ impl GpuWatch {
             Ok(decoded) => decoded,
             Err(error) => {
                 // A GPU whose pictures the window can't import decodes
-                // nothing more: the CPU takes the stream from its next
-                // keyframe, which the error asks for.
+                // nothing more, and the window says the stream can't be
+                // decoded here.
                 if error.downcast_ref::<Unshowable>().is_some() {
                     tracing::warn!(
                         error = format!("{error:#}"),
-                        "the CPU decodes the stream from here"
+                        "the window can't show this GPU's pictures"
                     );
                     self.capabilities = Capabilities::default();
                 }

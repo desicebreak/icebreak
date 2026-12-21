@@ -3,7 +3,7 @@
 use std::convert::Infallible;
 
 use super::*;
-use icebreak_discord::rtp::Orientation;
+use icebreak_discord_voice_net::rtp::Orientation;
 
 pub(super) struct GpuWatch(Infallible);
 

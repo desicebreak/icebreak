@@ -20,14 +20,16 @@ doctest = false
 discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "gpu"]
 # Video on the GPU on Linux: cameras filmed through PipeWire and encoded,
 # one picture or simulcast layers, through Vulkan Video or VA-API
-# (`camera::gpu`). Discord's calls and Matrix's on the Rust engine.
-gpu = ["icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan"]
+# (`camera::gpu`), and a screen on X11. Discord's calls and Matrix's on the
+# Rust engine.
+gpu = ["icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan", "icebreak-media-hw/x11"]
 # The decoders Matrix's pictures use.
 matrix = []
 
 # What turns bytes into pictures and video, and the C code that does it. The C
-# sources build against libwebrtc's headers, x264 and FFmpeg, which is slow and
-# changes rarely, so the crate sits apart from the code that changes daily.
+# sources build against libwebrtc's headers, and off Linux x264 and FFmpeg,
+# which is slow and changes rarely, so the crate sits apart from the code that
+# changes daily.
 [dependencies]
 anyhow.workspace = true
 # A Go Live stream's preview goes to Discord as a data URI.
@@ -56,10 +58,6 @@ tempfile.workspace = true
 toml.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-# Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
-x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
-ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
 # CPU rendering of Discord's Lottie stickers, without file access or expressions.
 thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
 # Levels the voice in LiveKit's calls, and sends the camera from pooled
@@ -81,6 +79,14 @@ windows = { version = "0.62", features = [
     "Win32_UI_HiDpi",
 ] }
 
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Go Live's and the camera's H264 encoder off Linux, built from source; see
+# native/h264.c. Linux encodes video on a GPU only.
+x264-src = { path = "../../vendor/x264-src", optional = true }
+# Go Live's hardware encoders off Linux, FFmpeg's, built from source; see
+# native/hwenc.c.
+ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 # Cameras, which PipeWire lists and films; see docs/client/video.md.
 icebreak-media-hw = { path = "../icebreak-media-hw", features = ["screencast"] }
@@ -91,7 +97,8 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 png = "0.18"
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-# The test screen a GPU share captures, through PipeWire.
+# The test screen a GPU share captures, through PipeWire, and an X server of
+# a test's own.
 icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }
 # Ends a test binary that a hung test holds up, without exit handlers.
 libc = "0.2.191"
