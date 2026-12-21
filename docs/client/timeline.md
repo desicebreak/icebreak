@@ -315,7 +315,8 @@ slash command, where one may write, is written in the composer
   with no trusted domains: Go back, or Visit site.
   The text, and its embeds', is read once per message by the core's
   [Discord Markdown parser](../../crates/icebreak-text/src/discord_markdown/mod.rs)
-  (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
+  (Matrix's by `matrix_markdown.rs`, as the open room's network says by its
+  `NetworkInfo.markup`) and laid out by `markdown.rs` and
   `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
   apart, and in each the inline styles as runs, with a table in its own
   sideways scroll (`message_table.rs`), a task's box read only, a swatch beside

@@ -169,7 +169,7 @@ fn custom_emoji_reaction_uses_loaded_picture_and_group_dm_shows_composite_avatar
 #[test]
 fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
     icebreak_rune_kit::pictures::install();
-    let mut rt = preview();
+    let mut rt = super::preview_on_discord();
     let emoji_url = "https://cdn.discordapp.com/emojis/99999.png".to_owned();
     let state = &mut rt.state.client.app.state;
     state

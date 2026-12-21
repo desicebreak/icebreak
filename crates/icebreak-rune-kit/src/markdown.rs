@@ -4,7 +4,7 @@
 //! subtree.
 
 use icebreak_app_state::Action;
-use icebreak_model::chat::ChatMessage;
+use icebreak_model::{chat::ChatMessage, network::Markup};
 use icebreak_text::{
     discord_markdown::{self, Options},
     links, matrix_markdown, mention,
@@ -21,10 +21,12 @@ pub fn extras(w: &Window) -> bool {
     crate::code::enabled(w)
 }
 
-pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
+/// A message's text, drawn by the rules of the network it's on (`markup`,
+/// from its [`icebreak_model::network::NetworkInfo`]).
+pub fn view(w: &Window, message: &ChatMessage, markup: Markup, ink: Color) -> El {
     let extras = extras(w);
     let build = || {
-        let rich = parse(message, extras);
+        let rich = parse(message, markup, extras);
         let ctx = Ctx {
             item: &message.item,
             src: &message.body,
@@ -46,7 +48,7 @@ pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
             &message.body,
             message.deleted,
             message.formatted,
-            message.spoilers,
+            markup,
             extras,
             w.client.state().selection_version,
             w.revealed.len(),
@@ -57,20 +59,22 @@ pub fn view(w: &Window, message: &ChatMessage, ink: Color) -> El {
     )
 }
 
-/// What a message says, by its network's rules: Discord's Markdown, Matrix's
-/// CommonMark, or plain text with its addresses linked.
-fn parse(message: &ChatMessage, extras: bool) -> RichText<'_> {
+/// What a message says, by its network's rules: chat Markdown (Discord's),
+/// CommonMark (Matrix's), or plain text with its addresses linked.
+fn parse(message: &ChatMessage, markup: Markup, extras: bool) -> RichText<'_> {
     if !message.formatted {
-        matrix_markdown::plain(&message.body)
-    } else if message.spoilers || !message.marks.is_empty() {
-        let options = Options {
-            spoilers: true,
-            tags: false,
-            extras,
-        };
-        discord_markdown::parse(&message.body, &message.marks, options)
-    } else {
-        matrix_markdown::parse(&message.body, extras)
+        return matrix_markdown::plain(&message.body);
+    }
+    match markup {
+        Markup::ChatMarkdown => {
+            let options = Options {
+                spoilers: true,
+                tags: false,
+                extras,
+            };
+            discord_markdown::parse(&message.body, &message.marks, options)
+        }
+        Markup::MatrixHtml => matrix_markdown::parse(&message.body, extras),
     }
 }
 

@@ -89,6 +89,23 @@ fn preview() -> Runtime<Window> {
     runtime
 }
 
+/// The preview with its open room on Discord, whose messages are written in
+/// Discord's Markdown: a room's network says how its messages are drawn.
+fn preview_on_discord() -> Runtime<Window> {
+    let mut runtime = preview();
+    let state = &mut runtime.state.client.app.state;
+    let open = state.selected.clone();
+    for room in &mut state.rooms {
+        if Some(&room.id) == open.as_ref() {
+            let room = Arc::make_mut(room);
+            room.network = icebreak_model::network::Network::Discord;
+            room.capabilities = room.network.capabilities();
+        }
+    }
+    runtime.invalidate();
+    runtime
+}
+
 fn signed_out() -> Runtime<Window> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -275,7 +292,7 @@ fn an_attachment_stays_covered_until_pressed_and_is_covered_again_on_room_change
 
 #[test]
 fn pressing_a_spoiler_reveals_only_that_span() {
-    let mut runtime = preview();
+    let mut runtime = preview_on_discord();
     let messages = Arc::make_mut(&mut runtime.state.client.app.state.messages);
     let message = Arc::make_mut(&mut messages[0]);
     message.formatted = true;
@@ -476,7 +493,7 @@ fn an_embed_renders_its_fields_and_asks_before_leaving() {
 #[test]
 fn a_linked_channel_mention_selects_its_room() {
     use icebreak_text::mention::{Mentioned, Target};
-    let mut runtime = preview();
+    let mut runtime = preview_on_discord();
     let state = &mut runtime.state.client.app.state;
     let room = state
         .rooms
