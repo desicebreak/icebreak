@@ -1,5 +1,5 @@
 use super::*;
-use icebreak_protocol::chat::{DiscordAccount, Start};
+use icebreak_protocol::{backend::Which, chat::DiscordAccount};
 
 #[test]
 fn links_discord_by_qr_code_and_unlinks_it() {
@@ -97,7 +97,7 @@ fn links_discord_by_qr_code_and_unlinks_it() {
     app.dispatch(Action::Settings(SettingsAction::LinkDiscord));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
-        [Effect::Start(Start::Restore)]
+        [Effect::Start(Which::Saved)]
     ));
     assert!(app.state.busy);
 }
@@ -417,7 +417,7 @@ fn links_discord_by_token() {
     )));
     assert!(matches!(
         app.linking(Progress::Linked).as_slice(),
-        [Effect::Start(Start::Restore)]
+        [Effect::Start(Which::Saved)]
     ));
     assert!(app.state.discord().linked);
 }

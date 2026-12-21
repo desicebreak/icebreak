@@ -4,7 +4,7 @@ use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::state::prelude::*;
 use icebreak_model::voice::Phase;
-use icebreak_protocol::chat::Start;
+use icebreak_protocol::backend::Which;
 
 /// The arms of the `match` in `mod.rs` for signing in, calls, friends, pins and unreads. It sends this only the [`Action`]s of this group.
 pub(super) trait ActionsSession {
@@ -24,7 +24,7 @@ impl ActionsSession for Application {
                 {
                     vec![]
                 } else {
-                    self.start(Start::Restore)
+                    self.start(Which::Saved)
                 }
             }
             Action::Recover(key) => self.recover(key),

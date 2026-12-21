@@ -101,7 +101,7 @@ async fn start(
     let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
     let actor = tokio::spawn(crate::test_support::run(
         root.to_owned(),
-        Start::Restore,
+        icebreak_protocol::backend::Which::Saved,
         receiver,
         sender,
     ));

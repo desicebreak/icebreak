@@ -29,15 +29,6 @@ pub enum Direction {
     Latest,
 }
 
-pub enum Start {
-    Restore,
-    Login {
-        homeserver: String,
-        username: String,
-        password: String,
-    },
-}
-
 /// How a message goes, besides what it says.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SendOptions {

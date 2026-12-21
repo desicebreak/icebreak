@@ -51,7 +51,12 @@ async fn start(
 ) {
     let (commands, receiver) = tokio::sync::mpsc::unbounded_channel();
     let (sender, mut events) = tokio::sync::mpsc::unbounded_channel();
-    let actor = tokio::spawn(run(root.to_owned(), Start::Restore, receiver, sender));
+    let actor = tokio::spawn(run(
+        root.to_owned(),
+        icebreak_protocol::backend::Which::Saved,
+        receiver,
+        sender,
+    ));
     let trusted = receive(&mut events, |event| match event {
         Event::Account(AccountEvent::Connected { trusted, .. }) => Some(trusted),
         Event::Error(error) => panic!("{error}"),

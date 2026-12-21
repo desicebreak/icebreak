@@ -68,8 +68,10 @@ use icebreak_model::{
 use icebreak_protocol::chat::{
     AccountCommand, AccountEvent, AccountView, Command, Connection, Direction, Event,
     ForwardFailure, History, MediaCommand, MediaEvent, Notification, PeopleCommand, PeopleEvent,
-    RoomCommand, RoomEvent, SignedIn, Start, ViewChanges,
+    RoomCommand, RoomEvent, SignedIn, ViewChanges,
 };
+
+use icebreak_protocol::backend::Which;
 
 use crate::{
     media,
@@ -174,15 +176,20 @@ impl OpenRoom {
     }
 }
 
-/// Restore the saved session or sign in.
-pub async fn open(root: PathBuf, start: Start) -> anyhow::Result<Session> {
-    match start {
-        Start::Restore => Session::restore(root).await,
-        Start::Login {
-            homeserver,
-            username,
-            password,
-        } => Session::login(root, &homeserver, &username, &password).await,
+/// Restore the saved session or sign in, with the answers to the fields
+/// `homeserver`, `username` and `password`.
+pub async fn open(root: PathBuf, which: Which) -> anyhow::Result<Session> {
+    match which {
+        Which::Saved => Session::restore(root).await,
+        Which::SignIn(answers) => {
+            Session::login(
+                root,
+                answers.get("homeserver"),
+                answers.get("username"),
+                answers.get("password"),
+            )
+            .await
+        }
     }
 }
 

@@ -5,7 +5,7 @@ use icebreak_app_account::prelude::*;
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
 #[cfg(feature = "discord")]
-use icebreak_protocol::chat::Start;
+use icebreak_protocol::backend::Which;
 
 #[doc(hidden)]
 pub trait DiscordLinking {
@@ -112,7 +112,7 @@ impl DiscordLinking for Application {
                 return if self.state.primary().signed_in.is_some() {
                     vec![Effect::Backend(Command::Account(AccountCommand::Start))]
                 } else {
-                    self.start(Start::Restore)
+                    self.start(Which::Saved)
                 };
             }
         }

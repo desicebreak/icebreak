@@ -6,7 +6,8 @@ use std::{path::PathBuf, sync::Arc};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 use icebreak_protocol::{
-    chat::{Command, Event, Start},
+    backend::Which,
+    chat::{Command, Event},
     runtime::{BackgroundRuntime, BackgroundTask},
 };
 
@@ -25,11 +26,11 @@ impl Backend {
     pub fn start(
         runtime: Arc<BackgroundRuntime>,
         root: PathBuf,
-        start: Start,
+        which: Which,
     ) -> (Self, UnboundedReceiver<Event>) {
         let (commands, receiver) = mpsc::unbounded_channel();
         let (sender, events) = mpsc::unbounded_channel();
-        let actor = runtime.spawn(run(root, start, receiver, sender));
+        let actor = runtime.spawn(run(root, which, receiver, sender));
         (
             Self {
                 commands,
@@ -57,7 +58,7 @@ mod tests {
         let runtime = Arc::new(BackgroundRuntime::new().unwrap());
         let directory = tempfile::tempdir().unwrap();
         let (backend, mut events) =
-            Backend::start(runtime.clone(), directory.path().into(), Start::Restore);
+            Backend::start(runtime.clone(), directory.path().into(), Which::Saved);
         runtime.block_on(async {
             let event = tokio::time::timeout(std::time::Duration::from_secs(2), events.recv())
                 .await

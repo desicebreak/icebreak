@@ -5,7 +5,7 @@ use super::*;
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     use crate::backend::Backend;
-    use icebreak_protocol::{chat::Start, runtime::BackgroundRuntime};
+    use icebreak_protocol::{backend::Which, runtime::BackgroundRuntime};
     use std::sync::Arc;
     use std::time::{Duration, Instant};
     assert!(
@@ -16,7 +16,7 @@ fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     let (guild, general) = ("1400000000000000100", "1400000000000000102");
     let runtime = Arc::new(BackgroundRuntime::new().unwrap());
     let root = tempfile::tempdir().unwrap();
-    let (backend, mut events) = Backend::start(runtime, root.path().into(), Start::Restore);
+    let (backend, mut events) = Backend::start(runtime, root.path().into(), Which::Saved);
     let mut app = new_application();
     // What the window does with every event and effect.
     let send = |backend: &Backend, effects: Vec<Effect>| {

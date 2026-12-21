@@ -2,7 +2,6 @@
 
 use super::*;
 use icebreak_model::voice::State;
-use icebreak_protocol::chat::Start;
 
 #[test]
 fn stopped_transport_unblocks_retry_and_failed_logout_keeps_session() {
@@ -103,7 +102,11 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
         password: " secret ".into(),
     });
     assert!(
-        matches!(effects.as_slice(), [Effect::Start(Start::Login { homeserver, username, password })] if homeserver == "https://example.org" && username == "@alice:example.org" && password == " secret ")
+        matches!(effects.as_slice(), [Effect::Start(icebreak_protocol::backend::Which::SignIn(answers))]
+            if answers.network == Network::Matrix
+                && answers.get("homeserver") == "https://example.org"
+                && answers.get("username") == "@alice:example.org"
+                && answers.get("password") == " secret ")
     );
     assert!(app.state.busy);
     assert!(app.dispatch(Action::Restore).is_empty());

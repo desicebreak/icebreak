@@ -33,7 +33,7 @@ pub use apps::{
 pub use command::PluginCommand;
 pub use command::{
     AccountCommand, AppsCommand, Command, Direction, ExpressionCommand, History, MediaCommand,
-    PeopleCommand, RoomCommand, Route, SendOptions, ServerCommand, Start,
+    PeopleCommand, RoomCommand, Route, SendOptions, ServerCommand,
 };
 #[cfg(feature = "plugins")]
 pub use event::PluginEvent;

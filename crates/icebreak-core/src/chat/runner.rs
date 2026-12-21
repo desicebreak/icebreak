@@ -9,7 +9,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 #[cfg(feature = "discord")]
 use icebreak_model::network::Network;
 
-use icebreak_protocol::chat::*;
+use icebreak_protocol::{backend::Which, chat::*};
 
 /// Whether Icebreak can start without the sign-in screen: with a saved Matrix
 /// session, or always in a build without Matrix, where Discord uses the
@@ -45,13 +45,13 @@ enum Wake {
 
 pub async fn run(
     root: PathBuf,
-    start: Start,
+    which: Which,
     mut commands: UnboundedReceiver<Command>,
     events: UnboundedSender<Event>,
 ) {
     let remembered = root.join(DEVICES);
     #[cfg(feature = "matrix")]
-    let session = match icebreak_matrix::chat::open(root, start).await {
+    let session = match icebreak_matrix::chat::open(root, which).await {
         Ok(session) => session,
         Err(error) => {
             let _ = events.send(Event::Error(error.to_string()));
@@ -79,16 +79,16 @@ pub async fn run(
     );
     #[cfg(not(feature = "matrix"))]
     {
-        let refused = match start {
-            Start::Login { .. } => Some("This build of Icebreak has no Matrix sign-in."),
+        let refused = match which {
+            Which::SignIn(_) => Some("This build of Icebreak has no Matrix sign-in."),
             #[cfg(feature = "discord")]
-            Start::Restore if discord.is_none() => Some(
+            Which::Saved if discord.is_none() => Some(
                 discord_error
                     .as_deref()
                     .unwrap_or("Link your Discord account to sign in."),
             ),
             #[cfg(not(feature = "discord"))]
-            Start::Restore => Some("This build of Icebreak has no networks."),
+            Which::Saved => Some("This build of Icebreak has no networks."),
             #[allow(
                 unreachable_patterns,
                 reason = "reached in builds without one of the networks"

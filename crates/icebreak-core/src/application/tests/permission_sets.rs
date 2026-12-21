@@ -128,7 +128,7 @@ fn control(path: &str, body: &str) {
 fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     use crate::backend::Backend;
     use icebreak_discord_proto::ready::{Overwrite, permission};
-    use icebreak_protocol::{chat::Start, runtime::BackgroundRuntime};
+    use icebreak_protocol::{backend::Which, runtime::BackgroundRuntime};
     use std::time::{Duration, Instant};
     assert!(
         icebreak_discord_proto::client::test_server().is_some(),
@@ -142,7 +142,7 @@ fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     let server_id = discord::server_id(guild);
     let runtime = Arc::new(BackgroundRuntime::new().unwrap());
     let root = tempfile::tempdir().unwrap();
-    let (backend, mut events) = Backend::start(runtime, root.path().into(), Start::Restore);
+    let (backend, mut events) = Backend::start(runtime, root.path().into(), Which::Saved);
     let mut app = new_application();
     app.state.show_hidden_channels = true;
     // Applies events, as the window does, until `done` holds.

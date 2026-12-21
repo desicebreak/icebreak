@@ -1,7 +1,7 @@
 //! `Effect`: what the application asks of the backend, the sound and the window.
 
 use crate::state::prelude::*;
-use icebreak_protocol::chat::{Alert, Start};
+use icebreak_protocol::{backend::Which, chat::Alert};
 
 /// A Rich Presence button clicked on someone's activity card: whose it is,
 /// the activity's session and application, by which Discord gives its
@@ -20,7 +20,7 @@ pub struct ActivityButtonPress {
 
 /// An adapter executes these effects with the shared backend, then applies its events.
 pub enum Effect {
-    Start(Start),
+    Start(Which),
     Backend(Command),
     /// Notify the person of a new message, if they aren't looking at Icebreak.
     Notify(Alert),

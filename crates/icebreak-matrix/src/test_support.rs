@@ -4,7 +4,10 @@ use std::{path::PathBuf, thread};
 
 use anyhow::{Context, Result};
 use icebreak_model::voice::{Phase, State, said};
-use icebreak_protocol::chat::{Command, Event, Route, Start};
+use icebreak_protocol::{
+    backend::Which,
+    chat::{Command, Event, Route},
+};
 use tokio::sync::{
     mpsc::{self, UnboundedReceiver, UnboundedSender},
     watch,
@@ -143,11 +146,11 @@ async fn worker(
 /// commands end.
 pub async fn run(
     root: PathBuf,
-    start: Start,
+    which: Which,
     mut commands: UnboundedReceiver<Command>,
     events: UnboundedSender<Event>,
 ) {
-    let session = match chat::open(root, start).await {
+    let session = match chat::open(root, which).await {
         Ok(session) => session,
         Err(error) => {
             let _ = events.send(Event::Error(error.to_string()));
