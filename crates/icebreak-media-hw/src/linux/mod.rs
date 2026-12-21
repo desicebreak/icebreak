@@ -1,5 +1,5 @@
-//! Linux: render nodes, DMA-BUF pictures between processes, VA-API, and
-//! screen capture through the portal and PipeWire.
+//! Linux: render nodes, DMA-BUF pictures between processes, VA-API, Vulkan
+//! Video, and screen capture through the portal and PipeWire.
 
 pub mod channel;
 #[cfg(feature = "vaapi")]
@@ -11,6 +11,8 @@ pub mod screencast;
 pub mod test_screen;
 #[cfg(feature = "vaapi")]
 pub mod vaapi;
+#[cfg(feature = "vulkan")]
+pub mod vulkan;
 
 pub use channel::{FrameReceiver, FrameSender};
 pub use nodes::{RenderNode, render_nodes};

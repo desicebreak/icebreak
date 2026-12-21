@@ -24,7 +24,6 @@ mod obus;
 mod pool;
 mod prime;
 
-pub use convert::Shared;
 pub use decoder::{Unshowable, VaapiDecoder};
 pub use encoder::VaapiEncoder;
 pub use prime::{CAPTURED_FORMATS, capture_formats};

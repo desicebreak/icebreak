@@ -21,8 +21,8 @@ use cros_codecs::{
     libva::{self, Display, UsageHint, VAEntrypoint, VAProfile},
 };
 
-use super::convert::{Converter, Shared};
-use crate::{GpuFrame, HwEncoder, VideoCodec, linux::nodes::RenderNode};
+use super::convert::Converter;
+use crate::{GpuFrame, HwEncoder, VideoCodec, frame::Shared, linux::nodes::RenderNode};
 
 /// A pooled NV12 surface the encoder reads.
 type Input = PooledVaSurface<()>;

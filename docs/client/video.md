@@ -140,6 +140,47 @@ the window's GPU encodes H264 ([Go Live](../discord/go-live.md)); the fake
 Discord decodes the first keyframe it receives, which
 `goes_live_from_the_gpu` checks the colours of.
 
+### Vulkan Video
+
+`VulkanEncoder`, behind `icebreak-media-hw`'s `vulkan` feature, encodes
+H264 with `VK_KHR_video_encode_h264` through vulkanalia's bindings (ash's
+last release predates AV1 encode), on the Vulkan device whose render node
+is the GPU's (`VK_EXT_physical_device_drm`). Go Live doesn't use it yet.
+
+1. Each captured buffer is imported once as an image of its DRM modifier
+   (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
+   its memory the buffer's; the last eight a capture cycles through stay
+   imported. `capture_formats` lists the formats and one-plane modifiers
+   the driver samples from an imported DMA-BUF. The compute queue takes
+   each from the compositor's (the foreign queue family) and gives it back
+   after.
+2. A compute pass (`convert.wgsl`, compiled to SPIR-V at build time by
+   Rune's WGSL compiler) samples it to the stream's size and writes BT.601
+   NV12 of video's range into a buffer, the columns and rows past the
+   picture repeating its edge to whole 16-pixel blocks; a copy puts the
+   planes in the encoder's input picture. A semaphore hands that to the
+   encode queue.
+3. The encode queue encodes it: Main profile, CABAC, one slice, P pictures
+   predicting from the one before, at a constant bitrate (variable where
+   the driver has no constant one), changed on the next frame without a
+   keyframe; an IDR picture every 360 frames and whenever Discord asks,
+   each after its SPS and PPS. A query says where the slice is in the
+   bitstream buffer, the one thing read back.
+
+A picture in shared memory is copied into an image once, then converted
+the same way. Discord's preview is the same pass writing RGBA.
+
+NVIDIA's driver encodes H264, H265 and AV1 through Vulkan Video; the
+encoder here drives H264 so far. Mesa's ANV encodes H264 and H265 on Intel
+only with `ANV_DEBUG=video-encode` set. An integrated GPU can't read a
+buffer a discrete GPU made in its own memory: the import succeeds, but the
+kernel refuses the first submission that reads it, after retrying for
+seconds, and the device is lost, so `vulkan::integrated` tells such a pair
+apart before a GPU is asked to encode another's buffers.
+`encodes_h264_from_each_gpu` encodes the test screen on each GPU whose
+Vulkan driver encodes H264, from a picture made on each GPU, and decodes
+it with ffmpeg to check its colours.
+
 ## Still on the CPU
 
 - Video in a GPU-drawn window whose GPU doesn't decode the stream's codec

@@ -258,6 +258,11 @@ files named here are in `crates/icebreak-media/native/`.
   for them, in `crates/icebreak-media-hw` with its `screencast` feature,
   and `ashpd` asks the screen cast portal over D-Bus. It links
   `libpipewire-0.3`, found by `pkg-config`; the development shell has it.
+- vulkanalia, Vulkan's API generated from its registry, encodes on the GPU
+  through Vulkan Video in `crates/icebreak-media-hw` with its `vulkan`
+  feature. It loads `libvulkan` when an encoder opens; nothing links it.
+  The feature's build script compiles the encoder's WGSL compute pass to
+  SPIR-V with `rune-wgsl`, at the window's Rune rev.
 
 File demuxing and audio use libwebrtc's FFmpeg; HEVC pictures use the
 separate decoder. Only plain values cross between the two FFmpeg builds,

@@ -7,7 +7,7 @@ use cros_codecs::libva::Image;
 use super::*;
 use crate::{
     GpuFrame, HwEncoder,
-    frame::{DRM_FORMAT_XRGB8888, DmabufFrame, Hold},
+    frame::{DRM_FORMAT_XRGB8888, DmabufFrame, Hold, Shared},
     linux::test_screen::{self, HEIGHT, QUARTERS, WIDTH, YUV, quarter},
 };
 

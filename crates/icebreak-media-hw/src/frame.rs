@@ -72,6 +72,17 @@ mod linux {
         pub planes: Vec<DmabufPlane>,
     }
 
+    /// A picture in shared memory, from a compositor that gives no DMA-BUFs:
+    /// rows of `stride` bytes in `bytes`, which an encoder copies to the GPU
+    /// once.
+    pub struct Shared<'a> {
+        pub fourcc: u32,
+        pub width: u32,
+        pub height: u32,
+        pub stride: u32,
+        pub bytes: &'a [u8],
+    }
+
     /// A finished picture in a buffer.
     #[derive(Debug)]
     pub struct DmabufFrame {

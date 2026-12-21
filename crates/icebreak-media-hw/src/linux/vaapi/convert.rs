@@ -12,16 +12,7 @@ use cros_codecs::libva::{
 };
 
 use super::prime::{self, Prime};
-use crate::frame::DmabufBuffer;
-
-/// A picture in shared memory: rows of `stride` bytes in `bytes`.
-pub struct Shared<'a> {
-    pub fourcc: u32,
-    pub width: u32,
-    pub height: u32,
-    pub stride: u32,
-    pub bytes: &'a [u8],
-}
+use crate::frame::{DmabufBuffer, Shared};
 
 /// What a screen is in: sRGB of the full range.
 const SRGB: Colour = Colour {
