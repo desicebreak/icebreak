@@ -320,10 +320,7 @@ fn an_altcha_v2_challenge_is_solved() {
     assert!(!printed.contains(solution.token.expose()));
 
     // The token carries the challenge back as it arrived, and the answer.
-    let raw = STANDARD
-        .decode(solution.token.expose())
-        .ok()
-        .expect("base64");
+    let raw = STANDARD.decode(solution.token.expose()).expect("base64");
     let json: serde_json::Value = serde_json::from_slice(&raw).unwrap();
     assert_eq!(json["challenge"], challenge);
     assert_eq!(json["solution"]["counter"], 37);

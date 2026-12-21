@@ -290,38 +290,33 @@ impl RoomId {
         }
     }
 
-    /// Reads the form `Display` writes:
-    /// `f:<account>:g:<guild>:c:<channel>` or `f:<account>:dm:<channel>`.
+    /// The shared room format reserves the first segment for the server
+    /// or @me. Qualify guilds and DM channels by the local account.
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let rest = text
+        let (server, channel) = text
             .strip_prefix("f:")
-            .ok_or_else(|| Error::validation("the room id does not start with f:"))?;
-        let (account, rest) = rest
-            .split_at_checked(36)
-            .ok_or_else(|| Error::validation("the room id has no account in it"))?;
-        let account: FluxerAccountId = account.parse()?;
-        let rest = rest
-            .strip_prefix(':')
-            .ok_or_else(|| Error::validation("the room id has no separator after its account"))?;
-        if let Some(rest) = rest.strip_prefix("g:") {
-            let (guild, channel) = rest
-                .split_once(":c:")
-                .ok_or_else(|| Error::validation("the guild room id has no channel in it"))?;
-            return Ok(Self::Guild {
+            .and_then(|id| id.split_once(':'))
+            .ok_or_else(|| Error::validation("expected a Fluxer room id"))?;
+        let qualified = |value: &str| {
+            let (account, id) = value
+                .split_once('.')
+                .ok_or_else(|| Error::validation("missing Fluxer account"))?;
+            Ok::<_, Error>((
+                account.parse::<FluxerAccountId>()?,
+                FluxerUserId::parse(id)?,
+            ))
+        };
+        if server == "@me" {
+            let (account, channel) = qualified(channel)?;
+            Ok(Self::Dm { account, channel })
+        } else {
+            let (account, guild) = qualified(server)?;
+            Ok(Self::Guild {
                 account,
-                guild: FluxerUserId::parse(guild)?,
+                guild,
                 channel: FluxerUserId::parse(channel)?,
-            });
+            })
         }
-        if let Some(channel) = rest.strip_prefix("dm:") {
-            return Ok(Self::Dm {
-                account,
-                channel: FluxerUserId::parse(channel)?,
-            });
-        }
-        Err(Error::validation(
-            "the room id names neither a guild nor a direct message",
-        ))
     }
 }
 
@@ -332,8 +327,8 @@ impl fmt::Display for RoomId {
                 account,
                 guild,
                 channel,
-            } => write!(f, "f:{account}:g:{guild}:c:{channel}"),
-            Self::Dm { account, channel } => write!(f, "f:{account}:dm:{channel}"),
+            } => write!(f, "f:{account}.{guild}:{channel}"),
+            Self::Dm { account, channel } => write!(f, "f:@me:{account}.{channel}"),
         }
     }
 }
@@ -425,7 +420,7 @@ mod tests {
             channel: FluxerUserId::parse("2").expect("valid"),
         };
         let text = room.to_string();
-        assert_eq!(text, format!("f:{account}:g:1:c:2"));
+        assert_eq!(text, format!("f:{account}.1:2"));
         assert_eq!(RoomId::parse(&text).expect("a room id"), room);
     }
 
@@ -437,8 +432,22 @@ mod tests {
             channel: FluxerUserId::parse("9223372036854775807").expect("valid"),
         };
         let text = room.to_string();
-        assert_eq!(text, format!("f:{account}:dm:9223372036854775807"));
+        assert_eq!(text, format!("f:@me:{account}.9223372036854775807"));
         assert_eq!(RoomId::parse(&text).expect("a room id"), room);
+    }
+
+    #[test]
+    fn identical_remote_channels_stay_separate_across_accounts() {
+        let first = FluxerAccountId::new();
+        let second = FluxerAccountId::new();
+        for id in [format!("f:{first}.1:2"), format!("f:@me:{first}.2")] {
+            let other = id.replace(&first.to_string(), &second.to_string());
+            let left = RoomId::parse(&id).unwrap();
+            let right = RoomId::parse(&other).unwrap();
+            assert_eq!(left.channel(), right.channel());
+            assert_ne!(left.account(), right.account());
+            assert_ne!(left.to_string(), right.to_string());
+        }
     }
 
     #[test]
@@ -447,11 +456,11 @@ mod tests {
         assert!(RoomId::parse("").is_err());
         assert!(RoomId::parse("g:1:c:2").is_err());
         assert!(RoomId::parse(&format!("f:{account}")).is_err());
-        assert!(RoomId::parse(&format!("f:{account}:dm:")).is_err());
-        assert!(RoomId::parse(&format!("f:{account}:dm:01")).is_err());
-        assert!(RoomId::parse(&format!("f:{account}:dm:x")).is_err());
-        assert!(RoomId::parse(&format!("f:{account}:g:1")).is_err());
+        assert!(RoomId::parse(&format!("f:@me:{account}.")).is_err());
+        assert!(RoomId::parse(&format!("f:@me:{account}.01")).is_err());
+        assert!(RoomId::parse(&format!("f:@me:{account}.x")).is_err());
+        assert!(RoomId::parse(&format!("f:{account}.1")).is_err());
         assert!(RoomId::parse(&format!("f:{account}:x:1")).is_err());
-        assert!(RoomId::parse("f:nonsense:dm:1").is_err());
+        assert!(RoomId::parse("f:@me:nonsense.1").is_err());
     }
 }

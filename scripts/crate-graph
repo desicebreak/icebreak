@@ -36,8 +36,8 @@ by --check and by the baseline below:
 
   deps   the network crates in its Cargo.toml (any kind of dependency)
   src    the lines of its `.rs` files (not under `target/`) that match
-         `icebreak_(discord|matrix)`
-  cfg    the lines that match `feature = "(discord|matrix)"`
+         `icebreak_(discord|matrix|fluxer)`
+  cfg    the lines that match `feature = "(discord|matrix|fluxer)"`
   feats  the Cargo features named `discord` or `matrix`: its own, and those it
          turns on in a dependency (`features = ["discord"]`, `dep/discord`)
 
@@ -94,9 +94,9 @@ def network(name):
     )
 
 
-SOURCE_REF = re.compile(r"icebreak_(discord|matrix)")
-CFG_REF = re.compile(r'feature = "(discord|matrix)"')
-NETWORK_FEATURES = {"discord", "matrix"}
+SOURCE_REF = re.compile(r"icebreak_(discord|matrix|fluxer)")
+CFG_REF = re.compile(r'feature = "(discord|matrix|fluxer)"')
+NETWORK_FEATURES = {"discord", "matrix", "fluxer"}
 
 # What the crates that still name a network may name, at most; see "Naming a
 # network" in the docstring. Lower an entry (or delete it, when every count

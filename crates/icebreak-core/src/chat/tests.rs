@@ -37,6 +37,8 @@ fn room_changes_reach_every_network_and_the_rest_their_own() {
         (Command::Room(RoomCommand::CloseRoom), Route::Every),
         (send(&matrix), Route::Matrix),
         (send(&discord), Route::Discord),
+        (send(&"f:account.12:34".to_owned()), Route::Fluxer),
+        (send(&"f:@me:account.34".to_owned()), Route::Fluxer),
         (
             Command::Room(RoomCommand::Earlier(discord.clone())),
             Route::Discord,

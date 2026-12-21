@@ -226,6 +226,7 @@ fn route(command: Command, sessions: &[Running], voice: &Controller) {
         }
         Route::Discord => &network::DISCORD,
         Route::Matrix => &network::MATRIX,
+        Route::Fluxer => &network::FLUXER,
     };
     if let Some(session) = sessions.iter().find(|session| session.network == network) {
         let _ = session.commands.send(command);
