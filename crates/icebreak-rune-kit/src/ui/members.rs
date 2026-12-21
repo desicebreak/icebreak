@@ -1,9 +1,9 @@
 //! State the window keeps between frames for `view/members`.
 
-use icebreak_core::application::AppState;
-use icebreak_core::chat::ChatMember;
-use icebreak_core::chat::Role;
-use icebreak_core::i18n::tr;
+use icebreak_app_state::AppState;
+use icebreak_model::chat::ChatMember;
+use icebreak_model::chat::Role;
+use icebreak_text::i18n::tr;
 use std::ops::Range;
 use std::sync::Arc;
 use std::sync::Weak;

@@ -129,7 +129,7 @@ fn reads_sounds_and_icons_by_their_closed_names() {
 
 #[test]
 fn every_icebreak_sound_has_a_slot() {
-    for sound in icebreak_core::sounds::Sound::ALL {
+    for sound in icebreak_audio::sounds::Sound::ALL {
         assert_eq!(SoundSlot::of_sound(sound).app_sound(), Some(sound));
     }
     assert!(SoundSlot::Hover.interface() && !SoundSlot::Ringback.interface());

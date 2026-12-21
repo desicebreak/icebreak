@@ -3,12 +3,10 @@
 //! and "You're all caught up!" when nothing is.
 
 use crate::inbox::WindowInbox;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::Action,
-    chat::{ChatRoom, ChatServer, NotifyLevel},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::Action;
+use icebreak_model::chat::{ChatRoom, ChatServer, NotifyLevel};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::chrome::modal;
@@ -154,7 +152,7 @@ fn caught_up(w: &Window) -> El {
         .child(
             row()
                 .gap(4.0)
-                .wrap()
+                .flex_wrap()
                 .child(text(tr("Protip: ")).font(type_::HEADING).color(look.accent))
                 .child(text(tip).font(type_::SMALL).color(look.secondary).wrap()),
         )

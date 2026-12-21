@@ -7,7 +7,7 @@ use super::*;
 pub(super) async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     discord: &Discord,
     server: &str,
-    mine: &icebreak_discord::stream::StreamServer,
+    mine: &icebreak_discord_proto::stream::StreamServer,
     gpu: Codec,
 ) {
     let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![gpu, SEND_CODEC]).unwrap();
@@ -21,17 +21,8 @@ pub(super) async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     };
     chosen(gpu).await.expect("Discord chose the GPU's codec");
     assert!(sender.take_keyframe_request());
-    let send = |codec, from: usize| {
-        for (index, data) in recording(codec).into_iter().take(3).enumerate() {
-            sender.send(Frame {
-                data: data.into(),
-                codec,
-                timestamp: (from + index) as u32 * 3000,
-                keyframe: index == 0,
-            });
-        }
-    };
     let received = |frames| async move {
+        let seen = std::sync::Mutex::new(serde_json::Value::Null);
         timeout(WAIT, async {
             loop {
                 let body = discord
@@ -48,13 +39,17 @@ pub(super) async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
                 if let Some(found) = last.filter(|found| found["frames"] == frames) {
                     return found;
                 }
+                *seen.lock().unwrap() = streams["received"].clone();
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         })
         .await
-        .unwrap_or_else(|_| panic!("the fake didn't get {frames} frames"))
+        .unwrap_or_else(|_| {
+            let seen = seen.lock().unwrap();
+            panic!("the fake didn't get {frames} frames: {seen}")
+        })
     };
-    send(gpu, 0);
+    send_recording(&sender, gpu, 0, 3).await;
     let video = received(3).await;
     assert_eq!(
         (
@@ -80,8 +75,8 @@ pub(super) async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     chosen(Codec::H264).await.expect("Discord switched to H264");
     assert!(sender.take_keyframe_request(), "the new codec starts whole");
     // Frames still in the GPU's codec are dropped rather than sent as H264.
-    send(gpu, 3);
-    send(Codec::H264, 6);
+    send_recording(&sender, gpu, 3, 3).await;
+    send_recording(&sender, Codec::H264, 6, 3).await;
     let video = received(6).await;
     assert_eq!(
         (
@@ -145,7 +140,7 @@ pub(super) const SILENCE: Duration = Duration::from_secs(25);
 pub(super) async fn a_stream_comes_back_when_its_server_drops_it(
     discord: &Discord,
     server: &str,
-    mine: &icebreak_discord::stream::StreamServer,
+    mine: &icebreak_discord_proto::stream::StreamServer,
 ) {
     let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![SEND_CODEC]).unwrap();
     let recovered = |resumes: u64, identifies: u64, wait: Duration| {
@@ -331,7 +326,7 @@ pub(super) async fn a_call_resumes_when_the_voice_server_goes_silent() {
     .await
     .expect("timed out connecting to voice")
     .unwrap();
-    let (microphone, input) = icebreak_discord::voice::live_microphone();
+    let (microphone, input) = icebreak_discord_voice_net::voice::live_microphone();
     let track = call.play(input);
 
     post_control(server, "/_control/voice-drop?silent", "");

@@ -3,7 +3,7 @@
 //! calendar.
 
 use crate::search_filters::WindowSearchFilters;
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, Tx, col, row, text};
 
 use super::{DATE_KINDS, DATES, Event, Field, Filters, calendar, dialog::QUERY};

@@ -1,7 +1,7 @@
 //! The compact conversation's top bar: Back, the room's name, and a button
 //! that opens its actions in a sheet.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
 use crate::{look::type_, window::Window};

@@ -154,7 +154,7 @@ pub enum Event {
     },
     /// Discord's servers, voice channels and who is in them.
     #[cfg(feature = "discord")]
-    Discord(Arc<icebreak_discord::service::Snapshot>),
+    Discord(Arc<icebreak_discord_api::service::Snapshot>),
     /// The plugin system: a hook's answer or a plugin's state change from the
     /// bridge, or something a tap saw that a plugin subscribed to. It arrives
     /// by the same path as every other event, which is how a held send

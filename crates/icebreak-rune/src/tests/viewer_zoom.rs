@@ -3,10 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Action,
-    chat::{Attachment, Picture, Pixels, Placement},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Attachment, Picture, Pixels, Placement};
 use rune::Runtime;
 
 use super::{press, preview, settled};

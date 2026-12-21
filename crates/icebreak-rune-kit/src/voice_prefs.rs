@@ -5,10 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use icebreak_core::{
-    keybinds::{Action, Binding, Shortcut, TALK_SHORTCUT, Watched},
-    noise, push_to_talk, voice_modules, volume,
-};
+use icebreak_audio::{noise, push_to_talk, voice_modules, volume};
+use icebreak_protocol::keybinds::{Action, Binding, Shortcut, TALK_SHORTCUT, Watched};
 use serde::Deserialize;
 use toml::Table;
 
@@ -102,13 +100,13 @@ impl VoicePrefs {
     /// Tells the core how calls send and play, as the iced window does
     /// as it opens.
     pub fn apply(&self) {
-        icebreak_core::leveling::set_enabled(self.level_voice.unwrap_or(true));
+        icebreak_audio::leveling::set_enabled(self.level_voice.unwrap_or(true));
         noise::set(self.noise_suppression);
         noise::set_strength(self.noise_strength);
         noise::set_dereverb(self.reduce_room_echo);
-        icebreak_core::set_windows_effects(self.windows_microphone_effects);
+        icebreak_audio::audio_io::set_windows_effects(self.windows_microphone_effects);
         voice_modules::set(self.voice_modules);
-        icebreak_core::discord_network::set_voice_priority(self.discord_voice_qos);
+        icebreak_discord_text::discord_network::set_voice_priority(self.discord_voice_qos);
         let sensitivity = self
             .input_sensitivity
             .unwrap_or(noise::DEFAULT_SENSITIVITY as i32)

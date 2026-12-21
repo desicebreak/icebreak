@@ -63,7 +63,7 @@ pub(super) fn leave(
 /// [`Event::ServerPrivacySaved`].
 pub(super) fn set_server_privacy(
     server: String,
-    privacy: crate::chat::ServerPrivacy,
+    privacy: icebreak_model::chat::ServerPrivacy,
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) {
@@ -103,10 +103,10 @@ pub(super) fn set_server_privacy(
 
 pub(super) fn voice_regions(
     regions: Vec<icebreak_discord_api::service::VoiceRegion>,
-) -> Vec<crate::chat::VoiceRegion> {
+) -> Vec<icebreak_model::chat::VoiceRegion> {
     regions
         .into_iter()
-        .map(|region| crate::chat::VoiceRegion {
+        .map(|region| icebreak_model::chat::VoiceRegion {
             id: region.id,
             name: region.name,
         })
@@ -118,7 +118,7 @@ pub(super) fn manage_channel(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) {
-    use crate::chat::{ChannelKind, ChannelSettings};
+    use icebreak_model::chat::{ChannelKind, ChannelSettings};
     let discord = match discord {
         Ok(discord) => discord.clone(),
         Err(why) => {
@@ -206,7 +206,7 @@ pub(super) fn manage_channel(
                 (made, "make the channel")
             }
             DiscordCommand::EditThread { room, edit } => {
-                use crate::chat::ThreadEdit;
+                use icebreak_model::chat::ThreadEdit;
                 let body = match edit {
                     ThreadEdit::Name(name) => serde_json::json!({"name": name}),
                     ThreadEdit::Tags(tags) => serde_json::json!({"applied_tags": tags}),

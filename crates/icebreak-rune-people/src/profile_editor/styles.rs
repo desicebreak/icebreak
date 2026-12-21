@@ -2,11 +2,9 @@
 //! effect, nameplate and banner tiles, the theme, and the name's styles.
 
 use crate::profile_editor::WindowProfileEditor;
-use icebreak_core::{
-    application::{ProfileEditor, ProfileText},
-    chat::ProfilePicture,
-    i18n::tr,
-};
+use icebreak_app_state::{ProfileEditor, ProfileText};
+use icebreak_protocol::chat::ProfilePicture;
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::{card::SHOP, parse_colour};

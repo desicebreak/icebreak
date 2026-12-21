@@ -1,10 +1,8 @@
 //! Search results' chrome: the count over them, Indexing, the question
 //! about bots, and the clear button of the header's field.
 
-use icebreak_core::{
-    application::{Action, Search},
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, Search};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};

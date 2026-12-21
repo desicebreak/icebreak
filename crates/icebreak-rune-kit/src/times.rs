@@ -2,7 +2,7 @@
 //! (Auto, 12-hour or 24-hour, with or without seconds), as the core words
 //! them for the day.
 
-use icebreak_core::chat::ChatMessage;
+use icebreak_model::chat::ChatMessage;
 
 use crate::window::Window;
 
@@ -26,9 +26,9 @@ impl WindowTimes for Window {
         if message.timestamp == 0 {
             return message.time.clone();
         }
-        icebreak_core::clock::sent(
+        icebreak_text::clock::sent(
             message.timestamp,
-            icebreak_core::clock::now_ms() / 1000,
+            icebreak_text::clock::now_ms() / 1000,
             self.twelve_hour(),
             self.prefs.flag("clock_seconds", false),
         )

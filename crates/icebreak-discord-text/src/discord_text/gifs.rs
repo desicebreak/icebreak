@@ -2,7 +2,7 @@
 //! account's favourites, and the pictures the picker shows.
 
 use super::*;
-use crate::chat::{FavoriteGif, Gif, GifCategory};
+use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
 use tokio::sync::{Semaphore, SemaphorePermit, watch};
 
 mod ahead;

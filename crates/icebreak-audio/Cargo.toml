@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Discord's voice: the sound it needs (noise suppression, the soundboard,
 # streams' sound, voice messages), and its encoder's settings.
-discord = ["icebreak-model/discord", "dep:icebreak-discord", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:rand"]
+discord = ["icebreak-model/discord", "dep:icebreak-discord-voice-net", "dep:nnnoiseless", "dep:df", "dep:ndarray", "dep:rand"]
 # Sounds plugins carry in place of the built-in ones.
 plugins = ["discord"]
 # Meters that open no microphone, and every stream a silent stand-in from
@@ -37,7 +37,7 @@ livekit = ["dep:livekit", "dep:webrtc-sys", "dep:jni"]
 anyhow.workspace = true
 bytemuck = "1"
 icebreak-model = { path = "../icebreak-model" }
-icebreak-discord = { path = "../icebreak-discord", optional = true }
+icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 tracing.workspace = true
 # `push_to_talk::changed` waits with `select!`.
 tokio = { workspace = true, features = ["macros"] }

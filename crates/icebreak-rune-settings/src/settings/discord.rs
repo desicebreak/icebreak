@@ -1,11 +1,10 @@
 //! Discord: the linked account, the settings Discord keeps for it, and
 //! the blocked and ignored accounts.
 
-use icebreak_core::{
-    application::Action,
-    chat::{Blocked, RelationshipChange},
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::Blocked;
+use icebreak_protocol::chat::RelationshipChange;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
 use super::{

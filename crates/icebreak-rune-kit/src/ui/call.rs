@@ -1,15 +1,15 @@
 //! State the window keeps between frames for `view/call/details`, `view/call/popout`, `view/call/popups`, `view/call/popups/person`, `view/call/popups/share`, `view/call/stage_layout`.
 
 use crate::window::Window;
-use icebreak_core::i18n;
-use icebreak_core::i18n::tr;
 use icebreak_core::stream_worker::{Shareable, Source};
-use icebreak_core::voice::Command;
-use icebreak_core::voice::LinkStats;
-use icebreak_core::voice::PlaybackApp;
-use icebreak_core::voice::Resolution;
-use icebreak_core::voice::StreamAudio;
-use icebreak_core::voice::StreamQuality;
+use icebreak_model::voice::Command;
+use icebreak_model::voice::LinkStats;
+use icebreak_model::voice::PlaybackApp;
+use icebreak_model::voice::Resolution;
+use icebreak_model::voice::StreamAudio;
+use icebreak_model::voice::StreamQuality;
+use icebreak_text::i18n;
+use icebreak_text::i18n::tr;
 use rune::Pixels;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -142,7 +142,7 @@ impl Share {
         let (sender, receiver) = channel();
         std::thread::spawn(move || {
             let sources = icebreak_core::stream_worker::shareable();
-            let playback = icebreak_core::stream_audio::playback_apps()
+            let playback = icebreak_audio::stream_audio::playback_apps()
                 .into_iter()
                 .map(Arc::new)
                 .collect();

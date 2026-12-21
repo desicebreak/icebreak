@@ -2,7 +2,8 @@
 //! password, the saved session offered again, and the banner over the
 //! conversation until this device is verified.
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 use rune::{Align, El, TextEdit, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button};

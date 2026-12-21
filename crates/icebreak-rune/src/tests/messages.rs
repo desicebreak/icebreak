@@ -3,10 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::{Action, Pins, Search},
-    chat::{Attachment, Placement, Poll, PollAnswer, SearchHit, SearchSort},
-};
+use icebreak_app_state::{Action, Pins, Search};
+use icebreak_model::chat::{Attachment, Placement, Poll, PollAnswer, SearchHit, SearchSort};
 use rune::{Key, KeyEvent, Mods};
 
 use super::{press, preview};

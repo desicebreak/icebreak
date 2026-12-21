@@ -15,7 +15,7 @@ use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces3;
 use icebreak_rune_timeline::message_menu::WindowMessageMenu;
 use std::sync::Arc;
 
-use icebreak_core::chat::Attachment;
+use icebreak_model::chat::Attachment;
 use rune::Runtime;
 
 use super::{press, preview, settled};
@@ -149,7 +149,7 @@ fn a_picture_a_sticker_an_emoji_and_a_role_have_the_plugins_rows() {
     ));
     message.attachments.push(file(
         "sticker.png",
-        icebreak_core::chat::Placement::Sticker,
+        icebreak_model::chat::Placement::Sticker,
         "https://media.discordapp.net/stickers/123456789.png",
     ));
     runtime.invalidate();

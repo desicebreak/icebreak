@@ -9,9 +9,10 @@
 //! GIF stays animated; a picture offered only as pixels (a Windows bitmap)
 //! comes as the PNG Rune makes of it.
 
+use icebreak_media::decoders::decode_picture;
 use std::path::PathBuf;
 
-use icebreak_core::{chat, paste_link};
+use icebreak_text::paste_link;
 use rune::{ClipboardContent, ClipboardImage, TextEdit, Tx};
 
 use crate::{pump::Inbound, uploads::Place, window::Window};
@@ -153,7 +154,7 @@ fn png_of(file: &[u8]) -> Option<ClipboardImage> {
     if let Some(png) = ClipboardImage::from_png(file) {
         return Some(png);
     }
-    let picture = chat::decode_picture(file, COPY_LIMIT, COPY_LIMIT)?;
+    let picture = decode_picture(file, COPY_LIMIT, COPY_LIMIT)?;
     ClipboardImage::from_rgba(picture.width, picture.height, &picture.rgba.straight_rgba())
 }
 

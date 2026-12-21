@@ -265,11 +265,11 @@ pub(in super::super) fn parse(request: &HostCall) -> Result<MoreCall, HostReturn
         }
         call::method::UI_SET_COLORS => {
             let asked: call::UiSetColors = parsed(request)?;
-            if asked.colors.len() > crate::ui::COLOURS.len() {
+            if asked.colors.len() > icebreak_plugins_ui::ui::COLOURS.len() {
                 return Err(HostReturn::Error {
                     message: format!(
                         "Icebreak has {} colours; a plugin sets at most those",
-                        crate::ui::COLOURS.len()
+                        icebreak_plugins_ui::ui::COLOURS.len()
                     ),
                 });
             }

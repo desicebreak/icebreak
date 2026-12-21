@@ -3,8 +3,8 @@
 
 use super::rendered::{Rendered, rendered};
 use super::{channels::SharedPreviews, *};
-use crate::discord_markdown;
 use icebreak_discord_proto::ready::Access;
+use icebreak_text::discord_markdown;
 
 mod cards;
 mod emoji_topics;

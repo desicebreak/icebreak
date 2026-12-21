@@ -5,11 +5,11 @@ use std::{
     path::PathBuf,
 };
 
-#[cfg(feature = "matrix")]
-use crate::session::Session;
 use anyhow::Result;
 #[cfg(feature = "matrix")]
 use anyhow::{Context, bail};
+#[cfg(feature = "matrix")]
+use icebreak_matrix::session::Session;
 
 /// List native audio devices without creating or publishing a microphone track.
 pub fn audio_devices() -> Result<()> {
@@ -23,7 +23,7 @@ pub fn audio_devices() -> Result<()> {
         println!("{}", device.name);
     }
     println!("Cameras:");
-    for device in crate::camera::list() {
+    for device in icebreak_media::camera::list() {
         println!("{}", device.name);
     }
     println!("No microphone track was created or published, and no camera filmed.");
@@ -31,7 +31,9 @@ pub fn audio_devices() -> Result<()> {
 }
 
 #[cfg(feature = "plugins")]
-pub use crate::plugins::{NO_PLUGINS, NO_PLUGINS_HELP, parse_no_plugins, plugins_allowed};
+pub use icebreak_app_state::plugins::{
+    NO_PLUGINS, NO_PLUGINS_HELP, parse_no_plugins, plugins_allowed,
+};
 
 #[cfg(feature = "matrix")]
 pub async fn session(arguments: &[String]) -> Result<()> {

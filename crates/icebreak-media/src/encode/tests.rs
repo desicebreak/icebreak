@@ -63,7 +63,7 @@ fn check_h264(effort: Effort, size: (u32, u32), hardware: Option<Effort>) -> Str
     {
         let keys: Vec<bool> = frames.iter().map(|(key, _)| *key).collect();
         assert_eq!(keys[..3], [true, false, true]);
-        let units = |data| icebreak_discord::rtp::nal_units(data);
+        let units = |data| icebreak_discord_voice_net::rtp::nal_units(data);
         let types = |data| -> Vec<u8> { units(data).iter().map(|unit| unit[0] & 0x1f).collect() };
         let first = types(&frames[0].1);
         assert!(
@@ -111,7 +111,7 @@ fn encodes_h265_on_the_gpu() {
     let (frames, engine) = encode_four(encoder);
     eprintln!("encoded with {engine}");
     let types = |data| -> Vec<u8> {
-        icebreak_discord::rtp::nal_units(data)
+        icebreak_discord_voice_net::rtp::nal_units(data)
             .iter()
             .map(|unit| (unit[0] >> 1) & 0x3f)
             .collect()
@@ -142,7 +142,7 @@ fn encodes_av1_on_the_gpu() {
     let (frames, engine) = encode_four(encoder);
     eprintln!("encoded with {engine}");
     let sequence = |data| {
-        icebreak_discord::rtp::obu_elements(data)
+        icebreak_discord_voice_net::rtp::obu_elements(data)
             .expect("OBUs within the frame")
             .first()
             .is_some_and(|element| (element[0] >> 3) & 0x0f == 1)

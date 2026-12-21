@@ -2,10 +2,8 @@
 //! the log takes, and the log itself.
 
 use crate::settings::desktop::WindowSettingsDesktop;
-use icebreak_core::{
-    i18n::{self, tr},
-    logging::{self, LogLevel},
-};
+use icebreak_core::logging::{self, LogLevel};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, row, text};
 
 use super::{

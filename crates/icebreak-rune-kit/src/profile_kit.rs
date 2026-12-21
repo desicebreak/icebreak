@@ -2,7 +2,7 @@
 //! window with its head, a card of settings with its rows, and a row of
 //! choices for the window's own state.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use crate::{form, widgets::line};
@@ -126,7 +126,7 @@ pub fn choices(
     chosen: usize,
     choose: fn(&mut Window, usize),
 ) -> El {
-    let mut list = row().w_full().gap(6.0).wrap();
+    let mut list = row().w_full().gap(6.0).flex_wrap();
     for (index, label) in labels.iter().enumerate() {
         let on = index == chosen;
         list = list.child(

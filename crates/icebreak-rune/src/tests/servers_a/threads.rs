@@ -1,4 +1,4 @@
-use icebreak_core::application::NewThread;
+use icebreak_app_state::NewThread;
 
 use super::settle;
 use crate::tests::{press, preview};

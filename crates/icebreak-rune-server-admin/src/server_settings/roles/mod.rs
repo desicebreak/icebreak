@@ -6,11 +6,9 @@ mod editor;
 mod list;
 mod members;
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, RoleConfirm, RoleInput, RoleLock, RolesPage, ServerSettings},
-    i18n::{fill, tr},
-};
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, RoleConfirm, RoleInput, RoleLock, RolesPage, ServerSettings};
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row};
 
 use super::over;

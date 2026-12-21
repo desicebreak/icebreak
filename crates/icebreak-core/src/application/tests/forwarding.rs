@@ -4,7 +4,7 @@ use super::*;
 
 #[test]
 fn forwarding_sends_a_message_to_the_conversations_chosen() {
-    let mut app = Application::default();
+    let mut app = new_application();
     app.dispatch(Action::Preview);
     let item = app.state.messages[1].item.clone();
     let body = app.state.messages[1].body.clone();
@@ -61,7 +61,7 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
         }));
     }
     app.state.rooms.push(Arc::new(ChatRoom {
-        id: crate::discord::room_id("10", "11"),
+        id: icebreak_app_state::discord::room_id("10", "11"),
         network: Network::Discord,
         ..general
     }));
@@ -166,7 +166,7 @@ fn forward_results_match_their_own_request_even_in_the_same_room() {
 fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
     let mut app = connected();
     let channel = |id: &str, slowed| ChatRoom {
-        id: crate::discord::room_id("10", id),
+        id: icebreak_app_state::discord::room_id("10", id),
         network: Network::Discord,
         capabilities: Network::Discord.capabilities(),
         slowmode: if slowed { 30 } else { 0 },
@@ -207,7 +207,7 @@ fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
 fn discord_forwards_list_places_as_discords_dialog_does() {
     let mut app = connected();
     let place = |guild: &str, id: &str, name: &str| ChatRoom {
-        id: crate::discord::room_id(guild, id),
+        id: icebreak_app_state::discord::room_id(guild, id),
         name: name.into(),
         network: Network::Discord,
         capabilities: Network::Discord.capabilities(),
@@ -227,11 +227,15 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
     ]
     .map(Arc::new)
     .into();
-    let id = |channel| crate::discord::room_id("10", channel);
+    let id = |channel| icebreak_app_state::discord::room_id("10", channel);
     let (games, chat) = (id("12"), id("14"));
     app.state.discord_online = true;
-    app.state.places_used.visit(&games, crate::clock::now_ms());
-    app.state.places_used.visit(&chat, crate::clock::now_ms());
+    app.state
+        .places_used
+        .visit(&games, icebreak_text::clock::now_ms());
+    app.state
+        .places_used
+        .visit(&chat, icebreak_text::clock::now_ms());
     app.state.selected = Some(chat);
     let mut sent = message("d:5", false);
     sent.can_forward = true;
@@ -243,8 +247,8 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
             DiscordCommand::PlacesUsed
         ))]
     ));
-    let now = crate::clock::now_ms();
-    let used = |total, days: &[u64]| crate::chat::PlaceUses {
+    let now = icebreak_text::clock::now_ms();
+    let used = |total, days: &[u64]| icebreak_model::chat::PlaceUses {
         total,
         recent: days.iter().map(|days| now - days * 86_400_000).collect(),
     };
@@ -287,7 +291,7 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
 fn discord_forwards_list_eight_places_opened_lately_that_can_take_them() {
     let mut app = connected();
     let channel = |id: u32| ChatRoom {
-        id: crate::discord::room_id("10", &id.to_string()),
+        id: icebreak_app_state::discord::room_id("10", &id.to_string()),
         name: format!("c{id}"),
         network: Network::Discord,
         capabilities: Network::Discord.capabilities(),
@@ -298,13 +302,15 @@ fn discord_forwards_list_eight_places_opened_lately_that_can_take_them() {
     // Matrix rooms opened in between take room among those kept, but not
     // among those listed.
     for id in 11..=20 {
-        let room = crate::discord::room_id("10", &id.to_string());
-        app.state.places_used.visit(&room, crate::clock::now_ms());
+        let room = icebreak_app_state::discord::room_id("10", &id.to_string());
         app.state
             .places_used
-            .visit(&format!("!m{id}:test"), crate::clock::now_ms());
+            .visit(&room, icebreak_text::clock::now_ms());
+        app.state
+            .places_used
+            .visit(&format!("!m{id}:test"), icebreak_text::clock::now_ms());
     }
-    app.state.selected = Some(crate::discord::room_id("10", "20"));
+    app.state.selected = Some(icebreak_app_state::discord::room_id("10", "20"));
     let mut sent = message("d:5", false);
     sent.can_forward = true;
     app.state.messages = Arc::new(timeline(vec![sent]));

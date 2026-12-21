@@ -1,10 +1,10 @@
 //! Discord voice's audio on this machine. LiveKit's device module only serves
 //! its own calls, so Discord voice opens the chosen microphone and speakers
-//! itself, through [`crate::audio_io`]. The microphone goes through WebRTC's
+//! itself, through [`icebreak_audio::audio_io`]. The microphone goes through WebRTC's
 //! echo cancellation, DeepFilterNet's noise suppression (or RNNoise's),
 //! WebRTC's gain control (both WebRTC's in sonora's Rust port; see [`apm`]),
 //! Icebreak's leveling and the microphone's volume, and a gate that speech
-//! opens; or, raw, as it comes, in mono or stereo ([`crate::voice_modules`]).
+//! opens; or, raw, as it comes, in mono or stereo ([`icebreak_audio::voice_modules`]).
 use std::{
     collections::VecDeque,
     sync::{
@@ -38,16 +38,16 @@ use request::open_microphone;
 pub use speakers::speakers;
 use speakers::{BLOCK, ECHO_DELAY_MS, Pace};
 
-use crate::{
+use icebreak_audio::{
     audio_io::{LastingInput, LastingOutput},
     noise::{Denoiser, PAIR, Sent},
 };
 
 /// Whether Discord voice has audio on this platform yet.
-pub const AVAILABLE: bool = crate::audio_io::AVAILABLE;
+pub const AVAILABLE: bool = icebreak_audio::audio_io::AVAILABLE;
 
-pub use crate::hearing::Hearing;
-use crate::hearing::{SPEAKING_FLOOR, decibels, recycle};
+pub use icebreak_audio::hearing::Hearing;
+use icebreak_audio::hearing::{SPEAKING_FLOOR, decibels, recycle};
 
 #[cfg(test)]
 mod tests;

@@ -5,13 +5,11 @@
 
 use std::time::Duration;
 
-use icebreak_core::{
-    application::Action,
-    discord_audio::{AVAILABLE, GateMeter},
-    i18n::tr,
-    noise::DEFAULT_SENSITIVITY,
-    voice::{Command, Phase},
-};
+use icebreak_app_state::Action;
+use icebreak_audio::noise::DEFAULT_SENSITIVITY;
+use icebreak_discord_voice::discord_audio::{AVAILABLE, GateMeter};
+use icebreak_model::voice::{Command, Phase};
+use icebreak_text::i18n::tr;
 use rune::{El, Tx, WakeKey, col, el, row, text};
 
 use super::super::{Section, catalog::Key, form};
@@ -269,7 +267,7 @@ pub(super) fn sensitivity(w: &Window) -> El {
     } else if shown > at(-18.0) {
         look.accent
     } else {
-        icebreak_rune_kit::widgets::presence_color(look, icebreak_core::chat::Presence::Online)
+        icebreak_rune_kit::widgets::presence_color(look, icebreak_model::chat::Presence::Online)
     };
     let bar = row()
         .key("settings/sensitivity/meter")

@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use icebreak_discord::service::{Discord, Live, Snapshot, Status};
+use icebreak_discord_api::service::{Discord, Live, Snapshot, Status};
 use tokio::time::timeout;
 
 pub const WAIT: Duration = Duration::from_secs(10);

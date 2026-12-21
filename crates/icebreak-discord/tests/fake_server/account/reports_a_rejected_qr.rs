@@ -29,7 +29,7 @@ pub(super) async fn reports_a_rejected_qr_ticket_after_two_captchas() {
         assert_eq!(status, reqwest::StatusCode::NO_CONTENT);
     }
     let error = timeout(WAIT, linking).await.unwrap().unwrap().unwrap_err();
-    assert_eq!(icebreak_discord::api::code(&error), Some(20042));
+    assert_eq!(icebreak_discord_api::api::code(&error), Some(20042));
     assert_eq!(
         error.to_string(),
         "Discord rejected the QR sign-in ticket. Try again with a new code."
@@ -70,7 +70,7 @@ pub(super) async fn refreshes_the_login_and_signs_out() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
 pub(super) async fn unlinking_ends_only_the_session_icebreak_made() {
-    use icebreak_discord::token::Origin;
+    use icebreak_discord_api::token::Origin;
     let Fixture {
         _fake,
         discord,
@@ -129,7 +129,7 @@ pub(super) async fn next_step(shown: &mut tokio::sync::mpsc::UnboundedReceiver<S
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
 pub(super) async fn channel_favorites_sync_both_directions_and_preserve_settings() {
-    use icebreak_discord::favorites;
+    use icebreak_discord_proto::favorites;
     let Fixture {
         _fake,
         discord,

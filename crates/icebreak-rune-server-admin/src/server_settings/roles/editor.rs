@@ -3,14 +3,12 @@
 //! and Members tab delegation.
 
 use crate::server_settings::state::WindowServerSettingsState;
-use icebreak_core::{
-    application::{
-        Action, DEFAULT_ROLE_COLOR, PermissionLock, ROLE_COLORS, ROLE_PERMISSIONS, RoleDraft,
-        RoleInput, RoleLock, RoleRules, RoleTab, RolesPage,
-    },
-    chat::{RoleManager, ServerPicture},
-    i18n::{fill, tr},
+use icebreak_app_state::{
+    Action, DEFAULT_ROLE_COLOR, PermissionLock, ROLE_COLORS, ROLE_PERMISSIONS, RoleDraft,
+    RoleInput, RoleLock, RoleRules, RoleTab, RolesPage,
 };
+use icebreak_protocol::chat::{RoleManager, ServerPicture};
+use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
 use super::{lock_text, members};

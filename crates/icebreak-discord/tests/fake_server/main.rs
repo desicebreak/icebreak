@@ -7,21 +7,25 @@
 
 use std::{sync::Arc, time::Duration};
 
-use icebreak_discord::{
+use icebreak_discord_api::{
     api::{Api, Span},
+    remote_auth::{self, Step},
+    service::{Discord, Live, Searched, Snapshot, Status},
+    token,
+};
+use icebreak_discord_proto::{
     client,
     member_list::{ListedMember, Presence},
     message::{Reply, Shown},
     notifications::{Change, Level},
     ready::{Access, Deletes, PRIVATE},
-    remote_auth::{self, Step},
-    rtp::Codec,
     search::Sort,
-    service::{Discord, Live, Searched, Snapshot, Status},
     settings::{self, CustomStatus},
     stream,
+};
+use icebreak_discord_voice_net::{
+    rtp::Codec,
     stream_connection::{Frame, Link, SEND_CODEC, Sound, StreamReceiver, StreamSender},
-    token,
     voice::{Call, Listener},
 };
 use tokio::time::timeout;
@@ -275,8 +279,8 @@ impl Fixture {
 }
 
 /// A plain send, as the composer makes it, with `nonce` and `reply`.
-fn sending<'a>(nonce: &'a str, reply: Option<&'a str>) -> icebreak_discord::api::Sending<'a> {
-    icebreak_discord::api::Sending {
+fn sending<'a>(nonce: &'a str, reply: Option<&'a str>) -> icebreak_discord_api::api::Sending<'a> {
+    icebreak_discord_api::api::Sending {
         nonce,
         reply,
         ping_reply: true,

@@ -2,7 +2,7 @@
 //! conversation's right half, for the plugin that takes row drags
 //! (`row_drags`).
 
-use icebreak_core::plugins::Input;
+use icebreak_plugins_ui::Input;
 
 use super::preview;
 use crate::window::Window;

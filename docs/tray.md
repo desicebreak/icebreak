@@ -90,10 +90,13 @@ off.
   the claim works, and without a Discord app installed the desktop doesn't
   fall back to Icebreak for Discord's links.
 
-A claim an older, iced-window build made kept its own backup (the registry
-key `Software\Icebreak\DiscordProtocol`, or `discord-protocol-previous` in the
-data folder); this build no longer reads them, so releasing such a claim takes
-Icebreak's handler off without naming a successor.
+A claim an older, iced-window build made kept its own backup. On Windows (the
+registry key `Software\Icebreak\DiscordProtocol`, or the one of the old name
+before the rename) the first start turns it into the `discord` line of
+`url-scheme-previous` (`docs/legacy.md`), so releasing that claim gives the links
+back as before. On Linux (`discord-protocol-previous` in the data folder) this
+build no longer reads it, so releasing such a claim takes Icebreak's handler off
+without naming a successor.
 
 ## Starting at sign-in
 
@@ -144,7 +147,7 @@ which the window's pages would otherwise stay in; they come back from the
 standby list if touched.
 
 Closing to the tray also drops the shared cache of decoded Discord
-previews and dismisses an open profile card. 
+previews and dismisses an open profile card.
 The core's state stays, and so does each area's own (the rail, the sidebar,
 the timeline, the composer), so a new window shows them without asking the
 core again.

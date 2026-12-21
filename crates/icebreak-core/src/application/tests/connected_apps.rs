@@ -1,6 +1,6 @@
 use super::*;
-use crate::chat::{AuthorizedApp, ConnectedApps, DiscordCommand, LinkedAccount};
-use icebreak_discord::service::{Snapshot, Status};
+use icebreak_discord_api::service::{Snapshot, Status};
+use icebreak_protocol::chat::{AuthorizedApp, ConnectedApps, DiscordCommand, LinkedAccount};
 
 fn spotify() -> LinkedAccount {
     LinkedAccount {
@@ -23,7 +23,7 @@ fn bloxlink() -> AuthorizedApp {
 }
 
 fn loaded() -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.dispatch(Action::LoadConnectedApps);
     assert!(matches!(
         effects.as_slice(),
@@ -201,7 +201,7 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
 
 #[test]
 fn a_closed_page_loads_nothing_when_the_links_change() {
-    let mut app = Application::default();
+    let mut app = new_application();
     let effects = app.apply(Event::Discord(Arc::new(Snapshot {
         status: Status::Online,
         connections_changed: 3,

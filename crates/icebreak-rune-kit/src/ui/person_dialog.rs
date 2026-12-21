@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/person_dialog`.
 
-use icebreak_core::application::PersonAsk;
+use icebreak_app_state::PersonAsk;
 use rune::TextEdit;
 
 /// The dialog's field, and which dialog it was made for, so another

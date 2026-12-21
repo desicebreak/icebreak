@@ -2,18 +2,19 @@
 //! dialog, New DM dialog, and the quick-insert composer tools strip.
 
 use crate::picker::WindowPicker;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom},
-    i18n::tr,
-    mention::{self, Candidate},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_expressions::prelude::*;
+use icebreak_app_state::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
+use icebreak_text::{
+    i18n::tr,
+    mention::{self, Candidate},
+};
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
@@ -253,7 +254,7 @@ pub fn tools_bar(w: &Window) -> Option<El> {
         .pb(6.0)
         .gap(6.0)
         .items_center()
-        .wrap();
+        .flex_wrap();
     if w.client.app.can_create_polls() {
         strip = strip.child(small_button(
             look,
@@ -409,7 +410,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         ));
     }
 
-    let mut durations = row().w_full().gap(6.0).wrap();
+    let mut durations = row().w_full().gap(6.0).flex_wrap();
     for (idx, &hours) in POLL_HOURS.iter().enumerate() {
         let label = match hours {
             1 => tr("1 hour"),

@@ -50,7 +50,7 @@ impl Bridge {
         for row in rows.iter().take(MAX_DECORATE_ROWS) {
             let place = scopes
                 .as_ref()
-                .map(|_| crate::scopes::Place::of_room(&row.room));
+                .map(|_| icebreak_plugins_store::scopes::Place::of_room(&row.room));
             for (plugin, reads, version) in &plugins {
                 // A plugin the person turned off here isn't asked about the
                 // rows here, and keeps nothing it said elsewhere.
@@ -137,7 +137,7 @@ impl Bridge {
             return;
         }
         for row in rows.iter().take(MAX_DECORATE_ROWS) {
-            let place = crate::scopes::Place::of_server(Some(&row.server));
+            let place = icebreak_plugins_store::scopes::Place::of_server(Some(&row.server));
             for plugin in &plugins {
                 if scopes
                     .as_ref()
@@ -172,7 +172,7 @@ impl Bridge {
     /// colours, hidden and resized parts, named parts and buttons. Read from the
     /// store, which is where a plugin installed from Settings keeps them; asked
     /// for only when [`Self::interface_key`] moved.
-    pub fn interfaces(&self) -> Vec<crate::Manifest> {
+    pub fn interfaces(&self) -> Vec<icebreak_plugins_ui::Manifest> {
         let enabled: Vec<PluginId> = self.shared.registry().enabled_ids().cloned().collect();
         if enabled.is_empty() {
             return Vec::new();
@@ -186,7 +186,7 @@ impl Bridge {
             .filter_map(|plugin| {
                 let entry = lock.plugins.get(plugin)?;
                 let text = store.manifest_text(entry).ok()?;
-                match crate::Manifest::parse(&text) {
+                match icebreak_plugins_ui::Manifest::parse(&text) {
                     Ok(manifest) => Some(manifest),
                     Err(error) => {
                         tracing::warn!(%plugin, %error, "an enabled plugin's manifest couldn't be read for the interface");

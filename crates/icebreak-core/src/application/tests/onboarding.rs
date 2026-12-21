@@ -1,16 +1,16 @@
 use super::*;
-use crate::chat::{
+use icebreak_discord_api::service::{Snapshot, Status};
+use icebreak_discord_proto::{
+    marked::{MarkedServer, ServerMarks},
+    ready::{Channel, Server},
+};
+use icebreak_protocol::chat::{
     DiscordCommand, OnboardingData, OnboardingOption, OnboardingPrompt, VerificationAnswer,
     VerificationField, VerificationForm, VerificationKind,
 };
-use icebreak_discord::{
-    marked::{MarkedServer, ServerMarks},
-    ready::{Channel, Server},
-    service::{Snapshot, Status},
-};
 
 fn onboarding_server(onboarding_needed: bool, pending: bool) -> Application {
-    let mut app = Application::default();
+    let mut app = new_application();
     let server = Server {
         id: "10".into(),
         name: "Icebreak".into(),

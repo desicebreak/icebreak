@@ -2,13 +2,12 @@
 //! thread beside it, or the New Thread form's first message), drag-and-drop
 //! onto the window with Discord's upload/refusal card, and attachment saving.
 
+use icebreak_model::chat::file_size;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
-use icebreak_core::{
-    application::Action,
-    chat::{self, Picture, Staged},
-    i18n::{self, tr},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Picture, Staged};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use crate::widgets::{Kind, button, small_button};
@@ -225,7 +224,7 @@ fn tray_of(w: &Window, staged: &[Staged], can_spoil: bool, place: Place) -> Opti
         .px(16.0)
         .pb(8.0)
         .gap(8.0)
-        .wrap();
+        .flex_wrap();
     for (index, file) in staged.iter().enumerate() {
         tiles = tiles.child(staged_tile(w, index, file, can_spoil, place));
     }
@@ -312,7 +311,7 @@ fn staged_tile(w: &Window, index: usize, file: &Staged, can_spoil: bool, place: 
                 .truncate(),
         )
         .child(
-            text(chat::file_size(file.size))
+            text(file_size(file.size))
                 .font(type_::SMALL)
                 .color(look.muted)
                 .truncate(),

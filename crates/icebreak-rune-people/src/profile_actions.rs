@@ -2,12 +2,11 @@
 //! friend, Block, and More actions.
 
 use crate::profile::WindowProfile;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, MenuChoice, ProfileView},
-    chat::{Profile, RelationshipChange},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, MenuChoice, ProfileView};
+use icebreak_model::chat::Profile;
+use icebreak_protocol::chat::RelationshipChange;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, TextEdit, col, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
@@ -72,7 +71,7 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
         );
     }
     let choices = w.client.app.person_choices(&profile.id);
-    let mut bar = row().w_full().gap(6.0).wrap();
+    let mut bar = row().w_full().gap(6.0).flex_wrap();
     let mut any = false;
     let id = &profile.id;
     if choices.contains(&MenuChoice::Message) {

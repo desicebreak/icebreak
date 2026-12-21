@@ -12,7 +12,7 @@ mod window_look;
 
 use std::path::Path;
 
-use icebreak_core::i18n::{fill, tr, trn};
+use icebreak_text::i18n::{fill, tr, trn};
 use icebreak_themes::theme::{self as palette, Custom};
 
 pub(super) use appearance::page as appearance_page;

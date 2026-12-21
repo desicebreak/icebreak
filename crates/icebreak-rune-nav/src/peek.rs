@@ -11,7 +11,9 @@
 use icebreak_rune_kit::times::WindowTimes;
 use std::time::Duration;
 
-use icebreak_core::{application::Action, chat::ChatMessage, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_model::chat::ChatMessage;
+use icebreak_text::i18n::tr;
 use rune::{El, Mods, Tx, WakeKey, col, el, row, text};
 
 use super::{channels, rail};
@@ -291,7 +293,7 @@ fn card(w: &Window, message: &ChatMessage) -> El {
             .as_ref()
             .and_then(|picture| icebreak_rune_kit::pictures::image(picture))
         {
-            Some(image) if files.len() < icebreak_core::chat::FOUND_PICTURES => {
+            Some(image) if files.len() < icebreak_model::chat::FOUND_PICTURES => {
                 files.push(image.max_w(300.0).max_h(160.0).radius(6.0));
             }
             _ => {
@@ -300,7 +302,7 @@ fn card(w: &Window, message: &ChatMessage) -> El {
         }
     }
     if !files.is_empty() {
-        let mut gallery = row().w_full().gap(4.0).wrap();
+        let mut gallery = row().w_full().gap(4.0).flex_wrap();
         for image in files {
             gallery = gallery.child(image);
         }

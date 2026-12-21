@@ -110,7 +110,7 @@ pub(super) fn choices(
     chosen: usize,
     pick: fn(&mut Window, usize),
 ) -> El {
-    let mut bar = row().w_full().gap(6.0).wrap();
+    let mut bar = row().w_full().gap(6.0).flex_wrap();
     for (index, label) in labels.iter().enumerate() {
         bar = bar.child(small_button(
             look,

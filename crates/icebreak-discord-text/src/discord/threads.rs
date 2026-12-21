@@ -1,4 +1,7 @@
 use super::*;
+use icebreak_model::chat::{
+    ForumTag, ListedThread, PostStarter, RecentMessage, ShownEmoji, ThreadPerson, notification_text,
+};
 
 /// Discord's epoch, in Unix milliseconds, from which snowflakes count.
 pub(super) const DISCORD_EPOCH: u64 = 1_420_070_400_000;
@@ -11,13 +14,13 @@ pub fn listed_thread(
     names: &icebreak_discord_proto::message::Names,
     thread: &icebreak_discord_proto::ready::Channel,
     marks: ChannelMarks,
-) -> Option<chat::ListedThread> {
+) -> Option<ListedThread> {
     let details = thread.thread.as_deref()?;
     let last = details
         .last_message
         .max(thread.id.parse().unwrap_or_default());
     let person = |user: &str| {
-        Some(chat::ThreadPerson {
+        Some(ThreadPerson {
             name: names.name(&server.id, user)?.to_owned(),
             avatar: names.avatar(Some(&server.id), user),
             color: server.color(names.roles(&server.id, user)),
@@ -27,7 +30,7 @@ pub fn listed_thread(
         .recent
         .as_deref()
         .map(|recent| recent_message(server, names, recent));
-    Some(chat::ListedThread {
+    Some(ListedThread {
         room: room_id(&server.id, &thread.id),
         name: thread.name.clone(),
         private: details.private,
@@ -63,11 +66,11 @@ pub fn recent_message(
     server: &icebreak_discord_proto::ready::Server,
     names: &icebreak_discord_proto::message::Names,
     recent: &icebreak_discord_proto::ready::Recent,
-) -> chat::RecentMessage {
-    chat::RecentMessage {
+) -> RecentMessage {
+    RecentMessage {
         author: thread_person(server, names, &recent.author),
         tag: server_tag(names.server_tag(&recent.author).cloned()),
-        text: one_line(&chat::notification_text(
+        text: one_line(&notification_text(
             &names.render(Some(server), &recent.content),
         )),
     }
@@ -79,8 +82,8 @@ pub(super) fn thread_person(
     server: &icebreak_discord_proto::ready::Server,
     names: &icebreak_discord_proto::message::Names,
     user: &str,
-) -> chat::ThreadPerson {
-    chat::ThreadPerson {
+) -> ThreadPerson {
+    ThreadPerson {
         name: names.name(&server.id, user).unwrap_or("Unknown").to_owned(),
         avatar: names.avatar(Some(&server.id), user),
         color: server.color(names.roles(&server.id, user)),
@@ -92,10 +95,10 @@ pub fn post_starter(
     server: &icebreak_discord_proto::ready::Server,
     names: &icebreak_discord_proto::message::Names,
     starter: &icebreak_discord_proto::forum::Starter,
-) -> chat::PostStarter {
-    chat::PostStarter {
+) -> PostStarter {
+    PostStarter {
         author: thread_person(server, names, &starter.author),
-        text: one_line(&chat::notification_text(
+        text: one_line(&notification_text(
             &names.render(Some(server), &starter.content),
         )),
         reaction: starter
@@ -113,14 +116,14 @@ pub(super) fn one_line(text: &str) -> String {
 }
 
 /// A forum's emoji as a tag or a card shows it.
-pub fn shown_emoji(emoji: &icebreak_discord_proto::forum::Emoji) -> chat::ShownEmoji {
+pub fn shown_emoji(emoji: &icebreak_discord_proto::forum::Emoji) -> ShownEmoji {
     use icebreak_discord_proto::forum::Emoji;
     match emoji {
-        Emoji::Unicode(text) => chat::ShownEmoji {
+        Emoji::Unicode(text) => ShownEmoji {
             text: text.clone(),
             picture: None,
         },
-        Emoji::Custom { id, name } => chat::ShownEmoji {
+        Emoji::Custom { id, name } => ShownEmoji {
             text: format!(":{name}:"),
             picture: Some(icebreak_discord_proto::ready::custom_emoji(id, false, 48)),
         },
@@ -128,11 +131,11 @@ pub fn shown_emoji(emoji: &icebreak_discord_proto::forum::Emoji) -> chat::ShownE
 }
 
 /// The tags a forum's posts may take, in its order.
-pub fn forum_tags(forum: &icebreak_discord_proto::forum::Forum) -> Vec<chat::ForumTag> {
+pub fn forum_tags(forum: &icebreak_discord_proto::forum::Forum) -> Vec<ForumTag> {
     forum
         .tags
         .iter()
-        .map(|tag| chat::ForumTag {
+        .map(|tag| ForumTag {
             id: tag.id.clone(),
             name: tag.name.clone(),
             emoji: tag.emoji.as_ref().map(shown_emoji),

@@ -1,11 +1,11 @@
 //! Moderation in a Discord server's settings: Safety Setup and Bans.
 
 use super::*;
-use crate::chat::{
+use icebreak_discord_proto::ready::permission;
+use icebreak_protocol::chat::{
     Ban, BansAction, GuildSettings, RoleMember, ServerSettingsChange, ServerSettingsPage,
     SettingsSection,
 };
-use icebreak_discord::ready::permission;
 
 const SERVER: &str = "discord:10";
 
@@ -124,8 +124,9 @@ fn safety_setup_saves_each_choice_as_its_made_and_puts_it_back_if_refused() {
     assert!(choose(&mut app, SafetyChoice::RequireMfa(true)).is_empty());
     change_server(&mut app, |server| server.owner_id = Some("1".into()));
     assert_eq!(app.mfa_rule(SERVER), MfaRule::OwnerWithoutMfa);
-    let mut snapshot = icebreak_discord::service::Snapshot::clone(app.discord.as_ref().unwrap());
-    snapshot.account = Some(icebreak_discord::service::Account {
+    let mut snapshot =
+        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
         avatar: String::new(),

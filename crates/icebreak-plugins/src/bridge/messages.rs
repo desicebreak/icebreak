@@ -89,13 +89,13 @@ pub enum Notice {
     /// the sentence saying why there is none.
     Fetched {
         url: String,
-        result: Result<crate::installing::Fetched, String>,
+        result: Result<icebreak_plugins_store::installing::Fetched, String>,
     },
     /// The marketplace was read, or why it couldn't be: its listings and
     /// icons, which are held only while the page that asked is open.
     Catalog {
         source: String,
-        result: Result<Box<crate::marketplace::Catalog>, String>,
+        result: Result<Box<icebreak_plugins_ui::marketplace::Catalog>, String>,
     },
     /// A guest asked Icebreak to do something only the application can: send a
     /// message, write the composer, notify, copy or open a page. The answer goes
@@ -125,7 +125,7 @@ pub enum Notice {
     /// What a plugin drew in a slot, or under a message, for the interface to
     /// keep and show. The runtime coalesces these, so a plugin that draws once
     /// per event costs one update per frame at most.
-    Slot(crate::slots::Output),
+    Slot(icebreak_plugins_ui::slots::Output),
     /// How a plugin says one person looks: the application keeps it under the
     /// pair the plugin was asked about, and every surface that shows that
     /// person reads it from there. `rank` is where the plugin sits in the
@@ -169,7 +169,7 @@ pub enum Notice {
     WebPicture {
         plugin: PluginId,
         url: String,
-        picture: Result<std::sync::Arc<crate::web_picture::WebPicture>, String>,
+        picture: Result<std::sync::Arc<icebreak_plugins_ui::web_picture::WebPicture>, String>,
     },
     /// A plugin set or took away the words after the window's title.
     WindowTitle {
@@ -237,7 +237,7 @@ pub enum AppCall {
     Notify {
         text: String,
         /// What a click on it does, when the plugin asked for one.
-        click: Option<Box<crate::ui::Click>>,
+        click: Option<Box<icebreak_plugins_ui::ui::Click>>,
         /// Its buttons, by id and words, checked.
         buttons: Vec<(String, String)>,
     },
@@ -497,7 +497,7 @@ impl Notice {
     /// The plugin a notice is from, when it names one: what the window is
     /// handling while it applies it.
     pub fn plugin(&self) -> Option<&str> {
-        use crate::slots::Output;
+        use icebreak_plugins_ui::slots::Output;
         match self {
             Notice::UploadHeld { plugin, .. }
             | Notice::SignIn { plugin, .. }

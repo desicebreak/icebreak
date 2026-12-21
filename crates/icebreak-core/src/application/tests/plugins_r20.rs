@@ -1,14 +1,15 @@
 //! Round 20 in the application: the APIs the waiting ports asked for.
 
 use super::*;
+use icebreak_protocol::chat::{Alert, PluginAlert};
 
 /// A room says what kind it is, its thread's parent, a voice channel's user
 /// limit, whether it's locked or read-only, and a group DM's other members;
 /// a plain text channel says the kind alone.
 #[test]
 fn a_room_says_its_kind_limit_lock_and_group_members() {
-    use crate::application::preview::preview_room;
-    use crate::plugins::world::room_view;
+    use icebreak_app_conversation::preview::preview_room;
+    use icebreak_app_state::plugins::world::room_view;
     let plain = room_view(
         &preview_room("discord:1:2", "general", false, 3),
         None,
@@ -32,8 +33,8 @@ fn a_room_says_its_kind_limit_lock_and_group_members() {
     );
     let stage = ChatRoom {
         voice: true,
-        mark: crate::chat::ChannelMark {
-            kind: crate::chat::MarkKind::Stage,
+        mark: icebreak_model::chat::ChannelMark {
+            kind: icebreak_model::chat::MarkKind::Stage,
             ..Default::default()
         },
         ..preview_room("discord:1:4", "Stage", false, 3)
@@ -65,9 +66,9 @@ fn a_room_says_its_kind_limit_lock_and_group_members() {
 /// the account as its own buttons do.
 #[test]
 fn a_plugin_quiets_declines_and_mutes_calls() {
-    use crate::plugins::bridge::more_calls::MoreCall;
-    use icebreak_discord::service::{Conversation, Snapshot, Status, VoiceMember};
+    use icebreak_discord_api::service::{Conversation, Snapshot, Status, VoiceMember};
     use icebreak_plugin_api::call::{HostReturn, VoiceDecline, VoiceIgnoreCall, VoiceSet};
+    use icebreak_plugins::bridge::more_calls::MoreCall;
     let person = |id: &str, name: &str| VoiceMember {
         user_id: id.into(),
         name: name.into(),
@@ -99,7 +100,7 @@ fn a_plugin_quiets_declines_and_mutes_calls() {
         ..Default::default()
     };
     let plugin = icebreak_plugin_api::PluginId::parse("com.example.calls").expect("an id");
-    let mut app = Application::default();
+    let mut app = new_application();
     app.apply(discord_event(snapshot(vec![], vec![])));
     let dm = "discord:@me:30".to_owned();
     // Nothing rings: declining is refused.
@@ -152,14 +153,14 @@ fn a_plugin_quiets_declines_and_mutes_calls() {
     // Mute and deafen go to the voice backend as the buttons' do.
     let (effects, answer) = app.plugins_call(
         &plugin,
-        crate::plugins::state::AppCall::VoiceSet(VoiceSet {
+        icebreak_app_state::plugins::state::AppCall::VoiceSet(VoiceSet {
             muted: Some(true),
             deafened: Some(true),
             ..VoiceSet::default()
         }),
     );
     assert!(matches!(answer, HostReturn::Ok(_)));
-    let voice: Vec<&crate::voice::Command> = effects
+    let voice: Vec<&icebreak_model::voice::Command> = effects
         .iter()
         .filter_map(|effect| match effect {
             Effect::Backend(Command::Voice(command)) => Some(command),
@@ -169,8 +170,8 @@ fn a_plugin_quiets_declines_and_mutes_calls() {
     assert!(matches!(
         voice.as_slice(),
         [
-            crate::voice::Command::Mute(true),
-            crate::voice::Command::Deafen(true)
+            icebreak_model::voice::Command::Mute(true),
+            icebreak_model::voice::Command::Deafen(true)
         ]
     ));
 }
@@ -180,8 +181,8 @@ fn a_plugin_quiets_declines_and_mutes_calls() {
 /// change nothing.
 #[test]
 fn the_windows_folded_categories_reach_a_plugins_rooms() {
-    use crate::application::preview::preview_room;
-    use crate::plugins::world::room_view;
+    use icebreak_app_conversation::preview::preview_room;
+    use icebreak_app_state::plugins::world::room_view;
     let mut app = connected();
     let before = app.state.list_changes;
     app.dispatch(Action::FoldedCategories(vec!["discord:1:9".into()]));
@@ -212,7 +213,7 @@ fn the_windows_folded_categories_reach_a_plugins_rooms() {
 /// as nothing.
 #[test]
 fn a_decorate_request_names_the_row_above_and_the_groups_start() {
-    use crate::application::plugins::events::decorate_request;
+    use icebreak_app_plugins::events::decorate_request;
     let said = |item: &str, sender: &str, at: u64| ChatMessage {
         id: item.into(),
         item: item.into(),
@@ -242,8 +243,8 @@ fn a_decorate_request_names_the_row_above_and_the_groups_start() {
     assert!(changed.first_of_group);
     assert_eq!(changed.previous_author, "7");
     let notice = ChatMessage {
-        notice: Some(crate::chat::Notice {
-            kind: crate::chat::NoticeKind::Joined,
+        notice: Some(icebreak_model::chat::Notice {
+            kind: icebreak_model::chat::NoticeKind::Joined,
             text: "joined the server.".into(),
         }),
         ..said("d:5", "9", 1_000)
@@ -256,22 +257,22 @@ fn a_decorate_request_names_the_row_above_and_the_groups_start() {
 /// wrote them, blank included, and `avatar: false` leaves the picture out.
 #[test]
 fn a_gating_plugin_blanks_a_notifications_words_and_drops_its_picture() {
-    use crate::plugins::bridge::more_calls::{MoreNotice, Shown};
     use icebreak_plugin_api::hook::NotificationPending;
+    use icebreak_plugins::bridge::more_calls::{MoreNotice, Shown};
     let data = tempfile::tempdir().expect("a data folder");
     let mut app = connected();
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     app.state.plugins = Some(Box::new(plugins));
-    let picture = Arc::new(crate::chat::Picture {
+    let picture = Arc::new(icebreak_model::chat::Picture {
         width: 1,
         height: 1,
-        rgba: crate::chat::Pixels::new(1, 1, vec![0; 4]),
+        rgba: icebreak_model::chat::Pixels::new(1, 1, vec![0; 4]),
         ..Default::default()
     });
-    let alert = chat::Alert {
+    let alert = Alert {
         room: "dm".into(),
         title: "Ann".into(),
         body: "hi".into(),
@@ -311,16 +312,16 @@ fn a_gating_plugin_blanks_a_notifications_words_and_drops_its_picture() {
 /// as posted.
 #[test]
 fn a_plugins_notification_held_for_a_toast_gate_shows_as_answered() {
-    use crate::plugins::bridge::more_calls::{MoreNotice, ToastShown};
     use icebreak_plugin_api::hook::ToastPending;
+    use icebreak_plugins::bridge::more_calls::{MoreNotice, ToastShown};
     let data = tempfile::tempdir().expect("a data folder");
     let mut app = connected();
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     app.state.plugins = Some(Box::new(plugins));
-    let alert = chat::Alert {
+    let alert = Alert {
         room: "dm".into(),
         title: "Timer plugin".into(),
         body: "time to go".into(),
@@ -329,7 +330,7 @@ fn a_plugins_notification_held_for_a_toast_gate_shows_as_answered() {
         mention: false,
         quiet: false,
         volume: None,
-        plugin: Some(chat::PluginAlert {
+        plugin: Some(PluginAlert {
             plugin: "com.example.timer".into(),
             click: false,
             id: String::new(),
@@ -405,10 +406,10 @@ fn a_plugins_notification_held_for_a_toast_gate_shows_as_answered() {
 /// `ui.colors` answers the person's theme as the window reported it.
 #[test]
 fn a_plugin_moves_idle_and_keeps_it_until_wake() {
-    use crate::plugins::bridge::more_calls::MoreCall;
-    use crate::plugins::slots::Slots;
-    use crate::plugins::ui::PluginName;
     use icebreak_plugin_api::call::{HostReturn, PresenceIdleOptions, PresenceWake};
+    use icebreak_plugins::bridge::more_calls::MoreCall;
+    use icebreak_plugins_ui::slots::Slots;
+    use icebreak_plugins_ui::ui::PluginName;
     let plugin = icebreak_plugin_api::PluginId::parse("com.example.idle").expect("an id");
     let mut app = connected();
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
@@ -474,12 +475,12 @@ fn a_plugin_moves_idle_and_keeps_it_until_wake() {
 
 #[test]
 fn a_plugin_hides_parts_and_sets_colours_while_it_runs() {
-    use crate::plugins::bridge::more_calls::MoreCall;
-    use crate::plugins::slots::Slots;
-    use crate::plugins::ui::{Part, PluginName};
     use icebreak_plugin_api::call::{HostReturn, UiColors, UiHideParts, UiSetColors};
+    use icebreak_plugins::bridge::more_calls::MoreCall;
+    use icebreak_plugins_ui::slots::Slots;
+    use icebreak_plugins_ui::ui::{Part, PluginName};
     let plugin = icebreak_plugin_api::PluginId::parse("com.example.looks").expect("an id");
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
         id: plugin.to_string(),
         name: "Looks".into(),

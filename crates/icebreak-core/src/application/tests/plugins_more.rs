@@ -1,15 +1,17 @@
 //! Round 14b in the application: what plugins ask of Icebreak's surfaces.
 
 use super::*;
-use crate::plugins::slots::{Output, Slots};
-use crate::plugins::ui::PluginName;
+use icebreak_model::chat::{VoiceMessage, VoicePlayback};
+use icebreak_plugins_ui::slots::{Output, Slots};
+use icebreak_plugins_ui::ui::PluginName;
+use icebreak_protocol::chat::Alert;
 
 /// A Discord channel open, with one plugin's slots kept.
 fn discord_channel() -> Application {
-    use icebreak_discord::ready::{Channel, Server};
+    use icebreak_discord_proto::ready::{Channel, Server};
     let mut app = connected();
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Online,
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Online,
         servers: vec![MarkedServer::from(Server {
             id: "10".into(),
             name: "Test".into(),
@@ -35,7 +37,7 @@ fn discord_channel() -> Application {
     app
 }
 
-fn ask(app: &mut Application, pref: crate::plugins::prefs::Pref) {
+fn ask(app: &mut Application, pref: icebreak_plugins_ui::prefs::Pref) {
     let slots = app.state.plugin_slots.as_mut().expect("slots");
     assert!(slots.apply(Output::Pref {
         plugin: "com.example.picky".into(),
@@ -47,8 +49,8 @@ fn ask(app: &mut Application, pref: crate::plugins::prefs::Pref) {
 /// them do so, and the GIF tab opens on the favourites.
 #[test]
 fn a_plugin_has_picks_go_into_the_composer() {
-    use crate::chat::Gif;
-    use crate::plugins::prefs::{PickerOptions, Pref};
+    use icebreak_model::chat::Gif;
+    use icebreak_plugins_ui::prefs::{PickerOptions, Pref};
     let mut app = discord_channel();
     ask(
         &mut app,
@@ -60,7 +62,7 @@ fn a_plugin_has_picks_go_into_the_composer() {
     );
     assert_eq!(app.plugin_picker().gif_insert, Some(true));
     app.dispatch(Action::OpenGifs);
-    assert_eq!(app.state.gifs.view, crate::application::GifView::Favorites);
+    assert_eq!(app.state.gifs.view, icebreak_app_state::GifView::Favorites);
     app.state.gifs.results = vec![Gif {
         id: Some("id-cat".into()),
         url: "https://klipy.com/gifs/cat".into(),
@@ -88,7 +90,7 @@ fn a_plugin_has_picks_go_into_the_composer() {
 /// A plugin's voice speed is what a voice message plays at.
 #[test]
 fn a_plugins_media_options_are_read_back_together() {
-    use crate::plugins::prefs::{MediaOptions, Pref};
+    use icebreak_plugins_ui::prefs::{MediaOptions, Pref};
     let mut app = discord_channel();
     ask(
         &mut app,
@@ -109,9 +111,9 @@ fn a_plugins_media_options_are_read_back_together() {
 /// back when it shows them again; a fresh call state is hidden again.
 #[test]
 fn a_plugin_hides_other_peoples_cameras() {
-    use crate::plugins::prefs::{HiddenVideo, Pref};
+    use icebreak_plugins_ui::prefs::{HiddenVideo, Pref};
     let mut app = discord_channel();
-    let person = |id: &str, local: bool| crate::voice::Participant {
+    let person = |id: &str, local: bool| icebreak_model::voice::Participant {
         id: id.into(),
         user: id.into(),
         person: id.into(),
@@ -125,12 +127,12 @@ fn a_plugin_hides_other_peoples_cameras() {
         connected: true,
         problem: None,
         streaming: false,
-        video: Some(crate::picture::Feed::new()),
+        video: Some(icebreak_model::picture::Feed::new()),
         avatar: None,
     };
-    let call = crate::voice::State {
+    let call = icebreak_model::voice::State {
         participants: vec![person("1", true), person("2", false), person("3", false)],
-        ..crate::voice::State::default()
+        ..icebreak_model::voice::State::default()
     };
     app.apply(Event::Voice(call.clone()));
     let cameras = |app: &Application| -> Vec<bool> {
@@ -172,8 +174,8 @@ fn a_plugin_hides_other_peoples_cameras() {
 /// group DM says it is one, and a DM with one person doesn't.
 #[test]
 fn a_channel_names_its_category_and_a_group_dm_says_so() {
-    use crate::application::preview::preview_room;
-    use crate::plugins::world::{World, room_view};
+    use icebreak_app_conversation::preview::preview_room;
+    use icebreak_app_state::plugins::world::{World, room_view};
     let general = ChatRoom {
         category: "Text Channels".into(),
         category_id: Some("discord:1:9".into()),
@@ -208,16 +210,16 @@ fn a_channel_names_its_category_and_a_group_dm_says_so() {
 /// one answered without it shows with it.
 #[test]
 fn a_gating_plugin_may_show_a_notification_without_its_sound() {
-    use crate::plugins::bridge::more_calls::{MoreNotice, Shown};
     use icebreak_plugin_api::hook::NotificationPending;
+    use icebreak_plugins::bridge::more_calls::{MoreNotice, Shown};
     let data = tempfile::tempdir().expect("a data folder");
     let mut app = discord_channel();
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     app.state.plugins = Some(Box::new(plugins));
-    let alert = |title: &str| chat::Alert {
+    let alert = |title: &str| Alert {
         room: "discord:10:21".into(),
         title: title.into(),
         body: "hi".into(),
@@ -250,14 +252,14 @@ fn a_gating_plugin_may_show_a_notification_without_its_sound() {
 /// its end; without it, it stays stopped, and a pause is no end.
 #[test]
 fn a_plugins_voice_loop_plays_a_voice_message_again() {
-    use crate::plugins::prefs::{MediaOptions, Pref};
+    use icebreak_plugins_ui::prefs::{MediaOptions, Pref};
     let mut app = discord_channel();
     app.apply(Event::Timeline {
         room: "discord:10:21".into(),
         messages: vec![Arc::new(ChatMessage {
             id: "1".into(),
             item: "d:1".into(),
-            voice: Some(chat::VoiceMessage {
+            voice: Some(VoiceMessage {
                 duration_ms: 5000,
                 waveform: [0, 128, 255].into(),
             }),
@@ -267,12 +269,12 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
     let play_to_the_end = |app: &mut Application| {
         app.dispatch(Action::ToggleVoiceMessage("d:1".into()));
         let playing = app.state.voice_message.clone().expect("playing");
-        app.apply(Event::VoiceMessage(Some(chat::VoicePlayback {
+        app.apply(Event::VoiceMessage(Some(VoicePlayback {
             loading: false,
             position_ms: 4900,
             ..playing.clone()
         })));
-        app.apply(Event::VoiceMessage(Some(chat::VoicePlayback {
+        app.apply(Event::VoiceMessage(Some(VoicePlayback {
             loading: false,
             playing: false,
             position_ms: 0,
@@ -299,7 +301,7 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
     // Paused part way: no end.
     let playing = app.state.voice_message.clone().expect("playing again");
     app.dispatch(Action::ToggleVoiceMessage("d:1".into()));
-    let effects = app.apply(Event::VoiceMessage(Some(chat::VoicePlayback {
+    let effects = app.apply(Event::VoiceMessage(Some(VoicePlayback {
         loading: false,
         playing: false,
         position_ms: 1200,
@@ -312,16 +314,16 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
 /// 100 percent; none leaves it as loud as the settings say.
 #[test]
 fn a_gating_plugin_sets_a_notifications_volume() {
-    use crate::plugins::bridge::more_calls::{MoreNotice, Shown};
     use icebreak_plugin_api::hook::NotificationPending;
+    use icebreak_plugins::bridge::more_calls::{MoreNotice, Shown};
     let data = tempfile::tempdir().expect("a data folder");
     let mut app = discord_channel();
-    let wake: std::sync::Arc<dyn Fn(crate::plugins::state::Notice) + Send + Sync> =
+    let wake: std::sync::Arc<dyn Fn(icebreak_app_state::plugins::state::Notice) + Send + Sync> =
         std::sync::Arc::new(|_| {});
-    let plugins =
-        crate::plugins::state::PluginState::open(data.path(), "0.1.0", wake).expect("plugins");
+    let plugins = icebreak_app_state::plugins::state::PluginState::open(data.path(), "0.1.0", wake)
+        .expect("plugins");
     app.state.plugins = Some(Box::new(plugins));
-    let alert = chat::Alert {
+    let alert = Alert {
         room: "discord:10:21".into(),
         title: "Ann".into(),
         body: "hi".into(),
@@ -362,9 +364,9 @@ fn a_gating_plugin_sets_a_notifications_volume() {
 #[test]
 #[cfg(feature = "discord")]
 fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
-    use crate::chat::DiscordCommand;
-    use crate::plugins::prefs::{PickerOptions, Pref};
-    use icebreak_discord::ready::{Channel, Emoji, Server};
+    use icebreak_discord_proto::ready::{Channel, Emoji, Server};
+    use icebreak_plugins_ui::prefs::{PickerOptions, Pref};
+    use icebreak_protocol::chat::DiscordCommand;
     use std::sync::Arc;
     let backend = |effects: Vec<Effect>| -> Vec<Command> {
         effects
@@ -400,8 +402,8 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     let mut app = connected();
     // No Nitro: "Test"'s still emoji are usable in its channel, its animated
     // one and the one its boosts no longer cover aren't; "Other"'s aren't.
-    app.apply(discord_event(icebreak_discord::service::Snapshot {
-        status: icebreak_discord::service::Status::Online,
+    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
+        status: icebreak_discord_api::service::Status::Online,
         servers: vec![
             MarkedServer::from(Server {
                 id: "10".into(),
@@ -427,7 +429,7 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
                     emoji("8", "pog", false, true),
                 ]
                 .into(),
-                stickers: Arc::new(vec![icebreak_discord::stickers::Sticker {
+                stickers: Arc::new(vec![icebreak_discord_proto::stickers::Sticker {
                     id: "7".into(),
                     name: "Hi".into(),
                     format: 1,
@@ -450,7 +452,7 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
         name: "Picky".into(),
     }])));
     let room = Some("discord:10:21");
-    let usable = |sets: &[crate::chat::EmojiSet]| -> Vec<String> {
+    let usable = |sets: &[icebreak_model::chat::EmojiSet]| -> Vec<String> {
         let mut ids: Vec<String> = sets
             .iter()
             .flat_map(|set| &set.emoji)
@@ -545,20 +547,18 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     };
     app.plugins_sticker_decided(
         "discord:10:21".into(),
-        crate::plugins::state::PreSend::Held { id: 1 },
+        icebreak_app_state::plugins::state::PreSend::Held { id: 1 },
     );
     assert_eq!(app.state.draft(), "still typing");
     app.dispatch(Action::OpenStickers);
     assert!(backend(app.dispatch(Action::PickSticker("7".into()))).is_empty());
     assert!(app.state.stickers.open, "the pending send keeps its slot");
-    let sent = backend(
-        app.apply(Event::Plugin(crate::application::plugins::News::Notice(
-            crate::plugins::state::Notice::SendReady {
-                id: 1,
-                draft: answered(Vec::new()),
-            },
-        ))),
-    );
+    let sent = backend(app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
+        icebreak_app_state::plugins::state::Notice::SendReady {
+            id: 1,
+            draft: answered(Vec::new()),
+        },
+    ))));
     assert_eq!(text_sent(&sent), [link]);
     assert!(stickers_sent(&sent).is_empty());
     assert_eq!(app.state.draft(), "still typing");
@@ -573,20 +573,18 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     // One that keeps the sticker sends it.
     app.plugins_sticker_decided(
         "discord:10:21".into(),
-        crate::plugins::state::PreSend::Held { id: 2 },
+        icebreak_app_state::plugins::state::PreSend::Held { id: 2 },
     );
     assert_eq!(app.state.draft(), "still typing");
-    let sent = backend(
-        app.apply(Event::Plugin(crate::application::plugins::News::Notice(
-            crate::plugins::state::Notice::SendReady {
-                id: 2,
-                draft: icebreak_plugin_api::hook::Draft {
-                    body: String::new(),
-                    ..answered(vec!["7".into()])
-                },
+    let sent = backend(app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
+        icebreak_app_state::plugins::state::Notice::SendReady {
+            id: 2,
+            draft: icebreak_plugin_api::hook::Draft {
+                body: String::new(),
+                ..answered(vec!["7".into()])
             },
-        ))),
-    );
+        },
+    ))));
     assert_eq!(stickers_sent(&sent), ["7"]);
     assert!(text_sent(&sent).is_empty());
 }

@@ -4,7 +4,7 @@ use super::*;
 /// lengths, which a save changes and a build changes again.
 pub(super) fn dev_stamp(folder: &Path) -> String {
     let mut stamp = String::new();
-    for name in [crate::MANIFEST, "plugin.luau"] {
+    for name in [icebreak_plugins_store::MANIFEST, "plugin.luau"] {
         let path = folder.join(name);
         let (length, at) = match std::fs::metadata(&path) {
             Ok(metadata) => {
@@ -65,7 +65,7 @@ impl Session {
             }
             return;
         }
-        match crate::installing::from_folder(folder) {
+        match icebreak_plugins_store::installing::from_folder(folder) {
             Ok(fetched) => {
                 let id = fetched.id.clone();
                 if id != *plugin {

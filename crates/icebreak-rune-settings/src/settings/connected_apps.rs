@@ -5,11 +5,12 @@
 
 use std::rc::Rc;
 
-use icebreak_core::{
-    application::{Action, account_key},
-    chat::{ADDABLE_SERVICES, AuthorizedApp, LinkedAccount, service_colour, service_name},
-    i18n::{self, tr},
+use icebreak_app_account::account_key;
+use icebreak_app_state::Action;
+use icebreak_protocol::chat::{
+    ADDABLE_SERVICES, AuthorizedApp, LinkedAccount, service_colour, service_name,
 };
+use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
 use super::Section;
@@ -316,7 +317,7 @@ fn app_card(w: &Window, app: &AuthorizedApp) -> El {
     let expanded = ui.expanded.as_deref() == Some(app.id.as_str());
     let busy = w.client.state().connected_apps.busy.contains(&app.id);
     let confirming = ui.confirming.as_deref() == Some(app.id.as_str());
-    let authorized = icebreak_core::clock::day(app.authorized_ms / 1000);
+    let authorized = icebreak_text::clock::day(app.authorized_ms / 1000);
     let id = app.id.clone();
     let head = row()
         .w_full()

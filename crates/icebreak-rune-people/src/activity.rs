@@ -2,13 +2,12 @@
 //! are playing, listening to or watching, as Discord's feed gives it. The
 //! eye hides the cards; the first three show until the panel is opened.
 
-use icebreak_core::{
-    application::{Action, AppState, Navigation},
-    chat::{ActivityKind, ChatMember, FeedEntry, Presence},
+use icebreak_app_state::{Action, AppState, Navigation, discord::parse_room};
+use icebreak_discord_proto::activity_feed::Kind;
+use icebreak_model::chat::{ActivityKind, ChatMember, FeedEntry, Presence};
+use icebreak_text::{
     clock,
-    discord::parse_room,
     i18n::{fill, tr},
-    icebreak_discord::activity_feed::Kind,
 };
 use rune::{El, col, el, row, text};
 

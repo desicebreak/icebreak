@@ -32,8 +32,8 @@ impl WindowCustomSounds for Window {
 
     fn remove_custom_sound(&mut self, slot: SoundSlot) {
         if let Err(error) = icebreak_rune_kit::custom_sounds::remove(self.client.root(), slot) {
-            self.around.custom_sound_error = Some(icebreak_core::i18n::fill(
-                icebreak_core::i18n::tr("Couldn't remove the sound. {}"),
+            self.around.custom_sound_error = Some(icebreak_text::i18n::fill(
+                icebreak_text::i18n::tr("Couldn't remove the sound. {}"),
                 &[&error.to_string()],
             ));
             return;

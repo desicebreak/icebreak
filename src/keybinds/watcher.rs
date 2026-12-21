@@ -3,7 +3,7 @@
 
 use std::{any::Any, collections::HashMap, sync::Arc};
 
-use icebreak_core::{
+use icebreak_protocol::{
     keybinds::{Reach, Status, Watched},
     runtime::BackgroundRuntime,
 };
@@ -72,8 +72,8 @@ impl Drop for Watcher {
         // What hears keys stops first, so nothing holds a key after this.
         drop(self.global.take());
         focused::remove();
-        icebreak_core::push_to_talk::hold(false);
-        icebreak_core::push_to_talk::hold_mute(false);
+        icebreak_audio::push_to_talk::hold(false);
+        icebreak_audio::push_to_talk::hold_mute(false);
     }
 }
 
@@ -110,7 +110,7 @@ fn start_global(
     report: Report,
     _sink: Sink,
 ) -> Option<Box<dyn Any>> {
-    report(focused_only(icebreak_core::i18n::tr(
+    report(focused_only(icebreak_text::i18n::tr(
         "Icebreak can't watch keys in other apps on this system yet",
     )));
     None

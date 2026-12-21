@@ -2,7 +2,7 @@
 //! themselves: Settings reads none, and hides the choice. `autostart.rs` is
 //! the desktop's.
 
-use icebreak_core::desktop::Autostart;
+use icebreak_protocol::desktop::Autostart;
 
 use icebreak_rune_kit::window::Window;
 

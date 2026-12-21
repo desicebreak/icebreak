@@ -20,7 +20,7 @@ pub(in super::super) fn notification(
             .unwrap_or_default(),
         content => content,
     };
-    let mut body = crate::chat::notification_text(&crate::spoiler::hide(
+    let mut body = icebreak_model::chat::notification_text(&icebreak_text::spoiler::hide(
         &discord.render(server.map(|server| &*server.server), text),
     ));
     if body.is_empty() {
@@ -138,7 +138,7 @@ pub(in super::super) fn found(
         body,
         author,
         formatted: ordinary,
-        time: crate::clock::time(timestamp),
+        time: icebreak_text::clock::time(timestamp),
         timestamp,
         edited: message.edited,
         attachments: message
@@ -188,7 +188,7 @@ pub(in super::super) fn used_command(
     guild: Option<&str>,
     server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
-) -> Option<crate::chat::UsedCommand> {
+) -> Option<icebreak_model::chat::UsedCommand> {
     if message.reply.is_some() {
         return None;
     }
@@ -207,7 +207,7 @@ pub(in super::super) fn used_command(
     let slash = interaction
         .command_type
         .is_none_or(|kind| kind == icebreak_discord_proto::message::CHAT_INPUT);
-    Some(crate::chat::UsedCommand {
+    Some(icebreak_model::chat::UsedCommand {
         user: named(user, &interaction.user),
         sender: discord::sender_id(user),
         avatar: (!user.is_empty()).then(|| discord.avatar(guild, user)),
@@ -228,11 +228,13 @@ pub(in super::super) fn used_command(
 }
 
 /// A Discord voice message's recording, as its card shows it.
-pub(in super::super) fn chat_voice(message: &Message) -> Option<crate::chat::VoiceMessage> {
+pub(in super::super) fn chat_voice(
+    message: &Message,
+) -> Option<icebreak_model::chat::VoiceMessage> {
     message
         .voice
         .as_ref()
-        .map(|voice| crate::chat::VoiceMessage {
+        .map(|voice| icebreak_model::chat::VoiceMessage {
             duration_ms: voice.duration_ms,
             waveform: voice.waveform.clone(),
         })
@@ -246,9 +248,9 @@ pub(in super::super) fn chat_notice(
     guild: Option<&str>,
     server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
-) -> Option<crate::chat::Notice> {
-    use crate::chat::NoticeKind;
+) -> Option<icebreak_model::chat::Notice> {
     use icebreak_discord_proto::message::Notice;
+    use icebreak_model::chat::NoticeKind;
     let group = guild.is_none();
     let resolve = |target: &Option<(String, String)>| {
         target.as_ref().map(|(id, fallback)| {
@@ -311,7 +313,7 @@ pub(in super::super) fn chat_notice(
             "changed the group icon.".to_owned(),
         ),
     };
-    Some(crate::chat::Notice { kind, text })
+    Some(icebreak_model::chat::Notice { kind, text })
 }
 
 /// What a notice, such as a pin or a call, says: its author's name, then

@@ -3,9 +3,9 @@
 //! and fails on a frame that draws the row without what was there before.
 
 use super::*;
-use crate::plugins::slots::{Badge, Output, Slots};
-use crate::plugins::state::Notice;
-use crate::plugins::ui::PluginName;
+use icebreak_app_state::plugins::state::Notice;
+use icebreak_plugins_ui::slots::{Badge, Output, Slots};
+use icebreak_plugins_ui::ui::PluginName;
 
 const TAGS: &str = "dev.local.tags";
 const BADGES: &str = "dev.local.badges";
@@ -53,7 +53,7 @@ fn with_badgers() -> Application {
 
 fn answer(app: &mut Application, plugin: &str, member: &str, text: &str) {
     let badge = Badge::parse(&serde_json::json!({ "text": text })).expect("a badge");
-    app.apply(Event::Plugin(crate::application::plugins::News::Notice(
+    app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
         Notice::Slot(Output::MemberBadge {
             plugin: plugin.into(),
             member: member.into(),

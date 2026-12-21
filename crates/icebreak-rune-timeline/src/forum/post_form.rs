@@ -2,12 +2,10 @@
 //! guidelines, and its first message with files, Post making it.
 
 use crate::forum::WindowForum;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, NewPost, POST_TAGS},
-    chat::{ChatRoom, ForumTag},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, NewPost, POST_TAGS};
+use icebreak_model::chat::{ChatRoom, ForumTag};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use icebreak_rune_kit::{
@@ -69,7 +67,7 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
     let choices = app.post_tags(&room.id);
     if !choices.is_empty() {
         let more = form_.tags.len() < POST_TAGS;
-        let mut chips = row().w_full().gap(6.0).items_center().wrap();
+        let mut chips = row().w_full().gap(6.0).items_center().flex_wrap();
         for id in &form_.tags {
             if let Some(tag) = choices.iter().find(|tag| &tag.id == id) {
                 chips = chips.child(chosen_tag(w, tag, posting));

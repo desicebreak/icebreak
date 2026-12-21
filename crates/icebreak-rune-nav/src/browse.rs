@@ -4,10 +4,8 @@
 //! list follows it and a button that opens it; a category's Follow category
 //! switch follows every channel in it, whose boxes then change only with it.
 
-use icebreak_core::{
-    application::{Action, BrowseChannels, BrowsedChannel, BrowsedKind},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, BrowseChannels, BrowsedChannel, BrowsedKind};
+use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, line, small_button};

@@ -4,12 +4,10 @@
 //! hasn't said.
 
 use crate::profile::WindowProfile;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, Navigation, ProfileTab, ProfileView},
-    chat::{Presence, Profile, Wishlist},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{Action, Navigation, ProfileTab, ProfileView};
+use icebreak_model::chat::{Presence, Profile, Wishlist};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 use super::{
@@ -234,7 +232,7 @@ fn empty_tab(w: &Window, view: &ProfileView, tab: Tab) -> El {
     let look = &w.look;
     let profile = &view.profile;
     let own = profile_look::own(w.client.state(), profile);
-    let bot = w.client.state().relation(&profile.id) == icebreak_core::application::Relation::Bot;
+    let bot = w.client.state().relation(&profile.id) == icebreak_app_state::Relation::Bot;
     let (heading, body) = match tab {
         Tab::Activity if own => (
             tr("You don't have any activity here").to_owned(),
@@ -277,7 +275,7 @@ fn empty_tab(w: &Window, view: &ProfileView, tab: Tab) -> El {
         && w.client
             .app
             .person_choices(&profile.id)
-            .contains(&icebreak_core::application::MenuChoice::Message)
+            .contains(&icebreak_app_state::MenuChoice::Message)
     {
         let user = profile.id.clone();
         words = words.child(small_button(

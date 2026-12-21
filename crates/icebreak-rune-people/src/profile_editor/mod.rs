@@ -13,11 +13,9 @@ mod servers;
 mod styles;
 mod tags;
 
-use icebreak_core::{
-    application::{Action, ProfileEditor, ProfileText},
-    chat::ProfilePicture,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, ProfileEditor, ProfileText};
+use icebreak_protocol::chat::ProfilePicture;
+use icebreak_text::i18n::{self, tr};
 use rune::El;
 
 pub use form::page;
@@ -206,7 +204,7 @@ impl WindowProfileEditor for Window {
 
 /// The words that say a text is too long, if it is.
 fn too_long(core: &ProfileEditor, field: ProfileText) -> Option<String> {
-    use icebreak_core::application::{BIO_LIMIT, NAME_LIMIT, PRONOUNS_LIMIT};
+    use icebreak_app_state::{BIO_LIMIT, NAME_LIMIT, PRONOUNS_LIMIT};
     (core.too_long() == Some(field)).then(|| match field {
         ProfileText::Name if core.main() => i18n::fill(
             tr("A display name can be up to {} characters."),
@@ -230,9 +228,7 @@ const SWATCHES: [u32; 9] = [
 
 /// A banner colour's code as 0xRRGGBB, if it's one.
 pub(super) fn parse_colour(code: &str) -> Option<u32> {
-    icebreak_core::application::parse_colour(code)
-        .ok()
-        .flatten()
+    icebreak_app_state::parse_colour(code).ok().flatten()
 }
 
 /// A picture of the card as it would be saved: a new one's preview, what
@@ -319,7 +315,7 @@ pub(super) fn preview(w: &Window, core: &ProfileEditor, width: f32) -> El {
     }
     if !bio.is_empty() {
         details = details.child(
-            text(icebreak_core::clock::render_timestamps(&bio))
+            text(icebreak_app_state::timestamps::render_timestamps(&bio))
                 .font(type_::ROW)
                 .color(look.text)
                 .wrap(),

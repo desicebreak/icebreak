@@ -1,51 +1,22 @@
-//! Shared client behavior. UI adapters dispatch actions and render the resulting state.
+//! What the application needs above its areas: `dispatch` and `apply`, which send every action
+//! and event to the area that handles it, the linked Discord account's methods, and the
+//! hook tables' `install`. The state is `icebreak-app-state` and the areas are the
+//! `icebreak-app-*` crates; see `docs/architecture.md`.
 
-mod account;
-pub mod action;
-mod admin;
-mod conversation;
-mod discord_account;
+pub mod discord_account;
 mod dispatch;
-mod expressions;
-#[cfg(feature = "plugins")]
-pub mod plugins;
-pub mod state;
-pub use dispatch::install;
-
-pub use account::{
-    account_key, connected_apps, gift, join, mfa, oauth, profile_editor, profiles, scheduled_event,
-};
-pub(crate) use account::{dm_profile, keep_board, names_games, same_board};
-pub use admin::{
-    arrange, channel_groups, channel_permission, channel_settings, emoji_name, places,
-    server_settings,
-};
-pub use conversation::{
-    activity_panel, aside, browse, calls, commands, compose, cosmetics, custom_link,
-    default_thread_name, emoji, emoji_card, emoji_for, ephemeral, forum, header, interactions,
-    members, messages, new_post, onboarding, pack_sticker, peek, pictures, place_search, preview,
-    remembered, rooms, server, session, slash, sticker, threads, unicode_link, unreads,
-};
-pub(crate) use conversation::{call_sounds, has_markdown, preview_members, sample_actions};
+pub use dispatch::{install, new_application};
 #[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
-pub use conversation::{member_server, with_clubs};
-pub use expressions::{gifs, polls, reactions, stickers};
-pub use state::*;
+mod member_fixture;
+#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
+pub use member_fixture::{member_server, with_clubs};
 
-/// The traits of every area: what a caller needs in scope to call the application's methods.
-pub mod prelude {
-    pub use super::account::traits::*;
-    pub use super::admin::traits::*;
-    pub use super::conversation::traits::*;
-    pub use super::discord_account::DiscordAccountActions;
+/// The traits this crate defines on `Application`: the linked Discord account's methods and
+/// the dispatcher's. The areas' traits come from their crates' preludes.
+pub(crate) mod prelude {
+    pub use super::discord_account::traits::*;
     pub use super::dispatch::*;
-    pub use super::expressions::traits::*;
-    #[cfg(feature = "plugins")]
-    pub use super::plugins::traits::*;
 }
-#[cfg(test)]
-use prelude::*;
-use state::prelude::*;
 
 #[cfg(test)]
 mod tests;

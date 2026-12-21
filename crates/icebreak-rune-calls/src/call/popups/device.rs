@@ -1,14 +1,11 @@
 //! The device menus: the device to use, its volume, and on the input side
 //! the microphone's level and noise suppression.
 
-use icebreak_core::{
-    application::Action,
-    i18n::{self, tr},
-    meter::InputMeter,
-    noise::Suppressor,
-    voice::{self, Command},
-    volume::MAX_PERCENT,
-};
+use icebreak_app_state::Action;
+use icebreak_audio::{meter::InputMeter, noise::Suppressor, volume::MAX_PERCENT};
+use icebreak_model::voice::Command;
+use icebreak_model::voice::{Device, NAMED};
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
 use super::{close, popup_row};
@@ -26,10 +23,7 @@ const DEFAULT_DEVICE: &str = "name:default: ";
 /// A device menu's rows and the chosen one's: without a choice, voice uses
 /// the system's default, listed first; a chosen device that isn't connected
 /// shows last, as not connected.
-pub fn device_rows(
-    devices: &[voice::Device],
-    chosen: Option<&str>,
-) -> (Vec<String>, Option<usize>) {
+pub fn device_rows(devices: &[Device], chosen: Option<&str>) -> (Vec<String>, Option<usize>) {
     let mut rows: Vec<String> = devices
         .iter()
         .map(|device| device_label(&device.name))
@@ -48,7 +42,7 @@ pub fn device_rows(
                 })
                 .unwrap_or_else(|| {
                     let name = chosen
-                        .strip_prefix(voice::NAMED)
+                        .strip_prefix(NAMED)
                         .map_or_else(|| tr("Chosen device").to_owned(), device_label);
                     rows.push(i18n::fill(tr("{} (not connected)"), &[&name]));
                     rows.len() - 1
@@ -78,10 +72,10 @@ fn device_volume(w: &mut Window, input: bool, value: u32, done: bool) {
         "speaker_volume"
     };
     let gain = |value: Option<u16>| {
-        icebreak_core::volume::from_slider(f32::from(value.unwrap_or(100).min(MAX_PERCENT)))
+        icebreak_audio::volume::from_slider(f32::from(value.unwrap_or(100).min(MAX_PERCENT)))
     };
-    icebreak_core::volume::set_microphone(gain(voice.microphone_volume));
-    icebreak_core::volume::set_speakers(gain(voice.speaker_volume));
+    icebreak_audio::volume::set_microphone(gain(voice.microphone_volume));
+    icebreak_audio::volume::set_speakers(gain(voice.speaker_volume));
     if done {
         w.prefs.set_value(key, &value);
     }
@@ -103,7 +97,7 @@ pub fn choose_suppressor(w: &mut Window, suppressor: Suppressor) {
         w.areas.calls.noise_last = suppressor;
     }
     w.prefs.voice.noise_suppression = suppressor;
-    icebreak_core::noise::set(suppressor);
+    icebreak_audio::noise::set(suppressor);
     w.prefs.set_value("noise_suppression", &suppressor);
 }
 
@@ -288,7 +282,7 @@ fn noise_choices(w: &Window) -> El {
 /// The soundboard's volume, from the soundboard button.
 pub fn soundboard_slider(w: &Window) -> El {
     let value = w.areas.calls.soundboard_volume.unwrap_or_else(|| {
-        icebreak_core::volume::to_slider(w.client.state().soundboard_volume / 100.0)
+        icebreak_audio::volume::to_slider(w.client.state().soundboard_volume / 100.0)
             .round()
             .clamp(0.0, 100.0) as u32
     });
@@ -328,7 +322,7 @@ fn input_level(w: &Window) -> El {
             look.line
         }));
     }
-    let note = if !icebreak_core::meter::AVAILABLE {
+    let note = if !icebreak_audio::meter::AVAILABLE {
         Some(tr("The level meter isn't available on this system yet."))
     } else if w.areas.calls.meter.as_ref().is_some_and(InputMeter::failed) {
         Some(tr(

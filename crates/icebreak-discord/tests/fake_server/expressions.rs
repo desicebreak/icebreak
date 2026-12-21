@@ -9,7 +9,7 @@ async fn saves_favourite_emoji_without_changing_gifs_or_usage() {
         Fixture::start("saves_favourite_emoji_without_changing_gifs_or_usage").await;
     let (gifs, before) = discord.favorite_gifs_and_emojis().await.unwrap();
     assert!(!gifs.is_empty());
-    fn names(used: &[(String, icebreak_discord::frecency::Uses)]) -> Vec<&str> {
+    fn names(used: &[(String, icebreak_discord_proto::frecency::Uses)]) -> Vec<&str> {
         used.iter().map(|(name, _)| name.as_str()).collect()
     }
     assert_eq!(
@@ -44,8 +44,8 @@ async fn keeps_emoji_and_stickers_as_discords_client_does() {
     let png = base64::engine::general_purpose::STANDARD
         .decode(dot)
         .unwrap();
-    let code = |error: anyhow::Error| icebreak_discord::api::code(&error);
-    let names = |emojis: &[icebreak_discord::server_settings::GuildEmoji]| {
+    let code = |error: anyhow::Error| icebreak_discord_api::api::code(&error);
+    let names = |emojis: &[icebreak_discord_proto::server_settings::GuildEmoji]| {
         emojis
             .iter()
             .map(|emoji| emoji.name.clone())
@@ -217,7 +217,7 @@ async fn picks_the_stickers_of_the_default_packs() {
     );
     assert_eq!(
         packs[0].stickers[1].format,
-        icebreak_discord::ready::STICKER_GIF
+        icebreak_discord_proto::ready::STICKER_GIF
     );
     assert!(
         packs[0].stickers[1].picture().contains("/stickers/")
@@ -225,7 +225,9 @@ async fn picks_the_stickers_of_the_default_packs() {
         "a GIF sticker is the media proxy's"
     );
     let lottie = &packs[1].stickers[0];
-    assert!(icebreak_discord::ready::lottie_sticker(&lottie.picture()));
+    assert!(icebreak_discord_proto::ready::lottie_sticker(
+        &lottie.picture()
+    ));
 
     // Kept on disk by the app beside its account cache, which this test has
     // none of; `cache`'s own tests read and write them.
@@ -250,7 +252,7 @@ async fn picks_the_stickers_of_the_default_packs() {
     assert!(
         owned
             .iter()
-            .any(|sticker| sticker.format == icebreak_discord::ready::STICKER_GIF),
+            .any(|sticker| sticker.format == icebreak_discord_proto::ready::STICKER_GIF),
         "the server's GIF sticker comes too"
     );
 
@@ -284,7 +286,7 @@ async fn picks_the_stickers_of_the_default_packs() {
     .await;
     assert_eq!(reply.attachments[0].shown, Shown::Sticker);
     assert!(
-        matches!(&reply.reply, Some(icebreak_discord::message::Reply::Message { id, .. }) if *id == sent.id),
+        matches!(&reply.reply, Some(icebreak_discord_proto::message::Reply::Message { id, .. }) if *id == sent.id),
         "the sticker replies: {:?}",
         reply.reply
     );
@@ -364,7 +366,7 @@ async fn finds_gifs_as_discords_client_does() {
 
     // Sent, the link unfurls into an image embed whose picture moves and
     // keeps the link, which Discord's client stars it by.
-    let nonce = icebreak_discord::message::nonce();
+    let nonce = icebreak_discord_proto::message::nonce();
     let sent = discord
         .send(guild, general, &linked, sending(&nonce, None), vec![])
         .await
@@ -385,7 +387,7 @@ async fn finds_gifs_as_discords_client_does() {
     discord.delete(general, &sent.id).await.unwrap();
 
     // Adding one keeps them all, and every session hears of it.
-    favorites.push(icebreak_discord::gifs::Favorite {
+    favorites.push(icebreak_discord_proto::gifs::Favorite {
         url: found[0].url.clone(),
         src: found[0].src.clone(),
         video: false,
@@ -411,7 +413,7 @@ async fn keeps_server_sounds_as_discords_client_does() {
     let fixture = Fixture::start("keeps_server_sounds_as_discords_client_does").await;
     let discord = &fixture.discord;
     let guild = fixture.guild.as_str();
-    let names = |sounds: &[icebreak_discord::server_settings::GuildSoundboardSound]| {
+    let names = |sounds: &[icebreak_discord_proto::server_settings::GuildSoundboardSound]| {
         sounds
             .iter()
             .map(|sound| sound.name.clone())

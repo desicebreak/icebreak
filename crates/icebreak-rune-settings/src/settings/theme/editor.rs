@@ -6,7 +6,7 @@
 use crate::settings::WindowSettings2;
 use std::path::Path;
 
-use icebreak_core::i18n::{fill, tr};
+use icebreak_text::i18n::{fill, tr};
 use icebreak_themes::theme::{self as palette, Custom};
 use rune::{El, col, el, row, text, text_input};
 

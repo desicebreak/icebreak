@@ -52,7 +52,7 @@ impl MicrophoneThread {
                 // Held up past the microphone's buffer by a game or a
                 // stream's encoder, it loses audio, and the call sends
                 // gaps: others hear a robotic voice.
-                crate::audio_io::raise_capture_priority();
+                icebreak_audio::audio_io::raise_capture_priority();
                 let mut denoiser = None;
                 for request in waiting {
                     denoiser = request.run(denoiser);
@@ -108,7 +108,7 @@ pub(super) struct MeterShared {
 
 impl GateMeter {
     /// Starts measuring `microphone`, a device id from
-    /// [`crate::voice::State`], or the system default for `None`.
+    /// [`icebreak_model::voice::State`], or the system default for `None`.
     /// With `listen`, plays it through `speaker` (or the default) as
     /// well, after the processing and before the gate. Tests
     /// (`test-fixtures`) open no device: it reads silence.
@@ -129,15 +129,15 @@ impl GateMeter {
         let playback = listen.then(|| {
             let (send, receive) = mpsc::sync_channel::<Vec<i16>>(4);
             // A stereo microphone plays back in stereo.
-            let channels = crate::voice_modules::get().channels();
+            let channels = icebreak_audio::voice_modules::get().channels();
             let speaker = speaker.map(str::to_owned);
             let worker = shared.clone();
             let spawned = thread::Builder::new()
                 .name("icebreak-mic-test-playback".into())
                 .spawn(move || {
                     let result = (|| -> Result<()> {
-                        crate::audio_io::raise_thread_priority("mic-test");
-                        let mut output = crate::audio_io::Output::<i16>::open(
+                        icebreak_audio::audio_io::raise_thread_priority("mic-test");
+                        let mut output = icebreak_audio::audio_io::Output::<i16>::open(
                             speaker.as_deref(),
                             "Icebreak microphone test",
                             SAMPLE_RATE,
@@ -150,7 +150,7 @@ impl GateMeter {
                                     if worker.stop.load(Ordering::Relaxed) {
                                         break;
                                     }
-                                    let volume = crate::volume::speakers();
+                                    let volume = icebreak_audio::volume::speakers();
                                     for sample in &mut block {
                                         *sample = (f32::from(*sample) * volume)
                                             .clamp(-32768.0, 32767.0)

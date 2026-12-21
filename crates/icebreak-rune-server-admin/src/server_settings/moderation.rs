@@ -2,15 +2,14 @@
 //! Safety Setup goes to Discord as it's made; Bans lists the server's bans a
 //! page at a time, found by username or id, a ban's dialog lifting it.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{
-        Action, BanInput, BansPage, MfaRule, SafetyChoice, SafetyPage, ServerSettings,
-        SettingsChoice,
-    },
-    chat::{Permission, RoleMember},
-    i18n::{self, later, tr},
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{
+    Action, BanInput, BansPage, MfaRule, SafetyChoice, SafetyPage, ServerSettings, SettingsChoice,
 };
+use icebreak_model::chat::Permission;
+use icebreak_protocol::chat::RoleMember;
+use icebreak_text::i18n::{self, later, tr};
 use rune::{El, col, el, row, text};
 
 use super::over;

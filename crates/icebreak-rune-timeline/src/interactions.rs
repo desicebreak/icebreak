@@ -1,11 +1,9 @@
 //! Discord bot interactive message components (buttons, select menus, cards)
 //! and window-local sync state for bot interaction modals and select menus.
 
-use icebreak_core::{
-    application::Action,
-    chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage},
-    i18n::tr,
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage};
+use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
 
 use icebreak_rune_kit::widgets::line;
@@ -176,7 +174,7 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
             r
         }
         CardRow::Buttons(buttons) => {
-            let mut r = row().w_full().gap(6.0).wrap();
+            let mut r = row().w_full().gap(6.0).flex_wrap();
             for (bi, btn) in buttons.iter().enumerate() {
                 r = r.child(card_button(
                     w,
@@ -313,7 +311,7 @@ fn store_link(w: &Window, item: &str, btn: &CardButton) -> Option<String> {
     let app = message.application_id.clone().or_else(|| {
         message
             .bot
-            .then(|| icebreak_core::discord::sender_user(&message.sender))
+            .then(|| icebreak_app_state::discord::sender_user(&message.sender))
             .flatten()
             .map(str::to_owned)
     })?;

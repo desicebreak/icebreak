@@ -9,10 +9,8 @@
 
 #[cfg(feature = "plugins")]
 use crate::tabs::WindowPluginsTabs;
-use icebreak_core::{
-    application::Action,
-    plugins::ui::{self, UiOverrides},
-};
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::ui::{self, UiOverrides};
 use rune::Color;
 
 pub use icebreak_rune_kit::ui::plugins::Worn;

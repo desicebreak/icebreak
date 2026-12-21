@@ -1,7 +1,6 @@
 //! The open conversation: its header, its messages, who is typing and the
 //! composer (docs/client/timeline.md, docs/client/writing.md).
 
-use icebreak_core::i18n::tr;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -11,6 +10,7 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::tabs::WindowPluginsTabs;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use super::timeline;
@@ -139,6 +139,6 @@ fn detached_bar(w: &Window) -> El {
             "timeline/jump-present",
             tr("Jump to present"),
             Kind::Primary,
-            |w| w.dispatch(icebreak_core::application::Action::JumpToPresent),
+            |w| w.dispatch(icebreak_app_state::Action::JumpToPresent),
         ))
 }

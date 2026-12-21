@@ -3,10 +3,8 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use icebreak_core::{
-    application::Action,
-    chat::{ProfilePicture, ServerPicture},
-};
+use icebreak_app_state::Action;
+use icebreak_protocol::chat::{ProfilePicture, ServerPicture};
 
 const EVERY: Duration = Duration::from_millis(500);
 
@@ -24,10 +22,10 @@ pub fn path() -> Option<PathBuf> {
 /// environment and so this file, and would otherwise run every earlier
 /// command again, closing itself into the tray.
 pub fn watch(
-    runtime: &icebreak_core::runtime::BackgroundRuntime,
+    runtime: &icebreak_protocol::runtime::BackgroundRuntime,
     path: PathBuf,
     send: impl Fn(String) + Send + 'static,
-) -> icebreak_core::runtime::BackgroundTask<()> {
+) -> icebreak_protocol::runtime::BackgroundTask<()> {
     runtime.spawn(async move {
         let mut handled = std::fs::read_to_string(&path).map_or(0, |text| backlog(&text));
         loop {

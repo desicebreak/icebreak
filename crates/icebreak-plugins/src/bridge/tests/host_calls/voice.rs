@@ -133,7 +133,7 @@ fn hidden_video_is_checked_and_needs_voice_control() {
         asked
             .iter()
             .any(|notice| matches!(notice, Notice::Slot(slots::Output::Pref {
-        pref: crate::prefs::Pref::HideVideo(Some(hidden)), ..
+        pref: icebreak_plugins_ui::prefs::Pref::HideVideo(Some(hidden)), ..
     }) if !hidden.all && hidden.people == ["42", "7"]))
     );
     for wrong in [
@@ -154,7 +154,7 @@ fn hidden_video_is_checked_and_needs_voice_control() {
     assert!(notices.try_iter().any(|notice| matches!(
         notice,
         Notice::Slot(slots::Output::Pref {
-            pref: crate::prefs::Pref::HideVideo(None),
+            pref: icebreak_plugins_ui::prefs::Pref::HideVideo(None),
             ..
         })
     )));
@@ -173,7 +173,7 @@ fn hidden_video_is_checked_and_needs_voice_control() {
 /// beats a list.
 #[test]
 fn hidden_video_reads_together_across_plugins() {
-    use crate::prefs::{HiddenVideo, Pref, Prefs};
+    use icebreak_plugins_ui::prefs::{HiddenVideo, Pref, Prefs};
     let mut prefs = Prefs::default();
     assert!(prefs.set(
         0,

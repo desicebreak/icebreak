@@ -15,8 +15,8 @@ mod news;
 
 pub use icebreak_plugins::bridge::messages::Notice;
 pub use icebreak_plugins::bridge::more_calls::MoreCall;
-pub use icebreak_plugins::media::MAX_BYTES as MEDIA_MAX_BYTES;
-pub use icebreak_plugins::rates::Note;
-pub use icebreak_plugins::registry::Subscriptions;
-pub use icebreak_plugins::slots::Output;
+pub use icebreak_plugins_store::media::MAX_BYTES as MEDIA_MAX_BYTES;
+pub use icebreak_plugins_store::rates::Note;
+pub use icebreak_plugins_store::registry::Subscriptions;
+pub use icebreak_plugins_ui::slots::Output;
 pub use news::{News, content_type, envelope, web_avatar};

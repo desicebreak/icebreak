@@ -2,12 +2,11 @@
 //! post's title, tags and archiving: where it goes or what deleting does, a
 //! new channel's kind, the name, and the button.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{Action, ChannelAsk, ChannelDialog, POST_TAGS},
-    chat::{ChannelKind, ChannelSettings, Permission},
-    i18n::{self, tr},
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_admin::prelude::*;
+use icebreak_app_state::{Action, ChannelAsk, ChannelDialog, POST_TAGS};
+use icebreak_model::chat::{ChannelKind, ChannelSettings, Permission};
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, col, row, text, text_input};
 
 use super::{WIDE, checkbox, choices, frame};

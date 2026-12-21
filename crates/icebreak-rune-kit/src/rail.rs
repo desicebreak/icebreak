@@ -10,12 +10,9 @@ use std::{
     sync::Arc,
 };
 
-use icebreak_core::{
-    application::{AppState, DmScreen, Navigation},
-    chat::{ChatRoom, ChatServer, GroupAvatar, MarkKind},
-    discord,
-    i18n::tr,
-};
+use icebreak_app_state::{AppState, DmScreen, Navigation, discord};
+use icebreak_model::chat::{ChatRoom, ChatServer, GroupAvatar, MarkKind};
+use icebreak_text::i18n::tr;
 
 /// Discord's colour for a folder that wasn't given one.
 pub const FOLDER_COLOR: u32 = 0x5865f2;
@@ -299,7 +296,7 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         })
         .map(|room| Item {
             icon: room.avatar.clone(),
-            group: (room.network == icebreak_core::network::Network::Discord
+            group: (room.network == icebreak_model::network::Network::Discord
                 && room.person.is_none()
                 && room.avatar.is_none())
             .then(|| room.group_avatars.clone())

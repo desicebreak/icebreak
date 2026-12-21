@@ -5,10 +5,10 @@
 //! its profile only to its members says so, one that failed to load offers
 //! to try again, and Go to Server shows for a server this account is in.
 
-use icebreak_core::{
-    application::{Action, AppState, Navigation},
-    chat::ServerTag,
-    clock, discord,
+use icebreak_app_state::{Action, AppState, Navigation, discord};
+use icebreak_model::chat::ServerTag;
+use icebreak_text::{
+    clock,
     i18n::{self, tr},
 };
 use rune::{El, col, el, row, text};
@@ -62,7 +62,7 @@ fn card(shown: &Shown, state: &AppState) -> Card {
             let words = if count == 1 { one } else { many };
             format!(
                 "{} {words}",
-                icebreak_core::application::emoji_card::grouped(count)
+                icebreak_app_conversation::emoji_card::grouped(count)
             )
         })
     };

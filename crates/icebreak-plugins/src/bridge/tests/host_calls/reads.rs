@@ -13,7 +13,7 @@ permissions = { capabilities = ["media.read"] }
 /// A picture store with one picture in it, which is what `media.get` reads.
 struct HeldPicture;
 
-impl crate::media::Pictures for HeldPicture {
+impl icebreak_plugins_store::media::Pictures for HeldPicture {
     fn bytes(&self, url: &str) -> Option<Vec<u8>> {
         (url == "https://cdn.example.test/a.png").then(|| b"hello".to_vec())
     }

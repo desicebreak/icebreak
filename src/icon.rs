@@ -5,7 +5,7 @@ use std::{
     path::Path,
 };
 
-use icebreak_core::desktop::{IconChoice, IconTarget};
+use icebreak_protocol::desktop::{IconChoice, IconTarget};
 use icebreak_themes::theme::{self, Theme};
 use image::{ImageFormat, ImageReader, RgbaImage, imageops};
 

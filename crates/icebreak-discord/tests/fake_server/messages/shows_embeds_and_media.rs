@@ -78,7 +78,7 @@ pub(super) async fn shows_embeds_and_media() {
         .await
         .unwrap();
     assert_ne!(
-        suppressed.flags & icebreak_discord::message::SUPPRESS_EMBEDS,
+        suppressed.flags & icebreak_discord_proto::message::SUPPRESS_EMBEDS,
         0
     );
     assert!(suppressed.embeds.is_empty() && suppressed.attachments.is_empty());
@@ -90,7 +90,7 @@ pub(super) async fn shows_embeds_and_media() {
     })
     .await;
     assert_ne!(
-        updated.flags & icebreak_discord::message::SUPPRESS_EMBEDS,
+        updated.flags & icebreak_discord_proto::message::SUPPRESS_EMBEDS,
         0
     );
     assert!(updated.attachments.is_empty());
@@ -238,7 +238,7 @@ pub(super) async fn lists_who_reacted_as_discords_client_does() {
         })
         .expect("the fixture's newest message, with reactions");
     let id = newest.id.clone();
-    let names = |people: &[icebreak_discord::service::Reactor]| -> Vec<(String, String, bool)> {
+    let names = |people: &[icebreak_discord_api::service::Reactor]| -> Vec<(String, String, bool)> {
         people
             .iter()
             .map(|person| (person.name.clone(), person.username.clone(), person.me))

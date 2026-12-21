@@ -9,7 +9,7 @@ pub(super) async fn moderates_as_discords_client_does() {
     let discord = &fixture.discord;
     let server = fixture.server;
     let guild = fixture.guild.as_str();
-    use icebreak_discord::mfa::Method;
+    use icebreak_discord_api::mfa::Method;
     use serde_json::json;
     // Safety Setup's levels, saved with the guild's PATCH.
     let settings = discord
@@ -189,17 +189,17 @@ pub(super) async fn lists_members_and_invites_as_discords_client_does() {
     let discord = &fixture.discord;
     let server = fixture.server;
     let guild = fixture.guild.as_str();
-    use icebreak_discord::api::MembersSearch;
+    use icebreak_discord_api::api::MembersSearch;
     use serde_json::json;
     let search = |body: serde_json::Value| async move {
         match discord.members_search(guild, &body).await.unwrap() {
             MembersSearch::Found(found) => {
-                icebreak_discord::server_settings::parse_members_search(&found)
+                icebreak_discord_proto::server_settings::parse_members_search(&found)
             }
             MembersSearch::Indexing(wait) => panic!("indexing for {wait} s"),
         }
     };
-    let names = |found: &[icebreak_discord::server_settings::FoundMember]| {
+    let names = |found: &[icebreak_discord_proto::server_settings::FoundMember]| {
         found
             .iter()
             .map(|member| member.user.username.clone())
@@ -324,9 +324,9 @@ pub(super) async fn gives_up_the_server_as_discords_client_does() {
     let discord = &fixture.discord;
     let server = fixture.server;
     let guild = fixture.guild.as_str();
-    use icebreak_discord::mfa::Method;
+    use icebreak_discord_api::mfa::Method;
     let (alice, bob) = ("1400000000000000001", "1400000000000000002");
-    let code = |error: anyhow::Error| icebreak_discord::api::code(&error);
+    let code = |error: anyhow::Error| icebreak_discord_api::api::code(&error);
     let owner = |id: &'static str| {
         move |snapshot: &Snapshot| {
             snapshot

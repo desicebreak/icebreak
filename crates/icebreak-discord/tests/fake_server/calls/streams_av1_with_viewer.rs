@@ -6,7 +6,7 @@ use super::*;
 pub(super) async fn streams_av1_with_viewer_fallback_and_encoder_withdrawal(
     discord: &Discord,
     server: &str,
-    mine: &icebreak_discord::stream::StreamServer,
+    mine: &icebreak_discord_proto::stream::StreamServer,
 ) {
     let sender = StreamSender::start(
         mine.clone(),
@@ -210,7 +210,7 @@ pub(super) async fn call_reconnects_after_a_voice_server_restart() {
     .await
     .expect("timed out connecting to voice")
     .unwrap();
-    let (microphone, input) = icebreak_discord::voice::live_microphone();
+    let (microphone, input) = icebreak_discord_voice_net::voice::live_microphone();
     let track = call.play(input);
 
     // A restarting server rejects both the resume and the first fresh connection.

@@ -4,15 +4,13 @@
 //! the reason for the audit log. And the moderation a member's menu offers,
 //! as the core lists it (`Application::person_choices`), which opens it.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::{
-        Action, AppState, BAN_HISTORY, MenuChoice, OwnershipInput, PersonAsk, PersonDialog,
-        Relation, TIMEOUT_TIMES,
-    },
-    chat::MemberChange,
-    i18n::{self, tr},
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::{
+    Action, AppState, BAN_HISTORY, MenuChoice, OwnershipInput, PersonAsk, PersonDialog, Relation,
+    TIMEOUT_TIMES,
 };
+use icebreak_protocol::chat::MemberChange;
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
 pub use icebreak_rune_kit::ui::person_dialog::PersonText;

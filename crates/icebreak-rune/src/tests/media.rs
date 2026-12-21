@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use icebreak_core::{
-    application::Navigation,
+use icebreak_app_state::Navigation;
+use icebreak_model::{
     chat::{Attachment, CustomEmoji, GroupAvatar, Picture, Pixels, Reaction, Video},
     network::Network,
 };
@@ -12,6 +12,8 @@ use icebreak_core::{
 use super::{press, preview};
 
 fn tiny_picture(color: [u8; 4]) -> Arc<Picture> {
+    // Each test may run in its own process. Install before Pixels::new.
+    icebreak_rune_kit::pictures::install();
     Arc::new(Picture {
         width: 2,
         height: 2,
@@ -168,7 +170,6 @@ fn custom_emoji_reaction_uses_loaded_picture_and_group_dm_shows_composite_avatar
 
 #[test]
 fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
-    crate::pictures::install();
     let mut rt = preview();
     let emoji_url = "https://cdn.discordapp.com/emojis/99999.png".to_owned();
     let state = &mut rt.state.client.app.state;
@@ -188,10 +189,10 @@ fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
         usable: true,
         picture: emoji_url,
     });
-    m0.marks.push(icebreak_core::rich::Mark {
+    m0.marks.push(icebreak_text::rich::Mark {
         at: 6,
         len: 7,
-        what: icebreak_core::rich::Marked::Emoji(0),
+        what: icebreak_text::rich::Marked::Emoji(0),
     });
     rt.invalidate();
     rt.frame(1.0 / 60.0);

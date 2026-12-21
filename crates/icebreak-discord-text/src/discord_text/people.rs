@@ -10,7 +10,7 @@ use icebreak_discord_proto::server_settings::{FoundMember, Invite, parse_members
 use serde_json::{Map, Value, json};
 
 use super::{commands::NOT_DISCORD, *};
-use crate::chat::{
+use icebreak_protocol::chat::{
     InvitesAction, JoinMethod, ListedMember, MembersQuery, RoleMember, ServerInvite,
 };
 
@@ -179,7 +179,7 @@ pub(super) async fn members(
         match found {
             MembersSearch::Found(found) => {
                 let (members, total) = parse_members_search(&found);
-                let now = crate::clock::now_ms();
+                let now = icebreak_text::clock::now_ms();
                 return Ok((
                     members
                         .into_iter()

@@ -1,7 +1,8 @@
 //! Forwards window key events to plugins that listen (`keys.read`), named as
 //! the web names `KeyboardEvent.code` and `KeyboardEvent.key`.
 
-use icebreak_core::application::prelude::*;
+#[cfg(feature = "plugins")]
+use icebreak_app_plugins::prelude::*;
 use rune::{Key, KeyEvent, Modifier, PhysicalKeyCode as Code};
 
 use icebreak_rune_kit::window::Window;

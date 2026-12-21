@@ -9,7 +9,7 @@ pub(super) const ECHO_DELAY_MS: i32 = 60;
 /// Capture works in WebRTC's 10 ms blocks, which are the suppressors'
 /// frames too.
 pub(super) const BLOCK: usize = SAMPLE_RATE as usize / 100;
-const _: () = assert!(BLOCK == crate::noise::BLOCK);
+const _: () = assert!(BLOCK == icebreak_audio::noise::BLOCK);
 /// How long a block of the microphone lasts.
 pub(super) const BLOCK_TIME: Duration = Duration::from_millis(10);
 /// The microphone has fallen behind once this much waits to be processed:
@@ -86,7 +86,7 @@ pub fn speakers(
     thread::Builder::new()
         .name("icebreak-discord-out".into())
         .spawn(move || {
-            crate::audio_io::raise_thread_priority("speakers");
+            icebreak_audio::audio_io::raise_thread_priority("speakers");
             // Speakers that go away, such as Bluetooth headphones, open
             // again when they come back.
             let stream = LastingOutput::<i16>::open(

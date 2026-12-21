@@ -1,10 +1,9 @@
 //! Headless tests for Channel Settings: Overview fields and save bar,
 //! Permissions overwrites and add picker, and Escape ordering.
 
-use icebreak_core::{
-    application::{ChannelSection, ChannelSettingsScreen, Overwrites},
-    chat::{ChannelKind, ChannelOverwrite, ChannelSettings},
-};
+use icebreak_app_state::{ChannelSection, ChannelSettingsScreen, Overwrites};
+use icebreak_model::chat::{ChannelKind, ChannelSettings};
+use icebreak_protocol::chat::ChannelOverwrite;
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};

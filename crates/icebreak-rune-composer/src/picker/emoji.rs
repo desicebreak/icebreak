@@ -3,13 +3,13 @@
 //! and Unicode emoji groups.
 
 use crate::picker::WindowPicker2;
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::Action,
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::Action;
+use icebreak_model::{
     chat::{CustomEmoji, EmojiSet},
     emoji as names,
-    i18n::{self, tr},
 };
+use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, Tx, col, row, text, text_input};
 
 use super::PickerTarget;
@@ -108,7 +108,7 @@ pub fn view(w: &Window) -> (El, El) {
     // Favorites
     let favorites = &state.discord_emojis.favorites;
     if query.is_empty() && !favorites.is_empty() {
-        let mut grid = row().w_full().gap(4.0).wrap();
+        let mut grid = row().w_full().gap(4.0).flex_wrap();
         for key in favorites.iter().take(24) {
             if let Some(glyph) = names::unicode_glyph(key) {
                 grid = grid.child(unicode_tile(look, glyph, glyph, true, "fav"));
@@ -125,7 +125,7 @@ pub fn view(w: &Window) -> (El, El) {
     if query.is_empty() {
         let frequent = frequent_keys(w, used, &sets);
         if !frequent.is_empty() {
-            let mut grid = row().w_full().gap(4.0).wrap();
+            let mut grid = row().w_full().gap(4.0).flex_wrap();
             for key in frequent.iter().take(24) {
                 let is_fav = favorites.iter().any(|f| f == key);
                 if let Some(glyph) = names::unicode_glyph(key) {
@@ -164,7 +164,7 @@ pub fn view(w: &Window) -> (El, El) {
             continue;
         }
         matched = true;
-        let mut grid = row().w_full().gap(6.0).wrap();
+        let mut grid = row().w_full().gap(6.0).flex_wrap();
         for emoji in filtered {
             let key = names::custom_key(emoji);
             let is_fav = favorites.iter().any(|f| f == &key);
@@ -190,7 +190,7 @@ pub fn view(w: &Window) -> (El, El) {
             continue;
         }
         matched = true;
-        let mut grid = row().w_full().gap(4.0).wrap();
+        let mut grid = row().w_full().gap(4.0).flex_wrap();
         for (glyph, name) in matches {
             let is_fav = favorites.iter().any(|f| f == glyph);
             grid = grid.child(unicode_tile(look, glyph, name, is_fav, "uni"));

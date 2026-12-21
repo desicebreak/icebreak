@@ -107,10 +107,10 @@ impl HeldSend {
 
 /// One helper process, and the state of the conversation with it.
 pub(super) struct Session {
-    pub(super) child: spawn::Process,
+    pub(super) child: icebreak_plugins_spawn::Process,
     /// The job the helper runs in on Windows, which its memory ceiling moves
     /// through; closing it with the session ends the helper.
-    pub(super) job: spawn::Job,
+    pub(super) job: icebreak_plugins_spawn::Job,
     /// Frames to write. A thread of its own, so a helper that stops reading
     /// can't stop this task's timers from noticing.
     pub(super) writer: std::sync::mpsc::Sender<Frame>,

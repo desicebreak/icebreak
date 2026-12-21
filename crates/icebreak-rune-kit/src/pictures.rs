@@ -1,7 +1,8 @@
 //! Decoded straight RGBA lives with the core's picture. Rune gets a stable
 //! handle on first display, shared by every row showing that picture.
 
-use icebreak_core::application::prelude::*;
+use icebreak_app_account::prelude::*;
+use icebreak_model::chat::set_pixel_buffers;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -12,10 +13,8 @@ use std::{
     },
 };
 
-use icebreak_core::{
-    application::Action,
-    chat::{self, Picture, PixelBuffer},
-};
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Picture, PixelBuffer};
 use rune::{El, Pixels, SurfaceFit, Tx, WakeKey, el};
 
 use crate::{lists::Row, window::Window};
@@ -174,7 +173,7 @@ impl PixelBuffer for Shared {
 }
 
 pub fn install() {
-    chat::set_pixel_buffers(|_, _, bytes| {
+    set_pixel_buffers(|_, _, bytes| {
         Box::new(Shared {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             bytes: bytes.into(),
@@ -408,7 +407,7 @@ mod tests {
         let picture = Picture {
             width: 1,
             height: 1,
-            rgba: chat::Pixels::new(1, 1, vec![1, 2, 3, 255]),
+            rgba: icebreak_model::chat::Pixels::new(1, 1, vec![1, 2, 3, 255]),
             animation: None,
         };
         let shared = picture.rgba.buffer::<Shared>().unwrap();

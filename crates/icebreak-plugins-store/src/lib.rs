@@ -6,7 +6,7 @@
 //! It knows nothing of what the interface draws: the manifest's `ui` section,
 //! the slots, the Plugins page and the settings form are in
 //! `icebreak-plugins-ui`, which builds on this crate. `icebreak-plugins` keeps
-//! the old paths, so callers name `icebreak_plugins::store` and the rest as
+//! the old paths, so callers name `icebreak_plugins_store::store` and the rest as
 //! before. See `docs/plugins/`.
 
 pub mod budget;
@@ -45,7 +45,3 @@ pub const MANIFEST: &str = "icebreak-plugin.toml";
 /// The variable naming a folder of plugins to load as they are, one
 /// subfolder each, for writing and trying a plugin.
 pub const FOLDER_VARIABLE: &str = "ICEBREAK_PLUGINS_DIR";
-
-/// The helper's process and sandbox, under the name this crate's modules know
-/// it by.
-pub use icebreak_plugins_spawn as spawn;

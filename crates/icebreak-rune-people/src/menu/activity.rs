@@ -2,7 +2,8 @@
 //! profile's Activity tab; on one's own game, Manage Privacy opens
 //! Settings' Game Activity.
 
-use icebreak_core::{application::Action, i18n::tr};
+use icebreak_app_state::Action;
+use icebreak_text::i18n::tr;
 
 use super::{Act, Menu, Row};
 use icebreak_rune_kit::{profile_look::Tab, ui::settings::Section, window::Window};

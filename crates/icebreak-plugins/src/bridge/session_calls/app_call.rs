@@ -212,7 +212,7 @@ impl Session {
                     .or_else(|| (!buttons.is_empty()).then(String::new));
                 AppCall::Notify {
                     text: notify.text,
-                    click: crate::ui::Click::asked(notify.room, id).map(Box::new),
+                    click: icebreak_plugins_ui::ui::Click::asked(notify.room, id).map(Box::new),
                     buttons,
                 }
             }

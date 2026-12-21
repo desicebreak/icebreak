@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::chat::SendOptions;
+use icebreak_protocol::chat::SendOptions;
 
 use super::{
     channels::SharedPreviews,

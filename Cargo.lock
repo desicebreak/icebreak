@@ -3980,8 +3980,14 @@ dependencies = [
  "freedesktop-desktop-entry",
  "futures-util",
  "handy-keys",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-matrix",
+ "icebreak-protocol",
  "icebreak-rune",
+ "icebreak-rune-kit",
+ "icebreak-text",
  "icebreak-themes",
  "image",
  "minisign-verify",
@@ -4005,6 +4011,129 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-app-account"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-app-admin"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+]
+
+[[package]]
+name = "icebreak-app-conversation"
+version = "0.1.0"
+dependencies = [
+ "emojis",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugins-store",
+ "icebreak-protocol",
+ "icebreak-text",
+ "serde_json",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "icebreak-app-expressions"
+version = "0.1.0"
+dependencies = [
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-protocol",
+ "icebreak-text",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "icebreak-app-plugins"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-audio",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-media",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-plugins",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "icebreak-app-state"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "chrono",
+ "fjall",
+ "icebreak-audio",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
+ "icebreak-model",
+ "icebreak-plugin-api",
+ "icebreak-plugin-types",
+ "icebreak-plugins",
+ "icebreak-plugins-spawn",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
+ "libc",
+ "rand 0.10.5",
+ "rmp-serde",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "icebreak-audio"
 version = "0.1.0"
 dependencies = [
@@ -4012,7 +4141,7 @@ dependencies = [
  "bytemuck",
  "cpal",
  "deep_filter",
- "icebreak-discord",
+ "icebreak-discord-voice-net",
  "icebreak-model",
  "icebreak-plugin-api",
  "jni 0.21.1",
@@ -4041,28 +4170,32 @@ name = "icebreak-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "base64 0.23.1",
  "chrono",
  "directories",
- "emojis",
- "fjall",
  "futures-util",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-expressions",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
  "icebreak-audio",
- "icebreak-discord",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
  "icebreak-discord-text",
  "icebreak-discord-voice",
+ "icebreak-discord-voice-net",
  "icebreak-matrix",
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",
- "icebreak-plugin-types",
  "icebreak-plugins",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
  "icebreak-protocol",
  "icebreak-text",
  "libc",
  "png",
- "rand 0.10.5",
- "rmp-serde",
  "rustls",
  "serde",
  "serde_json",
@@ -4071,7 +4204,6 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
- "uuid",
  "windows 0.62.2",
 ]
 
@@ -4274,7 +4406,9 @@ dependencies = [
  "futures-util",
  "gif",
  "icebreak-audio",
- "icebreak-discord",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-discord-voice-net",
  "icebreak-model",
  "image",
  "livekit",
@@ -4300,7 +4434,10 @@ name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-discord-api",
+ "icebreak-protocol",
  "icebreak-rune",
  "jni 0.21.1",
  "jni 0.22.4",
@@ -4364,6 +4501,8 @@ version = "0.1.0"
 dependencies = [
  "icebreak-plugin-api",
  "icebreak-plugins",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
  "icebreak-text",
  "serde_json",
 ]
@@ -4451,7 +4590,8 @@ dependencies = [
 name = "icebreak-protocol"
 version = "0.1.0"
 dependencies = [
- "icebreak-discord",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
  "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugin-types",
@@ -4467,8 +4607,19 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
+ "icebreak-app-account",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-discord-api",
+ "icebreak-discord-proto",
+ "icebreak-media",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
  "icebreak-rune-calls",
  "icebreak-rune-composer",
  "icebreak-rune-kit",
@@ -4478,6 +4629,7 @@ dependencies = [
  "icebreak-rune-server-admin",
  "icebreak-rune-settings",
  "icebreak-rune-timeline",
+ "icebreak-text",
  "icebreak-themes",
  "rune",
  "rune-el",
@@ -4494,9 +4646,14 @@ dependencies = [
 name = "icebreak-rune-calls"
 version = "0.1.0"
 dependencies = [
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-model",
  "icebreak-rune-kit",
  "icebreak-rune-plugins-ui",
+ "icebreak-text",
  "rune",
  "tokio",
  "tracing",
@@ -4506,9 +4663,13 @@ dependencies = [
 name = "icebreak-rune-composer"
 version = "0.1.0"
 dependencies = [
- "icebreak-core",
+ "icebreak-app-account",
+ "icebreak-app-expressions",
+ "icebreak-app-state",
+ "icebreak-model",
  "icebreak-rune-kit",
  "icebreak-rune-plugins-ui",
+ "icebreak-text",
  "rune",
 ]
 
@@ -4517,8 +4678,21 @@ name = "icebreak-rune-kit"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "icebreak-app-account",
+ "icebreak-app-conversation",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-discord-proto",
+ "icebreak-discord-text",
+ "icebreak-discord-voice",
+ "icebreak-media",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
+ "icebreak-text",
  "icebreak-themes",
  "mermaid-rs-renderer",
  "qrcode",
@@ -4539,14 +4713,19 @@ dependencies = [
 name = "icebreak-rune-nav"
 version = "0.1.0"
 dependencies = [
- "icebreak-core",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugins-ui",
  "icebreak-rune-calls",
  "icebreak-rune-kit",
  "icebreak-rune-people",
  "icebreak-rune-plugins-ui",
  "icebreak-rune-server-admin",
  "icebreak-rune-settings",
+ "icebreak-text",
  "icebreak-themes",
  "rune",
 ]
@@ -4555,9 +4734,15 @@ dependencies = [
 name = "icebreak-rune-people"
 version = "0.1.0"
 dependencies = [
- "icebreak-core",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
  "icebreak-rune-kit",
  "icebreak-rune-plugins-ui",
+ "icebreak-text",
  "icebreak-themes",
  "rune",
  "tracing",
@@ -4567,9 +4752,16 @@ dependencies = [
 name = "icebreak-rune-plugins-ui"
 version = "0.1.0"
 dependencies = [
- "icebreak-core",
+ "icebreak-app-account",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugins-store",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
  "icebreak-rune-kit",
+ "icebreak-text",
  "rune",
  "tracing",
 ]
@@ -4578,9 +4770,15 @@ dependencies = [
 name = "icebreak-rune-server-admin"
 version = "0.1.0"
 dependencies = [
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-state",
  "icebreak-core",
+ "icebreak-model",
+ "icebreak-protocol",
  "icebreak-rune-kit",
  "icebreak-rune-people",
+ "icebreak-text",
  "rune",
 ]
 
@@ -4590,12 +4788,22 @@ version = "0.1.0"
 dependencies = [
  "directories",
  "freedesktop-desktop-entry",
+ "icebreak-app-account",
+ "icebreak-app-plugins",
+ "icebreak-app-state",
+ "icebreak-audio",
  "icebreak-core",
+ "icebreak-discord-voice",
+ "icebreak-media",
+ "icebreak-model",
  "icebreak-plugin-api",
+ "icebreak-plugins-ui",
+ "icebreak-protocol",
  "icebreak-rune-calls",
  "icebreak-rune-kit",
  "icebreak-rune-people",
  "icebreak-rune-plugins-ui",
+ "icebreak-text",
  "icebreak-themes",
  "rune",
  "rune-window",
@@ -4613,7 +4821,13 @@ name = "icebreak-rune-timeline"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "icebreak-core",
+ "icebreak-app-account",
+ "icebreak-app-admin",
+ "icebreak-app-conversation",
+ "icebreak-app-state",
+ "icebreak-discord-proto",
+ "icebreak-model",
+ "icebreak-protocol",
  "icebreak-rune-calls",
  "icebreak-rune-composer",
  "icebreak-rune-kit",
@@ -4622,6 +4836,7 @@ dependencies = [
  "icebreak-rune-plugins-ui",
  "icebreak-rune-server-admin",
  "icebreak-rune-settings",
+ "icebreak-text",
  "icebreak-themes",
  "rune",
 ]
@@ -4659,8 +4874,9 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "flate2",
- "icebreak-core",
- "icebreak-plugins",
+ "icebreak-audio",
+ "icebreak-discord-voice",
+ "icebreak-plugins-ui",
  "image",
  "resvg",
  "serde",

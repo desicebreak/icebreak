@@ -6,9 +6,5 @@
 
 mod runner;
 
-pub use icebreak_media::voice_devices::{
-    Chosen, DEVICES, ShareAudio, devices, list_devices, trim_after_call,
-};
-pub use icebreak_model::voice::*;
 pub(crate) use runner::Calls;
 pub use runner::Controller;

@@ -292,7 +292,7 @@ mod tests {
 
     fn picture(bytes: usize) -> Arc<Picture> {
         Arc::new(Picture {
-            rgba: crate::chat::Pixels::new(0, 0, vec![0; bytes]),
+            rgba: icebreak_model::chat::Pixels::new(0, 0, vec![0; bytes]),
             ..Default::default()
         })
     }

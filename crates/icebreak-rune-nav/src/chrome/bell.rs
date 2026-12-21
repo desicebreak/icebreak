@@ -1,11 +1,9 @@
 //! A room's notification settings, from the Unreads tab's bell.
 
-use icebreak_core::application::prelude::*;
-use icebreak_core::{
-    application::Action,
-    chat::{Muting, NotificationChange, NotifyLevel},
-    i18n::tr,
-};
+use icebreak_app_account::prelude::*;
+use icebreak_app_state::Action;
+use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel};
+use icebreak_text::i18n::tr;
 use rune::{El, row, text};
 
 use icebreak_rune_kit::chrome::modal;

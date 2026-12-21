@@ -3,10 +3,8 @@
 
 use crate::area::servers::WindowAreaServers;
 use crate::servers::WindowServers;
-use icebreak_core::{
-    application::{Action, CreateServerDialog},
-    i18n::tr,
-};
+use icebreak_app_state::{Action, CreateServerDialog};
+use icebreak_text::i18n::tr;
 use rune::{Align, El, SurfaceFit, el, row, text_input};
 
 use super::{NARROW, frame};

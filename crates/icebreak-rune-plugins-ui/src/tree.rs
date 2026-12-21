@@ -1,13 +1,11 @@
-//! Declarative renderer turning `icebreak_core::plugins::ui::Tree` into Rune
+//! Declarative renderer turning `icebreak_plugins_ui::ui::Tree` into Rune
 //! elements and dispatching `Input::Widget` events back to `icebreak-core`.
 
-use icebreak_core::{
-    application::Action,
-    plugins::{
-        Input,
-        slots::Slot,
-        ui::{Cell, Kind, Row, Tone, Tree, Variant},
-    },
+use icebreak_app_state::Action;
+use icebreak_plugins_ui::{
+    Input,
+    slots::Slot,
+    ui::{Cell, Kind, Row, Tone, Tree, Variant},
 };
 use rune::{Color, El, col, el, row, text};
 

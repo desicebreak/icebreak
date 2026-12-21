@@ -4,11 +4,9 @@
 //! bar asking to save once something changed.
 
 use crate::profile_editor::WindowProfileEditor;
-use icebreak_core::{
-    application::{Action, BIO_LIMIT, PersonAsk, ProfileEditor, ProfileText},
-    chat::ProfilePicture,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, BIO_LIMIT, PersonAsk, ProfileEditor, ProfileText};
+use icebreak_protocol::chat::ProfilePicture;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
 use super::{EditorUi, Pop, core, form, styles, tags::tag_picker, too_long};

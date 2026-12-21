@@ -11,7 +11,7 @@
 
 use std::sync::Arc;
 
-use icebreak_core::desktop::{IconChoice, IconTarget};
+use icebreak_protocol::desktop::{IconChoice, IconTarget};
 use rune::{FontSmoothing, Tx};
 
 use crate::{

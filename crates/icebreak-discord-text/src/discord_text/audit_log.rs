@@ -6,7 +6,7 @@ use icebreak_discord_proto::ready;
 use serde_json::Value;
 
 use super::{commands::NOT_DISCORD, *};
-use crate::chat::{AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser};
+use icebreak_protocol::chat::{AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser};
 
 /// Fetches a page of the audit log, or gives back any other command.
 pub(super) fn command(

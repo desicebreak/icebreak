@@ -1,15 +1,13 @@
 //! Compact profile beside the conversation or friends screen. The core fills
 //! the initial member details with the service's profile when it arrives.
 
-use icebreak_core::{
-    application::{Action, Navigation, ProfileView},
-    chat::Profile,
-    i18n::{self, tr},
-};
+use icebreak_app_state::{Action, Navigation, ProfileView};
+use icebreak_model::chat::Profile;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces5;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
 use super::{
@@ -61,7 +59,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
         details = details.child(line);
     }
     if !profile.badges.is_empty() {
-        let mut badges = row().w_full().gap(4.0).wrap();
+        let mut badges = row().w_full().gap(4.0).flex_wrap();
         for badge in &profile.badges {
             if let Some(icon) = w.icon(Some(&badge.icon), 20.0, 4.0) {
                 badges = badges.child(icon.label(&badge.description));

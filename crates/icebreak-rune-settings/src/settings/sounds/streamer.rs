@@ -1,7 +1,7 @@
 //! Streamer Mode: hiding what a stream shouldn't show, on demand or
 //! while the screen is shared.
 
-use icebreak_core::i18n::tr;
+use icebreak_text::i18n::tr;
 use rune::{El, col, text};
 
 use super::super::toggle_row;
