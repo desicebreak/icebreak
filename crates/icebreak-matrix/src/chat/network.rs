@@ -45,7 +45,14 @@ impl Network for MatrixNetwork {
             runtime,
             signs_in_window,
         } = context;
-        let task = runtime.spawn(run(
+        let own = OwnRuntime(Some(
+            tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .thread_name("icebreak-matrix")
+                .enable_all()
+                .build()?,
+        ));
+        let session = own.handle().spawn(run(
             root,
             events,
             voice,
@@ -54,11 +61,43 @@ impl Network for MatrixNetwork {
             which,
             receiver,
         ));
+        let task = runtime.spawn(async move {
+            let _ = session.await;
+            drop(own);
+        });
         Ok(Session { commands, task })
     }
 
     fn check_build(&self) {
         crate::check_build();
+    }
+}
+
+/// The runtime a Matrix session runs on, shut down as the session ends.
+///
+/// Once sliding sync has run, the SDK's background tasks keep the client
+/// alive after every handle to it is gone, with its stores, its session
+/// lock and the event sender its notification handler holds; only the
+/// runtime they run on going ends them. A session on the shared runtime
+/// would leave all of that behind at each sign-out.
+struct OwnRuntime(Option<tokio::runtime::Runtime>);
+
+impl OwnRuntime {
+    fn handle(&self) -> &tokio::runtime::Handle {
+        self.0
+            .as_ref()
+            .expect("the runtime runs until dropped")
+            .handle()
+    }
+}
+
+impl Drop for OwnRuntime {
+    fn drop(&mut self) {
+        // Dropped on the shared runtime's thread, where waiting isn't
+        // allowed: its tasks are dropped without waiting.
+        if let Some(runtime) = self.0.take() {
+            runtime.shutdown_background();
+        }
     }
 }
 

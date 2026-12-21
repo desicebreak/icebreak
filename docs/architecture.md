@@ -529,7 +529,11 @@ wakes Rune's own loop. No timer polls the network or redraws an idle window. The
 one backend across navigation and drops its event receiver before releasing
 the backend.
 
-Matrix's session owns one Matrix client and its sync service. The calls it
+Matrix's session owns one Matrix client and its sync service, on a runtime of
+its own with two worker threads, which shuts down as the session ends: once
+sliding sync has run, the SDK's background tasks keep the client alive until
+the runtime they run on goes, so a session on the shared runtime would keep
+the client, its stores and its session lock after signing out. The calls it
 offers lease that same client and encrypted store. Encryption and device trust checks
 remain authoritative in the backend. Explicit logout stops voice and sync before
 revoking the session; failed logout retains the account. Dropping the backend on

@@ -1,5 +1,6 @@
 //! Matrix's session through the backend, as the window starts it: signing
-//! in, restoring the saved session, and signing out. They need
+//! in, restoring the saved session, and signing out, after which nothing
+//! of the client is left. They need
 //! `scripts/test-stack up`.
 #![cfg(feature = "matrix")]
 // Matrix sync's encrypted-event futures exceed rustc's default trait depth.
@@ -92,6 +93,9 @@ fn signs_in_restores_and_signs_out_through_the_backend() {
         let (backend, mut events) =
             Backend::start(runtime.clone(), root.into(), networks.clone(), Which::Saved);
         syncing(&mut events).await;
+        // Sliding sync runs a while first: the SDK's tasks it starts are
+        // what kept a signed-out client alive.
+        tokio::time::sleep(Duration::from_secs(3)).await;
         let logout = || {
             Command::Account(AccountCommand::Logout(
                 icebreak_model::network::Network::Matrix,
@@ -112,5 +116,12 @@ fn signs_in_restores_and_signs_out_through_the_backend() {
         .await
         .expect("the backend ends");
         assert!(!active(matrix, root), "the session is forgotten");
+        // The client, and the event sender its notification handler holds,
+        // go with it: the event stream closes.
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while events.recv().await.is_some() {}
+        })
+        .await
+        .expect("the signed-out client lets go of the event stream");
     });
 }
