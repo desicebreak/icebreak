@@ -49,7 +49,8 @@ async fn timeline_where(
 }
 
 /// Start the backend with Matrix's saved session first and Discord beside
-/// it, as the window does, and wait until Matrix syncs.
+/// it, as the window does, and wait until both are online, Matrix trusted.
+/// Each comes online in its own time, Discord often first.
 async fn start(
     runtime: &Arc<BackgroundRuntime>,
     root: &Path,
@@ -60,15 +61,21 @@ async fn start(
     ]);
     let (backend, mut events) =
         Backend::start(runtime.clone(), root.to_owned(), networks, Which::Saved);
-    let trusted = receive(&mut events, |event| match event {
-        Event::Account(_, AccountEvent::View(view)) => {
-            view.signed_in.as_ref().map(|signed_in| signed_in.trusted)
+    use icebreak_model::network::Network::{Discord, Matrix};
+    let (mut matrix, mut discord) = (false, false);
+    receive(&mut events, |event| {
+        match event {
+            Event::Account(Matrix, AccountEvent::View(view)) => {
+                let trusted = view.signed_in.as_ref().is_some_and(|signed| signed.trusted);
+                matrix = trusted && view.online();
+            }
+            Event::Account(Discord, AccountEvent::View(view)) => discord = view.online(),
+            Event::Error(error) => panic!("{error}"),
+            _ => {}
         }
-        Event::Error(error) => panic!("{error}"),
-        _ => None,
+        (matrix && discord).then_some(())
     })
     .await;
-    assert!(trusted);
     (backend, events)
 }
 
@@ -114,26 +121,12 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         alice.synchronize().await.unwrap();
         drop(alice);
         let (backend, mut events) = start(&runtime, &data).await;
-        receive(&mut events, |event| match event {
-            Event::Account(_, AccountEvent::Sync(true)) => Some(()),
-            _ => None,
-        })
-        .await;
         assert!(
             backend
                 .send(Command::Room(RoomCommand::Open(encrypted.to_string())))
                 .is_ok()
         );
         timeline_where(&mut events, |_| true).await;
-        receive(&mut events, |event| match event {
-            Event::Account(_, AccountEvent::View(view))
-                if view.network == icebreak_model::network::Network::Discord && view.online() =>
-            {
-                Some(())
-            }
-            _ => None,
-        })
-        .await;
         // The fake's #general.
         let general =
             icebreak_discord_text::discord::room_id("1400000000000000100", "1400000000000000102");
@@ -158,11 +151,18 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
                 .find(|room| room.id == encrypted.as_str())
                 .map(|room| room.unread)
         };
-        // A room still open would show the message, then read it.
+        // A room still open would show the message, then read it. What it
+        // was still loading as it closed may come in after; that's older.
         let shown = "the closed Matrix room showed a new message";
+        let new = |room: &str, messages: &[Arc<ChatMessage>]| {
+            room == encrypted.as_str()
+                && messages
+                    .iter()
+                    .any(|message| message.body == "while on Discord")
+        };
         receive(&mut events, |event| match event {
             Event::Account(_, AccountEvent::View(index)) if unread(&index) > Some(0) => Some(()),
-            Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
+            Event::Room(RoomEvent::Timeline { room, messages, .. }) if new(&room, &messages) => {
                 panic!("{shown}")
             }
             _ => None,
@@ -174,7 +174,9 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
             tokio::select! {
                 () = &mut settle => break,
                 event = events.recv() => match event.expect("the backend stopped") {
-                    Event::Room(RoomEvent::Timeline { room, .. }) if room == encrypted.as_str() => {
+                    Event::Room(RoomEvent::Timeline { room, messages, .. })
+                        if new(&room, &messages) =>
+                    {
                         panic!("{shown}")
                     }
                     Event::Account(_, AccountEvent::View(index)) if unread(&index) == Some(0) => {
