@@ -331,7 +331,7 @@ pub fn tile(
         _ => false,
     };
     let mut tile = el()
-        .key(tile_key)
+        .key(tile_key.clone())
         .size(width, height)
         .radius(if full { 0.0 } else { 8.0 })
         .fill(ground)
@@ -373,6 +373,7 @@ pub fn tile(
         .items_center()
         .child(chip);
     if live {
+        let viewers_key = format!("{tile_key}/viewers");
         bottom = bottom.child(pill(tr("LIVE"), look.danger, look.on_danger));
         let viewers = match slot {
             Slot::OwnScreen => voice
@@ -387,7 +388,23 @@ pub fn tile(
             }
         };
         if let Some(viewers) = viewers {
-            bottom = bottom.child(pill(&viewers, rgb(0x111214).alpha(0.7), rgb(0xffffff)));
+            // The names give way where the tile is narrow, as in the
+            // strip.
+            let ground = rgb(0x111214).alpha(0.7);
+            let names = text(&viewers)
+                .font(type_::SMALL)
+                .color(rgb(0xffffff))
+                .truncate()
+                .shrink();
+            let names = el()
+                .key(viewers_key)
+                .shrink()
+                .px(8.0)
+                .py(2.0)
+                .radius(10.0)
+                .fill(ground)
+                .child(names);
+            bottom = bottom.child(names);
         }
     }
     tile = tile.child(bottom);

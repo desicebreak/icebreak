@@ -248,3 +248,39 @@ fn a_tiles_buttons_stay_on_it() {
     settle(&mut rt);
     check(&rt, "strip", true);
 }
+
+/// The bottom row of a stream's tile (the streamer's name, LIVE and who
+/// watches) stays on the tile, on the grid and in the strip, where the
+/// tiles are narrow.
+#[test]
+fn who_watches_a_stream_stays_on_its_tile() {
+    let mut rt = stage_watching_alice();
+    let voice = &mut rt.state.client.app.state.voice;
+    voice.watching[0].viewers = vec!["u1".into(), "u2".into()];
+    voice.watching.push(Watching {
+        user: "u2".into(),
+        name: "Bob".into(),
+        opening: false,
+        frames: None,
+        viewers: vec!["u1".into(), "u2".into()],
+    });
+    rt.invalidate();
+    settle(&mut rt);
+    let check = |rt: &rune::Runtime<icebreak_rune_kit::window::Window>, layout: &str| {
+        // Alice's stream has a tile of its own; Bob's shows in his, as he
+        // has no camera.
+        for tile in ["voice/watching/u1", "voice/video/u2"] {
+            let pill = rect(rt, &format!("{tile}/viewers"));
+            let at = rect(rt, tile);
+            assert!(
+                inside(pill, at),
+                "{layout}: who watches {pill:?} off {tile} {at:?}"
+            );
+        }
+    };
+    check(&rt, "grid");
+    // Bob's stream large: Alice's goes to the strip.
+    press(&mut rt, "voice/video/u2");
+    settle(&mut rt);
+    check(&rt, "strip");
+}

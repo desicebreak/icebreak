@@ -25,7 +25,8 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   otherwise, an eye, a struck-out eye and an arrow out of a box, named by
   their tooltips. Each tile is a camera, a stream or the avatar (a camera shows the
   avatar until its first frame, and keeps its last if frames stop), a green ring while the
-  person speaks, their name and marks, LIVE and how many watch. On a
+  person speaks, their name and marks, LIVE and who watches, whose names
+  are cut short where the tile is too narrow for them, as in the strip. On a
   full-screen stream the green ring goes around the streamer's name chip
   at the bottom left, leaving the edges of the screen clear. A stream
   not watched offers Watch stream, and while another is watched an eye
