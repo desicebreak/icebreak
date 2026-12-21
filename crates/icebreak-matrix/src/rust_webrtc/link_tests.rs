@@ -22,21 +22,20 @@
 
 use std::collections::HashSet;
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use icebreak_discord_voice_net::rtp::Codec;
 use icebreak_livekit::{ConnectOptions, Room};
 use icebreak_media::decode::Decoder;
-use icebreak_model::picture::I420;
 use livekit_api::services::room::{CreateRoomOptions, RoomClient};
 use matrix_rtc_media::{MediaStreamKind, PublishOptions, VideoSourceConfig};
 
 use super::send_tests::{KEY, SECRET, URL, next, subscribed, token};
-use super::sending;
 use super::video::VideoSources;
-use crate::voice::rust_simulcast::{Layered, Simulcast, camera_layers};
+use super::{sending, test_film};
+use crate::voice::rust_simulcast::{Layered, camera_layers};
 
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;
@@ -204,7 +203,7 @@ async fn rust_engine_follows_a_narrow_link() {
     aiming.abort();
     viewer.close().await;
     track.unpublish().await.expect("the camera is unpublished");
-    filming.store(true, Ordering::Relaxed);
+    drop(filming);
     sender.close().await;
 }
 
@@ -358,38 +357,23 @@ async fn aims(source: Arc<Layered>, counts: Arc<Counts>) {
 
 /// Films a picture no encoder can squeeze below what it aims for: moving
 /// stripes under noise, 30 frames a second.
-fn film(source: Arc<Layered>) -> Arc<AtomicBool> {
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopping = Arc::clone(&stop);
-    std::thread::spawn(move || {
-        let mut simulcast = Simulcast::new(source, 30, Instant::now());
-        let (width, height) = (WIDTH as usize, HEIGHT as usize);
-        let mut y = vec![0u8; width * height];
-        let (u, v) = (
-            vec![90u8; width * height / 4],
-            vec![160u8; width * height / 4],
-        );
-        let mut noise = 0x2545_f491_u32;
-        let mut count = 0usize;
-        while !stopping.load(Ordering::Relaxed) {
-            for (at, pixel) in y.iter_mut().enumerate() {
-                noise ^= noise << 13;
-                noise ^= noise >> 17;
-                noise ^= noise << 5;
-                let stripe = (at % width + count * 8) % 256;
-                *pixel = (stripe as u8 / 2).wrapping_add((noise & 0x3f) as u8);
-            }
-            simulcast.encode(&I420 {
-                width: WIDTH,
-                height: HEIGHT,
-                y: &y,
-                u: &u,
-                v: &v,
-                strides: [WIDTH, WIDTH / 2, WIDTH / 2],
-            });
-            count += 1;
-            std::thread::sleep(Duration::from_millis(33));
+fn film(source: Arc<Layered>) -> test_film::Camera {
+    let (width, height) = (WIDTH as usize, HEIGHT as usize);
+    let mut noise = 0x2545_f491_u32;
+    test_film::Camera::start(test_film::into_layers(source), move |count, planes| {
+        if planes.is_empty() {
+            planes.resize(width * height * 3 / 2, 0);
+            let (u, v) = planes[width * height..].split_at_mut(width * height / 4);
+            u.fill(90);
+            v.fill(160);
         }
-    });
-    stop
+        for (at, pixel) in planes[..width * height].iter_mut().enumerate() {
+            noise ^= noise << 13;
+            noise ^= noise >> 17;
+            noise ^= noise << 5;
+            let stripe = (at % width + count * 8) % 256;
+            *pixel = (stripe as u8 / 2).wrapping_add((noise & 0x3f) as u8);
+        }
+        (WIDTH, HEIGHT)
+    })
 }

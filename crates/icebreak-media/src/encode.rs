@@ -330,8 +330,8 @@ impl Encoder {
 
     /// Encodes a camera's picture, at least the encoder's size: its top left
     /// corner, when it's larger, as a picture an odd size loses a row or a
-    /// column. On Linux a Discord call's camera encodes on a GPU
-    /// (`camera::gpu`); a Matrix call's on the Rust engine still comes here.
+    /// column. On Linux a camera encodes on a GPU (`camera::gpu`).
+    #[cfg(not(target_os = "linux"))]
     pub fn encode_picture(
         &mut self,
         picture: &icebreak_model::picture::I420<'_>,

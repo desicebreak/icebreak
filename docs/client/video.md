@@ -275,10 +275,21 @@ pictures are encoded as a compositor's in shared memory are, and both the
 window's preview and Discord's are read back from the upload. A share
 switches between a camera and a screen without ending.
 
-Matrix sends its camera through LiveKit, which takes I420: libyuv converts
-YUY2 and NV12 to it on the CPU (`pipewire::to_i420`).
+A Matrix call on the Rust engine sends its camera in simulcast layers
+(`camera::gpu_layers`): the picture is uploaded once, and each layer
+someone watches is scaled from that upload and encoded on the same GPU, an
+encoder per layer (`linux::simulcast` in `icebreak-media-hw`). On Vulkan
+the encoders share a device and a queue, so the upload's barrier covers
+each layer's scaling; on VA-API they share a display, and VideoProc scales
+the one uploaded surface into each layer's. The self-view is the same
+upload read back. A Matrix call on libwebrtc sends its camera through
+LiveKit, which takes I420: libyuv converts YUY2 and NV12 to it on the CPU
+(`pipewire::to_i420`).
 `a_call_camera_encodes_on_a_gpu` films a PipeWire test camera in each
-format through the call's encoder.
+format through the call's encoder, and
+`a_call_camera_encodes_its_layers_on_a_gpu` through the layered one;
+`encodes_a_cameras_layers_from_one_upload_on_each_gpu` encodes three
+layers from YUY2 and NV12 on each GPU and decodes each with ffmpeg.
 
 ## Still on the CPU
 
@@ -290,7 +301,8 @@ format through the call's encoder.
   FFmpeg's GPU encoders) where neither the portal nor a camera's PipeWire
   node gives the pictures: off Linux, outside Wayland, the test pattern,
   and video files.
-- A Matrix call's camera, converted to I420 for LiveKit.
+- A Matrix call's camera on the libwebrtc engine, converted to I420 for
+  LiveKit.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 
 ## Known gaps

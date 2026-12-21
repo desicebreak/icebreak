@@ -21,6 +21,8 @@ mod remote;
 mod send_tests;
 mod sending;
 #[cfg(test)]
+mod test_film;
+#[cfg(test)]
 mod tests;
 mod tracks;
 pub mod video;

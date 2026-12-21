@@ -18,7 +18,6 @@
 //! libwebrtc must show pictures of the full size.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
@@ -27,7 +26,6 @@ use icebreak_livekit::{
     ConnectOptions, EncodedFrame, KeyRing, RemoteVideoTrack, Room, RoomEvent, RoomEvents,
 };
 use icebreak_media::decode::Decoder;
-use icebreak_model::picture::I420;
 use livekit::e2ee::key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions};
 use livekit::e2ee::{E2eeOptions, EncryptionType};
 use livekit::webrtc::video_stream::native::NativeVideoStream;
@@ -38,9 +36,9 @@ use matrix_rtc_media::{MediaStreamKind, PublishOptions, VideoSourceConfig};
 use tokio::sync::broadcast;
 use tokio::time::timeout;
 
-use super::sending;
 use super::video::{VideoLayer, VideoSources};
-use crate::voice::rust_simulcast::{Layered, Simulcast, camera_layers};
+use super::{sending, test_film};
+use crate::voice::rust_simulcast::{Layered, camera_layers};
 
 pub(super) const URL: &str = "ws://localhost:17880";
 pub(super) const KEY: &str = "icebreak-test";
@@ -189,7 +187,7 @@ async fn sends(name: &str, kind: MediaStreamKind, encrypted: bool) {
     libwebrtc_watches(&room, encrypted).await;
 
     track.unpublish().await.expect("the video is unpublished");
-    filming.store(true, Ordering::Relaxed);
+    drop(filming);
     sender.close().await;
 }
 
@@ -259,39 +257,29 @@ async fn libwebrtc_watches(room: &str, encrypted: bool) {
     let _ = viewer.close().await;
 }
 
-/// Films a moving picture into `source` at 30 frames a second, on a thread
-/// as a camera's, until the flag returned is set.
-pub(super) fn film(source: Arc<Layered>) -> Arc<AtomicBool> {
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopping = Arc::clone(&stop);
-    std::thread::spawn(move || {
-        let mut simulcast = Simulcast::new(source, 30, Instant::now());
-        let (width, height) = (WIDTH as usize, HEIGHT as usize);
-        let mut y = vec![0u8; width * height];
-        let (u, v) = (
-            vec![90u8; width * height / 4],
-            vec![160u8; width * height / 4],
-        );
-        let mut count = 0usize;
-        while !stopping.load(Ordering::Relaxed) {
-            for (row, line) in y.chunks_mut(width).enumerate() {
-                for (column, pixel) in line.iter_mut().enumerate() {
-                    *pixel = ((column + row + count * 8) % 256) as u8;
-                }
-            }
-            simulcast.encode(&I420 {
-                width: WIDTH,
-                height: HEIGHT,
-                y: &y,
-                u: &u,
-                v: &v,
-                strides: [WIDTH, WIDTH / 2, WIDTH / 2],
-            });
-            count += 1;
-            std::thread::sleep(Duration::from_millis(33));
+/// Films a moving picture into `source`: diagonal stripes under a little
+/// noise, which no encoder squeezes to nothing.
+pub(super) fn film(source: Arc<Layered>) -> test_film::Camera {
+    let (width, height) = (WIDTH as usize, HEIGHT as usize);
+    let mut noise = 0x2545_f491_u32;
+    test_film::Camera::start(test_film::into_layers(source), move |count, planes| {
+        if planes.is_empty() {
+            planes.resize(width * height * 3 / 2, 0);
+            let (u, v) = planes[width * height..].split_at_mut(width * height / 4);
+            u.fill(90);
+            v.fill(160);
         }
-    });
-    stop
+        for (row, line) in planes[..width * height].chunks_mut(width).enumerate() {
+            for (column, pixel) in line.iter_mut().enumerate() {
+                noise ^= noise << 13;
+                noise ^= noise >> 17;
+                noise ^= noise << 5;
+                let stripe = ((column + row + count * 8) % 256) as u8;
+                *pixel = (stripe / 2).wrapping_add((noise & 0x1f) as u8);
+            }
+        }
+        (WIDTH, HEIGHT)
+    })
 }
 
 /// The next video track subscribed.

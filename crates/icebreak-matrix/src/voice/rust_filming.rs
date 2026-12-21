@@ -1,6 +1,7 @@
-//! This account's camera on the pure-Rust engine. Each picture goes to the
-//! self-view, mirrored, and is encoded on the camera's thread into its
-//! simulcast layers (`rust_simulcast`), which the transport publishes as
+//! This account's camera on the pure-Rust engine. Each picture is encoded
+//! on the camera's thread into its simulcast layers (`rust_simulcast`) and
+//! goes to the self-view, mirrored: on Linux both on a GPU, which it fails
+//! without, as Discord's camera does. The transport publishes the layers as
 //! the camera track once the camera has opened, at the size its first
 //! picture came at. Turning the camera off mutes the track and closes the
 //! camera, rather than unpublishing it, as the libwebrtc engine and Element
@@ -12,13 +13,19 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use anyhow::{Result, anyhow};
+#[cfg(target_os = "linux")]
+use icebreak_media::camera::gpu::{Encoders, VideoCodec};
 use icebreak_media::camera::{self, Camera};
-use icebreak_model::picture::{Feed, I420};
+use icebreak_model::picture::Feed;
 use icebreak_model::voice::{CameraPhase, State};
 use matrix_rtc_livekit::Call;
 use matrix_rtc_media::{LocalTrackHandle, MediaStreamKind, PublishOptions, VideoSourceConfig};
 
-use super::rust_simulcast::{Layered, Simulcast, camera_layers};
+#[cfg(not(target_os = "linux"))]
+use super::rust_cpu_simulcast::Simulcast;
+#[cfg(target_os = "linux")]
+use super::rust_gpu_simulcast::GpuSimulcast;
+use super::rust_simulcast::{Layered, camera_layers};
 use crate::rust_webrtc::video::VideoSources;
 
 /// Where the camera track goes: the call, or a test's room.
@@ -66,7 +73,23 @@ impl Filming {
 
     /// Opens the camera `id`, or the first, off the call's loop, once the
     /// one filming has closed: one camera at a time. It resolves with the
+    /// camera once its first picture has come, for [`Self::opened`]. On
+    /// Linux it fails when no GPU encodes H264.
+    #[cfg(target_os = "linux")]
+    pub fn open(&mut self, id: Option<&str>) -> impl Future<Output = Result<Camera>> + use<> {
+        let (replaced, id) = (self.camera.take(), id.map(str::to_owned));
+        let filming = self.destination();
+        async move {
+            let encoders = tokio::task::spawn_blocking(find_encoders).await??;
+            let size = (camera::WIDTH, camera::HEIGHT, camera::FPS);
+            Camera::start_raw(replaced, id, size, filming.raw_sink(encoders)).await
+        }
+    }
+
+    /// Opens the camera `id`, or the first, off the call's loop, once the
+    /// one filming has closed: one camera at a time. It resolves with the
     /// camera once its first picture has come, for [`Self::opened`].
+    #[cfg(not(target_os = "linux"))]
     pub fn open(&mut self, id: Option<&str>) -> impl Future<Output = Result<Camera>> + use<> {
         Camera::start(self.camera.take(), id.map(str::to_owned), self.sink())
     }
@@ -135,11 +158,62 @@ impl Filming {
         }
     }
 
+    /// What the camera's thread shares with the call.
+    pub(crate) fn destination(&self) -> Destination {
+        Destination {
+            feed: self.feed.clone(),
+            source: self.source.clone(),
+            size: self.size.clone(),
+            started: self.started,
+        }
+    }
+
     /// Where a camera's pictures go: mirrored into the self-view, and
     /// encoded into the track's layers when they're the layers' size.
+    #[cfg(not(target_os = "linux"))]
     pub(crate) fn sink(&self) -> camera::Sink {
+        self.destination().sink()
+    }
+}
+
+/// What a camera's thread shares with the call: the self-view, the source
+/// its layers go to once published, and the size of its last picture.
+pub(crate) struct Destination {
+    feed: Feed,
+    source: Arc<Mutex<Option<Arc<Layered>>>>,
+    size: Arc<Mutex<(u32, u32)>>,
+    started: Instant,
+}
+
+impl Destination {
+    /// Makes, on the camera's thread, where its pictures go as it films
+    /// them: encoded on a GPU into the layers, and read back from there,
+    /// mirrored, into the self-view.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn raw_sink(self, encoders: Encoders) -> camera::MakeRawSink {
+        Box::new(move || {
+            let mut layers = GpuSimulcast::new(encoders, self.started);
+            Box::new(move |picture: &camera::Shared<'_>| {
+                *lock(&self.size) = GpuSimulcast::size(picture);
+                let published = lock(&self.source).clone();
+                layers.encode(published.as_deref(), picture);
+                layers.show(&self.feed, picture.width, picture.height);
+            })
+        })
+    }
+
+    /// Where a camera's pictures go: mirrored into the self-view, and
+    /// encoded into the track's layers when they're the layers' size.
+    #[cfg(not(target_os = "linux"))]
+    fn sink(self) -> camera::Sink {
+        use icebreak_model::picture::I420;
         let mut view = self.feed.mirrored_sink();
-        let (source, size, started) = (self.source.clone(), self.size.clone(), self.started);
+        let Self {
+            source,
+            size,
+            started,
+            ..
+        } = self;
         let mut layers: Option<Simulcast> = None;
         Box::new(move |picture: &I420<'_>| {
             view(picture);
@@ -160,6 +234,14 @@ impl Filming {
             }
         })
     }
+}
+
+/// The GPUs that encode the camera's layers, or what the voice panel says
+/// when none does. It probes them, so it runs off the call's loop.
+#[cfg(target_os = "linux")]
+pub(crate) fn find_encoders() -> Result<Encoders> {
+    let most = camera_layers(camera::WIDTH, camera::HEIGHT)[0].max_bitrate / 1000;
+    Encoders::find(VideoCodec::H264, camera::FPS, most)
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {

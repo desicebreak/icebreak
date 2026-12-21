@@ -366,17 +366,21 @@ from `icebreak-media`'s hardware encoders and decoders to publish:
   reference.
 
 The program puts each source in a `VideoSources` the transport shares, by
-the kind it publishes as. Its camera is one (`voice/rust_simulcast.rs`):
-each picture is encoded once per layer with the encoder Discord's camera
-and Go Live use (`icebreak_media::encode::Encoder`, H264), on the
-camera's thread, each smaller layer the one before halved by averaging
-every 2×2 block. The layers are the picture's own size, then each half of
-the last while it's at least 180 rows, at most three, with LiveKit's
+the kind it publishes as. Its camera is one (`voice/rust_simulcast.rs`),
+encoded on the camera's thread in H264, once per layer. On Linux a GPU
+does it (`voice/rust_gpu_simulcast.rs`): the camera's picture, as
+PipeWire films it, is uploaded once, and each layer is scaled from the
+upload and encoded there, as `docs/client/video.md` describes under
+Cameras on Linux; a computer with no GPU that encodes H264 says so when
+the camera is turned on. Elsewhere (`voice/rust_cpu_simulcast.rs`) the
+encoder Discord's camera uses off Linux does (`icebreak_media::encode`),
+each smaller layer the one before halved by averaging every 2×2 block.
+The layers are the picture's own size, within 1280×720, then each half
+of the last while it's at least 180 rows, at most three, with LiveKit's
 bitrate for each height: 1280×720, 640×360 and 320×180 for a 720p camera,
 so the server picks a view's layer by its true size. A paused layer isn't
-encoded (nor halved, below the smallest wanted), a frame the channel has
-no room for makes the layer's next a keyframe, and nothing is encoded
-before the source is published.
+encoded, a frame the channel has no room for makes the layer's next a
+keyframe, and nothing is encoded before the source is published.
 
 ## The MatrixRTC transport
 
@@ -507,7 +511,9 @@ engine. The tests' publisher shares in simulcast layers.
   drops below what's sent, pictures stop for about a second: the estimate
   takes a moment to fall, the bottleneck's queue drains, LiveKit's tracker
   sees the paused layer stop only at the end of its 500 ms cycle, and the
-  smaller layer's keyframe comes through the same narrow link.
+  smaller layer's keyframe comes through the same narrow link. About one
+  time in four, LiveKit keeps the viewer on the paused layer, asking for
+  its keyframes, for about four seconds more before it switches.
 - **Connectivity**: host candidates on one interface; TURN over DTLS.
 - **Single peer connection mode**, which saves the second ICE and DTLS
   handshake. The stack's server (livekit-server 1.10.1) serves it at

@@ -372,10 +372,14 @@ mod connected;
 mod controls;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_audio;
+#[cfg(all(feature = "matrix-rust-webrtc", not(target_os = "linux")))]
+pub(crate) mod rust_cpu_simulcast;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_engine;
 #[cfg(feature = "matrix-rust-webrtc")]
 pub(crate) mod rust_filming;
+#[cfg(all(feature = "matrix-rust-webrtc", target_os = "linux"))]
+pub(crate) mod rust_gpu_simulcast;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_keys;
 #[cfg(feature = "matrix-rust-webrtc")]

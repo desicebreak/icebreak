@@ -22,13 +22,13 @@ use icebreak_model::{
 /// as VA-API's stays on the thread that made it.
 pub struct Encoders {
     /// What may encode, in the order to try.
-    engines: Vec<Engine>,
-    codec: VideoCodec,
-    fps: u32,
+    pub(super) engines: Vec<Engine>,
+    pub(super) codec: VideoCodec,
+    pub(super) fps: u32,
     kbps: u32,
     /// The Vulkan instance the probes made, kept until the first encoder
     /// opens, which takes it up rather than load the drivers again.
-    vulkan: Option<vulkan::Keep>,
+    pub(super) vulkan: Option<vulkan::Keep>,
 }
 
 impl Encoders {
@@ -139,24 +139,38 @@ impl GpuEncoder {
     /// themselves, at the size it shows a `width` by `height` picture.
     /// Off screen, it reads nothing back.
     pub fn show(&mut self, feed: &Feed, width: u32, height: u32) {
-        let (Some(size), Some((encoder, _))) = (feed.size_for(width, height), &mut self.encoder)
-        else {
-            return;
-        };
-        let row = size.0 as usize * 4;
-        let mut take = |rgba: &[u8]| {
-            feed.write(size.0, size.1, |pixels| {
-                for (from, to) in rgba.chunks_exact(row).zip(pixels.chunks_exact_mut(row)) {
-                    let pixels = from.as_chunks::<4>().0.iter().rev();
-                    for (pixel, into) in pixels.zip(to.as_chunks_mut::<4>().0) {
-                        *into = *pixel;
-                    }
-                }
+        if let Some((encoder, _)) = &mut self.encoder {
+            mirror_into(feed, width, height, |size, take| {
+                encoder.preview_uploaded(size, take)
             });
-        };
-        if let Err(error) = encoder.preview_uploaded(size, &mut take) {
-            tracing::debug!(error = format!("{error:#}"), "no self-view read back");
         }
+    }
+}
+
+/// Writes what `preview` reads back into `feed`, mirrored, at the size it
+/// shows a `width` by `height` picture; off screen, it reads nothing.
+pub(super) fn mirror_into(
+    feed: &Feed,
+    width: u32,
+    height: u32,
+    preview: impl FnOnce((u32, u32), &mut dyn FnMut(&[u8])) -> Result<()>,
+) {
+    let Some(size) = feed.size_for(width, height) else {
+        return;
+    };
+    let row = size.0 as usize * 4;
+    let mut take = |rgba: &[u8]| {
+        feed.write(size.0, size.1, |pixels| {
+            for (from, to) in rgba.chunks_exact(row).zip(pixels.chunks_exact_mut(row)) {
+                let pixels = from.as_chunks::<4>().0.iter().rev();
+                for (pixel, into) in pixels.zip(to.as_chunks_mut::<4>().0) {
+                    *into = *pixel;
+                }
+            }
+        });
+    };
+    if let Err(error) = preview(size, &mut take) {
+        tracing::debug!(error = format!("{error:#}"), "no self-view read back");
     }
 }
 

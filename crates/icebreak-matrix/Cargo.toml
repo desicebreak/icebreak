@@ -24,7 +24,7 @@ doctest = false
 # names codecs as Discord's RTP does.
 [features]
 default = ["matrix-rust-webrtc"]
-matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/processing", "icebreak-media/discord", "dep:icebreak-discord-voice-net"]
+matrix-rust-webrtc = ["dep:icebreak-livekit", "dep:async-trait", "dep:reqwest", "icebreak-audio/processing", "icebreak-media/discord", "icebreak-media/gpu", "dep:icebreak-discord-voice-net"]
 # Calls on libwebrtc's LiveKit SDK instead, as before the pure-Rust engine:
 # kept while that engine is proven, then removed as docs/matrix/rust-webrtc.md
 # lists. Only it brings libwebrtc: the SDK, its bindings, the vendored

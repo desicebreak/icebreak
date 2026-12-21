@@ -1,18 +1,14 @@
 //! Video this account sends on the pure-Rust engine, as the transport's
-//! [`EncodedVideoSource`]: each picture is encoded once for each simulcast
-//! layer, with the encoder Discord's camera and Go Live use
-//! (`icebreak_media::encode`), H264 on x264 or the GPU's. Each smaller layer
-//! is the one before halved, every 2×2 block of it averaged. A layer no one
-//! watches, as LiveKit says, isn't encoded, and nothing is until the
-//! transport publishes the source.
+//! [`EncodedVideoSource`]: a camera's simulcast layers, H264, and what
+//! receivers ask of each. Each picture is encoded once for each layer
+//! someone watches, as LiveKit says: on Linux on a GPU, every layer scaled
+//! from one upload (`rust_gpu_simulcast`), elsewhere on the CPU
+//! (`rust_cpu_simulcast`). Nothing is encoded until the transport
+//! publishes the source.
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
-use icebreak_discord_voice_net::rtp::Codec;
-use icebreak_media::encode::{CLOCK, Effort, Encoder};
-use icebreak_model::picture::I420;
 use tokio::sync::mpsc;
 
 use crate::rust_webrtc::video::{EncodedFrame, EncodedVideoSource, VideoCodec, VideoLayer};
@@ -33,7 +29,7 @@ const SHORTEST: u32 = 180;
 /// A camera's layers for pictures of `width` by `height`, as LiveKit's
 /// clients send 720p: the picture, then each half of the last while it's at
 /// least 180 rows, at most three, each with LiveKit's bitrate for its size.
-/// They're the sizes [`Simulcast`] encodes, so the server picks the layer
+/// They're the sizes the encoders make, so the server picks the layer
 /// a view asks for by its true size.
 pub(crate) fn camera_layers(width: u32, height: u32) -> Vec<VideoLayer> {
     let mut size = (width & !1, height & !1);
@@ -86,12 +82,49 @@ impl Layered {
         (self.layers[0].width, self.layers[0].height)
     }
 
-    fn sender(&self) -> Option<mpsc::Sender<EncodedFrame>> {
+    /// Where frames go, once the transport has published the source.
+    pub(super) fn sender(&self) -> Option<mpsc::Sender<EncodedFrame>> {
         lock(&self.frames).clone()
     }
 
-    fn paused(&self, layer: usize) -> bool {
+    /// Whether no one watches `layer`, as LiveKit says.
+    pub(super) fn paused(&self, layer: usize) -> bool {
         self.paused[layer].load(Ordering::Relaxed)
+    }
+
+    /// How many layers there are.
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn count(&self) -> usize {
+        self.layers.len()
+    }
+
+    /// What `layer` aims for now, in bits per second.
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn bitrate(&self, layer: usize) -> u32 {
+        self.bitrates[layer].load(Ordering::Relaxed)
+    }
+
+    /// Whether `layer`'s next frame is to be a keyframe, which this takes.
+    pub(super) fn take_keyframe(&self, layer: usize) -> bool {
+        self.keyframes[layer].swap(false, Ordering::Relaxed)
+    }
+
+    /// Asks `layer` for a keyframe again, as after a frame that didn't go.
+    pub(super) fn want_keyframe(&self, layer: usize) {
+        self.keyframes[layer].store(true, Ordering::Relaxed);
+    }
+
+    /// Each layer's size and what it aims for now, in kbit/s, largest
+    /// first.
+    #[cfg(target_os = "linux")]
+    pub(super) fn aimed(&self) -> impl Iterator<Item = ((u32, u32), u32)> + '_ {
+        self.layers
+            .iter()
+            .zip(&self.bitrates)
+            .map(|(layer, bitrate)| {
+                let kbps = (bitrate.load(Ordering::Relaxed) / 1000).max(1);
+                ((layer.width, layer.height), kbps)
+            })
     }
 
     /// What each layer aims for now, `None` while paused.
@@ -146,172 +179,6 @@ impl EncodedVideoSource for Layered {
     }
 }
 
-/// Encodes pictures into a [`Layered`] source, on the thread they come on.
-pub(crate) struct Simulcast {
-    source: Arc<Layered>,
-    encoders: Vec<Option<Encoder>>,
-    /// Each smaller layer's planes, reused picture after picture.
-    halves: Vec<Vec<u8>>,
-    fps: u32,
-    /// The capture clock's start, which every layer's frames are timed by.
-    started: Instant,
-}
-
-impl Simulcast {
-    pub(crate) fn new(source: Arc<Layered>, fps: u32, started: Instant) -> Self {
-        let count = source.layers.len();
-        Self {
-            encoders: (0..count).map(|_| None).collect(),
-            halves: vec![Vec::new(); count.saturating_sub(1)],
-            source,
-            fps,
-            started,
-        }
-    }
-
-    /// The source the layers go to.
-    pub(crate) fn source(&self) -> &Arc<Layered> {
-        &self.source
-    }
-
-    /// Encodes `picture` for every layer someone watches, and sends the
-    /// frames. Nothing is encoded before the source is published.
-    pub(crate) fn encode(&mut self, picture: &I420<'_>) {
-        let Some(frames) = self.source.sender() else {
-            return;
-        };
-        let count = self.source.layers.len();
-        let Some(smallest) = (0..count).rev().find(|&layer| !self.source.paused(layer)) else {
-            return;
-        };
-        let captured = self.started.elapsed();
-        let pts = captured.as_micros() as u64 * CLOCK / 1_000_000;
-        let Self {
-            source,
-            encoders,
-            halves,
-            fps,
-            ..
-        } = self;
-        let mut current = *picture;
-        let mut halves = halves.as_mut_slice();
-        for (layer, encoder) in encoders.iter_mut().enumerate().take(smallest + 1) {
-            if layer > 0 {
-                let Some((planes, rest)) = std::mem::take(&mut halves).split_first_mut() else {
-                    return;
-                };
-                current = halve(&current, planes);
-                halves = rest;
-            }
-            if source.paused(layer) {
-                continue;
-            }
-            let Some(frame) = encode(source, (encoder, *fps), layer, &current, pts) else {
-                continue;
-            };
-            let sent = frames.try_send(EncodedFrame {
-                codec: VideoCodec::H264,
-                data: Arc::from(&*frame.data),
-                keyframe: frame.keyframe,
-                layer: layer as u8,
-                capture_time: captured,
-            });
-            // A frame that didn't go leaves the layer's receivers needing a
-            // keyframe.
-            if sent.is_err() {
-                source.keyframes[layer].store(true, Ordering::Relaxed);
-            }
-        }
-    }
-}
-
-/// Encodes one layer's picture, with a new encoder at a new size, at the
-/// bitrate the layer aims for now.
-fn encode(
-    source: &Layered,
-    (encoder, fps): (&mut Option<Encoder>, u32),
-    layer: usize,
-    picture: &I420<'_>,
-    pts: u64,
-) -> Option<icebreak_media::encode::Frame> {
-    // The encoder takes even sizes.
-    let size = (picture.width & !1, picture.height & !1);
-    let fresh = encoder
-        .as_ref()
-        .is_none_or(|encoder| encoder.size() != size);
-    let kbps = (source.bitrates[layer].load(Ordering::Relaxed) / 1000).max(1);
-    if fresh {
-        *encoder = Encoder::new(Codec::H264, size.0, size.1, fps, kbps, Effort::Light, None)
-            .inspect_err(|error| tracing::warn!(%error, layer, "could not encode the video"))
-            .ok();
-    }
-    let encoder = encoder.as_mut()?;
-    if encoder.bitrate() != kbps
-        && let Err(error) = encoder.set_bitrate(kbps)
-    {
-        tracing::debug!(%error, layer, "kept the bitrate");
-    }
-    let keyframe = source.keyframes[layer].swap(false, Ordering::Relaxed) || fresh;
-    match encoder.encode_picture(picture, pts, keyframe) {
-        Ok(frame) => frame,
-        Err(error) => {
-            tracing::warn!(%error, layer, "could not encode the video");
-            None
-        }
-    }
-}
-
-/// `picture` at half its size, rounded down to even, into `planes`.
-fn halve<'a>(picture: &I420<'_>, planes: &'a mut Vec<u8>) -> I420<'a> {
-    let (width, height) = ((picture.width / 2) & !1, (picture.height / 2) & !1);
-    let (chroma_width, chroma_height) = (width / 2, height / 2);
-    let luma = (width * height) as usize;
-    let chroma = (chroma_width * chroma_height) as usize;
-    planes.resize(luma + 2 * chroma, 0);
-    let (y, rest) = planes.split_at_mut(luma);
-    let (u, v) = rest.split_at_mut(chroma);
-    shrink((picture.y, picture.strides[0]), y, (width, height));
-    shrink(
-        (picture.u, picture.strides[1]),
-        u,
-        (chroma_width, chroma_height),
-    );
-    shrink(
-        (picture.v, picture.strides[2]),
-        v,
-        (chroma_width, chroma_height),
-    );
-    I420 {
-        width,
-        height,
-        y,
-        u,
-        v,
-        strides: [width, chroma_width, chroma_width],
-    }
-}
-
-/// One plane at half its size: each output sample the mean of a 2×2 block.
-fn shrink((plane, stride): (&[u8], u32), out: &mut [u8], (width, height): (u32, u32)) {
-    let (stride, width) = (stride as usize, width as usize);
-    for (row, out) in out
-        .chunks_exact_mut(width)
-        .take(height as usize)
-        .enumerate()
-    {
-        let top = &plane[2 * row * stride..];
-        let bottom = &plane[(2 * row + 1) * stride..];
-        for (column, sample) in out.iter_mut().enumerate() {
-            let at = 2 * column;
-            let sum = u16::from(top[at])
-                + u16::from(top[at + 1])
-                + u16::from(bottom[at])
-                + u16::from(bottom[at + 1]);
-            *sample = ((sum + 2) / 4) as u8;
-        }
-    }
-}
-
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
@@ -321,27 +188,6 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn halving_averages_each_block_to_an_even_size() {
-        // 6×4 luma with a stride of 8, chroma 3×2 with a stride of 4.
-        let y: Vec<u8> = (0..32).map(|at| (at % 8 * 10) as u8).collect();
-        let (u, v) = (vec![100; 8], vec![200; 8]);
-        let picture = I420 {
-            width: 6,
-            height: 4,
-            y: &y,
-            u: &u,
-            v: &v,
-            strides: [8, 4, 4],
-        };
-        let mut planes = Vec::new();
-        let half = halve(&picture, &mut planes);
-        // 3×2 rounds down to 2×2, whose chroma is 1×1.
-        assert_eq!((half.width, half.height), (2, 2));
-        assert_eq!(half.y, [5, 25, 5, 25]);
-        assert_eq!((half.u, half.v), (&[100][..], &[200][..]));
-    }
 
     #[test]
     fn a_layer_wanted_again_starts_with_a_keyframe() {

@@ -9,20 +9,18 @@
 //!   camera_tests -- --ignored --nocapture --test-threads 1
 //! ```
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use icebreak_livekit::{ConnectOptions, KeyRing, RemoteVideoTrack, Room, RoomEvent, RoomEvents};
-use icebreak_model::picture::I420;
 use livekit_api::services::room::{CreateRoomOptions, RoomClient};
 use matrix_rtc_media::{LocalTrackHandle, MediaStreamKind, PublishOptions, VideoSourceConfig};
 use tokio::time::timeout;
 
 use super::send_tests::{KEY, SECRET, URL, film, next, picture_size, subscribed, token};
-use super::sending;
 use super::video::VideoSources;
+use super::{sending, test_film};
 use crate::voice::rust_filming::{Filming, Publishes};
 use crate::voice::rust_simulcast::{Layered, camera_layers};
 
@@ -91,7 +89,7 @@ async fn a_camera_of_another_size_is_published_anew() {
     };
     let mut filming = Filming::new(&sources);
     let size = Arc::new(Mutex::new((640, 360)));
-    let stop = camera(filming.sink(), Arc::clone(&size));
+    let stop = camera(test_film::into_camera(&filming), Arc::clone(&size));
     tokio::time::sleep(Duration::from_millis(300)).await;
 
     filming.send(&publisher).await.expect("the camera is sent");
@@ -117,7 +115,7 @@ async fn a_camera_of_another_size_is_published_anew() {
     // Its three layers: the smallest serves a small view.
     shows(&second, (320, 180), (320, 180)).await;
 
-    stop.store(true, Ordering::Relaxed);
+    drop(stop);
     filming.stop().await;
     viewer.close().await;
     sender.close().await;
@@ -166,7 +164,7 @@ async fn a_camera_comes_back_after_rejoining() {
     println!("the camera shows again {:?} after the loss", lost.elapsed());
 
     track.unpublish().await.expect("the camera is unpublished");
-    filming.store(true, Ordering::Relaxed);
+    drop(filming);
     viewer.close().await;
     sender.close().await;
 }
@@ -186,34 +184,22 @@ async fn rejoined(events: &mut RoomEvents) {
     .expect("the sender rejoins within 60 s");
 }
 
-/// Films moving stripes at `size`, which the test changes, 30 frames a
-/// second into `sink`, as a camera's thread does, until the flag is set.
-fn camera(mut sink: icebreak_media::camera::Sink, size: Arc<Mutex<(u32, u32)>>) -> Arc<AtomicBool> {
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopping = Arc::clone(&stop);
-    std::thread::spawn(move || {
-        let mut count = 0usize;
-        let mut planes = Vec::new();
-        while !stopping.load(Ordering::Relaxed) {
-            let (width, height) = *size.lock().unwrap();
-            let (luma, chroma) = ((width * height) as usize, (width * height / 4) as usize);
-            planes.resize(luma + 2 * chroma, 128);
-            let (y, uv) = planes.split_at_mut(luma);
-            for (at, pixel) in y.iter_mut().enumerate() {
-                *pixel = ((at % width as usize + count * 8) % 256) as u8;
-            }
-            let (u, v) = uv.split_at(chroma);
-            sink(&I420 {
-                width,
-                height,
-                y,
-                u,
-                v,
-                strides: [width, width / 2, width / 2],
-            });
-            count += 1;
-            std::thread::sleep(Duration::from_millis(33));
+/// Films moving stripes under a little noise, as a camera's sensor gives
+/// it, at `size`, which the test changes, into what `make` makes, as a
+/// camera's thread does.
+fn camera(make: test_film::MakeSink, size: Arc<Mutex<(u32, u32)>>) -> test_film::Camera {
+    let mut noise = 0x2545_f491_u32;
+    test_film::Camera::start(make, move |count, planes| {
+        let (width, height) = *size.lock().unwrap();
+        let (luma, chroma) = ((width * height) as usize, (width * height / 4) as usize);
+        planes.resize(luma + 2 * chroma, 128);
+        for (at, pixel) in planes[..luma].iter_mut().enumerate() {
+            noise ^= noise << 13;
+            noise ^= noise >> 17;
+            noise ^= noise << 5;
+            let stripe = ((at % width as usize + count * 8) % 256) as u8;
+            *pixel = (stripe / 2).wrapping_add((noise & 0x1f) as u8);
         }
-    });
-    stop
+        (width, height)
+    })
 }
