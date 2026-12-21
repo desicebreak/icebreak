@@ -4602,6 +4602,7 @@ dependencies = [
  "base64 0.23.1",
  "fjall",
  "futures-util",
+ "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugins-spawn",
  "image",

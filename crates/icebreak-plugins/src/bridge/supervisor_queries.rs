@@ -147,10 +147,10 @@ impl Bridge {
     /// keeps it. A plugin is asked in the chain's order, so which answer wins is
     /// the chain's order too and not the order two answers arrive in.
     pub fn ask_identities(&mut self, people: &[icebreak_plugin_api::identity::IdentityRequest]) {
-        let (plugins, scopes) = {
+        let (plugins, scopes, limits) = {
             let registry = self.shared.registry();
             let scopes = registry.scopes().any().then(|| registry.scopes().clone());
-            (registry.identities(), scopes)
+            (registry.identities(), scopes, registry.limits())
         };
         if plugins.is_empty() || people.is_empty() {
             return;
@@ -159,6 +159,9 @@ impl Bridge {
             // A person shown outside any server is shown in DMs.
             let place = icebreak_plugins_store::scopes::Place::of_server(request.server.as_deref());
             for plugin in &plugins {
+                if !limits.allows_server(plugin, request.server.as_deref()) {
+                    continue;
+                }
                 if scopes
                     .as_ref()
                     .is_some_and(|scopes| !scopes.allows(plugin, &place))
@@ -201,6 +204,8 @@ impl Bridge {
             let place = icebreak_plugins_store::scopes::Place::of_room(room);
             let mut plugins = registry.code_colourers();
             plugins.retain(|plugin| registry.scopes().allows(plugin, &place));
+            let limits = registry.limits();
+            plugins.retain(|plugin| limits.allows(plugin, room));
             plugins
         };
         if plugins.is_empty() || blocks.is_empty() {

@@ -340,12 +340,17 @@ impl World {
 
     /// `rooms.list`, in the order the sidebar lists them, cut to `limit` and to
     /// one frame.
-    pub fn rooms(&self, limit: Option<usize>) -> Vec<RoomView> {
+    pub fn rooms(&self, limit: Option<usize>, allows: &dyn Fn(&str) -> bool) -> Vec<RoomView> {
         let held = self.read();
         let most = limit.unwrap_or(MAX_ROOMS).min(MAX_ROOMS);
         let mut out = Vec::new();
         let mut bytes = 2;
-        for room in held.rooms.iter().take(most) {
+        for room in held
+            .rooms
+            .iter()
+            .filter(|room| allows(room.network.id()))
+            .take(most)
+        {
             let size = json_len(room);
             if bytes + size > ANSWER_BYTES {
                 break;

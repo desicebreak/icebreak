@@ -73,7 +73,7 @@ fn a_key_is_the_web_s_code_and_named_key_with_no_room() {
     use icebreak_app_plugins::key_envelope;
     let down = key_envelope(
         EventKind::KeyDown,
-        PluginNetwork::Discord,
+        PluginNetwork::new("discord"),
         "CapsLock",
         Some("CapsLock"),
         true,
@@ -88,7 +88,7 @@ fn a_key_is_the_web_s_code_and_named_key_with_no_room() {
     // A key that types a character says only where it is.
     let typed = key_envelope(
         EventKind::KeyDown,
-        PluginNetwork::Discord,
+        PluginNetwork::new("discord"),
         "KeyA",
         None,
         false,
@@ -98,7 +98,13 @@ fn a_key_is_the_web_s_code_and_named_key_with_no_room() {
         serde_json::json!({ "code": "KeyA", "repeat": false })
     );
     // A key coming up never repeats.
-    let up = key_envelope(EventKind::KeyUp, PluginNetwork::Discord, "KeyA", None, true);
+    let up = key_envelope(
+        EventKind::KeyUp,
+        PluginNetwork::new("discord"),
+        "KeyA",
+        None,
+        true,
+    );
     assert_eq!(up.kind, EventKind::KeyUp);
     assert_eq!(up.payload["repeat"], false);
 }

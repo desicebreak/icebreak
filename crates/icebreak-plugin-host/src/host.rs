@@ -483,7 +483,7 @@ mod tests {
     fn envelope(body: &str) -> EventEnvelope {
         EventEnvelope {
             kind: EventKind::MessageCreate,
-            network: Network::Discord,
+            network: Network::new("discord"),
             at: 1,
             room: Some("room-1".into()),
             author: Some("2".into()),

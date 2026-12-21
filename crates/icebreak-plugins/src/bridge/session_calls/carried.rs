@@ -201,6 +201,29 @@ impl Session {
         // one every surface sends ("Ids" in docs/plugins/abi.md). A call to
         // another plugin is that plugin's payload and goes as written.
         icebreak_plugin_api::shapes::accept(&mut request.payload);
+        // Check before a request can fetch a remote history page, prompt the
+        // person, or reach the application. Plugin-to-plugin data is opaque.
+        if let Some(room) = request
+            .payload
+            .get("room")
+            .and_then(serde_json::Value::as_str)
+        {
+            let network = icebreak_plugins_store::networks::id_of(room);
+            if shared
+                .registry()
+                .entry(&plugin)
+                .is_some_and(|entry| !entry.manifest.works_on(network))
+            {
+                self.reply(
+                    &plugin,
+                    call,
+                    HostReturn::Denied {
+                        reason: format!("{plugin} does not support {network}"),
+                    },
+                );
+                return;
+            }
+        }
         // A powerful ability's first use waits for the person's answer and
         // then goes on, rather than being refused and left to be tried again.
         if let Some(capability) = self.powerful_unasked(shared, &plugin, &request) {

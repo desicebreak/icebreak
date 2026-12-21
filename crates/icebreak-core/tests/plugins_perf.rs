@@ -430,7 +430,7 @@ fn a_row(at: usize) -> DecorateRequest {
 fn envelope(at: u64) -> EventEnvelope {
     EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at,
         room: Some("room-1".to_owned()),
         author: Some("2".to_owned()),

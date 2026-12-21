@@ -90,10 +90,11 @@ impl super::World for StubWorld {
         held.rooms.iter().find(|room| room.id == id).cloned()
     }
 
-    fn rooms(&self, limit: Option<usize>) -> Vec<RoomView> {
+    fn rooms(&self, limit: Option<usize>, allows: &dyn Fn(&str) -> bool) -> Vec<RoomView> {
         let held = self.held.lock().expect("the world");
         held.rooms
             .iter()
+            .filter(|room| allows(room.network.id()))
             .take(limit.unwrap_or(usize::MAX))
             .cloned()
             .collect()

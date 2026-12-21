@@ -88,7 +88,7 @@ impl PluginsEventsPeople for Application {
         for (person, name) in joined {
             envelopes.push(envelope(
                 EventKind::MemberJoin,
-                network,
+                network.clone(),
                 Some(room.clone()),
                 Some(person.clone()),
                 own(&person),
@@ -98,7 +98,7 @@ impl PluginsEventsPeople for Application {
         for person in left {
             envelopes.push(envelope(
                 EventKind::MemberLeave,
-                network,
+                network.clone(),
                 Some(room.clone()),
                 Some(person.clone()),
                 own(&person),
@@ -143,7 +143,7 @@ impl PluginsEventsPeople for Application {
                     .map(|member| member.name.clone());
                 envelope(
                     EventKind::Presence,
-                    network,
+                    network.clone(),
                     Some(room.clone()),
                     Some(person.clone()),
                     own,

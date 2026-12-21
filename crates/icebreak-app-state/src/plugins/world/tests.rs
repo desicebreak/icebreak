@@ -64,9 +64,9 @@ fn room(id: &str, name: &str) -> RoomView {
         id: id.to_owned(),
         name: name.to_owned(),
         network: if id.starts_with("discord:") {
-            icebreak_plugin_api::event::Network::Discord
+            icebreak_plugin_api::event::Network::new("discord")
         } else {
-            icebreak_plugin_api::event::Network::Matrix
+            icebreak_plugin_api::event::Network::new("matrix")
         },
         server: room_server(id),
         dm: false,
@@ -143,14 +143,15 @@ fn the_account_and_the_lists_answer_as_the_application_knows_them() {
 
     let matrix = world.room("!matrix:example").expect("the other one");
     assert_eq!(matrix.server, None, "a Matrix room is nobody's channel");
+    assert_eq!(world.rooms(Some(1), &|id| id == "matrix"), vec![matrix]);
     assert_eq!(
-        world.rooms(None).len(),
+        world.rooms(None, &|_| true).len(),
         2,
         "the list is what the sidebar lists"
     );
     assert!(world.room("discord:9:9").is_none());
     assert_eq!(
-        world.rooms(Some(1)).len(),
+        world.rooms(Some(1), &|_| true).len(),
         1,
         "a plugin's own limit is kept"
     );
@@ -449,9 +450,13 @@ fn a_body_raw_puts_custom_emoji_back_as_discord_holds_them() {
 #[test]
 fn publishing_what_has_not_changed_replaces_nothing() {
     let world = world();
-    let rooms = world.rooms(None);
+    let rooms = world.rooms(None, &|_| true);
     world.publish_selected(Some("discord:1:2"));
-    assert_eq!(world.rooms(None), rooms, "the list is the one already held");
+    assert_eq!(
+        world.rooms(None, &|_| true),
+        rooms,
+        "the list is the one already held"
+    );
 
     let timeline = Arc::new(vec![message("1", "one")]);
     world.publish_timeline("discord:1:2", &timeline);

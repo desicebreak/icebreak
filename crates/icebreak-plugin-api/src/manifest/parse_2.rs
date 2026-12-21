@@ -30,8 +30,49 @@ impl PluginManifest {
             .collect()
     }
 
+    /// Whether the plugin works on the network with this id: it does where
+    /// the manifest names no networks, and where it lists this one.
+    pub fn works_on(&self, network: &str) -> bool {
+        self.networks
+            .as_ref()
+            .is_none_or(|listed| listed.iter().any(|id| id == network))
+    }
+
+    /// The `networks` list, when it says something a person can read: not
+    /// empty, each id lowercase letters, digits and hyphens, none twice.
+    fn check_networks(&self) -> Result<(), ManifestError> {
+        let Some(listed) = &self.networks else {
+            return Ok(());
+        };
+        let text = |why: String| ManifestError::Text {
+            field: "networks",
+            why,
+        };
+        if listed.is_empty() {
+            return Err(text(
+                "name at least one network, or leave the list out to work on any".into(),
+            ));
+        }
+        for (at, id) in listed.iter().enumerate() {
+            let fine = !id.is_empty()
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-');
+            if !fine {
+                return Err(text(format!(
+                    "`{id}` is not a network id: use a-z, 0-9 and hyphen, as `discord` is"
+                )));
+            }
+            if listed[..at].contains(id) {
+                return Err(text(format!("`{id}` is listed twice")));
+            }
+        }
+        Ok(())
+    }
+
     /// Everything wrong with the manifest, as a message names it.
     pub fn problems(&self) -> Result<(), ManifestError> {
+        self.check_networks()?;
         if self.api != API_VERSION {
             return Err(ManifestError::UnsupportedApi {
                 asked: self.api,

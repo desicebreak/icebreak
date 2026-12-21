@@ -13,8 +13,9 @@ impl Bridge {
         // a plugin that decorates without it is asked with the body left out,
         // or one that also holds a network host could send every row on
         // screen away.
-        let (plugins, enabled, scopes): (Vec<(PluginId, bool, u64)>, u64, _) = {
+        let (plugins, enabled, scopes, limits): (Vec<(PluginId, bool, u64)>, u64, _, _) = {
             let registry = self.shared.registry();
+            let limits = registry.limits();
             let plugins = registry
                 .decorators()
                 .into_iter()
@@ -35,7 +36,7 @@ impl Bridge {
                 .collect();
             // Where each runs, copied only when one is off somewhere.
             let scopes = registry.scopes().any().then(|| registry.scopes().clone());
-            (plugins, registry.interface_key(), scopes)
+            (plugins, registry.interface_key(), scopes, limits)
         };
         if plugins.is_empty() || rows.is_empty() {
             return;
@@ -52,6 +53,9 @@ impl Bridge {
                 .as_ref()
                 .map(|_| icebreak_plugins_store::scopes::Place::of_room(&row.room));
             for (plugin, reads, version) in &plugins {
+                if !limits.allows(plugin, &row.room) {
+                    continue;
+                }
                 // A plugin the person turned off here isn't asked about the
                 // rows here, and keeps nothing it said elsewhere.
                 if let (Some(scopes), Some(place)) = (&scopes, &place)
@@ -128,10 +132,11 @@ impl Bridge {
         &mut self,
         rows: &[icebreak_plugin_api::message::DecorateMemberRequest],
     ) {
-        let (plugins, scopes) = {
+        let (plugins, scopes, limits) = {
             let registry = self.shared.registry();
             let scopes = registry.scopes().any().then(|| registry.scopes().clone());
-            (registry.member_decorators(), scopes)
+            let limits = registry.limits();
+            (registry.member_decorators(), scopes, limits)
         };
         if plugins.is_empty() || rows.is_empty() {
             return;
@@ -139,6 +144,9 @@ impl Bridge {
         for row in rows.iter().take(MAX_DECORATE_ROWS) {
             let place = icebreak_plugins_store::scopes::Place::of_server(Some(&row.server));
             for plugin in &plugins {
+                if !limits.allows_server(plugin, Some(&row.server)) {
+                    continue;
+                }
                 if scopes
                     .as_ref()
                     .is_some_and(|scopes| !scopes.allows(plugin, &place))

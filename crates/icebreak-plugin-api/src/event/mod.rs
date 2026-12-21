@@ -13,12 +13,27 @@ mod embed_view;
 
 pub use embed_view::*;
 
-/// Which network an event came from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Network {
-    Discord,
-    Matrix,
+/// Which network an event came from, by the id the network gives
+/// (`discord`, `matrix`, `fluxer`): the same word a manifest's `networks`
+/// list and a plugin's `network` field use.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Network(std::borrow::Cow<'static, str>);
+
+impl Network {
+    /// The network with this id.
+    pub const fn new(id: &'static str) -> Self {
+        Self(std::borrow::Cow::Borrowed(id))
+    }
+
+    /// The network with an id read from elsewhere.
+    pub fn from_id(id: &str) -> Self {
+        Self(std::borrow::Cow::Owned(id.to_owned()))
+    }
+
+    pub fn id(&self) -> &str {
+        &self.0
+    }
 }
 
 /// The kinds of event a plugin may subscribe to.

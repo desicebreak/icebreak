@@ -3,7 +3,7 @@ use super::*;
 fn event(kind: EventKind, room: Option<&str>, own: bool) -> EventEnvelope {
     EventEnvelope {
         kind,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 0,
         room: room.map(str::to_owned),
         author: None,

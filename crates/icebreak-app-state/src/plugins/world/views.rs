@@ -81,12 +81,7 @@ pub fn room_view(
     RoomView {
         id: room.id.clone(),
         name: room.name.clone(),
-        network: match room.network {
-            icebreak_model::network::Network::Discord => {
-                icebreak_plugin_api::event::Network::Discord
-            }
-            icebreak_model::network::Network::Matrix => icebreak_plugin_api::event::Network::Matrix,
-        },
+        network: icebreak_plugin_api::event::Network::new(room.network.info().id),
         server: room_server(&room.id),
         dm: room.direct,
         group: is_group(room),
@@ -154,7 +149,7 @@ pub(super) fn category_view(id: &str, under: &RoomView) -> RoomView {
     RoomView {
         id: id.to_owned(),
         name: under.category_name.clone().unwrap_or_default(),
-        network: under.network,
+        network: under.network.clone(),
         server: under.server.clone(),
         dm: false,
         group: false,

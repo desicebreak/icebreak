@@ -87,7 +87,7 @@ impl PluginsEventsHelpers for Application {
         let Some(before) = self.plugin_relationships.replace(now.clone()) else {
             return;
         };
-        let network = icebreak_plugin_api::event::Network::Discord;
+        let network = icebreak_plugin_api::event::Network::new("discord");
         for change in before.changes(&now) {
             let named = |person: &str| now.name_of(&before, person).map(str::to_owned);
             let (kind, person, payload) = match change {
@@ -107,7 +107,14 @@ impl PluginsEventsHelpers for Application {
                     serde_json::json!({ "person": person, "incoming": incoming, "name": named(&person) }),
                 ),
             };
-            self.plugins_observe(envelope(kind, network, None, Some(person), false, payload));
+            self.plugins_observe(envelope(
+                kind,
+                network.clone(),
+                None,
+                Some(person),
+                false,
+                payload,
+            ));
         }
     }
 
@@ -129,7 +136,7 @@ impl PluginsEventsHelpers for Application {
         let Some(before) = self.plugin_places.replace(now.clone()) else {
             return;
         };
-        let network = icebreak_plugin_api::event::Network::Discord;
+        let network = icebreak_plugin_api::event::Network::new("discord");
         for change in before.changes(&now) {
             let (kind, room, payload) = match change {
                 // The server as `servers.list` and `room_selected` name it.
@@ -155,7 +162,7 @@ impl PluginsEventsHelpers for Application {
                     serde_json::json!({ "room": id, "name": name }),
                 ),
             };
-            self.plugins_observe(envelope(kind, network, room, None, true, payload));
+            self.plugins_observe(envelope(kind, network.clone(), room, None, true, payload));
         }
     }
 
@@ -377,7 +384,7 @@ impl PluginsEventsHelpers for Application {
         let Some((_, before)) = self.plugin_friend_presences.replace((at, now.clone())) else {
             return;
         };
-        let network = icebreak_plugin_api::event::Network::Discord;
+        let network = icebreak_plugin_api::event::Network::new("discord");
         for (person, presence) in &now {
             if before.get(person) == Some(presence) || !before.contains_key(person) {
                 continue;
@@ -391,7 +398,7 @@ impl PluginsEventsHelpers for Application {
                 .map(|friend| friend.name.clone());
             self.plugins_observe(envelope(
                 EventKind::Presence,
-                network,
+                network.clone(),
                 None,
                 Some(person.clone()),
                 false,
@@ -409,11 +416,11 @@ impl PluginsEventsHelpers for Application {
         if before == now {
             return;
         }
-        let network = icebreak_plugin_api::event::Network::Discord;
+        let network = icebreak_plugin_api::event::Network::new("discord");
         if let Some(name) = before {
             self.plugins_observe(envelope(
                 EventKind::GameStop,
-                network,
+                network.clone(),
                 None,
                 None,
                 true,

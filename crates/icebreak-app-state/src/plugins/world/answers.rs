@@ -22,8 +22,12 @@ impl icebreak_plugins::bridge::world::World for World {
         World::room(self, id)
     }
 
-    fn rooms(&self, limit: Option<usize>) -> Vec<icebreak_plugin_api::event::RoomView> {
-        World::rooms(self, limit)
+    fn rooms(
+        &self,
+        limit: Option<usize>,
+        allows: &dyn Fn(&str) -> bool,
+    ) -> Vec<icebreak_plugin_api::event::RoomView> {
+        World::rooms(self, limit, allows)
     }
 
     fn message(&self, room: &str, id: &str) -> Option<icebreak_plugin_api::event::MessageView> {

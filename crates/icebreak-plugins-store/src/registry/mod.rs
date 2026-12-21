@@ -201,6 +201,7 @@ pub struct Registry {
     /// chain runs in and the order events are delivered in.
     order: Vec<PluginId>,
     summary: Summary,
+    network_limits: crate::networks::Limits,
     /// Where each plugin runs (`scopes.rs`), read from `scopes.json` with the
     /// lock file.
     scopes: crate::scopes::Scopes,

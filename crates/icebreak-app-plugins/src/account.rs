@@ -306,7 +306,7 @@ impl PluginsAccountActions for Application {
         }
         self.plugins_observe(envelope(
             EventKind::SpotifyState,
-            PluginNetwork::Discord,
+            PluginNetwork::new("discord"),
             None,
             None,
             true,
