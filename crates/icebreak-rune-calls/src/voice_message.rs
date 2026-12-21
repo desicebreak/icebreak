@@ -4,6 +4,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::{ChatMessage, VoiceMessage};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
@@ -28,18 +29,19 @@ pub fn view(w: &Window, message: &ChatMessage, voice: &VoiceMessage) -> El {
     let progress = (pos_ms as f32 / duration_ms as f32).clamp(0.0, 1.0);
     let tuning = state.voice_tuning;
 
-    let toggle_label = if loading {
-        "…"
+    let toggle_icon = if loading {
+        &icons::ELLIPSIS
     } else if playing {
-        "⏸"
+        &icons::PAUSE
     } else {
-        "▶"
+        &icons::PLAY
     };
     let toggle_item = message.item.clone();
-    let play_btn = small_button(
+    let play_btn = icons::icon_button(
         look,
         format!("voice-msg/toggle/{}", message.item),
-        toggle_label,
+        toggle_icon,
+        if playing { tr("Pause") } else { tr("Play") },
         Kind::Primary,
         move |w| w.dispatch(Action::ToggleVoiceMessage(toggle_item.clone())),
     )
@@ -110,10 +112,15 @@ pub fn view(w: &Window, message: &ChatMessage, voice: &VoiceMessage) -> El {
                     |w| w.dispatch(Action::CycleVoiceMessageSpeed),
                 ))
                 .child(
-                    small_button(
+                    icons::icon_button(
                         look,
                         format!("voice-msg/mute/{}", message.item),
-                        if muted { "🔇" } else { "🔊" },
+                        if muted {
+                            &icons::VOLUME_OFF
+                        } else {
+                            &icons::VOICE
+                        },
+                        if muted { tr("Unmute") } else { tr("Mute") },
                         Kind::Plain,
                         move |w| w.dispatch(Action::MuteVoiceMessages(!muted)),
                     )

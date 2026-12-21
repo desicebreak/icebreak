@@ -8,6 +8,7 @@
 //! while the setting is on; a row asks once the pointer has stayed on it a
 //! moment, so sweeping down the list asks for none of those it passes.
 
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::times::WindowTimes;
 use std::time::Duration;
 
@@ -213,7 +214,7 @@ pub fn view(w: &Window) -> Option<El> {
         .px(16.0)
         .gap(10.0)
         .items_center()
-        .child(text("👁").font(type_::TITLE).color(look.secondary))
+        .child(rune::icon(&icons::EYE, 18.0).color(look.secondary))
         .child(text(name).font(type_::HEADING).color(look.text).truncate());
     let layout = w.mobile.layout();
     let left = rail::WIDTH + channels::WIDTH + GAP;

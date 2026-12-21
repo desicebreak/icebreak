@@ -4,6 +4,7 @@
 use icebreak_app_conversation::emoji_card::grouped;
 use icebreak_app_state::{Action, InlineInvite, PlaceAction};
 use icebreak_model::chat::ThreadLink;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
@@ -65,7 +66,7 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
                 row()
                     .gap(12.0)
                     .items_center()
-                    .child(square(text("🔗").font(type_::TITLE).color(look.muted)))
+                    .child(square(rune::icon(&icons::CHAIN, 18.0).color(look.muted)))
                     .child(
                         col()
                             .gap(2.0)

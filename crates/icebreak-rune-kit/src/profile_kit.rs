@@ -2,6 +2,7 @@
 //! window with its head, a card of settings with its rows, and a row of
 //! choices for the window's own state.
 
+use crate::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
@@ -62,7 +63,7 @@ pub fn panel(
                 .radius(14.0)
                 .hover(look.hover)
                 .on_press(close)
-                .child(text("×").font(type_::TITLE).color(look.secondary)),
+                .child(rune::icon(&icons::X, 18.0).color(look.secondary)),
         );
     parts.into_iter().fold(
         col()

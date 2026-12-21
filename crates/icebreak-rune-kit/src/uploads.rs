@@ -2,6 +2,7 @@
 //! thread beside it, or the New Thread form's first message), drag-and-drop
 //! onto the window with Discord's upload/refusal card, and attachment saving.
 
+use crate::icons;
 use icebreak_model::chat::file_size;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
@@ -284,10 +285,11 @@ fn staged_tile(w: &Window, index: usize, file: &Staged, can_spoil: bool, place: 
         );
     }
     actions = actions.child(
-        small_button(
+        icons::icon_button(
             look,
             format!("upload/{pkey}/remove/{index}"),
-            "×",
+            &icons::X,
+            tr("Close"),
             Kind::Plain,
             move |w| match place {
                 Place::Channel => w.dispatch(Action::Unstage(index)),

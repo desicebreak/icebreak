@@ -1,6 +1,7 @@
 //! Settings' Profiles tabs, and the server the Per-server tab edits.
 
 use icebreak_app_state::{Action, PlaceAction, ProfileEditor};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
 
@@ -102,9 +103,15 @@ pub(super) fn server_choice(w: &Window) -> El {
                     .truncate(),
             )
             .child(
-                text(if open { "⌄" } else { "›" })
-                    .font(type_::ROW)
-                    .color(look.muted),
+                rune::icon(
+                    if open {
+                        &icons::CHEVRON_DOWN
+                    } else {
+                        &icons::CHEVRON_RIGHT
+                    },
+                    16.0,
+                )
+                .color(look.muted),
             ),
     );
     if open {

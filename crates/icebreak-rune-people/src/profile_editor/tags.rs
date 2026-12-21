@@ -2,6 +2,7 @@
 //! tags can be.
 
 use icebreak_app_state::{Action, ProfileEditor};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, row, text};
 
@@ -44,7 +45,7 @@ pub(super) fn tag_picker(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El 
                 ui.pop = (ui.pop != Some(Pop::Tag)).then_some(Pop::Tag);
             })
             .child(text(label).font(type_::SMALL).color(look.secondary))
-            .child(text("⌄").font(type_::SMALL).color(look.muted)),
+            .child(rune::icon(&icons::CHEVRON_DOWN, 14.0).color(look.muted)),
     );
     if open {
         picker = picker.child(tag_list(w, core, ui));

@@ -60,6 +60,17 @@ on the core’s preview
 
 ## How it's built
 
+Controls are drawn with Icebreak's own SVG icons (`crates/icebreak-rune-kit/src/icons.rs`: one
+static `rune::Icon` for each file in `assets/icons/ui`, named as the iced window named
+them, with `draw`, `icon_button`, `ghost_button`, `checkbox` and `radio`), never with a Unicode
+glyph or an emoji standing in for one. A button says what it does as its screen-reader
+label and its tip. Rune keys an icon's raster by the static's address, so each is parsed
+and rasterised once per size and tinted as it is painted; use the statics, not `const`s
+or copies. What stays text: real emoji (the picker, reactions, messages), typographic
+characters (bullets, the ellipsis, ∞, −, ‹ › in a text), the plugin widget tree's text cells and collapse markers (a
+plugin's own words), a "☑ I have read the rules" button's mark, and the placeholder
+emoji of a role or a soundboard sound.
+
 The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `look.rs`,
 `apply.rs`, `widgets.rs`, `markdown.rs` and the other shared ones) are in
 `crates/icebreak-rune-kit/src`; [how the client is built](structure.md#where-code-goes) lists both crates.
@@ -198,7 +209,9 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   `onboarding.rs`, `interactions.rs`, `interaction_modals.rs`, `inbox.rs`,
   `mfa.rs`, `person_dialog.rs` and the shared primitives in `kit.rs`. Right-click menus are described in [menus](menus.md).
   `chrome/` holds the pieces around the timeline that `area/chrome.rs` hooks
-  in: the composer (its hint strip, request bar, tooltip buttons and
+  in: the composer (its hint strip, request bar, icon buttons with tips
+  (+, attach, the eye, mic, GIF, sticker and emoji, as the iced composer
+  drew them) and
   formatting preview), the Unreads tab and its Mark All as Read question
   and notification settings, the thread list, Select Friends, system
   notices, Active Now beside the friends list (wide windows only), the
@@ -331,7 +344,7 @@ Saved by Settings and not read by the Rune window yet, with why:
 - The conversation: header (buttons named and worded as Discord's: voice
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
   notification bell with its mute and levels, Pinned messages, Add friends
-  to the DM or group, member list with its count, profile, Search in the
+  to the DM or group, member list (a group's with its count), profile, Search in the
   server or room, Inbox, Help; a group's name opens Edit Group); global status
   banners (Discord stopped /
   relink, dismissible notices, voice errors); grouped messages, replies,
@@ -650,7 +663,8 @@ off (`plugin_looks_off`) or that is off where they are keeps only what it adds.
   (`Window::open_plugin_rows`). A row names its plugin under it, and an emoji
   row tells its plugin what the emoji is.
 - Kit icons (`crates/icebreak-rune-plugins-ui/src/kit_icons.rs`): every name in `ui::ICONS` is one of
-  Icebreak's own SVGs (`assets/icons/ui`), drawn tinted by `rune::icon`. A rail
+  Icebreak's own SVGs (`assets/icons/ui`), the window's own statics from
+  `crates/icebreak-rune-kit/src/icons.rs`, drawn tinted by `rune::icon`. A rail
   item or header button that names one draws it in place of the label's first
   letter or the label; a menu row (`Row::icon`) and a widget tree's Icon and
   Button cells draw it too, a button's text then being its tip.

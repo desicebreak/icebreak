@@ -13,6 +13,7 @@ mod notify;
 pub mod person;
 pub mod place;
 
+use icebreak_rune_kit::icons;
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
 pub use person::CONTEXT_MENU;
@@ -124,7 +125,7 @@ fn sheet(w: &Window, menu: &Menu) -> El {
                         menu.sub = None;
                     }
                 })
-                .child(text("‹").font(type_::HERO).color(look.secondary))
+                .child(rune::icon(&icons::CHEVRON_LEFT, 32.0).color(look.secondary))
                 .child(text(title).font(type_::TITLE).color(look.text).truncate()),
         );
     }
@@ -205,11 +206,13 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
     } else {
         look.text
     };
+    // The current choice's tick, or a checkbox, as the iced menus drew them.
     let mark = match entry.check {
-        Check::None => "",
-        Check::Current => "✓",
-        Check::Box(true) => "☑",
-        Check::Box(false) => "☐",
+        Check::None => el().w(14.0),
+        Check::Current => el()
+            .w(14.0)
+            .child(icons::draw(&icons::CHECK, 14.0, look.accent)),
+        Check::Box(ticked) => icons::checkbox(look, ticked),
     };
     let lead = entry.icon.map(|icon| rune::icon(icon, 16.0).color(ink));
     let mut words = col().grow(1.0).min_w(0.0).child(
@@ -238,13 +241,17 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         .gap(8.0)
         .items_center()
         .radius(5.0)
-        .child(text(mark).font(type_::ROW).color(look.accent).w(14.0))
+        .child(mark)
         .children(lead)
         .child(words);
     if !entry.submenu.is_empty() {
         // A folding list's chevron turns down as it opens.
-        let chevron = if folds && open { "▾" } else { "›" };
-        line = line.child(text(chevron).font(type_::TITLE).color(look.secondary));
+        let chevron = if folds && open {
+            &icons::CHEVRON_DOWN
+        } else {
+            &icons::CHEVRON_RIGHT
+        };
+        line = line.child(icons::draw(chevron, 16.0, look.secondary));
     }
     if open {
         line = line.fill(look.hover);

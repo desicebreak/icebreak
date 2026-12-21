@@ -8,6 +8,7 @@ use icebreak_app_state::{
     Action, BIO_LIMIT, PersonAsk, PlaceAction, ProfileEditor, ProfileText, SettingsAction,
 };
 use icebreak_protocol::chat::ProfilePicture;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
@@ -30,6 +31,17 @@ const WIDTH: f32 = 560.0;
 
 /// A text that opens a page in the browser.
 pub(super) fn link(look: &Look, key: &str, label: &str, url: &'static str) -> El {
+    link_with(
+        look,
+        key,
+        label,
+        url,
+        text(label.to_owned()).font(type_::ROW).color(look.accent),
+    )
+}
+
+/// The same, its face `face` (an icon) under `label`.
+pub(super) fn link_with(look: &Look, key: &str, label: &str, url: &'static str, face: El) -> El {
     row()
         .key(key.to_owned())
         .role("button")
@@ -42,7 +54,7 @@ pub(super) fn link(look: &Look, key: &str, label: &str, url: &'static str) -> El
         .on_press(move |_: &mut Window, tx: &mut rune::Tx| {
             let _ = tx.open_url(url);
         })
-        .child(text(label.to_owned()).font(type_::ROW).color(look.accent))
+        .child(face)
 }
 
 /// Discord's offer, over what Nitro unlocks in a server.
@@ -56,7 +68,7 @@ pub(super) fn nitro_offer(w: &Window, core: &ProfileEditor) -> El {
         .items_center()
         .radius(8.0)
         .fill(look.sidebar)
-        .child(text("🔒").font(type_::TITLE).color(look.accent))
+        .child(rune::icon(&icons::LOCK, 18.0).color(look.accent))
         .child(
             col()
                 .grow(1.0)
@@ -328,7 +340,13 @@ fn own_actions(w: &Window, ui: &EditorUi) -> El {
                 .fill(look.raised.alpha(0.5))
                 .child(text(tr("Message")).font(type_::SMALL).color(look.muted)),
         )
-        .child(link(look, "profile-editor/shop", "🛍", SHOP))
+        .child(link_with(
+            look,
+            "profile-editor/shop",
+            tr("Shop"),
+            SHOP,
+            icons::draw(&icons::SHOP, 18.0, look.accent),
+        ))
         .child(more)
 }
 

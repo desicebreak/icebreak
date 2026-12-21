@@ -2,6 +2,7 @@
 //! (`AppState::interaction_modal`).
 
 use icebreak_app_state::{Action, InteractionModal, ModalField, OverlayAction, SelectMenu};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
@@ -75,11 +76,9 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
                 })
                 .hover(look.hover)
                 .child(label_col)
-                .child(
-                    text(if choice.selected { "✓" } else { "" })
-                        .font(type_::ROW)
-                        .color(look.accent),
-                )
+                .child(el().size(16.0, 16.0).children(
+                    (choice.selected).then(|| icons::draw(&icons::CHECK, 16.0, look.accent)),
+                ))
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::Overlay(OverlayAction::ToggleSelect(idx)));
                 }),
@@ -181,10 +180,11 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(small_button(
+                .child(icons::icon_button(
                     look,
                     "bot-modal/close",
-                    "×",
+                    &icons::X,
+                    tr("Close"),
                     Kind::Plain,
                     |w| {
                         w.dispatch(Action::Overlay(OverlayAction::CloseModal));
@@ -319,7 +319,7 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
                             .grow(1.0)
                             .truncate(),
                     )
-                    .child(text("▾").font(type_::SMALL).color(look.muted))
+                    .child(rune::icon(&icons::CHEVRON_DOWN, 14.0).color(look.muted))
                     .on_press(move |w: &mut Window| {
                         w.dispatch(Action::Overlay(OverlayAction::OpenModalSelect(idx)));
                     }),
@@ -343,11 +343,7 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
                         .radius(6.0)
                         .fill(if picked { look.active } else { look.field })
                         .hover(look.hover)
-                        .child(
-                            text(if picked { "☑" } else { "☐" })
-                                .font(type_::ROW)
-                                .color(look.accent),
-                        )
+                        .child(icons::checkbox(look, picked))
                         .child(
                             text(opt.label.clone())
                                 .font(type_::ROW)

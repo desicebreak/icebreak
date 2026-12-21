@@ -6,6 +6,7 @@
 use crate::profile_editor::WindowProfileEditor;
 use icebreak_app_state::{Action, BIO_LIMIT, PlaceAction, ProfileEditor, ProfileText};
 use icebreak_protocol::chat::ProfilePicture;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text, text_input};
 
@@ -32,7 +33,7 @@ fn section(look: &Look, heading: &str, locked: bool, parts: Vec<El>) -> El {
         .items_center()
         .child(form::heading(look, &heading.to_uppercase()));
     if locked {
-        head = head.child(text("🔒").font(type_::SMALL).color(look.muted));
+        head = head.child(rune::icon(&icons::LOCK, 14.0).color(look.muted));
     }
     parts
         .into_iter()

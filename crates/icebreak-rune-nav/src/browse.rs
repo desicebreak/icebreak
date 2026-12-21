@@ -5,6 +5,7 @@
 //! switch follows every channel in it, whose boxes then change only with it.
 
 use icebreak_app_state::{Action, BrowseChannels, BrowsedChannel, BrowsedKind, OverlayAction};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
@@ -147,11 +148,7 @@ fn category_heading(w: &Window, category: &BrowsedChannel, gap: bool) -> El {
                         follow,
                     }));
                 })
-                .child(
-                    text(if category.followed { "☑" } else { "☐" })
-                        .font(type_::ROW)
-                        .color(look.accent),
-                )
+                .child(icons::checkbox(look, category.followed))
                 .child(
                     text(tr("Follow category"))
                         .font(type_::ROW)
@@ -165,9 +162,9 @@ fn category_heading(w: &Window, category: &BrowsedChannel, gap: bool) -> El {
 fn channel_row(w: &Window, channel: &BrowsedChannel) -> El {
     let look = &w.look;
     let glyph = match channel.kind {
-        BrowsedKind::Voice => "🔊",
-        BrowsedKind::Forum => "💬",
-        _ => "#",
+        BrowsedKind::Voice => &icons::VOICE,
+        BrowsedKind::Forum => &icons::FORUM,
+        _ => &icons::HASH,
     };
     let mut words = col().grow(1.0).min_w(0.0).gap(2.0).child(
         text(channel.name.as_str())
@@ -201,7 +198,7 @@ fn channel_row(w: &Window, channel: &BrowsedChannel) -> El {
         .gap(12.0)
         .items_center()
         .radius(8.0)
-        .child(text(glyph).font(type_::ROW).color(look.muted))
+        .child(icons::draw(glyph, 18.0, look.muted))
         .child(words)
         .child(small_button(
             look,
@@ -212,11 +209,7 @@ fn channel_row(w: &Window, channel: &BrowsedChannel) -> El {
             // joins its call.
             move |w| w.dispatch(Action::SelectRoom(view_id.clone())),
         ))
-        .child(
-            text(if channel.followed { "☑" } else { "☐" })
-                .font(type_::ROW)
-                .color(look.accent),
-        );
+        .child(icons::checkbox(look, channel.followed));
     if channel.by_category {
         face = face.help(tr(
             "You must unfollow this category to add or remove specific channels.",

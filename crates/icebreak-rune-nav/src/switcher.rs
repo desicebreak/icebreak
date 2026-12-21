@@ -2,6 +2,7 @@
 //! `AppState::switcher_places()`.
 
 use icebreak_app_state::{Action, AppState, Place};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
@@ -12,7 +13,7 @@ struct Entry {
     id: String,
     name: String,
     detail: String,
-    prefix: &'static str,
+    prefix: &'static rune::Icon,
     mentions: u64,
 }
 
@@ -23,11 +24,11 @@ fn collect_entries(state: &AppState) -> Vec<Entry> {
         match place {
             Place::Room(room) => {
                 let prefix = if room.direct {
-                    "@"
+                    &icons::AT_SIGN
                 } else if room.voice {
-                    "🔊"
+                    &icons::VOICE
                 } else {
-                    "#"
+                    &icons::HASH
                 };
                 let detail = state
                     .servers
@@ -54,7 +55,7 @@ fn collect_entries(state: &AppState) -> Vec<Entry> {
                     id: server.id.clone(),
                     name: server.name.clone(),
                     detail: tr("Server").to_owned(),
-                    prefix: "⌘",
+                    prefix: &icons::COMMUNITY,
                     mentions: 0,
                 });
             }
@@ -171,7 +172,7 @@ pub fn view(w: &Window) -> El {
                 .fill(if active { look.active } else { look.raised })
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| w.dispatch(Action::SwitchTo(id.clone())))
-                .child(text(entry.prefix).font(type_::NAME).color(look.muted))
+                .child(icons::draw(entry.prefix, 18.0, look.muted))
                 .child(
                     text(&entry.name)
                         .font(if active { type_::NAME } else { type_::ROW })

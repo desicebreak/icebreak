@@ -4,6 +4,7 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, PickerAction, ThreadFrom, ThreadList};
 use icebreak_model::chat::ListedThread;
+use icebreak_rune_kit::icons;
 use icebreak_text::{
     clock,
     i18n::{self, tr},
@@ -48,10 +49,11 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
             create,
         ));
     }
-    header = header.child(small_button(
+    header = header.child(icons::icon_button(
         look,
         "threads/close",
-        "×",
+        &icons::X,
+        tr("Close"),
         Kind::Plain,
         |w| w.dispatch(Action::Picker(PickerAction::ShowThreads(false))),
     ));

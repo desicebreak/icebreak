@@ -2,10 +2,11 @@
 
 use icebreak_app_state::{Action, NewDm};
 use icebreak_model::chat::Contact;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
-use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
+use icebreak_rune_kit::widgets::{Kind, avatar};
 use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
@@ -23,9 +24,16 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
                 .color(look.text)
                 .grow(1.0),
         )
-        .child(small_button(look, "new-dm/close", "×", Kind::Plain, |w| {
-            w.dispatch(Action::CloseNewDm);
-        }));
+        .child(icons::icon_button(
+            look,
+            "new-dm/close",
+            &icons::X,
+            tr("Close"),
+            Kind::Plain,
+            |w| {
+                w.dispatch(Action::CloseNewDm);
+            },
+        ));
 
     let search = text_input(&w.composer_tools.new_dm_query, type_::ROW)
         .key("new-dm/query")

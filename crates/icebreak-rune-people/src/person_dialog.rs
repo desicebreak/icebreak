@@ -10,6 +10,7 @@ use icebreak_app_state::{
     SettingsAction, TIMEOUT_TIMES,
 };
 use icebreak_protocol::chat::MemberChange;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
@@ -178,9 +179,10 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
                         w.dispatch(Action::Settings(SettingsAction::ChoosePersonOption(index)));
                     })
                     .child(
-                        text(if chosen { "✓" } else { " " })
-                            .font(type_::ROW)
-                            .color(look.accent)
+                        el().size(16.0, 16.0)
+                            .children(
+                                (chosen).then(|| icons::draw(&icons::CHECK, 16.0, look.accent)),
+                            )
                             .w(14.0),
                     )
                     .child(text(option).font(type_::ROW).color(look.text).truncate()),
@@ -232,12 +234,7 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
                 .radius(6.0)
                 .hover(look.hover)
                 .on_press(|w: &mut Window| w.person_text.skip_ask = !w.person_text.skip_ask)
-                .child(
-                    text(if ticked { "☑" } else { "☐" })
-                        .font(type_::ROW)
-                        .color(look.accent)
-                        .w(14.0),
-                )
+                .child(icons::checkbox(look, ticked))
                 .child(
                     text(tr("Don't ask again"))
                         .font(type_::ROW)

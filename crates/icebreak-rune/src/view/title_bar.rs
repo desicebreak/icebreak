@@ -80,7 +80,7 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
         .child(arrow(
             w,
             "title-bar/back",
-            "‹",
+            &icebreak_rune_kit::icons::ARROW_LEFT,
             tr("Back"),
             back,
             |w, _| {
@@ -90,7 +90,7 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
         .child(arrow(
             w,
             "title-bar/forward",
-            "›",
+            &icebreak_rune_kit::icons::ARROW_RIGHT,
             tr("Forward"),
             forward,
             |w, _| w.dispatch(Action::NavigateForward),
@@ -148,7 +148,7 @@ fn place(w: &Window, workspace: bool) -> El {
 fn arrow(
     w: &Window,
     key: &'static str,
-    face: &'static str,
+    face: &'static rune::Icon,
     label: &str,
     enabled: bool,
     press: impl Fn(&mut Window, &mut Tx) + 'static,
@@ -162,11 +162,11 @@ fn arrow(
         .h(24.0)
         .center()
         .radius(4.0)
-        .child(text(face).font(type_::TITLE).color(if enabled {
-            look.secondary
-        } else {
-            look.faint
-        }));
+        .child(icebreak_rune_kit::icons::draw(
+            face,
+            18.0,
+            if enabled { look.secondary } else { look.faint },
+        ));
     if !enabled {
         return button;
     }

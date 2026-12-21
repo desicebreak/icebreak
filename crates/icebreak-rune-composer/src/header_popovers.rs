@@ -4,10 +4,11 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, MUTE_TIMES, PlaceAction};
 use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text, text_input};
 
-use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
+use icebreak_rune_kit::widgets::{Kind, avatar};
 use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
@@ -70,9 +71,8 @@ fn line(
         .hover(look.hover)
         .child(words)
         .child(
-            text(if checked { "✓" } else { "" })
-                .font(type_::ROW)
-                .color(look.accent),
+            el().size(16.0, 16.0)
+                .children((checked).then(|| icons::draw(&icons::CHECK, 16.0, look.accent))),
         )
         .on_press(move |w: &mut Window| {
             w.areas.messages.bell = false;
@@ -213,9 +213,16 @@ pub fn people(w: &Window) -> El {
                 .color(look.text)
                 .grow(1.0),
         )
-        .child(small_button(look, "people/close", "×", Kind::Plain, |w| {
-            w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
-        }));
+        .child(icons::icon_button(
+            look,
+            "people/close",
+            &icons::X,
+            tr("Close"),
+            Kind::Plain,
+            |w| {
+                w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
+            },
+        ));
     let field = text_input(&w.areas.messages.people, type_::ROW)
         .key("people/query")
         .label(tr("Type the name of a friend"))
@@ -271,11 +278,7 @@ pub fn people(w: &Window) -> El {
                     .grow(1.0)
                     .truncate(),
             )
-            .child(
-                text(if ticked { "☑" } else { "☐" })
-                    .font(type_::ROW)
-                    .color(look.secondary),
-            );
+            .child(icons::checkbox(look, ticked));
         if can {
             line = line.hover(look.hover).on_press(move |w: &mut Window| {
                 w.dispatch(Action::Place(PlaceAction::ChoosePerson(id.clone())));

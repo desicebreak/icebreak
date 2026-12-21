@@ -3,6 +3,7 @@
 
 use crate::picker::WindowPicker;
 use icebreak_app_state::{Action, AppState, GifView, PickerAction};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
@@ -53,10 +54,11 @@ pub fn view(w: &Window) -> (El, El) {
     };
     let mut top = row().w_full().gap(6.0).items_center();
     if gifs.view != GifView::Home {
-        top = top.child(small_button(
+        top = top.child(icons::icon_button(
             look,
             "picker/gif/back",
-            "←",
+            &icons::ARROW_LEFT,
+            tr("Back"),
             Kind::Plain,
             |w| {
                 w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Home)));
@@ -278,10 +280,19 @@ fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -
         )
         .child(
             row().w_full().justify_end().px(4.0).pb(4.0).child(
-                small_button(
+                icons::icon_button(
                     look,
                     format!("picker/gif/star/{idx}"),
-                    if is_fav { "★" } else { "☆" },
+                    if is_fav {
+                        &icons::STAR_FILLED
+                    } else {
+                        &icons::STAR
+                    },
+                    if is_fav {
+                        tr("Remove from Favorites")
+                    } else {
+                        tr("Add to Favorites")
+                    },
                     Kind::Plain,
                     move |w| w.dispatch(Action::Picker(PickerAction::FavoriteGif(fav_url.clone()))),
                 )

@@ -4,6 +4,7 @@
 //! changes something takes the [`Action`] it sends, so a page reads as the
 //! core's choices.
 
+use crate::icons;
 use icebreak_app_state::Action;
 use rune::{Align, Color, El, TextEdit, col, el, row, text, text_input};
 
@@ -230,9 +231,15 @@ pub fn dropdown(
                 .truncate(),
         )
         .child(
-            text(if open { "▴" } else { "▾" })
-                .font(type_::ROW)
-                .color(look.muted),
+            rune::icon(
+                if open {
+                    &icons::CHEVRON_UP
+                } else {
+                    &icons::CHEVRON_DOWN
+                },
+                16.0,
+            )
+            .color(look.muted),
         );
     if enabled {
         button = button.hover(look.hover).on_press(move |w: &mut Window| {

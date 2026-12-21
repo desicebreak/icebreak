@@ -11,6 +11,7 @@ use icebreak_app_state::{
 };
 use icebreak_model::chat::ChannelKind;
 use icebreak_protocol::chat::ChannelOverwrite;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, later, tr};
 use rune::{El, col, row, text};
 
@@ -311,7 +312,7 @@ fn overwrite_row(
     held_not: bool,
 ) -> El {
     let locked = saving || held_not;
-    let btn = |side: &str, symbol: &str, target: OverwriteState, tint: u32| {
+    let btn = |side: &str, symbol: &'static rune::Icon, target: OverwriteState, tint: u32| {
         let active = current == target;
         let mut chip = row()
             .key(format!("channel-settings/perms/bit/{bit}/{side}"))
@@ -322,11 +323,11 @@ fn overwrite_row(
             .center()
             .radius(4.0)
             .fill(if active { rgb(tint) } else { look.field })
-            .child(text(symbol).font(type_::SMALL).color(if active {
-                rgb(0xffffff)
-            } else {
-                look.muted
-            }));
+            .child(icons::draw(
+                symbol,
+                16.0,
+                if active { rgb(0xffffff) } else { look.muted },
+            ));
         if !locked {
             chip = chip.on_press(move |w: &mut Window| {
                 w.dispatch(Action::Place(PlaceAction::ChannelSettings(
@@ -358,8 +359,13 @@ fn overwrite_row(
         .child(
             row()
                 .gap(2.0)
-                .child(btn("deny", "✕", OverwriteState::Deny, 0xda373c))
-                .child(btn("neutral", "/", OverwriteState::Neutral, 0x4e5058))
-                .child(btn("allow", "✓", OverwriteState::Allow, 0x23a55a)),
+                .child(btn("deny", &icons::X, OverwriteState::Deny, 0xda373c))
+                .child(btn(
+                    "neutral",
+                    &icons::SLASH,
+                    OverwriteState::Neutral,
+                    0x4e5058,
+                ))
+                .child(btn("allow", &icons::CHECK, OverwriteState::Allow, 0x23a55a)),
         )
 }

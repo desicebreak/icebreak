@@ -5,6 +5,7 @@ use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_expressions::prelude::*;
 use icebreak_app_state::{Action, POLL_HOURS, PickerAction, PollDraft, PollEdit, ThreadFrom};
+use icebreak_rune_kit::icons;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -360,10 +361,11 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 .color(look.text)
                 .grow(1.0),
         )
-        .child(small_button(
+        .child(icons::icon_button(
             look,
             "poll-draft/close",
-            "×",
+            &icons::X,
+            tr("Close"),
             Kind::Plain,
             |w| {
                 w.dispatch(Action::ClosePollDraft);
@@ -388,10 +390,11 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         );
         if draft.answers.len() > 1 {
             r = r.child(
-                small_button(
+                icons::icon_button(
                     look,
                     format!("poll-draft/remove/{id}"),
-                    "×",
+                    &icons::X,
+                    tr("Close"),
                     Kind::Plain,
                     move |w| w.dispatch(Action::EditPoll(PollEdit::RemoveAnswer(index))),
                 )

@@ -69,7 +69,8 @@ view code, and an area reaches another through it):
   `custom_sounds.rs`, `permissions.rs`, `titlebar.rs`, `control_file.rs` (the
   command file the test display drives);
 - what screens are built from: `widgets.rs` (buttons, rows, pills, modal
-  cards), `form.rs`, `markdown.rs`, `rich_text.rs`, `message_table.rs`,
+  cards), `icons.rs` (Icebreak's own SVG icons, one static each, and the
+  icon buttons drawn with them), `form.rs`, `markdown.rs`, `rich_text.rs`, `message_table.rs`,
   `code/` (code blocks: highlighting, labels, Mermaid and math), `link_tip.rs`,
   `uploads.rs`, `qr.rs`, `profile_kit.rs`, `profile_look.rs`, `rail.rs`,
   `sidebar_rows.rs`, `mobile/` (the phone's bar and pages);

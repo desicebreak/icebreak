@@ -6,8 +6,9 @@
 
 use crate::area::servers::WindowAreaServers;
 use icebreak_app_state::{Action, GroupEdit, PlaceAction};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
-use rune::{Align, El, SurfaceFit, col, el, text, text_input};
+use rune::{Align, El, SurfaceFit, col, el, text_input};
 
 use super::{NARROW, frame};
 use icebreak_rune_kit::{
@@ -51,7 +52,7 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
         .radius(PENCIL / 2.0)
         .fill(look.hover)
         .center()
-        .child(text("✎").font(type_::ROW).color(look.secondary));
+        .child(rune::icon(&icons::PENCIL, 16.0).color(look.secondary));
     let mut icon = el()
         .key("group-edit/icon")
         .role("button")

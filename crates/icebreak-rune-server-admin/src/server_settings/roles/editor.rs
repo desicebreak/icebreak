@@ -8,6 +8,7 @@ use icebreak_app_state::{
     RoleInput, RoleLock, RoleRules, RoleTab, RolesPage, SettingsAction,
 };
 use icebreak_protocol::chat::{RoleManager, ServerPicture};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
@@ -316,7 +317,7 @@ fn swatch(look: &Look, key: &str, color: u32, selected: bool, editable: bool) ->
             row()
                 .size(28.0, 28.0)
                 .center()
-                .child(text("✓").font(type_::NAME).color(rgb(0xffffff))),
+                .child(rune::icon(&icons::CHECK, 16.0).color(rgb(0xffffff))),
         );
     }
     if editable {

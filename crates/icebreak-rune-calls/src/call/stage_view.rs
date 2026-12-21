@@ -3,6 +3,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::ChatRoom;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
@@ -75,7 +76,7 @@ pub fn panel(w: &Window) -> El {
                     .radius(4.0)
                     .hover(look.hover)
                     .on_press(|w: &mut Window| w.prefs.set_value("hide_voice_hint", &true))
-                    .child(text("×").font(type_::ROW).color(look.muted)),
+                    .child(rune::icon(&icons::X, 16.0).color(look.muted)),
             );
         }
     }
@@ -122,7 +123,7 @@ fn join_view(w: &Window, room: &ChatRoom) -> El {
                 .radius(40.0)
                 .fill(look.raised)
                 .center()
-                .child(text("🔊").font(type_::HERO)),
+                .child(rune::icon(&icons::VOICE, 32.0).color(look.muted)),
         )
         .child(
             text(&room.name)

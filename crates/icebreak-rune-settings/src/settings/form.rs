@@ -3,6 +3,7 @@
 //! it does, and the rest behind its info button), its switch, a stepper,
 //! a choice of a few, and a note.
 
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
@@ -58,9 +59,15 @@ pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) 
             head = head.child(el().size(8.0, 8.0).radius(4.0).fill(look.accent));
         }
         head = head.child(
-            text(if open { "▾" } else { "▸" })
-                .font(type_::ROW)
-                .color(look.muted),
+            rune::icon(
+                if open {
+                    &icons::CHEVRON_DOWN
+                } else {
+                    &icons::CHEVRON_RIGHT
+                },
+                16.0,
+            )
+            .color(look.muted),
         );
     }
     if let Some(own) = own {
@@ -297,7 +304,14 @@ pub(super) fn stepper(
     row()
         .gap(6.0)
         .items_center()
-        .child(small_button(look, format!("{id}/down"), "−", Kind::Plain, down).label(tr("Less")))
+        .child(icons::icon_button(
+            look,
+            format!("{id}/down"),
+            &icons::MINUS,
+            tr("Less"),
+            Kind::Plain,
+            down,
+        ))
         .child(
             text(value)
                 .key(format!("{id}/value"))
@@ -306,7 +320,14 @@ pub(super) fn stepper(
                 .min_w(48.0)
                 .center(),
         )
-        .child(small_button(look, format!("{id}/up"), "+", Kind::Plain, up).label(tr("More")))
+        .child(icons::icon_button(
+            look,
+            format!("{id}/up"),
+            &icons::ADD,
+            tr("More"),
+            Kind::Plain,
+            up,
+        ))
 }
 
 /// One of a few, side by side, `current` lit: `id/0`, `id/1`, ….

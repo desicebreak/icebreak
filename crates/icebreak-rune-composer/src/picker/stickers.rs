@@ -5,6 +5,7 @@
 use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, AppState, PickerAction, StickerPicture};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
@@ -12,7 +13,7 @@ use super::placeholder_box;
 use icebreak_rune_kit::{
     look::{Look, type_},
     pictures,
-    widgets::{Kind, small_button},
+    widgets::Kind,
     window::Window,
 };
 
@@ -166,10 +167,19 @@ fn sticker_tile(
                         .truncate(),
                 )
                 .child(
-                    small_button(
+                    icons::icon_button(
                         look,
                         format!("picker/sticker/star/{id}"),
-                        if is_fav { "★" } else { "☆" },
+                        if is_fav {
+                            &icons::STAR_FILLED
+                        } else {
+                            &icons::STAR
+                        },
+                        if is_fav {
+                            tr("Remove from Favorites")
+                        } else {
+                            tr("Add to Favorites")
+                        },
                         Kind::Plain,
                         move |w| {
                             w.dispatch(Action::Picker(PickerAction::FavoriteSticker(

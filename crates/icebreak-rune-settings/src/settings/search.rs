@@ -3,6 +3,7 @@
 //! that matches opens its page at it, and each place opens its page.
 
 use crate::settings::WindowSettings2;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, col, row, text, text_input};
 
@@ -223,7 +224,7 @@ fn result(
                 .fill(look.sidebar),
         );
     }
-    end = end.child(text("›").font(type_::TITLE).color(look.muted));
+    end = end.child(rune::icon(&icons::CHEVRON_RIGHT, 18.0).color(look.muted));
     form::line_row(w, id, label, hint, Some(end))
         .role("button")
         .label(label)

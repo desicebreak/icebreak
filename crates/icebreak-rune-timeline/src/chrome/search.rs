@@ -2,6 +2,7 @@
 //! about bots, and the clear button of the header's field.
 
 use icebreak_app_state::{Action, PlaceAction, Search};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
@@ -96,7 +97,7 @@ pub fn clear(w: &Window) -> El {
         .center()
         .radius(6.0)
         .hover(look.hover)
-        .child(text("×").font(type_::ROW).color(look.secondary))
+        .child(rune::icon(&icons::X, 16.0).color(look.secondary))
         .on_press(|w: &mut Window| {
             w.search_input.replace_text(String::new());
             w.dispatch(Action::Place(PlaceAction::Search(String::new())));

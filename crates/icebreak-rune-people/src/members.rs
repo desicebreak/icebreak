@@ -3,6 +3,7 @@
 
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use std::ops::Range;
 
@@ -267,10 +268,15 @@ fn person(w: &Window, member: &ChatMember) -> El {
     if let Some(since) = member.boosting_since
         && w.prefs.flag("boost_gems", true)
     {
-        name = name.child(text("💎").font(type_::SMALL).help(i18n::fill(
-            tr("Server boosting since {}"),
-            &[&icebreak_text::clock::day(since / 1000)],
-        )));
+        name = name.child(
+            rune::icon(&icons::GEM, 14.0)
+                .color(rgb(0xff73fa))
+                .key("member/boost-gem")
+                .help(i18n::fill(
+                    tr("Server boosting since {}"),
+                    &[&icebreak_text::clock::day(since / 1000)],
+                )),
+        );
     }
     let mut details = col().grow(1.0).shrink().min_w(0.0).child(name);
     if let Some(activity) = &member.activity {

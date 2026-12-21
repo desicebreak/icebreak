@@ -9,6 +9,7 @@ use icebreak_app_state::{
     StickersPage,
 };
 use icebreak_protocol::chat::{ServerPicture, ServerSticker};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
@@ -114,7 +115,7 @@ fn sticker_row(
                 .radius(6.0)
                 .fill(look.field)
                 .center()
-                .child(text("★").font(type_::ROW).color(look.muted))
+                .child(rune::icon(&icons::STAR_FILLED, 16.0).color(look.muted))
         });
     let uploader = sticker
         .user

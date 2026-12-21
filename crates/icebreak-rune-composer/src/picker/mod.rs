@@ -8,6 +8,7 @@ mod stickers;
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, GifPicture, PickerAction};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
@@ -240,9 +241,16 @@ pub fn modal(w: &Window) -> El {
         .gap(8.0)
         .items_center()
         .child(tabs)
-        .child(small_button(look, "picker/close", "×", Kind::Plain, |w| {
-            w.close_picker();
-        }));
+        .child(icons::icon_button(
+            look,
+            "picker/close",
+            &icons::X,
+            tr("Close"),
+            Kind::Plain,
+            |w| {
+                w.close_picker();
+            },
+        ));
 
     let body = match tab {
         PickerTab::Emoji => emoji::view(w),

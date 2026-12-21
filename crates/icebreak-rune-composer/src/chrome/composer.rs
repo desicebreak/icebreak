@@ -18,10 +18,11 @@ use icebreak_text::{
     clock,
     i18n::{self, tr},
 };
-use rune::{Align, El, col, el, row, text, text_input};
+use rune::{Align, El, Icon, col, el, row, text, text_input};
 
 use crate::composer_tools;
 use icebreak_rune_kit::{
+    icons,
     look::type_,
     widgets::{Kind, button, small_button},
     window::Window,
@@ -223,7 +224,7 @@ fn request_bar(w: &Window, title: &str) -> El {
 }
 
 /// A square icon button of the composer, its words in a tooltip.
-fn tool(w: &Window, key: &str, label: &str, glyph: &str, lit: bool, on: bool) -> El {
+fn tool(w: &Window, key: &str, label: &str, icon: &'static Icon, lit: bool, on: bool) -> El {
     let look = &w.look;
     let mut button = row()
         .key(key.to_owned())
@@ -234,11 +235,11 @@ fn tool(w: &Window, key: &str, label: &str, glyph: &str, lit: bool, on: bool) ->
         .center()
         .radius(8.0)
         .fill(if lit { look.active } else { look.field })
-        .child(text(glyph.to_owned()).font(type_::ROW).color(if on {
-            look.secondary
-        } else {
-            look.faint
-        }));
+        .child(icons::draw(
+            icon,
+            22.0,
+            if on { look.secondary } else { look.faint },
+        ));
     if on {
         button = button.focusable(true).hover(look.hover);
     }
@@ -301,7 +302,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
                     } else {
                         tr("Attach files")
                     },
-                    "+",
+                    &icons::ADD,
                     tools_open,
                     true,
                 )
@@ -312,9 +313,17 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         }
         if state.can_attach() {
             input_row = input_row.child(
-                tool(w, "composer/attach", tr("Upload a File"), "📎", false, true).on_press(
-                    |w: &mut Window| w.attach_files(icebreak_rune_kit::uploads::Place::Channel),
-                ),
+                tool(
+                    w,
+                    "composer/attach",
+                    tr("Upload a File"),
+                    &icons::FILE,
+                    false,
+                    true,
+                )
+                .on_press(|w: &mut Window| {
+                    w.attach_files(icebreak_rune_kit::uploads::Place::Channel);
+                }),
             );
         }
     }
@@ -386,7 +395,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 } else {
                     tr("Preview formatting")
                 },
-                if shown { "🙈" } else { "👁" },
+                if shown { &icons::EYE_OFF } else { &icons::EYE },
                 shown,
                 chrome.enabled && filled,
             )
@@ -399,7 +408,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 w,
                 "composer/record",
                 tr("Record voice message"),
-                "🎙",
+                &icons::MIC,
                 false,
                 true,
             )
@@ -409,8 +418,15 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
     let picker = w.picker.open;
     if state.can_pick_gifs() && !w.plugin_hides(Part::ComposerGif) {
         input_row = input_row.child(
-            tool(w, "composer/gif", tr("Open GIF picker"), "GIF", false, true)
-                .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Gifs)),
+            tool(
+                w,
+                "composer/gif",
+                tr("Open GIF picker"),
+                &icons::GIF,
+                false,
+                true,
+            )
+            .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Gifs)),
         );
     }
     if state.can_pick_stickers() && !w.plugin_hides(Part::ComposerSticker) {
@@ -419,7 +435,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 w,
                 "composer/sticker",
                 tr("Open sticker picker"),
-                "🏷",
+                &icons::STICKER,
                 false,
                 true,
             )
@@ -436,7 +452,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
             w,
             "composer/emoji-toggle",
             tr("Add an emoji"),
-            "😊",
+            &icons::SMILE,
             picker,
             true,
         )

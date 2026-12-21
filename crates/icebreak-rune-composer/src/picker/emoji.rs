@@ -9,6 +9,7 @@ use icebreak_model::{
     chat::{CustomEmoji, EmojiSet},
     emoji as names,
 };
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, Tx, col, row, text, text_input};
 
@@ -288,9 +289,15 @@ fn unicode_tile(look: &Look, glyph: &'static str, name: &str, is_fav: bool, pref
                     w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(fav_key.clone())));
                 })
                 .child(
-                    text(if is_fav { "★" } else { "☆" })
-                        .font(type_::SMALL)
-                        .color(if is_fav { look.accent } else { look.faint }),
+                    rune::icon(
+                        if is_fav {
+                            &icons::STAR_FILLED
+                        } else {
+                            &icons::STAR
+                        },
+                        14.0,
+                    )
+                    .color(if is_fav { look.accent } else { look.faint }),
                 ),
         )
 }
@@ -354,9 +361,15 @@ fn custom_tile(
                     w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(fav_key.clone())));
                 })
                 .child(
-                    text(if is_fav { "★" } else { "☆" })
-                        .font(type_::SMALL)
-                        .color(if is_fav { look.accent } else { look.faint }),
+                    rune::icon(
+                        if is_fav {
+                            &icons::STAR_FILLED
+                        } else {
+                            &icons::STAR
+                        },
+                        14.0,
+                    )
+                    .color(if is_fav { look.accent } else { look.faint }),
                 ),
         )
 }

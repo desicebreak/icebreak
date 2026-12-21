@@ -6,6 +6,7 @@
 //! "Show results" was pressed) is kept among `revealed`, as
 //! `{item}/pick{id}` and `{item}/results`.
 
+use crate::icons;
 use icebreak_app_state::Action;
 use icebreak_model::chat::{ChatMessage, Poll};
 use icebreak_text::i18n::{self, tr};
@@ -112,7 +113,7 @@ fn card(w: &Window, message: &ChatMessage, poll: &Poll, interactive: bool) -> El
         );
         if results {
             if answer.mine {
-                line = line.child(text("✓").font(type_::NAME).color(look.accent));
+                line = line.child(rune::icon(&icons::CHECK, 16.0).color(look.accent));
             }
             line = line
                 .child(
@@ -126,16 +127,11 @@ fn card(w: &Window, message: &ChatMessage, poll: &Poll, interactive: bool) -> El
                         .color(look.text),
                 );
         } else {
-            line = line.child(
-                text(match (on, poll.multiselect) {
-                    (true, true) => "☑",
-                    (true, false) => "◉",
-                    (false, true) => "☐",
-                    (false, false) => "○",
-                })
-                .font(type_::TITLE)
-                .color(if on { look.accent } else { look.muted }),
-            );
+            line = line.child(if poll.multiselect {
+                icons::checkbox(look, on)
+            } else {
+                icons::radio(look, on)
+            });
         }
         let mut option = col()
             .key(format!("poll-answer/{item}/{}", answer.id))

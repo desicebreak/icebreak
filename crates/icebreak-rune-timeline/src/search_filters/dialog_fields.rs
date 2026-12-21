@@ -3,6 +3,7 @@
 //! calendar.
 
 use crate::search_filters::WindowSearchFilters;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, Tx, col, row, text};
 
@@ -39,9 +40,15 @@ pub(super) fn dropbox(w: &Window, key: String, open: bool, shown: El, toggle: Fi
         .border(1.0, if open { look.accent } else { look.line })
         .child(shown.grow(1.0).min_w(0.0))
         .child(
-            text(if open { "▴" } else { "▾" })
-                .font(type_::ROW)
-                .color(look.secondary),
+            rune::icon(
+                if open {
+                    &icons::CHEVRON_UP
+                } else {
+                    &icons::CHEVRON_DOWN
+                },
+                16.0,
+            )
+            .color(look.secondary),
         )
         .on_press(move |w: &mut Window, tx: &mut Tx| {
             w.filters_event(Event::Toggle(toggle));
@@ -181,7 +188,7 @@ pub(super) fn dates(w: &Window, filters: &Filters) -> El {
             .center()
             .radius(6.0)
             .hover(look.hover)
-            .child(text("🗑").font(type_::ROW).color(look.secondary))
+            .child(rune::icon(&icons::TRASH, 16.0).color(look.secondary))
             .on_press(move |w: &mut Window| w.filters_event(Event::RemoveDate(index)));
         rows = rows.child(
             row()

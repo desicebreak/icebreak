@@ -7,6 +7,7 @@
 //! ([`LinkUi`]). Escape or a click outside closes each.
 
 use icebreak_app_state::{Action, PlaceAction};
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::times::WindowTimes;
 use icebreak_text::i18n::tr;
 use rune::{El, Tx, col, row, text};
@@ -389,9 +390,15 @@ fn guilds(w: &Window, prompt: &icebreak_app_state::OAuthPrompt) -> El {
                     .truncate(),
             )
             .child(
-                text(if open { "▴" } else { "▾" })
-                    .font(type_::ROW)
-                    .color(look.muted),
+                rune::icon(
+                    if open {
+                        &icons::CHEVRON_UP
+                    } else {
+                        &icons::CHEVRON_DOWN
+                    },
+                    16.0,
+                )
+                .color(look.muted),
             )
             .on_press(|w: &mut Window| {
                 let ui = &mut w.areas.chrome.link;

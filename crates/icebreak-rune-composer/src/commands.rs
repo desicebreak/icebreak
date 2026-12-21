@@ -5,6 +5,7 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, CommandRow, OverlayAction};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, Tx, col, el, row, text};
 
@@ -234,10 +235,11 @@ pub fn pills_bar(w: &Window) -> Option<El> {
     }
 
     pills = pills.child(
-        small_button(
+        icons::icon_button(
             look,
             "commands/cancel",
-            "×",
+            &icons::X,
+            tr("Cancel"),
             icebreak_rune_kit::widgets::Kind::Plain,
             |w| {
                 w.dispatch(Action::Overlay(OverlayAction::CloseCommand(false)));

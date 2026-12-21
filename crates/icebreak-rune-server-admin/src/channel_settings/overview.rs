@@ -3,6 +3,7 @@
 
 use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, PlaceAction, SLOWMODES};
 use icebreak_model::chat::ChannelKind;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{later, tr};
 use rune::{Align, El, col, row, text};
 
@@ -88,7 +89,7 @@ pub(super) fn overview(w: &Window, core: &ChannelSettingsScreen) -> El {
                     .w_full()
                     .gap(8.0)
                     .items_center()
-                    .child(step(look, "channel-settings/slowmode-prev", "‹", tr("Shorter slowmode"), prev))
+                    .child(step(look, "channel-settings/slowmode-prev", &icons::CHEVRON_LEFT, tr("Shorter slowmode"), prev))
                     .child(
                         text(shown)
                             .font(type_::NAME)
@@ -96,7 +97,7 @@ pub(super) fn overview(w: &Window, core: &ChannelSettingsScreen) -> El {
                             .w(48.0)
                             .align(Align::Center),
                     )
-                    .child(step(look, "channel-settings/slowmode-next", "›", tr("Longer slowmode"), next)),
+                    .child(step(look, "channel-settings/slowmode-next", &icons::CHEVRON_RIGHT, tr("Longer slowmode"), next)),
                 form::note(
                     look,
                     tr("Members will be restricted to sending one message and creating one thread per this interval, unless they have Bypass Slowmode, Manage Channel or Manage Messages permissions."),
@@ -168,9 +169,15 @@ fn region(
                     .truncate(),
             )
             .child(
-                text(if open { "▴" } else { "▾" })
-                    .font(type_::ROW)
-                    .color(look.muted),
+                rune::icon(
+                    if open {
+                        &icons::CHEVRON_UP
+                    } else {
+                        &icons::CHEVRON_DOWN
+                    },
+                    16.0,
+                )
+                .color(look.muted),
             ),
     );
     if open {
@@ -244,7 +251,13 @@ fn region(
 }
 
 /// A slowmode step's button, named for what it does.
-fn step(look: &icebreak_rune_kit::look::Look, key: &str, glyph: &str, label: &str, to: u32) -> El {
+fn step(
+    look: &icebreak_rune_kit::look::Look,
+    key: &str,
+    icon: &'static rune::Icon,
+    label: &str,
+    to: u32,
+) -> El {
     row()
         .key(key)
         .role("button")
@@ -259,5 +272,5 @@ fn step(look: &icebreak_rune_kit::look::Look, key: &str, glyph: &str, label: &st
                 ChannelInput::Slowmode(to),
             )));
         })
-        .child(text(glyph.to_owned()).font(type_::TITLE).color(look.text))
+        .child(icons::draw(icon, 20.0, look.text))
 }

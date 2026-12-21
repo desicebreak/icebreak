@@ -3,6 +3,7 @@
 
 use icebreak_app_state::{Action, Compose};
 use icebreak_model::chat::ChatMessage;
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::threads::WindowThreads;
 use icebreak_rune_kit::times::WindowTimes;
 use icebreak_text::i18n::{self, tr};
@@ -34,7 +35,7 @@ pub fn panel(w: &Window) -> El {
         .gap(6.0)
         .items_center()
         .children(w.back_lead())
-        .child(text("🧵").font(type_::ROW).color(look.faint))
+        .child(rune::icon(&icons::THREAD, 16.0).color(look.faint))
         .child(
             text(title.to_owned())
                 .font(type_::TITLE)
@@ -49,9 +50,16 @@ pub fn panel(w: &Window) -> El {
             Kind::Plain,
             |w| w.dispatch(Action::ExpandAside),
         ))
-        .child(small_button(look, "aside/close", "×", Kind::Plain, |w| {
-            w.dispatch(Action::CloseAside);
-        }));
+        .child(icons::icon_button(
+            look,
+            "aside/close",
+            &icons::X,
+            tr("Close"),
+            Kind::Plain,
+            |w| {
+                w.dispatch(Action::CloseAside);
+            },
+        ));
 
     let mut list = col().w_full().padding(12.0).gap(10.0);
     if !aside.history_start && !aside.loading_history && aside.ready {
@@ -92,10 +100,11 @@ pub fn panel(w: &Window) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(small_button(
+                .child(icons::icon_button(
                     look,
                     "aside/cancel-reply",
-                    "×",
+                    &icons::X,
+                    tr("Close"),
                     Kind::Plain,
                     |w| w.dispatch(Action::CancelAsideCompose),
                 )),
@@ -145,7 +154,7 @@ pub fn panel(w: &Window) -> El {
                 .on_press(|w: &mut Window| {
                     w.attach_files(icebreak_rune_kit::uploads::Place::Aside);
                 })
-                .child(text("📎").font(type_::ROW).color(look.secondary)),
+                .child(rune::icon(&icons::FILE, 16.0).color(look.secondary)),
         );
     }
     composer_box = composer_box.child(input_row.child(input));
