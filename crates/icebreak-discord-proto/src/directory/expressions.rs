@@ -129,14 +129,14 @@ impl Expressions for Snapshot {
         self.servers
             .iter()
             .find(|server| server.emojis.iter().any(|known| known.id == emoji))
-            .map(|server| ids::server_id(&server.id))
+            .map(|server| crate::ids::server_id(&server.id))
     }
 
     fn sticker_server(&self, sticker: &str) -> Option<String> {
         self.servers
             .iter()
             .find(|server| server.stickers.iter().any(|known| known.id == sticker))
-            .map(|server| ids::server_id(&server.id))
+            .map(|server| crate::ids::server_id(&server.id))
     }
 
     fn emoji_list(&self, server: &str) -> Option<ListToken> {

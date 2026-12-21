@@ -301,7 +301,7 @@ impl ProfilesActions for Application {
         else {
             return vec![];
         };
-        let room = icebreak_app_state::discord::room_id(ids::DM, "0");
+        let room = ids::room_in(Network::Discord, ids::DM, "0");
         vec![Effect::Backend(Command::People(PeopleCommand::Profile {
             room,
             user,

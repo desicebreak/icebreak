@@ -307,7 +307,7 @@ pub struct Shown {
 
 /// Discord channels whose last view is kept, as many as the Discord side
 /// keeps loaded.
-pub const SHOWN: usize = discord::KEPT_CHANNELS;
+pub const SHOWN: usize = icebreak_model::chat::KEPT_CHANNELS;
 /// DM pictures downloaded for the list. An account can have hundreds of
 /// DMs, and the ones further down keep their initials.
 pub const LISTED_PICTURES: usize = 150;

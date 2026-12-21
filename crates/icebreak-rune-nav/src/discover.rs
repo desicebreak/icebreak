@@ -201,7 +201,7 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
         .state()
         .servers
         .iter()
-        .any(|s| s.id == icebreak_app_state::discord::server_id(&guild.id));
+        .any(|s| s.id == icebreak_rune_kit::discord::server_id(&guild.id));
     let open = id.clone();
     let icon = w
         .icon(guild.icon.as_deref(), 40.0, 12.0)

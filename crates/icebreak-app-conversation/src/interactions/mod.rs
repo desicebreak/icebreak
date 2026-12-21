@@ -364,7 +364,7 @@ impl InteractionsHelpers for Application {
             }));
             if channel_types.is_empty() || channel_types.contains(&4) {
                 choices.extend(
-                    self.categories(&discord::server_id(guild))
+                    self.categories(&ids::server_in(Network::Discord, guild))
                         .into_iter()
                         .filter_map(|category| {
                             Some(SelectChoice {

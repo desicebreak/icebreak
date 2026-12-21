@@ -31,12 +31,13 @@ use icebreak_model::{
 };
 use icebreak_protocol::chat::{Event, MediaEvent};
 
-// The ids moved to `ids`; these keep the old path working.
-use icebreak_model::ids::FOLDER_PREFIX;
-pub use icebreak_model::ids::{
-    DM_GUILD, PREFIX, item_order, parse_folder, parse_room, parse_server, room_id, sender_id,
-    sender_user, server_id,
+// Discord's ids, by the paths the Discord crates name them.
+use icebreak_discord_proto::ids::FOLDER_PREFIX;
+pub use icebreak_discord_proto::ids::{
+    DM_GUILD, PREFIX, parse_folder, parse_room, parse_server, room_id, sender_id, sender_user,
+    server_id,
 };
+pub use icebreak_model::ids::item_order;
 
 mod index;
 mod links;
@@ -61,11 +62,7 @@ use rooms::{dm_room, server_rooms};
 use turns::{Backoff, Turn, Turns, locked};
 pub use view::Views;
 
-/// Discord channels kept after closing, so going back to one shows it at
-/// once, and of each, the newest messages kept. Decoded previews use one
-/// eight MiB cache across these channels and come back from disk after eviction.
-pub const KEPT_CHANNELS: usize = 40;
-pub const KEPT_MESSAGES: usize = 200;
+pub use icebreak_model::chat::{KEPT_CHANNELS, KEPT_MESSAGES, REQUESTS, SPAM};
 
 /// The games this device names itself: an executable, by file name or full
 /// path, and the game to show for it. Detection running takes them at once.
@@ -99,9 +96,6 @@ pub fn detected_games() -> Vec<String> {
 
 use icebreak_model::chat::is_frame_layer;
 
-/// The categories message requests are listed under in the DM list.
-pub const REQUESTS: &str = "Message requests";
-pub const SPAM: &str = "Spam";
 /// Icons and avatars are small; anything larger isn't one.
 const MAX_PICTURE_BYTES: usize = 4 * 1024 * 1024;
 /// Profile banners, at the full profile's width; Discord's are 5:2.

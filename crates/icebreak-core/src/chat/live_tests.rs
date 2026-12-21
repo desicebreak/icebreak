@@ -124,7 +124,7 @@ fn opening_a_discord_channel_leaves_the_matrix_room_unread() {
         .await;
         // The fake's #general.
         let general =
-            icebreak_app_state::discord::room_id("1400000000000000100", "1400000000000000102");
+            icebreak_discord_text::discord::room_id("1400000000000000100", "1400000000000000102");
         commands
             .send(Command::Room(RoomCommand::Open(general.clone())))
             .unwrap();

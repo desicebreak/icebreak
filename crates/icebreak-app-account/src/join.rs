@@ -163,7 +163,7 @@ impl JoinActions for Application {
     }
 
     fn open_discovered_server(&mut self, guild_id: String) -> Vec<Effect> {
-        let server_id = discord::server_id(&guild_id);
+        let server_id = ids::server_in(Network::Discord, &guild_id);
         if self
             .state
             .servers
@@ -301,7 +301,7 @@ impl JoinActions for Application {
         match result {
             Ok(guild) => {
                 self.state.create_server = None;
-                let server_id = discord::server_id(&guild);
+                let server_id = ids::server_in(Network::Discord, &guild);
                 if self
                     .state
                     .servers

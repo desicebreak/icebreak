@@ -22,7 +22,7 @@ pub fn invites(w: &Window, own: bool, body: &str) -> Vec<El> {
     if !w.prefs.link_previews {
         return Vec::new();
     }
-    icebreak_app_state::discord::invite_codes(body)
+    icebreak_rune_kit::discord::invite_codes(body)
         .iter()
         .filter_map(|code| invite(w, own, code))
         .collect()

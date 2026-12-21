@@ -54,7 +54,7 @@ fn blocked_of(prefs: &icebreak_rune_kit::prefs::Prefs) -> Vec<BlockedGame> {
 
 /// Hands both lists to detection, as the window opens.
 pub fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
-    icebreak_app_state::discord::set_custom_games(&games_of(prefs));
+    icebreak_rune_kit::discord::set_custom_games(&games_of(prefs));
     apply_blocked(&blocked_of(prefs));
 }
 
@@ -64,12 +64,12 @@ fn apply_blocked(list: &[BlockedGame]) {
         .filter(|g| g.on)
         .map(|g| g.name.clone())
         .collect();
-    icebreak_app_state::discord::set_blocked_games(&on);
+    icebreak_rune_kit::discord::set_blocked_games(&on);
 }
 
 fn keep_games(w: &mut Window, list: &[(String, String)]) {
     w.prefs.put("game_executables", &list);
-    icebreak_app_state::discord::set_custom_games(list);
+    icebreak_rune_kit::discord::set_custom_games(list);
 }
 
 fn keep_blocked(w: &mut Window, list: &[BlockedGame]) {
@@ -466,7 +466,7 @@ fn never(w: &Window, scanning: bool) -> Vec<El> {
                 let ui = &mut w.areas.settings.games;
                 ui.detected = match ui.detected.take() {
                     Some(_) => None,
-                    None => Some(icebreak_app_state::discord::detected_games()),
+                    None => Some(icebreak_rune_kit::discord::detected_games()),
                 };
             },
         ));

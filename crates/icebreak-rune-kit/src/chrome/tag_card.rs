@@ -5,7 +5,8 @@
 //! its profile only to its members says so, one that failed to load offers
 //! to try again, and Go to Server shows for a server this account is in.
 
-use icebreak_app_state::{Action, AppState, Navigation, OverlayAction, discord};
+use crate::discord;
+use icebreak_app_state::{Action, AppState, Navigation, OverlayAction};
 use icebreak_model::chat::ServerTag;
 use icebreak_text::{
     clock,

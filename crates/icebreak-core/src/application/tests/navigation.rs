@@ -190,7 +190,7 @@ fn the_quick_switcher_finds_places_as_discords_does() {
                 ..preview_room("staff", "staff", false, 3)
             },
             ChatRoom {
-                category: icebreak_app_state::discord::REQUESTS.into(),
+                category: icebreak_discord_text::discord::REQUESTS.into(),
                 request: true,
                 ..preview_room("request", "Ronja", true, 2)
             },

@@ -75,6 +75,9 @@ pub struct NetworkInfo {
     /// The start of every room, server and sender id of it; none for the
     /// network that owns the ids no prefix claims, Matrix.
     pub prefix: Option<&'static str>,
+    /// The start of the id of a folder of its servers, as the rail lists
+    /// it; none for a network without folders.
+    pub folder_prefix: Option<&'static str>,
     pub markup: Markup,
     /// The most any of its accounts, rooms, servers and calls can do; each
     /// one may do less.
@@ -100,7 +103,8 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
     id: "discord",
     name: "Discord",
     icon: "discord",
-    prefix: Some(crate::ids::PREFIX),
+    prefix: Some("discord:"),
+    folder_prefix: Some("discord-folder:"),
     markup: Markup::ChatMarkdown,
     accounts: enum_set!(
         AccountCapability::Friends
@@ -156,6 +160,7 @@ pub static MATRIX: NetworkInfo = NetworkInfo {
     name: "Matrix",
     icon: "matrix",
     prefix: None,
+    folder_prefix: None,
     markup: Markup::MatrixHtml,
     accounts: enum_set!(AccountCapability::DirectMessages | AccountCapability::Verification),
     rooms: enum_set!(
@@ -197,14 +202,17 @@ mod tests {
         assert_eq!(Network::of("!room:example.org"), Network::Matrix);
         assert_eq!(Network::of("@ann:example.org"), Network::Matrix);
         assert_eq!(
-            Network::of(&crate::ids::room_id("10", "11")),
+            Network::of(&crate::ids::room_in(Network::Discord, "10", "11")),
             Network::Discord
         );
         assert_eq!(
-            Network::of(&crate::ids::room_id(crate::ids::DM_GUILD, "20")),
+            Network::of(&crate::ids::room_in(Network::Discord, crate::ids::DM, "20")),
             Network::Discord
         );
-        assert_eq!(Network::of(&crate::ids::server_id("10")), Network::Discord);
+        assert_eq!(
+            Network::of(&crate::ids::server_in(Network::Discord, "10")),
+            Network::Discord
+        );
         assert_eq!(Network::of(""), Network::Matrix);
     }
 
@@ -214,8 +222,10 @@ mod tests {
         assert_eq!(Network::Matrix.info().id, "matrix");
         assert_ne!(Network::Discord.info(), Network::Matrix.info());
         assert_eq!(
-            Network::of(&crate::ids::server_id("10")).info().prefix,
-            Some(crate::ids::PREFIX)
+            Network::of(&crate::ids::server_in(Network::Discord, "10"))
+                .info()
+                .prefix,
+            Some("discord:")
         );
         assert_eq!(Network::of("!room:example.org").info().prefix, None);
     }

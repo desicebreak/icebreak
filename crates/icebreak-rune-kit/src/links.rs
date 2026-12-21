@@ -6,10 +6,9 @@
 
 use std::ffi::OsString;
 
-use icebreak_app_state::{
-    Action, AppState, Navigation, OverlayAction, PlaceAction,
-    discord::{self, DiscordRoute},
-};
+use crate::discord::{self, DiscordRoute};
+use icebreak_app_state::{Action, AppState, Navigation, OverlayAction, PlaceAction};
+use icebreak_core::application::discord_account::traits::DiscordLinks;
 use icebreak_text::links;
 use rune::{App, LaunchArgs, Tx};
 

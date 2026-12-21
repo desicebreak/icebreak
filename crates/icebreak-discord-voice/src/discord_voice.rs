@@ -116,7 +116,7 @@ fn kind(guild: &str) -> &'static str {
 /// Shows the call in `channel`, where someone moved this account.
 fn moved_to(state: &mut State, snapshot: &Snapshot, guild: &str, channel: &str) {
     tracing::info!(target: LOG, "moved to another voice channel");
-    state.room = Some(icebreak_model::ids::room_id(guild, channel));
+    state.room = Some(icebreak_discord_proto::ids::room_id(guild, channel));
     if let Some(name) = call_name(snapshot, guild, channel) {
         name.clone_into(&mut state.name);
     }

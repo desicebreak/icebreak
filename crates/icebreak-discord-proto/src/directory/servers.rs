@@ -9,9 +9,9 @@ use icebreak_model::{
         ServerNotifications, ServerRole,
     },
     directory::Servers,
-    ids::room_id,
 };
 
+use crate::ids::room_id;
 use crate::{
     notifications::Level,
     ready::{allowed::bits, permission},

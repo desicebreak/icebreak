@@ -40,7 +40,8 @@ impl InteractionsModalActions for Application {
         if !select_kind(field.kind) {
             return vec![];
         }
-        let room = discord::room_id(
+        let room = ids::room_in(
+            Network::Discord,
             modal.guild_id.as_deref().unwrap_or(ids::DM),
             &modal.channel_id,
         );
@@ -106,7 +107,8 @@ impl InteractionsModalActions for Application {
                     .map(str::to_owned),
             };
         }
-        let room = discord::room_id(
+        let room = ids::room_in(
+            Network::Discord,
             modal.guild_id.as_deref().unwrap_or(ids::DM),
             &modal.channel_id,
         );

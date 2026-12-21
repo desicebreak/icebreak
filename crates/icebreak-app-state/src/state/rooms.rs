@@ -502,7 +502,11 @@ pub fn unread(room: &ChatRoom) -> bool {
 /// A link to a room or server that its network's apps open: Discord's own,
 /// or matrix.to's, through the server a Matrix id names when it names one.
 pub fn network_link(id: &str) -> String {
-    match id.strip_prefix(discord::PREFIX) {
+    match Network::Discord
+        .info()
+        .prefix
+        .and_then(|prefix| id.strip_prefix(prefix))
+    {
         Some(discord) => format!(
             "https://discord.com/channels/{}",
             discord.replacen(':', "/", 1)
@@ -517,7 +521,11 @@ pub fn network_link(id: &str) -> String {
 /// A room's or server's id as its network knows it: a Discord channel's or
 /// server's, or a Matrix room's or Space's.
 pub fn network_id(id: &str) -> &str {
-    match id.strip_prefix(discord::PREFIX) {
+    match Network::Discord
+        .info()
+        .prefix
+        .and_then(|prefix| id.strip_prefix(prefix))
+    {
         Some(discord) => discord.rsplit(':').next().unwrap_or(discord),
         None => id,
     }

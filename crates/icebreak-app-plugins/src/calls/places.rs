@@ -124,7 +124,7 @@ impl PluginsCallsPlaces for Application {
                 };
                 let mut effects =
                     self.dispatch(AppAction::Settings(SettingsAction::OpenServerSettings(
-                        icebreak_app_state::discord::server_id(&guild),
+                        icebreak_model::ids::server_in(Network::Discord, &guild),
                     )));
                 if self.state.server_settings.is_none() {
                     return (

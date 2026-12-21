@@ -202,9 +202,10 @@ impl ArrangeHelpers for Application {
             return false;
         }
         match server.kinds.get(id) {
-            Some((Kind::Category, _)) => {
-                self.may(&discord::server_id(server.id), Permission::ManageChannels)
-            }
+            Some((Kind::Category, _)) => self.may(
+                &ids::server_in(Network::Discord, server.id),
+                Permission::ManageChannels,
+            ),
             Some((_, parent)) => self.may(&manager(server, *parent), Permission::ManageChannels),
             None => false,
         }
@@ -223,7 +224,7 @@ impl ArrangeHelpers for Application {
             let &(kind, parent) = server.kinds.get(id).filter(|_| guild == server.id)?;
             Some(Row { id, kind, parent })
         };
-        let room = |id: String| discord::room_id(server.id, &id);
+        let room = |id: String| ids::room_in(Network::Discord, server.id, &id);
         let landing = match land(row, dragged, onto)? {
             Landing::Before(id) => Landing::Before(room(id)),
             Landing::After(id) => Landing::After(room(id)),
@@ -315,7 +316,7 @@ impl ArrangeHelpers for Application {
             }
         };
         if kind == Kind::Category {
-            let shown = self.categories(&discord::server_id(server.id));
+            let shown = self.categories(&ids::server_in(Network::Discord, server.id));
             let mut categories: Vec<&str> = shown
                 .iter()
                 .filter_map(|category| raw(&category.id))
@@ -402,14 +403,14 @@ impl ArrangeHelpers for Application {
                     }
             })
             .map(|placement| ChannelPlacement {
-                room: discord::room_id(server.id, &placement.id),
+                room: ids::room_in(Network::Discord, server.id, &placement.id),
                 position: placement.position,
                 parent: placement
                     .parent
-                    .map(|parent| parent.map(|id| discord::room_id(server.id, &id))),
+                    .map(|parent| parent.map(|id| ids::room_in(Network::Discord, server.id, &id))),
             })
             .collect();
-        Some((discord::server_id(server.id), placements))
+        Some((ids::server_in(Network::Discord, server.id), placements))
     }
 }
 
@@ -501,8 +502,8 @@ fn order<'a>(server: &Layout<'_>, parent: Option<&'a str>) -> (bool, i64, &'a st
 #[cfg(feature = "discord")]
 fn manager(server: &Layout<'_>, parent: Option<&str>) -> String {
     match parent.filter(|id| server.categories.contains_key(*id)) {
-        Some(id) => discord::room_id(server.id, id),
-        None => discord::server_id(server.id),
+        Some(id) => ids::room_in(Network::Discord, server.id, id),
+        None => ids::server_in(Network::Discord, server.id),
     }
 }
 

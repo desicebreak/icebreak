@@ -59,7 +59,7 @@ pub(super) fn look(state: &AppState, room: Option<&ChatRoom>) -> Look {
             )
         });
     let request = room.filter(|room| room.request).map(|room| {
-        if room.category == icebreak_app_state::discord::SPAM {
+        if room.category == icebreak_rune_kit::discord::SPAM {
             i18n::fill(tr("Discord thinks {} may be spam"), &[&room.name])
         } else {
             i18n::fill(tr("{} wants to message you"), &[&room.name])

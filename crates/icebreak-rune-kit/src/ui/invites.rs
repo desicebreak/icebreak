@@ -11,7 +11,7 @@ pub fn unresolved(w: &Window, body: &str) -> Vec<String> {
         return Vec::new();
     }
     let known = &w.client.state().inline_invites;
-    icebreak_app_state::discord::invite_codes(body)
+    crate::discord::invite_codes(body)
         .into_iter()
         .filter(|code| !known.contains_key(code))
         .collect()

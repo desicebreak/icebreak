@@ -76,8 +76,8 @@ pub fn sticker(app: &Application, item: &str, index: usize) -> Option<Card> {
             let here = state
                 .selected
                 .as_deref()
-                .and_then(icebreak_model::ids::parse_room)
-                .is_some_and(|(guild, _)| icebreak_model::ids::server_id(guild) == server.id);
+                .and_then(icebreak_model::ids::server_of)
+                .is_some_and(|here| here == server.id);
             match (here, app.discord_nitro()) {
                 (true, true) => HERE_STICKER,
                 (true, false) => HERE_STICKER_NO_NITRO,

@@ -10,9 +10,9 @@ use icebreak_model::{
         LayoutEntry, LayoutKind, ListFollow, ThreadRights, plain_snippet,
     },
     directory::Channels,
-    ids::room_id,
 };
 
+use crate::ids::room_id;
 use crate::{
     marked::MarkedChannel,
     ready::{Access, Overwrite, permission},

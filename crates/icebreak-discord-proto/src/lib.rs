@@ -19,6 +19,7 @@ pub mod frecency;
 pub mod gifs;
 pub mod gift;
 pub mod guild;
+pub mod ids;
 pub mod invite;
 pub mod legacy;
 pub mod limits;

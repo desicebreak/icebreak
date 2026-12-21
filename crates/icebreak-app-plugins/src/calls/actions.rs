@@ -200,7 +200,7 @@ impl PluginsCallsActions for Application {
 
     fn plugin_server(&self, server: &str) -> Option<String> {
         let guild = ids::split_server(server).unwrap_or(server);
-        let place = icebreak_app_state::discord::server_id(guild);
+        let place = icebreak_model::ids::server_in(Network::Discord, guild);
         self.state
             .servers
             .iter()
@@ -219,7 +219,7 @@ impl PluginsCallsActions for Application {
 
     fn plugin_place(&self, place: &str) -> String {
         if icebreak_plugin_api::shapes::snowflake(place) {
-            let server = icebreak_app_state::discord::server_id(place);
+            let server = icebreak_model::ids::server_in(Network::Discord, place);
             if self.state.servers.iter().any(|known| known.id == server) {
                 return server;
             }

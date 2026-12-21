@@ -21,6 +21,8 @@ pub(crate) mod prelude {
     pub use super::account_view::AccountViews;
     pub use super::discord_account::traits::*;
     pub use super::dispatch::*;
+    #[cfg(feature = "discord")]
+    pub use icebreak_discord_text::discord;
 }
 
 #[cfg(test)]

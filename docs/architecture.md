@@ -169,9 +169,12 @@ signed in with first, Matrix's in a build with Matrix. `show_view` in
 changed, `show_lists` merges every account's rooms and servers, a call that
 started ringing notifies, and `discord_account/view.rs` asks for what a
 Discord view calls for after, such as unread marks and pictures fetched
-ahead. `ids.rs` in `icebreak-model` holds the room,
-server and sender id helpers (`room_id`, `parse_room`, `DM_GUILD`…) that the
-other modules share; `discord.rs` re-exports them.
+ahead. `ids.rs` in `icebreak-model` reads and writes the room, server,
+sender and folder ids of every network with a prefix (`split_room`,
+`server_of`, `room_in(network, …)`, `split_folder`…), so the app names no
+network's own format; Discord's (`room_id`, `parse_room`, `DM_GUILD`…) are
+`icebreak-discord-proto`'s `ids.rs`, which `icebreak-discord-text`'s
+`discord.rs` re-exports for the Discord crates, core and the window.
 
 Media is in `crates/icebreak-media/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.

@@ -7,7 +7,7 @@ fn in_a_channel() -> Application {
     let mut app = new_application();
     app.state.discord_mut().online = true;
     let room = ChatRoom {
-        id: icebreak_app_state::discord::room_id("1", "2"),
+        id: icebreak_discord_text::discord::room_id("1", "2"),
         ..preview_room("x", "general", false, 3)
     };
     app.state.selected = Some(room.id.clone());
@@ -87,7 +87,7 @@ fn hidden_cards_still_fetch_a_first_feed_for_their_count() {
 fn only_a_server_channel_asks() {
     let mut app = in_a_channel();
     let dm = ChatRoom {
-        id: icebreak_app_state::discord::room_id("@me", "3"),
+        id: icebreak_discord_text::discord::room_id("@me", "3"),
         direct: true,
         ..preview_room("x", "Bob", true, 3)
     };
@@ -107,7 +107,7 @@ fn asks_who_may_show_once_per_room_and_feed() {
     else {
         panic!("should ask who may show");
     };
-    assert_eq!(*room, icebreak_app_state::discord::room_id("1", "2"));
+    assert_eq!(*room, icebreak_discord_text::discord::room_id("1", "2"));
     let users: Vec<&str> = users.iter().map(|user| &**user).collect();
     assert_eq!(users, ["5", "7"]);
     assert!(app.ask_activity().is_empty(), "asked already");
@@ -124,12 +124,12 @@ fn asks_who_may_show_once_per_room_and_feed() {
 fn an_answer_for_another_room_or_account_is_dropped() {
     let mut app = in_a_channel();
     app.show_activity_people(
-        icebreak_app_state::discord::room_id("1", "9"),
+        icebreak_discord_text::discord::room_id("1", "9"),
         Arc::default(),
     );
     assert!(app.state.activity_people.is_none());
     app.show_activity_people(
-        icebreak_app_state::discord::room_id("1", "2"),
+        icebreak_discord_text::discord::room_id("1", "2"),
         Arc::default(),
     );
     assert!(app.state.activity_people.is_some());

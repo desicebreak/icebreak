@@ -56,8 +56,9 @@ pub use profile::{
 };
 pub use roles::{PermissionLock, RoleLock, RoleRules, RoleTable, ServerInfo};
 pub use rooms::{
-    Blocked, ChannelMark, ChatRoom, CustomStatus, Friend, FriendRequest, GroupAvatar, MAX_FILES,
-    MarkKind, Playing, Reacts, RequestPreview,
+    Blocked, ChannelMark, ChatRoom, CustomStatus, Friend, FriendRequest, GroupAvatar,
+    KEPT_CHANNELS, KEPT_MESSAGES, MAX_FILES, MarkKind, Playing, REQUESTS, Reacts, RequestPreview,
+    SPAM,
 };
 pub use search::{
     EMOJI_PICTURE_SIZE, EmojiSet, MOST_FAVORITE_EMOJIS, MentionsQuery, Reaction, Reactor,

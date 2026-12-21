@@ -1,14 +1,12 @@
 //! Threads and forum posts as the app's lists and cards show them, made
 //! from a server's records.
 
-use icebreak_model::{
-    chat::{
-        ForumTag, ListedThread, PostStarter, RecentMessage, ServerTag, ShownEmoji, ThreadPerson,
-        notification_text,
-    },
-    ids::room_id,
+use icebreak_model::chat::{
+    ForumTag, ListedThread, PostStarter, RecentMessage, ServerTag, ShownEmoji, ThreadPerson,
+    notification_text,
 };
 
+use crate::ids::room_id;
 use crate::marked::ChannelMarks;
 
 /// Discord's epoch, in Unix milliseconds, from which snowflakes count.

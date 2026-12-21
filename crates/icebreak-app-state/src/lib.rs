@@ -4,7 +4,6 @@
 //! `dispatch` and `apply` in `icebreak-core`. See `docs/architecture.md`.
 
 pub mod action;
-pub mod discord;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 pub mod startup;

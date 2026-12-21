@@ -2,8 +2,8 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::{AppState, PlacesUsed};
-use crate::discord;
 use icebreak_model::chat::{ChatRoom, ChatServer, PlaceUses};
+use icebreak_model::chat::{REQUESTS, SPAM};
 use icebreak_model::network::Network;
 use icebreak_model::{capability::AccountCapability, ids};
 use std::{cell::OnceCell, collections::HashMap, sync::Arc};
@@ -432,9 +432,11 @@ impl AppState {
         let Some(query) = &self.switcher else {
             return vec![];
         };
-        let places = self.rooms.iter().map(Arc::as_ref).filter(|room| {
-            !room.locked && room.category != discord::REQUESTS && room.category != discord::SPAM
-        });
+        let places = self
+            .rooms
+            .iter()
+            .map(Arc::as_ref)
+            .filter(|room| !room.locked && room.category != REQUESTS && room.category != SPAM);
         let ranking = Ranking::new(self);
         let query = query.trim().to_lowercase();
         if query.is_empty() {
@@ -460,9 +462,11 @@ impl AppState {
         if query.is_empty() {
             return vec![];
         }
-        let places = self.rooms.iter().map(Arc::as_ref).filter(|room| {
-            !room.locked && room.category != discord::REQUESTS && room.category != discord::SPAM
-        });
+        let places = self
+            .rooms
+            .iter()
+            .map(Arc::as_ref)
+            .filter(|room| !room.locked && room.category != REQUESTS && room.category != SPAM);
         self.matching_places(places, &Ranking::new(self), &query, SUGGESTED)
     }
 
@@ -509,8 +513,8 @@ impl AppState {
             .filter(|room| {
                 room.mentions > 0
                     && !room.locked
-                    && room.category != discord::REQUESTS
-                    && room.category != discord::SPAM
+                    && room.category != REQUESTS
+                    && room.category != SPAM
                     && Some(room.id.as_str()) != self.selected.as_deref()
                     && !listed
                         .iter()

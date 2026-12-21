@@ -132,7 +132,7 @@ fn switches_between_linked_discord_accounts() {
     app.state.discord_mut().name = Some("User 1".into());
     app.state.add_friend = Some(AddFriend::default());
     // Its open DM, with a draft, and the way back to where it was before.
-    let dm = format!("{}dm:40", icebreak_app_state::discord::PREFIX);
+    let dm = format!("{}dm:40", icebreak_discord_text::discord::PREFIX);
     app.state.selected = Some(dm.clone());
     app.state
         .drafts

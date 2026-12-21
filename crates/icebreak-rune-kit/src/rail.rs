@@ -10,7 +10,8 @@ use std::{
     sync::Arc,
 };
 
-use icebreak_app_state::{AppState, DmScreen, Navigation, discord};
+use crate::discord;
+use icebreak_app_state::{AppState, DmScreen, Navigation};
 use icebreak_model::chat::{ChatRoom, ChatServer, GroupAvatar, MarkKind};
 use icebreak_text::i18n::tr;
 

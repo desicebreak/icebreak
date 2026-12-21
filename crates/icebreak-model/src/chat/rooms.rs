@@ -1,5 +1,15 @@
 use super::*;
 
+/// Channels kept after closing, so going back to one shows it at once, and
+/// of each, the newest messages kept. Decoded previews use one eight MiB
+/// cache across these channels and come back from disk after eviction.
+pub const KEPT_CHANNELS: usize = 40;
+pub const KEPT_MESSAGES: usize = 200;
+
+/// The categories message requests are listed under in the DM list.
+pub const REQUESTS: &str = "Message requests";
+pub const SPAM: &str = "Spam";
+
 /// One of the two members shown on a group DM's fallback icon when it has no
 /// custom icon and more than two members.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]

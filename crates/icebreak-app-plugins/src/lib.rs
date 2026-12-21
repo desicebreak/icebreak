@@ -95,7 +95,9 @@ impl PluginsQueries for Application {
                     .state
                     .servers
                     .iter()
-                    .find(|server| server.id == icebreak_app_state::discord::server_id(segment))
+                    .find(|server| {
+                        server.id == icebreak_model::ids::server_in(Network::Discord, segment)
+                    })
                     .map(|server| server.name.clone()),
                 _ => None,
             };

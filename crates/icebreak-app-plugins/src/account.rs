@@ -378,11 +378,7 @@ impl PluginsAccountActions for Application {
             .servers
             .iter()
             .filter_map(|server| server.folder.as_ref())
-            .filter_map(|folder| {
-                icebreak_app_state::discord::parse_folder(&folder.id)?
-                    .parse()
-                    .ok()
-            })
+            .filter_map(|folder| icebreak_model::ids::split_folder(&folder.id)?.parse().ok())
             .collect();
         let mut fresh = 1u64 + (icebreak_text::clock::now_ms() % 4_000_000_000);
         let mut placed: Vec<String> = Vec::new();
@@ -413,7 +409,7 @@ impl PluginsAccountActions for Application {
                 continue;
             };
             let id = match folder.id.as_deref() {
-                Some(id) => icebreak_app_state::discord::parse_folder(id)
+                Some(id) => icebreak_model::ids::split_folder(id)
                     .unwrap_or(id)
                     .parse::<i64>()
                     .map_err(|_| format!("`{id}` isn't a folder's id"))?

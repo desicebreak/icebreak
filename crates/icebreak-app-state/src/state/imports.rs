@@ -1,7 +1,6 @@
 //! What the state's files and the areas' behaviour import in common: the types of the chat
 //! layer they name. The areas' crates reach them through `prelude`.
 
-pub use crate::discord;
 pub use icebreak_model::{
     capability::{AccountCapability, Capability, ServerCapability},
     chat::{

@@ -224,7 +224,7 @@ async fn join(
     #[cfg(feature = "discord")]
     if icebreak_model::network::Network::of(&id) == icebreak_model::network::Network::Discord {
         let discord = calls.discord.borrow().clone();
-        return match (discord, icebreak_app_state::discord::parse_room(&id)) {
+        return match (discord, icebreak_discord_text::discord::parse_room(&id)) {
             (Some(discord), Some((guild, channel))) => {
                 icebreak_discord_voice::discord_voice::call(
                     &discord, guild, channel, state, commands, snapshots, remembered,
