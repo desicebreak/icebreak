@@ -191,8 +191,7 @@ impl Channels {
             channel.shelve();
             self.recent.push(channel);
             if self.recent.len() > KEPT_CHANNELS {
-                let mut gone = self.recent.remove(0);
-                save(gone.take_changes());
+                self.recent.remove(0);
             }
         }
     }
@@ -221,8 +220,7 @@ impl Channels {
         }
     }
 
-    /// Puts the newest messages of the channels that changed on disk.
-    pub(super) fn save(&mut self) {
+    pub(super) fn trim_previews(&self) {
         let displayed = self
             .open
             .iter()
@@ -234,13 +232,51 @@ impl Channels {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .trim_idle(Instant::now(), displayed);
-        for channel in self
-            .open
-            .iter_mut()
-            .chain(&mut self.aside)
-            .chain(&mut self.recent)
-        {
-            save(channel.take_changes());
+    }
+
+    /// Warm recent conversations without selecting them or acknowledging reads.
+    pub(super) fn prefetch(
+        &mut self,
+        snapshot: &Snapshot,
+        discord: &Discord,
+        done: &UnboundedSender<Done>,
+    ) {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            return;
+        }
+        use icebreak_discord_proto::ready::{Access, permission};
+        let me = snapshot.user_id.as_deref().unwrap_or_default();
+        let unread = snapshot.servers.iter().flat_map(|server| {
+            server.text_channels().filter_map(move |channel| {
+                let marks = channel.marks;
+                if !marks.unread
+                    || marks.muted
+                    || marks.access == Access::Hidden
+                    || channel.forum.is_some()
+                    || server.channel_permissions(channel.channel, me, &server.marks.roles)
+                        & permission::READ_MESSAGE_HISTORY
+                        == 0
+                {
+                    return None;
+                }
+                Some(discord::room_id(&server.id, &channel.id))
+            })
+        });
+        let recent = snapshot
+            .conversations
+            .iter()
+            .filter(|dm| !dm.request && !dm.spam)
+            .take(6)
+            .map(|dm| discord::room_id(discord::DM_GUILD, &dm.id));
+        for room in recent.chain(unread.take(4)) {
+            if self.get_mut(&room).is_some() || self.recent.len() >= KEPT_CHANNELS {
+                continue;
+            }
+            if let Some(mut channel) = OpenChannel::new(&room) {
+                channel.previews = self.previews.clone();
+                channel.refresh(discord, done);
+                self.recent.push(channel);
+            }
         }
     }
 
@@ -249,7 +285,9 @@ impl Channels {
             .recent
             .iter()
             .position(|channel| channel.room == room)?;
-        Some(self.recent.remove(index))
+        let channel = self.recent.remove(index);
+        // Keep in-flight prefetches, discard any timeline that missed events.
+        (channel.synced || !channel.loaded).then_some(channel)
     }
 
     pub(super) fn get_mut(&mut self, room: &str) -> Option<&mut OpenChannel> {
@@ -274,15 +312,6 @@ impl Channels {
             .iter()
             .chain(&self.aside)
             .any(|channel| channel.room == room)
-    }
-}
-
-/// Writes a channel's messages to disk, off the async threads.
-pub(super) fn save(saved: Option<(String, Vec<Message>)>) {
-    if let Some((channel, messages)) = saved {
-        tokio::task::spawn_blocking(move || {
-            icebreak_discord_api::cache::save_messages(&channel, messages);
-        });
     }
 }
 

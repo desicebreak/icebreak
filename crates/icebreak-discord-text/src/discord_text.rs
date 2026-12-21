@@ -241,22 +241,6 @@ pub struct Chat {
     views: discord::Views,
 }
 
-impl Drop for Chat {
-    /// What changed since the last save goes to disk before Icebreak closes.
-    fn drop(&mut self) {
-        for channel in self
-            .channels
-            .open
-            .iter_mut()
-            .chain(&mut self.channels.recent)
-        {
-            if let Some((id, messages)) = channel.take_changes() {
-                icebreak_discord_api::cache::save_messages(&id, messages);
-            }
-        }
-    }
-}
-
 impl Chat {
     /// Connects when this device has a linked account; without one, there's
     /// nothing to start.
@@ -486,6 +470,12 @@ impl Chat {
                 // publishes, from when it connects.
                 #[cfg(feature = "plugins")]
                 plugin_more::filter_presence(&self.discord, online && !self.online, events);
+                if online && !self.online {
+                    self.channels.prefetch(&snapshot, &self.discord, &self.done);
+                    if let Some(thread) = &mut self.channels.aside {
+                        thread.refresh(&self.discord, &self.done);
+                    }
+                }
                 self.online = online;
                 // Refresh collapsed messages and thread links when their snapshot data changes.
                 for channel in self
@@ -519,7 +509,7 @@ impl Chat {
                     events,
                 );
             }
-            Wake::Save => self.channels.save(),
+            Wake::Save => self.channels.trim_previews(),
             Wake::TypingExpired => self.channels.expire_typing(Instant::now(), events),
             Wake::Video(wake) => {
                 if let Some(playback) = &mut self.video {

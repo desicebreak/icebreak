@@ -201,8 +201,8 @@ pub struct OpenChannel {
     /// and every live event since went in. Reopened while it is, it shows
     /// what it kept without asking again.
     pub(super) synced: bool,
-    /// Its messages changed since they last went to disk.
-    dirty: bool,
+    /// Unique across reconnects and evictions, so late replies cannot restore stale history.
+    pub(super) latest_request: Option<u64>,
     pub(super) pictures: HashMap<String, Option<Arc<Picture>>>,
     pub(super) requested: HashSet<String>,
     visible: HashSet<u64>,

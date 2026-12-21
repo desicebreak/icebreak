@@ -151,7 +151,6 @@ impl OpenChannel {
                 self.rendered.remove(order);
                 if let Some(quote) = &quote {
                     message.reply = Some(quote.clone());
-                    self.dirty = true;
                 }
             }
         }

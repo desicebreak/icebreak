@@ -128,35 +128,20 @@ fn a_moderator_sees_the_timeouts_of_those_it_outranks() {
 }
 
 #[test]
-fn channels_go_to_disk_once_they_change() {
+fn missed_events_invalidate_a_closed_timeline() {
+    let mut channels = Channels::default();
     let mut open = OpenChannel::new("discord:10:11").unwrap();
-    assert!(open.take_changes().is_none(), "nothing to save yet");
     open.loaded(Load::Latest, shown(page(1..=3)));
-    let (channel, saved) = open.take_changes().unwrap();
-    assert_eq!(channel, "11");
-    assert_eq!(saved.len(), 3);
-    assert!(open.take_changes().is_none(), "saved, and unchanged since");
-    assert!(!open.live(&Live::Deleted {
-        channel: "11".into(),
-        id: "9".into()
-    }));
-    assert!(open.take_changes().is_none(), "a message it didn't have");
-    open.deleted("2");
-    let (_, saved) = open.take_changes().unwrap();
-    assert_eq!(
-        saved
-            .iter()
-            .map(|message| message.id.as_str())
-            .collect::<Vec<_>>(),
-        ["1", "3"]
-    );
+    channels.open = Some(open);
+    channels.close();
+    channels.missed();
+    assert!(channels.reopen("discord:10:11").is_none());
 }
 
 #[test]
-fn an_answer_only_this_account_sees_stays_off_disk_and_goes_when_dismissed() {
+fn an_ephemeral_answer_goes_when_dismissed() {
     let mut open = OpenChannel::new("discord:10:11").unwrap();
     open.loaded(Load::Latest, shown(page(1..=3)));
-    open.take_changes();
     let ephemeral = |id: &str, loading: bool| Message {
         ephemeral: true,
         loading,
@@ -170,15 +155,6 @@ fn an_answer_only_this_account_sees_stays_off_disk_and_goes_when_dismissed() {
     // The app thinks, then answers, only to this account.
     assert!(open.live(&Live::Created(ephemeral("4", true))));
     assert!(open.live(&Live::Updated(ephemeral("4", false))));
-    let (_, saved) = open.take_changes().unwrap();
-    assert_eq!(
-        saved
-            .iter()
-            .map(|message| message.id.as_str())
-            .collect::<Vec<_>>(),
-        ["1", "2", "3"],
-        "never on disk"
-    );
     // Discord's history never lists it; it stays till dismissed.
     open.loaded(Load::Latest, shown(page([1, 2, 3, 5])));
     assert!(open.message(4).is_some_and(|kept| kept.content == "Noted"));
@@ -206,20 +182,11 @@ fn a_page_asked_for_before_a_delete_doesnt_bring_the_message_back() {
 }
 
 #[test]
-fn a_pin_marks_its_message_and_goes_to_disk() {
+fn a_pin_marks_its_message() {
     let mut open = OpenChannel::new("discord:10:11").unwrap();
     open.loaded(Load::Latest, shown(page(1..=3)));
-    open.take_changes();
     open.pinned("2", true);
     assert!(open.message(2).unwrap().pinned);
-    let (_, saved) = open.take_changes().unwrap();
-    assert!(
-        saved
-            .iter()
-            .any(|message| message.id == "2" && message.pinned)
-    );
-    open.pinned("2", true);
-    assert!(open.take_changes().is_none(), "pinned already");
     open.pinned("2", false);
     assert!(!open.message(2).unwrap().pinned);
 }
@@ -330,12 +297,7 @@ fn a_window_of_older_messages_shows_in_place_of_the_newest_until_it_reaches_them
         ..message("900", None)
     })));
     assert_eq!(open.shown.messages[&900].content, "edited");
-    let (_, saved) = open.take_changes().unwrap();
-    assert_eq!(
-        saved.last().map(|message| message.id.as_str()),
-        Some("1050"),
-        "the newest go to disk, not the window"
-    );
+    assert_eq!(open.newest(1).unwrap()[0].id, "1050");
 
     // Earlier pages grow it up to what a closed channel keeps, letting go
     // of its newest messages, which load again.
@@ -429,4 +391,32 @@ fn pages_for_what_showed_before_are_dropped() {
         ids(channels.open.as_ref().unwrap()),
         (100..150).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn prefetch_ignores_old_replies_and_never_publishes_to_another_room() {
+    let room = "discord:@me:11";
+    let mut channels = Channels::default();
+    let mut open = OpenChannel::new(room).unwrap();
+    open.latest_request = Some(2);
+    channels.recent.push(open);
+    let (done, _) = tokio::sync::mpsc::unbounded_channel();
+    let (events, mut received) = tokio::sync::mpsc::unbounded_channel();
+    for generation in [1, 2] {
+        finished(
+            Done::History {
+                room: room.into(),
+                load: Load::Latest,
+                generation,
+                result: Ok(shown(page([generation]))),
+            },
+            None,
+            &mut channels,
+            &done,
+            &events,
+        );
+        assert!(received.try_recv().is_err());
+        assert_eq!(channels.recent[0].synced, generation == 2);
+    }
+    assert_eq!(ids(&channels.reopen(room).unwrap()), [2]);
 }

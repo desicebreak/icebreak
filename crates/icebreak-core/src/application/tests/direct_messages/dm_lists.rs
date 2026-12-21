@@ -174,11 +174,10 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
         effects.as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::React { room, .. }))] if room == "discord:10:22"
     ));
-    // Back to general: shown as it was left at once, while the backend
-    // sends it afresh.
+    // Returning restores the member list but waits for current messages.
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    assert!(app.state.room_ready);
-    assert_eq!(app.state.messages[0].body, "kept");
+    assert!(!app.state.room_ready);
+    assert!(app.state.messages.is_empty());
     assert_eq!(app.state.members, Some(Ok(Arc::new(vec![]))));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
