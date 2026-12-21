@@ -20,7 +20,7 @@ use livekit::webrtc::{
     video_frame::{I420Buffer, VideoBuffer},
 };
 
-use super::{Captured, Shareable, Sink, Source, sink::is_black};
+use super::{Captured, Shareable, Sink, Source, cpu_share::is_black};
 use icebreak_model::picture::fit;
 
 /// How long [`glance_at`] waits for a picture of a screen that isn't black,

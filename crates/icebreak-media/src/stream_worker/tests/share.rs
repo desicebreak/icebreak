@@ -1,9 +1,9 @@
 use super::*;
 
-/// The test pattern, on a GPU where one encodes and on the CPU where none
-/// does, is sent smaller or larger as the stream's quality says. On the
-/// CPU the window previews it at that size too; on a GPU it previews once
-/// there's a stream to encode for, which this has none of.
+/// The test pattern, on a GPU on Linux and on the CPU elsewhere, is sent
+/// smaller or larger as the stream's quality says. On the CPU the window
+/// previews it at that size too; on a GPU it previews once there's a
+/// stream to encode for, which this has none of.
 #[test]
 fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
@@ -31,10 +31,18 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
         });
     });
     assert_eq!(reports.recv().unwrap(), Report::Ready);
-    // What a GPU share found to encode with, where one does.
+    // On Linux a GPU share says what it found to encode with, or ends
+    // where nothing does.
     let mut first = reports.recv().unwrap();
-    let on_gpu = matches!(first, Report::Engines(_));
+    let on_gpu = cfg!(target_os = "linux");
     if on_gpu {
+        if let Report::Ended { error } = &first {
+            eprintln!("no GPU encodes a share here: {error:?}");
+            writeln!(feed, "stop").unwrap();
+            serving.join().unwrap();
+            return;
+        }
+        assert!(matches!(first, Report::Engines(_)), "{first:?}");
         first = reports.recv().unwrap();
     }
     assert_eq!(
@@ -82,6 +90,9 @@ fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
     assert_eq!(ended, Some(Report::Ended { error: None }));
 }
 
+/// The test pattern camera, captured on the CPU: off Linux, where a share
+/// can be. Linux shares it on a GPU (`gpu_share`'s tests).
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn shares_a_camera_until_stopped() {
     // SAFETY: tests that read this variable all set it the same way.

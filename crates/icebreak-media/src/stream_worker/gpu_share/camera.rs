@@ -6,8 +6,17 @@
 use super::*;
 
 impl Casting {
-    /// The camera `id`, filming at most the share's size and rate.
+    /// The camera `id`, filming at most the share's size and rate, or the
+    /// test pattern camera's bars.
     pub(in crate::stream_worker) fn camera(id: &str, sink: &Sink) -> Result<Self> {
+        if id == crate::camera::TEST_PATTERN {
+            return Ok(Self {
+                capture: Capture::Pattern(super::casting::Pattern::default()),
+                _portal: None,
+                what: "camera",
+                title: Some(crate::camera::TEST_PATTERN_NAME.into()),
+            });
+        }
         let size = (sink.bounds.0, sink.bounds.1, sink.fps);
         let (capture, name) = crate::camera::pipewire::connect(id, size)?;
         Ok(Self {

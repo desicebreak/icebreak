@@ -32,8 +32,6 @@ fn sink(frames: &std::path::Path) -> (Sink, channel_sender::Sender<Control>) {
         video: None,
         bounds: (1920, 1080),
         fps: 30,
-        effort: Effort::Light,
-        hardware: Some(Effort::Light),
         enhanced_preview: false,
         next_local_preview: None,
         preview_scratch: Vec::new(),
@@ -137,21 +135,20 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
     sharing.join().unwrap().unwrap();
 }
 
-/// A share on the CPU, of the test pattern camera, switched to a camera's
-/// PipeWire node, hands over to the GPU share, which goes on with the
-/// camera's pictures.
+/// A share of the test pattern camera, switched to a camera's PipeWire
+/// node, goes on with the camera's pictures in the same GPU share.
 #[test]
-fn a_cpu_share_switched_to_a_camera_goes_on_on_the_gpu() {
+fn the_test_pattern_camera_switched_to_a_camera_goes_on() {
     let _limit = TimeLimit::new(
-        "a_cpu_share_switched_to_a_camera_goes_on_on_the_gpu",
+        "the_test_pattern_camera_switched_to_a_camera_goes_on",
         Duration::from_secs(30),
     );
     if !test_screen::pipewire_runs() {
-        eprintln!("no PipeWire daemon: the handover not tested");
+        eprintln!("no PipeWire daemon: the switch not tested");
         return;
     }
     if icebreak_media_hw::linux::share::engines(None, &[]).is_empty() {
-        eprintln!("no GPU encodes a share: the handover not tested");
+        eprintln!("no GPU encodes a share: the switch not tested");
         return;
     }
     crate::pipewire::ready();

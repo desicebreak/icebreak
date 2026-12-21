@@ -86,8 +86,8 @@ Updating the upstream helper requires updating the archive URL and checksum in `
 (Linux) and `nix/flake.nix` (Windows) too.
 
 The Linux environment includes ALSA, PulseAudio, fontconfig, FreeType, GLib,
-Wayland, X11, Vulkan, OpenGL, OpenSSL, Clang 23, CMake, pkg-config, Protobuf
-and NASM. It uses the host's graphics driver under `/run/opengl-driver/lib`. A
+Wayland, X11, Vulkan, OpenGL, OpenSSL, Clang 23, CMake, pkg-config and
+Protobuf. It uses the host's graphics driver under `/run/opengl-driver/lib`. A
 real display session is required to open the window. It draws on the GPU by
 default; `--renderer software` or turning off Settings' Render with the GPU
 draws on the CPU, and a GPU that can't start falls back to the CPU by itself.
@@ -205,9 +205,9 @@ dependency in Cargo.toml:
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of
 its configure and Makefile. Go Live off Linux's GPU paths and the camera off
-Linux encode H264 with it; NASM
-assembles its x86-64 code, so every shell, package and native build needs
-`nasm`.
+Linux encode H264 with it; Linux builds don't build it, and encode H264 on a
+GPU only. NASM assembles its x86-64 code, so every shell, package and native
+build off Linux needs `nasm`.
 
 `vendor/ffmpeg-src` is FFmpeg's source trimmed to its hardware encoders
 (NVENC, AMF on Windows, VA-API on Linux) and its HEVC decoder, with
@@ -215,6 +215,8 @@ nv-codec-headers', AMF's and libva's headers and configure's output for
 Linux and Windows, all made by its `update.sh`, which configures Windows
 with clang-cl against the MSVC runtime and SDK cargo-xwin downloads; three
 patches let NVENC, AMF and VA-API change their bitrate without a keyframe.
+Only builds off Linux use it: its Linux configuration (`gen/linux-*`,
+`src/va.c` and libva's headers) goes unused until `update.sh` drops it.
 Its build script compiles it, and NASM assembles its x86-64 assembly, with
 every symbol prefixed, apart from the FFmpeg in libwebrtc, and it loads
 libva, NVIDIA's driver and AMD's AMF runtime only when an encoder opens.
@@ -236,8 +238,9 @@ files named here are in `crates/icebreak-media/native/`.
 
 - LiveKit's libwebrtc archive, `$LK_CUSTOM_WEBRTC` in the development shell,
   holds libvpx, dav1d, libyuv and Chromium's FFmpeg, which has H264 and
-  common audio codecs but no HEVC decoder. `decode.c` decodes watched VP8
-  and H264 streams with it, and `av1.c` watched AV1 with its dav1d.
+  common audio codecs but no HEVC decoder. `decode.c` decodes others'
+  cameras in calls, and off Linux watched VP8 and H264 streams, with it,
+  and `av1.c` AV1 with its dav1d.
   `video.c` plays video files: libavformat demuxes, libavcodec decodes
   H264 and the sound, libvpx VP8 and VP9, dav1d AV1, and libyuv converts to
   RGBA. It also decodes the soundboard's MP3
@@ -246,12 +249,12 @@ files named here are in `crates/icebreak-media/native/`.
   captures through libwebrtc's capture module. On Linux, cameras film
   through PipeWire in Rust, and libyuv converts their pictures to I420 for
   LiveKit.
-- `vendor/ffmpeg-src` holds only the GPU encoders, which `hwenc.c` drives,
-  and the HEVC decoder for watched H265 streams, in `hevc.c`, and video
-  attachments, in `video_hevc.c`. HEVC file playback is enabled on targets
-  where this library is built (currently Windows, Linux x86-64 and Linux aarch64).
-- `vendor/x264-src` encodes H264 on the CPU, in `h264.c`, for Go Live and
-  the camera.
+- `vendor/ffmpeg-src`, off Linux, holds only the GPU encoders, which
+  `hwenc.c` drives, and the HEVC decoder for watched H265 streams, in
+  `hevc.c`, and video attachments, in `video_hevc.c`. HEVC file playback is
+  enabled on targets where this library is built (currently Windows).
+- `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
+  Go Live and the camera.
 - cros-codecs, a Rust crate on libva, decodes AV1, H265, H264 and VP9 on
   the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
   feature ([video on the GPU](client/video.md)). It links `libva` and
@@ -328,10 +331,12 @@ originals, and cleans the crates whose sources are in the repository, so those
 build from the worktree's own files. The first check then takes about 3.5
 minutes. Reflinks need a filesystem such as btrfs.
 
-After a change under `vendor/ffmpeg-src` or `vendor/x264-src`, each check
-step compiles it again; Clippy alone takes about 4 minutes. Run Clippy on the
-changed crate first, `cargo clippy --profile fast -p <crate> --all-targets --
--D warnings`, to catch lints in seconds before `scripts/check`.
+`vendor/ffmpeg-src` and `vendor/x264-src` build only off Linux, so
+`scripts/check` doesn't compile them; a change to them is checked with the
+Windows build (`scripts/build-windows`) or on a Mac. After a change to a
+crate, run Clippy on it first, `cargo clippy --profile fast -p <crate>
+--all-targets -- -D warnings`, to catch lints in seconds before
+`scripts/check`.
 
 The GPU decoding tests in `icebreak-media-hw` decode the recordings in
 `testing/fixtures/` on each render node whose libva driver is the one

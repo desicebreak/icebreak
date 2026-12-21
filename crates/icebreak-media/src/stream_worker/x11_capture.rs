@@ -3,13 +3,13 @@
 //! In a Wayland session the portal's dialog picks them, and nothing is
 //! listed.
 
-use std::sync::{Arc, Mutex, atomic::AtomicBool};
+use std::sync::atomic::AtomicBool;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use icebreak_media_hw::linux::x11::{self, Target, X11Capture};
 use livekit::webrtc::{native::yuv_helper, video_frame::I420Buffer};
 
-use super::{Captured, Shareable, Sink, Source, portal_picks};
+use super::{Shareable, Source, portal_picks};
 
 // libwebrtc's desktop capturer, which webrtc-sys builds on Linux too though
 // Icebreak doesn't use it there, brings a screen sharing portal client that
@@ -83,24 +83,6 @@ pub(super) fn title(source: &Source) -> Option<String> {
         ),
         _ => None,
     }
-}
-
-/// Stands for the CPU's capturer of a screen or window, which Linux has
-/// none of: [`start`] never makes one.
-pub(super) struct Capturer(std::convert::Infallible);
-
-impl Capturer {
-    pub(super) fn capture_frame(&self) {
-        match self.0 {}
-    }
-}
-
-pub(super) fn start(
-    _source: Source,
-    _sink: &Arc<Mutex<Sink>>,
-    _include_cursor: bool,
-) -> Result<(Capturer, String, Arc<Mutex<Captured>>)> {
-    bail!("On Linux, screens and windows are shared on the GPU.")
 }
 
 /// A picture of the display or window listed by `id`, at its own size;

@@ -5,7 +5,7 @@
 //! and encodes the pictures, on the GPU the window draws on where it can
 //! (see [`share::engines`]). The window previews the same buffers, and
 //! Discord's preview is the one picture read back, every five minutes.
-//! Nothing encodes on the CPU, but the test pattern where no GPU encodes.
+//! Nothing encodes on the CPU: with no GPU that encodes, nothing is shared.
 //! See docs/client/video.md.
 
 use icebreak_media_hw::{
@@ -56,18 +56,9 @@ pub(super) fn engines(gpu: Option<&GpuTarget>) -> Result<Vec<Engine>> {
     Ok(engines)
 }
 
-/// Whether a GPU share takes `source`: all but the test pattern camera,
-/// which films on the CPU.
-pub(super) fn takes(source: &Source) -> bool {
-    match source {
-        Source::Camera(id) => id != crate::camera::TEST_PATTERN,
-        _ => true,
-    }
-}
-
-/// Shares `source`, which [`takes`] says a GPU share takes, with the
-/// engines the window found before, or those found now, encoding it with
-/// the first that opens, on `vulkan`'s instance where it's Vulkan Video.
+/// Shares `source` with the engines the window found before, or those
+/// found now, encoding it with the first that opens, on `vulkan`'s
+/// instance where it's Vulkan Video.
 pub(super) fn start(
     source: Source,
     found_before: Option<Vec<Engine>>,

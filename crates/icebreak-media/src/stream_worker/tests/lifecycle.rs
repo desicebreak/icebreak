@@ -156,8 +156,44 @@ fn fits_frames_with_even_sizes() {
     assert_eq!(fit(801, 601, (1280, 720)), (800, 600), "never larger");
 }
 
+#[test]
+fn switches_to_the_last_source_asked_for() {
+    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
+    let (controls, received) = channel::channel();
+    let mut sink = Sink {
+        writer: Writer::open(&frames.path().unwrap()).unwrap(),
+        controls: received,
+        server: None,
+        sound: StreamAudio::Off,
+        audio_error: None,
+        video: None,
+        bounds: Resolution::Source.bounds(),
+        fps: 30,
+        #[cfg(not(target_os = "linux"))]
+        effort: Effort::Light,
+        #[cfg(not(target_os = "linux"))]
+        hardware: None,
+        enhanced_preview: false,
+        next_local_preview: None,
+        preview_scratch: Vec::new(),
+        started: Instant::now(),
+        streaming: false,
+        preview_due: None,
+        thumbnail: None,
+        lost: None,
+        captured: None,
+    };
+    let mut report = |_| {};
+    assert_eq!(sink.check(&mut report).unwrap(), None);
+    controls.send(Control::Switch(Source::Display(1))).unwrap();
+    controls.send(Control::Switch(Source::Window(2))).unwrap();
+    assert_eq!(sink.check(&mut report).unwrap(), Some(Source::Window(2)));
+    assert_eq!(sink.check(&mut report).unwrap(), None);
+}
+
 /// With the GPU, AV1 and H265 before H264 where they open, and an
 /// encoder for the first; without it, H264 alone, on x264.
+#[cfg(not(target_os = "linux"))]
 #[test]
 fn offers_the_gpus_codecs_first() {
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();

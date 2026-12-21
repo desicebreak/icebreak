@@ -10,6 +10,8 @@ use icebreak_model::voice::Resolution;
 #[cfg(target_os = "linux")]
 mod gpu_share;
 mod lifecycle;
+// The CPU share's preview, which Linux, sharing on a GPU only, hasn't.
+#[cfg(not(target_os = "linux"))]
 mod preview;
 mod share;
 

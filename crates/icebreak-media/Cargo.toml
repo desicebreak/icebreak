@@ -22,8 +22,9 @@ discord = ["icebreak-audio/discord", "icebreak-model/discord", "dep:icebreak-dis
 matrix = []
 
 # What turns bytes into pictures and video, and the C code that does it. The C
-# sources build against libwebrtc's headers, x264 and FFmpeg, which is slow and
-# changes rarely, so the crate sits apart from the code that changes daily.
+# sources build against libwebrtc's headers, and off Linux x264 and FFmpeg,
+# which is slow and changes rarely, so the crate sits apart from the code that
+# changes daily.
 [dependencies]
 anyhow.workspace = true
 # A Go Live stream's preview goes to Discord as a data URI.
@@ -52,10 +53,6 @@ tempfile.workspace = true
 toml.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-# Go Live's and the camera's H264 encoder, built from source; see native/h264.c.
-x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
-ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
 # CPU rendering of Discord's Lottie stickers, without file access or expressions.
 thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
 # Levels the voice in LiveKit's calls, and sends the camera from pooled
@@ -76,6 +73,14 @@ windows = { version = "0.62", features = [
     "Win32_System_LibraryLoader",
     "Win32_UI_HiDpi",
 ] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# Go Live's and the camera's H264 encoder off Linux, built from source; see
+# native/h264.c. Linux encodes video on a GPU only.
+x264-src = { path = "../../vendor/x264-src", optional = true }
+# Go Live's hardware encoders off Linux, FFmpeg's, built from source; see
+# native/hwenc.c.
+ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Cameras, which PipeWire lists and films; see docs/client/video.md.

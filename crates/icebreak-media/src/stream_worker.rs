@@ -26,17 +26,13 @@ use std::{
 use anyhow::{Context, Result, anyhow, bail};
 use icebreak_discord_proto::stream::StreamServer;
 use icebreak_discord_voice_net::{
-    congestion,
     rtp::Codec,
     stream_connection::{self, Link, ReceivedSoFar, StreamReceiver, StreamSender},
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
-use livekit::webrtc::{
-    native::yuv_helper,
-    video_frame::{I420Buffer, VideoBuffer},
-};
+use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
 
 use icebreak_audio::stream_audio;
 use icebreak_model::{
@@ -48,6 +44,8 @@ use icebreak_model::{
 use crate::encode::{self, Effort, Encoder};
 
 mod capture;
+#[cfg(not(target_os = "linux"))]
+mod cpu_share;
 mod engines;
 #[cfg(target_os = "linux")]
 mod gpu_share;
@@ -57,7 +55,9 @@ mod types;
 mod watch;
 mod worker;
 
-use capture::{Captured, capture_screen, glance, i420};
+use capture::glance;
+#[cfg(not(target_os = "linux"))]
+use cpu_share::{Captured, capture_screen, test_pattern};
 use serve::HOST;
 pub use serve::{Host, run, set_host};
 use sink::{REST_AFTER, Sink, Sound, retry_first_picture};
@@ -65,7 +65,7 @@ use types::picked;
 pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
 };
-use watch::{Shows, next_frame, test_pattern, watch};
+use watch::{Shows, next_frame, watch};
 pub use worker::{Worker, set_enhanced_preview, set_hardware_encoding, set_hide_cursor};
 
 #[cfg_attr(target_os = "linux", path = "stream_worker/x11_capture.rs")]

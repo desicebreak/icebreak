@@ -53,11 +53,10 @@ tied to a service:
    VP9 frame's header again, with one GStreamer parser for the whole
    process, for what NVDEC wants beside VA-API's parameters, and its
    pictures drift from the first inter frame. Before a display opens on
-   NVIDIA's driver, and before FFmpeg's NVENC opens, `cuda::start_first`
-   starts CUDA, once a process: the driver starts it from its ELF
-   constructor, under the dynamic loader's lock, and NVENC starting it
-   at the same moment would leave each waiting on the other's lock and
-   hang the process.
+   NVIDIA's driver, `cuda::start_first` starts CUDA, once a process: the
+   driver starts it from its ELF constructor, under the dynamic loader's
+   lock, and another thread starting it at the same moment would leave
+   each waiting on the other's lock and hang the process.
 4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders
    ([vendored](../building.md#dependency-sources)) into surfaces its pool
    keeps: the decoder's reference pictures plus four for the window, of
@@ -192,7 +191,7 @@ GPU's VA-API driver, with no pixel on the CPU:
    eight a capture cycles through).
 2. Video processing (VideoProc, `Converter::convert`) turns it into BT.601
    NV12 of video's range (what a viewer takes a stream that doesn't say to
-   be, and what libyuv gives x264), scaled to the stream's size, in the top left of
+   be, and what libyuv gives the CPU's encoders off Linux), scaled to the stream's size, in the top left of
    a surface of the encoder's pool, whose size is the stream's rounded up
    to whole 16-pixel blocks.
 3. cros-codecs' stateless encoder ([vendored](../building.md#dependency-sources))
@@ -296,18 +295,21 @@ before it takes the next, since X11 gives it again when asked, so one
 segment of the screen's size does; a picture still held keeps its segment
 unwritten, and the next goes into another. The share
 (`gpu_share::Casting::open`) encodes those pictures as a camera's,
-uploaded once to the GPU, as XRGB8888. The test pattern is made the same
-way, in memory, and encoded on a GPU; only where no GPU encodes a share
-does it go to x264 on the CPU. DRI3, which would give the server's
+uploaded once to the GPU, as XRGB8888. The test pattern, and the test
+pattern camera's bars, are made the same way, in memory, and encoded on a
+GPU; where no GPU encodes a share, nothing is shared. DRI3, which would give the server's
 pictures as DMA-BUFs, isn't used yet.
 
 ## Still on the CPU
 
 - Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
   FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
-- Cameras in calls off Linux, and Go Live's capture and encoders (x264 and
-  FFmpeg's GPU encoders) off Linux; on Linux, the test pattern camera's and
-  the test pattern's where no GPU encodes, and video files.
+- Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
+  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
+- Everyone else's camera in a Discord call, on Linux too: libwebrtc's
+  FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
+  `discord_video.rs`).
+- Video files (`native/video.c`).
 - A Matrix call's camera, converted to I420 for LiveKit.
 - Windows, macOS, Android and iOS, which have no GPU decoding yet.
 

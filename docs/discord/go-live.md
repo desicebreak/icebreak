@@ -105,12 +105,11 @@ the dialog again) and keeps sending the first one's frames. When the second one
 gives a frame, it replaces the first. If the dialog is cancelled, the first
 one goes on. The encoder takes the new size on the same connection.
 `ICEBREAK_STREAM_TEST_PATTERN=1` shares moving colour bars instead of a
-screen: on Linux, made in memory and encoded on a GPU as an X11 screen is,
-or with x264 on the CPU where no GPU encodes.
+screen: on Linux, made in memory and encoded on a GPU as an X11 screen is.
 
 On Linux every share is encoded on a GPU (`stream_worker::gpu_share`),
-whether or not "Encode streams with the GPU" is on, but the test pattern
-camera's, and the test pattern's where no GPU encodes. In a Wayland session
+whether or not "Encode streams with the GPU" is on, the test patterns'
+too: Linux builds have no x264 and no FFmpeg of their own. In a Wayland session
 the worker asks the screen cast portal itself (ashpd) and takes the
 pictures from PipeWire as DMA-BUFs, with no picture on the CPU; on X11 the
 server's pictures in shared memory are copied to the GPU once, as a
@@ -128,11 +127,8 @@ there encodes: AV1, H265 and H264 through Vulkan Video where the driver
 encodes them, H264 through VA-API; and resends the newest picture when a
 viewer asks for a keyframe or the screen has been still for a second, since
 PipeWire sends nothing while a screen doesn't change. A switch opens the
-dialog again on a thread of its own while the first screen goes on. The
-test pattern camera's share, which the CPU captures, switched to a screen,
-window or camera, hands its stream over to the GPU share, which goes on
-with it on the same connection; libwebrtc's own capturers aren't asked on
-Linux.
+dialog again on a thread of its own while the first screen goes on.
+libwebrtc's own capturers aren't asked on Linux.
 
 A camera can be shared too, such as OBS's virtual camera (v4l2loopback on
 Linux, its DirectShow filter on Windows). The share menu lists the cameras
@@ -161,8 +157,8 @@ with one. It identifies with the stream's RTC server and `video: true`,
 discovers its address, then uses `aead_aes256_gcm_rtpsize` transport
 encryption. Icebreak offers H264, and AV1 then H265 before it where the GPU
 encodes them ([Encoding on the GPU](#encoding-on-the-gpu)), and announces its
-size with op 12, again whenever someone connects. H264 frames come from x264 (`vendor/x264-src`,
-built from source) through `native/h264.c`, with a keyframe at least every 3 s
+size with op 12, again whenever someone connects. Off Linux, H264 frames come from x264 (`vendor/x264-src`,
+built from source) through `native/h264.c` where no GPU encodes, with a keyframe at least every 3 s
 and whenever RTCP asks for one, at most one a half second: every viewer who
 lost the same packet asks at once, and a keyframe is many times a frame, so a
 run of them at a rate that just dropped would be lost in its turn; [Choosing the H264
@@ -232,9 +228,10 @@ client keeps for its mobile performance preset. A plugin's `voice.go_live` takes
 frame rate from 1 to 120, and the worker shares at the one asked. A resolution
 taller than the screen picked is disabled, as scaling never enlarges, and a remembered one that is
 shares at Source for that stream. Its "Higher quality" checkbox, which
-Discord's client doesn't have, has the encoder work harder on each frame: x264
-with "Encode streams with the GPU" off, and with it on the GPU's encoder, or
-x264 where the GPU has none. Icebreak remembers the choice, the checkbox apart
+Discord's client doesn't have, has the encoder work harder on each frame off
+Linux: x264 with "Encode streams with the GPU" off, and with it on the GPU's
+encoder, or x264 where the GPU has none. On Linux the GPU's encoders run at
+one effort. Icebreak remembers the choice, the checkbox apart
 for each, beside the chosen audio devices (`devices.toml`), and starts at
 1080p30 with both off.
 The menu lists every screen, window and camera, and is never taller than
@@ -499,7 +496,7 @@ connect, at the default level, the experiments the server's ready message
 offered and the bandwidth estimation experiment its session description
 picked, if any. On Linux, the GPU the window draws on decodes the codecs it
 has and the window draws its pictures as they are
-([video on the GPU](../client/video.md)). Otherwise the worker decodes with libvpx or with the FFmpeg H264 decoder in
+([video on the GPU](../client/video.md)). Off Linux the worker decodes with libvpx or with the FFmpeg H264 decoder in
 libwebrtc's archive (`native/decode.c`), AV1 with the dav1d in the same
 archive (`native/av1.c`), a picture out for each frame in, or H265 with the
 HEVC decoder of `vendor/ffmpeg-src`'s FFmpeg (`native/hevc.c`), which
@@ -544,7 +541,8 @@ OpenH264, in libwebrtc's archive, doesn't suit Go Live: on anything that moves
 it drops frames rather than lower their quality, and with frame skipping off
 its rate control runs far past the target.
 
-x264 encodes every frame within the bitrate. `native/h264.c` uses its superfast
+Off Linux, x264 encodes every frame within the bitrate; Linux builds have no
+x264, and encode H264 on a GPU only. `native/h264.c` uses its superfast
 preset, or faster with "Higher quality", tuned for zero latency (a frame out
 for each frame in, no B-frames or lookahead, a slice for each of up to four
 threads), in Main profile, which Discord's client sends (profile-level-id
@@ -557,12 +555,14 @@ buffer starved keyframes. Capped CRF ran past Discord's cap.
 
 ## Encoding on the GPU
 
+On Linux every share encodes on a GPU, through Vulkan Video or VA-API in
+`icebreak-media-hw`, whatever the setting says, as above; what follows is
+FFmpeg's encoders off Linux.
+
 With "Encode streams with the GPU" in Settings, Voice & Video, on unless turned off,
 a stream's H264 goes to the graphics card's encoder where it has one:
 `native/hwenc.c` opens FFmpeg's NVENC encoder, then on Windows its AMF one
-(AMD) and on Linux its VA-API one (AMD and Intel), and x264 when none opens.
-A screen the portal picks on Wayland, or a camera on Linux, doesn't come here: it encodes on a GPU
-whatever the setting says, as above.
+(AMD), and x264 when none opens.
 It's on by default because it takes almost no processor time and looks better
 than x264 at low bitrates. Intel graphics encode with x264 on Windows so far.
 The setting lives in `layout.toml` and reaches the worker with each
@@ -576,20 +576,20 @@ logs which encoder each stream got ("encoding the stream", `engine` and
 ("no GPU encoder opened"). The call's Stream tab shows the encoder and the
 codec Discord chose ([Voice](voice.md)).
 
-FFmpeg is built from `vendor/ffmpeg-src` into the one binary, with only its
-hardware encoders and every symbol prefixed so it can't meet the FFmpeg
-inside libwebrtc. NVIDIA's driver, AMD's AMF runtime and libva load only
-when an encoder opens: the binary starts without any of them, and needs
+FFmpeg is built from `vendor/ffmpeg-src` into the one binary off Linux, with
+only its hardware encoders and every symbol prefixed so it can't meet the
+FFmpeg inside libwebrtc. NVIDIA's driver and AMD's AMF runtime load only
+when an encoder opens: the binary starts without either, and needs
 NVIDIA's driver 520 or newer for NVENC, and for AMF an AMD driver with AMF
 1.5.2 or newer, from about May 2026 on; an older one fails to open, and x264
 encodes.
 
-VA-API tries each render node (`/dev/dri/renderD128` on) with the libva
-driver its kernel driver calls for: radeonsi for amdgpu, iHD then i965 for
+On Linux, VA-API tries each render node (`/dev/dri/renderD128` on) with the
+libva driver its kernel driver calls for: radeonsi for amdgpu, iHD for
 Intel's. Naming it overrides `LIBVA_DRIVER_NAME`, which NixOS and others set
 to `nvidia` for browsers, and which would otherwise load NVIDIA's decoding-only
-driver for every GPU, AMD's and Intel's too. NVIDIA's nodes are skipped:
-NVENC encodes there. NixOS keeps libva itself off the library path, so the
+driver for every GPU, AMD's and Intel's too. NVIDIA's nodes encode through
+Vulkan Video. NixOS keeps libva itself off the library path, so the
 Nix package's wrapper and the dev shell put it there (`runtimeLibraries` in
 `nix/native.nix`); it's no build input, or webrtc-sys would build LiveKit's
 own VA-API encoder into libwebrtc. The AppImage takes the system's libva,
@@ -599,11 +599,11 @@ The settings match x264's where they can: low-latency tuning (NVENC's p4
 preset, `ll`; AMF's `lowlatency` usage and balanced preset), no B-frames, a
 frame out for each frame in, Main profile, keyframes every 3 seconds and when
 asked, and variable bitrate capped at the target over half a second, which
-leaves a calm screen below the cap rather than padding it. NVENC, AMF and
-VA-API change their bitrate as they run, without the IDR frame FFmpeg would
+leaves a calm screen below the cap rather than padding it. NVENC and AMF
+change their bitrate as they run, without the IDR frame FFmpeg would
 insert, with a patch to FFmpeg for each (AMF's sets the target, peak and buffer
-on the running encoder). "Higher quality" asks NVENC for p5, AMF for its
-quality preset and VA-API for compression level 1, and opens the usual preset
+on the running encoder). "Higher quality" asks NVENC for p5 and AMF for its
+quality preset, and opens the usual preset
 where that fails. NVENC's slowest preset looked no better than p4; p5 hasn't
 been compared.
 
@@ -637,11 +637,10 @@ falling back to x264. Another Icebreak watching keeps the stream in
 AV1 or H265. Which of Discord's own clients decode H265 and AV1 isn't
 checked yet.
 
-AV1 encodes on NVIDIA's RTX 40 series and newer (`av1_nvenc`), on AMD's
-RX 7000 series and newer and the Radeon 700M graphics, through AMF on
-Windows (`av1_amf`) and through Mesa's radeonsi on Linux (`av1_vaapi`), and
-on Intel's Arc and Core Ultra graphics through VA-API (iHD) on Linux. GPUs
-before those have no AV1 encoder, so the stream offers H265 and H264. On an
+AV1 encodes on NVIDIA's RTX 40 series and newer (`av1_nvenc` off Linux),
+on AMD's RX 7000 series and newer and the Radeon 700M graphics, through AMF
+on Windows (`av1_amf`), and on Linux wherever the GPU's Vulkan driver
+encodes it. GPUs before those have no AV1 encoder, so the stream offers H265 and H264. On an
 RX 7900 XTX with AMD's driver 32.0.31041.1004 on Windows, `native/hwenc.c`,
 built on its own with FFmpeg's Windows build, encoded with `av1_amf`,
 `h264_amf` and `hevc_amf`, forced keyframes and a bitrate change included,

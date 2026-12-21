@@ -38,8 +38,9 @@ pub const WIDTH: u32 = 1280;
 pub const HEIGHT: u32 = 720;
 pub const FPS: u32 = 30;
 
-/// The test pattern's id and name, and its size.
+/// The test pattern's id, its name and its size.
 pub(crate) const TEST_PATTERN: &str = "test-pattern";
+pub(crate) const TEST_PATTERN_NAME: &str = "Test pattern";
 const TEST_PATTERN_SIZE: (u32, u32) = (640, 360);
 
 /// What a camera's pictures go to, on the camera's own thread. The planes
@@ -83,7 +84,7 @@ pub fn list() -> Vec<Device> {
     if test_pattern() {
         devices.push(Device {
             id: TEST_PATTERN.into(),
-            name: "Test pattern".into(),
+            name: TEST_PATTERN_NAME.into(),
         });
     }
     #[cfg(target_os = "linux")]

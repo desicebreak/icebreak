@@ -150,8 +150,8 @@ choices kept in `devices.toml` and sharing a window's sound. `audio_io.rs` and
 core installs the decoder for plugin sounds into `sounds::decoded::set_decoder`.
 
 `vendor/` holds patched copies of webrtc-sys, matrix-rtc-livekit, davey and
-tungstenite, plus x264's and FFmpeg's C source; see
-[dependency sources](building.md#dependency-sources). LiveKit itself comes
+tungstenite, plus x264's and FFmpeg's C source, which only builds off Linux
+use; see [dependency sources](building.md#dependency-sources). LiveKit itself comes
 from crates.io, not `vendor/`.
 
 Plugins, behind the `plugins` feature, are the plugin system's own half in the
