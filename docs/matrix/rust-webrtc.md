@@ -477,11 +477,15 @@ and only a watched share is received. Each member's share and its sound
 are turned off (`enabled: false`) as they join, which the transport turns
 into unsubscribing them; Watch turns them on, so the server subscribes
 them, and Stop watching turns them off again. A watched share decodes on a
-thread of its own, with the same decoder, into a `Frames` like a stream
-worker's, made RGBA at the size the window draws it (at most 1920×1080),
-and not made at all while the window doesn't take its pictures; the
-window shows it in its stream tile, full screen and popped out as it does
-Discord's. Its sound joins the speakers' mix while it's watched.
+thread of its own into a `Frames` like a stream worker's. On Linux it
+decodes on the GPU the window draws on, as Discord's streams do
+(`voice/rust_gpu_screens.rs`, through `GpuWatch`), each picture handed to
+the window as a DMA-BUF and drawn from there. Where that GPU doesn't decode
+the share's codec, where the window draws on the CPU, and off Linux, it
+decodes with the same CPU decoder as cameras, made RGBA at the size the
+window draws it (at most 1920×1080). Either way, nothing is shown while the
+window doesn't take its pictures. The window shows it in its stream tile,
+full screen and popped out as it does Discord's. Its sound joins the speakers' mix while it's watched.
 
 This account's camera (`voice/rust_filming.rs`) films into the self-view,
 mirrored, and into the camera source. The camera track is published once
@@ -543,6 +547,12 @@ engine. The tests' publisher shares in simulcast layers.
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
 - **A shared screen's sound**, and sharing the screen off Linux.
+- **Others' cameras on the GPU**: they decode on the CPU, into feeds the
+  window draws as RGBA, as in Discord's calls.
+- **VA-API in the program's own process takes `LIBVA_DRIVER_NAME`'s
+  driver for every GPU**, so where it names another GPU's than the
+  window's, a watched share decodes on the CPU, and VA-API encodes nothing
+  on the window's GPU for the camera or a share.
 - **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
   told otherwise, and this engine receives no VP8, so those cameras don't
   show.
@@ -612,8 +622,9 @@ cargo test --profile fast -p icebreak-matrix send_tests -- --ignored --nocapture
 # The screen shared as the call shares it: the test screen, made by Vulkan
 # on the GPU that encodes and shared by a PipeWire source in the test as a
 # compositor shares one, encoded on the GPU and published. Another engine
-# must decode its four colours at 1280×720, and libwebrtc must show it at
-# its rate. It needs a PipeWire daemon and a GPU that encodes H264.
+# must decode its four colours at 1280×720, and, as a watched share, into
+# DMA-BUFs on a GPU that decodes H264 through VA-API; libwebrtc must show
+# it at its rate. It needs a PipeWire daemon and a GPU that encodes H264.
 cargo test --profile fast -p icebreak-matrix share_tests -- --ignored --nocapture --test-threads 1
 # The camera on a link that narrows to 700 kbit/s and opens again, inside
 # the stack's network namespace, where `tc` works without root and shapes

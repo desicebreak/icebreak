@@ -4,7 +4,8 @@
 //! shares a screen, captured as DMA-BUFs, encoded to H264 on the GPU
 //! (`icebreak_media::call_share`) and published as the call's screen
 //! share. A Rust viewer must decode the test screen's four colours at the
-//! size sent, and libwebrtc must show it.
+//! size sent, on the CPU and, as a watched share is, on a GPU that decodes
+//! H264 into DMA-BUFs for the window; and libwebrtc must show it.
 //!
 //! Needs the local stack (`scripts/test-stack up`), a PipeWire daemon and
 //! a GPU that encodes H264; it passes without testing where either is
@@ -15,26 +16,78 @@
 //!   share_tests -- --ignored --nocapture --test-threads 1
 //! ```
 
+use std::sync::{Arc, atomic::AtomicBool};
 use std::time::{Duration, Instant};
 
 use icebreak_discord_voice_net::rtp::Codec;
 use icebreak_livekit::{ConnectOptions, Room};
 use icebreak_media::call_share::{Event, Pick};
 use icebreak_media::decode::Decoder;
-use icebreak_media_hw::VideoCodec;
 use icebreak_media_hw::frame::DRM_FORMAT_XRGB8888;
-use icebreak_media_hw::linux::share;
 use icebreak_media_hw::linux::test_screen::{self, Producer, YUV};
 use icebreak_media_hw::linux::vulkan::TestPicture;
+use icebreak_media_hw::linux::{render_nodes, share, vaapi};
+use icebreak_media_hw::{Direction, VideoCodec, display};
+use icebreak_model::frames::Frames;
 use icebreak_model::voice::{Resolution, SharePhase, State, StreamQuality};
+use tokio::sync::Notify;
 use tokio::time::timeout;
 
 use super::camera_tests::{Publisher, room};
 use super::send_tests::{URL, libwebrtc_watches, next, subscribed, token};
 use super::video::VideoSources;
-use crate::voice::rust_sharing::Sharing;
+use crate::voice::{rust_gpu_screens, rust_sharing::Sharing};
 
 const SIZE: (u32, u32) = (1280, 720);
+
+/// The share decoded as a watched one is, on the GPU a window draws on that
+/// decodes H264 through VA-API, its pictures handed over as DMA-BUFs. Not
+/// tested where no GPU does, or with `LIBVA_DRIVER_NAME` naming another's
+/// driver.
+async fn decodes_on_the_gpu(remote: &icebreak_livekit::RemoteVideoTrack) {
+    let named = std::env::var("LIBVA_DRIVER_NAME").ok();
+    let Some(node) = render_nodes().into_iter().find(|node| {
+        named
+            .as_deref()
+            .is_none_or(|named| node.va_driver() == Some(named))
+            && vaapi::probe(node, &[])
+                .is_ok_and(|found| found.has(VideoCodec::H264, Direction::Decode))
+    }) else {
+        eprintln!("no GPU decodes H264 through VA-API: the GPU's decoding isn't tested");
+        return;
+    };
+    display::set(display::Display {
+        gpu: true,
+        render_node: Some(node.path.display().to_string()),
+        formats: Vec::new(),
+    });
+    let frames = Arc::new(Frames::create(64, 64).expect("the share's frames"));
+    let (showing, shown) = (Arc::new(AtomicBool::new(false)), Arc::new(Notify::new()));
+    let decoding = std::thread::spawn({
+        let (remote, frames) = (remote.clone(), Arc::clone(&frames));
+        let (showing, shown) = (Arc::clone(&showing), Arc::clone(&shown));
+        move || rust_gpu_screens::show(&remote, &frames, &showing, &shown)
+    });
+    remote.request_keyframe();
+    timeout(Duration::from_secs(10), shown.notified())
+        .await
+        .expect("the GPU shows the share");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let picture = loop {
+        if let Some(picture) = frames.take_gpu() {
+            break picture;
+        }
+        assert!(Instant::now() < deadline, "no DMA-BUF reached the window");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    };
+    let size = (picture.buffer.width, picture.buffer.height);
+    println!("share: {} decoded it on the GPU, {size:?}", node.label());
+    // The decoder's surfaces are of the coded size, whole macroblocks.
+    assert_eq!(size.0, SIZE.0);
+    assert!((SIZE.1..SIZE.1 + 16).contains(&size.1), "{size:?}");
+    drop(picture);
+    assert!(!decoding.is_finished(), "the GPU decodes on");
+}
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the local stack: scripts/test-stack up"]
@@ -144,6 +197,8 @@ async fn rust_engine_shares_a_screen_on_the_gpu() {
         }
         frame = next(&mut frames, Duration::from_secs(2)).await;
     }
+    drop(frames);
+    decodes_on_the_gpu(&remote).await;
     viewer.close().await;
 
     libwebrtc_watches(&room, false).await;

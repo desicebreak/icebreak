@@ -91,6 +91,12 @@ tied to a service:
    buffer back to the decoder. The Stream tab names the engine, such as
    `VA-API (renderD128 (iHD))`.
 
+A Matrix call on the Rust engine receives its streams itself, so a watched
+share decodes the same way in the program's own process:
+`GpuWatch::for_window` opens a socket pair whose window end the share's
+`Frames` keeps, and the share's decoding thread sends its pictures over
+the other.
+
 ## Capturing the screen on Linux
 
 The `screencast` feature of `icebreak-media-hw` takes a screen or window

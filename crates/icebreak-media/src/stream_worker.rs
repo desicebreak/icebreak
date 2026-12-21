@@ -89,6 +89,8 @@ mod desktop_capture;
     path = "stream_worker/unsupported_gpu_watch.rs"
 )]
 mod gpu_watch;
+#[cfg(target_os = "linux")]
+pub use gpu_watch::GpuWatch;
 
 /// The argument that starts Icebreak as a stream worker.
 pub const ARGUMENT: &str = "--stream-worker";

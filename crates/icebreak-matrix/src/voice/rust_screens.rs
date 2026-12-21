@@ -3,8 +3,11 @@
 //! tile, and received only while it's watched. Every member's share and its
 //! sound are turned off (`enabled: false`) as they join, which the
 //! transport turns into unsubscribing; watching turns them on. A watched
-//! share decodes on a thread of its own, with the decoder Discord's streams
-//! use, into a [`Frames`] like a stream worker's, at the size the window
+//! share decodes on a thread of its own into a [`Frames`] like a stream
+//! worker's: on Linux on the GPU the window draws on, as Discord's streams
+//! do (`GpuWatch`), each picture handed to the window as a DMA-BUF; where
+//! that GPU doesn't decode the share's codec, or the window draws on the
+//! CPU, with the CPU decoder Discord's streams use, at the size the window
 //! draws it.
 
 use std::sync::{
@@ -150,9 +153,17 @@ impl Screens {
             };
             screen.frames.unlink();
             let (showing, shown) = (Arc::clone(&screen.showing), Arc::clone(&self.shown));
+            let frames = Arc::clone(&screen.frames);
             screen._decoding = std::thread::Builder::new()
                 .name("matrix-screen".into())
-                .spawn(move || show(&track, writer, &showing, &shown))
+                .spawn(move || {
+                    #[cfg(target_os = "linux")]
+                    if super::rust_gpu_screens::show(&track, &frames, &showing, &shown) {
+                        return;
+                    }
+                    drop(frames);
+                    show(&track, writer, &showing, &shown);
+                })
                 .ok();
         }
     }
@@ -192,9 +203,9 @@ fn set_watched(call: &Call, member: &str, watched: bool) {
     }
 }
 
-/// Decodes a share into `writer` until its frames end, each picture scaled
-/// to fit the size the window draws it at. Once the window stops taking
-/// them, pictures are decoded but not made.
+/// Decodes a share on the CPU into `writer` until its frames end, each
+/// picture scaled to fit the size the window draws it at. Once the window
+/// stops taking them, pictures are decoded but not made.
 fn show(
     track: &icebreak_livekit::RemoteVideoTrack,
     mut writer: Writer,
