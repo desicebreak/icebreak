@@ -4971,6 +4971,8 @@ dependencies = [
  "icebreak-core",
  "icebreak-discord-api",
  "icebreak-discord-text",
+ "icebreak-fluxer",
+ "icebreak-matrix",
  "icebreak-protocol",
  "icebreak-rune",
  "jni 0.21.1",

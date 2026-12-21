@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Formatting, doc links, the crate graph, the network cfg grep, Clippy, tests
-# and a smoke run of the default build, the window with Discord and plugins. Also check icebreak-core with just the
-# features that plugins require. --matrix adds the builds with Matrix.
+# and a smoke run with Discord, Fluxer, Matrix and plugins. Check the core
+# independently too. --matrix adds alternate registration and headless tests.
 # Usage: scripts/check [--fast] [--matrix]
 # --fast builds with the `fast` profile, which local work uses. Each step
 # prints `=== step` and `rc=N` when it ends; its full output is in

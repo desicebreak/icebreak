@@ -18,8 +18,9 @@ crate-type = ["cdylib", "rlib"]
 anyhow.workspace = true
 rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["a11y-tree", "accessibility", "animated", "bmp", "cpu-boot", "desktop-shell", "embedded-fonts", "full-runtime", "gif", "icc", "ico", "icons", "jpeg", "json", "layer-effects", "media", "partial-damage", "png", "retained-paint", "svg", "svg-raster", "svg-text", "text-edit", "text-full", "text-selection", "uber-shaders", "virtual-list", "webp", "wgsl-compiler"] }
 tracing.workspace = true
-# Discord only, and no plugins: a plugin's helper process can't start on a
-# phone.
+# A plugin's helper process can't start on a phone.
+icebreak-fluxer = { path = "../icebreak-fluxer" }
+icebreak-matrix = { path = "../icebreak-matrix" }
 icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-discord-api = { path = "../icebreak-discord-api" }

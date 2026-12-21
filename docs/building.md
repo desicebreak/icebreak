@@ -457,22 +457,16 @@ timings come from its frame trace (`ICEBREAK_LOG=debug`, target
 
 ## Networks
 
-Matrix and Discord are Cargo features, `matrix` and `discord`, and the window
-is `desktop`, which turns `discord` on: the window shows Discord in every
-build. The program registers the networks its features carry
-(`networks()` in `src/main.rs`), and core starts what it registered. The default build is the release's, the window with Discord; a build
-can add Matrix:
+The default desktop and phone builds register Discord, Fluxer and Matrix.
+The desktop window needs Discord. Matrix uses its Rust call engine. The
+`matrix-libwebrtc` feature selects its legacy call engine for comparison.
+The Linux package includes the MatrixRTC source in its source archive.
+An explicit Discord-only desktop build remains available.
 
 ```sh
-cargo build --release                    # Discord only
-cargo build --release --features matrix  # Discord and Matrix
+cargo build --release
+cargo build --release --no-default-features --features desktop,plugins
 ```
-
-Releases are the Discord-only build: `nix/package.nix` (`buildFeatures`) and
-`scripts/package-linux.py` (`FEATURES`) name its features, `desktop,discord`,
-rather than rely on the defaults. The Matrix tools, such as `--voice-demo`,
-`--call-experiment`, the session commands and `scripts/test-voice`, need
-`--features matrix`; the call experiment's calls need `matrix-libwebrtc`. Measure with the release's features.
 
 A Discord-only build signs in by linking Discord by QR code, and connects with
 the account linked on the device from then on. Its voice needs no

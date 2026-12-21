@@ -164,10 +164,15 @@ fn main() -> Result<()> {
         [argument] if argument == "--smoke-test" => {
             runtime.block_on(runtime.spawn(icebreak_core::check_build()))?;
             println!(
-                "Icebreak {}: Tokio, LiveKit{}{} build check passed.",
+                "Icebreak {}: Tokio{}{}{} build check passed.",
                 env!("CARGO_PKG_VERSION"),
                 if cfg!(feature = "matrix") {
-                    ", Matrix SDK, MatrixRTC"
+                    ", Matrix SDK, MatrixRTC, LiveKit"
+                } else {
+                    ""
+                },
+                if cfg!(feature = "fluxer") {
+                    ", Fluxer"
                 } else {
                     ""
                 },

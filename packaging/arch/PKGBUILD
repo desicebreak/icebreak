@@ -1,6 +1,6 @@
 # Maintainer: the Icebreak maintainers <https://github.com/desicebreak/icebreak/issues>
 #
-# Builds the Discord-only release the way nix/package.nix does, with Arch's toolchain.
+# Builds the default release the way nix/package.nix does, with Arch's toolchain.
 
 pkgname=icebreak
 # The release to build, by its tag; scripts/set-version keeps it at Cargo.toml's version.
@@ -9,7 +9,7 @@ pkgrel=1
 _id=io.github.desicebreak.Icebreak
 # The prebuilt native parts nix/native.nix pins.
 _webrtc=webrtc-51ef663
-pkgdesc='Native Discord client that stays light on memory'
+pkgdesc='Native Discord, Fluxer and Matrix client that stays light on memory'
 arch=(x86_64)
 url='https://github.com/desicebreak/icebreak'
 license=(GPL-3.0-or-later)
@@ -91,7 +91,7 @@ build() {
       _debug+=(--config "profile.release.package.${_crate#crates/}.debug=\"full\"")
     done
   fi
-  cargo build --frozen "${_debug[@]}" --release --no-default-features --features desktop,discord,plugins
+  cargo build --frozen "${_debug[@]}" --release --no-default-features --features desktop,discord,fluxer,matrix,plugins
 
   # icebreak-debug copies the crates' sources with their modes, and some crates ship files readable by their
   # owner only. namcap on icebreak-debug also reports "Referenced library ... is an uninstalled dependency"

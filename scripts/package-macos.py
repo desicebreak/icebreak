@@ -19,7 +19,7 @@ from release_package import ROOT, dependency_notices, digest
 # The target whose dependency set the notices list; the other architecture's is
 # the same crates.
 TARGET = "x86_64-apple-darwin"
-FEATURES = ["--no-default-features", "--features", "desktop,discord,plugins"]
+FEATURES = ["--no-default-features", "--features", "desktop,discord,fluxer,matrix,plugins"]
 WEBRTC_TAG = "webrtc-51ef663"
 
 

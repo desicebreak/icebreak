@@ -29,7 +29,7 @@ runtime's architecture-specific update information,
 The first build compiles every dependency in the Nix sandbox; packing takes
 about 10 seconds after that.
 
-`nix/package.nix` builds the Discord-only release binary.
+`nix/package.nix` builds the default three-network release binary.
 On aarch64, Nix's Cargo build hook uses GCC as the linker driver. The package
 passes `-fuse-ld=lld` to link the ARM64 WebRTC archive with LLD.
 
@@ -153,7 +153,7 @@ built separately. The Discord token goes in the macOS Keychain, through
 
 ## Arch Linux packages
 
-`packaging/arch/PKGBUILD` builds the Discord-only release from source with
+`packaging/arch/PKGBUILD` builds the default three-network release from source with
 Arch's toolchain, as `nix/package.nix` builds it: `cd packaging/arch && makepkg
 -si`. It clones the tag of its `pkgver`, which `scripts/set-version` sets to a
 stable version, so run `scripts/set-version 0.2.0` before committing and

@@ -1,10 +1,10 @@
-# Icebreak's Discord-only build, as the releases ship it, for the flake at the
+# Icebreak's default desktop build, for the flake at the
 # repository's root. `pkgs` carries rust-overlay, for the pinned toolchain.
 # `commit` and `date` name what it's built from, which its build script can't
 # ask Git for in the sandbox, and `release` makes it call itself a stable
 # release or a nightly instead of a development build (src/build_info.rs).
 # `features` are Cargo's.
-{ pkgs, commit ? "", date ? "", release ? false, features ? [ "desktop" "discord" "plugins" ] }:
+{ pkgs, commit ? "", date ? "", release ? false, features ? [ "desktop" "discord" "fluxer" "matrix" "plugins" ] }:
 let
   inherit (pkgs) lib;
   native = import ./native.nix { inherit pkgs; };
