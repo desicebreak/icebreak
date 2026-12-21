@@ -11,7 +11,7 @@ use rune::{Cx, El, Tx, col, row, text};
 
 use crate::window::Window;
 use icebreak_rune_calls::call::stage;
-use icebreak_rune_kit::{look::type_, titlebar};
+use icebreak_rune_kit::{icons, look::type_, titlebar};
 use icebreak_rune_timeline::header;
 
 /// What the bar is this frame.
@@ -38,6 +38,7 @@ pub(super) fn plan(w: &Window, cx: &mut Cx<Window>) -> Bar {
     }
     let parts = height > 0.0 && discord;
     w.areas.titlebar.parts.set(parts);
+    w.areas.titlebar.height.set(height);
     Bar { height, parts }
 }
 
@@ -75,7 +76,7 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
     let back = workspace && !settings && state.can_go_back();
     let forward = workspace && !settings && state.can_go_forward();
     band.pl(insets.leading + 12.0)
-        .pr(insets.trailing + 4.0)
+        .pr(insets.trailing + 12.0)
         .gap(4.0)
         .child(arrow(
             w,
@@ -121,19 +122,23 @@ fn place(w: &Window, workspace: bool) -> El {
             Navigation::DirectMessages => tr("Direct Messages").to_owned(),
         }
     };
+    let ink = if w.around.focused {
+        w.look.secondary
+    } else {
+        w.look.faint
+    };
     row()
         .key("title-bar/place")
         .grow(1.0)
         .min_w(0.0)
         .center()
+        .gap(8.0)
+        .children(workspace.then(|| icons::draw(&icons::MESSAGE_CIRCLE, 16.0, w.look.secondary)))
         .child(
             text(name)
-                .font(type_::SMALL)
-                .color(if w.around.focused {
-                    w.look.secondary
-                } else {
-                    w.look.faint
-                })
+                .font(type_::HEADING)
+                .color(ink)
+                .shrink()
                 .truncate(),
         )
 }

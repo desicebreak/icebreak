@@ -1,5 +1,9 @@
 # Rail and sidebar
 
+On the Rune desktop, 40 px server tiles sit in a 72 px rail. The rail and
+sidebar scroll independently above a shared account panel. The DM search
+occupies the header, with New DM beside the Direct Messages heading.
+
 The rail (`view/rail.rs`) holds, from the top: the DM home (the logo; its
 badge counts DM mentions and friend
 requests), the DMs with unread messages, a line, then the servers and

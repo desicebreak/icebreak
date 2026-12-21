@@ -22,7 +22,7 @@ use icebreak_rune_kit::{
 use icebreak_rune_plugins_ui::look::Sized;
 
 pub const WIDTH: f32 = 264.0;
-const HEIGHT: f32 = 44.0;
+const HEIGHT: f32 = 42.0;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
@@ -52,9 +52,9 @@ pub fn view(w: &Window) -> El {
                     _ => format!("position/{i}").into(),
                 },
                 |w: &Window, i| match w.roster.line(w.client.state(), i) {
-                    Line::Heading(label) => row().h(HEIGHT).w_full().px(10.0).pt(16.0).child(
+                    Line::Heading(label) => row().h(HEIGHT).w_full().px(10.0).pt(20.0).child(
                         text(label)
-                            .font(type_::HEADING)
+                            .font(rune::TextStyle::new(14.0, 500.0))
                             .color(w.look.muted)
                             .truncate(),
                     ),
@@ -251,11 +251,11 @@ fn person(w: &Window, member: &ChatMember) -> El {
     let ink = if member.presence == Some(Presence::Offline) {
         look.muted
     } else {
-        member.color.map_or(look.text, rgb)
+        member.color.map_or(look.secondary, rgb)
     };
     let mut name = row().w_full().gap(4.0).items_center().child(
         text(&member.name)
-            .font(type_::ROW)
+            .font(rune::TextStyle::new(16.0, 500.0))
             .color(ink)
             .shrink()
             .truncate(),
@@ -290,9 +290,9 @@ fn person(w: &Window, member: &ChatMember) -> El {
         .focusable(true)
         .w_full()
         .h(HEIGHT)
-        .px(8.0)
+        .px(10.0)
         .items_center()
-        .gap(10.0)
+        .gap(12.0)
         .radius(6.0)
         .hover(look.hover)
         .child(face)

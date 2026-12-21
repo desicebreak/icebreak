@@ -103,6 +103,10 @@ and Backspace in the empty first option puts the
 command's name back. What they show and do is the core's: the draft carries the query and each option's
 text, and `Action::Send` runs the command.
 
+Rune reserves a line for typing above the composer so the input stays put.
+Its desktop expression picker opens 8 px above the input with its right edge
+inset 24 px. Reactions, status and compact layouts use a centered picker.
+
 The expression picker (`picker/`): in a Discord
 room the composer's GIF, sticker and emoji buttons open one panel of three
 tabs over them (498 by 486; its left edge drags it wider, up to 8 px

@@ -26,6 +26,8 @@ pub enum PickerTarget {
 
 /// Window-local state for the Expression Picker modal.
 pub struct PickerUi {
+    /// Last measured composer input in window coordinates.
+    pub composer_bounds: Option<[f32; 4]>,
     pub open: bool,
     pub target: PickerTarget,
     /// The emoji the picker gave the custom status.
@@ -45,6 +47,7 @@ impl Default for PickerUi {
     fn default() -> Self {
         Self {
             open: false,
+            composer_bounds: None,
             target: PickerTarget::Composer,
             status_emoji: None,
             tab: PickerTab::Emoji,

@@ -116,15 +116,21 @@ fn a_server_dragged_over_another_marks_where_it_would_land() {
     let (tx, ty) = settled(&mut runtime, "rail/discord:2");
     runtime.pointer_move(fx, fy);
     runtime.pointer_down(fx, fy);
-    runtime.pointer_move(tx, ty - 20.0);
-    runtime.pointer_move(tx, ty - 21.0);
+    let top = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("rail/discord:2"))
+        .unwrap()
+        .rect[1];
+    runtime.pointer_move(tx, ty);
+    runtime.pointer_move(tx, top + 3.0);
     runtime.frame(1.0 / 60.0);
     assert_eq!(
         runtime.state.areas.rail.over,
         Some(("discord:2".to_owned(), Some(true))),
         "over its top edge, before it"
     );
-    runtime.pointer_up(tx, ty - 21.0);
+    runtime.pointer_up(tx, top + 3.0);
     runtime.frame(1.0 / 60.0);
     assert!(
         runtime.state.areas.rail.over.is_none(),

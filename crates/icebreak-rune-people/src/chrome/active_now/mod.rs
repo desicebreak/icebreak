@@ -30,7 +30,7 @@ pub fn beside(w: &Window, main: El, window_width: f32) -> El {
     if window_width <= WINDOW {
         return main;
     }
-    let width = (window_width * SHARE).clamp(MIN_WIDTH, MAX_WIDTH);
+    let width = ((window_width - 376.0) * SHARE).clamp(MIN_WIDTH, MAX_WIDTH);
     row()
         .key("friends/with-active")
         .grow(1.0)

@@ -233,7 +233,7 @@ fn tool(w: &Window, key: &str, label: &str, icon: &'static Icon, lit: bool, on: 
         .role("button")
         .label(label)
         .help(label)
-        .size(36.0, 36.0)
+        .size(32.0, 32.0)
         .center()
         .radius(8.0)
         .fill(if lit { look.active } else { look.field })
@@ -293,10 +293,14 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     let mut input_row = row()
         .w_full()
         .min_h(58.0)
-        .px(6.0)
-        .gap(2.0)
+        .key("composer/input-row")
+        .on_layout(|w: &mut Window, bounds: [f32; 4]| {
+            w.picker.composer_bounds = Some(bounds);
+        })
+        .px(12.0)
+        .gap(if w.compact() { 2.0 } else { 8.0 })
         .items_center()
-        .radius(12.0)
+        .radius(8.0)
         .fill(look.field)
         .border(1.0, look.line);
     if !inert {
@@ -375,14 +379,17 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     } else {
         state.typing_line().iter().map(|piece| piece.0).collect()
     };
-    frame.child(row().w_full().px(8.0).child(input_row)).child(
-        el().w_full().h(16.0).px(16.0).child(
-            text(typing)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
-        ),
-    )
+    frame
+        .pb(8.0)
+        .child(
+            el().w_full().h(16.0).px(16.0).child(
+                text(typing)
+                    .font(type_::SMALL)
+                    .color(look.secondary)
+                    .truncate(),
+            ),
+        )
+        .child(row().w_full().px(8.0).child(input_row))
 }
 
 fn look_of(w: &Window, room: &ChatRoom) -> Look {

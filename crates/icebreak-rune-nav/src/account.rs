@@ -230,6 +230,27 @@ fn devices(w: &Window) -> El {
         ))
 }
 
+/// A folded sidebar owns its card so the controls follow the pane as it opens.
+pub fn shared(w: &Window) -> bool {
+    if w.compact() || w.plugin_hides(Part::Sidebar) || w.plugin_hides(Part::AccountPanel) {
+        return false;
+    }
+    #[cfg(feature = "plugins")]
+    if w.client
+        .state()
+        .plugin_slots
+        .as_deref()
+        .is_some_and(|slots| {
+            slots
+                .fold(icebreak_plugins_ui::prefs::FoldPane::Sidebar)
+                .is_some()
+        })
+    {
+        return false;
+    }
+    true
+}
+
 /// The account footer bar at the bottom of the sidebar.
 pub fn bar(w: &Window) -> El {
     let look = &w.look;
@@ -244,6 +265,27 @@ pub fn bar(w: &Window) -> El {
     let subtitle = words(w);
     let linked = state.discord().linked || state.servers.iter().any(|server| server.discord);
 
+    let wide = shared(w);
+    let ground = if wide { look.raised } else { look.rail };
+    let side = 32.0;
+    let mut face = avatar(
+        w,
+        state.discord().avatar.as_deref(),
+        &name,
+        side,
+        (!state.preview).then_some(presence),
+        ground,
+    );
+    if state.preview {
+        face = face.child(
+            el().size(12.0, 12.0)
+                .absolute(side - 13.0, side - 13.0)
+                .radius(6.0)
+                .fill(ground)
+                .center()
+                .child(el().size(8.0, 8.0).radius(4.0).fill(look.accent)),
+        );
+    }
     let mut identity = row()
         .key("account/card")
         .role("button")
@@ -251,20 +293,13 @@ pub fn bar(w: &Window) -> El {
         .focusable(true)
         .grow(1.0)
         .min_w(0.0)
-        .px(6.0)
+        .px(if wide { 12.0 } else { 6.0 })
         .py(4.0)
         .gap(8.0)
         .items_center()
         .radius(6.0)
         .hover(look.hover)
-        .child(avatar(
-            w,
-            state.discord().avatar.as_deref(),
-            &name,
-            32.0,
-            Some(presence),
-            look.rail,
-        ))
+        .child(face)
         .child(
             col()
                 .grow(1.0)
@@ -281,7 +316,10 @@ pub fn bar(w: &Window) -> El {
         identity = identity.on_press(|w: &mut Window| w.toggle_account_popover());
     }
 
-    let mut tools = row().items_center().gap(2.0).child(devices(w));
+    let mut tools = row()
+        .items_center()
+        .gap(if wide { 12.0 } else { 2.0 })
+        .child(devices(w));
     if !state.preview && !state.online {
         let busy = state.busy;
         tools = tools.child(tool(
@@ -322,11 +360,14 @@ pub fn bar(w: &Window) -> El {
     row()
         .key("sidebar/account")
         .w_full()
-        .h(54.0)
-        .px(6.0)
+        .h(if wide { 58.0 } else { 54.0 })
+        .pl(if wide { 0.0 } else { 6.0 })
+        .pr(if wide { 14.0 } else { 6.0 })
+        .radius(if wide { 8.0 } else { 0.0 })
         .gap(4.0)
         .items_center()
-        .fill(look.rail)
+        .fill(ground)
+        .border(if wide { 1.0 } else { 0.0 }, look.line)
         .child(identity)
         .child(tools)
 }

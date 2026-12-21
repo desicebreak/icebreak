@@ -206,13 +206,19 @@ pub const YAP_BUILT_IN: BuiltIn = BuiltIn {
 
 /// The built-in themes, ordered by family and then by display name, with Yap first.
 /// See docs/themes.md for palette credits.
-pub const BUILT_IN: [BuiltIn; 21] = [
+pub const BUILT_IN: [BuiltIn; 22] = [
     YAP_BUILT_IN,
     BuiltIn {
         id: "bonfire",
         name: "Bonfire",
         family: "Icebreak",
         theme: BONFIRE,
+    },
+    BuiltIn {
+        id: "midnight",
+        name: "Midnight",
+        family: "Icebreak",
+        theme: MIDNIGHT,
     },
     BuiltIn {
         id: "graphite",

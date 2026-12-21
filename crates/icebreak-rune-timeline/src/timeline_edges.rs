@@ -204,11 +204,11 @@ pub fn history_edge(w: &Window) -> El {
     } else {
         i18n::fill(tr("This is the start of #{}."), &[&name])
     };
-    row()
-        .w_full()
-        .justify_center()
-        .py(8.0)
-        .child(text(words).font(type_::ROW).color(look.muted))
+    row().w_full().justify_center().py(3.0).child(
+        text(words)
+            .font(rune::TextStyle::new(14.0, 400.0))
+            .color(look.muted),
+    )
 }
 
 /// Newer messages under a window of older ones.

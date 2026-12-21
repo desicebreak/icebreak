@@ -46,6 +46,8 @@ fn emoji_picker_opens_inserts_emoji_and_closes_on_escape() {
     assert!(rt.find("picker/modal").is_some());
     assert!(rt.find("picker/emoji/search").is_some());
 
+    press(&mut rt, "picker/emoji/search");
+    rt.paste("fire");
     press(&mut rt, "picker/emoji/uni/fire");
     assert!(rt.find("picker/modal").is_none());
     assert_eq!(rt.state.composer.text, "🔥");
@@ -69,7 +71,10 @@ fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
     press(&mut rt, "picker/tab/gifs");
     assert!(rt.state.client.state().gifs.open);
     assert!(rt.find("picker/gif/favorites").is_some());
-    assert!(rt.find("picker/gif/trending").is_some());
+    let (left, y) = rt.find("picker/gif/favorites").expect("favorites");
+    let (right, second_y) = rt.find("picker/gif/trending").expect("trending");
+    assert_eq!(y, second_y);
+    assert_eq!(right - left, 238.0);
 
     {
         rt.state.client.app.state.favorite_gifs = Some(Vec::new());

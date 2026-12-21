@@ -29,7 +29,7 @@ use icebreak_rune_kit::{
 use icebreak_rune_plugins_ui::look::Part;
 
 pub use icebreak_rune_kit::rail::WIDTH;
-const ICON: f32 = 48.0;
+const ICON: f32 = 40.0;
 
 pub fn view(w: &Window) -> El {
     let look = &w.look;
@@ -41,7 +41,7 @@ pub fn view(w: &Window) -> El {
         .key("rail/list")
         .w_full()
         .gap(8.0)
-        .py(12.0)
+        .py(8.0)
         .items_center()
         .child(tile::home(w, &model.home))
         .child(el().w(32.0).child(line(look)));
@@ -89,7 +89,7 @@ pub fn tiles(w: &Window, mut list: El, items: &[Item], column: bool) -> El {
                     .items_center()
                     .gap(8.0)
                     .py(4.0)
-                    .radius(16.0 + 4.0)
+                    .radius(16.0)
                     .fill(tile::tinted(*tint, 0.22))
                     .child(tile::item(w, item, column));
                 while let Some(nested) =

@@ -90,7 +90,7 @@ pub fn view(w: &Window) -> El {
     if let Some(newer) = timeline_edges::newer_edge(w) {
         timeline = timeline.child(newer);
     }
-    super::message_keys::follow_press(w, timeline.child(el().h(16.0)))
+    super::message_keys::follow_press(w, timeline.child(el().h(8.0)))
 }
 
 /// Whether `message` sits under `before` without its sender's name again.
@@ -120,7 +120,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         return icebreak_rune_kit::chrome::notice::view(w, message, notice);
     }
     let compact = w.prefs.message_display_compact;
-    let mut body = col().grow(1.0).shrink().min_w(0.0).gap(2.0);
+    let mut body = col().grow(1.0).shrink().min_w(0.0).gap(0.0);
     if !joined {
         let name_ink = message.color.map_or(look.text, rgb);
         let mut head = row().gap(8.0).items_center();
@@ -185,11 +185,23 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
     if w.editing.as_ref() == Some(&message.item) {
         body = body.child(super::actions::editor(w));
     } else if !message.body.is_empty() {
-        body = body.child(super::fold::body(
-            w,
-            &message.item,
-            icebreak_rune_kit::markdown::view(w, message, markup(w), body_ink),
-        ));
+        let content = icebreak_rune_kit::markdown::view(w, message, markup(w), body_ink);
+        // A fenced block has its own fold control. Clipping it again at
+        // message level can put that control outside the clickable area.
+        let standalone_code = w.prefs.flag("collapse_long", false)
+            && message.formatted
+            && icebreak_rune_kit::markdown::extras(w)
+            && message
+                .body
+                .trim()
+                .strip_prefix("```")
+                .and_then(|s| s.strip_suffix("```"))
+                .is_some_and(|s| !s.contains("```") && s.lines().nth(16).is_some());
+        body = body.child(if standalone_code {
+            content
+        } else {
+            super::fold::body(w, &message.item, content)
+        });
     }
     if message.flags & message_extras::LOADING != 0 {
         body = body.child(message_extras::thinking(w, message));
@@ -316,12 +328,13 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         between
     } else {
         w.plugin_size(Sized::GroupGap)
-            .unwrap_or_else(|| f32::from(w.prefs.group_spacing()).max(2.0))
+            .unwrap_or_else(|| f32::from(w.prefs.group_spacing()) + between + 1.0)
     };
     let container = row()
         .key("message")
         .w_full()
-        .px(GUTTER)
+        .pl(GUTTER)
+        .pr(if w.compact() { GUTTER } else { 40.0 })
         .pt(top_pad)
         .pb(between)
         .gap(if compact { 0.0 } else { GUTTER })

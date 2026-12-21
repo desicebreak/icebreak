@@ -173,3 +173,31 @@ fn notifications_and_closing_into_the_tray_are_kept() {
     let kept = icebreak_rune_kit::prefs::Prefs::load(runtime.state.client.root());
     assert!(!kept.notifications && !kept.notification_text && !kept.close_to_tray);
 }
+
+#[test]
+fn desktop_chat_and_overlays_align_with_the_window_and_input() {
+    let mut runtime = super::title_bar::with_bar(false, true);
+    let bounds = |rt: &rune::Runtime<crate::window::Window>, key: &str| {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    assert_eq!(
+        bounds(&runtime, "conversation/header"),
+        [376.0, 32.0, 744.0, 49.0]
+    );
+    assert_eq!(bounds(&runtime, "members"), [856.0, 82.0, 264.0, 678.0]);
+    let input = bounds(&runtime, "composer/input-row");
+    assert_eq!(input, [384.0, 694.0, 463.0, 58.0]);
+    assert_eq!(bounds(&runtime, "sidebar/account")[1], input[1]);
+    super::press(&mut runtime, "composer/emoji-toggle");
+    let [x, y, width, height] = bounds(&runtime, "picker/modal");
+    assert_eq!([width, height], [498.0, 486.0]);
+    assert_eq!(x + width, input[0] + input[2] - 24.0);
+    assert_eq!(y + height, input[1] - 8.0);
+    super::press(&mut runtime, "picker/close");
+    super::press(&mut runtime, "account/settings");
+    assert_eq!(bounds(&runtime, "settings"), [40.0, 40.0, 1040.0, 680.0]);
+}

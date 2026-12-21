@@ -20,8 +20,8 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-const MODAL_W: f32 = 520.0;
-const MODAL_H: f32 = 460.0;
+const MODAL_W: f32 = 498.0;
+const MODAL_H: f32 = 486.0;
 const MAX_KEPT_EMOJI: usize = 120;
 const MAX_SHOWN_GIFS: usize = 48;
 const MAX_SHOWN_STICKERS: usize = 60;
@@ -258,10 +258,21 @@ pub fn modal(w: &Window) -> El {
         PickerTab::Stickers => stickers::view(w),
     };
 
+    let bar = w.areas.titlebar.height.get();
+    let layout = w.mobile.layout();
+    let anchor = w
+        .picker
+        .composer_bounds
+        .filter(|_| !w.compact() && w.picker.target == PickerTarget::Composer);
+    let width = w.card_width(MODAL_W).min((layout.width - 16.0).max(0.0));
+    let height = w
+        .card_height(MODAL_H)
+        .min((layout.height - bar - 16.0).max(0.0));
     let card = col()
         .key("picker/modal")
-        .w(w.card_width(MODAL_W))
-        .h(w.card_height(MODAL_H))
+        .w(width)
+        .h(height)
+        .border(1.0, look.line)
         .radius(12.0)
         .fill(look.sidebar)
         .child(header)
@@ -294,10 +305,15 @@ pub fn modal(w: &Window) -> El {
                 .w_full()
                 .h_full()
                 .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.45))
+                .fill(rgb(0x000000).alpha(if anchor.is_some() { 0.0 } else { 0.45 }))
                 .on_press(|w: &mut Window| w.close_picker()),
         )
-        .child(el().w_full().h_full().center().child(card))
+        .child(if let Some([x, y, w, _]) = anchor {
+            let left = (x + w - 24.0 - width).clamp(8.0, (layout.width - width - 8.0).max(8.0));
+            card.absolute(left, (y - bar - height - 8.0).max(8.0))
+        } else {
+            el().w_full().h_full().center().child(card)
+        })
 }
 
 fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) -> El {

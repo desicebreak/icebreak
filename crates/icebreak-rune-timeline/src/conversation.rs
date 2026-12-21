@@ -56,9 +56,15 @@ pub fn view(w: &Window, members: bool, roster: Option<El>) -> El {
         .child(line(look));
     let body = body(w, room);
     match roster {
-        Some(list) => {
-            conversation.child(row().w_full().grow(1.0).min_h(0.0).child(body).child(list))
-        }
+        Some(list) => conversation.child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(body)
+                .child(el().w(1.0).h_full().fill(look.line.alpha(0.5)))
+                .child(list),
+        ),
         None => conversation.child(body),
     }
 }
@@ -94,12 +100,21 @@ fn body(w: &Window, room: &icebreak_model::chat::ChatRoom) -> El {
                 .w_full()
                 .px(16.0)
                 .py(8.0)
+                .items_center()
+                .gap(10.0)
                 .fill(look.raised)
+                .child(icebreak_rune_kit::icons::draw(
+                    &icebreak_rune_kit::icons::TRIANGLE_ALERT,
+                    16.0,
+                    look.accent,
+                ))
                 .child(
                     text(tr(
                         "Local preview: sample data. Nothing leaves this computer.",
                     ))
-                    .font(type_::SMALL)
+                    .font(rune::TextStyle::new(14.0, 500.0))
+                    .shrink()
+                    .min_w(0.0)
                     .color(look.secondary)
                     .wrap(),
                 ),

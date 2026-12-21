@@ -217,11 +217,9 @@ place leads to the page and no further.
   with the parts Icebreak has: a preview of two messages at the text size,
   then the Reading card's text size in chat, a slider that stops only at
   Discord's sizes (12, 14, 15, 16, 18, 20 and 24 px, labelled under it),
-  which the timeline's text and names take, their lines 1.3 times the
-  text where that's more than the 19.5 px (names 20 px) they keep up to
-  15 px, kept as `chat_text_size` when it's let
-  go. 15 px is the default, as Messages' Default was, where Discord's is
-  16; a layout from before keeps its Small (14), Default or Large (18)
+  saved as `chat_text_size`. Names and message bodies default to 16 px on
+  22 px lines. The line height scales with the chosen size. Older layouts
+  keep their Small (14), Default (15) or Large (18) setting
   from `text_size`. Then Scroll speed, which Discord's client hasn't: how
   far the mouse wheel or touchpad moves lists and message fields. Its slider
   stops at 25%, 50%, 100%, 150%, 200%, 250%, and 300%

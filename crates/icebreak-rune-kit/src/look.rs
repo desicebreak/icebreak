@@ -1,11 +1,10 @@
 //! The window's colours and type. The colours are the core's built-in
-//! themes (`icebreak_themes::theme`), the same ones icebreak-iced draws, read
-//! into Rune's colours once at start; the type sizes follow icebreak-iced's.
+//! themes, converted to Rune colours when a theme is applied.
 
 use icebreak_themes::theme::{BUILT_IN, Colour, Theme};
 use rune::{Color, TextStyle};
 
-/// The theme the window starts in until Appearance is ported.
+/// The theme used when no preference has been saved.
 const DEFAULT: &str = "bonfire";
 
 /// The colours the views read.
@@ -97,7 +96,7 @@ pub mod type_ {
 /// The type in messages: the scale above, at Accessibility's text size in
 /// chat. One scale for every message view (the text, names, times, tags and
 /// reactions) so a size is chosen in one place; the rest of the window
-/// keeps its own sizes. At the default 15 px nothing changes.
+/// keeps its own sizes. The default is 16 px with a 22 px line box.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Chat {
     px: u8,
@@ -124,11 +123,19 @@ impl Chat {
     }
 
     pub fn body(self) -> TextStyle {
-        self.scaled(type_::BODY)
+        self.chat_line(400.0)
     }
 
     pub fn name(self) -> TextStyle {
-        self.scaled(type_::NAME)
+        self.chat_line(500.0)
+    }
+
+    fn chat_line(self, weight: f32) -> TextStyle {
+        let size = f32::from(self.px);
+        TextStyle {
+            line_height: size * 1.375,
+            ..TextStyle::new(size, weight)
+        }
     }
 
     pub fn small(self) -> TextStyle {
@@ -141,10 +148,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_default_size_leaves_the_type_as_it_was() {
+    fn the_default_chat_uses_sixteen_pixel_text_on_twenty_two_pixel_lines() {
         let chat = Chat::default();
-        assert_eq!(chat.body(), type_::BODY);
-        assert_eq!(chat.name(), type_::NAME);
+        assert_eq!(chat.body().size, 16.0);
+        assert_eq!(chat.body().line_height, 22.0);
+        assert_eq!(chat.name().line_height, 22.0);
         assert_eq!(chat.small(), type_::SMALL);
     }
 
@@ -152,8 +160,8 @@ mod tests {
     fn a_size_scales_every_message_style_alike() {
         let big = Chat::new(24);
         assert_eq!(big.body().size, 24.0);
-        assert_eq!(big.small().size, 19.0);
-        assert_eq!(big.name().weight, 600.0);
+        assert_eq!(big.small().size, 18.0);
+        assert_eq!(big.name().weight, 500.0);
         assert_eq!(Chat::new(12).body().size, 12.0);
     }
 }

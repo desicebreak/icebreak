@@ -223,30 +223,32 @@ fn category_card(
     pic: Option<El>,
     on_press: impl Fn(&mut Window) + 'static,
 ) -> El {
-    let body = match pic {
-        Some(img) => img.size(TILE_W, TILE_H).radius(8.0).label(label),
-        None => placeholder_box(look, label, TILE_W, TILE_H),
-    };
-    col()
+    const WIDTH: f32 = 230.0;
+    const HEIGHT: f32 = 110.0;
+    let mut tile = col()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
-        .w(TILE_W)
-        .gap(4.0)
+        .size(WIDTH, HEIGHT)
+        .center()
         .radius(8.0)
         .fill(look.raised)
         .hover(look.hover)
-        .on_press(on_press)
-        .child(body)
-        .child(
-            text(label.to_owned())
-                .font(type_::SMALL)
-                .color(look.text)
-                .px(6.0)
-                .pb(6.0)
-                .truncate(),
-        )
+        .on_press(on_press);
+    if let Some(img) = pic {
+        tile = tile.child(img.size(WIDTH, HEIGHT).radius(8.0).absolute(0.0, 0.0));
+    }
+    tile.child(
+        row()
+            .w_full()
+            .h_full()
+            .radius(8.0)
+            .center()
+            .px(8.0)
+            .fill(look.chat.alpha(0.55))
+            .child(text(label).font(type_::TITLE).color(look.text).truncate()),
+    )
 }
 
 fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -> El {

@@ -70,7 +70,7 @@ fn the_text_size_in_chat_changes_the_rows_and_survives_a_theme() {
     settle(&mut runtime);
     let rows = heights(&runtime);
     assert!(!rows.is_empty(), "the preview draws messages");
-    assert_eq!(body_size(&runtime), 15.0);
+    assert_eq!(body_size(&runtime), 16.0);
 
     runtime.state.prefs.put("chat_text_size", &24u8);
     settle(&mut runtime);

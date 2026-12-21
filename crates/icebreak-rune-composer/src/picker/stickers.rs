@@ -17,7 +17,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-const TILE: f32 = 88.0;
+const TILE: f32 = 96.0;
 
 pub fn wanted_pictures(state: &AppState, nitro: bool, limit: usize) -> Vec<String> {
     let mut out = Vec::new();

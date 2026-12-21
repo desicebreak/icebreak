@@ -25,7 +25,7 @@ use icebreak_rune_server_admin::{
 };
 use icebreak_rune_settings::{mfa, settings, signin};
 use icebreak_rune_timeline::{aside, conversation, interaction_modals, panels, viewer};
-use rune::{Cx, El, el, row};
+use rune::{Cx, El, col, el, row};
 
 use crate::window::Window;
 use icebreak_rune_plugins_ui::look::Part;
@@ -37,6 +37,26 @@ pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     title_bar::wrap(w, cx, bar, page)
+}
+
+/// The rail and channel list scroll independently above one desktop card.
+fn navigation(w: &Window) -> El {
+    let panes = row()
+        .h_full()
+        .min_h(0.0)
+        .child(rail::view(w))
+        .child(rail::column(w))
+        .child(w.plugin_sidebar());
+    if !account::shared(w) {
+        return panes;
+    }
+    col()
+        .key("navigation")
+        .h_full()
+        .min_h(0.0)
+        .fill(w.look.sidebar)
+        .child(panes.grow(1.0))
+        .child(row().w_full().px(8.0).pb(8.0).child(account::bar(w)))
 }
 
 fn page(w: &Window, cx: &mut Cx<Window>) -> El {
@@ -114,9 +134,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .on_drop_files(|w: &mut Window, paths, _| {
             w.stage_dropped(uploads::Place::Channel, paths);
         })
-        .child(mobile::home(w, rail::view))
-        .child(mobile::home(w, rail::column))
-        .child(mobile::home(w, Window::plugin_sidebar))
+        .child(mobile::home(w, navigation))
         .child(main)
         .children(panel);
     let workspace = mobile::frame(w, workspace);

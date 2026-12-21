@@ -65,6 +65,7 @@ pub(super) fn field(w: &Window) -> El {
     let look = &w.look;
     text_input(&w.areas.settings.query, type_::ROW)
         .key("settings/search")
+        .h(40.0)
         .label(tr("Search settings"))
         .placeholder(tr("Search settings"), look.faint)
         .w_full()

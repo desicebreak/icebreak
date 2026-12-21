@@ -11,9 +11,9 @@ use rune::{El, GrowthSpec, ScrollSpec, TextEdit, col, el, row, text, text_input}
 
 pub use icebreak_rune_kit::ui::friends::FriendTab;
 use icebreak_rune_kit::widgets::{Kind, avatar, line, small_button};
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{icons, look::type_, window::Window};
 
-const ROW: f32 = 58.0;
+const ROW: f32 = 61.0;
 
 pub fn view(w: &Window, screen: DmScreen) -> El {
     match screen {
@@ -75,10 +75,11 @@ fn friends_view(w: &Window) -> El {
     let mut header = row()
         .key("friends/header")
         .w_full()
-        .h(48.0)
+        .h(49.0)
         .px(16.0)
         .gap(8.0)
         .items_center()
+        .child(icons::draw(&icons::USERS, 20.0, look.secondary))
         .child(text(tr("Friends")).font(type_::TITLE).color(look.text))
         .child(tab_btn(
             "friends/tab-online",
@@ -356,7 +357,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
             w,
             friend.avatar.as_deref(),
             &friend.name,
-            36.0,
+            32.0,
             friend.presence,
             look.chat,
         ))

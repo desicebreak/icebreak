@@ -41,7 +41,6 @@ pub fn rows(
             movable = server_rows(state, rooms, &mut rows, &query, voice_all, server, &matches);
         }
         Navigation::DirectMessages => {
-            rows.push(Row::Heading(tr("Direct Messages").to_uppercase()));
             let mut listed: Vec<&Arc<ChatRoom>> = state
                 .rooms
                 .iter()
