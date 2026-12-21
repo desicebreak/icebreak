@@ -211,7 +211,7 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
     {
         let state = &mut runtime.state.client.app.state;
         state.preview = false;
-        state.account = Some("me".into());
+        state.discord_mut().signed_in = Some("me".into());
     }
     runtime.invalidate();
     for _ in 0..10 {
