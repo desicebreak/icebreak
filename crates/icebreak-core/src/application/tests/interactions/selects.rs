@@ -41,7 +41,7 @@ fn message_and_modal_channel_selects_only_offer_allowed_types() {
         ],
         ..Default::default()
     });
-    let mut app = Application::default();
+    let mut app = new_application();
     app.state
         .keep_view(Arc::new(icebreak_protocol::chat::AccountView {
             directory: snapshot,
