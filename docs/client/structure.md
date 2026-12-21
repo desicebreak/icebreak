@@ -150,7 +150,9 @@ core itself defines:
 | `timeline`, `composer`, `people`, `nav`, `plugins_ui` | nothing |
 
 `icebreak-mobile` and the root crate also take the start-up code (`init_tls`,
-`default_directory`, `logging`, `cli`).
+`default_directory`, `logging`, `cli`, and `chat::register` and `prepare` for
+the networks they carry). The Matrix session commands are
+`icebreak_matrix::cli`.
 
 `scripts/crate-graph --check` holds the first column of the table: a window
 crate not in it that gains a dependency on `icebreak-core` fails the check, and

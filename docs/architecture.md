@@ -86,9 +86,12 @@ state type rebuilds everything above it.
   name no network's crate (`scripts/crate-graph --check` fails on one): what a
   network says reaches them through the account's view, its `Directory` and
   the tables core fills.
-- `matrix` is Matrix beside Discord. The root turns it on in `icebreak-core`,
-  `icebreak-matrix` and `icebreak-rune`, which forward it down the window's
-  crates; no crate waits for the Matrix SDK unless it is on.
+- `matrix` is Matrix beside Discord. The root turns it on, depends on
+  `icebreak-matrix` and registers its network; it turns it on in
+  `icebreak-rune` too, which forwards it down the window's crates to core. In
+  core it pulls in no crate: it only lists Matrix among the networks a build
+  signs in to where no program registered any, as in the window's tests. No
+  crate waits for the Matrix SDK unless it is on.
 - `plugins` is the plugin system's state, the bridge to the helper and the
   window's plugin screens. It requires `discord`: what a plugin reaches is a
   Discord type. The root defaults to it, and the crates above the plugin crates

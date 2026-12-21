@@ -8,6 +8,7 @@
 
 pub mod calls;
 pub mod chat;
+pub mod cli;
 pub mod experiment;
 pub mod legacy;
 pub mod live_fixtures;

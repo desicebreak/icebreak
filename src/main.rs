@@ -151,7 +151,9 @@ fn main() -> Result<()> {
     let runtime = start_runtime()?;
     match arguments.as_slice() {
         #[cfg(feature = "matrix")]
-        [command, rest @ ..] if command == "session" => runtime.block_on(cli::session(rest)),
+        [command, rest @ ..] if command == "session" => runtime.block_on(
+            icebreak_matrix::cli::session(rest, icebreak_core::default_directory),
+        ),
         #[cfg(feature = "desktop")]
         [argument] if argument == RELEASE_DISCORD_LINKS => runtime
             .block_on(icebreak_rune::release_discord_links(
@@ -417,7 +419,7 @@ fn run_desktop(root: std::path::PathBuf, preview: bool, start: Start<'_>) -> Res
     if !preview {
         desktop_entry::install();
     }
-    icebreak_core::keep_discord_files(&root);
+    icebreak_core::prepare(&root);
     let runtime = std::sync::Arc::new(runtime);
     let shell = desktop::Shell::new(runtime.clone());
     rune_window::run(runtime, root, preview, &start, &shell)

@@ -51,8 +51,7 @@ impl DiscordViews for Application {
         }
         // Without Matrix, the card shows Discord's account, and the session
         // is its connection.
-        #[cfg(not(feature = "matrix"))]
-        {
+        if !icebreak_app_state::signs_in(Network::Matrix) {
             use icebreak_protocol::chat::Connection;
             self.state.online = self.state.discord().online;
             let discord = self.state.discord_mut();

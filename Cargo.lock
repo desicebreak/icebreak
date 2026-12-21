@@ -4216,7 +4216,6 @@ dependencies = [
  "icebreak-discord-text",
  "icebreak-discord-voice",
  "icebreak-discord-voice-net",
- "icebreak-matrix",
  "icebreak-media",
  "icebreak-model",
  "icebreak-plugin-api",

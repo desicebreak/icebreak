@@ -379,7 +379,8 @@ timings come from its frame trace (`ICEBREAK_LOG=debug`, target
 
 Matrix and Discord are Cargo features, `matrix` and `discord`, and the window
 is `desktop`, which turns `discord` on: the window shows Discord in every
-build. The default build is the release's, the window with Discord; a build
+build. The program registers the networks its features carry
+(`networks()` in `src/main.rs`), and core starts what it registered. The default build is the release's, the window with Discord; a build
 can add Matrix:
 
 ```sh

@@ -2,23 +2,42 @@
 //! table `icebreak_app_state::state::NetworkTaps`, filled from the networks
 //! this build has.
 
+use std::sync::OnceLock;
+
 use icebreak_app_state::state::NetworkTaps;
 use icebreak_model::network::NetworkInfo;
 
-/// The networks this build signs in to, Discord's first.
-static NETWORKS: &[&NetworkInfo] = &[
+/// The networks a build carries when no program registered any, as in
+/// tests: core's features name them for those.
+static BUILT: &[&NetworkInfo] = &[
     #[cfg(feature = "discord")]
     &icebreak_model::network::DISCORD,
     #[cfg(feature = "matrix")]
     &icebreak_model::network::MATRIX,
 ];
 
+/// The networks this build signs in to: those the program registered, or
+/// the ones its tests are built with.
+fn networks() -> &'static [&'static NetworkInfo] {
+    static REGISTERED: OnceLock<&'static [&'static NetworkInfo]> = OnceLock::new();
+    let registered = crate::chat::registered();
+    if registered.is_empty() {
+        return BUILT;
+    }
+    // Made once, and kept for the program's life, as the taps are.
+    REGISTERED.get_or_init(|| {
+        let infos: Box<[&'static NetworkInfo]> =
+            registered.iter().map(|network| network.info()).collect();
+        Box::leak(infos)
+    })
+}
+
 /// The table for this build: Discord's readers and codecs where it has
 /// Discord, nothing where it doesn't.
 pub(crate) fn network_taps() -> NetworkTaps {
     #[cfg(feature = "discord")]
     return NetworkTaps {
-        networks: NETWORKS,
+        networks: networks(),
         invite_code: icebreak_discord_proto::invite::typed_code,
         not_a_server: |error| error == icebreak_discord_proto::invite::NOT_A_SERVER,
         on_network_site: icebreak_discord_proto::link::on_discord,
@@ -27,7 +46,7 @@ pub(crate) fn network_taps() -> NetworkTaps {
     };
     #[cfg(not(feature = "discord"))]
     NetworkTaps {
-        networks: NETWORKS,
+        networks: networks(),
         ..icebreak_app_state::state::NO_NETWORK_TAPS
     }
 }

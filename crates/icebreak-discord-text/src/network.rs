@@ -9,6 +9,7 @@ use icebreak_protocol::backend::{Network, SavedAccount, Session, SessionContext,
 
 mod accounts;
 mod calls;
+mod checks;
 mod session;
 
 pub use calls::DiscordCalls;
@@ -56,5 +57,13 @@ impl Network for DiscordNetwork {
         let runtime = context.runtime.clone();
         let task = runtime.spawn(session::run(context, receiver));
         Ok(Session { commands, task })
+    }
+
+    fn prepare(&self, root: &Path) {
+        checks::keep_files(root);
+    }
+
+    fn check_build(&self) {
+        checks::check_build();
     }
 }
