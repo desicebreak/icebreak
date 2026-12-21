@@ -1,7 +1,7 @@
 //! The bar across the window's top: Icebreak's own frame, where the window
 //! opened without the desktop's (`titlebar::own`), or Discord's bar under the
-//! desktop's. Discord's parts are Back and Forward, the place, the Inbox and
-//! Help; Rune draws the window's buttons over the band's ends, which the bar
+//! desktop's. Discord's parts are Back and Forward, the place and the Inbox.
+//! Rune draws the window's buttons over the band's ends, which the bar
 //! leaves room for (`Cx::chrome_insets`). Without Discord's parts an own
 //! frame is a slim band for moving the window.
 
@@ -96,13 +96,7 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
             |w, _| w.dispatch(Action::NavigateForward),
         ))
         .child(place(w, workspace))
-        .children(workspace.then(|| {
-            row()
-                .gap(4.0)
-                .items_center()
-                .child(header::inbox_tool(w).key("title-bar/inbox"))
-                .child(header::help_tool(w).key("title-bar/help"))
-        }))
+        .children(workspace.then(|| header::inbox_tool(w).key("title-bar/inbox")))
 }
 
 /// The place's name, in the bar's middle.

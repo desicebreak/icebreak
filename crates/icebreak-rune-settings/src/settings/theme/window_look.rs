@@ -236,15 +236,13 @@ fn title_bar_card(w: &Window) -> El {
     let (label, off) = if system {
         (
             tr("Show Discord's bar under it"),
-            tr(
-                "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header.",
-            ),
+            tr("Off, the desktop's title bar alone, and the Inbox in the channel's header."),
         )
     } else {
         (
             tr("Show Discord's bar in it"),
             tr(
-                "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header.",
+                "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header.",
             ),
         )
     };

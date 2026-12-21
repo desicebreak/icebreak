@@ -1,6 +1,6 @@
 //! The open conversation's header: its name, then the buttons for its call,
-//! threads, notifications, pins, the people it holds, search, the inbox and
-//! help. Each button's name is its label and its tooltip, as Discord's
+//! threads, notifications, pins, the people it holds, search and the inbox.
+//! Each button's name is its label and its tooltip, as Discord's
 //! toolbar words them.
 use icebreak_model::capability::Capability;
 
@@ -18,8 +18,6 @@ use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, Icon, Tx, el, row, text, text_input};
 
 use icebreak_rune_kit::{icons, look::type_, window::Window};
-
-const SUPPORT: &str = "https://support.discord.com";
 
 /// A header button: `icon` on its key, as the iced toolbar drew it, named
 /// `label` (its tip and what a screen reader says), lit while its panel is
@@ -153,13 +151,6 @@ pub fn inbox_tool(w: &Window) -> El {
         w.inbox_ui.open,
         |w, _| w.toggle_inbox(),
     )
-}
-
-/// Help, which opens Discord's support site.
-pub fn help_tool(w: &Window) -> El {
-    tool(w, "help/open", &icons::HELP, tr("Help"), false, |_, tx| {
-        let _ = tx.open_url(SUPPORT);
-    })
 }
 
 /// The header of `room`, with the member list `members` showing or not.
@@ -394,7 +385,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     let header = if w.areas.titlebar.parts.get() {
         header
     } else {
-        header.child(inbox_tool(w)).child(help_tool(w))
+        header.child(inbox_tool(w))
     };
     // The buttons plugins put at the end of the header, after Icebreak's.
     let header = w

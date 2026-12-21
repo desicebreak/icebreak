@@ -1472,8 +1472,8 @@ msgid "Back"
 msgstr "Geri"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Geri ve İleri, burada, Gelen Mesajlar ve Yardım, Discord uygulamasında gösterilenler gibi"
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Geri ve İleri, burada, Gelen Mesajlar, Discord uygulamasında gösterilenler gibi"
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3807,10 +3807,6 @@ msgstr "Başlık yap"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Aşırı animasyonlar durur, diğerleri 30 kare/sn'ye kadar çalışır ve Icebreak odaklanmadığında durur."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Yardım"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "burada bir bağlantı var "
@@ -5944,8 +5940,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Kapalı, menü listeleri aynı anda açılır ve kapanır."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Kapat, ince bir çubuk sadece pencerenin butonlarını tutar ve Inbox ve Yardım kanal başlığına taşınır."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Kapat, ince bir çubuk sadece pencerenin butonlarını tutar ve Inbox kanal başlığına taşınır."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5968,12 +5964,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Kapat, metin gölge ve kenar çizgisi korunur ve daha az çizim yapar."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Kapat, bilgisayarın başlık çubuğunu sadece gösterir ve Inbox ve Yardım kanal başlığına taşınır."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Kapat, bilgisayarın başlık çubuğunu sadece gösterir ve Inbox kanal başlığına taşınır."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Kapat, Gelen Mesajlar ve Yardım, kanal başlığına taşınır."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Kapat, Gelen Mesajlar, kanal başlığına taşınır."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."
