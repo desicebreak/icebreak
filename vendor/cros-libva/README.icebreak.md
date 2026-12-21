@@ -1,9 +1,8 @@
 # Icebreak changes
 
-This is cros-libva 0.0.12 from crates.io, the version cros-codecs 0.0.6
-asks for, under its original BSD-3-Clause license (as the crate's manifest
+This is cros-libva 0.0.13 from crates.io, under its original BSD-3-Clause license (as the crate's manifest
 declares; the published crate ships no licence file). It binds libva for
-icebreak-media-hw's VA-API decoders, through the vendored cros-codecs.
+icebreak-media-hw's VA-API capture and presentation surfaces.
 
 libva 2.24 added `seg_id_block_size` and `va_reserved8` to
 `VAEncPictureParameterBufferVP9`, and the crate builds that struct field by
@@ -11,6 +10,7 @@ field, so it doesn't compile against the headers the Nix shell has.
 
 Changes, marked `Icebreak:` in the source:
 
+- `src/display.rs` exposes the display handle borrowed by FFmpeg.
 - `src/buffer/vp9.rs`: the VP9 encoder's picture parameters fill the
   fields they don't name with zeros (`..Default::default()`), which is what
   libva's own headers ask of reserved fields. Icebreak doesn't encode VP9.

@@ -5,7 +5,7 @@
 //! declares, and video off when it can't do H264. Under Rune's CPU renderer
 //! no video runs at all. See docs/client/video.md.
 //!
-//! One backend per OS API: VA-API on Linux (cros-codecs) today; Vulkan
+//! One backend per OS API: VA-API on Linux (FFmpeg) today; Vulkan
 //! Video, NVENC, Media Foundation / D3D12 and VideoToolbox are to come.
 
 mod codec;

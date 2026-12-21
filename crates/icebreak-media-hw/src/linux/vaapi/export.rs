@@ -3,7 +3,7 @@
 //! driver here exports, or in one layer of two planes.
 
 use anyhow::{Context, Result, bail};
-use cros_codecs::libva::Surface;
+use libva::Surface;
 
 use crate::frame::{DRM_FORMAT_MOD_INVALID, DRM_FORMAT_NV12, DmabufBuffer, DmabufPlane};
 

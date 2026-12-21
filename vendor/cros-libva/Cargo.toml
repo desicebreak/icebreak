@@ -12,7 +12,7 @@
 [package]
 edition = "2021"
 name = "cros-libva"
-version = "0.0.12"
+version = "0.0.13"
 authors = ["The Chromium OS Authors"]
 description = "Safe bindings over libva"
 readme = "README.md"

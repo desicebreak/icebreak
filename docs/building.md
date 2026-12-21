@@ -192,7 +192,7 @@ dependency in Cargo.toml:
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
   repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
-- `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
+- `cros-libva`: cros-libva 0.0.13, the libva bindings used for surface sharing,
   building against libva 2.24, whose VP9 encoding parameters gained fields,
   with handles on surfaces it doesn't own, exports one layer per plane, and
   video processing, which converts a screen capture for the encoder.
@@ -203,10 +203,6 @@ dependency in Cargo.toml:
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros,
   each plane at its own modifier.
-- `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
-  showing each H264 and H265 picture once it's decoded, failing on an AV1
-  frame that would have panicked its parser, and making an IDR picture when
-  a keyframe is asked for.
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of
@@ -262,7 +258,7 @@ files named here are in `crates/icebreak-media/native/`.
   enabled on targets where this library is built (currently Windows).
 - `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
   Go Live and the camera.
-- cros-codecs, a Rust crate on libva, decodes AV1, H265, H264 and VP9 on
+- FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264 and VP9 on
   the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
   feature ([video on the GPU](client/video.md)). It links `libva` and
   `libva-drm`, which the development shell names with
