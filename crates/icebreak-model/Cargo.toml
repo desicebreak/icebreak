@@ -29,6 +29,8 @@ tokio.workspace = true
 tempfile.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
+# The search box reads its dates in the person's time zone (`search`).
+chrono.workspace = true
 # Capabilities and permissions as one-word sets of enums (`capability`,
 # `chat::Permissions`).
 enumset = "1.1"

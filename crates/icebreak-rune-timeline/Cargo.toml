@@ -27,7 +27,6 @@ icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"
 icebreak-app-admin = { path = "../icebreak-app-admin", features = ["discord"] }
 icebreak-app-conversation = { path = "../icebreak-app-conversation", features = ["discord"] }
 icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
-icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }

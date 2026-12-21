@@ -14,7 +14,7 @@
 use crate::search_filters::pick::WindowSearchFiltersPick;
 use chrono::{Datelike, NaiveDate};
 use icebreak_app_state::AppState;
-use icebreak_discord_proto::search::{self, Filter};
+use icebreak_model::search::{self, Filter};
 
 use icebreak_rune_kit::window::Window;
 

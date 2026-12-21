@@ -35,7 +35,7 @@ pub(super) fn who(text: &str) -> Option<(usize, Who)> {
     if digits >= 17 {
         let id = &text[..digits.min(20)];
         // An id has 17 to 19 digits; twenty are nobody's.
-        return is_snowflake(id).then(|| (id.len(), Who::Id(id.to_owned())));
+        return is_id(id).then(|| (id.len(), Who::Id(id.to_owned())));
     }
     if starts_with_any_case(text, "@me") {
         return Some((3, Who::Me));
@@ -100,7 +100,7 @@ pub(super) fn unescape(text: &str) -> String {
 }
 
 /// Whether `text` is an id as the client tells one: 17 to 19 digits.
-pub(super) fn is_snowflake(text: &str) -> bool {
+pub(super) fn is_id(text: &str) -> bool {
     (17..=19).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
@@ -158,7 +158,8 @@ pub(super) const WEEKDAYS: [&str; 7] = [
     "saturday",
 ];
 
-/// The snowflakes at the start of the period `word` names and of the next,
+/// When the period `word` names starts and the next one does, in Unix
+/// milliseconds,
 /// as the client's dates go: today, yesterday, this week (from Sunday),
 /// month or year; a month or weekday of this year or week; a year since
 /// Discord began; or a day as `2026-10-13`, `2026-10` being its first.
@@ -199,7 +200,7 @@ pub(super) fn period<Tz: TimeZone>(word: &str, now: &DateTime<Tz>) -> Option<(u6
             .earliest()?;
         u64::try_from(midnight.timestamp_millis()).ok()
     };
-    Some((snowflake(instant(start)?), snowflake(instant(end)?)))
+    Some((instant(start)?, instant(end)?))
 }
 
 /// A day written as `2026-10-13`, or a month or a year, which is its first
@@ -210,9 +211,4 @@ pub(super) fn calendar_day(word: &str) -> Option<NaiveDate> {
     let mut number = || parts.next().map_or(Some(1), |part| part.parse().ok());
     let (month, day) = (number()?, number()?);
     NaiveDate::from_ymd_opt(year, month, day)
-}
-
-/// The smallest snowflake made at a Unix time in milliseconds.
-pub fn snowflake(ms: u64) -> u64 {
-    ms.saturating_sub(DISCORD_EPOCH) << 22
 }

@@ -6,9 +6,9 @@ use icebreak_model::capability::Capability;
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::header::MAX_LENGTH;
-#[cfg(feature = "discord")]
-use icebreak_discord_proto::search::asks_anything;
 use icebreak_model::chat::{SearchSort, Searched};
+#[cfg(feature = "discord")]
+use icebreak_model::search::asks_anything;
 use icebreak_protocol::chat::PickedPicture;
 
 #[doc(hidden)]

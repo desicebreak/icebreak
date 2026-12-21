@@ -4494,6 +4494,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cc",
+ "chrono",
  "emojis",
  "enumset",
  "futures-util",
@@ -4724,7 +4725,6 @@ dependencies = [
  "icebreak-app-state",
  "icebreak-audio",
  "icebreak-core",
- "icebreak-discord-proto",
  "icebreak-discord-text",
  "icebreak-discord-voice",
  "icebreak-media",
@@ -4865,7 +4865,6 @@ dependencies = [
  "icebreak-app-admin",
  "icebreak-app-conversation",
  "icebreak-app-state",
- "icebreak-discord-proto",
  "icebreak-model",
  "icebreak-protocol",
  "icebreak-rune-calls",

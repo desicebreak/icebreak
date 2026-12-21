@@ -13,7 +13,7 @@
 use std::ops::Range;
 
 use icebreak_app_state::{AppState, Place};
-use icebreak_discord_proto::search::{self, Filter};
+use icebreak_model::search::{self, Filter};
 
 use super::{Face, channels, parse, people};
 
