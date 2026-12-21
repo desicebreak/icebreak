@@ -64,6 +64,7 @@ jobs:
       # Check links and fixture hashes even on docs-only and media-only PRs.
       - run: nix develop path:./nix --command scripts/check-doc-links
       - run: nix develop path:./nix --command scripts/crate-graph --check
+      - run: nix develop path:./nix --command scripts/check-network-cfgs
       - run: nix develop path:./nix --command scripts/i18n check
       - run: nix develop path:./nix --command scripts/check-plugin-fixtures
       - id: sources
