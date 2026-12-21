@@ -356,7 +356,7 @@ msgstr ""
 msgid "A nickname can be up to {} characters."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/server_settings/mod.rs
+#: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
 msgstr ""
 
@@ -496,7 +496,7 @@ msgstr ""
 msgid "Add another answer"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Add Bot"
 msgstr ""
 
@@ -552,7 +552,7 @@ msgstr ""
 msgid "Add reaction"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Add Reactions"
 msgstr ""
 
@@ -616,7 +616,7 @@ msgstr ""
 msgid "Adjust the spacing between message groups."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Administrator"
 msgstr ""
 
@@ -632,7 +632,7 @@ msgstr ""
 msgid "ADVANCED PERMISSIONS"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Advanced Permissions"
 msgstr ""
 
@@ -700,51 +700,51 @@ msgstr ""
 msgid "Allow DMs from other members in this server"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to change this server's name, switch regions, view all invites, add apps to this server and create and update AutoMod rules."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create invite-only threads in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create invite-only threads in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to create invite-only threads."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to create threads that everyone in a channel can view."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create threads that everyone in these channels can view."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create threads that everyone in this channel can view."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to send messages and create posts in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to send messages in text channels and create posts in forum channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to send messages in threads and in posts on forum channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to send messages in threads and posts under these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to send messages in threads under this channel."
 msgstr ""
 
@@ -760,7 +760,7 @@ msgstr ""
 msgid "Allow powerful plugin capabilities"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow requests to speak in Stage channels. Stage moderators manually approve or deny each request."
 msgstr ""
 
@@ -768,471 +768,471 @@ msgstr ""
 msgid "Allow users to join your activity in this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages in these channels. When disabled, the messages will be private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages in this channel. When disabled, the messages will be private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages. When disabled, the messages will be private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows links that members share to show embedded content in text channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows links that members share to show embedded content in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows links that members share to show embedded content in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to add custom emoji, stickers, and sounds in this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message in these channels. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message in this channel and send reactions in voice channels. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message in this channel. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to be more easily heard in these voice channels. When activated, the volume of others without this permission will be automatically lowered. Priority Speaker is activated by using the Push to Talk (Priority) keybind."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to be more easily heard in this voice channel. When activated, the volume of others without this permission will be automatically lowered. Priority Speaker is activated by using the Push to Talk (Priority) keybind."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to be more easily heard in voice channels. When activated, the volume of others without this permission will be automatically lowered."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to change the nicknames of other members."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to change their own nickname, a custom name for just this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change these channels’ name, description, and text / voice settings. They can also delete these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change these channels’ permissions."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change this channel’s name, description, and text settings. They can also delete the channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change this channel’s name, description, and voice settings. They can also delete the channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change this channel’s permissions."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create and edit voice channel status."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create events in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create events in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create events."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create new roles and edit or delete roles lower than their highest role. Also allows members to change permissions of individual channels that they have access to."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create polls in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create polls in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create polls."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create, edit, or delete channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create, edit, or delete webhooks in these channels, which can post messages from other apps or sites."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create, edit, or delete webhooks in this channel, which can post messages from other apps or sites."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create, edit, or delete webhooks, which can post messages from other apps or sites into this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to deafen other members in these voice channels, which means they won’t be able to speak or hear others."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to deafen other members in this voice channel, which means they won’t be able to speak or hear others."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to deafen other members in voice channels, which means they won’t be able to speak or hear others."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to delete or remove embeds from messages by other members in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to delete or remove embeds from messages by other members in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to delete or remove embeds from messages by other members."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to disconnect or move other members between voice channels that the member with this permission has access to."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to disconnect other members from these channels. They will also be able to move somebody into other channels that they have this permission in."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to disconnect other members from this channel. They will also be able to move somebody into other channels that they have this permission in."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to edit and cancel events in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to edit and cancel events in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to edit and cancel events."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to edit or remove custom emoji, stickers, and sounds in this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to invite new people to this server via a direct invite link to these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to invite new people to this server via a direct invite link to this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to invite new people to this server via a direct invite link to this channel. The recipient will automatically join the voice channel if they have permission to connect."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to invite new people to this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join these voice channels and hear others."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join these voice channels and hear others. Disabling this and the View Channel permissions for @everyone will make these channels private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join this voice channel and hear others."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join this voice channel and hear others. Disabling this and the View Channel permissions for @everyone will make this channel private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to join voice channels and hear others."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to mute other members in these voice channels for everyone."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to mute other members in this voice channel for everyone."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to mute other members in voice channels for everyone."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to permanently ban and delete the message history of other members from this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to pin or unpin any message in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to pin or unpin any message in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to pin or unpin any message."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to read previous messages sent in channels. If this permission is disabled, members only see messages sent when they are online. This does not fully apply to threads and forum posts."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to read previous messages sent in these channels. If this permission is disabled, members only see messages sent when they are online."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to read previous messages sent in this channel. If this permission is disabled, members only see messages sent when they are online."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to rename, delete, close, and turn on slow mode for threads and posts in these channels. They can also view private threads."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to rename, delete, close, and turn on slow mode for threads and posts. They can also view private threads."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to rename, delete, close, and turn on slow mode for threads in this channel. They can also view private threads."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send messages in these channels without being affected by slowmode."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send messages in this channel without being affected by slowmode."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send messages in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send messages without being affected by slowmode."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send sounds from server soundboard in these voice channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send sounds from server soundboard in this voice channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send sounds from server soundboard."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send text-to-speech messages by starting a message with /tts. These messages can be heard by anyone focused on the channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send text-to-speech messages in these channels by starting a message with /tts. These messages can be heard by anyone focused on that channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send text-to-speech messages in this channel by starting a message with /tts. These messages can be heard by anyone focused on this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send voice messages in these channels. Requires the \"Attach Files\" permission as well."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send voice messages in this channel. Requires the \"Attach Files\" permission as well."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send voice messages."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to share their video, screen share, or stream a game in these voice channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to share their video, screen share, or stream a game in this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to share their video, screen share, or stream a game in this voice channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to speak in these voice channels by simply talking. If this permission is disabled, members are required to use Push-to-talk. Good for controlling background noise or noisy members."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to speak in this voice channel by simply talking. If this permission is disabled, members are required to use Push-to-talk. Good for controlling background noise or noisy members."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to speak in voice channels by simply talking. If this permission is disabled, members are required to use Push-to-talk. Good for controlling background noise or noisy members."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to talk in these voice channels. If this permission is disabled, members are default muted until somebody with the “Mute Members” permission un-mutes them."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to talk in this voice channel. If this permission is disabled, members are default muted until somebody with the “Mute Members” permission un-mutes them."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to talk in voice channels. If this permission is disabled, members are default muted until somebody with the “Mute Members” permission un-mutes them."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to upload files or media in text channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to upload files or media in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to upload files or media in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use @everyone (everyone in the server) or @here (only online members in that channel). They can also @mention all roles, even if the role’s “Allow anyone to mention this role” permission is disabled."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use @everyone or @here (only online members) in these channels. They can also @mention all roles in these channels, even if the role’s “Allow anyone to mention this role” permission is disabled."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use @everyone or @here (only online members) in this channel. They can also @mention all roles in this channel, even if the role’s “Allow anyone to mention this role” permission is disabled."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use Activities in these channels."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use Activities in this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use Activities."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use commands from applications in these channels, including slash commands and context menu commands."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use commands from applications in this channel, including slash commands and context menu commands."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use commands from applications, including slash commands and context menu commands."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use emoji from other servers in these channels, if they’re a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use emoji from other servers in this channel, if they’re a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use emoji from other servers, if they’re a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use sounds from other servers, if they're a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use stickers from other servers in these channels, if they’re a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use stickers from other servers in this channel, if they’re a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use stickers from other servers, if they’re a Discord Nitro member."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to view a record of who made which changes in this server."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to view channels by default (excluding private channels)."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to view Server Insights, which shows data on community growth, engagement, and more. This will allow them to see certain data about channel activity, even for channels they cannot access."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view these channels by default."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view these channels by default. Disabling this for @everyone will make text channels private. Disabling this and the Connect permission for @everyone will make voice channels private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view this channel by default."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view this channel by default. Disabling this and the Connect permission for @everyone will make this channel private."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view this channel by default. Disabling this for @everyone will make this channel private."
 msgstr ""
 
@@ -1240,7 +1240,7 @@ msgstr ""
 msgid "Always"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/server_settings/mod.rs
+#: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "An animated icon unlocks at boost level 1."
 msgstr ""
 
@@ -1348,7 +1348,7 @@ msgstr ""
 msgid "Apps and bots allowed to use your Discord account."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Apps Permissions"
 msgstr ""
 
@@ -1408,7 +1408,7 @@ msgstr ""
 msgid "Ask for a new invite"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Attach Files"
 msgstr ""
 
@@ -1452,7 +1452,7 @@ msgstr ""
 msgid "Automatically open Icebreak when your computer starts up"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "AutoMod Block Message"
 msgstr ""
 
@@ -1496,11 +1496,11 @@ msgstr ""
 msgid "Ban"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Ban Member"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Ban Members"
 msgstr ""
 
@@ -1644,7 +1644,7 @@ msgstr ""
 msgid "Browse themes people made and install one."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Bulk Delete Messages"
 msgstr ""
 
@@ -1660,7 +1660,7 @@ msgstr ""
 msgid "By making a channel private, only select members and roles will have access to view or connect to this channel."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Bypass Slowmode"
 msgstr ""
 
@@ -1700,11 +1700,11 @@ msgstr ""
 msgid "cancel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Cancel AutoMod Rule"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Cancel Event"
 msgstr ""
 
@@ -1756,7 +1756,7 @@ msgstr ""
 msgid "Change friend nickname"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Change Nickname"
 msgstr ""
 
@@ -2104,7 +2104,7 @@ msgstr ""
 msgid "Confirming..."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Connect"
 msgstr ""
 
@@ -2304,7 +2304,7 @@ msgstr ""
 msgid "Create an invite link anyone can use to join, or invite friends directly."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create AutoMod Rule"
 msgstr ""
 
@@ -2312,7 +2312,7 @@ msgstr ""
 msgid "Create category"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/servers.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/servers.rs
 msgid "Create Channel"
 msgstr ""
 
@@ -2320,27 +2320,27 @@ msgstr ""
 msgid "Create channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Channel Permissions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Customization Question"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Emoji"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Event"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Events"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Expressions"
 msgstr ""
 
@@ -2348,11 +2348,11 @@ msgstr ""
 msgid "Create Group DM"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Integration"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Invite"
 msgstr ""
 
@@ -2364,7 +2364,7 @@ msgstr ""
 msgid "Create Invite Link"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Onboarding"
 msgstr ""
 
@@ -2372,31 +2372,31 @@ msgstr ""
 msgid "Create Poll"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Polls"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Private Threads"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Public Threads"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "Create Role"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Server Guide"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Soundboard Sound"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Sticker"
 msgstr ""
 
@@ -2404,7 +2404,7 @@ msgstr ""
 msgid "Create text channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Create Thread"
 msgstr ""
 
@@ -2412,11 +2412,11 @@ msgstr ""
 msgid "Create voice channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Voice Channel Status"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Webhook"
 msgstr ""
 
@@ -2536,7 +2536,7 @@ msgstr ""
 msgid "Deafen"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Deafen Members"
 msgstr ""
 
@@ -2612,7 +2612,7 @@ msgstr ""
 msgid "Delete category"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Delete Channel"
 msgstr ""
 
@@ -2620,23 +2620,23 @@ msgstr ""
 msgid "Delete channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Channel Permissions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Customization Question"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Emoji"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Integration"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Invite"
 msgstr ""
 
@@ -2656,7 +2656,7 @@ msgstr ""
 msgid "delete message"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Messages"
 msgstr ""
 
@@ -2668,7 +2668,7 @@ msgstr ""
 msgid "Delete post"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs
 msgid "Delete Role"
 msgstr ""
 
@@ -2680,11 +2680,11 @@ msgstr ""
 msgid "Delete Sound"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Soundboard Sound"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Sticker"
 msgstr ""
 
@@ -2700,7 +2700,7 @@ msgstr ""
 msgid "Delete theme"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Thread"
 msgstr ""
 
@@ -2708,11 +2708,11 @@ msgstr ""
 msgid "Delete thread"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Voice Channel Status"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs
 msgid "Delete Webhook"
 msgstr ""
 
@@ -2816,7 +2816,7 @@ msgstr ""
 msgid "Disconnect"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Disconnect Member"
 msgstr ""
 
@@ -3108,7 +3108,7 @@ msgstr ""
 msgid "Either way, your phone gets notifications while you're away."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Embed Links"
 msgstr ""
 
@@ -3160,7 +3160,7 @@ msgstr ""
 msgid "End Poll Now"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "End Stage"
 msgstr ""
 
@@ -3268,7 +3268,7 @@ msgstr ""
 msgid "Events"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Events Permissions"
 msgstr ""
 
@@ -3392,7 +3392,7 @@ msgstr ""
 msgid "Favorites"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Feature Item on Home"
 msgstr ""
 
@@ -3672,15 +3672,15 @@ msgstr ""
 msgid "Gaming"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "General Category Permissions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "General Channel Permissions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "General Server Permissions"
 msgstr ""
 
@@ -3720,11 +3720,11 @@ msgstr ""
 msgid "GIFs"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/channel_settings/mod.rs
+#: crates/icebreak-app-state/src/state/channel_settings/mod.rs
 msgid "Give it a name."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/roles.rs
+#: crates/icebreak-app-state/src/state/server_settings/roles.rs
 msgid "Give the role a name."
 msgstr ""
 
@@ -4416,11 +4416,11 @@ msgstr ""
 msgid "JOINED DISCORD"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Joined Discord (Newest first)"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Joined Discord (Oldest first)"
 msgstr ""
 
@@ -4500,15 +4500,15 @@ msgstr ""
 msgid "Kick"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Kick Member"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Kick Members"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Kick will remove other members from this server. Kicked members will be able to rejoin if they have another invite. If the server enables Member Requirements, this permission enables the ability to approve or reject members who request to join."
 msgstr ""
 
@@ -4520,7 +4520,7 @@ msgstr ""
 msgid "Kick {}?"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Kick, Approve, and Reject Members"
 msgstr ""
 
@@ -4884,19 +4884,19 @@ msgstr ""
 msgid "Manage Accounts"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/group.rs
 msgid "Manage Channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Channels"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Events"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Expressions"
 msgstr ""
 
@@ -4904,15 +4904,15 @@ msgstr ""
 msgid "Manage Members ({})"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Messages"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Nicknames"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Manage Permissions"
 msgstr ""
 
@@ -4920,23 +4920,23 @@ msgstr ""
 msgid "Manage Privacy"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Roles"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Server"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Manage Threads"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Threads and Posts"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Webhooks"
 msgstr ""
 
@@ -5032,11 +5032,11 @@ msgstr ""
 msgid "Member Since"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Member Since (Newest first)"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Member Since (Oldest first)"
 msgstr ""
 
@@ -5080,11 +5080,11 @@ msgstr ""
 msgid "Members will be restricted to sending one message and creating one thread per this interval, unless they have Bypass Slowmode, Manage Channel or Manage Messages permissions."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Members with this permission will have every permission and will also bypass all channel specific permissions or restrictions (for example, these members would get access to all private channels)."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr ""
 
@@ -5092,7 +5092,7 @@ msgstr ""
 msgid "Mention"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Mention @everyone, @here, and All Roles"
 msgstr ""
 
@@ -5232,7 +5232,7 @@ msgstr ""
 msgid "Motion"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Move Channel"
 msgstr ""
 
@@ -5240,15 +5240,15 @@ msgstr ""
 msgid "Move Down"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Move Member"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Move Members"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Move Role"
 msgstr ""
 
@@ -5304,7 +5304,7 @@ msgstr ""
 msgid "Mute folder"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Mute Members"
 msgstr ""
 
@@ -6334,7 +6334,7 @@ msgstr ""
 msgid "Pin channel to top"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Pin Message"
 msgstr ""
 
@@ -6342,7 +6342,7 @@ msgstr ""
 msgid "Pin message"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Pin Messages"
 msgstr ""
 
@@ -6522,7 +6522,7 @@ msgstr ""
 msgid "Primary"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Priority Speaker"
 msgstr ""
 
@@ -6610,7 +6610,7 @@ msgstr ""
 msgid "Proxy"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Prune Members"
 msgstr ""
 
@@ -6678,7 +6678,7 @@ msgstr ""
 msgid "Reactions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Read Message History"
 msgstr ""
 
@@ -6862,7 +6862,7 @@ msgstr ""
 msgid "Remove Icon"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Remove Item from Home"
 msgstr ""
 
@@ -6942,7 +6942,7 @@ msgstr ""
 msgid "Replying to {0}: {1}"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Request to Speak"
 msgstr ""
 
@@ -7046,7 +7046,7 @@ msgstr ""
 msgid "ROLE ICON"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/server_settings/mod.rs
+#: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "Role icons must be under 256 KB."
 msgstr ""
 
@@ -7358,19 +7358,19 @@ msgstr ""
 msgid "Send helpful tips for server setup."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Send Messages"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Messages and Create Posts"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Send Messages in Threads"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Messages in Threads and Posts"
 msgstr ""
 
@@ -7386,15 +7386,15 @@ msgstr ""
 msgid "Send someone a friend request on Discord with their username."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Text-to-Speech Messages"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Send TTS Messages"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Voice Messages"
 msgstr ""
 
@@ -7550,7 +7550,7 @@ msgstr ""
 msgid "Set up a keyring"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Set Voice Channel Status"
 msgstr ""
 
@@ -7954,7 +7954,7 @@ msgstr ""
 msgid "SPAM — {}"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
 msgstr ""
 
@@ -7998,7 +7998,7 @@ msgstr ""
 msgid "Stable"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Stage Channel Permissions"
 msgstr ""
 
@@ -8030,7 +8030,7 @@ msgstr ""
 msgid "Start Icebreak minimized"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Start Stage"
 msgstr ""
 
@@ -8354,7 +8354,7 @@ msgstr ""
 msgid "Text after Playing (up to 128 characters)"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Text Channel Permissions"
 msgstr ""
 
@@ -8738,7 +8738,7 @@ msgstr ""
 msgid "This group has no room for more."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "This is a dangerous permission to grant."
 msgstr ""
 
@@ -8818,7 +8818,7 @@ msgstr ""
 msgid "This role is automatically managed by Discord for Server Boosting. It cannot be manually assigned to members or deleted."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/expressions.rs
+#: crates/icebreak-app-state/src/state/server_settings/expressions.rs
 msgid "This server does not have any open emoji slots!"
 msgstr ""
 
@@ -8902,7 +8902,7 @@ msgstr ""
 msgid "Timeout"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr ""
 
@@ -8918,7 +8918,7 @@ msgstr ""
 msgid "Title bar"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/safety.rs
+#: crates/icebreak-app-state/src/state/server_settings/safety.rs
 msgid "To change this setting, first enable 2FA on your account."
 msgstr ""
 
@@ -9086,7 +9086,7 @@ msgstr ""
 msgid "Unavailable application"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Unban Member"
 msgstr ""
 
@@ -9202,7 +9202,7 @@ msgstr ""
 msgid "Unpin channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Unpin Message"
 msgstr ""
 
@@ -9242,7 +9242,7 @@ msgstr ""
 msgid "Update and restart"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update AutoMod Rule"
 msgstr ""
 
@@ -9250,11 +9250,11 @@ msgstr ""
 msgid "Update available · {}"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Channel Permissions"
 msgstr ""
 
@@ -9262,71 +9262,71 @@ msgstr ""
 msgid "Update checks are turned off."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Command Permissions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Customization Question"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Emoji"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Event"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Integration"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Invite"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Member"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Member Roles"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Onboarding"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Role"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Server"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Server Guide"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Soundboard Sound"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Stage"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Sticker"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Thread"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Webhook"
 msgstr ""
 
@@ -9426,11 +9426,11 @@ msgstr ""
 msgid "Use a token"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Activities"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Application Commands"
 msgstr ""
 
@@ -9446,19 +9446,19 @@ msgstr ""
 msgid "Use Emoji"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Apps"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Emoji"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Sounds"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Stickers"
 msgstr ""
 
@@ -9482,7 +9482,7 @@ msgstr ""
 msgid "Use server default"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Soundboard"
 msgstr ""
 
@@ -9494,7 +9494,7 @@ msgstr ""
 msgid "Use the system title bar"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Voice Activity"
 msgstr ""
 
@@ -9586,7 +9586,7 @@ msgstr ""
 msgid "Verify with something else"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Video"
 msgstr ""
 
@@ -9610,15 +9610,15 @@ msgstr ""
 msgid "VIEW AS"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "View Audit Log"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/group.rs
 msgid "View Channel"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "View Channels"
 msgstr ""
 
@@ -9650,11 +9650,11 @@ msgstr ""
 msgid "View Server Icon"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "View Server Insights"
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "View Server Subscription Insights"
 msgstr ""
 
@@ -9690,11 +9690,11 @@ msgstr ""
 msgid "Voice activity sends when you speak. Push to talk sends while you hold a key."
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Voice Channel Chat Permissions"
 msgstr ""
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Voice Channel Permissions"
 msgstr ""
 
@@ -9874,7 +9874,7 @@ msgstr ""
 msgid "When GIFs, stickers, emoji and other moving pictures play."
 msgstr ""
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "When you put a user in timeout they will not be able to send messages in chat, reply within threads, react to messages, or speak in voice or Stage channels."
 msgstr ""
 

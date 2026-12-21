@@ -353,7 +353,7 @@ msgstr "Mã mới được tạo khi người dùng tham gia hoặc rời cuộc
 msgid "A nickname can be up to {} characters."
 msgstr "Tên gọi có thể lên đến {} ký tự."
 
-#: crates/icebreak-core/src/application/admin/server_settings/mod.rs
+#: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
 msgstr "Biểu tượng vai trò không thể hoạt động."
 
@@ -493,7 +493,7 @@ msgstr "Thêm một tin nhắn không bắt buộc..."
 msgid "Add another answer"
 msgstr "Thêm một câu trả lời khác"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Add Bot"
 msgstr "Thêm Bot"
 
@@ -549,7 +549,7 @@ msgstr "Thêm đại từ nhân xưng"
 msgid "Add reaction"
 msgstr "Thêm Biểu Cảm"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Add Reactions"
 msgstr "Thêm Biểu Cảm"
 
@@ -613,7 +613,7 @@ msgstr "Điều chỉnh kích thước của phông chữ trò chuyện."
 msgid "Adjust the spacing between message groups."
 msgstr "Điều chỉnh khoảng trống giữa các nhóm tin nhắn."
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Administrator"
 msgstr "Người Quản Lý"
 
@@ -629,7 +629,7 @@ msgstr "Nâng cao"
 msgid "ADVANCED PERMISSIONS"
 msgstr "QUYỀN TRUY CẬP NÂNG CAO"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Advanced Permissions"
 msgstr "Quyền Nâng Cao"
 
@@ -697,51 +697,51 @@ msgstr "Cho phép bất kỳ ai nhắc đến vai trò này"
 msgid "Allow DMs from other members in this server"
 msgstr "Cho phép DM từ các thành viên khác trong máy chủ này"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to change this server's name, switch regions, view all invites, add apps to this server and create and update AutoMod rules."
 msgstr "Cho phép thành viên thay đổi tên máy chủ, đổi vùng, xem tất cả các lời mời, thêm ứng dụng vào máy chủ này và tạo cũng như cập nhật các quy tắc AutoMod."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create invite-only threads in these channels."
 msgstr "Cho phép thành viên được tạo chủ đề theo chỉ được mời trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create invite-only threads in this channel."
 msgstr "Cho phép thành viên được tạo chủ đề theo chỉ được mời trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to create invite-only threads."
 msgstr "Cho phép thành viên được tạo chủ đề theo chỉ được mời."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to create threads that everyone in a channel can view."
 msgstr "Cho phép thành viên được tạo chủ đề mà mọi người trong kênh đều có thể xem."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create threads that everyone in these channels can view."
 msgstr "Cho phép thành viên được tạo chủ đề mà mọi người trong các kênh này đều có thể xem."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to create threads that everyone in this channel can view."
 msgstr "Cho phép thành viên được tạo chủ đề mà mọi người trong kênh này đều có thể xem."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to send messages and create posts in these channels."
 msgstr "Cho phép các thành viên gửi tin nhắn và tạo bài đăng trên các kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to send messages in text channels and create posts in forum channels."
 msgstr "Cho phép thành viên gửi tin nhắn trong các kênh văn bản và tạo bài đăng trong các kênh diễn đàn."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow members to send messages in threads and in posts on forum channels."
 msgstr "Cho phép các thành viên gửi tin nhắn trong chủ đề và trong bài đăng trên các kênh diễn đàn."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to send messages in threads and posts under these channels."
 msgstr "Cho phép các thành viên gửi tin nhắn trong chủ đề và bài đăng dưới các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allow members to send messages in threads under this channel."
 msgstr "Cho phép thành viên được gửi tin nhắn trong chủ đề dưới kênh này."
 
@@ -757,7 +757,7 @@ msgstr "Cho phép nhiều cửa sổ"
 msgid "Allow powerful plugin capabilities"
 msgstr "Cho phép các khả năng mạnh của plugin"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allow requests to speak in Stage channels. Stage moderators manually approve or deny each request."
 msgstr "Cho phép yêu cầu để nói trong các kênh Sân khấu. Điều phối viên Sân khấu phê duyệt hoặc từ chối từng yêu cầu một cách thủ công."
 
@@ -765,471 +765,471 @@ msgstr "Cho phép yêu cầu để nói trong các kênh Sân khấu. Điều ph
 msgid "Allow users to join your activity in this server."
 msgstr "Cho phép người dùng tham gia hoạt động của bạn trong máy chủ này"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages in these channels. When disabled, the messages will be private."
 msgstr "Cho phép các ứng dụng mà thành viên đã thêm vào tài khoản của họ được đăng tin nhắn trong các kênh này. Khi tắt, tin nhắn sẽ ở dạng riêng tư."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages in this channel. When disabled, the messages will be private."
 msgstr "Cho phép các ứng dụng mà thành viên đã thêm vào tài khoản của họ được đăng tin nhắn trong kênh này. Khi tắt, tin nhắn sẽ ở dạng riêng tư."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows apps that members have added to their account to post messages. When disabled, the messages will be private."
 msgstr "Cho phép các ứng dụng mà thành viên đã thêm vào tài khoản của họ được đăng tin nhắn. Khi tắt, tin nhắn sẽ ở dạng riêng tư."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows links that members share to show embedded content in text channels."
 msgstr "Cho phép hiển thị nội dung nhúng của liên kết do thành viên chia sẻ trong các kênh chat."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows links that members share to show embedded content in these channels."
 msgstr "Cho phép hiển thị nội dung nhúng của liên kết do thành viên chia sẻ trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows links that members share to show embedded content in this channel."
 msgstr "Cho phép hiển thị nội dung nhúng của liên kết do thành viên chia sẻ trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to add custom emoji, stickers, and sounds in this server."
 msgstr "Cho phép thành viên thêm emoji, sticker và âm thanh tùy chỉnh trong máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message in these channels. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr "Cho phép thành viên thêm hiệu ứng tương tác emoji mới với tin nhắn trong các kênh này. Nếu không cấp quyền này, thành viên vẫn có thể sử dụng các tương tác có sẵn."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message in this channel and send reactions in voice channels. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr "Cho phép thành viên thêm biểu cảm emoji mới vào tin nhắn trong kênh này và gửi biểu cảm trong kênh thoại. Nếu tắt quyền này, thành viên vẫn có thể sử dụng các biểu cảm có sẵn trong tin nhắn."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message in this channel. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr "Cho phép thành viên thêm hiệu ứng tương tác emoji mới với tin nhắn trong kênh này. Nếu không cấp quyền, thành viên vẫn có thể sử dụng các tương tác có sẵn."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to add new emoji reactions to a message. If this permission is disabled, members can still react using any existing reactions on a message."
 msgstr "Cho phép thành viên thêm hiệu ứng tương tác emoji mới vào tin nhắn. Nếu không cấp quyền này, thành viên vẫn có thể sử dụng các tương tác có sẵn trong tin nhắn."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to be more easily heard in these voice channels. When activated, the volume of others without this permission will be automatically lowered. Priority Speaker is activated by using the Push to Talk (Priority) keybind."
 msgstr "Giúp thành viên được nghe rõ hơn trong các kênh nói này. Khi bật, âm lượng của những người không có quyền này sẽ được giảm tự động. Chức năng Người phát âm ưu tiên được kích hoạt bằng phím Push to Talk (Priority)."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to be more easily heard in this voice channel. When activated, the volume of others without this permission will be automatically lowered. Priority Speaker is activated by using the Push to Talk (Priority) keybind."
 msgstr "Giúp thành viên được nghe rõ hơn trong kênh nói này. Khi bật, âm lượng của những người không có quyền này sẽ được giảm tự động. Chức năng Người phát âm ưu tiên được kích hoạt bằng phím Push to Talk (Priority)."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to be more easily heard in voice channels. When activated, the volume of others without this permission will be automatically lowered."
 msgstr "Giúp giọng nói của thành viên \"nổi bật\" và dễ nghe hơn trong kênh thoại. Khi kích hoạt, âm lượng của những thành viên không có quyền này sẽ tự động bị giảm xuống."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to change the nicknames of other members."
 msgstr "Cho phép thành viên thay đổi biệt danh của thành viên khác."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to change their own nickname, a custom name for just this server."
 msgstr "Cho phép thành viên tùy ý thay đổi biệt danh trong máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change these channels’ name, description, and text / voice settings. They can also delete these channels."
 msgstr "Cho phép thành viên đổi tên, nội dung mô tả và cài đặt chat hoặc thoại của kênh. Thành viên cũng có quyền xóa kênh."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change these channels’ permissions."
 msgstr "Cho phép thành viên thay đổi quyền trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change this channel’s name, description, and text settings. They can also delete the channel."
 msgstr "Cho phép thành viên đổi tên, nội dung mô tả và cài đặt chat của kênh. Thành viên cũng có quyền xóa kênh."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change this channel’s name, description, and voice settings. They can also delete the channel."
 msgstr "Cho phép thành viên đổi tên, nội dung mô tả và cài đặt thoại của kênh. Thành viên cũng có quyền xóa kênh."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to change this channel’s permissions."
 msgstr "Cho phép thành viên thay đổi quyền trong kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create and edit voice channel status."
 msgstr "Cho phép thành viên tạo và chỉnh sửa trạng thái kênh thoại."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create events in these channels."
 msgstr "Cho phép thành viên tạo sự kiện trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create events in this channel."
 msgstr "Cho phép thành viên tạo sự kiện trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create events."
 msgstr "Cho phép thành viên tạo sự kiện."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create new roles and edit or delete roles lower than their highest role. Also allows members to change permissions of individual channels that they have access to."
 msgstr "Cho phép thành viên tạo vai trò mới và chỉnh sửa hoặc xóa vai trò thấp hơn vai trò cao nhất của họ. Đồng thời cho phép thành viên thay đổi quyền hạn của các kênh riêng lẻ mà họ có quyền truy cập."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create polls in these channels."
 msgstr "Cho phép thành viên tạo khảo sát trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create polls in this channel."
 msgstr "Cho phép thành viên tạo khảo sát trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create polls."
 msgstr "Cho phép thành viên tạo khảo sát."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create, edit, or delete channels."
 msgstr "Cho phép thành viên tạo, chỉnh sửa, hoặc xóa kênh."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create, edit, or delete webhooks in these channels, which can post messages from other apps or sites."
 msgstr "Cho phép thành viên tạo, chỉnh sửa hoặc xóa webhook trong các kênh này, webhook cho phép người dùng đăng tin nhắn từ các ứng dụng hoặc trang web khác."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to create, edit, or delete webhooks in this channel, which can post messages from other apps or sites."
 msgstr "Cho phép thành viên tạo, chỉnh sửa hoặc xóa webhook trong kênh này, webhook cho phép người dùng đăng tin nhắn từ các ứng dụng hoặc trang web khác."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to create, edit, or delete webhooks, which can post messages from other apps or sites into this server."
 msgstr "Cho phép thành viên tạo, chỉnh sửa, hoặc xóa webhook, bao gồm cả việc có thể đăng tin nhắn từ các ứng dụng hoặc trang web khác vào máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to deafen other members in these voice channels, which means they won’t be able to speak or hear others."
 msgstr "Cho phép thành viên tắt âm của thành viên khác trong các kênh thoại này khiến họ không thể nói hoặc nghe người khác nói."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to deafen other members in this voice channel, which means they won’t be able to speak or hear others."
 msgstr "Cho phép thành viên tắt âm của thành viên khác trong kênh thoại này khiến họ không thể nói hoặc nghe người khác nói."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to deafen other members in voice channels, which means they won’t be able to speak or hear others."
 msgstr "Cho phép thành viên tắt âm của thành viên khác trong kênh thoại khiến họ không thể nói hoặc nghe thấy người khác nói."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to delete or remove embeds from messages by other members in these channels."
 msgstr "Cho phép thành viên xóa hoặc gỡ bỏ các nội dung nhúng khỏi tin nhắn của các thành viên khác trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to delete or remove embeds from messages by other members in this channel."
 msgstr "Cho phép thành viên xóa hoặc gỡ bỏ các nội dung nhúng khỏi tin nhắn của các thành viên khác trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to delete or remove embeds from messages by other members."
 msgstr "Cho phép thành viên xóa hoặc gỡ bỏ các nội dung nhúng khỏi tin nhắn của thành viên khác."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to disconnect or move other members between voice channels that the member with this permission has access to."
 msgstr "Cho phép thành viên ngắt kết nối hoặc di chuyển các thành viên khác qua lại giữa các kênh thoại mà thành viên giữ quyền này có quyền truy cập."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to disconnect other members from these channels. They will also be able to move somebody into other channels that they have this permission in."
 msgstr "Cho phép thành viên ngắt kết nối thành viên khác ra khỏi các kênh này. Thành viên cũng có thể di chuyển thành viên khác sang các kênh khác mà họ có quyền truy cập."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to disconnect other members from this channel. They will also be able to move somebody into other channels that they have this permission in."
 msgstr "Cho phép thành viên ngắt kết nối thành viên khác ra khỏi kênh này. Thành viên cũng có thể di chuyển thành viên khác sang các kênh khác mà họ có quyền truy cập."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to edit and cancel events in these channels."
 msgstr "Cho phép thành viên chỉnh sửa và hủy sự kiện trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to edit and cancel events in this channel."
 msgstr "Cho phép thành viên chỉnh sửa và hủy sự kiện trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to edit and cancel events."
 msgstr "Cho phép thành viên chỉnh sửa và hủy sự kiện."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to edit or remove custom emoji, stickers, and sounds in this server."
 msgstr "Cho phép thành viên chỉnh sửa hoặc xóa emoji, sticker và âm thanh tùy chỉnh trong máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to invite new people to this server via a direct invite link to these channels."
 msgstr "Cho phép thành viên mời người mới vào máy chủ thông qua liên kết mời trực tiếp đến các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to invite new people to this server via a direct invite link to this channel."
 msgstr "Cho phép thành viên mời người mới vào máy chủ thông qua liên kết mời trực tiếp đến kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to invite new people to this server via a direct invite link to this channel. The recipient will automatically join the voice channel if they have permission to connect."
 msgstr "Cho phép thành viên mời người mới vào máy chủ thông qua lên kết mời trực tiếp đến kênh này. Người được mời sẽ tự động tham gia kênh thoại nếu họ có quyền kết nối đến kênh đó."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to invite new people to this server."
 msgstr "Cho phép thành viên mời người mới vào máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join these voice channels and hear others."
 msgstr "Cho phép thành viên tham gia các kênh thoại này và nghe các thành viên khác nói."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join these voice channels and hear others. Disabling this and the View Channel permissions for @everyone will make these channels private."
 msgstr "Cho phép thành viên tham gia các kênh thoại này và nghe những thành viên khác nói. Nếu không cấp cho @everyone quyền này và quyền Xem Kênh, kênh sẽ bị chuyển thành kênh riêng tư."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join this voice channel and hear others."
 msgstr "Cho phép thành viên tham gia kênh thoại này và nghe các thành viên khác nói."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to join this voice channel and hear others. Disabling this and the View Channel permissions for @everyone will make this channel private."
 msgstr "Cho phép thành viên tham gia kênh thoại này và nghe các thành viên khác nói. Nếu không cấp cho @everyone quyền này và quyền Xem Kênh, kênh sẽ bị chuyển thành kênh riêng tư."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to join voice channels and hear others."
 msgstr "Cho phép thành viên tham gia kênh thoại và nghe các thành viên khác nói."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to mute other members in these voice channels for everyone."
 msgstr "Cho phép thành viên tắt âm của thành viên khác trong các kênh thoại dành cho tất cả mọi người này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to mute other members in this voice channel for everyone."
 msgstr "Cho phép thành viên tắt âm của thành viên khác trong kênh thoại dành cho tất cả mọi người này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to mute other members in voice channels for everyone."
 msgstr "Cho phép thành viên tắt âm của thành viên khác trong các kênh thoại dành cho tất cả mọi người."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to permanently ban and delete the message history of other members from this server."
 msgstr "Cho phép thành viên cấm vĩnh viễn và xóa lịch sử tin nhắn của các thành viên khác từ máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to pin or unpin any message in these channels."
 msgstr "Cho phép thành viên ghim hoặc bỏ ghim bất kỳ tin nhắn nào trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to pin or unpin any message in this channel."
 msgstr "Cho phép các thành viên ghim hoặc bỏ ghim tin nhắn bất kỳ trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to pin or unpin any message."
 msgstr "Cho phép thành viên ghim hoặc bỏ ghim tin nhắn bất kỳ."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to read previous messages sent in channels. If this permission is disabled, members only see messages sent when they are online. This does not fully apply to threads and forum posts."
 msgstr "Cho phép thành viên đọc các tin nhắn đã được gửi trước đó trong kênh. Nếu không cấp quyền này, thành viên sẽ chỉ nhìn thấy các tin nhắn được gửi khi họ đang trực tuyến. Tùy chọn này không áp dụng hoàn toàn với các bài đăng chủ đề và diễn đàn."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to read previous messages sent in these channels. If this permission is disabled, members only see messages sent when they are online."
 msgstr "Cho phép thành viên đọc các tin nhắn đã được gửi trước đó trong các kênh này. Nếu không cấp quyền này, thành viên sẽ chỉ nhìn thấy các tin nhắn được gửi khi họ đang trực tuyến."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to read previous messages sent in this channel. If this permission is disabled, members only see messages sent when they are online."
 msgstr "Cho phép thành viên đọc các tin nhắn đã được gửi trước đó trong kênh này. Nếu không cấp quyền này, thành viên sẽ chỉ nhìn thấy các tin nhắn được gửi khi họ đang trực tuyến."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to rename, delete, close, and turn on slow mode for threads and posts in these channels. They can also view private threads."
 msgstr "Cho phép các thành viên đổi tên, xóa, đóng và bật chế độ chậm cho chủ đề và bài đăng trong những kênh này. Họ cũng có thể xem các chủ đề riêng tư."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to rename, delete, close, and turn on slow mode for threads and posts. They can also view private threads."
 msgstr "Cho phép các thành viên đổi tên, xóa, đóng và bật chế độ chậm cho chủ đề và bài đăng. Họ cũng có thể xem các chủ đề riêng tư."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to rename, delete, close, and turn on slow mode for threads in this channel. They can also view private threads."
 msgstr "Cho phép các thành viên đổi tên, xóa, đóng và bật chế độ chậm cho chủ đề trong kênh này. Họ cũng có thể xem các chủ đề riêng tư."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send messages in these channels without being affected by slowmode."
 msgstr "Cho phép thành viên gửi tin nhắn trong các kênh này mà không chịu ảnh hưởng từ chế độ chậm."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send messages in this channel without being affected by slowmode."
 msgstr "Cho phép thành viên gửi tin nhắn trong kênh này mà không chịu ảnh hưởng từ chế độ chậm."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send messages in this channel."
 msgstr "Cho phép thành viên gửi tin nhắn trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send messages without being affected by slowmode."
 msgstr "Cho phép thành viên gửi tin nhắn mà không chịu ảnh hưởng từ chế độ chậm."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send sounds from server soundboard in these voice channels."
 msgstr "Cho phép thành viên gửi âm thanh từ bảng âm thanh của server vào các kênh nói này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send sounds from server soundboard in this voice channel."
 msgstr "Cho phép thành viên gửi âm thanh từ bảng âm thanh của server vào kênh nói này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send sounds from server soundboard."
 msgstr "Cho phép thành viên gửi âm thanh từ Biểu Cảm Tiếng từ máy chủ."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send text-to-speech messages by starting a message with /tts. These messages can be heard by anyone focused on the channel."
 msgstr "Cho phép thành viên gửi tin nhắn \"văn bản thành giọng nói\" bằng cách nhập lệnh /tts vào đầu tin nhắn. Tất cả thành viên đang hoạt động trong kênh đều có thể nghe được tin nhắn này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send text-to-speech messages in these channels by starting a message with /tts. These messages can be heard by anyone focused on that channel."
 msgstr "Cho phép thành viên gửi tin nhắn \"văn bản thành giọng nói\" trong các kênh này bằng cách nhập lệnh /tts vào đầu tin nhắn. Tất cả thành viên đang hoạt động trong kênh đó đều có thể nghe được tin nhắn này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send text-to-speech messages in this channel by starting a message with /tts. These messages can be heard by anyone focused on this channel."
 msgstr "Cho phép thành viên gửi tin nhắn \"văn bản thành giọng nói\" trong kênh này bằng cách nhập lệnh /tts vào đầu tin nhắn. Tất cả thành viên đang hoạt động trong kênh đều có thể nghe được tin nhắn này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send voice messages in these channels. Requires the \"Attach Files\" permission as well."
 msgstr "Cho phép thành viên gửi tin nhắn thoại trong những kênh này. Cần có quyền hạn \"Đính kèm tập tin\"."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to send voice messages in this channel. Requires the \"Attach Files\" permission as well."
 msgstr "Cho phép thành viên gửi tin nhắn thoại trong kênh này. Cần có quyền hạn \"Đính kèm tập tin\"."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to send voice messages."
 msgstr "Cho phép thành viên gửi tin nhắn thoại."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to share their video, screen share, or stream a game in these voice channels."
 msgstr "Cho phép thành viên chia sẻ video, chia sẻ màn hình, hoặc stream game trong các kênh thoại này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to share their video, screen share, or stream a game in this server."
 msgstr "Cho phép thành viên chia sẻ video, chia sẻ màn hình, hoặc stream game trong máy chủ này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to share their video, screen share, or stream a game in this voice channel."
 msgstr "Cho phép thành viên chia sẻ video, chia sẻ màn hình, hoặc stream game trong kênh thoại này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to speak in these voice channels by simply talking. If this permission is disabled, members are required to use Push-to-talk. Good for controlling background noise or noisy members."
 msgstr "Cho phép thành viên chỉ cần nói là những thành viên khác trong các kênh thoại này đều có thể nghe được. Nếu không cấp quyền này, thành viên sẽ phải sử dụng tính năng \"Nhấn để nói\" (Push-to-talk) để nói chuyện. Tính năng này phù hợp với các thành viên có không gian xung quanh ồn ào."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to speak in this voice channel by simply talking. If this permission is disabled, members are required to use Push-to-talk. Good for controlling background noise or noisy members."
 msgstr "Cho phép thành viên chỉ cần nói là những thành viên khác trong kênh thoại này đều có thể nghe được. Nếu không cấp quyền này, thành viên sẽ phải sử dụng tính năng \"Nhấn để nói\" (Push-to-talk) để nói chuyện. Tính năng này phù hợp với các thành viên có không gian xung quanh ồn ào."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to speak in voice channels by simply talking. If this permission is disabled, members are required to use Push-to-talk. Good for controlling background noise or noisy members."
 msgstr "Cho phép thành viên chỉ cần nói là những thành viên khác trong các kênh thoại đều có thể nghe được. Nếu không cấp quyền này, thành viên sẽ phải sử dụng tính năng \"Nhấn để nói\" (Push-to-talk) để nói chuyện. Tính năng này phù hợp với các thành viên có không gian xung quanh ồn ào."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to talk in these voice channels. If this permission is disabled, members are default muted until somebody with the “Mute Members” permission un-mutes them."
 msgstr "Cho phép thành viên trò chuyện trong các kênh thoại này. Nếu không cấp quyền này, thành viên đó sẽ bị mặc định tắt âm cho đến khi một thành viên nào đó có quyền \"Tắt Âm Thành Viên\" bỏ tắt mic cho họ."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to talk in this voice channel. If this permission is disabled, members are default muted until somebody with the “Mute Members” permission un-mutes them."
 msgstr "Cho phép thành viên trò chuyện trong kênh thoại này. Nếu không cấp quyền này, thành viên đó sẽ bị mặc định tắt âm cho đến khi một thành viên nào đó có quyền \"Tắt Âm Thành Viên\" bỏ tắt mic cho họ."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to talk in voice channels. If this permission is disabled, members are default muted until somebody with the “Mute Members” permission un-mutes them."
 msgstr "Cho phép thành viên trò chuyện trong kênh thoại. Nếu không cấp quyền này, thành viên đó sẽ bị mặc định tắt âm cho đến khi một thành viên nào đó có quyền \"Tắt Âm Thành Viên\" bỏ tắt mic cho họ."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to upload files or media in text channels."
 msgstr "Cho phép thành viên tải lên tệp hoặc tệp media trong kênh chat."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to upload files or media in these channels."
 msgstr "Cho phép thành viên tải lên tệp hoặc tệp media trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to upload files or media in this channel."
 msgstr "Cho phép thành viên tải lên tệp hoặc tệp media trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use @everyone (everyone in the server) or @here (only online members in that channel). They can also @mention all roles, even if the role’s “Allow anyone to mention this role” permission is disabled."
 msgstr "Cho phép thành viên dùng @everyone (tất cả thành viên trong máy chủ) hoặc @here (chỉ các thành viên đang trực tuyến trong kênh đó). Thành viên cũng có thể sử dụng @mention tất cả các vai trò, ngay cả khi quyền \"Cho phép tất cả mọi người đề cập vai trò này\" của vai trò không được cấp."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use @everyone or @here (only online members) in these channels. They can also @mention all roles in these channels, even if the role’s “Allow anyone to mention this role” permission is disabled."
 msgstr "Cho phép thành viên dùng @everyone hoặc @here (chỉ các thành viên đang trực tuyến) trong các kênh này. Thành viên cũng có thể dùng @mention cho tất cả các vai trò trong các kênh này, ngay cả khi quyền \"Cho phép tất cả mọi người đề cập vai trò này\" của vai trò không được cấp."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use @everyone or @here (only online members) in this channel. They can also @mention all roles in this channel, even if the role’s “Allow anyone to mention this role” permission is disabled."
 msgstr "Cho phép thành viên dùng @everyone hoặc @here (chỉ các thành viên đang trực tuyến) trong kênh này. Thành viên cũng có thể dùng @mention cho tất cả các vai trò trong kênh này, ngay cả khi quyền \"Cho phép tất cả mọi người đề cập vai trò này\" của vai trò không được cấp."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use Activities in these channels."
 msgstr "Cho phép thành viên sử dụng Hoạt Động trong các kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use Activities in this channel."
 msgstr "Cho phép thành viên sử dụng Hoạt Động trong kênh này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use Activities."
 msgstr "Cho phép thành viên sử dụng Hoạt Động."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use commands from applications in these channels, including slash commands and context menu commands."
 msgstr "Cho phép thành viên sử dụng câu lệnh từ ứng dụng trong các kênh này, bao gồm lệnh slash và lệnh menu ngữ cảnh."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use commands from applications in this channel, including slash commands and context menu commands."
 msgstr "Cho phép thành viên sử dụng câu lệnh từ ứng dụng trong kênh này, bao gồm lệnh slash và lệnh menu ngữ cảnh."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use commands from applications, including slash commands and context menu commands."
 msgstr "Cho phép thành viên sử dụng câu lệnh từ ứng dụng, bao gồm lệnh slash và lệnh menu ngữ cảnh."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use emoji from other servers in these channels, if they’re a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng emoji của máy chủ khác trong các kênh này, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use emoji from other servers in this channel, if they’re a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng emoji của máy chủ khác trong kênh này, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use emoji from other servers, if they’re a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng emoji của máy chủ khác, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use sounds from other servers, if they're a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng âm thanh từ máy chủ khác, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use stickers from other servers in these channels, if they’re a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng sticker của máy chủ khác trong các kênh này, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to use stickers from other servers in this channel, if they’re a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng sticker của máy chủ khác trong kênh này, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to use stickers from other servers, if they’re a Discord Nitro member."
 msgstr "Cho phép thành viên sử dụng sticker của máy chủ khác, nếu thành viên đó có đăng ký Nitro."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to view a record of who made which changes in this server."
 msgstr "Cho phép thành viên xem lịch sử thay đổi trong máy chủ này."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to view channels by default (excluding private channels)."
 msgstr "Cho phép thành viên mặc định xem kênh (không tính kênh riêng tư)."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Allows members to view Server Insights, which shows data on community growth, engagement, and more. This will allow them to see certain data about channel activity, even for channels they cannot access."
 msgstr "Cho phép thành viên xem Thống Kê Máy Chủ, nơi hiển thị các dữ liệu về sự phát triển, tương tác của cộng đồng và nhiều thứ khác. Tùy chọn này cũng cho phép họ xem các dữ liệu nhất định về hoạt động của kênh, kể cả những kênh họ không thể truy cập."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view these channels by default."
 msgstr "Cho phép thành viên xem được những kênh này theo mặc định."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view these channels by default. Disabling this for @everyone will make text channels private. Disabling this and the Connect permission for @everyone will make voice channels private."
 msgstr "Cho phép thành viên xem được những kênh này theo mặc định. Nếu không cấp cho @everyone quyền này, kênh chat sẽ bị chuyển thành kênh riêng tư. Còn nếu không cấp cho @everyone quyền này và quyền Kết Nối, kênh thoại sẽ bị chuyển thành kênh riêng tư."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view this channel by default."
 msgstr "Cho phép thành viên xem được kênh này theo mặc định."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view this channel by default. Disabling this and the Connect permission for @everyone will make this channel private."
 msgstr "Cho phép thành viên xem được kênh này theo mặc định. Nếu không cấp cho @everyone quyền này và quyền Kết Nối, kênh sẽ bị chuyển thành kênh riêng tư."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Allows members to view this channel by default. Disabling this for @everyone will make this channel private."
 msgstr "Cho phép thành viên xem được kênh này theo mặc định. Nếu không cấp cho @everyone quyền này, kênh sẽ bị chuyển thành kênh riêng tư."
 
@@ -1237,7 +1237,7 @@ msgstr "Cho phép thành viên xem được kênh này theo mặc định. Nếu
 msgid "Always"
 msgstr "Luôn luôn"
 
-#: crates/icebreak-core/src/application/admin/server_settings/mod.rs
+#: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "An animated icon unlocks at boost level 1."
 msgstr "Biểu tượng hoạt động được giải khóa ở cấp độ tăng cường 1."
 
@@ -1345,7 +1345,7 @@ msgstr "Ứng dụng"
 msgid "Apps and bots allowed to use your Discord account."
 msgstr "Ứng dụng và bot được phép sử dụng tài khoản Discord của bạn."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Apps Permissions"
 msgstr "Quyền Hạn Ứng Dụng"
 
@@ -1405,7 +1405,7 @@ msgstr "Như chức năng \"Tìm hoặc bắt đầu cuộc trò chuyện\" củ
 msgid "Ask for a new invite"
 msgstr "Đề nghị một lời mời mới"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Attach Files"
 msgstr "Đính kèm tập tin"
 
@@ -1449,7 +1449,7 @@ msgstr "Tự động di chuyển các thành viên có thời gian không hoạt
 msgid "Automatically open Icebreak when your computer starts up"
 msgstr "Tự động mở Icebreak khi máy tính khởi động"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "AutoMod Block Message"
 msgstr "Tin nhắn bị AutoMod chặn"
 
@@ -1493,11 +1493,11 @@ msgstr "Các mã dự phòng chỉ được sử dụng một lần và dùng đ
 msgid "Ban"
 msgstr "Cấm"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Ban Member"
 msgstr "Cấm Thành Viên"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Ban Members"
 msgstr "Cấm Thành Viên"
 
@@ -1641,7 +1641,7 @@ msgstr "Duyệt chủ đề"
 msgid "Browse themes people made and install one."
 msgstr "Duyệt các chủ đề người khác tạo ra và cài đặt một chủ đề."
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Bulk Delete Messages"
 msgstr "Xóa Hàng Loạt Tin Nhắn"
 
@@ -1657,7 +1657,7 @@ msgstr "Nếu đặt kênh ở chế độ riêng tư, chỉ có thành viên v�
 msgid "By making a channel private, only select members and roles will have access to view or connect to this channel."
 msgstr "Nếu đặt kênh ở chế độ riêng tư, chỉ có thành viên và vai trò được chọn mới có quyền truy cập để xem hoặc kết nối với kênh này."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Bypass Slowmode"
 msgstr "Bỏ Qua Chế Độ Chậm"
 
@@ -1697,11 +1697,11 @@ msgstr "Hủy bỏ"
 msgid "cancel"
 msgstr "Hủy bỏ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Cancel AutoMod Rule"
 msgstr "Hủy Quy Tắc AutoMod"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Cancel Event"
 msgstr "Hủy Sự Kiện"
 
@@ -1753,7 +1753,7 @@ msgstr "Thay Đổi Kiểu Tên Hiển Thị"
 msgid "Change friend nickname"
 msgstr "Đổi Biệt danh Bạn bè"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Change Nickname"
 msgstr "Đổi Biệt Danh"
 
@@ -2101,7 +2101,7 @@ msgstr "Xác nhận trên điện thoại của bạn"
 msgid "Confirming..."
 msgstr "Đang xác nhận..."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Connect"
 msgstr "Kết nối"
 
@@ -2301,7 +2301,7 @@ msgstr "Tạo chủ đề"
 msgid "Create an invite link anyone can use to join, or invite friends directly."
 msgstr "Tạo liên kết mời để bất kỳ ai cũng có thể dùng để tham gia hoặc mời bạn bè trực tiếp."
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create AutoMod Rule"
 msgstr "Tạo Quy Tắc AutoMod"
 
@@ -2309,7 +2309,7 @@ msgstr "Tạo Quy Tắc AutoMod"
 msgid "Create category"
 msgstr "Tạo Danh Mục"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/servers.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/servers.rs
 msgid "Create Channel"
 msgstr "Tạo kênh"
 
@@ -2317,27 +2317,27 @@ msgstr "Tạo kênh"
 msgid "Create channel"
 msgstr "Tạo kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Channel Permissions"
 msgstr "Tạo Quyền Cho Kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Customization Question"
 msgstr "Tạo câu hỏi tùy chỉnh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Emoji"
 msgstr "Tạo Emoji"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Event"
 msgstr "Tạo Sự kiện"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Events"
 msgstr "Tạo Sự kiện"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Expressions"
 msgstr "Tạo Biểu Cảm"
 
@@ -2345,11 +2345,11 @@ msgstr "Tạo Biểu Cảm"
 msgid "Create Group DM"
 msgstr "Tạo tin nhắn nhóm riêng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Integration"
 msgstr "Tạo Tích Hợp"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Invite"
 msgstr "Tạo Lời Mời"
 
@@ -2361,7 +2361,7 @@ msgstr "Tạo Lời Mời"
 msgid "Create Invite Link"
 msgstr "Tạo liên kết mời"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Onboarding"
 msgstr "Tạo Hướng Dẫn Làm Quen"
 
@@ -2369,31 +2369,31 @@ msgstr "Tạo Hướng Dẫn Làm Quen"
 msgid "Create Poll"
 msgstr "Tạo khảo sát"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Polls"
 msgstr "Tạo khảo sát"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Private Threads"
 msgstr "Tạo Các Chủ Đề Riêng Tư"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Public Threads"
 msgstr "Tạo Chủ Đề Công Khai"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "Create Role"
 msgstr "Tạo Vai Trò"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Server Guide"
 msgstr "Tạo Hướng Dẫn Máy Chủ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Soundboard Sound"
 msgstr "Tạo âm thanh Biểu Cảm Tiếng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Sticker"
 msgstr "Tạo Sticker"
 
@@ -2401,7 +2401,7 @@ msgstr "Tạo Sticker"
 msgid "Create text channel"
 msgstr "Tạo Kênh Chat"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Create Thread"
 msgstr "Tạo Chủ Đề"
 
@@ -2409,11 +2409,11 @@ msgstr "Tạo Chủ Đề"
 msgid "Create voice channel"
 msgstr "Tạo kênh đàm thoại"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Voice Channel Status"
 msgstr "Tạo trạng thái Kênh thoại"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Create Webhook"
 msgstr "Tạo Webhook"
 
@@ -2533,7 +2533,7 @@ msgstr "Ngày/Tháng/Năm"
 msgid "Deafen"
 msgstr "Tắt tiếng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Deafen Members"
 msgstr "Tắt nghe thành viên"
 
@@ -2609,7 +2609,7 @@ msgstr "Xóa mục"
 msgid "Delete category"
 msgstr "Xóa mục"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Delete Channel"
 msgstr "Xóa kênh"
 
@@ -2617,23 +2617,23 @@ msgstr "Xóa kênh"
 msgid "Delete channel"
 msgstr "Xóa kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Channel Permissions"
 msgstr "Xóa Quyền Của Kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Customization Question"
 msgstr "Xóa câu hỏi tùy chỉnh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Emoji"
 msgstr "Xóa Emoji"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Integration"
 msgstr "Xóa Tích Hợp"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Invite"
 msgstr "Xóa Lời Mời"
 
@@ -2653,7 +2653,7 @@ msgstr "Xoá tin nhắn"
 msgid "delete message"
 msgstr "Xoá tin nhắn"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Messages"
 msgstr "Xóa Các Tin Nhắn"
 
@@ -2665,7 +2665,7 @@ msgstr "Xóa Cài Đặt Quyền"
 msgid "Delete post"
 msgstr "Xóa bài đăng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs
 msgid "Delete Role"
 msgstr "Xóa Vai Trò"
 
@@ -2677,11 +2677,11 @@ msgstr "Xóa máy chủ"
 msgid "Delete Sound"
 msgstr "Xóa âm thanh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Soundboard Sound"
 msgstr "Xóa âm thanh Biểu Cảm Tiếng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Sticker"
 msgstr "Xóa Sticker"
 
@@ -2697,7 +2697,7 @@ msgstr "XÓA TIN NHẮN CỦA HỌ TỪ"
 msgid "Delete theme"
 msgstr "Xóa chủ đề"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Thread"
 msgstr "Xóa Chủ Đề"
 
@@ -2705,11 +2705,11 @@ msgstr "Xóa Chủ Đề"
 msgid "Delete thread"
 msgstr "Xóa Chủ Đề"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Delete Voice Channel Status"
 msgstr "Xóa trạng thái Kênh thoại"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs
 msgid "Delete Webhook"
 msgstr "Xóa Webhook"
 
@@ -2813,7 +2813,7 @@ msgstr "Loại bỏ thay đổi chưa được lưu?"
 msgid "Disconnect"
 msgstr "Ngắt kết nối"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Disconnect Member"
 msgstr "Ngắt Kết Nối Thành Viên"
 
@@ -3105,7 +3105,7 @@ msgstr "Ảnh hưởng đến"
 msgid "Either way, your phone gets notifications while you're away."
 msgstr "Dù sao đi nữa, điện thoại bạn sẽ nhận được thông báo khi bạn đang vắng mặt."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Embed Links"
 msgstr "Nhúng liên kết"
 
@@ -3157,7 +3157,7 @@ msgstr "Mã hóa luồng bằng card đồ họa"
 msgid "End Poll Now"
 msgstr "Kết thúc khảo sát ngay"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "End Stage"
 msgstr "Kết thúc Sân Khấu"
 
@@ -3265,7 +3265,7 @@ msgstr "Thể tích sự kiện"
 msgid "Events"
 msgstr "Sự Kiện"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Events Permissions"
 msgstr "Quyền Hạn trong Sự Kiện"
 
@@ -3387,7 +3387,7 @@ msgstr "Định dạng bổ sung"
 msgid "Favorites"
 msgstr "Ưa thích"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Feature Item on Home"
 msgstr "Mục Nổi Bật Trên Trang Chủ"
 
@@ -3667,15 +3667,15 @@ msgstr "Hoạt động trong game"
 msgid "Gaming"
 msgstr "Gaming"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "General Category Permissions"
 msgstr "Quyền Tổng Quát Danh Mục"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "General Channel Permissions"
 msgstr "Quyền Tổng Quát Kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "General Server Permissions"
 msgstr "Quyền Tổng Quát Máy Chủ"
 
@@ -3715,11 +3715,11 @@ msgstr "Gg"
 msgid "GIFs"
 msgstr "GIFs"
 
-#: crates/icebreak-core/src/application/state/channel_settings/mod.rs
+#: crates/icebreak-app-state/src/state/channel_settings/mod.rs
 msgid "Give it a name."
 msgstr "Đặt tên cho nó"
 
-#: crates/icebreak-core/src/application/state/server_settings/roles.rs
+#: crates/icebreak-app-state/src/state/server_settings/roles.rs
 msgid "Give the role a name."
 msgstr "Đặt tên cho vai trò"
 
@@ -4411,11 +4411,11 @@ msgstr "Đã tham gia"
 msgid "JOINED DISCORD"
 msgstr "Đã Tham Gia Discord"
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Joined Discord (Newest first)"
 msgstr "Đã tham gia Discord (mới nhất trước)"
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Joined Discord (Oldest first)"
 msgstr "Đã tham gia Discord (lâu nhất trước)"
 
@@ -4495,15 +4495,15 @@ msgstr "Phím tắt có thể tắt âm thanh, ngưng âm thanh hoặc nói từ
 msgid "Kick"
 msgstr "Khai trừ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Kick Member"
 msgstr "Loại Bỏ Thành Viên"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Kick Members"
 msgstr "Khai trừ thành viên"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Kick will remove other members from this server. Kicked members will be able to rejoin if they have another invite. If the server enables Member Requirements, this permission enables the ability to approve or reject members who request to join."
 msgstr "Tính năng Đuổi sẽ xóa các thành viên khác khỏi máy chủ này. Thành viên bị đuổi có thể tham gia lại nếu nhận được lời mời khác. Nếu máy chủ kích hoạt Yêu Cầu Đối Với Thành Viên, quyền này cho phép chấp thuận hoặc từ chối các thành viên yêu cầu tham gia vào máy chủ."
 
@@ -4515,7 +4515,7 @@ msgstr "Đuổi {}"
 msgid "Kick {}?"
 msgstr "Bắt khỏi {}?"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Kick, Approve, and Reject Members"
 msgstr "Đuổi, Chấp thuận và Từ chối Thành viên"
 
@@ -4879,19 +4879,19 @@ msgstr "Đang tạo liên kết..."
 msgid "Manage Accounts"
 msgstr "Quản Lý Tài Khoản"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/group.rs
 msgid "Manage Channel"
 msgstr "Quản lý kênh"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Channels"
 msgstr "Quản Lý Kênh"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Events"
 msgstr "Quản Lý Sự Kiện"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Expressions"
 msgstr "Quản lý biểu cảm"
 
@@ -4899,15 +4899,15 @@ msgstr "Quản lý biểu cảm"
 msgid "Manage Members ({})"
 msgstr "Quản Lý thành viên ({})"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Messages"
 msgstr "Quản lý tin nhắn"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Nicknames"
 msgstr "Quản Lý Biệt Danh"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Manage Permissions"
 msgstr "Quản lý quyền hạn"
 
@@ -4915,23 +4915,23 @@ msgstr "Quản lý quyền hạn"
 msgid "Manage Privacy"
 msgstr "Quản lý bảo mật"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Roles"
 msgstr "Quản Lý Vai Trò"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Server"
 msgstr "Quản lý phòng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Manage Threads"
 msgstr "Quản Lý Chủ Đề"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Threads and Posts"
 msgstr "Quản lý chủ đề và bài đăng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Manage Webhooks"
 msgstr "Quản lý Webhook"
 
@@ -5027,11 +5027,11 @@ msgstr "Gia Nhập Từ"
 msgid "Member Since"
 msgstr "Gia Nhập Từ"
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Member Since (Newest first)"
 msgstr "Gia nhập từ (mới nhất trước)"
 
-#: crates/icebreak-core/src/application/state/server_settings/members.rs
+#: crates/icebreak-app-state/src/state/server_settings/members.rs
 msgid "Member Since (Oldest first)"
 msgstr "Gia nhập từ (lâu nhất trước)"
 
@@ -5075,11 +5075,11 @@ msgstr "Các thành viên sử dụng màu của vai trò cao nhất trong danh 
 msgid "Members will be restricted to sending one message and creating one thread per this interval, unless they have Bypass Slowmode, Manage Channel or Manage Messages permissions."
 msgstr "Thành viên sẽ bị giới hạn chỉ gửi một tin nhắn và tạo một chủ đề trong khoảng thời gian này, trừ khi họ có quyền Bypass Slowmode, Quản lý Kênh hoặc Quản lý Tin nhắn."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Members with this permission will have every permission and will also bypass all channel specific permissions or restrictions (for example, these members would get access to all private channels)."
 msgstr "Các thành viên có quyền này sẽ có tất cả các quyền và sẽ vượt qua mọi hạn chế hoặc quy định cụ thể của kênh (ví dụ: các thành viên này sẽ có quyền truy cập vào tất cả các kênh riêng tư)."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr "Quyền Thành Viên"
 
@@ -5087,7 +5087,7 @@ msgstr "Quyền Thành Viên"
 msgid "Mention"
 msgstr "Đề cập"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Mention @everyone, @here, and All Roles"
 msgstr "Đề cập @everyone, @here và Tất Cả Vai Trò"
 
@@ -5227,7 +5227,7 @@ msgstr "Đã chơi nhiều nhất: {}h"
 msgid "Motion"
 msgstr "Chuyển động"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Move Channel"
 msgstr "Di chuyển Kênh"
 
@@ -5235,15 +5235,15 @@ msgstr "Di chuyển Kênh"
 msgid "Move Down"
 msgstr "Chuyển xuống"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Move Member"
 msgstr "Di Chuyển Thành Viên"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Move Members"
 msgstr "Di chuyển thành viên"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Move Role"
 msgstr "Di chuyển Vai trò"
 
@@ -5299,7 +5299,7 @@ msgstr "Tắt Âm Kênh"
 msgid "Mute folder"
 msgstr "Tắt thư mục"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Mute Members"
 msgstr "Tắt âm thành viên"
 
@@ -6328,7 +6328,7 @@ msgstr "Ghim"
 msgid "Pin channel to top"
 msgstr "Ghim kênh lên đầu"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Pin Message"
 msgstr "Ghim tin nhắn"
 
@@ -6336,7 +6336,7 @@ msgstr "Ghim tin nhắn"
 msgid "Pin message"
 msgstr "Ghim tin nhắn"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Pin Messages"
 msgstr "Ghim Tin Nhắn"
 
@@ -6516,7 +6516,7 @@ msgstr "Kênh trước"
 msgid "Primary"
 msgstr "Chính"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Priority Speaker"
 msgstr "Người Nói Ưu Tiên"
 
@@ -6604,7 +6604,7 @@ msgstr "Lời khuyên "
 msgid "Proxy"
 msgstr "Trung gian"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Prune Members"
 msgstr "Lọc thành viên"
 
@@ -6672,7 +6672,7 @@ msgstr "Tương tác với bài đăng"
 msgid "Reactions"
 msgstr "Biểu Cảm"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Read Message History"
 msgstr "Xem lịch sử tin nhắn"
 
@@ -6856,7 +6856,7 @@ msgstr "Bỏ Chế Độ Ở Trên Cùng"
 msgid "Remove Icon"
 msgstr "Loại bỏ biểu tượng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Remove Item from Home"
 msgstr "Gỡ bỏ Mục khỏi Trang chủ"
 
@@ -6936,7 +6936,7 @@ msgstr "Trả lời"
 msgid "Replying to {0}: {1}"
 msgstr "Trả lời {0}: {1}"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Request to Speak"
 msgstr "Yêu cầu để Nói"
 
@@ -7040,7 +7040,7 @@ msgstr "MÀU VAI TRÒ"
 msgid "ROLE ICON"
 msgstr "Biểu tượng vai trò"
 
-#: crates/icebreak-core/src/application/admin/server_settings/mod.rs
+#: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "Role icons must be under 256 KB."
 msgstr "Biểu tượng vai trò phải dưới 256 KB."
 
@@ -7352,19 +7352,19 @@ msgstr "Gửi Yêu Cầu Kết Bạn"
 msgid "Send helpful tips for server setup."
 msgstr "Gửi các chỉ dẫn hữu ích cho việc thiết lập máy chủ."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Send Messages"
 msgstr "Gửi tin nhắn"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Messages and Create Posts"
 msgstr "Gửi tin nhắn và tạo bài đăng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Send Messages in Threads"
 msgstr "Gửi Tin Nhắn trong Chủ Đề"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Messages in Threads and Posts"
 msgstr "Gửi tin nhắn trong chủ đề và bài đăng"
 
@@ -7380,15 +7380,15 @@ msgstr "Gửi yêu cầu"
 msgid "Send someone a friend request on Discord with their username."
 msgstr "Gửi yêu cầu bạn bè trên Discord với tên người dùng của họ."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Text-to-Speech Messages"
 msgstr "Gửi Tin Nhắn Văn Bản Thành Giọng Nói"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Send TTS Messages"
 msgstr "Gửi tin nhắn TTS"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Send Voice Messages"
 msgstr "Gửi tin nhắn thoại"
 
@@ -7544,7 +7544,7 @@ msgstr "Điều chỉnh mức âm lượng của từng âm thanh, theo tỷ l�
 msgid "Set up a keyring"
 msgstr "Cấu hình khóa đựng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Set Voice Channel Status"
 msgstr "Đặt trạng thái Kênh Thoại"
 
@@ -7948,7 +7948,7 @@ msgstr "Khoảng Cách Giữa Các Nhóm Tin Nhắn"
 msgid "SPAM — {}"
 msgstr "TIN NHẮN RÁC — {}"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
 msgstr "Nói"
 
@@ -7992,7 +7992,7 @@ msgstr "Spoiler"
 msgid "Stable"
 msgstr "Ổn định"
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Stage Channel Permissions"
 msgstr "Quyền của Kênh Sân khấu"
 
@@ -8024,7 +8024,7 @@ msgstr "Bắt đầu Icebreak ở nền, không làm phiền bạn."
 msgid "Start Icebreak minimized"
 msgstr "Bắt đầu Icebreak ở chế độ thu nhỏ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Start Stage"
 msgstr "Bắt đầu Sân Khấu"
 
@@ -8348,7 +8348,7 @@ msgstr "Văn bản"
 msgid "Text after Playing (up to 128 characters)"
 msgstr "Văn bản sau \"Đang chơi\" (tối đa 128 ký tự)"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Text Channel Permissions"
 msgstr "Quyền Kênh Tin Nhắn"
 
@@ -8732,7 +8732,7 @@ msgstr "Form này có phần Icebreak chưa thể điền. Sử dụng trong Dis
 msgid "This group has no room for more."
 msgstr "Nhóm này không còn chỗ cho thêm nữa."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "This is a dangerous permission to grant."
 msgstr "Quyền này rất nguy hiểm nếu cấp cho người dùng."
 
@@ -8812,7 +8812,7 @@ msgstr "Vai trò này được quản lý tự động bởi một tích hợp."
 msgid "This role is automatically managed by Discord for Server Boosting. It cannot be manually assigned to members or deleted."
 msgstr "Vai trò này được Discord tự động quản lý trong mục Nâng Cấp Máy Chủ. Không thể xóa hoặc phân công vai trò này cho các thành viên theo cách thủ công được."
 
-#: crates/icebreak-core/src/application/state/server_settings/expressions.rs
+#: crates/icebreak-app-state/src/state/server_settings/expressions.rs
 msgid "This server does not have any open emoji slots!"
 msgstr "Máy chủ này không có ô emoji trống nào!"
 
@@ -8896,7 +8896,7 @@ msgstr "Hết thời gian trong {}"
 msgid "Timeout"
 msgstr "Hạn chế"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "Hạn chế thành viên"
 
@@ -8912,7 +8912,7 @@ msgstr "Tiêu đề"
 msgid "Title bar"
 msgstr "Cửa sổ tiêu đề"
 
-#: crates/icebreak-core/src/application/state/server_settings/safety.rs
+#: crates/icebreak-app-state/src/state/server_settings/safety.rs
 msgid "To change this setting, first enable 2FA on your account."
 msgstr "Để thay đổi cài đặt này, hãy bật 2FA trên tài khoản của bạn trước."
 
@@ -9080,7 +9080,7 @@ msgstr "Không khả dụng"
 msgid "Unavailable application"
 msgstr "Ứng dụng không khả dụng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Unban Member"
 msgstr "Bỏ Cấm Thành Viên"
 
@@ -9196,7 +9196,7 @@ msgstr "Bỏ ghim"
 msgid "Unpin channel"
 msgstr "Bỏ ghim Kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Unpin Message"
 msgstr "Bỏ ghim tin nhắn"
 
@@ -9236,7 +9236,7 @@ msgstr "Cập nhật"
 msgid "Update and restart"
 msgstr "Cập nhật và khởi động lại"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update AutoMod Rule"
 msgstr "Cập Nhật Quy Tắc AutoMod"
 
@@ -9244,11 +9244,11 @@ msgstr "Cập Nhật Quy Tắc AutoMod"
 msgid "Update available · {}"
 msgstr "Có bản cập nhật mới · {}"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Channel"
 msgstr "Cập nhật Kênh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Channel Permissions"
 msgstr "Cập Nhật Quyền Cho Kênh"
 
@@ -9256,71 +9256,71 @@ msgstr "Cập Nhật Quyền Cho Kênh"
 msgid "Update checks are turned off."
 msgstr "Kiểm tra cập nhật đã bị tắt."
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Command Permissions"
 msgstr "Cập nhật quyền sử dụng lệnh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Customization Question"
 msgstr "Cập nhật câu hỏi tùy chỉnh"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Emoji"
 msgstr "Cập nhật Emoji"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Event"
 msgstr "Cập nhật Sự kiện"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Integration"
 msgstr "Cập Nhật Tích Hợp"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Invite"
 msgstr "Cập Nhật Lời Mời"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Member"
 msgstr "Cập nhật Thành Viên"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Member Roles"
 msgstr "Cập nhật Vai Trò Thành Viên"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Onboarding"
 msgstr "Cập nhật Hướng Dẫn Làm Quen"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Role"
 msgstr "Cập nhật Vai Trò"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Server"
 msgstr "Cập nhật Máy chủ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Server Guide"
 msgstr "Cập nhật Hướng Dẫn Máy Chủ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Soundboard Sound"
 msgstr "Cập nhật âm thanh Biểu Cảm Tiếng"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Stage"
 msgstr "Cập nhật Sân Khấu"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Sticker"
 msgstr "Cập nhật Sticker"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Thread"
 msgstr "Cập Nhật Chủ Đề"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "Update Webhook"
 msgstr "Cập nhật Webhook"
 
@@ -9420,11 +9420,11 @@ msgstr "Sử dụng mã khóa hoặc mã bảo mật"
 msgid "Use a token"
 msgstr "Sử dụng token"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Activities"
 msgstr "Sử dụng Hoạt động"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Application Commands"
 msgstr "Sử Dụng Câu Lệnh Ứng Dụng"
 
@@ -9440,19 +9440,19 @@ msgstr "Sử dụng mặc định của kênh"
 msgid "Use Emoji"
 msgstr "Sử dụng biểu tượng cảm xúc"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Apps"
 msgstr "Dùng ứng dụng mở rộng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Emoji"
 msgstr "Dùng Emoji Mở Rộng"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Sounds"
 msgstr "Dùng âm thanh bên ngoài"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use External Stickers"
 msgstr "Dùng Sticker Mở Rộng"
 
@@ -9476,7 +9476,7 @@ msgstr "Sử dụng vai trò để phân nhóm các thành viên máy chủ và 
 msgid "Use server default"
 msgstr "Sử dụng Mặc Định Máy Chủ"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Soundboard"
 msgstr "Dùng Biểu Cảm Tiếng"
 
@@ -9488,7 +9488,7 @@ msgstr "Sử dụng biểu tượng ứng dụng trong thanh hệ thống"
 msgid "Use the system title bar"
 msgstr "Sử dụng thanh tiêu đề hệ thống"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Use Voice Activity"
 msgstr "Sử dụng chế độ tự động nhận diện giọng nói"
 
@@ -9580,7 +9580,7 @@ msgstr "Xác minh thiết bị này để gửi tin nhắn"
 msgid "Verify with something else"
 msgstr "Xác minh bằng tính năng khác"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Video"
 msgstr "Video"
 
@@ -9604,15 +9604,15 @@ msgstr "Xem tất cả các tin nhắn chưa đọc ›"
 msgid "VIEW AS"
 msgstr "Xem theo"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "View Audit Log"
 msgstr "Xem Nhật Ký Chỉnh Sửa"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/group.rs
 msgid "View Channel"
 msgstr "Xem Kênh"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "View Channels"
 msgstr "Xem Các Kênh"
 
@@ -9644,11 +9644,11 @@ msgstr "Xem bản phát hành"
 msgid "View Server Icon"
 msgstr "Xem biểu tượng server"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "View Server Insights"
 msgstr "Xem Thống Kê Máy Chủ"
 
-#: crates/icebreak-core/src/application/state/server_settings/audit_log.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
 msgid "View Server Subscription Insights"
 msgstr "Xem Thống Kê Gói Đăng Ký Máy Chủ"
 
@@ -9684,11 +9684,11 @@ msgstr "Hoạt Động Âm Thanh Voice"
 msgid "Voice activity sends when you speak. Push to talk sends while you hold a key."
 msgstr "Gửi hoạt động giọng nói khi bạn nói. Chế độ nhấn nút phát khi bạn giữ phím."
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs
 msgid "Voice Channel Chat Permissions"
 msgstr "Quyền Hạn Trò Chuyện Kênh Thoại"
 
-#: crates/icebreak-core/src/application/admin/channel_settings/permissions.rs crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Voice Channel Permissions"
 msgstr "Quyền Kênh Thoại"
 
@@ -9868,7 +9868,7 @@ msgstr "Khi bạn bè bắt đầu hoạt động — ví dụ như chơi game h
 msgid "When GIFs, stickers, emoji and other moving pictures play."
 msgstr "Khi các hình ảnh động như GIF, sticker, biểu tượng cảm xúc và các hình ảnh khác được phát."
 
-#: crates/icebreak-core/src/application/state/server_settings/permissions.rs
+#: crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "When you put a user in timeout they will not be able to send messages in chat, reply within threads, react to messages, or speak in voice or Stage channels."
 msgstr "Khi bạn đặt một người dùng về trạng thái chờ (timeout) thì họ sẽ không thể gửi tin nhắn trò chuyện, trả lời chủ đề thảo luận, tương tác với tin nhắn, hoặc nói trong kênh thoại hoặc kênh Sân Khấu."
 

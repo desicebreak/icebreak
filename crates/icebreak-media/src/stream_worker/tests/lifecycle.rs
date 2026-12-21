@@ -97,13 +97,12 @@ fn a_worker_that_dies_says_how() {
         // SAFETY: only this test starts a worker and reads the variable,
         // and no test running beside it changes the environment.
         unsafe { std::env::set_var("ICEBREAK_STREAM_WORKER", &worker) };
-        let (worker, mut reports) = Worker::start(&Job::Glance {
+        let (worker, mut reports) = start_written(&Job::Glance {
             screens: vec![],
             windows: vec![],
             width: 320,
             height: 180,
-        })
-        .unwrap();
+        });
         assert_eq!(
             reports.blocking_recv(),
             Some(Report::Ended {
@@ -128,6 +127,31 @@ fn a_worker_that_dies_says_how() {
 
     let log = died("exit 3");
     assert!(log.contains("exit=\"code=3\""), "{log}");
+}
+
+/// Starts a worker from a script the test has just written. A process
+/// that another test forks at that moment holds the script open for
+/// writing until it execs, and running the script then fails with "Text
+/// file busy" (ETXTBSY), so this tries again until the fork lets go.
+#[cfg(unix)]
+fn start_written(job: &Job) -> (Worker, mpsc::UnboundedReceiver<Report>) {
+    const TEXT_FILE_BUSY: i32 = 26;
+    for _ in 0..200 {
+        match Worker::start(job) {
+            Ok(started) => return started,
+            Err(error)
+                if error
+                    .root_cause()
+                    .downcast_ref::<std::io::Error>()
+                    .and_then(std::io::Error::raw_os_error)
+                    == Some(TEXT_FILE_BUSY) =>
+            {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("{error:#}"),
+        }
+    }
+    panic!("the worker's script stayed busy for a second");
 }
 
 /// Collects a test's log.
