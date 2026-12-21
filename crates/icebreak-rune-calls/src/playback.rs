@@ -5,6 +5,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::{Attachment, Video, VideoCommand, file_size};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, Pixels, SurfaceFit, col, el, row, text};
 
@@ -113,10 +114,11 @@ pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
     let play_item = item.to_owned();
     let req_w = width.round().max(1.0) as u32;
     let req_h = height.round().max(1.0) as u32;
-    let play_btn = small_button(
+    let play_btn = icons::icon_button(
         look,
         format!("video/play/{item}/{index}"),
-        "▶",
+        &icons::PLAY,
+        tr("Play"),
         Kind::Primary,
         move |w| {
             w.dispatch(Action::PlayVideo {
@@ -240,10 +242,11 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
         .gap(10.0)
         .items_center()
         .child(
-            small_button(
+            icons::icon_button(
                 look,
                 format!("audio/toggle/{item}/{index}"),
-                if playing { "⏸" } else { "▶" },
+                if playing { &icons::PAUSE } else { &icons::PLAY },
+                if playing { tr("Pause") } else { tr("Play") },
                 Kind::Primary,
                 move |w| {
                     if is_active {
@@ -354,16 +357,17 @@ fn controls_bar(
         .radius(6.0)
         .fill(look.rail)
         .child(
-            small_button(
+            icons::icon_button(
                 look,
                 format!("media/toggle/{item}/{index}"),
                 if video.loading {
-                    "…"
+                    &icons::ELLIPSIS
                 } else if playing {
-                    "⏸"
+                    &icons::PAUSE
                 } else {
-                    "▶"
+                    &icons::PLAY
                 },
+                if playing { tr("Pause") } else { tr("Play") },
                 Kind::Plain,
                 move |w| {
                     w.dispatch(Action::Video(if playing {
@@ -378,10 +382,15 @@ fn controls_bar(
         .child(track)
         .child(text(time).font(type_::SMALL).color(look.secondary))
         .child(
-            small_button(
+            icons::icon_button(
                 look,
                 format!("media/mute/{item}/{index}"),
-                if muted { "🔇" } else { "🔊" },
+                if muted {
+                    &icons::VOLUME_OFF
+                } else {
+                    &icons::VOICE
+                },
+                if muted { tr("Unmute") } else { tr("Mute") },
                 Kind::Plain,
                 move |w| w.dispatch(Action::Video(VideoCommand::Mute(!muted))),
             )
@@ -396,10 +405,11 @@ fn controls_bar(
     let vol_up = (video.volume + 0.1).clamp(0.0, 1.0);
     bar = bar
         .child(
-            small_button(
+            icons::icon_button(
                 look,
                 format!("media/vol-down/{item}/{index}"),
-                "−",
+                &icons::VOLUME_OFF,
+                tr("Volume down"),
                 Kind::Plain,
                 move |w| w.dispatch(Action::Video(VideoCommand::Volume(vol_down))),
             )
@@ -423,10 +433,11 @@ fn controls_bar(
     if !file.audio {
         bar = bar
             .child(
-                small_button(
+                icons::icon_button(
                     look,
                     format!("media/fullscreen/{item}/{index}"),
-                    "⛶",
+                    &icons::MAXIMIZE,
+                    tr("Full screen"),
                     Kind::Plain,
                     |w| w.playback.fullscreen = !w.playback.fullscreen,
                 )
@@ -441,10 +452,11 @@ fn controls_bar(
             ));
     }
     bar.child(
-        small_button(
+        icons::icon_button(
             look,
             format!("media/stop/{item}/{index}"),
-            "×",
+            &icons::X,
+            tr("Close"),
             Kind::Plain,
             |w| w.dispatch(Action::Video(VideoCommand::Stop)),
         )

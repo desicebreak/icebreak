@@ -2,9 +2,9 @@
 //! that opens its actions in a sheet.
 
 use icebreak_text::i18n::tr;
-use rune::{El, col, row, text};
+use rune::{El, col, row};
 
-use crate::{look::type_, window::Window};
+use crate::window::Window;
 
 /// The smallest side of something a finger presses.
 pub const TAP: f32 = 44.0;
@@ -20,8 +20,8 @@ pub fn tools(w: &Window) -> El {
     }
 }
 
-/// The round button of the bar: `glyph` in a `TAP`-sized target.
-fn button(w: &Window, key: &str, label: &str, glyph: &str) -> El {
+/// The round button of the bar: the icon in a `TAP`-sized target.
+fn button(w: &Window, key: &str, label: &str, glyph: &'static rune::Icon) -> El {
     let look = &w.look;
     row()
         .key(key)
@@ -32,12 +32,12 @@ fn button(w: &Window, key: &str, label: &str, glyph: &str) -> El {
         .center()
         .radius(TAP / 2.0)
         .hover(look.hover)
-        .child(text(glyph).font(type_::HERO).color(look.secondary))
+        .child(crate::icons::draw(glyph, 24.0, look.secondary))
 }
 
 /// Back, as Escape is: the page above this one.
 pub fn back(w: &Window, key: &str) -> El {
-    button(w, key, tr("Back"), "‹").on_press(|w: &mut Window| {
+    button(w, key, tr("Back"), &crate::icons::CHEVRON_LEFT).on_press(|w: &mut Window| {
         w.escape();
     })
 }
@@ -56,7 +56,7 @@ pub fn header(w: &Window, title: El, tools: El) -> El {
         .child(back(w, "mobile/back"))
         .child(title.grow(1.0))
         .child(
-            button(w, "mobile/more", tr("More"), "…")
+            button(w, "mobile/more", tr("More"), &crate::icons::ELLIPSIS)
                 .on_press(|w: &mut Window| w.mobile.more_open = !w.mobile.more_open),
         )
 }

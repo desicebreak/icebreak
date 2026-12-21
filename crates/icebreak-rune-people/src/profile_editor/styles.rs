@@ -4,6 +4,7 @@
 use crate::profile_editor::WindowProfileEditor;
 use icebreak_app_state::{ProfileEditor, ProfileText};
 use icebreak_protocol::chat::ProfilePicture;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
@@ -285,5 +286,5 @@ pub(super) fn show(w: &Window) -> El {
         .fill(look.sidebar)
         .hover(look.hover)
         .on_press(|w: &mut Window| w.areas.profile.editor.side = true)
-        .child(text("🖌").font(type_::ROW).color(look.text))
+        .child(rune::icon(&icons::BRUSH, 16.0).color(look.text))
 }

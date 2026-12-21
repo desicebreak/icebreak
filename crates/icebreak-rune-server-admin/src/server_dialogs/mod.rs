@@ -12,6 +12,8 @@ mod join;
 mod leave;
 mod privacy;
 
+use icebreak_rune_kit::icons;
+use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 pub use channel::channel_modal;
@@ -62,10 +64,11 @@ pub(super) fn frame(
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(small_button(
+                .child(icons::icon_button(
                     look,
                     format!("{prefix}close"),
-                    "×",
+                    &icons::X,
+                    tr("Close"),
                     Kind::Plain,
                     close,
                 )),
@@ -135,7 +138,7 @@ pub fn checkbox(look: &Look, on: bool) -> El {
             .center()
             .fill(if on { look.accent } else { look.field });
     if on {
-        face = face.child(text("✓").font(type_::SMALL).color(look.on_accent));
+        face = face.child(rune::icon(&icons::CHECK, 14.0).color(look.on_accent));
     }
     face
 }

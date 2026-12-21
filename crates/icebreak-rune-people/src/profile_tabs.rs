@@ -3,6 +3,7 @@
 //! widgets with its games, and their wishlist.
 
 use crate::menu::activity::WindowMenuActivity;
+use icebreak_rune_kit::icons;
 use std::{collections::HashSet, sync::Arc};
 
 use icebreak_app_state::{Action, ActivityButtonPress, Relation};
@@ -260,7 +261,7 @@ fn heading_row(w: &Window, heading: String, profile: &Profile, own: bool, game: 
                     let at = tx.press_point().map_or((0.0, 0.0), |at| (at.x, at.y));
                     w.open_activity_menu(&id, privacy, at);
                 })
-                .child(text("⋯").font(type_::SMALL).color(look.secondary)),
+                .child(rune::icon(&icons::ELLIPSIS, 14.0).color(look.secondary)),
         )
 }
 

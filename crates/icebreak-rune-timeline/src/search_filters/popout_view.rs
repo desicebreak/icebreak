@@ -3,6 +3,7 @@
 
 use crate::search_filters::WindowSearchFilters;
 use crate::search_filters::pick::WindowSearchFiltersPick;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, Side, Tx, col, el, row, text};
 
@@ -60,7 +61,7 @@ fn row_face(w: &Window, found: &Row) -> El {
             label("Add search filters"),
         ]),
         Row::History(query) => row_of([
-            text("⌕").font(type_::ROW).color(look.muted),
+            rune::icon(&icons::SEARCH, 16.0).color(look.muted),
             text(query.clone())
                 .font(type_::ROW)
                 .color(look.text)
@@ -158,7 +159,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                                 .center()
                                 .radius(4.0)
                                 .hover(look.hover)
-                                .child(text("🗑").font(type_::SMALL).color(look.muted))
+                                .child(rune::icon(&icons::TRASH, 14.0).color(look.muted))
                                 .on_press(|w: &mut Window| {
                                     if let Some(place) = w.client.state().search_place() {
                                         w.areas.search.history.remove(&place);

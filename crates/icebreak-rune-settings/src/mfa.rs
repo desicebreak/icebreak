@@ -3,6 +3,7 @@
 
 use icebreak_app_state::{Action, MfaPrompt};
 use icebreak_protocol::chat::MfaMethod;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
@@ -146,10 +147,11 @@ pub fn global_banners(w: &Window) -> Option<El> {
                             .grow(1.0)
                             .wrap(),
                     )
-                    .child(small_button(
+                    .child(icons::icon_button(
                         look,
                         "banner/voice-dismiss",
-                        "×",
+                        &icons::X,
+                        tr("Close"),
                         Kind::Plain,
                         |w| {
                             w.dispatch(Action::DismissVoiceError);
@@ -219,9 +221,16 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
                         .color(look.text)
                         .grow(1.0),
                 )
-                .child(small_button(look, "mfa/close", "✕", Kind::Plain, |w| {
-                    w.dispatch(Action::CancelMfa);
-                })),
+                .child(icons::icon_button(
+                    look,
+                    "mfa/close",
+                    &icons::X,
+                    tr("Close"),
+                    Kind::Plain,
+                    |w| {
+                        w.dispatch(Action::CancelMfa);
+                    },
+                )),
         );
 
     if listing {

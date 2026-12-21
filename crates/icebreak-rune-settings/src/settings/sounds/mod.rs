@@ -10,6 +10,7 @@ use icebreak_audio::{
     ring::{self, Ringer, Tone},
     sounds::{Sound, SoundSet},
 };
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, later, tr};
 use icebreak_themes::themes::media::SoundSlot;
 use rune::{El, col, row, text};
@@ -20,12 +21,7 @@ use super::{
     catalog::{Card, Key},
     form,
 };
-use icebreak_rune_kit::{
-    custom_sounds::Choice,
-    look::type_,
-    widgets::{Kind, small_button},
-    window::Window,
-};
+use icebreak_rune_kit::{custom_sounds::Choice, look::type_, widgets::Kind, window::Window};
 
 const SOUND_SETS: [&str; 6] = [
     later("New Kalimba"),
@@ -277,10 +273,17 @@ fn sound_row(w: &Window, slot: SoundSlot, name: &str, level: Option<u8>) -> El {
         let has_file = w.around.custom_sounds.contains_key(&slot);
         if has_file {
             end = end.child(
-                small_button(look, format!("{id}/remove"), "✕", Kind::Plain, move |w| {
-                    w.remove_custom_sound(slot);
-                    w.areas.settings.sounds.ring_preview = None;
-                })
+                icons::icon_button(
+                    look,
+                    format!("{id}/remove"),
+                    &icons::X,
+                    tr("Close"),
+                    Kind::Plain,
+                    move |w| {
+                        w.remove_custom_sound(slot);
+                        w.areas.settings.sounds.ring_preview = None;
+                    },
+                )
                 .label(tr("Remove uploaded file")),
             );
         }
@@ -311,9 +314,16 @@ fn sound_row(w: &Window, slot: SoundSlot, name: &str, level: Option<u8>) -> El {
         ));
     }
     end = end.child(
-        small_button(look, format!("{id}/play"), "▶", Kind::Plain, move |w| {
-            preview(w, slot);
-        })
+        icons::icon_button(
+            look,
+            format!("{id}/play"),
+            &icons::PLAY,
+            tr("Play"),
+            Kind::Plain,
+            move |w| {
+                preview(w, slot);
+            },
+        )
         .label(tr("Play")),
     );
     row()

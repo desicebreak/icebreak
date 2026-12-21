@@ -2,6 +2,7 @@
 
 #[cfg(feature = "plugins")]
 use crate::plugins::column::WindowPluginsColumn;
+use icebreak_rune_kit::icons;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -90,9 +91,9 @@ fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) 
     }
     if let Some(media) = marks.media {
         let glyph = match media {
-            Media::Voice => "🔊",
-            Media::Video => "📹",
-            Media::Screen => "🖥",
+            Media::Voice => &icons::SPEAKER,
+            Media::Video => &icons::VIDEO,
+            Media::Screen => &icons::SCREEN_SHARE,
         };
         icon = icon.child(
             el().size(18.0, 18.0)
@@ -104,7 +105,7 @@ fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) 
                 })
                 .center()
                 .absolute(ICON - 16.0, -4.0)
-                .child(text(glyph).font(type_::SMALL).color(look.text)),
+                .child(icons::draw(glyph, 12.0, look.text)),
         );
     }
     icon
@@ -120,6 +121,8 @@ fn label(look: &Look, short: &str, open: bool) -> El {
 fn face(w: &Window, item: &Item) -> El {
     let look = &w.look;
     let selected = item.selected;
+    let glyph =
+        |icon, open: bool| icons::draw(icon, 24.0, if open { look.on_accent } else { look.text });
     match &item.kind {
         Kind::Dm => {
             let side = ICON;
@@ -131,7 +134,7 @@ fn face(w: &Window, item: &Item) -> El {
                 })
                 .unwrap_or_else(|| initials(look, &item.name, side))
         }
-        Kind::Favorites => label(look, "★", selected),
+        Kind::Favorites => glyph(&icons::STAR_FILLED, selected),
         Kind::Server | Kind::Nested { .. } => w
             .icon(
                 item.icon.as_deref(),
@@ -139,10 +142,10 @@ fn face(w: &Window, item: &Item) -> El {
                 if selected { 16.0 } else { ICON / 2.0 },
             )
             .unwrap_or_else(|| label(look, &server_initials(&item.name), selected)),
-        Kind::Folder { preview, .. } if preview.is_empty() => label(look, "📁", false),
+        Kind::Folder { preview, .. } if preview.is_empty() => glyph(&icons::FOLDER, false),
         Kind::Folder { preview, .. } => preview_grid(w, preview),
-        Kind::Add => label(look, "+", false),
-        Kind::Discover => label(look, "🧭", selected),
+        Kind::Add => glyph(&icons::PLUS, false),
+        Kind::Discover => glyph(&icons::COMMUNITY, selected),
         Kind::Divider => el(),
     }
 }

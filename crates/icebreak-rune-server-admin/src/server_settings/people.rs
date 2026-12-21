@@ -8,6 +8,7 @@ use icebreak_app_state::{
 };
 use icebreak_model::chat::{Permission, ServerRole};
 use icebreak_protocol::chat::{JoinMethod, ListedMember};
+use icebreak_rune_kit::icons;
 use icebreak_text::{
     clock,
     i18n::{self, tr},
@@ -18,7 +19,7 @@ use super::Drop;
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
     look::{rgb, type_},
-    widgets::{Kind, avatar, small_button},
+    widgets::{Kind, avatar},
     window::Window,
 };
 use icebreak_rune_people::person_dialog;
@@ -266,11 +267,11 @@ fn member_row(
         signals
             .push(tr("User can't talk in server until they change their member name").to_owned());
     }
-    let signal_mark = if signals.is_empty() { "" } else { "⚠" };
+    let signal_mark =
+        (!signals.is_empty()).then(|| icons::draw(&icons::TRIANGLE_ALERT, 18.0, look.danger));
     cells = cells.child(
-        text(signal_mark)
-            .font(type_::ROW)
-            .color(look.danger)
+        row()
+            .children(signal_mark)
             .w(SIGNALS_WIDTH)
             .help(signals.join("\n")),
     );
@@ -298,10 +299,11 @@ fn member_row(
             });
         })
         .child(cells)
-        .child(small_button(
+        .child(icons::icon_button(
             look,
             format!("server-settings/member/{user}/more"),
-            "⋯",
+            &icons::ELLIPSIS,
+            tr("More"),
             Kind::Plain,
             move |w| {
                 let menu = &mut w.server_settings_ui.menu;

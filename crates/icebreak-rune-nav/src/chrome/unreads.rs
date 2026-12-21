@@ -6,6 +6,7 @@ use crate::inbox::WindowInbox;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::Action;
 use icebreak_model::chat::{ChatRoom, ChatServer, NotifyLevel};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
@@ -143,7 +144,7 @@ fn caught_up(w: &Window) -> El {
         .items_center()
         .gap(12.0)
         .padding(24.0)
-        .child(text("📥").font(type_::HERO).color(look.secondary))
+        .child(rune::icon(&icons::INBOX, 32.0).color(look.secondary))
         .child(
             text(tr("You're all caught up!"))
                 .font(type_::TITLE)
@@ -174,7 +175,7 @@ fn divider(w: &Window, words: &str) -> El {
 }
 
 /// A small icon button of a room's header.
-fn tool(w: &Window, key: String, label: &str, glyph: &str) -> El {
+fn tool(w: &Window, key: String, label: &str, icon: &'static rune::Icon) -> El {
     let look = &w.look;
     row()
         .key(key)
@@ -186,11 +187,7 @@ fn tool(w: &Window, key: String, label: &str, glyph: &str) -> El {
         .center()
         .radius(6.0)
         .hover(look.hover)
-        .child(
-            text(glyph.to_owned())
-                .font(type_::ROW)
-                .color(look.secondary),
-        )
+        .child(icons::draw(icon, 18.0, look.secondary))
 }
 
 fn header(w: &Window, block: &Block<'_>, folded: bool) -> El {
@@ -228,7 +225,7 @@ fn header(w: &Window, block: &Block<'_>, folded: bool) -> El {
                 w,
                 format!("inbox/bell/{}", room.id),
                 tr("Notification Settings"),
-                "🔔",
+                &icons::BELL,
             )
             .on_press(move |w: &mut Window| w.areas.chrome.bell = Some(bell.clone())),
         );
@@ -241,7 +238,7 @@ fn header(w: &Window, block: &Block<'_>, folded: bool) -> El {
                 w,
                 format!("inbox/mark-read/{}", room.id),
                 tr("Mark As Read"),
-                "✓",
+                &icons::CHECK_DOUBLE,
             )
             .on_press(move |w: &mut Window| mark_read(w, &read)),
         )
@@ -250,7 +247,11 @@ fn header(w: &Window, block: &Block<'_>, folded: bool) -> El {
                 w,
                 format!("inbox/fold/{}", room.id),
                 if folded { tr("Expand") } else { tr("Collapse") },
-                if folded { "▸" } else { "▾" },
+                if folded {
+                    &icons::CHEVRON_RIGHT
+                } else {
+                    &icons::CHEVRON_DOWN
+                },
             )
             .on_press(move |w: &mut Window| {
                 let folds = &mut w.areas.chrome.folded;

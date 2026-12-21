@@ -6,6 +6,7 @@
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, Navigation};
 use icebreak_model::{chat::ChatRoom, network::Network};
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
@@ -96,7 +97,7 @@ pub fn view(w: &Window) -> El {
                 .on_press(|w: &mut Window| {
                     w.servers_ui.server_menu_open = !w.servers_ui.server_menu_open;
                 })
-                .child(text("▾").font(type_::TITLE).color(look.secondary)),
+                .child(rune::icon(&icons::CHEVRON_DOWN, 18.0).color(look.secondary)),
         );
     }
     if let Navigation::Server(server_id) = &state.navigation {
@@ -302,17 +303,17 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
             initials(look, &room.name, 24.0)
         }
     } else {
-        el().w(20.0).center().child(
-            text(if room.voice {
-                "🔊"
+        el().w(20.0).center().child(icons::draw(
+            if room.voice {
+                &icons::VOICE
             } else if room.forum {
-                "💬"
+                &icons::FORUM
             } else {
-                "#"
-            })
-            .font(type_::ROW)
-            .color(look.faint),
-        )
+                &icons::HASH
+            },
+            20.0,
+            look.faint,
+        ))
     };
     let id = room.id.clone();
     let in_call = state.voice.active() && state.voice.room.as_deref() == Some(room.id.as_str());
@@ -420,7 +421,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
                 .hover(look.hover)
                 .help(tr("Create invite"))
                 .on_press(move |w: &mut Window| w.dispatch(Action::OpenInvite(place.clone())))
-                .child(text("👤").font(type_::SMALL).color(look.secondary)),
+                .child(rune::icon(&icons::USER, 14.0).color(look.secondary)),
         );
     }
     if room.voice && !room.people.is_empty() {
@@ -487,7 +488,7 @@ fn voice_toggle(w: &Window, open: bool) -> El {
                     all.insert(id);
                 }
             })
-            .child(text("🔊").font(type_::ROW).color(look.muted))
+            .child(rune::icon(&icons::VOICE, 16.0).color(look.muted))
             .child(text(label).font(type_::ROW).color(look.text)),
     )
 }

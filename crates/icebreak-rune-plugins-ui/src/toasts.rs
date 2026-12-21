@@ -4,6 +4,7 @@
 use icebreak_app_plugins::Action as PluginAction;
 use icebreak_app_state::Action;
 use icebreak_plugins_ui::{Input, slots::Slot};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
@@ -129,10 +130,11 @@ pub fn status_bars(w: &Window) -> Option<El> {
                         .grow(1.0)
                         .wrap(),
                 )
-                .child(small_button(
+                .child(icons::icon_button(
                     look,
                     "plugin-rate-warning/dismiss",
-                    "×",
+                    &icons::X,
+                    tr("Close"),
                     Kind::Plain,
                     |w| w.dispatch(Action::Plugin(PluginAction::DismissRateWarning)),
                 )),
@@ -221,10 +223,11 @@ pub fn layer(w: &Window) -> Option<El> {
                 .gap(8.0)
                 .items_center()
                 .child(text(title).font(type_::HEADING).color(look.text).grow(1.0))
-                .child(small_button(
+                .child(icons::icon_button(
                     look,
                     format!("plugin-toast/close/{key}"),
-                    "×",
+                    &icons::X,
+                    tr("Close"),
                     Kind::Plain,
                     move |w| {
                         w.plugins_ui.dismissed_toasts.insert(key_dismiss.clone());

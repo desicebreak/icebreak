@@ -4,6 +4,7 @@
 
 use icebreak_app_state::{Action, RoleInput, RoleLock, RoleRules, RolesPage};
 use icebreak_protocol::chat::{RoleDetail, RoleManager};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
@@ -151,7 +152,7 @@ fn everyone_card(look: &Look, everyone: &RoleDetail) -> El {
                     .truncate(),
                 ),
         )
-        .child(text("›").font(type_::TITLE).color(look.secondary))
+        .child(rune::icon(&icons::CHEVRON_RIGHT, 18.0).color(look.secondary))
 }
 
 /// A role's mark: its icon, its emoji, or its colour's dot.
@@ -189,8 +190,7 @@ fn role_row(
     );
     if locked.is_some() {
         name = name.child(
-            text("🔒")
-                .font(type_::SMALL)
+            rune::icon(&icons::LOCK, 14.0)
                 .color(look.muted)
                 .help(lock_text(locked)),
         );
@@ -245,10 +245,11 @@ fn role_row(
             },
         ));
     if can_copy || open {
-        r = r.child(small_button(
+        r = r.child(icons::icon_button(
             look,
             format!("server-settings/role/{}/more", role.id),
-            "⋯",
+            &icons::ELLIPSIS,
+            tr("More"),
             Kind::Plain,
             move |w| {
                 let more = &mut w.server_settings_ui.role_more;

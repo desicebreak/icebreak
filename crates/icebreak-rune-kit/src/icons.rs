@@ -278,6 +278,19 @@ pub fn ghost_button(
     }
 }
 
+/// A choice's checkbox, as the iced kit drew it: 18 points, the accent with
+/// a tick in it while `ticked`, else an outline in the muted ink.
+pub fn checkbox(look: &Look, ticked: bool) -> El {
+    let boxed = row().size(18.0, 18.0).center().radius(4.0);
+    if ticked {
+        boxed
+            .fill(look.accent)
+            .child(draw(&CHECK, 12.0, look.on_accent))
+    } else {
+        boxed.border(1.5, look.muted)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

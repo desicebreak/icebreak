@@ -4,6 +4,7 @@
 //! the dialog offers no button for it.
 
 use icebreak_model::chat::ChatServer;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, later, tr, trn};
 use rune::{El, col, el, row, text};
 
@@ -113,7 +114,7 @@ pub fn dialog(w: &Window) -> Option<El> {
                 .w_full()
                 .gap(8.0)
                 .items_center()
-                .child(text("💎").font(type_::TITLE))
+                .child(rune::icon(&icons::GEM, 18.0).color(rgb(0xff73fa)))
                 .child(
                     text(tr("Server Boost"))
                         .font(type_::TITLE)
@@ -217,7 +218,7 @@ fn level_card(look: &Look, level: &'static Level, unlocked: bool) -> El {
             row()
                 .w_full()
                 .gap(8.0)
-                .child(text("✓").font(type_::SMALL).color(if unlocked {
+                .child(rune::icon(&icons::CHECK, 14.0).color(if unlocked {
                     accent
                 } else {
                     look.faint

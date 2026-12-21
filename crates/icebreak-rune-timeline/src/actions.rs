@@ -5,6 +5,7 @@ use crate::message_menu::WindowMessageMenu;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, Compose};
 use icebreak_model::chat::ChatMessage;
+use icebreak_rune_kit::icons;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -195,7 +196,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             },
             1.0,
         )
-        .child(text("⋯").font(type_::TITLE).color(look.secondary))
+        .child(rune::icon(&icons::ELLIPSIS, 18.0).color(look.secondary))
         .on_press(toggle.clone());
     let row_el = row_el
         .hover_group()

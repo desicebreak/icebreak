@@ -1,6 +1,7 @@
 //! Dialogs over the window: the tip under Delete's question and the
 //! question before removing a message's embeds.
 
+use crate::icons;
 use icebreak_app_state::Action;
 use icebreak_text::i18n::tr;
 use rune::{El, Span, col, rich, text};
@@ -82,7 +83,7 @@ pub fn suppress_button(w: &Window, item: &str) -> El {
         .center()
         .radius(10.0)
         .hover(look.hover)
-        .child(text("×").font(type_::ROW).color(look.secondary))
+        .child(rune::icon(&icons::X, 16.0).color(look.secondary))
         .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
             if tx.mods().shift {
                 w.dispatch(Action::SuppressEmbeds(item.clone()));

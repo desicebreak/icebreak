@@ -6,6 +6,7 @@ use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, network_link};
 use icebreak_model::{chat::Reacts, network::Network};
 use icebreak_rune_composer::picker::WindowPicker;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, el, row, text};
 
@@ -38,7 +39,7 @@ pub fn post_bar(w: &Window) -> Option<El> {
         })
         .map(|message| message.item.clone());
     let following = w.client.app.thread_followed(&room.id);
-    let pill = |key: &str, glyph: &str, words: Option<&str>| {
+    let pill = |key: &str, icon: &'static rune::Icon, words: Option<&str>| {
         let mut face = row()
             .key(key)
             .role("button")
@@ -51,7 +52,7 @@ pub fn post_bar(w: &Window) -> Option<El> {
             .radius(8.0)
             .fill(look.raised)
             .hover(look.field)
-            .child(text(glyph.to_owned()).font(type_::ROW).color(look.text));
+            .child(icons::draw(icon, 18.0, look.text));
         if let Some(words) = words {
             face = face.child(text(words.to_owned()).font(type_::NAME).color(look.text));
         }
@@ -66,12 +67,15 @@ pub fn post_bar(w: &Window) -> Option<El> {
         .fill(look.chat);
     if let Some(item) = first {
         buttons = buttons.child(
-            pill("forum/post-bar/react", "☺", Some(tr("React to post"))).on_press(
-                move |w: &mut Window| {
-                    w.areas.servers.react_item = Some(item.clone());
-                    w.open_picker(PickerTab::Emoji);
-                },
-            ),
+            pill(
+                "forum/post-bar/react",
+                &icons::SMILE_PLUS,
+                Some(tr("React to post")),
+            )
+            .on_press(move |w: &mut Window| {
+                w.areas.servers.react_item = Some(item.clone());
+                w.open_picker(PickerTab::Emoji);
+            }),
         );
     }
     buttons = buttons.child(el().grow(1.0));
@@ -80,9 +84,13 @@ pub fn post_bar(w: &Window) -> Option<El> {
         let id = room_id.clone();
         buttons = buttons.child(
             if following {
-                pill("forum/post-bar/follow", "✓", Some(tr("Following")))
+                pill(
+                    "forum/post-bar/follow",
+                    &icons::CHECK,
+                    Some(tr("Following")),
+                )
             } else {
-                pill("forum/post-bar/follow", "+", Some(tr("Follow")))
+                pill("forum/post-bar/follow", &icons::ADD, Some(tr("Follow")))
             }
             .on_press(move |w: &mut Window| {
                 w.dispatch(Action::JoinThread {
@@ -94,7 +102,7 @@ pub fn post_bar(w: &Window) -> Option<El> {
         );
     }
     let link = network_link(&room_id);
-    buttons = buttons.child(pill("forum/post-bar/link", "🔗", None).on_press(
+    buttons = buttons.child(pill("forum/post-bar/link", &icons::CHAIN, None).on_press(
         move |_w: &mut Window, tx: &mut rune::Tx| {
             tx.copy(link.clone());
         },

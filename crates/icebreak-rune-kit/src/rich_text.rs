@@ -161,11 +161,11 @@ fn checkbox(w: &Window, done: bool) -> El {
         .fill(if done { look.accent } else { look.raised })
         .border(1.0, if done { look.accent } else { look.faint });
     if done {
-        square.child(
-            text("✓")
-                .font(TextStyle::new(10.0, 700.0))
-                .color(look.on_accent),
-        )
+        square.child(crate::icons::draw(
+            &crate::icons::CHECK,
+            10.0,
+            look.on_accent,
+        ))
     } else {
         square
     }

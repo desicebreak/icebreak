@@ -2,6 +2,7 @@
 
 use icebreak_app_state::{Action, FORWARD_LIMIT, Forwarding};
 use icebreak_model::network::Network;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
@@ -53,11 +54,11 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
                     .fill(if selected { look.active } else { look.raised })
                     .hover(look.hover)
                     .on_press(move |w: &mut Window| w.dispatch(Action::ChooseForward(id.clone())))
-                    .child(
-                        text(if selected { "✓" } else { prefix })
-                            .font(type_::NAME)
-                            .color(if selected { look.accent } else { look.muted }),
-                    )
+                    .child(if selected {
+                        icons::draw(&icons::CHECK, 16.0, look.accent)
+                    } else {
+                        text(prefix).font(type_::NAME).color(look.muted)
+                    })
                     .child(
                         text(&room.name)
                             .font(type_::ROW)

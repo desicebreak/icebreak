@@ -3,6 +3,7 @@
 //! nears its end; this account's own reaction, or as a moderator anyone's,
 //! can be taken off. A poll's voters show in it too, by answer.
 
+use icebreak_rune_kit::icons;
 use std::ops::Range;
 
 use icebreak_app_state::{Action, ReactionsWindow};
@@ -111,7 +112,7 @@ pub fn view(w: &Window, window: &ReactionsWindow) -> El {
                 .center()
                 .radius(6.0)
                 .hover(look.hover)
-                .child(text("×").font(type_::TITLE).color(look.secondary))
+                .child(rune::icon(&icons::X, 18.0).color(look.secondary))
                 .on_press(|w: &mut Window| w.dispatch(Action::CloseReactions)),
         );
     let card = col()
@@ -242,7 +243,7 @@ fn person(w: &Window, index: usize) -> El {
                 .center()
                 .radius(6.0)
                 .hover(look.hover)
-                .child(text("×").font(type_::TITLE).color(look.secondary))
+                .child(rune::icon(&icons::X, 18.0).color(look.secondary))
                 .on_press(move |w: &mut Window| w.dispatch(Action::RemoveReactor(user.clone()))),
         );
     }

@@ -6,6 +6,7 @@
 use icebreak_app_state::Action;
 use icebreak_model::chat::Delivery;
 use icebreak_model::chat::{ChatMessage, UsedCommand};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
 
@@ -74,7 +75,7 @@ pub fn forwarded(w: &Window) -> El {
     row()
         .gap(4.0)
         .items_center()
-        .child(text("➦").font(w.look.size.small()).color(w.look.muted))
+        .child(rune::icon(&icons::FORWARD, 14.0).color(w.look.muted))
         .child(
             text(tr("Forwarded"))
                 .font(w.look.size.small())
@@ -229,7 +230,7 @@ pub fn ephemeral(w: &Window, message: &ChatMessage) -> El {
     row()
         .gap(4.0)
         .items_center()
-        .child(text("👁").font(w.look.size.small()).color(look.muted))
+        .child(rune::icon(&icons::EYE, 14.0).color(look.muted))
         .child(
             text(tr("Only you can see this ·"))
                 .font(w.look.size.small())

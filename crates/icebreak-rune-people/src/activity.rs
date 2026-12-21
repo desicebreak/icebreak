@@ -5,6 +5,7 @@
 use icebreak_app_state::{Action, AppState, Navigation, discord::parse_room};
 use icebreak_discord_proto::activity_feed::Kind;
 use icebreak_model::chat::{ActivityKind, ChatMember, FeedEntry, Presence};
+use icebreak_rune_kit::icons;
 use icebreak_text::{
     clock,
     i18n::{fill, tr},
@@ -24,7 +25,7 @@ struct Card {
     avatar: Option<String>,
     game: String,
     since: String,
-    glyph: &'static str,
+    glyph: &'static rune::Icon,
     live: bool,
 }
 
@@ -89,10 +90,10 @@ fn cards(state: &AppState, room: &str, members: &[ChatMember], now_ms: u64) -> V
                 name: person.name.to_string(),
                 avatar: (!person.avatar.is_empty()).then(|| person.avatar.to_string()),
                 glyph: match entry.kind {
-                    Kind::Game | Kind::Launched => "🎮",
-                    Kind::Listened => "🎧",
-                    Kind::Watched => "📺",
-                    Kind::TopGame | Kind::TopArtist => "🏆",
+                    Kind::Game | Kind::Launched => &icons::GAMEPAD,
+                    Kind::Listened => &icons::MUSIC,
+                    Kind::Watched => &icons::TV,
+                    Kind::TopGame | Kind::TopArtist => &icons::TROPHY,
                 },
                 live,
                 game: entry.title.to_string(),
@@ -188,7 +189,10 @@ pub fn panel(w: &Window) -> Option<El> {
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::ActivityCardsHidden(!hidden));
                 })
-                .child(text(if hidden { "🙈" } else { "👁" }).font(type_::SMALL)),
+                .child(
+                    rune::icon(if hidden { &icons::EYE_OFF } else { &icons::EYE }, 14.0)
+                        .color(look.secondary),
+                ),
         );
     if opens {
         head = head
@@ -201,9 +205,15 @@ pub fn panel(w: &Window) -> Option<El> {
                 ui.activity_open = !ui.activity_open;
             })
             .child(
-                text(if open && !hidden { "▾" } else { "▸" })
-                    .font(type_::SMALL)
-                    .color(look.muted),
+                rune::icon(
+                    if open && !hidden {
+                        &icons::CHEVRON_DOWN
+                    } else {
+                        &icons::CHEVRON_RIGHT
+                    },
+                    14.0,
+                )
+                .color(look.muted),
             );
     }
     let mut panel = col()
@@ -259,7 +269,7 @@ fn card_row(w: &Window, card: &Card) -> El {
                 .child(
                     row()
                         .gap(4.0)
-                        .child(text(card.glyph).font(type_::SMALL).color(tone))
+                        .child(icons::draw(card.glyph, 14.0, tone))
                         .child(text(card.since.clone()).font(type_::SMALL).color(tone)),
                 ),
         )

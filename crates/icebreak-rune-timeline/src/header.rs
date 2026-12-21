@@ -271,13 +271,20 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             tr("Add friends to the group")
         };
         let open = state.add_people.is_some();
-        tools.push(tool(w, "people/add", &icons::USER_PLUS, label, open, move |w, _| {
-            w.dispatch(if open {
-                Action::CloseAddPeople
-            } else {
-                Action::OpenAddPeople
-            });
-        }));
+        tools.push(tool(
+            w,
+            "people/add",
+            &icons::USER_PLUS,
+            label,
+            open,
+            move |w, _| {
+                w.dispatch(if open {
+                    Action::CloseAddPeople
+                } else {
+                    Action::OpenAddPeople
+                });
+            },
+        ));
     }
     if state.lists_members() {
         let active = members

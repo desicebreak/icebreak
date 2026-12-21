@@ -2,6 +2,7 @@
 
 use icebreak_app_state::{Action, RoleDraft, RoleInput, RolesPage};
 use icebreak_protocol::chat::RoleMember;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
@@ -102,17 +103,21 @@ fn member_row(w: &Window, look: &Look, member: &RoleMember, can_remove: bool) ->
                 ),
         );
     let id = member.id.clone();
-    r = r.child(
-        form::gated(
-            can_remove,
-            look,
-            format!("server-settings/role-member/{}/remove", member.id),
-            "✕",
-            Kind::Danger,
-            move |w| w.dispatch(Action::Roles(RoleInput::RemoveMember(id.clone()))),
-        )
-        .help(remove_tip),
-    );
+    let key = format!("server-settings/role-member/{}/remove", member.id);
+    r = r.child(if can_remove {
+        icons::icon_button(look, key, &icons::X, remove_tip, Kind::Danger, move |w| {
+            w.dispatch(Action::Roles(RoleInput::RemoveMember(id.clone())))
+        })
+    } else {
+        row()
+            .key(key)
+            .size(30.0, 30.0)
+            .center()
+            .radius(6.0)
+            .fill(look.raised.alpha(0.5))
+            .help(remove_tip)
+            .child(icons::draw(&icons::X, 16.0, look.muted))
+    });
     r
 }
 
@@ -159,8 +164,7 @@ pub fn add_members_dialog(w: &Window, page: &RolesPage) -> El {
                             .truncate(),
                     )
                     .child(
-                        text(if picked { "✓" } else { "+" })
-                            .font(type_::NAME)
+                        rune::icon(if picked { &icons::CHECK } else { &icons::ADD }, 16.0)
                             .color(if picked { look.text } else { look.muted }),
                     ),
             );

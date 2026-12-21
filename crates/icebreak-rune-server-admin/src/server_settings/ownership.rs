@@ -7,6 +7,7 @@ use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_state::{
     Action, DeleteAsk, Ownership, OwnershipInput, ServerSettings, TransferAsk,
 };
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, Span, col, el, rich, row, text};
 
@@ -244,7 +245,7 @@ fn transfer(w: &Window, server: &str, ask: &TransferAsk) -> El {
                         None,
                         look.sidebar,
                     ))
-                    .child(text("›").font(type_::HERO).color(look.muted))
+                    .child(rune::icon(&icons::CHEVRON_RIGHT, 32.0).color(look.muted))
                     .child(avatar(w, to, &ask.to.name, 56.0, None, look.sidebar)),
             );
         if ask.verified {
@@ -273,7 +274,7 @@ fn transfer(w: &Window, server: &str, ask: &TransferAsk) -> El {
                     .radius(4.0)
                     .fill(if ask.agreed { look.accent } else { look.field })
                     .center()
-                    .child(text(if ask.agreed { "✓" } else { "" }).font(type_::SMALL).color(look.on_accent)),
+                    .children(ask.agreed.then(|| icons::draw(&icons::CHECK, 12.0, look.on_accent))),
             )
             .child(
                 sentence(

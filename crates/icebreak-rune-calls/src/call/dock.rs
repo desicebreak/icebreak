@@ -482,7 +482,11 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
     Some(buttons.child(dock_button(
         look,
         "voice/streamer",
-        if private { &icons::EYE_OFF } else { &icons::EYE },
+        if private {
+            &icons::EYE_OFF
+        } else {
+            &icons::EYE
+        },
         if private {
             tr("Turn off streamer mode")
         } else {

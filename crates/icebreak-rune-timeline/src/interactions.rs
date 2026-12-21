@@ -3,6 +3,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::{Beside, ButtonStyle, Card, CardButton, CardRow, ChatMessage};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, el, row, text};
 
@@ -218,7 +219,7 @@ fn card_row(w: &Window, message: &ChatMessage, ci: usize, ri: usize, r: &CardRow
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(text("▾").font(type_::SMALL).color(look.muted));
+                .child(rune::icon(&icons::CHEVRON_DOWN, 14.0).color(look.muted));
             if !*disabled {
                 trigger = trigger.hover(look.hover).on_press(move |w: &mut Window| {
                     w.dispatch(Action::OpenSelect {

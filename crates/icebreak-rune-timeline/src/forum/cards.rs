@@ -4,6 +4,7 @@
 
 use icebreak_app_state::{Action, ForumInfo, ForumPost, ForumPosts};
 use icebreak_model::chat::ShownEmoji;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, SurfaceFit, col, el, row, text};
 
@@ -227,11 +228,13 @@ fn foot(w: &Window, card: &Card, gallery: bool) -> El {
         }
         foot = foot.child(chip);
     }
-    foot = foot.child(
-        text(format!("💬 {}", card.replies))
-            .font(type_::SMALL)
-            .color(look.muted),
-    );
+    foot = foot
+        .child(icons::draw(&icons::FORUM, 14.0, look.muted))
+        .child(
+            text(card.replies.to_string())
+                .font(type_::SMALL)
+                .color(look.muted),
+        );
     if gallery {
         foot.child(el().grow(1.0))
             .child(text(card.time.clone()).font(type_::SMALL).color(look.muted))
@@ -271,7 +274,7 @@ fn post_card(w: &Window, card: &Card) -> El {
     if card.pinned || !card.tags.is_empty() {
         let mut tags = row().gap(6.0).items_center().h(20.0);
         if card.pinned {
-            tags = tags.child(text("📌").font(type_::SMALL).color(look.muted));
+            tags = tags.child(rune::icon(&icons::PIN, 14.0).color(look.muted));
         }
         for (name, shown) in &card.tags {
             tags = tags.child(tag_pill(w, name, shown.as_ref()));
@@ -371,7 +374,7 @@ fn gallery_card(w: &Window, card: &Card) -> El {
     });
     let mut title = row().gap(6.0).items_center().h(22.0);
     if card.pinned {
-        title = title.child(text("📌").font(type_::SMALL).color(look.muted));
+        title = title.child(rune::icon(&icons::PIN, 14.0).color(look.muted));
     }
     title = title.child(
         text(card.name.clone())

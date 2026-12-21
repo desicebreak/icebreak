@@ -5,6 +5,7 @@ use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, Navigation};
 use icebreak_model::chat::{ChatServer, Permission};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, col, el, row, text, text_input};
 
@@ -92,7 +93,7 @@ pub fn invite_button(w: &Window, server: &str) -> Option<El> {
                 .hover(look.hover)
                 .help(tr("Invite people"))
                 .on_press(move |w: &mut Window| w.dispatch(Action::OpenInvite(id.clone())))
-                .child(text("👤").font(type_::ROW).color(look.secondary))
+                .child(rune::icon(&icons::USER, 16.0).color(look.secondary))
         })
 }
 
@@ -119,10 +120,17 @@ pub fn server_top(w: &Window) -> Option<El> {
             count => fill(tr("{} Events"), &[&count]),
         };
         let open = w.areas.server_admin.events_open;
-        top = top.child(link(w, "sidebar/events", "📅", &label, open, |w| {
-            let ui = &mut w.areas.server_admin;
-            ui.events_open = !ui.events_open;
-        }));
+        top = top.child(link(
+            w,
+            "sidebar/events",
+            &icons::CALENDAR,
+            &label,
+            open,
+            |w| {
+                let ui = &mut w.areas.server_admin;
+                ui.events_open = !ui.events_open;
+            },
+        ));
         if open {
             top = top.child(events_list(w, server));
         }
@@ -132,7 +140,7 @@ pub fn server_top(w: &Window) -> Option<El> {
         top = top.child(link(
             w,
             "sidebar/boosts",
-            "💎",
+            &icons::GEM,
             tr("Server Boosts"),
             w.areas.server_admin.boosts_open,
             |w| w.areas.server_admin.boosts_open = true,
@@ -172,7 +180,7 @@ fn events_list(w: &Window, server: &ChatServer) -> El {
 fn link(
     w: &Window,
     key: &str,
-    glyph: &str,
+    icon: &'static rune::Icon,
     label: &str,
     active: bool,
     press: fn(&mut Window),
@@ -192,7 +200,7 @@ fn link(
         .fill(if active { look.active } else { look.sidebar })
         .hover(look.hover)
         .on_press(press)
-        .child(text(glyph.to_owned()).font(type_::ROW).color(look.muted))
+        .child(icons::draw(icon, 18.0, look.muted))
         .child(
             text(label.to_owned())
                 .font(if active { type_::NAME } else { type_::ROW })

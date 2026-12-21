@@ -1,6 +1,7 @@
 //! The side panel form for starting a thread (`AppState::new_thread`): its
 //! name, whether it's private, the first message and the files with it.
 
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::threads::WindowThreads;
 use std::rc::Rc;
 
@@ -37,10 +38,11 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
                 .grow(1.0)
                 .truncate(),
         )
-        .child(small_button(
+        .child(icons::icon_button(
             look,
             "new-thread/close",
-            "×",
+            &icons::X,
+            tr("Close"),
             Kind::Plain,
             |w| w.dispatch(Action::CloseNewThread),
         ));

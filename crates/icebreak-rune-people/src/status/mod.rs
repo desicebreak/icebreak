@@ -10,6 +10,7 @@ pub mod editor;
 use icebreak_app_state::Action;
 use icebreak_model::chat::{AccountPresence, Playing, Presence};
 use icebreak_protocol::chat::DiscordAccount;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
@@ -137,7 +138,7 @@ fn status_option(w: &Window, status: AccountPresence, name: &str, note: &str, on
         )
         .child(words);
     if on {
-        item = item.child(text("✓").font(type_::ROW).color(look.accent));
+        item = item.child(rune::icon(&icons::CHECK, 16.0).color(look.accent));
     }
     item
 }
@@ -292,15 +293,15 @@ pub fn popover(w: &Window) -> El {
                         .color(look.secondary)
                         .grow(1.0),
                 )
-                .child(
-                    text(if w.account_ui.popover.expanded {
-                        "⌄"
+                .child(icons::draw(
+                    if w.account_ui.popover.expanded {
+                        &icons::CHEVRON_DOWN
                     } else {
-                        "›"
-                    })
-                    .font(type_::ROW)
-                    .color(look.muted),
-                ),
+                        &icons::CHEVRON_RIGHT
+                    },
+                    16.0,
+                    look.muted,
+                )),
         );
     if w.account_ui.popover.expanded {
         let mut options = col().w_full().gap(2.0);
@@ -355,7 +356,7 @@ pub fn popover(w: &Window) -> El {
                             .color(look.text)
                             .grow(1.0),
                     )
-                    .child(text("›").font(type_::ROW).color(look.muted)),
+                    .child(rune::icon(&icons::CHEVRON_RIGHT, 16.0).color(look.muted)),
             )
             .child(line(look));
     }
@@ -468,7 +469,7 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
                     .radius(8.0)
                     .fill(look.accent)
                     .center()
-                    .child(text("✓").font(type_::SMALL).color(look.on_accent)),
+                    .child(rune::icon(&icons::CHECK, 14.0).color(look.on_accent)),
             );
         }
         list = list.child(item);

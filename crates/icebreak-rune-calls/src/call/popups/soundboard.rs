@@ -8,6 +8,7 @@ use icebreak_model::voice::{SoundChoice, SoundGroup};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
+use icebreak_rune_kit::icons;
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// The tallest the board grows before its sounds scroll.
@@ -140,14 +141,18 @@ fn sound_button(
             .child(small(
                 look,
                 format!("call/sound-preview/{}", sound.id),
-                "▶",
+                &icons::PLAY,
                 i18n::fill(tr("Preview {}"), &[&sound.name]),
                 move |w| w.dispatch(Action::Voice(Command::PreviewSound(preview.clone()))),
             ))
             .child(small(
                 look,
                 format!("call/sound-star/{}", sound.id),
-                if favorite { "★" } else { "☆" },
+                if favorite {
+                    &icons::STAR_FILLED
+                } else {
+                    &icons::STAR
+                },
                 if favorite {
                     tr("Remove from Favorites").to_owned()
                 } else {
@@ -167,7 +172,7 @@ fn sound_button(
 fn small(
     look: &icebreak_rune_kit::look::Look,
     key: String,
-    glyph: &str,
+    icon: &'static rune::Icon,
     label: String,
     press: impl Fn(&mut Window) + 'static,
 ) -> El {
@@ -181,7 +186,7 @@ fn small(
         .radius(5.0)
         .hover(look.hover)
         .on_press(press)
-        .child(text(glyph).font(type_::SMALL).color(look.secondary))
+        .child(icons::draw(icon, 14.0, look.secondary))
 }
 
 /// Discord's soundboard in the call: the favourites, the call's server's

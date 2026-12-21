@@ -12,6 +12,7 @@ pub use post_bar::post_bar;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, ForumInfo, ForumView};
 use icebreak_model::chat::{ChatRoom, Permission};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, TextEdit, col, el, row, text, text_input};
 
@@ -301,7 +302,7 @@ fn controls(w: &Window, forum: &ForumView, info: &ForumInfo) -> El {
                 .hover(look.raised)
                 .on_press(|w: &mut Window| w.forum_ui.sort_menu = !w.forum_ui.sort_menu)
                 .child(text(label).font(type_::NAME).color(look.text))
-                .child(text("▾").font(type_::SMALL).color(look.muted)),
+                .child(rune::icon(&icons::CHEVRON_DOWN, 14.0).color(look.muted)),
         );
     if !info.tags.is_empty() {
         let active_tags = forum.tags();
@@ -389,9 +390,8 @@ fn sort_menu(look: &Look, by_creation: bool, gallery: bool, media: bool) -> El {
                     .grow(1.0),
             )
             .child(
-                text(if selected { "✓" } else { "" })
-                    .font(type_::ROW)
-                    .color(look.accent),
+                el().size(16.0, 16.0)
+                    .children((selected).then(|| icons::draw(&icons::CHECK, 16.0, look.accent))),
             )
     };
     let mut menu = col()

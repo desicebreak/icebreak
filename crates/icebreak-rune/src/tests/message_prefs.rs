@@ -148,7 +148,7 @@ fn a_boosting_member_wears_a_gem_while_settings_shows_it() {
         runtime
             .elements()
             .iter()
-            .filter(|e| !e.exiting && e.text.as_deref() == Some("💎"))
+            .filter(|e| !e.exiting && e.key.as_deref() == Some("member/boost-gem"))
             .count()
     };
     assert_eq!(gems(&runtime), 1, "the gem shows by default");

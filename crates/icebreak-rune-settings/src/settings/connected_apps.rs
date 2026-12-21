@@ -3,6 +3,7 @@
 //! then the apps it authorized. See "Connected Apps" in
 //! docs/discord/people.md.
 
+use icebreak_rune_kit::icons;
 use std::rc::Rc;
 
 use icebreak_app_account::account_key;
@@ -218,7 +219,7 @@ fn account_card(w: &Window, account: &LinkedAccount) -> El {
             .truncate(),
     );
     if account.verified {
-        name = name.child(text("✓").font(type_::SMALL).color(look.secondary));
+        name = name.child(rune::icon(&icons::CHECK, 14.0).color(look.secondary));
     }
     let mut remove = row()
         .key(format!("apps/disconnect/{key}"))
@@ -228,7 +229,7 @@ fn account_card(w: &Window, account: &LinkedAccount) -> El {
         .size(28.0, 28.0)
         .center()
         .radius(14.0)
-        .child(text("×").font(type_::TITLE).color(look.secondary));
+        .child(rune::icon(&icons::X, 18.0).color(look.secondary));
     if !busy && !confirming {
         let key = key.clone();
         remove = remove
@@ -413,7 +414,7 @@ fn app_card(w: &Window, app: &AuthorizedApp) -> El {
             row()
                 .gap(8.0)
                 .items_center()
-                .child(text("✓").font(type_::SMALL).color(look.secondary))
+                .child(rune::icon(&icons::CHECK, 14.0).color(look.secondary))
                 .child(text(permission).font(type_::ROW).color(look.text).wrap()),
         );
     }

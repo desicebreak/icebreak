@@ -2,6 +2,7 @@
 
 use icebreak_app_state::{Action, DmScreen, Navigation};
 use icebreak_model::chat::MentionsQuery;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
@@ -102,9 +103,16 @@ pub fn panel(w: &Window) -> El {
             },
             |w| w.switch_inbox_tab(InboxTab::Mentions),
         ))
-        .child(small_button(look, "inbox/close", "×", Kind::Plain, |w| {
-            w.close_inbox();
-        }));
+        .child(icons::icon_button(
+            look,
+            "inbox/close",
+            &icons::X,
+            tr("Close"),
+            Kind::Plain,
+            |w| {
+                w.close_inbox();
+            },
+        ));
 
     let body = match tab {
         InboxTab::Unreads => super::chrome::unreads::body(w),
@@ -271,7 +279,7 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
                 .size(28.0, 28.0)
                 .center()
                 .radius(6.0)
-                .child(text("✓✓").font(type_::SMALL).color(if any {
+                .child(rune::icon(&icons::CHECK_DOUBLE, 14.0).color(if any {
                     look.secondary
                 } else {
                     look.faint
@@ -301,7 +309,11 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
                     .on_press(|w: &mut Window| {
                         w.areas.chrome.filter_open = !w.areas.chrome.filter_open;
                     })
-                    .child(text("≡").font(type_::ROW).color(look.secondary)),
+                    .child(icons::draw(
+                        &icons::FILTERS_HORIZONTAL,
+                        18.0,
+                        look.secondary,
+                    )),
             );
         }
     }
@@ -320,7 +332,7 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
             w.close_inbox();
             w.dispatch(Action::OpenDmScreen(DmScreen::Requests));
         })
-        .child(text("👥").font(type_::ROW).color(look.secondary));
+        .child(rune::icon(&icons::USERS, 16.0).color(look.secondary));
     if waiting > 0 {
         friends = friends
             .w(28.0 + 20.0)

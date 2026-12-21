@@ -3,6 +3,7 @@
 //! sidebar and people's profiles.
 
 use crate::settings::WindowSettings2;
+use icebreak_rune_kit::icons;
 use std::path::PathBuf;
 
 use icebreak_text::i18n::{fill, tr};
@@ -338,10 +339,11 @@ pub(super) fn tile(w: &Window, id: &str, name: &str, colours: &palette::Theme, o
     if own {
         let edited = id.to_owned();
         label = label.child(
-            small_button(
+            icons::icon_button(
                 look,
                 format!("settings/theme/{id}/edit"),
-                "✎",
+                &icons::PENCIL,
+                tr("Edit"),
                 Kind::Plain,
                 move |w| {
                     super::editor::edit(w, &edited);

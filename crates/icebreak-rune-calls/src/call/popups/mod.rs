@@ -12,6 +12,7 @@ use rune::{El, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::call::Popup;
 use icebreak_rune_kit::{
+    icons,
     look::{Look, type_},
     ui::settings::Section,
     widgets::line,
@@ -138,11 +139,15 @@ pub fn popup_row(
     ticked: Option<bool>,
     press: Option<impl Fn(&mut Window) + 'static>,
 ) -> El {
-    let mark = match ticked {
-        Some(true) => "✓",
-        Some(false) => " ",
-        None => "",
-    };
+    // The chosen row's tick, and room for it on the others.
+    let mark = ticked.map(|ticked| {
+        let slot = el().size(16.0, 16.0);
+        if ticked {
+            slot.child(icons::draw(&icons::CHECK, 16.0, look.accent))
+        } else {
+            slot
+        }
+    });
     let mut words = col().grow(1.0).min_w(0.0).child(
         text(label)
             .font(type_::ROW)
@@ -174,8 +179,8 @@ pub fn popup_row(
         .items_center()
         .radius(6.0)
         .child(words);
-    if !mark.is_empty() {
-        item = item.child(text(mark).font(type_::ROW).color(look.accent));
+    if let Some(mark) = mark {
+        item = item.child(mark);
     }
     if let Some(press) = press {
         item = item

@@ -7,7 +7,9 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::voice::{Command, Phase};
+use icebreak_rune_calls::call::popups::{self, Popup};
 use icebreak_rune_kit::device_menu::WindowDeviceMenu;
+use icebreak_rune_kit::icons;
 use icebreak_rune_people::status::WindowStatus;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -15,8 +17,6 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_rune_settings::settings::WindowSettings;
 use icebreak_text::i18n::tr;
-use icebreak_rune_calls::call::popups::{self, Popup};
-use icebreak_rune_kit::icons;
 use rune::{El, Icon, col, el, row, text};
 
 use icebreak_rune_kit::widgets::avatar;
@@ -139,7 +139,10 @@ fn devices(w: &Window) -> El {
     let deafened = if in_call { voice.deafened } else { join.1 };
     let toggles = !in_call || ready;
     let (mic, mic_label) = if blocked {
-        (&icons::MIC_OFF, tr("Speaking is restricted in this channel"))
+        (
+            &icons::MIC_OFF,
+            tr("Speaking is restricted in this channel"),
+        )
     } else if muted {
         (
             &icons::MIC_OFF,
@@ -183,36 +186,40 @@ fn devices(w: &Window) -> El {
     row()
         .gap(2.0)
         .items_center()
-        .child(tool(w, "account/mic", mic_label, (mic, 20.0), muted, move |w| {
-            if blocked || !toggles {
-                return;
-            }
-            if in_call {
-                w.dispatch(Action::Voice(Command::Mute(!muted_now)));
-            } else {
-                toggle_on_join(w, false);
-            }
-        })
-        .on_secondary_press(|w: &mut Window, _, _| device_menu(w, true)))
-        .child(caret(w, "account/mic-options", tr("Input options"), true))
-        .child(tool(
-            w,
-            "account/headphones",
-            ear_label,
-            (ear, 20.0),
-            deafened,
-            move |w| {
-                if !toggles {
+        .child(
+            tool(w, "account/mic", mic_label, (mic, 20.0), muted, move |w| {
+                if blocked || !toggles {
                     return;
                 }
                 if in_call {
-                    w.dispatch(Action::Voice(Command::Deafen(!deafened_now)));
+                    w.dispatch(Action::Voice(Command::Mute(!muted_now)));
                 } else {
-                    toggle_on_join(w, true);
+                    toggle_on_join(w, false);
                 }
-            },
+            })
+            .on_secondary_press(|w: &mut Window, _, _| device_menu(w, true)),
         )
-        .on_secondary_press(|w: &mut Window, _, _| device_menu(w, false)))
+        .child(caret(w, "account/mic-options", tr("Input options"), true))
+        .child(
+            tool(
+                w,
+                "account/headphones",
+                ear_label,
+                (ear, 20.0),
+                deafened,
+                move |w| {
+                    if !toggles {
+                        return;
+                    }
+                    if in_call {
+                        w.dispatch(Action::Voice(Command::Deafen(!deafened_now)));
+                    } else {
+                        toggle_on_join(w, true);
+                    }
+                },
+            )
+            .on_secondary_press(|w: &mut Window, _, _| device_menu(w, false)),
+        )
         .child(caret(
             w,
             "account/headphones-options",

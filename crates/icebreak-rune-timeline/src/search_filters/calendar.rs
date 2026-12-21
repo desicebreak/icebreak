@@ -2,6 +2,7 @@
 //! button that picks it; arrows to the months before and after.
 
 use chrono::{Datelike, NaiveDate};
+use icebreak_rune_kit::icons;
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
@@ -34,7 +35,7 @@ pub(super) fn view(
     let Some(first) = NaiveDate::from_ymd_opt(year, month, 1) else {
         return el();
     };
-    let arrow = |glyph: &'static str, by: i32, shown: bool| -> El {
+    let arrow = |glyph: &'static rune::Icon, by: i32, shown: bool| -> El {
         if !shown {
             return el().size(24.0, 24.0);
         }
@@ -53,14 +54,14 @@ pub(super) fn view(
             .center()
             .radius(4.0)
             .hover(look.hover)
-            .child(text(glyph).font(type_::ROW).color(look.secondary))
+            .child(icons::draw(glyph, 18.0, look.secondary))
             .on_press(move |w: &mut Window| on_month(w, by))
     };
     let head = row()
         .w_full()
         .items_center()
         .child(arrow(
-            "‹",
+            &icons::CHEVRON_LEFT,
             -1,
             (year, month) > (first_day.year(), first_day.month()),
         ))
@@ -70,7 +71,11 @@ pub(super) fn view(
                 .center()
                 .child(text(heading(first)).font(type_::NAME).color(look.text)),
         )
-        .child(arrow("›", 1, (year, month) < (today.year(), today.month())));
+        .child(arrow(
+            &icons::CHEVRON_RIGHT,
+            1,
+            (year, month) < (today.year(), today.month()),
+        ));
     let mut names = row().w_full();
     for name in ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] {
         names = names.child(

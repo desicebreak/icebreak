@@ -5,6 +5,7 @@ use crate::forum::WindowForum;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, NewPost, POST_TAGS};
 use icebreak_model::chat::{ChatRoom, ForumTag};
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
@@ -28,7 +29,7 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
         .px(16.0)
         .gap(8.0)
         .items_center()
-        .child(text("💬").font(type_::TITLE).color(look.faint))
+        .child(rune::icon(&icons::FORUM, 18.0).color(look.faint))
         .child(
             text(tr("New Post"))
                 .font(type_::TITLE)
@@ -218,9 +219,15 @@ fn guidelines(w: &Window, body: &str) -> El {
                             w.forum_ui.guidelines_hidden = !w.forum_ui.guidelines_hidden;
                         })
                         .child(
-                            text(if shown { "▾" } else { "▸" })
-                                .font(type_::ROW)
-                                .color(look.muted),
+                            rune::icon(
+                                if shown {
+                                    &icons::CHEVRON_DOWN
+                                } else {
+                                    &icons::CHEVRON_RIGHT
+                                },
+                                16.0,
+                            )
+                            .color(look.muted),
                         ),
                 ),
         );
@@ -261,7 +268,7 @@ fn chosen_tag(w: &Window, tag: &ForumTag, posting: bool) -> El {
     }
     chip = chip
         .child(text(tag.name.clone()).font(type_::NAME).color(look.text))
-        .child(text("×").font(type_::ROW).color(look.muted));
+        .child(rune::icon(&icons::X, 16.0).color(look.muted));
     if !posting {
         chip = chip
             .hover(look.active)

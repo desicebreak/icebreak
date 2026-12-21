@@ -3,6 +3,7 @@
 //! rows with their calendar, and the foot with Clear Filters and Apply.
 
 use crate::search_filters::WindowSearchFilters;
+use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
@@ -158,7 +159,7 @@ pub fn view(w: &Window) -> Option<El> {
                 .center()
                 .radius(6.0)
                 .hover(look.hover)
-                .child(text("×").font(type_::TITLE).color(look.secondary))
+                .child(rune::icon(&icons::X, 18.0).color(look.secondary))
                 .on_press(close),
         );
     let card = col()
@@ -363,7 +364,7 @@ fn chip(w: &Window, field: Field, index: usize, chosen: &Chosen) -> El {
             .center()
             .radius(4.0)
             .hover(look.hover)
-            .child(text("×").font(type_::SMALL).color(look.secondary))
+            .child(rune::icon(&icons::X, 14.0).color(look.secondary))
             .on_press(move |w: &mut Window| w.filters_event(Event::Remove(field, index))),
     )
 }
