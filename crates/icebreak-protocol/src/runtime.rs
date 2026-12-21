@@ -10,7 +10,7 @@ use tokio::{
 
 /// Shared network workers, separate from the client's UI executor.
 pub struct BackgroundRuntime {
-    runtime: Runtime,
+    runtime: Option<Runtime>,
 }
 
 impl BackgroundRuntime {
@@ -20,7 +20,15 @@ impl BackgroundRuntime {
             .thread_name("icebreak-network")
             .enable_all()
             .build()?;
-        Ok(Self { runtime })
+        Ok(Self {
+            runtime: Some(runtime),
+        })
+    }
+
+    fn runtime(&self) -> &Runtime {
+        self.runtime
+            .as_ref()
+            .expect("runtime is present until drop")
     }
 
     pub fn spawn<F>(&self, future: F) -> BackgroundTask<F::Output>
@@ -29,7 +37,7 @@ impl BackgroundRuntime {
         F::Output: Send + 'static,
     {
         BackgroundTask {
-            handle: self.runtime.spawn(future),
+            handle: self.runtime().spawn(future),
         }
     }
 
@@ -40,17 +48,29 @@ impl BackgroundRuntime {
         T: Send + 'static,
     {
         BackgroundTask {
-            handle: self.runtime.spawn_blocking(work),
+            handle: self.runtime().spawn_blocking(work),
         }
     }
 
     pub fn block_on<F: Future>(&self, future: F) -> F::Output {
-        self.runtime.block_on(future)
+        self.runtime().block_on(future)
     }
 
     /// The runtime's handle, for work another crate spawns here.
     pub fn handle(&self) -> tokio::runtime::Handle {
-        self.runtime.handle().clone()
+        self.runtime().handle().clone()
+    }
+}
+
+impl Drop for BackgroundRuntime {
+    fn drop(&mut self) {
+        // An aborted session may release the last Arc on a network worker.
+        // That worker cannot block waiting for its own runtime to stop.
+        if tokio::runtime::Handle::try_current().is_ok()
+            && let Some(runtime) = self.runtime.take()
+        {
+            runtime.shutdown_background();
+        }
     }
 }
 
@@ -78,6 +98,22 @@ mod tests {
     use super::*;
     use std::time::Duration;
     use tokio::sync::oneshot;
+
+    #[test]
+    fn the_last_session_can_release_the_runtime_on_a_worker() {
+        let runtime = std::sync::Arc::new(BackgroundRuntime::new().unwrap());
+        let last = runtime.clone();
+        let (release, wait) = oneshot::channel();
+        let (done, stopped) = std::sync::mpsc::channel();
+        let _task = runtime.spawn(async move {
+            wait.await.unwrap();
+            drop(last);
+            done.send(()).unwrap();
+        });
+        drop(runtime);
+        release.send(()).unwrap();
+        stopped.recv_timeout(Duration::from_secs(3)).unwrap();
+    }
 
     #[test]
     fn background_work_can_use_tokio_and_return_a_value() {
