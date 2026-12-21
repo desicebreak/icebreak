@@ -3,8 +3,8 @@
 //! offers. See docs/discord/messages.md, "Apps' commands".
 //!
 //! The rules it keeps: the index is fetched only once the person types `/`
-//! or opens a message's or a person's menu ([`DiscordCommand::CommandIndex`]), a server's is kept until
-//! [`Event::CommandIndexChanged`], autocomplete is asked only on a
+//! or opens a message's or a person's menu ([`AppsCommand::CommandIndex`]), a server's is kept until
+//! [`AppsEvent::CommandIndexChanged`], autocomplete is asked only on a
 //! keystroke, and a command runs only on Enter or a menu choice.
 //!
 //! This holds the open room's index ([`AppCommands`]) and says which of its
@@ -16,7 +16,6 @@
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::commands::{CommandTarget, SlashCommand};
-#[cfg(feature = "discord")]
 use icebreak_model::chat::CommandIndex;
 use icebreak_protocol::chat::CommandRun;
 
@@ -34,17 +33,17 @@ pub trait CommandsQueries {
 
 #[doc(hidden)]
 pub trait CommandsActions {
-    /// [`Action::SlashQuery`], [`Action::PickCommand`],
-    /// [`Action::SetCommandOption`], [`Action::FocusCommandOption`],
-    /// [`Action::CloseCommand`], [`Action::RunAppCommand`] and
-    /// [`Action::AskAppCommands`].
-    fn command_action(&mut self, action: Action) -> Vec<Effect>;
+    /// [`OverlayAction::SlashQuery`], [`OverlayAction::PickCommand`],
+    /// [`OverlayAction::SetCommandOption`], [`OverlayAction::FocusCommandOption`],
+    /// [`OverlayAction::CloseCommand`], [`OverlayAction::RunAppCommand`] and
+    /// [`OverlayAction::AskAppCommands`].
+    fn command_action(&mut self, action: OverlayAction) -> Vec<Effect>;
     /// Asks for the open room's command index, unless it's kept or on its
     /// way: the person just typed `/`, or opened a message's or a person's
     /// menu, whose "Apps" lists its message or user commands.
     fn ask_command_index(&mut self) -> Option<Effect>;
-    /// [`Event::InteractionCreated`], [`Event::CommandIndex`],
-    /// [`Event::CommandIndexChanged`] and [`Event::AutocompleteChoices`].
+    /// [`AppsEvent::InteractionCreated`], [`AppsEvent::CommandIndex`],
+    /// [`AppsEvent::CommandIndexChanged`] and [`AppsEvent::AutocompleteChoices`].
     fn command_event(&mut self, event: Event) -> Vec<Effect>;
     /// Puts "Apps" in the menu of `user`, seen from `room`, the open room,
     /// when they're a Discord user and its index has user commands the
@@ -71,7 +70,6 @@ trait CommandsHelpers {
     /// doesn't offer for that kind of target, or a message that isn't one
     /// of Discord's own (sending, or only this account's), runs nothing.
     fn run_menu_command(&mut self, command: &str, target: &str) -> Vec<Effect>;
-    #[cfg(feature = "discord")]
     fn usable_slash_commands(
         &self,
         room: &str,
@@ -84,16 +82,11 @@ trait CommandsHelpers {
     /// decides: only to an account allowed to see age-restricted content,
     /// in a server's age-restricted channel or in an age-restricted server,
     /// and in DMs when its settings offer them.
-    #[cfg(feature = "discord")]
-    fn command_place<'a>(
-        &'a self,
-        room: &'a str,
-    ) -> Option<icebreak_discord_api::commands::Place<'a>>;
+    fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>>;
 }
 
 impl CommandsQueries for Application {
     fn slash_commands(&self, room: &str, query: &str) -> Vec<SlashCommand> {
-        #[cfg(feature = "discord")]
         if let Some(index) = self.state.app_commands.index(room) {
             return self.usable_slash_commands(room, index, query);
         }
@@ -102,11 +95,11 @@ impl CommandsQueries for Application {
     }
 
     fn commands_for_target(&self, room: &str, target: CommandTarget) -> Vec<SlashCommand> {
-        #[cfg(feature = "discord")]
         if let Some(index) = self.state.app_commands.index(room)
             && let Some(place) = self.command_place(room)
         {
-            use icebreak_discord_api::commands::{MESSAGE, USER};
+            use icebreak_model::commands::{MESSAGE, USER};
+            let directory = self.state.directory_of(room);
             let kind = match target {
                 CommandTarget::Message => MESSAGE,
                 CommandTarget::User => USER,
@@ -123,12 +116,8 @@ impl CommandsQueries for Application {
                         description: command.description.clone(),
                         app: command.application_id.clone(),
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
-                        app_icon: app.and_then(|app| {
-                            let icon = app.icon.as_deref()?;
-                            Some(icebreak_discord_proto::ready::application_icon(
-                                &app.id, icon,
-                            ))
-                        }),
+                        app_icon: app
+                            .and_then(|app| directory.app_icon(&app.id, app.icon.as_deref()?)),
                     }
                 })
                 .collect();
@@ -139,32 +128,34 @@ impl CommandsQueries for Application {
 }
 
 impl CommandsActions for Application {
-    fn command_action(&mut self, action: Action) -> Vec<Effect> {
+    fn command_action(&mut self, action: OverlayAction) -> Vec<Effect> {
         match action {
-            Action::SlashQuery(query) => self.slash_query_action(query),
-            Action::PickCommand(index) => self.pick_command(index),
-            Action::SetCommandOption { index, value } => self.set_command_option(index, value),
-            Action::FocusCommandOption(index) => self.focus_option(index),
-            Action::CloseCommand(back) => self.close_command(back),
-            Action::RunAppCommand {
+            OverlayAction::SlashQuery(query) => self.slash_query_action(query),
+            OverlayAction::PickCommand(index) => self.pick_command(index),
+            OverlayAction::SetCommandOption { index, value } => {
+                self.set_command_option(index, value)
+            }
+            OverlayAction::FocusCommandOption(index) => self.focus_option(index),
+            OverlayAction::CloseCommand(back) => self.close_command(back),
+            OverlayAction::RunAppCommand {
                 command: _,
                 target: None,
             } => match self.state.selected.clone() {
                 Some(room) => self.run_written_command(&room),
                 None => vec![],
             },
-            Action::RunAppCommand {
+            OverlayAction::RunAppCommand {
                 command,
                 target: Some(target),
             } => self.run_menu_command(&command, &target),
-            Action::AskAppCommands => self.ask_command_index().into_iter().collect(),
+            OverlayAction::AskAppCommands => self.ask_command_index().into_iter().collect(),
             _ => vec![],
         }
     }
 
     fn ask_command_index(&mut self) -> Option<Effect> {
         let room = self.state.selected.clone()?;
-        if !self.state.discord_online || !is_discord_room(&room) {
+        if !self.state.discord().online || !is_discord_room(&room) {
             return None;
         }
         let commands = &mut self.state.app_commands;
@@ -173,14 +164,14 @@ impl CommandsActions for Application {
         }
         commands.asked = Some(room.clone());
         commands.error = None;
-        Some(Effect::Backend(Command::Discord(
-            DiscordCommand::CommandIndex { room },
-        )))
+        Some(Effect::Backend(Command::Apps(AppsCommand::CommandIndex {
+            room,
+        })))
     }
 
     fn command_event(&mut self, event: Event) -> Vec<Effect> {
         match event {
-            Event::CommandIndex { room, index } => {
+            Event::Apps(AppsEvent::CommandIndex { room, index }) => {
                 let commands = &mut self.state.app_commands;
                 if commands.asked.as_deref() != Some(room.as_str()) {
                     return vec![];
@@ -195,7 +186,7 @@ impl CommandsActions for Application {
                 }
                 vec![]
             }
-            Event::CommandIndexChanged { guild } => {
+            Event::Apps(AppsEvent::CommandIndexChanged { guild }) => {
                 let asked = self.forget_command_index(guild.as_deref());
                 // One the open picker waited for is asked for again, as
                 // Discord's client fetches an index it's showing that went
@@ -207,10 +198,10 @@ impl CommandsActions for Application {
                     _ => vec![],
                 }
             }
-            Event::AutocompleteChoices { nonce, choices } => {
+            Event::Apps(AppsEvent::AutocompleteChoices { nonce, choices }) => {
                 self.slash_autocomplete(&nonce, &choices)
             }
-            Event::InteractionCreated { nonce, id } => {
+            Event::Apps(AppsEvent::InteractionCreated { nonce, id }) => {
                 self.command_created(&nonce, id);
                 vec![]
             }
@@ -257,7 +248,6 @@ impl CommandsActions for Application {
         room: &str,
         picked: &SlashCommand,
     ) -> Option<(Arc<serde_json::Value>, Vec<serde_json::Value>)> {
-        #[cfg(feature = "discord")]
         {
             let command = self
                 .state
@@ -275,11 +265,6 @@ impl CommandsActions for Application {
                 .collect();
             Some((Arc::new(command.to_json()), options))
         }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = (room, picked);
-            None
-        }
     }
 }
 
@@ -287,16 +272,9 @@ impl CommandsHelpers for Application {
     fn forget_command_index(&mut self, guild: Option<&str>) -> Option<String> {
         let commands = &mut self.state.app_commands;
         let of_guild = |room: &str| {
-            #[cfg(feature = "discord")]
-            return guild.is_none_or(|guild| {
-                discord::parse_room(room)
-                    .is_none_or(|(its, _)| its == guild || its == discord::DM_GUILD)
-            });
-            #[cfg(not(feature = "discord"))]
-            {
-                let _ = (room, guild);
-                true
-            }
+            guild.is_none_or(|guild| {
+                ids::split_room(room).is_none_or(|(its, _)| its == guild || its == ids::DM)
+            })
         };
         if commands
             .kept
@@ -359,17 +337,17 @@ impl CommandsHelpers for Application {
         self.start_command(run, found.app_name, found.app_icon)
     }
 
-    #[cfg(feature = "discord")]
     fn usable_slash_commands(
         &self,
         room: &str,
         index: &CommandIndex,
         query: &str,
     ) -> Vec<SlashCommand> {
-        use icebreak_discord_api::commands::CHAT_INPUT;
+        use icebreak_model::commands::CHAT_INPUT;
         let Some(place) = self.command_place(room) else {
             return vec![];
         };
+        let directory = self.state.directory_of(room);
         let query = query.trim().to_lowercase();
         let fits = |name: &str| {
             let name = name.to_lowercase();
@@ -395,74 +373,19 @@ impl CommandsHelpers for Application {
                         description: variant.description.to_owned(),
                         app: command.application_id.clone(),
                         app_name: app.map(|app| app.name.clone()).unwrap_or_default(),
-                        app_icon: app.and_then(|app| {
-                            let icon = app.icon.as_deref()?;
-                            Some(icebreak_discord_proto::ready::application_icon(
-                                &app.id, icon,
-                            ))
-                        }),
+                        app_icon: app
+                            .and_then(|app| directory.app_icon(&app.id, app.icon.as_deref()?)),
                     })
                     .collect::<Vec<_>>()
             })
             .collect()
     }
 
-    #[cfg(feature = "discord")]
-    fn command_place<'a>(
-        &'a self,
-        room: &'a str,
-    ) -> Option<icebreak_discord_api::commands::Place<'a>> {
-        use icebreak_discord_api::commands::Place;
-        let (guild, channel) = discord::parse_room(room)?;
-        let account = self.discord.as_ref()?.account.as_ref();
-        let adult = account.is_some_and(|account| account.nsfw_allowed);
-        if guild == discord::DM_GUILD {
-            let dm = self
-                .discord
-                .as_ref()?
-                .conversations
-                .iter()
-                .find(|dm| dm.id == channel)?;
-            return Some(Place {
-                guild: None,
-                channel,
-                parent: None,
-                recipient: if dm.group { None } else { dm.person.as_deref() },
-                permissions: 0,
-                roles: &[],
-                nsfw: adult && account.is_some_and(|account| account.nsfw_commands_in_dms),
-            });
-        }
-        let (server, _, me) = self.discord_place(room)?;
-        let found = server.server.channel(channel)?;
-        // A thread takes its channel's command permissions, and whether
-        // it's age-restricted.
-        let parent = found.thread.as_ref().and(found.parent.as_deref());
-        let nsfw = match parent {
-            Some(parent) => server
-                .server
-                .channel(parent)
-                .is_some_and(|parent| parent.nsfw),
-            None => found.nsfw,
-        };
-        Some(Place {
-            guild: Some(guild),
-            channel,
-            parent,
-            recipient: None,
-            permissions: server.channel_permissions(found, me, &server.marks.roles),
-            roles: &server.marks.roles,
-            nsfw: adult && (nsfw || server.server.age_restricted),
-        })
+    fn command_place<'a>(&'a self, room: &'a str) -> Option<icebreak_model::commands::Place<'a>> {
+        self.state.directory_of(room).command_place(room)
     }
 }
 
 fn is_discord_room(room: &str) -> bool {
-    #[cfg(feature = "discord")]
-    return discord::parse_room(room).is_some();
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = room;
-        false
-    }
+    ids::split_room(room).is_some()
 }

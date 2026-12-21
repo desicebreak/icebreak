@@ -1,5 +1,6 @@
 //! Headless tests for Voice & Calls: voice stage, sidebar dock, mute/deafen,
 //! voice chat toggle, switch-voice confirmation, and incoming call banner.
+use icebreak_model::capability::Capability;
 
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ fn voice_channel_joins_mutes_deafens_toggles_chat_and_disconnects() {
     let mut runtime = preview();
     let voice_room = {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let room = state
             .rooms
             .iter_mut()
@@ -154,7 +155,7 @@ fn incoming_dm_call_shows_banner_with_accept_and_decline() {
             .expect("preview has a DM");
         let dm = Arc::make_mut(dm);
         dm.voice = true;
-        dm.capabilities.dm_calls = true;
+        dm.capabilities.insert(Capability::DmCalls);
         dm.incoming = true;
         dm.id.clone()
     };
@@ -179,7 +180,7 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
     let mut runtime = preview();
     let voice_room = {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let room = state
             .rooms
             .iter_mut()
@@ -188,7 +189,8 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
         let room = Arc::make_mut(room);
         room.network = icebreak_model::network::Network::Discord;
         // The dock knows a Discord call by its room's id.
-        room.id = format!("{}{}", icebreak_model::ids::PREFIX, room.id);
+        let prefix = icebreak_model::network::DISCORD.prefix.unwrap_or_default();
+        room.id = format!("{prefix}{}", room.id);
         room.id.clone()
     };
     runtime

@@ -7,7 +7,7 @@
 
 pub mod editor;
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_model::chat::{AccountPresence, Playing, Presence};
 use icebreak_protocol::chat::DiscordAccount;
 use icebreak_rune_kit::icons;
@@ -149,11 +149,12 @@ fn header(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let name = state
-        .account_name
+        .discord()
+        .name
         .clone()
-        .or_else(|| state.account.clone())
+        .or_else(|| state.primary().signed_in.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
-    let profile = state.account_profile.as_deref();
+    let profile = state.discord().profile.as_deref();
     let ground = profile
         .and_then(|profile| profile.accent.or(profile.theme.map(|theme| theme[0])))
         .map_or(look.active, rgb);
@@ -162,10 +163,10 @@ fn header(w: &Window) -> El {
         .unwrap_or_else(|| el().w_full().h(72.0).fill(ground));
     let face = avatar(
         w,
-        state.account_avatar.as_deref(),
+        state.discord().avatar.as_deref(),
         &name,
         64.0,
-        Some(dot(state.discord_presence, state.preview)),
+        Some(dot(state.discord().presence, state.preview)),
         look.raised,
     );
     col()
@@ -237,11 +238,11 @@ fn playing_card(w: &Window, playing: &Playing) -> El {
 pub fn popover(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let status = state.discord_presence.unwrap_or_default();
-    let custom = state.custom_status.is_some();
+    let status = state.discord().presence.unwrap_or_default();
+    let custom = state.discord().custom_status.is_some();
 
     let mut body = col().w_full().padding(16.0).pt(8.0).gap(12.0);
-    if let Some(custom) = &state.custom_status {
+    if let Some(custom) = &state.discord().custom_status {
         let words = match (&custom.emoji, custom.text.trim()) {
             (Some(emoji), "") => emoji.clone(),
             (Some(emoji), words) => format!("{emoji} {words}"),
@@ -249,7 +250,7 @@ pub fn popover(w: &Window) -> El {
         };
         body = body.child(text(words).font(type_::ROW).color(look.secondary).wrap());
     }
-    if let Some(playing) = &state.discord_playing {
+    if let Some(playing) = &state.discord().playing {
         body = body.child(playing_card(w, playing));
     }
 
@@ -262,7 +263,7 @@ pub fn popover(w: &Window) -> El {
             tr("Edit Profile"),
             |w| {
                 w.account_ui.open = false;
-                w.dispatch(Action::EditProfile);
+                w.dispatch(Action::Place(PlaceAction::EditProfile));
             },
         ))
         .child(line(look))
@@ -320,12 +321,12 @@ pub fn popover(w: &Window) -> El {
         },
         |w| {
             w.account_ui.open = false;
-            w.dispatch(Action::OpenStatusEditor);
+            w.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
         },
     ));
 
     let mut second = col().w_full().gap(2.0);
-    let accounts = !state.discord_accounts.is_empty();
+    let accounts = !state.discord().saved.is_empty();
     if accounts {
         second = second
             .child(
@@ -347,7 +348,7 @@ pub fn popover(w: &Window) -> El {
                     .hover(look.hover)
                     .on_press(|w: &mut Window| {
                         w.account_ui.open = false;
-                        w.dispatch(Action::OpenManageAccounts);
+                        w.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
                     })
                     .on_hover(|w: &mut Window| w.account_ui.popover.switching = true)
                     .child(
@@ -360,7 +361,7 @@ pub fn popover(w: &Window) -> El {
             )
             .child(line(look));
     }
-    if let Some(id) = state.discord_user.clone() {
+    if let Some(id) = state.discord().user.clone() {
         second = second.child(
             menu_row(w, "account/copy-id", tr("Copy User ID"), |_| {}).on_press(
                 move |w: &mut Window, tx: &mut rune::Tx| {
@@ -402,7 +403,7 @@ pub fn popover(w: &Window) -> El {
 
     let mut at = row().gap(4.0).items_end().child(card);
     if w.account_ui.popover.switching && accounts {
-        at = at.child(flyout(w, &state.discord_accounts, &state.discord_active));
+        at = at.child(flyout(w, &state.discord().saved, &state.discord().active));
     }
     el().key("account/popover-layer")
         .absolute(0.0, 0.0)
@@ -446,7 +447,10 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
             .hover(look.hover)
             .on_press(move |w: &mut Window| {
                 w.account_ui.open = false;
-                w.dispatch(Action::SwitchDiscordAccount(id.clone()));
+                w.dispatch(Action::SwitchAccount(
+                    icebreak_model::network::Network::Discord,
+                    id.clone(),
+                ));
             })
             .child(avatar(
                 w,
@@ -480,7 +484,7 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
         tr("Manage Accounts"),
         |w| {
             w.account_ui.open = false;
-            w.dispatch(Action::OpenManageAccounts);
+            w.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
         },
     ))
 }

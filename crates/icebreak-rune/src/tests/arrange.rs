@@ -2,13 +2,12 @@
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, Navigation};
+use icebreak_app_state::{Action, Navigation, OverlayAction};
 use icebreak_discord_api::service::{Snapshot, Status};
 use icebreak_discord_proto::{
     marked::{MarkedServer, ServerMarks},
     ready::permission,
 };
-use icebreak_protocol::chat::Event;
 use rune::Runtime;
 
 use super::preview;
@@ -51,10 +50,12 @@ fn with_server() -> Runtime<Window> {
     runtime
         .state
         .client
-        .apply(Event::Discord(Arc::new(snapshot)));
+        .apply(icebreak_core::application::discord_view(snapshot));
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into()),
+        )));
     runtime.invalidate();
     for _ in 0..4 {
         runtime.frame(1.0 / 60.0);

@@ -13,7 +13,7 @@ use rune::{UrlSchemeError, UrlSchemeRestore, UrlSchemeRestoreToken};
 use rune_el::open_url::scheme::{Slot, poll_slot};
 use rune_shell::open_url::scheme::{Reply, Request, dispatch_native};
 
-use icebreak_rune_settings::desktop_scheme::{KEPT, SCHEMES, read_kept};
+use icebreak_rune_settings::desktop_scheme::{KEPT, read_kept, schemes};
 
 /// Puts each scheme's previous handler back where Icebreak still has it,
 /// and forgets what was kept. A scheme with nothing kept is only taken off.
@@ -22,7 +22,7 @@ pub async fn release_discord_links(app_id: &str, root: &Path) -> Result<(), UrlS
     rune::set_app_id(app_id);
     let kept = read_kept(root);
     let mut failed = None;
-    for scheme in SCHEMES {
+    for scheme in schemes() {
         let token = kept
             .iter()
             .find(|(kept, _)| kept == scheme)
@@ -103,7 +103,7 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         futures_block(async {
             let mut kept = Vec::new();
-            for scheme in SCHEMES {
+            for scheme in schemes() {
                 let slot = Arc::new(Mutex::new(Slot::default()));
                 dispatch_native(Request::Claim {
                     scheme: scheme.to_owned(),

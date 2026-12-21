@@ -33,7 +33,7 @@ fn registry(entries: &[&str]) -> Registry {
 fn event(kind: EventKind, room: Option<&str>, own: bool) -> EventEnvelope {
     EventEnvelope {
         kind,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 0,
         room: room.map(str::to_owned),
         author: None,
@@ -470,5 +470,33 @@ entry = "plugin.luau"
                 true
             )
             .is_err()
+    );
+}
+
+#[test]
+fn network_selection_applies_to_events_and_hooks() {
+    let registry = registry(&[r#"
+api = 1
+id = "com.example.a"
+name = "A"
+version = "1.0.0"
+entry = "plugin.luau"
+networks = ["matrix", "fluxer"]
+permissions = { capabilities = ["messages.read", "messages.intercept"] }
+activation = { on = ["event:message_create"] }
+"#]);
+    let mut message = event(EventKind::MessageCreate, Some("discord:1:2"), false);
+    assert!(registry.subscribers(&message).is_empty());
+    assert!(
+        registry
+            .chain_in(HookKind::MessagePreSend, "discord:1:2")
+            .is_empty()
+    );
+    message.network = Network::new("matrix");
+    message.room = Some("!r:example.org".into());
+    assert_eq!(registry.subscribers(&message), vec![id("com.example.a")]);
+    assert_eq!(
+        registry.chain_in(HookKind::MessagePreSend, "!r:example.org"),
+        vec![id("com.example.a")]
     );
 }

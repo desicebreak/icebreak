@@ -4,7 +4,7 @@
 //! list follows it and a button that opens it; a category's Follow category
 //! switch follows every channel in it, whose boxes then change only with it.
 
-use icebreak_app_state::{Action, BrowseChannels, BrowsedChannel, BrowsedKind};
+use icebreak_app_state::{Action, BrowseChannels, BrowsedChannel, BrowsedKind, OverlayAction};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
@@ -44,10 +44,10 @@ pub fn view(w: &Window, browse: &BrowseChannels) -> El {
             tr("Customize"),
             Kind::Plain,
             move |w| {
-                w.dispatch(Action::OpenOnboarding {
+                w.dispatch(Action::Overlay(OverlayAction::OpenOnboarding {
                     server: server.clone(),
                     edit_prompts: true,
-                });
+                }));
             },
         ));
     }
@@ -143,10 +143,10 @@ fn category_heading(w: &Window, category: &BrowsedChannel, gap: bool) -> El {
                 .gap(8.0)
                 .items_center()
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::BrowseFollow {
+                    w.dispatch(Action::Overlay(OverlayAction::BrowseFollow {
                         room: id.clone(),
                         follow,
-                    });
+                    }));
                 })
                 .child(icons::checkbox(look, category.followed))
                 .child(
@@ -221,10 +221,10 @@ fn channel_row(w: &Window, channel: &BrowsedChannel) -> El {
             .focusable(true)
             .hover(look.raised)
             .on_press(move |w: &mut Window| {
-                w.dispatch(Action::BrowseFollow {
+                w.dispatch(Action::Overlay(OverlayAction::BrowseFollow {
                     room: follow_id.clone(),
                     follow,
-                });
+                }));
             });
     }
     face

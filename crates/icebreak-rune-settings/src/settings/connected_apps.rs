@@ -7,7 +7,7 @@ use icebreak_rune_kit::icons;
 use std::rc::Rc;
 
 use icebreak_app_account::account_key;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_protocol::chat::{
     ADDABLE_SERVICES, AuthorizedApp, LinkedAccount, service_colour, service_name,
 };
@@ -32,7 +32,7 @@ pub fn sync(w: &mut Window) -> bool {
     let here = w.settings.open && w.settings.section == Section::ConnectedApps;
     if here && !w.areas.profile.apps.asked {
         w.areas.profile.apps.asked = true;
-        w.dispatch(Action::LoadConnectedApps);
+        w.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps));
         return true;
     }
     if !here {
@@ -83,7 +83,7 @@ pub(super) fn page(w: &Window) -> El {
                     "apps/retry",
                     tr("Try again"),
                     Kind::Plain,
-                    |w| w.dispatch(Action::LoadConnectedApps),
+                    |w| w.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps)),
                 )),
         );
     }
@@ -193,8 +193,9 @@ fn service_grid(w: &Window) -> El {
             .child(tile(kind, TILE));
         if !linking {
             let kind = kind.to_owned();
-            face =
-                face.on_press(move |w: &mut Window| w.dispatch(Action::LinkAccount(kind.clone())));
+            face = face.on_press(move |w: &mut Window| {
+                w.dispatch(Action::Overlay(OverlayAction::LinkAccount(kind.clone())));
+            });
         }
         grid = grid.child(face);
     }
@@ -265,10 +266,10 @@ fn account_card(w: &Window, account: &LinkedAccount) -> El {
             (!busy).then(|| {
                 Box::new(move |w: &mut Window| {
                     w.areas.profile.apps.confirming = None;
-                    w.dispatch(Action::RemoveLinkedAccount {
+                    w.dispatch(Action::Overlay(OverlayAction::RemoveLinkedAccount {
                         kind: kind.clone(),
                         id: id.clone(),
-                    });
+                    }));
                 }) as Sure
             }),
         ));
@@ -282,11 +283,13 @@ fn account_card(w: &Window, account: &LinkedAccount) -> El {
     let toggle = |profile: bool, on: bool| -> Option<Rc<dyn Fn() -> Action>> {
         let (kind, id) = (kind.clone(), id.clone());
         (!busy).then(|| {
-            Rc::new(move || Action::SetLinkedAccount {
-                kind: kind.clone(),
-                id: id.clone(),
-                on_profile: profile.then_some(on),
-                show_activity: (!profile).then_some(on),
+            Rc::new(move || {
+                Action::Overlay(OverlayAction::SetLinkedAccount {
+                    kind: kind.clone(),
+                    id: id.clone(),
+                    on_profile: profile.then_some(on),
+                    show_activity: (!profile).then_some(on),
+                })
             }) as Rc<dyn Fn() -> Action>
         })
     };
@@ -449,7 +452,7 @@ fn app_card(w: &Window, app: &AuthorizedApp) -> El {
             (!busy).then(|| {
                 Box::new(move |w: &mut Window| {
                     w.areas.profile.apps.confirming = None;
-                    w.dispatch(Action::Deauthorize(id.clone()));
+                    w.dispatch(Action::Overlay(OverlayAction::Deauthorize(id.clone())));
                 }) as Sure
             }),
         ));

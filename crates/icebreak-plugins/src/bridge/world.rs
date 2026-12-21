@@ -26,7 +26,7 @@ pub trait World: Send + Sync {
     fn room(&self, id: &str) -> Option<RoomView>;
 
     /// `rooms.list`, in the order the sidebar lists them.
-    fn rooms(&self, limit: Option<usize>) -> Vec<RoomView>;
+    fn rooms(&self, limit: Option<usize>, allows: &dyn Fn(&str) -> bool) -> Vec<RoomView>;
 
     /// `messages.get`.
     fn message(&self, room: &str, id: &str) -> Option<MessageView>;

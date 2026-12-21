@@ -3,6 +3,7 @@
 //! channels where its network has none), the voice channels this account
 //! doesn't follow after them (the busy ones under "ACTIVE NOW" or all of
 //! them once Show All is on), and what the list says when it has no rows.
+use icebreak_model::capability::Capability;
 
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
@@ -142,7 +143,7 @@ fn server_rows(
             rows.push(Row::Heading(tr("PINNED CHANNELS").to_owned()));
         }
         if index >= in_pinned {
-            let heading = if room.capabilities.categories {
+            let heading = if room.capabilities.contains(Capability::Categories) {
                 (category.replace(room.category.as_str()) != Some(room.category.as_str())
                     && !room.category.is_empty())
                 .then(|| room.category.to_uppercase())
@@ -157,7 +158,9 @@ fn server_rows(
             };
             let id = room.category_id.as_deref();
             rows.extend(heading.map(|name| match id {
-                Some(id) if room.capabilities.categories => Row::Category(name, id.to_owned()),
+                Some(id) if room.capabilities.contains(Capability::Categories) => {
+                    Row::Category(name, id.to_owned())
+                }
                 _ => Row::Heading(name),
             }));
         }

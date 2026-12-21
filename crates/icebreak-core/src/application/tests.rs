@@ -10,15 +10,17 @@ use icebreak_app_expressions::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
+use icebreak_app_state::view_builder::{ViewBuilder, matrix_index};
 use icebreak_audio::sounds::Sound;
 #[cfg(feature = "discord")]
 use icebreak_discord_proto::marked::{ChannelMarks, MarkedServer, ServerMarks};
 use icebreak_model::chat::RoomIndex;
 use icebreak_protocol::chat::{Direction, History};
 
+/// A Discord snapshot as the session publishes it: the view it makes.
 #[cfg(feature = "discord")]
 fn discord_event(snapshot: icebreak_discord_api::service::Snapshot) -> Event {
-    Event::Discord(Arc::new(snapshot))
+    crate::application::discord_view(snapshot)
 }
 
 /// Copies of the rooms or servers a list shares, as a network sends them.
@@ -28,13 +30,13 @@ fn owned<T: Clone>(list: &[Arc<T>]) -> Vec<T> {
 
 fn connected() -> Application {
     let mut app = new_application();
-    app.apply(Event::Connected {
-        user: "@alice:test".into(),
-        trusted: true,
-        storage: "test",
-    });
-    app.apply(Event::Sync(true));
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(
+        ViewBuilder::new(Network::Matrix)
+            .signed_in("@alice:test")
+            .event(),
+    );
+    app.apply(Event::Account(Network::Matrix, AccountEvent::Sync(true)));
+    app.apply(matrix_index(RoomIndex {
         rooms: vec![
             preview_room("dm", "DM", true, 2),
             preview_room("general", "general", false, 3),
@@ -68,16 +70,16 @@ fn connected() -> Application {
             ..Default::default()
         }],
     }));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![]),
-    });
+    }));
     app
 }
 
 fn send_command(effects: Vec<Effect>) -> Command {
     match effects.into_iter().next().expect("send effect") {
-        Effect::Backend(command @ Command::Send { .. }) => command,
+        Effect::Backend(command @ Command::Room(RoomCommand::Send { .. })) => command,
         _ => panic!("expected send command"),
     }
 }
@@ -104,26 +106,26 @@ fn message(item: &str, own: bool) -> ChatMessage {
 
 /// Messages in `direction` arrived; with `present` they reach the newest.
 fn window(room: &str, direction: Direction, present: bool) -> Event {
-    Event::HistoryLoaded {
+    Event::Room(RoomEvent::HistoryLoaded {
         room: room.into(),
         direction,
         history: History::Loaded {
             start: false,
             present,
         },
-    }
+    })
 }
 
 /// The first page of history arrived.
 fn start(room: &str) -> Event {
-    Event::HistoryLoaded {
+    Event::Room(RoomEvent::HistoryLoaded {
         room: room.into(),
         direction: Direction::Earlier,
         history: History::Loaded {
             start: true,
             present: true,
         },
-    }
+    })
 }
 
 fn member(id: &str, name: &str) -> ChatMember {
@@ -262,8 +264,9 @@ fn change_server(
     app: &mut Application,
     change: impl FnOnce(&mut icebreak_discord_proto::ready::Server),
 ) {
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(app).unwrap(),
+    );
     let listed = &mut snapshot.servers[0];
     // Each channel keeps its marks, wherever the change puts it.
     let was: HashMap<String, ChannelMarks> = listed
@@ -300,8 +303,9 @@ fn change_marks(
     app: &mut Application,
     change: impl FnOnce(&icebreak_discord_proto::ready::Server, &mut ServerMarks),
 ) {
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(app).unwrap(),
+    );
     let listed = &mut snapshot.servers[0];
     change(&listed.server, Arc::make_mut(&mut listed.marks));
     app.apply(discord_event(snapshot));
@@ -347,6 +351,8 @@ mod onboarding;
 mod ownership;
 #[cfg(feature = "discord")]
 mod people;
+#[cfg(feature = "discord")]
+mod permission_sets;
 mod pickers;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_calls;
@@ -354,6 +360,8 @@ mod plugins_calls;
 mod plugins_flicker;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_keys;
+#[cfg(all(feature = "plugins", feature = "discord"))]
+mod plugins_locked;
 #[cfg(all(feature = "plugins", feature = "discord"))]
 mod plugins_more;
 #[cfg(all(feature = "plugins", feature = "discord"))]
@@ -383,6 +391,8 @@ mod server_settings;
 #[cfg(feature = "discord")]
 mod servers;
 mod session;
+#[cfg(feature = "discord")]
+mod signing_out;
 #[cfg(feature = "discord")]
 mod slash_commands;
 mod threads;

@@ -19,14 +19,12 @@ pub struct Pixels(pub Storage);
 
 pub enum Storage {
     Ready(Box<dyn PixelBuffer>),
-    #[cfg(feature = "discord")]
     Icon(Box<Icon>),
 }
 
 /// A small icon usually needs just one fitted copy in the window. Give
 /// its first fit the decoded pixels. A second size, a profile colour or
 /// a full-size view promotes it to a permanent full-size buffer instead.
-#[cfg(feature = "discord")]
 pub struct Icon {
     pub source: std::sync::Mutex<IconSource>,
     pub full: std::sync::OnceLock<Pixels>,
@@ -34,13 +32,11 @@ pub struct Icon {
     pub restore: fn(&[u8]) -> Option<Pixels>,
 }
 
-#[cfg(feature = "discord")]
 pub struct IconSource {
     pub first: Option<Pixels>,
     pub png: Box<[u8]>,
 }
 
-#[cfg(feature = "discord")]
 impl Icon {
     pub(super) fn full(&self) -> &Pixels {
         self.full.get_or_init(|| {
@@ -92,14 +88,12 @@ impl Pixels {
     fn inner(&self) -> &dyn PixelBuffer {
         match &self.0 {
             Storage::Ready(pixels) => pixels.as_ref(),
-            #[cfg(feature = "discord")]
             Storage::Icon(icon) => icon.full().inner(),
         }
     }
 
     /// The decoded source of a scaled copy. Call only on a cache miss.
     pub fn take_for_fit(&self) -> Option<Self> {
-        #[cfg(feature = "discord")]
         if let Storage::Icon(icon) = &self.0 {
             return icon.source.lock().unwrap().first.take();
         }
@@ -194,7 +188,6 @@ pub enum AnimationFile {
     Memory(Arc<[u8]>),
     Disk(PathBuf),
     /// As Discord's cache keeps it, perhaps encrypted.
-    #[cfg(feature = "discord")]
     Kept(Arc<dyn crate::kept::KeptFile>),
 }
 
@@ -214,7 +207,6 @@ impl AnimationFile {
                 .inspect_err(|error| tracing::debug!(%error, "could not read an animation"))
                 .ok()
                 .map(|file| AnimationReader::Disk(std::io::BufReader::new(file))),
-            #[cfg(feature = "discord")]
             Self::Kept(kept) => kept
                 .open()
                 .inspect_err(|error| tracing::debug!(%error, "could not read an animation"))
@@ -228,7 +220,6 @@ impl AnimationFile {
 pub enum AnimationReader {
     Memory(std::io::Cursor<Arc<[u8]>>),
     Disk(std::io::BufReader<std::fs::File>),
-    #[cfg(feature = "discord")]
     Kept(std::io::BufReader<Box<dyn crate::kept::KeptRead>>),
 }
 
@@ -237,7 +228,6 @@ impl std::io::Read for AnimationReader {
         match self {
             Self::Memory(reader) => reader.read(buffer),
             Self::Disk(reader) => reader.read(buffer),
-            #[cfg(feature = "discord")]
             Self::Kept(reader) => reader.read(buffer),
         }
     }
@@ -248,7 +238,6 @@ impl std::io::BufRead for AnimationReader {
         match self {
             Self::Memory(reader) => reader.fill_buf(),
             Self::Disk(reader) => reader.fill_buf(),
-            #[cfg(feature = "discord")]
             Self::Kept(reader) => reader.fill_buf(),
         }
     }
@@ -257,7 +246,6 @@ impl std::io::BufRead for AnimationReader {
         match self {
             Self::Memory(reader) => reader.consume(amount),
             Self::Disk(reader) => reader.consume(amount),
-            #[cfg(feature = "discord")]
             Self::Kept(reader) => reader.consume(amount),
         }
     }
@@ -268,7 +256,6 @@ impl std::io::Seek for AnimationReader {
         match self {
             Self::Memory(reader) => reader.seek(to),
             Self::Disk(reader) => reader.seek(to),
-            #[cfg(feature = "discord")]
             Self::Kept(reader) => reader.seek(to),
         }
     }
@@ -279,9 +266,7 @@ pub enum AnimationFormat {
     Gif,
     Png,
     WebP,
-    #[cfg(feature = "discord")]
     Video,
-    #[cfg(feature = "discord")]
     Lottie,
 }
 
@@ -303,7 +288,6 @@ impl Picture {
     /// Reads an animation's frames from `kept` from now on, rather than
     /// keeping its bytes in memory: `kept` is the picture it was decoded
     /// from, kept on disk. One of another size isn't, and is left alone.
-    #[cfg(feature = "discord")]
     pub fn read_from(&mut self, kept: Arc<dyn crate::kept::KeptFile>) {
         let Some(animation) = &mut self.animation else {
             return;

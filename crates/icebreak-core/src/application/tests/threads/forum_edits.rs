@@ -30,12 +30,14 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
             ..Default::default()
         })
     };
-    let ask = |ask| Action::AskChannel(ask);
+    let ask = |ask| Action::Place(PlaceAction::AskChannel(ask));
     app.apply(snapshot("1", false));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:15".into()));
-    app.dispatch(Action::SearchPosts("Old".into()));
-    app.apply(Event::Threads {
+    app.dispatch(Action::Picker(PickerAction::SearchPosts("Old".into())));
+    app.apply(Event::Room(RoomEvent::Threads {
         room: "discord:10:15".into(),
         query: Some("Old".into()),
         tags: vec![],
@@ -48,33 +50,33 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
             false,
         )),
         starters: vec![],
-    });
+    }));
     app.dispatch(ask(ChannelAsk::EditThread(POST.into())));
     assert_eq!(app.state.channel_dialog.as_ref().unwrap().name, "Old title");
     assert!(matches!(
-        app.dispatch(Action::SaveChannel {
+        app.dispatch(Action::Place(PlaceAction::SaveChannel {
             kind: icebreak_model::chat::ChannelKind::Text,
             settings: icebreak_model::chat::ChannelSettings { name: "  Keep My Case  ".into(), ..Default::default() },
-        }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::EditThread {
+        })).as_slice(),
+        [Effect::Backend(Command::Room(RoomCommand::EditThread {
             room, edit: ThreadEdit::Name(name),
         }))] if room == POST && name == "Keep My Case"
     ));
-    let effects = app.apply(Event::ChannelSaved(Ok(None)));
+    let effects = app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Threads {
+        Effect::Backend(Command::Room(RoomCommand::Threads {
             query: Some(query), ..
         })) if query == "Old"
     )));
     app.dispatch(ask(ChannelAsk::EditThreadTags(POST.into())));
     assert!(matches!(
-        app.dispatch(Action::SaveThreadTags(vec!["8".into(), "8".into()])).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::EditThread {
+        app.dispatch(Action::Place(PlaceAction::SaveThreadTags(vec!["8".into(), "8".into()]))).as_slice(),
+        [Effect::Backend(Command::Room(RoomCommand::EditThread {
             room, edit: ThreadEdit::Tags(tags),
         }))] if room == POST && tags == &["8", "9"]
     ));
-    app.apply(Event::ChannelSaved(Ok(None)));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     assert!(app.menu_choices(POST).contains(&MenuChoice::CloseThread));
     assert!(!app.menu_choices(POST).contains(&MenuChoice::DeleteChannel));
     app.apply(snapshot("2", false));
@@ -102,11 +104,11 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
         });
     forum.starters.insert(POST.into(), None);
     app.dispatch(ask(ChannelAsk::Delete(POST.into())));
-    app.dispatch(Action::SaveChannel {
+    app.dispatch(Action::Place(PlaceAction::SaveChannel {
         kind: icebreak_model::chat::ChannelKind::Text,
         settings: icebreak_model::chat::ChannelSettings::default(),
-    });
-    app.apply(Event::ChannelSaved(Ok(None)));
+    }));
+    app.apply(Event::Server(ServerEvent::ChannelSaved(Ok(None))));
     let forum = app.state.forum.as_ref().unwrap();
     assert!(forum.list.archived.is_empty());
     assert!(!forum.starters.contains_key(POST));
@@ -230,7 +232,9 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     ];
     let mut app = new_application();
     app.apply(snapshot(&posts));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let ideas = "discord:10:15".to_owned();
     let room = |id: &str| format!("discord:10:{id}");
     assert!(
@@ -246,15 +250,15 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     assert!(
         !effects
             .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::Open(_))))
+            .any(|effect| matches!(effect, Effect::Backend(Command::Room(RoomCommand::Open(_)))))
     );
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::ViewForum { room })) if *room == ideas
+        Effect::Backend(Command::Room(RoomCommand::ViewForum { room })) if *room == ideas
     )));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Threads {
+        Effect::Backend(Command::Room(RoomCommand::Threads {
             room,
             query: None,
             tags,
@@ -265,9 +269,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     let asked: Vec<_> = effects
         .iter()
         .find_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::Posts { posts, .. })) => {
-                Some(posts.clone())
-            }
+            Effect::Backend(Command::Room(RoomCommand::Posts { posts, .. })) => Some(posts.clone()),
             _ => None,
         })
         .expect("first messages asked for");
@@ -300,20 +302,20 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
         text: text.into(),
         ..Default::default()
     };
-    let effects = app.apply(Event::Posts {
+    let effects = app.apply(Event::Room(RoomEvent::Posts {
         room: ideas.clone(),
         result: Ok(vec![
             (room("40"), Some(starter("Hello"))),
             (room("45"), Some(starter("Idea"))),
         ]),
-    });
+    }));
     assert!(effects.is_empty());
     let shown = app.forum_posts().unwrap();
     assert_eq!(shown.active[0].starter, Some(Some(starter("Hello"))));
     assert_eq!(shown.active[2].starter, Some(None));
 
     // Older posts come with their own first messages.
-    app.apply(Event::Threads {
+    app.apply(Event::Room(RoomEvent::Threads {
         room: ideas.clone(),
         query: None,
         tags: vec![],
@@ -329,17 +331,17 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
             true,
         )),
         starters: vec![(room("30"), Some(starter("Long ago")))],
-    });
+    }));
     let shown = app.forum_posts().unwrap();
     assert_eq!(shown.older.len(), 1);
     assert_eq!(shown.older[0].starter, Some(Some(starter("Long ago"))));
     // Scrolled near the end, the next page of older posts loads.
     assert!(
-        app.dispatch(Action::MorePosts)
+        app.dispatch(Action::Picker(PickerAction::MorePosts))
             .iter()
             .any(|effect| matches!(
                 effect,
-                Effect::Backend(Command::Discord(DiscordCommand::Threads { offset: 25, .. }))
+                Effect::Backend(Command::Room(RoomCommand::Threads { offset: 25, .. }))
             ))
     );
 
@@ -349,12 +351,12 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     let effects = app.apply(snapshot(&more));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::Posts { posts, .. })) if *posts == [room("55")]
+        Effect::Backend(Command::Room(RoomCommand::Posts { posts, .. })) if *posts == [room("55")]
     )));
 
     // Search pages have no marks of their own, so use the live read state.
-    app.dispatch(Action::SearchPosts("Joined".into()));
-    app.apply(Event::Threads {
+    app.dispatch(Action::Picker(PickerAction::SearchPosts("Joined".into())));
+    app.apply(Event::Room(RoomEvent::Threads {
         room: ideas,
         query: Some("Joined".into()),
         tags: vec![],
@@ -369,7 +371,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
             false,
         )),
         starters: vec![],
-    });
+    }));
     let found = app.forum_posts().unwrap().found.unwrap().unwrap().unwrap();
     assert!(found[0].thread.opened);
     assert!(!found[0].thread.unread);
@@ -378,7 +380,7 @@ fn a_forum_shows_its_posts_as_discords_client_does() {
     let effects = app.dispatch(Action::SelectRoom(room("11")));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::CloseThreads))
+        Effect::Backend(Command::Room(RoomCommand::CloseThreads))
     )));
     assert!(app.state.forum.is_none());
 }

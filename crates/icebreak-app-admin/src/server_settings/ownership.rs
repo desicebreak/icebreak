@@ -10,8 +10,6 @@ use super::*;
 use icebreak_app_state::state::server_settings::ownership::{
     DeleteAsk, Ownership, OwnershipInput, TransferAsk,
 };
-#[cfg(not(feature = "discord"))]
-use icebreak_protocol::chat::RoleMember;
 
 /// What the window asks of this area.
 pub trait ServerSettingsOwnershipQueries {
@@ -52,13 +50,12 @@ trait ServerSettingsOwnershipHelpers {
 
 impl ServerSettingsOwnershipQueries for Application {
     fn may_give_up(&self, place: &str) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, me)) = self.discord_place(place) {
-            return server.owner_id.as_deref() == Some(me)
-                && (self.own_mfa() || server.mfa_level == 0);
-        }
-        let _ = place;
-        false
+        let directory = self.state.directory_of(place);
+        directory.server_info(place).is_some_and(|info| {
+            info.owner.is_some()
+                && info.owner.as_deref() == directory.own_id()
+                && (self.own_mfa() || !info.mfa_required)
+        })
     }
 }
 
@@ -133,43 +130,31 @@ impl ServerSettingsOwnershipActions for Application {
     }
 
     fn may_transfer_to(&self, place: &str, user: &str) -> bool {
-        #[cfg(feature = "discord")]
-        return self.may_give_up(place)
+        self.may_give_up(place)
             && self
-                .discord_place(place)
-                .is_some_and(|(_, _, me)| me != user)
+                .state
+                .directory_of(place)
+                .own_id()
+                .is_some_and(|me| me != user)
             && self
                 .listed_member(place, user)
-                .is_some_and(|member| !member.bot);
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = (place, user);
-            false
-        }
+                .is_some_and(|member| !member.bot)
     }
 }
 
 impl ServerSettingsOwnershipHelpers for Application {
     fn own_mfa(&self) -> bool {
-        #[cfg(feature = "discord")]
-        return self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.account.as_ref())
-            .is_some_and(|account| account.mfa_enabled);
-        #[cfg(not(feature = "discord"))]
-        false
+        self.state
+            .view(Network::Discord)
+            .and_then(|view| view.account.as_ref())
+            .is_some_and(|account| account.mfa)
     }
 
     fn own_email(&self) -> bool {
-        #[cfg(feature = "discord")]
-        return self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.account.as_ref())
-            .is_some_and(|account| account.has_email);
-        #[cfg(not(feature = "discord"))]
-        false
+        self.state
+            .view(Network::Discord)
+            .and_then(|view| view.account.as_ref())
+            .is_some_and(|account| account.email)
     }
 
     fn ask_delete(&mut self, server: String) -> Vec<Effect> {
@@ -199,19 +184,18 @@ impl ServerSettingsOwnershipHelpers for Application {
         if !self.may_transfer_to(&server, &user) {
             return vec![];
         }
-        #[cfg(feature = "discord")]
         let (to, verified) = {
             let to = self
                 .listed_member(&server, &user)
                 .map(|member| member.person.clone())
                 .unwrap_or_default();
             let verified = self
-                .discord_place(&server)
-                .is_some_and(|(known, _, _)| known.verified);
+                .state
+                .directory_of(&server)
+                .server_info(&server)
+                .is_some_and(|info| info.verified);
             (to, verified)
         };
-        #[cfg(not(feature = "discord"))]
-        let (to, verified) = (RoleMember::default(), false);
         if let Some(settings) = self.state.server_settings.as_mut() {
             settings.ownership = Some(Ownership::Transfer(TransferAsk {
                 to,
@@ -251,25 +235,25 @@ impl ServerSettingsOwnershipHelpers for Application {
                 ask.wrong = false;
                 ask.sending = true;
                 ask.error = None;
-                DiscordCommand::DeleteServer { server }
+                ServerCommand::DeleteServer { server }
             }
             (Some(Ownership::Transfer(ask)), OwnershipInput::Confirm) if ask.ready() => {
                 ask.sending = true;
                 ask.error = None;
                 match &ask.code {
-                    Some(code) => DiscordCommand::TransferServer {
+                    Some(code) => ServerCommand::TransferServer {
                         server,
                         user: ask.to.id.clone(),
                         code: Some(code.clone()),
                     },
                     // Two-factor authentication confirms it, or nothing
                     // can without an email.
-                    None if !emailed => DiscordCommand::TransferServer {
+                    None if !emailed => ServerCommand::TransferServer {
                         server,
                         user: ask.to.id.clone(),
                         code: None,
                     },
-                    None => DiscordCommand::SendServerPincode { server },
+                    None => ServerCommand::SendServerPincode { server },
                 }
             }
             (Some(Ownership::Transfer(ask)), OwnershipInput::Resend)
@@ -278,7 +262,7 @@ impl ServerSettingsOwnershipHelpers for Application {
                 ask.resending = true;
                 ask.resent = false;
                 ask.error = None;
-                DiscordCommand::SendServerPincode { server }
+                ServerCommand::SendServerPincode { server }
             }
             (Some(Ownership::Delete(DeleteAsk { sending, .. })), OwnershipInput::Cancel)
             | (Some(Ownership::Transfer(TransferAsk { sending, .. })), OwnershipInput::Cancel) => {
@@ -289,7 +273,7 @@ impl ServerSettingsOwnershipHelpers for Application {
             }
             _ => return vec![],
         };
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 
     fn transfer_ask(&mut self, server: &str) -> Option<&mut TransferAsk> {

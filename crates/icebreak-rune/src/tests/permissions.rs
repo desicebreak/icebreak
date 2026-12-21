@@ -44,7 +44,7 @@ fn a_call_waits_for_the_microphone_prompt_and_then_goes_ahead() {
     let mut runtime = preview();
     let room = {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let room = state.rooms.iter_mut().find(|r| r.voice).unwrap();
         Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()
@@ -85,7 +85,7 @@ fn clicking_a_voice_channel_asks_before_it_joins() {
     let mut runtime = preview();
     let room = {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let room = state.rooms.iter_mut().find(|r| r.voice).unwrap();
         Arc::make_mut(room).network = icebreak_model::network::Network::Discord;
         room.id.clone()

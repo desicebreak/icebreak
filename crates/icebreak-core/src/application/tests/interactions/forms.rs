@@ -7,10 +7,10 @@ fn optional_single_select_can_clear_a_default_and_submit_empty() {
         "type": 3, "custom_id": "pick", "required": false,
         "options": [{"label": "A", "value": "a", "default": true}]
     })));
-    app.dispatch(Action::OpenModalSelect(0));
+    app.dispatch(Action::Overlay(OverlayAction::OpenModalSelect(0)));
     assert_eq!(app.state.select_menu.as_ref().unwrap().min, 0);
-    app.dispatch(Action::ToggleSelect(0));
-    app.dispatch(Action::SubmitSelect);
+    app.dispatch(Action::Overlay(OverlayAction::ToggleSelect(0)));
+    app.dispatch(Action::Overlay(OverlayAction::SubmitSelect));
     assert!(app.state.select_menu.is_none());
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert!(modal.fields[0].values.is_empty());
@@ -24,8 +24,8 @@ fn required_single_select_keeps_its_selection() {
         "type": 3, "custom_id": "pick",
         "options": [{"label": "A", "value": "a", "default": true}]
     })));
-    app.dispatch(Action::OpenModalSelect(0));
-    app.dispatch(Action::ToggleSelect(0));
+    app.dispatch(Action::Overlay(OverlayAction::OpenModalSelect(0)));
+    app.dispatch(Action::Overlay(OverlayAction::ToggleSelect(0)));
     // Picking it again closes the menu, the pick unchanged.
     assert!(app.state.select_menu.is_none());
     let modal = app.state.interaction_modal.as_ref().unwrap();
@@ -38,30 +38,31 @@ fn failed_modal_submission_keeps_values_and_can_be_retried() {
     app.state.interaction_modal = Some(modal_with(json!({
         "type": 4, "custom_id": "reason", "value": "Keep this answer"
     })));
-    let effects = app.dispatch(Action::SubmitModal);
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SubmitModal));
     assert!(matches!(
         effects.first(),
-        Some(Effect::Backend(Command::Discord(DiscordCommand::Interact(
-            _
-        ))))
+        Some(Effect::Backend(Command::Apps(AppsCommand::Interact(_))))
     ));
     assert!(app.state.interaction_modal.as_ref().unwrap().saving());
-    assert!(app.dispatch(Action::SubmitModal).is_empty());
-    app.dispatch(Action::CloseModal);
+    assert!(
+        app.dispatch(Action::Overlay(OverlayAction::SubmitModal))
+            .is_empty()
+    );
+    app.dispatch(Action::Overlay(OverlayAction::CloseModal));
     assert!(app.state.interaction_modal.is_some());
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionFailed {
+    app.apply(Event::Apps(AppsEvent::InteractionFailed {
         nonce,
         reason: "Offline".into(),
-    });
+    }));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert!(!modal.saving());
     assert_eq!(modal.fields[0].value, "Keep this answer");
     assert_eq!(modal.error.as_deref(), Some("Offline"));
     assert!(app.state.interactions.pending.is_empty());
-    app.dispatch(Action::SubmitModal);
+    app.dispatch(Action::Overlay(OverlayAction::SubmitModal));
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionSucceeded(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(nonce)));
     assert!(app.state.interaction_modal.is_none());
 }
 
@@ -71,9 +72,9 @@ fn unconfirmed_modal_submission_keeps_the_form() {
     app.state.interaction_modal = Some(modal_with(json!({
         "type": 4, "custom_id": "reason", "value": "Keep this answer"
     })));
-    app.dispatch(Action::SubmitModal);
+    app.dispatch(Action::Overlay(OverlayAction::SubmitModal));
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionSettled(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce)));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert!(!modal.saving());
     assert_eq!(modal.error.as_deref(), Some(NO_ANSWER));
@@ -89,12 +90,12 @@ fn bot_forms_block_the_quick_switcher() {
     assert!(app.state.dialog_open());
     app.dispatch(Action::ToggleSwitcher);
     assert!(app.state.switcher.is_none());
-    app.dispatch(Action::OpenModalSelect(0));
+    app.dispatch(Action::Overlay(OverlayAction::OpenModalSelect(0)));
     app.state.interaction_modal = None;
     assert!(app.state.dialog_open());
     app.dispatch(Action::ToggleSwitcher);
     assert!(app.state.switcher.is_none());
-    app.dispatch(Action::CloseSelect);
+    app.dispatch(Action::Overlay(OverlayAction::CloseSelect));
     assert!(!app.state.dialog_open());
 }
 
@@ -148,14 +149,14 @@ fn a_form_with_a_part_icebreak_cant_fill_still_shows_the_rest() {
 fn a_form_icebreak_cant_read_says_so() {
     let mut app = new_application();
     with_buttons(&mut app, "d:1", &["form"]);
-    app.dispatch(Action::UseButton {
+    app.dispatch(Action::Overlay(OverlayAction::UseButton {
         item: "d:1".into(),
         custom_id: "form".into(),
-    });
+    }));
     let nonce = only_pending(&app);
-    app.apply(Event::InteractionModal(
+    app.apply(Event::Apps(AppsEvent::InteractionModal(
         json!({"nonce": nonce, "title": "No id"}),
-    ));
+    )));
     assert!(app.state.interaction_modal.is_none());
     assert_eq!(
         app.state.notice.as_deref(),
@@ -206,7 +207,7 @@ fn a_waiting_control_holds_back_only_its_own_message() {
     assert!(click(&mut app, "d:2").is_some());
     assert!(app.state.interactions.busy("d:1"));
     assert_eq!(app.state.interactions.newest_busy(), Some("d:2"));
-    app.apply(Event::InteractionSucceeded(first));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(first)));
     assert!(!app.state.interactions.busy("d:1"));
     assert!(app.state.interactions.busy("d:2"));
     assert!(click(&mut app, "d:1").is_some());
@@ -216,17 +217,17 @@ fn a_waiting_control_holds_back_only_its_own_message() {
 fn a_failed_control_says_why_under_its_message() {
     let mut app = with_messages(vec![bot_message("d:1", None)]);
     let nonce = nonce_of(click(&mut app, "d:1"));
-    app.apply(Event::InteractionFailed {
+    app.apply(Event::Apps(AppsEvent::InteractionFailed {
         nonce: nonce.clone(),
         reason: "This interaction failed".into(),
-    });
+    }));
     assert_eq!(
         app.state.interaction_failed,
         Some(("d:1".into(), "This interaction failed".into()))
     );
     assert!(app.state.notice.is_none());
     // What comes after for the same nonce changes nothing.
-    app.apply(Event::InteractionSettled(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce)));
     assert_eq!(
         app.state
             .interaction_failed
@@ -238,7 +239,7 @@ fn a_failed_control_says_why_under_its_message() {
     let nonce = nonce_of(click(&mut app, "d:1"));
     assert!(app.state.interaction_failed.is_none());
     // A bot that never answers: Discord's client says so.
-    app.apply(Event::InteractionSettled(nonce));
+    app.apply(Event::Apps(AppsEvent::InteractionSettled(nonce)));
     assert_eq!(
         app.state.interaction_failed,
         Some(("d:1".into(), NO_ANSWER.into()))
@@ -257,13 +258,16 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
             "components": [{"type": 18, "label": "Why", "component": {"type": 4, "custom_id": "why", "style": 2}}]
         })
     };
-    app.apply(Event::InteractionModal(form(&nonce)));
+    app.apply(Event::Apps(AppsEvent::InteractionModal(form(&nonce))));
     assert!(!app.state.interactions.busy("d:1"));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert_eq!(modal.guild_id.as_deref(), Some("10"));
     assert_eq!(modal.title, "Roll back");
     // Submitting it incomplete says so in the form, until it's filled.
-    assert!(app.dispatch(Action::SubmitModal).is_empty());
+    assert!(
+        app.dispatch(Action::Overlay(OverlayAction::SubmitModal))
+            .is_empty()
+    );
     assert!(
         app.state
             .interaction_modal
@@ -272,10 +276,10 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
             .error
             .is_some()
     );
-    app.dispatch(Action::SetModalField {
+    app.dispatch(Action::Overlay(OverlayAction::SetModalField {
         index: 0,
         value: "Broke the login".into(),
-    });
+    }));
     assert!(
         app.state
             .interaction_modal
@@ -284,9 +288,8 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
             .error
             .is_none()
     );
-    let sent = app.dispatch(Action::SubmitModal);
-    let [Effect::Backend(Command::Discord(DiscordCommand::Interact(interaction)))] =
-        sent.as_slice()
+    let sent = app.dispatch(Action::Overlay(OverlayAction::SubmitModal));
+    let [Effect::Backend(Command::Apps(AppsCommand::Interact(interaction)))] = sent.as_slice()
     else {
         panic!("the form is sent");
     };
@@ -307,12 +310,12 @@ fn a_form_takes_the_server_of_the_control_that_asked_for_it() {
         json!([{"type": 18, "component": {"type": 4, "custom_id": "why", "value": "Broke the login"}}])
     );
     assert!(app.state.interaction_modal.as_ref().unwrap().saving());
-    app.apply(Event::InteractionSucceeded(nonce.clone()));
+    app.apply(Event::Apps(AppsEvent::InteractionSucceeded(nonce.clone())));
     assert!(app.state.interaction_modal.is_none());
     // One that comes after its control stopped waiting still opens,
     // in the server of its channel.
     app.state.rooms = vec![Arc::new(preview_room("discord:10:7", "general", false, 0))];
-    app.apply(Event::InteractionModal(form("long gone")));
+    app.apply(Event::Apps(AppsEvent::InteractionModal(form("long gone"))));
     let modal = app.state.interaction_modal.as_ref().unwrap();
     assert_eq!(modal.guild_id.as_deref(), Some("10"));
 }

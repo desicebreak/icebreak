@@ -1,7 +1,7 @@
 //! Search results' chrome: the count over them, Indexing, the question
 //! about bots, and the clear button of the header's field.
 
-use icebreak_app_state::{Action, Search};
+use icebreak_app_state::{Action, PlaceAction, Search};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
@@ -73,7 +73,7 @@ pub fn bots(w: &Window, search: &Search) -> Option<El> {
                     .focusable(true)
                     .on_press(move |w: &mut Window| {
                         w.search_input.replace_text(query.clone());
-                        w.dispatch(Action::Search(query.clone()));
+                        w.dispatch(Action::Place(PlaceAction::Search(query.clone())));
                     })
                     .child(
                         text("Try adding authorType: user to your search.")
@@ -100,7 +100,7 @@ pub fn clear(w: &Window) -> El {
         .child(rune::icon(&icons::X, 16.0).color(look.secondary))
         .on_press(|w: &mut Window| {
             w.search_input.replace_text(String::new());
-            w.dispatch(Action::Search(String::new()));
+            w.dispatch(Action::Place(PlaceAction::Search(String::new())));
         })
 }
 

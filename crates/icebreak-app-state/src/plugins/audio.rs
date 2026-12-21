@@ -34,7 +34,9 @@ mod mixer;
 fn media_decoder() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        icebreak_audio::sounds::decoded::set_decoder(icebreak_discord_voice::soundboard::decode);
+        if let Some(decode) = crate::state::network_taps().plugins.sound_decode {
+            icebreak_audio::sounds::decoded::set_decoder(decode);
+        }
     });
 }
 
@@ -148,7 +150,7 @@ pub fn play_recording(path: &std::path::Path, volume: Option<u8>) -> Result<()> 
     let data = std::fs::read(path).context("the recording is gone")?;
     let gain = icebreak_audio::sounds::gain(volume.unwrap_or(100));
     let turn = LISTENING.fetch_add(1, Ordering::Relaxed) + 1;
-    if !data.starts_with(b"RIFF") && !cfg!(feature = "discord") {
+    if !data.starts_with(b"RIFF") && crate::state::network_taps().plugins.sound_stream.is_none() {
         bail!("this build plays back only WAV recordings: it carries no Opus decoder");
     }
     std::thread::Builder::new()
@@ -210,14 +212,11 @@ pub fn stop_recording_playback() {
     LISTENING.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
 }
 
-#[cfg(feature = "discord")]
 fn stream_other(data: &[u8], each: &mut impl FnMut(&[i16]) -> bool) -> Result<()> {
-    icebreak_discord_voice::soundboard::stream(data, each)
-}
-
-#[cfg(not(feature = "discord"))]
-fn stream_other(_data: &[u8], _each: &mut impl FnMut(&[i16]) -> bool) -> Result<()> {
-    bail!("this build reads only WAV files: it carries no other sound decoder")
+    let Some(stream) = crate::state::network_taps().plugins.sound_stream else {
+        bail!("this build reads only WAV files: it carries no other sound decoder")
+    };
+    stream(data, each)
 }
 
 /// Says `text` in the operating system's own voice.

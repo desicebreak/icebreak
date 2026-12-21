@@ -7,14 +7,25 @@ impl Matrix {
     pub async fn connect(session: Session, events: &UnboundedSender<Event>) -> Self {
         let client = session.client.clone();
         let trusted = session.device_is_trusted().await.unwrap_or(false);
-        let _ = events.send(Event::Connected {
-            user: client
-                .user_id()
-                .map(ToString::to_string)
-                .unwrap_or_default(),
+        // Signed in: the app leaves the sign-in screen before the rooms are
+        // listed, which the next view brings.
+        let user = client
+            .user_id()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        let mut view = AccountView::new(Network::Matrix);
+        view.status = Connection::Online;
+        view.user = Some(user.clone());
+        view.signed_in = Some(SignedIn {
+            user,
             trusted,
             storage: session.storage_notice(),
         });
+        let view = Arc::new(view);
+        let _ = events.send(Event::Account(
+            Network::Matrix,
+            AccountEvent::View(view.clone()),
+        ));
         // Messages queued before Icebreak closed are sent again from the encrypted store.
         client.send_queue().set_enabled(true).await;
         client
@@ -73,7 +84,9 @@ impl Matrix {
             })
             .await;
         let (media_sender, media) = tokio::sync::mpsc::unbounded_channel();
-        let _ = events.send(Event::Rooms(room_index(&client).await));
+        let mut powers = Powers::watch(&client);
+        let index = room_index(&client, &mut powers).await;
+        let view = rooms_view(&view, index, events);
         Self {
             session,
             client,
@@ -96,6 +109,8 @@ impl Matrix {
             online: false,
             restart_sync: true,
             stale_voice_checked: false,
+            powers,
+            view,
         }
     }
 
@@ -113,7 +128,7 @@ impl Matrix {
                 self.sync = Some(service);
             }
             Err(_) => {
-                let _ = events.send(Event::Sync(false));
+                let _ = events.send(Event::Account(Network::Matrix, AccountEvent::Sync(false)));
             }
         }
     }
@@ -131,20 +146,22 @@ impl Matrix {
             error = self.queue_errors.recv() => Wake::QueueError(error),
             _ = tokio::time::sleep_until(retry_at.unwrap_or_else(Instant::now)), if retry_at.is_some() => Wake::RetryQueue,
             Some(state) = self.sync_states.next() => Wake::Sync(state),
+            Some(room) = self.powers.changed() => Wake::Powers(room),
             else => std::future::pending().await,
         }
     }
 
-    pub async fn handle(
-        &mut self,
-        wake: Wake,
-        voice: &impl VoiceControl,
-        events: &UnboundedSender<Event>,
-    ) {
+    pub async fn handle(&mut self, wake: Wake, calls: &CallOffer, events: &UnboundedSender<Event>) {
         let client = &self.client;
         match wake {
             Wake::Rooms => {
-                let _ = events.send(Event::Rooms(room_index(client).await));
+                let index = room_index(client, &mut self.powers).await;
+                self.view = rooms_view(&self.view, index, events);
+            }
+            Wake::Powers(room) => {
+                self.powers.forget(&room);
+                let index = room_index(client, &mut self.powers).await;
+                self.view = rooms_view(&self.view, index, events);
             }
             Wake::Members(room) => {
                 if let Some(active) = &mut self.open
@@ -194,7 +211,10 @@ impl Matrix {
             }
             Wake::Sync(state) => {
                 self.online = matches!(state, State::Running);
-                let _ = events.send(Event::Sync(self.online));
+                let _ = events.send(Event::Account(
+                    Network::Matrix,
+                    AccountEvent::Sync(self.online),
+                ));
                 if self.online {
                     // Sync is back, so messages paused by a connection problem can go out.
                     client.send_queue().set_enabled(true).await;
@@ -203,7 +223,7 @@ impl Matrix {
                     // Synced sticky memberships now show whether Icebreak was
                     // killed during a call; remove what this device left.
                     self.stale_voice_checked = true;
-                    voice.command(voice::Command::LeaveStale);
+                    calls.voice().command(voice::Command::LeaveStale);
                 }
                 if self.online {
                     if let Some(user) = client.user_id() {
@@ -212,13 +232,16 @@ impl Matrix {
                     let refreshed = self.session.device_is_trusted().await.unwrap_or(false);
                     if refreshed != self.trusted {
                         if !refreshed {
-                            voice.command(voice::Command::Leave);
+                            calls.leave();
                         }
                         self.trusted = refreshed;
-                        let _ = events.send(Event::Trust {
-                            trusted: refreshed,
-                            error: None,
-                        });
+                        let _ = events.send(Event::Account(
+                            Network::Matrix,
+                            AccountEvent::Trust {
+                                trusted: refreshed,
+                                error: None,
+                            },
+                        ));
                     }
                 }
             }
@@ -231,5 +254,31 @@ impl Matrix {
         }
         self.client.remove_event_handler(self.space_handler);
         self.client.remove_event_handler(self.member_handler);
+        self.powers.stop(&self.client);
     }
+}
+
+/// The account's view with the rooms and spaces `index` lists, sharing
+/// those that stayed the same with `before`; sent when they changed.
+fn rooms_view(
+    before: &Arc<AccountView>,
+    index: RoomIndex,
+    events: &UnboundedSender<Event>,
+) -> Arc<AccountView> {
+    let rooms = share_slice(&before.rooms, index.rooms);
+    let servers = share_slice(&before.servers, index.servers);
+    if Arc::ptr_eq(&rooms, &before.rooms) && Arc::ptr_eq(&servers, &before.servers) {
+        return before.clone();
+    }
+    let view = Arc::new(AccountView {
+        rooms,
+        servers,
+        changes: ViewChanges::default(),
+        ..AccountView::clone(before)
+    });
+    let _ = events.send(Event::Account(
+        Network::Matrix,
+        AccountEvent::View(view.clone()),
+    ));
+    view
 }

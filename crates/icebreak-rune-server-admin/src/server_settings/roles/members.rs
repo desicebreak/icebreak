@@ -1,6 +1,6 @@
 //! Members tab and Add Members dialog for Server Settings > Roles.
 
-use icebreak_app_state::{Action, RoleDraft, RoleInput, RolesPage};
+use icebreak_app_state::{Action, RoleDraft, RoleInput, RolesPage, SettingsAction};
 use icebreak_protocol::chat::RoleMember;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
@@ -36,7 +36,11 @@ pub fn tab(w: &Window, page: &RolesPage, draft: &RoleDraft, editable: bool) -> E
             "server-settings/role-members/add",
             tr("Add Members"),
             Kind::Primary,
-            |w| w.dispatch(Action::Roles(RoleInput::AddMembers)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Roles(
+                    RoleInput::AddMembers,
+                )));
+            },
         ));
     }
 
@@ -106,7 +110,9 @@ fn member_row(w: &Window, look: &Look, member: &RoleMember, can_remove: bool) ->
     let key = format!("server-settings/role-member/{}/remove", member.id);
     r = r.child(if can_remove {
         icons::icon_button(look, key, &icons::X, remove_tip, Kind::Danger, move |w| {
-            w.dispatch(Action::Roles(RoleInput::RemoveMember(id.clone())));
+            w.dispatch(Action::Settings(SettingsAction::Roles(
+                RoleInput::RemoveMember(id.clone()),
+            )));
         })
     } else {
         row()
@@ -153,7 +159,9 @@ pub fn add_members_dialog(w: &Window, page: &RolesPage) -> El {
                     .fill(if picked { look.active } else { look.chat })
                     .hover(look.hover)
                     .on_press(move |w: &mut Window| {
-                        w.dispatch(Action::Roles(RoleInput::Pick(id.clone())));
+                        w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Pick(
+                            id.clone(),
+                        ))));
                     })
                     .child(avatar)
                     .child(
@@ -205,7 +213,11 @@ pub fn add_members_dialog(w: &Window, page: &RolesPage) -> El {
                     "server-settings/role-add/cancel",
                     tr("Cancel"),
                     Kind::Plain,
-                    Some(|w| w.dispatch(Action::Roles(RoleInput::CloseAdding))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::Roles(
+                            RoleInput::CloseAdding,
+                        )));
+                    }),
                 ))
                 .child(button(
                     look,
@@ -213,7 +225,9 @@ pub fn add_members_dialog(w: &Window, page: &RolesPage) -> El {
                     tr("Add"),
                     Kind::Primary,
                     (!adding.chosen.is_empty()).then_some(|w: &mut Window| {
-                        w.dispatch(Action::Roles(RoleInput::AddPicked));
+                        w.dispatch(Action::Settings(SettingsAction::Roles(
+                            RoleInput::AddPicked,
+                        )));
                     }),
                 )),
         );

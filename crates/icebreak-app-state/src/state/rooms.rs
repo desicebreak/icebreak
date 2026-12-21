@@ -1,5 +1,6 @@
 //! Moving between servers, DMs and rooms, and starting DMs.
 //! (the behaviour is in the conversation area; this file holds the types)
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::Muting;
@@ -193,19 +194,19 @@ impl AppState {
     /// in the server that names none of its rooms. Only a category's heading
     /// asks for a menu by one.
     pub fn is_category(&self, id: &str) -> bool {
-        discord::parse_room(id).is_some_and(|(guild, _)| {
-            guild != discord::DM_GUILD
+        ids::split_room(id).is_some_and(|(guild, _)| {
+            guild != ids::DM
                 && self
                     .servers
                     .iter()
-                    .any(|server| discord::parse_server(&server.id) == Some(guild))
+                    .any(|server| ids::split_server(&server.id) == Some(guild))
                 && !self.rooms.iter().any(|room| room.id == id)
         })
     }
 
     /// A Discord server channel's or category's notification choices.
     pub fn notification_choices(&self) -> Vec<MenuChoice> {
-        if self.preview || self.discord_user.is_none() {
+        if self.preview || self.discord().user.is_none() {
             return vec![];
         }
         vec![MenuChoice::ChannelMute, MenuChoice::ChannelNotifications]
@@ -226,12 +227,16 @@ impl AppState {
             choices.retain(|choice| !matches!(choice, MenuChoice::MarkRead | MenuChoice::CopyLink));
             return choices;
         }
-        let me =
-            self.discord_user.as_deref() == Some(user) || self.account.as_deref() == Some(user);
+        let me = self.discord().user.as_deref() == Some(user)
+            || self.primary().signed_in.as_deref() == Some(user);
         let mut choices = vec![];
         // A profile comes from a conversation: the open one, or a friend's DM.
         let listed = self.selected_room().is_some() && self.person(user).is_some();
-        let friend = self.friends.iter().any(|friend| friend.id == user)
+        let friend = self
+            .discord()
+            .friends
+            .iter()
+            .any(|friend| friend.id == user)
             && (self.selected.is_some() || self.dm_with(user).is_some());
         if listed || friend {
             choices.push(MenuChoice::Profile);
@@ -240,7 +245,7 @@ impl AppState {
             choices.push(MenuChoice::Message);
         }
         // Matrix IDs start with `@`; Discord user ids are numbers.
-        if !me && !self.preview && !user.starts_with('@') && self.discord_user.is_some() {
+        if !me && !self.preview && !user.starts_with('@') && self.discord().user.is_some() {
             let blocked = self.is_blocked(user);
             match self.relation(user) {
                 // Discord takes no request to someone blocked.
@@ -269,8 +274,12 @@ impl AppState {
         self.dm_with(user).is_some()
             || (!self.preview
                 && (user.starts_with('@')
-                    || self.discord_friends.iter().any(|friend| friend == user)
-                    || (self.discord_user.is_some()
+                    || self
+                        .discord()
+                        .friend_ids
+                        .iter()
+                        .any(|friend| friend == user)
+                    || (self.discord().user.is_some()
                         && self.discord_server_open()
                         && self.person(user).is_some())))
     }
@@ -279,8 +288,8 @@ impl AppState {
     pub fn discord_server_open(&self) -> bool {
         self.selected
             .as_deref()
-            .and_then(discord::parse_room)
-            .is_some_and(|(guild, _)| guild != discord::DM_GUILD)
+            .and_then(ids::split_room)
+            .is_some_and(|(guild, _)| guild != ids::DM)
     }
 
     /// The listed one-to-one DM with someone.
@@ -320,11 +329,11 @@ impl AppState {
         }
         // Adding to Favorites comes early and taking it off near the end, as
         // in Discord's menus.
-        let favorite = (room.network == Network::Discord
+        let favorite = (room.capabilities.contains(Capability::Favorites)
             && !room.locked
             && !room.request
             && !self.preview
-            && self.discord_online)
+            && self.discord().online)
             .then(|| self.is_channel_favorite(id));
         if favorite == Some(false) {
             choices.push(MenuChoice::AddFavorite);
@@ -332,13 +341,21 @@ impl AppState {
         if room.direct && !connected && self.can_join_voice(id) {
             choices.push(MenuChoice::Call);
         }
-        let discord = room.network == Network::Discord
+        let discord = room
+            .network
+            .info()
+            .accounts
+            .contains(AccountCapability::Friends)
             && room.direct
             && !self.preview
-            && self.discord_user.is_some();
+            && self.discord().user.is_some();
         if discord && let Some(person) = &room.person {
             choices.push(MenuChoice::AddNote);
-            let friend = self.friends.iter().find(|friend| &friend.id == person);
+            let friend = self
+                .discord()
+                .friends
+                .iter()
+                .find(|friend| &friend.id == person);
             match friend.map(|friend| friend.nickname.is_some()) {
                 Some(false) => choices.push(MenuChoice::AddNickname),
                 Some(true) => choices.push(MenuChoice::EditNickname),
@@ -354,8 +371,8 @@ impl AppState {
         if discord
             && room.person.is_none()
             && !room.request
-            && room.capabilities.group_dms
-            && self.discord_online
+            && room.capabilities.contains(Capability::GroupDms)
+            && self.discord().online
         {
             choices.push(MenuChoice::EditGroup);
         }
@@ -368,11 +385,11 @@ impl AppState {
         }
         // After muting, as in Discord's menu; Discord takes it only while
         // connected.
-        if discord && room.person.is_none() && !room.request && self.discord_online {
+        if discord && room.person.is_none() && !room.request && self.discord().online {
             choices.push(MenuChoice::LeaveGroup);
         }
         // A thread's notifications are its own, which Icebreak doesn't change yet.
-        if room.network == Network::Discord
+        if room.capabilities.contains(Capability::Notifications)
             && !room.direct
             && !room.voice
             && !room.locked
@@ -402,7 +419,7 @@ impl AppState {
             Relation::Outgoing => Some(MenuChoice::CancelFriendRequest),
             Relation::Stranger | Relation::Me | Relation::Bot => None,
         };
-        let ignore = if has(&self.discord_ignored) {
+        let ignore = if has(&self.discord().ignored) {
             MenuChoice::Unignore
         } else {
             MenuChoice::Ignore
@@ -485,7 +502,11 @@ pub fn unread(room: &ChatRoom) -> bool {
 /// A link to a room or server that its network's apps open: Discord's own,
 /// or matrix.to's, through the server a Matrix id names when it names one.
 pub fn network_link(id: &str) -> String {
-    match id.strip_prefix(discord::PREFIX) {
+    match Network::Discord
+        .info()
+        .prefix
+        .and_then(|prefix| id.strip_prefix(prefix))
+    {
         Some(discord) => format!(
             "https://discord.com/channels/{}",
             discord.replacen(':', "/", 1)
@@ -500,7 +521,11 @@ pub fn network_link(id: &str) -> String {
 /// A room's or server's id as its network knows it: a Discord channel's or
 /// server's, or a Matrix room's or Space's.
 pub fn network_id(id: &str) -> &str {
-    match id.strip_prefix(discord::PREFIX) {
+    match Network::Discord
+        .info()
+        .prefix
+        .and_then(|prefix| id.strip_prefix(prefix))
+    {
         Some(discord) => discord.rsplit(':').next().unwrap_or(discord),
         None => id,
     }

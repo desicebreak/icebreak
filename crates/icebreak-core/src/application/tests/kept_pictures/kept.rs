@@ -13,9 +13,11 @@ fn closing_a_card_forgets_a_pending_banner_but_keeps_the_accounts() {
         profile: profile.clone(),
         ..Default::default()
     });
-    let arrival = || Event::Picture {
-        url: banner.into(),
-        picture: Arc::new(Picture::default()),
+    let arrival = || {
+        Event::Media(MediaEvent::Picture {
+            url: banner.into(),
+            picture: Arc::new(Picture::default()),
+        })
     };
     app.state.profile = Some(card.clone());
     app.request_pictures();
@@ -24,7 +26,7 @@ fn closing_a_card_forgets_a_pending_banner_but_keeps_the_accounts() {
     app.apply(arrival());
     assert!(!app.state.pictures.contains_key(banner));
 
-    app.state.account_profile = Some(Arc::new(profile));
+    app.state.discord_mut().profile = Some(Arc::new(profile));
     app.state.profile = Some(card);
     app.request_pictures();
     app.apply(arrival());
@@ -58,10 +60,10 @@ fn the_selected_dms_nameplate_stays_and_the_others_go() {
         .chain((0..KEPT_PICTURES).map(|index| format!("{index}.png")))
     {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     assert!(app.state.pictures.contains_key("shown.png"));
     assert!(!app.state.pictures.contains_key("other.png"));
@@ -71,7 +73,7 @@ fn the_selected_dms_nameplate_stays_and_the_others_go() {
 fn server_tag_badges_on_screen_stay_with_the_avatars() {
     let mut app = connected();
     let badge = "https://cdn.discordapp.com/clan-badges/10/abc.png?size=32";
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![ChatMessage {
             tag: Some(ServerTag {
@@ -81,13 +83,13 @@ fn server_tag_badges_on_screen_stay_with_the_avatars() {
             }),
             ..message("e:$ann", false)
         }]),
-    });
+    }));
     for url in std::iter::once(badge.to_owned()).chain((0..KEPT_PICTURES).map(|i| i.to_string())) {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     assert!(app.state.pictures.contains_key(badge));
     assert_eq!(app.state.pictures.len(), 1, "the rest went");
@@ -103,21 +105,21 @@ fn avatars_stay_only_near_the_rows_on_screen() {
             ..message(&format!("e:${index}"), false)
         })
         .collect();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(messages),
-    });
-    app.dispatch(Action::VisibleMessages {
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::VisibleMessages {
         room: "dm".into(),
         items: (280..290).map(|index| format!("e:${index}")).collect(),
         at_end: false,
-    });
+    }));
     for index in 0..=KEPT_PICTURES {
         app.requested_pictures.insert(format!("{index}.png"));
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url: format!("{index}.png"),
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     let kept = |index: usize| app.state.pictures.contains_key(&format!("{index}.png"));
     assert!(kept(280) && kept(289), "those on screen stay");
@@ -131,10 +133,10 @@ fn custom_emoji_kept_do_not_let_other_pictures_pile_up() {
     let mut app = connected();
     let mut arrive = |url: String| {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     };
     // A few servers' emoji, as the picker asks for them.
     for index in 0..2 * KEPT_PICTURES {
@@ -162,10 +164,10 @@ fn a_closed_picker_lets_go_of_every_emoji_but_those_on_screen() {
     app.state.messages = Arc::new(vec![Arc::new(message)]);
     let arrive = |app: &mut Application, url: String| {
         app.requested_pictures.insert(url.clone());
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url,
             picture: Arc::new(Picture::default()),
-        });
+        }));
     };
     arrive(&mut app, shown.clone());
     // A handful, far fewer than a large account has.
@@ -199,24 +201,24 @@ fn emoji_the_picker_let_go_of_are_called_off_and_not_kept_if_they_come() {
     let effects = app.dispatch(Action::KeepEmojiPictures(vec![near.clone()]));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CancelPictures(urls)))]
+        [Effect::Backend(Command::Media(MediaCommand::CancelPictures(urls)))]
             if *urls == [far.clone()]
     ));
     // It comes all the same, and isn't kept; the near one is.
     for url in [&far, &near] {
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url: url.clone(),
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     assert!(!app.state.pictures.contains_key(&far));
     assert!(app.state.pictures.contains_key(&near));
     // Asked for again, it is kept when it comes.
     app.dispatch(Action::LoadPicturesFirst(vec![far.clone()]));
-    app.apply(Event::Picture {
+    app.apply(Event::Media(MediaEvent::Picture {
         url: far.clone(),
         picture: Arc::new(Picture::default()),
-    });
+    }));
     assert!(app.state.pictures.contains_key(&far));
 }
 
@@ -291,16 +293,16 @@ fn pictures_a_plugin_draws_stay_when_many_have_arrived() {
     assert!(slots.set("com.example.timer", Slot::AccountPanel, tree));
     app.state.plugin_slots = Some(Box::new(slots));
     app.requested_pictures.insert(avatar.into());
-    app.apply(Event::Picture {
+    app.apply(Event::Media(MediaEvent::Picture {
         url: avatar.into(),
         picture: Arc::new(Picture::default()),
-    });
+    }));
     for index in 0..KEPT_PICTURES + 5 {
         app.requested_pictures.insert(format!("{index}.png"));
-        app.apply(Event::Picture {
+        app.apply(Event::Media(MediaEvent::Picture {
             url: format!("{index}.png"),
             picture: Arc::new(Picture::default()),
-        });
+        }));
     }
     assert!(
         app.state.pictures.contains_key(avatar),

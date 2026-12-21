@@ -58,8 +58,8 @@ impl ChannelSettingsInputActions for Application {
         };
         let changed = screen.changed();
         let command = |change: OverwriteChange| {
-            vec![Effect::Backend(Command::Discord(
-                DiscordCommand::ChangeOverwrites {
+            vec![Effect::Backend(Command::Server(
+                ServerCommand::ChangeOverwrites {
                     room: room.clone(),
                     change,
                 },
@@ -163,8 +163,8 @@ impl ChannelSettingsInputActions for Application {
                 if query.trim().is_empty() {
                     return vec![];
                 }
-                return vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::RoleAction {
+                return vec![Effect::Backend(Command::Server(
+                    ServerCommand::RoleAction {
                         server: screen.server.clone(),
                         action: icebreak_protocol::chat::RoleAction::FindMembers(query),
                     },

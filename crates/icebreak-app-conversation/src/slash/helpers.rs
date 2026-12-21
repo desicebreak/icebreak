@@ -140,14 +140,14 @@ impl SlashHelpers for Application {
         self.state.drafts.insert(room.clone(), String::new());
         // The `/word` typed to find it is not a draft to keep.
         vec![
-            Effect::Backend(Command::Typing {
+            Effect::Backend(Command::Room(RoomCommand::Typing {
                 room: room.clone(),
                 typing: false,
-            }),
-            Effect::Backend(Command::SaveDraft {
+            })),
+            Effect::Backend(Command::Room(RoomCommand::SaveDraft {
                 room,
                 body: String::new(),
-            }),
+            })),
         ]
     }
 
@@ -216,15 +216,14 @@ impl SlashHelpers for Application {
         if let Some(command) = self.state.slash.command.as_mut() {
             command.autocomplete = Some((nonce, focused, typed));
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Autocomplete(Box::new(run)),
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::Autocomplete(
+            Box::new(run),
+        )))]
     }
 
     fn search_option_members(&mut self, room: &str, typed: &str) -> Vec<Effect> {
         let query = typed.trim().trim_start_matches('@');
-        let in_server =
-            discord::parse_room(room).is_some_and(|(guild, _)| guild != discord::DM_GUILD);
+        let in_server = ids::split_room(room).is_some_and(|(guild, _)| guild != ids::DM);
         if self.state.preview
             || !in_server
             || query.is_empty()
@@ -238,8 +237,8 @@ impl SlashHelpers for Application {
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SearchMembers {
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::SearchMembers {
                 room: room.to_owned(),
                 query: query.to_owned(),
             },
@@ -269,15 +268,15 @@ impl SlashHelpers for Application {
         sent.failed = None;
         let run = sent.run.clone();
         // A form it answers with opens as a control's does.
-        let guild = discord::parse_room(&run.room)
+        let guild = ids::split_room(&run.room)
             .map(|(guild, _)| guild)
-            .filter(|guild| *guild != discord::DM_GUILD)
+            .filter(|guild| *guild != ids::DM)
             .map(str::to_owned);
         self.state.interactions.command_sent(nonce, guild);
         self.show_sent_commands();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RunCommand(Box::new(run)),
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::RunCommand(
+            Box::new(run),
+        )))]
     }
 
     fn sent_command(&mut self, nonce: &str) -> Option<&mut SentCommand> {

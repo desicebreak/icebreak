@@ -1,10 +1,11 @@
 //! The open conversation's header: its name, then the buttons for its call,
 //! threads, notifications, pins, the people it holds, search, the inbox and
-//! help. Each button is the icon the iced toolbar drew for it, and its name
-//! is its label and its tooltip, as Discord's toolbar words them.
+//! help. Each button's name is its label and its tooltip, as Discord's
+//! toolbar words them.
+use icebreak_model::capability::Capability;
 
 use crate::search_filters::pick::WindowSearchFiltersPick;
-use icebreak_app_state::{Action, MenuChoice};
+use icebreak_app_state::{Action, MenuChoice, PickerAction, PlaceAction};
 use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_nav::inbox::WindowInbox;
@@ -69,7 +70,7 @@ fn search_label(w: &Window, room: &ChatRoom) -> String {
 fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
     let state = w.client.state();
     let here = state.voice.room.as_deref() == Some(room.id.as_str());
-    if !room.direct || !room.capabilities.dm_calls || room.request || here {
+    if !room.direct || !room.capabilities.contains(Capability::DmCalls) || room.request || here {
         return;
     }
     let going = !room.people.is_empty();
@@ -137,7 +138,7 @@ pub fn toggle_members(w: &mut Window, showing: bool) {
         w.dispatch(Action::ShowPins(false));
     }
     if w.client.state().search_shown().is_some() {
-        w.dispatch(Action::Search(String::new()));
+        w.dispatch(Action::Place(PlaceAction::Search(String::new())));
     }
     w.roster.open = Some(covered || !showing);
 }
@@ -187,7 +188,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
                 .truncate(),
         );
     // A group's name edits in place, as Discord's does.
-    if state.discord_online && room.direct && room.person.is_none() {
+    if state.discord().online && room.direct && room.person.is_none() {
         let id = room.id.clone();
         name = name
             .role("button")
@@ -195,7 +196,9 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             .help(tr("Edit Group"))
             .focusable(true)
             .hover(look.hover)
-            .on_press(move |w: &mut Window| w.dispatch(Action::OpenGroupEdit(id.clone())));
+            .on_press(move |w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::OpenGroupEdit(id.clone())));
+            });
     }
     let mut tools: Vec<El> = Vec::new();
     if room.voice_chat() {
@@ -227,7 +230,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             &icons::THREAD,
             tr("Threads"),
             open,
-            move |w, _| w.dispatch(Action::ShowThreads(!open)),
+            move |w, _| w.dispatch(Action::Picker(PickerAction::ShowThreads(!open))),
         ));
     }
     if state
@@ -253,7 +256,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| w.areas.messages.bell = !w.areas.messages.bell,
         ));
     }
-    if room.capabilities.pins && !room.forum {
+    if room.capabilities.contains(Capability::Pins) && !room.forum {
         let open = state.pins.is_some();
         tools.push(tool(
             w,
@@ -264,7 +267,12 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| toggle_pins(w),
         ));
     }
-    if state.discord_online && state.dm_that(|can| can.group_dms).is_some() && room.direct {
+    if state.discord().online
+        && state
+            .dm_that(|can| can.contains(Capability::GroupDms))
+            .is_some()
+        && room.direct
+    {
         let label = if room.person.is_some() {
             tr("Add friends to DM")
         } else {
@@ -279,9 +287,9 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             open,
             move |w, _| {
                 w.dispatch(if open {
-                    Action::CloseAddPeople
+                    Action::Place(PlaceAction::CloseAddPeople)
                 } else {
-                    Action::OpenAddPeople
+                    Action::Place(PlaceAction::OpenAddPeople)
                 });
             },
         ));

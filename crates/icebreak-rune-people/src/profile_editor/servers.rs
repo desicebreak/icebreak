@@ -1,6 +1,6 @@
 //! Settings' Profiles tabs, and the server the Per-server tab edits.
 
-use icebreak_app_state::{Action, ProfileEditor};
+use icebreak_app_state::{Action, PlaceAction, ProfileEditor};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, row, text};
@@ -39,8 +39,12 @@ pub(super) fn choose_tab(w: &mut Window, tab: Tab) {
     w.areas.profile.editor.tab = tab;
     let main = page_editor(w).map(ProfileEditor::main);
     match tab {
-        Tab::Main if main != Some(true) => w.dispatch(Action::EditProfileInSettings),
-        Tab::Servers if main == Some(true) => w.dispatch(Action::CloseProfileEditor),
+        Tab::Main if main != Some(true) => {
+            w.dispatch(Action::Place(PlaceAction::EditProfileInSettings));
+        }
+        Tab::Servers if main == Some(true) => {
+            w.dispatch(Action::Place(PlaceAction::CloseProfileEditor));
+        }
         _ => {}
     }
 }
@@ -141,7 +145,7 @@ pub(super) fn server_choice(w: &Window) -> El {
                             return;
                         }
                         w.areas.profile.editor.choosing = false;
-                        w.dispatch(Action::EditServerProfile(id.clone()));
+                        w.dispatch(Action::Place(PlaceAction::EditServerProfile(id.clone())));
                     })
                     .child(
                         text(&server.name)

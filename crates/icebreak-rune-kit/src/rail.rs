@@ -10,7 +10,8 @@ use std::{
     sync::Arc,
 };
 
-use icebreak_app_state::{AppState, DmScreen, Navigation, discord};
+use crate::discord;
+use icebreak_app_state::{AppState, DmScreen, Navigation};
 use icebreak_model::chat::{ChatRoom, ChatServer, GroupAvatar, MarkKind};
 use icebreak_text::i18n::tr;
 
@@ -116,7 +117,9 @@ impl Item {
     pub fn draggable(&self) -> bool {
         match &self.kind {
             Kind::Folder { .. } => true,
-            Kind::Server | Kind::Nested { .. } => discord::parse_server(&self.id).is_some(),
+            Kind::Server | Kind::Nested { .. } => {
+                icebreak_model::ids::split_server(&self.id).is_some()
+            }
             _ => false,
         }
     }
@@ -174,22 +177,25 @@ pub fn key(state: &AppState, plain: bool, shut: &BTreeSet<String>) -> u64 {
         &state.navigation,
         &state.selected,
         state.dm_screen == Some(DmScreen::Discover),
-        state.discord_online,
-        state.discord_linked,
+        state.discord().online,
+        state.discord().linked,
         state.preview,
     )
         .hash(&mut hasher);
     (
         state.people_changes,
         (state.reading, state.detached),
-        (state.favorites_visible, state.favorites_muted),
+        (
+            state.discord().favorites_visible,
+            state.discord().favorites_muted,
+        ),
         &state.voice.room,
         state.voice.active(),
         state.voice.sharing.is_some(),
         plain,
     )
         .hash(&mut hasher);
-    state.friend_requests.len().hash(&mut hasher);
+    state.discord().friend_requests.len().hash(&mut hasher);
     hasher.finish()
 }
 
@@ -208,6 +214,7 @@ fn home(state: &AppState) -> Home {
         .map(|room| room.mentions)
         .sum();
     let incoming = state
+        .discord()
         .friend_requests
         .iter()
         .filter(|request| request.incoming && !request.spam)
@@ -225,10 +232,11 @@ fn home(state: &AppState) -> Home {
 
 fn hidden_people(state: &AppState) -> HashSet<&str> {
     state
-        .discord_blocked
+        .discord()
+        .blocked
         .iter()
         .map(|blocked| blocked.id.as_str())
-        .chain(state.discord_ignored.iter().map(String::as_str))
+        .chain(state.discord().ignored.iter().map(String::as_str))
         .collect()
 }
 
@@ -296,7 +304,9 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         })
         .map(|room| Item {
             icon: room.avatar.clone(),
-            group: (room.network == icebreak_model::network::Network::Discord
+            group: (room
+                .capabilities
+                .contains(icebreak_model::capability::Capability::GroupDms)
                 && room.person.is_none()
                 && room.avatar.is_none())
             .then(|| room.group_avatars.clone())
@@ -309,8 +319,8 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         })
         .collect();
     items.push(Item::new("divider", "", Kind::Divider));
-    if state.discord_linked
-        && (state.favorites_visible || state.navigation == Navigation::Favorites)
+    if state.discord().linked
+        && (state.discord().favorites_visible || state.navigation == Navigation::Favorites)
     {
         items.insert(0, favorites(state));
     }
@@ -451,7 +461,7 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
             }
         }
     }
-    if state.discord_online || state.preview {
+    if state.discord().online || state.preview {
         items.push(Item::new(ADD, tr("Join a Server"), Kind::Add));
         items.push(Item {
             selected: state.navigation == Navigation::DirectMessages
@@ -467,12 +477,15 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
 /// and of their threads, and unread unless Favorites are muted.
 fn favorites(state: &AppState) -> Item {
     let saved: HashSet<&str> = state
-        .channel_favorites
+        .discord()
+        .favorites
         .iter()
         .filter(|entry| entry.reference)
         .map(|entry| entry.id.as_str())
         .collect();
-    let is_saved = |room: &str| discord::parse_room(room).is_some_and(|(_, id)| saved.contains(id));
+    let is_saved = |room: &str| {
+        icebreak_model::ids::split_room(room).is_some_and(|(_, id)| saved.contains(id))
+    };
     let (unread, mentions) = state
         .rooms
         .iter()
@@ -491,7 +504,7 @@ fn favorites(state: &AppState) -> Item {
         });
     Item {
         selected: state.navigation == Navigation::Favorites,
-        unread: unread && !state.favorites_muted,
+        unread: unread && !state.discord().favorites_muted,
         mentions,
         ..Item::new(FAVORITES, tr("Favorites"), Kind::Favorites)
     }

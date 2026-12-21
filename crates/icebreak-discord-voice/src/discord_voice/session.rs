@@ -143,6 +143,7 @@ impl CallSession<'_> {
         )?);
         Chosen::write(self.remembered, self.state);
         self.state.can_film = cfg!(any(target_os = "linux", windows));
+        self.state.can_share = true;
         self.state.phase = Phase::Connected;
         self.state.server_host = Some(voice_server_host(&self.server.endpoint).into());
         self.state.link = Some(Link::new({

@@ -2,6 +2,11 @@
 
 use super::*;
 
+/// The id of a Discord room, as the Discord fixtures name it.
+fn discord_room(server: &str, room: &str) -> String {
+    icebreak_model::ids::room_in(icebreak_model::network::Network::Discord, server, room)
+}
+
 #[test]
 fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let mut app = new_application();
@@ -46,10 +51,10 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let mut sent = message("e:$bob", false);
     sent.can_forward = true;
     sent.body = "Hello there".into();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "dm".into(),
         messages: timeline(vec![sent]),
-    });
+    }));
     app.dispatch(Action::StartForward("e:$bob".into()));
     assert_eq!(app.state.forwarding.as_ref().unwrap().quote, "Hello there");
     // Up to five, within the message's network, and nothing goes until Send.
@@ -61,7 +66,7 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
         }));
     }
     app.state.rooms.push(Arc::new(ChatRoom {
-        id: icebreak_app_state::discord::room_id("10", "11"),
+        id: discord_room("10", "11"),
         network: Network::Discord,
         ..general
     }));
@@ -83,14 +88,14 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let targets: Vec<_> = effects
         .iter()
         .map(|effect| match effect {
-            Effect::Backend(Command::Forward {
+            Effect::Backend(Command::Room(RoomCommand::Forward {
                 room,
                 item,
                 target,
                 note,
                 silent: false,
                 ..
-            }) if room == "dm" && item == "e:$bob" && note.as_deref() == Some("look") => {
+            })) if room == "dm" && item == "e:$bob" && note.as_deref() == Some("look") => {
                 target.as_str()
             }
             _ => panic!("not a forward"),
@@ -100,17 +105,17 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     assert_eq!(app.state.selected.as_deref(), Some("dm"), "two stay closed");
     // Once both answer, the dialog opens again for where it failed, with
     // the message added and why.
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 1,
         room: "general".into(),
         result: Err(ForwardFailure::Forward("refused".into())),
-    });
+    }));
     assert!(app.state.forwarding.is_none());
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 1,
         room: "c1".into(),
         result: Ok(()),
-    });
+    }));
     let forwarding = app.state.forwarding.as_ref().unwrap();
     assert_eq!(forwarding.chosen, ["general"]);
     assert_eq!(forwarding.note, "look");
@@ -122,20 +127,25 @@ fn forwarding_sends_a_message_to_the_conversations_chosen() {
     let effects = app.dispatch(Action::Forward(String::new()));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Forward { note: None, .. }), ..]
+        [
+            Effect::Backend(Command::Room(RoomCommand::Forward { note: None, .. })),
+            ..
+        ]
     ));
     assert_eq!(app.state.selected.as_deref(), Some("general"));
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 2,
         room: "general".into(),
         result: Err(ForwardFailure::Note("too fast".into())),
-    });
+    }));
     assert!(app.state.forwarding.is_none());
     assert_eq!(
         app.state.notice.as_deref(),
         Some("Forwarded, but the message you added didn't go to #general: too fast")
     );
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert!(app.state.forwarding.is_none());
 }
 
@@ -153,11 +163,11 @@ fn forward_results_match_their_own_request_even_in_the_same_room() {
         notes_unsent: vec![],
     };
     app.forwards = vec![forward("first", 1), forward("second", 2)];
-    app.apply(Event::Forwarded {
+    app.apply(Event::Room(RoomEvent::Forwarded {
         request: 2,
         room: "general".into(),
         result: Err(ForwardFailure::Forward("refused".into())),
-    });
+    }));
     assert_eq!(app.state.forwarding.as_ref().unwrap().item, "second");
     assert_eq!(app.forwards[0].forwarding.item, "first");
 }
@@ -166,7 +176,7 @@ fn forward_results_match_their_own_request_even_in_the_same_room() {
 fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
     let mut app = connected();
     let channel = |id: &str, slowed| ChatRoom {
-        id: icebreak_app_state::discord::room_id("10", id),
+        id: discord_room("10", id),
         network: Network::Discord,
         capabilities: Network::Discord.capabilities(),
         slowmode: if slowed { 30 } else { 0 },
@@ -180,13 +190,13 @@ fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
     ]
     .map(Arc::new)
     .into();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state.selected = Some(app.state.rooms[0].id.clone());
     let mut sent = message("d:5", false);
     sent.can_forward = true;
     app.state.messages = Arc::new(timeline(vec![sent]));
     // A Discord message forwards without Matrix's verified device.
-    app.state.trusted = false;
+    app.state.primary_mut().trusted = false;
     app.dispatch(Action::StartForward("d:5".into()));
     app.dispatch(Action::ChooseForward(app.state.rooms[1].id.clone()));
     app.dispatch(Action::ChooseForward(app.state.rooms[2].id.clone()));
@@ -194,9 +204,9 @@ fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
         .dispatch(Action::Forward("@silent see this".into()))
         .into_iter()
         .map(|effect| match effect {
-            Effect::Backend(Command::Forward {
+            Effect::Backend(Command::Room(RoomCommand::Forward {
                 note, silent: true, ..
-            }) => note,
+            })) => note,
             _ => panic!("not a forward"),
         })
         .collect();
@@ -207,7 +217,7 @@ fn discord_forwards_skip_the_note_in_slowmode_and_take_silent() {
 fn discord_forwards_list_places_as_discords_dialog_does() {
     let mut app = connected();
     let place = |guild: &str, id: &str, name: &str| ChatRoom {
-        id: icebreak_app_state::discord::room_id(guild, id),
+        id: discord_room(guild, id),
         name: name.into(),
         network: Network::Discord,
         capabilities: Network::Discord.capabilities(),
@@ -227,9 +237,9 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
     ]
     .map(Arc::new)
     .into();
-    let id = |channel| icebreak_app_state::discord::room_id("10", channel);
+    let id = |channel| discord_room("10", channel);
     let (games, chat) = (id("12"), id("14"));
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     app.state
         .places_used
         .visit(&games, icebreak_text::clock::now_ms());
@@ -243,8 +253,8 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
     let effects = app.dispatch(Action::StartForward("d:5".into()));
     assert!(matches!(
         effects[..],
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::PlacesUsed
+        [Effect::Backend(Command::Expressions(
+            ExpressionCommand::PlacesUsed
         ))]
     ));
     let now = icebreak_text::clock::now_ms();
@@ -252,11 +262,11 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
         total,
         recent: days.iter().map(|days| now - days * 86_400_000).collect(),
     };
-    app.apply(Event::PlacesUsed(Ok(vec![
+    app.apply(Event::Expressions(ExpressionEvent::PlacesUsed(Ok(vec![
         ("11".into(), used(50, &[0, 0, 0, 0, 0])),
         ("20".into(), used(1, &[0])),
         ("13".into(), used(2, &[30])),
-    ])));
+    ]))));
     let listed = |app: &Application| -> Vec<String> {
         app.state
             .forward_places()
@@ -291,18 +301,18 @@ fn discord_forwards_list_places_as_discords_dialog_does() {
 fn discord_forwards_list_eight_places_opened_lately_that_can_take_them() {
     let mut app = connected();
     let channel = |id: u32| ChatRoom {
-        id: icebreak_app_state::discord::room_id("10", &id.to_string()),
+        id: discord_room("10", &id.to_string()),
         name: format!("c{id}"),
         network: Network::Discord,
         capabilities: Network::Discord.capabilities(),
         ..preview_room("x", "x", false, 3)
     };
     app.state.rooms = (11..=20).map(channel).map(Arc::new).collect();
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     // Matrix rooms opened in between take room among those kept, but not
     // among those listed.
     for id in 11..=20 {
-        let room = icebreak_app_state::discord::room_id("10", &id.to_string());
+        let room = discord_room("10", &id.to_string());
         app.state
             .places_used
             .visit(&room, icebreak_text::clock::now_ms());
@@ -310,7 +320,7 @@ fn discord_forwards_list_eight_places_opened_lately_that_can_take_them() {
             .places_used
             .visit(&format!("!m{id}:test"), icebreak_text::clock::now_ms());
     }
-    app.state.selected = Some(icebreak_app_state::discord::room_id("10", "20"));
+    app.state.selected = Some(discord_room("10", "20"));
     let mut sent = message("d:5", false);
     sent.can_forward = true;
     app.state.messages = Arc::new(timeline(vec![sent]));

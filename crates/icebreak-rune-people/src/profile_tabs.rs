@@ -267,9 +267,9 @@ fn heading_row(w: &Window, heading: String, profile: &Profile, own: bool, game: 
 
 /// The first activity as the panel's card shows it.
 pub fn first_activity_card(w: &Window, profile: &Profile) -> Option<El> {
-    let own = w.client.state().discord_user.as_deref() == Some(profile.id.as_str());
+    let own = w.client.state().discord().user.as_deref() == Some(profile.id.as_str());
     let activities = if profile.activities.is_empty() && own {
-        &w.client.state().discord_activities
+        &w.client.state().discord().activities
     } else {
         &profile.activities
     };
@@ -281,9 +281,9 @@ pub fn first_activity_card(w: &Window, profile: &Profile) -> Option<El> {
 /// Someone's activities, as their cards, the call they're in first.
 pub fn activity_cards(w: &Window, profile: &Profile, popout: bool) -> Vec<El> {
     let state = w.client.state();
-    let own = state.discord_user.as_deref() == Some(profile.id.as_str());
+    let own = state.discord().user.as_deref() == Some(profile.id.as_str());
     let activities = if profile.activities.is_empty() && own {
-        &state.discord_activities
+        &state.discord().activities
     } else {
         &profile.activities
     };

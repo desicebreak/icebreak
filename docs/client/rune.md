@@ -319,9 +319,10 @@ Saved by Settings and not read by the Rune window yet, with why:
 
 - Sign-in: linking Discord by QR code (drawn from the core's address once
   per code), a pasted token behind "Use a token", the keyring question,
-  the captcha, and the local preview. With the `matrix` feature the form is
-  Matrix's (homeserver, Matrix ID, password), with the device-verify banner
-  above a conversation until the device is trusted.
+  the captcha, and the local preview, each drawn from the network's sign-in
+  flow. Where Matrix is registered the screen offers its form (homeserver,
+  Matrix ID, password) too, with the device-verify banner above a
+  conversation until the device is trusted.
 - The rail & navigation: Direct Messages, servers with mention badges and
   icons/initials, **Add Server** (`+`) and **Discover** (`🧭`) buttons,
   Quick Switcher (`Ctrl+K`), and `Alt+Left` / `Alt+Right` navigation
@@ -573,8 +574,10 @@ runs there:
   `DESKTOP_STARTUP_ID`) and ends. The token goes to the window that opens
   or comes forward (`AppHandle::open`). Windows: a named pipe, and the first
   process lets the later one take the foreground.
-- `rune::url_schemes(["icebreak", "discord"])` names what counts as a link,
-  so a flag's URL isn't one. Rune delivers those to `on_open_url`
+- `rune::url_schemes` names what counts as a link, so a flag's URL isn't
+  one: Icebreak's own and each registered network's (`Network::schemes`,
+  `discord` for Discord; `desktop_scheme::schemes`), which Settings claims
+  and `--release-discord-links` gives back. Rune delivers those to `on_open_url`
   (`links.rs`), which sets the link to open once Discord is online and
   brings the window forward. A start's other arguments reach
   `on_open_args`, which finds the web links the schemes leave out

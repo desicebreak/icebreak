@@ -122,6 +122,7 @@ pub fn run(
     prefs.voice.apply();
     icebreak_rune_settings::settings::apply(&prefs);
     let gpu = options.gpu.unwrap_or(!prefs.software_rendering);
+    icebreak_rune_calls::call_video::note_renderer(gpu);
     let mut client = Client::new(runtime, root);
     if options.preview {
         client.dispatch(Action::Preview);

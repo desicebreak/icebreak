@@ -9,7 +9,7 @@ use icebreak_app_state::state::ephemeral::EPHEMERAL;
 
 #[doc(hidden)]
 pub trait EphemeralActions {
-    /// [`Action::DismissEphemeral`]: hides the ephemeral message `item`.
+    /// [`OverlayAction::DismissEphemeral`]: hides the ephemeral message `item`.
     fn dismiss_ephemeral(&self, item: String) -> Vec<Effect>;
 }
 
@@ -26,8 +26,8 @@ impl EphemeralActions for Application {
         let Some(room) = self.state.room_of(&item).cloned() else {
             return vec![];
         };
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::DismissEphemeral { room, item },
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::DismissEphemeral { room, item },
         ))]
     }
 }

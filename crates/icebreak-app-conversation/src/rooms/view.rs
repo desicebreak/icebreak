@@ -42,7 +42,7 @@ impl RoomsViewActions for Application {
         if wanted.is_empty() || self.state.preview {
             vec![]
         } else {
-            vec![Effect::Backend(Command::Discord(DiscordCommand::Pictures(
+            vec![Effect::Backend(Command::Media(MediaCommand::Pictures(
                 wanted,
             )))]
         }
@@ -57,7 +57,7 @@ impl RoomsViewActions for Application {
             return vec![];
         }
         self.requested_pictures.extend(wanted.iter().cloned());
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Pictures(
+        vec![Effect::Backend(Command::Media(MediaCommand::Pictures(
             wanted,
         )))]
     }
@@ -133,18 +133,23 @@ impl RoomsViewActions for Application {
     }
 
     fn show_lists(&mut self) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
-        let (discord_rooms, discord_servers) =
-            (self.discord_index.rooms(), self.discord_index.servers());
-        #[cfg(not(feature = "discord"))]
-        let (discord_rooms, discord_servers) = (std::iter::empty(), std::iter::empty());
+        // Every account's lists, as their views share them.
+        let state = &mut self.state;
         let rooms = sync_list(
-            &mut self.state.rooms,
-            self.matrix_rooms.iter().chain(discord_rooms),
+            &mut state.rooms,
+            state
+                .accounts
+                .iter()
+                .filter_map(|account| account.view.as_ref())
+                .flat_map(|view| view.rooms.iter()),
         );
         let servers = sync_list(
-            &mut self.state.servers,
-            self.matrix_servers.iter().chain(discord_servers),
+            &mut state.servers,
+            state
+                .accounts
+                .iter()
+                .filter_map(|account| account.view.as_ref())
+                .flat_map(|view| view.servers.iter()),
         );
         if rooms || servers {
             self.state.list_changes = self.state.list_changes.wrapping_add(1);
@@ -205,10 +210,10 @@ impl RoomsViewActions for Application {
                     && (room.unread > 0 || room.mentions > 0)
                     && self.held_unread.as_ref() != Some(&room.id) =>
             {
-                vec![Effect::Backend(Command::MarkRead {
+                vec![Effect::Backend(Command::Room(RoomCommand::MarkRead {
                     room: room.id.clone(),
                     sync: self.state.sync_discord_reads,
-                })]
+                }))]
             }
             _ => vec![],
         }

@@ -4,7 +4,9 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, ChannelInput, ChannelSettingsScreen, OverwriteConfirm};
+use icebreak_app_state::{
+    Action, ChannelInput, ChannelSettingsScreen, OverwriteConfirm, PlaceAction,
+};
 use icebreak_protocol::chat::ChannelOverwrite;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
@@ -75,8 +77,16 @@ pub fn confirm_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
             ),
         ),
     };
-    let cancel = |w: &mut Window| w.dispatch(Action::ChannelSettings(ChannelInput::Cancel));
-    let confirm_it = |w: &mut Window| w.dispatch(Action::ChannelSettings(ChannelInput::Confirm));
+    let cancel = |w: &mut Window| {
+        w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+            ChannelInput::Cancel,
+        )));
+    };
+    let confirm_it = |w: &mut Window| {
+        w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+            ChannelInput::Confirm,
+        )));
+    };
     let mut actions = row().w_full().gap(8.0).child(el().grow(1.0));
     match confirm {
         OverwriteConfirm::DenySelf(_) => {
@@ -177,7 +187,9 @@ pub fn add_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
                 .radius(4.0)
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::ChannelSettings(ChannelInput::Add(id.clone(), None)));
+                    w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                        ChannelInput::Add(id.clone(), None),
+                    )));
                 })
                 .child(
                     el().size(10.0, 10.0)
@@ -221,9 +233,8 @@ pub fn add_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
                 .radius(4.0)
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::ChannelSettings(ChannelInput::Add(
-                        id.clone(),
-                        Some(copy.clone()),
+                    w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                        ChannelInput::Add(id.clone(), Some(copy.clone())),
                     )));
                 })
                 .child(avatar(
@@ -272,7 +283,11 @@ pub fn add_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
                 "channel-settings/add/cancel",
                 tr("Cancel"),
                 Kind::Plain,
-                Some(|w| w.dispatch(Action::ChannelSettings(ChannelInput::Adding(false)))),
+                Some(|w| {
+                    w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                        ChannelInput::Adding(false),
+                    )));
+                }),
             ))),
     )
 }

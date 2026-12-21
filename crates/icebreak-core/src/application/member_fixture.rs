@@ -1,7 +1,7 @@
 //! A Discord server to check a member's menu in, for this crate's tests and
 //! other crates' through the `test-fixtures` feature.
 
-use std::sync::RwLock;
+use std::{cell::RefCell, sync::RwLock};
 
 use icebreak_discord_api::service::{SharedNames, Snapshot, Status};
 use icebreak_discord_proto::{
@@ -13,6 +13,43 @@ use serde_json::json;
 
 use crate::application::new_application;
 use icebreak_app_state::prelude::*;
+
+thread_local! {
+    /// The views made so far on this test's thread, as the Discord
+    /// session keeps them: each test runs on a thread of its own.
+    static VIEWS: RefCell<icebreak_discord_text::discord::Views> = RefCell::default();
+}
+
+/// The view the Discord session makes of `snapshot`, sharing what didn't
+/// change with the views of the snapshots before it on this thread, as
+/// the event that brings it.
+pub fn discord_view(snapshot: Snapshot) -> Event {
+    let view = VIEWS.with_borrow_mut(|views| views.build(Arc::new(snapshot)));
+    Event::Account(Network::Discord, AccountEvent::View(view))
+}
+
+/// The snapshot the Discord account's view in `app` was made of, by a
+/// test or by the backend's session: the view's directory is the
+/// snapshot itself.
+pub fn discord_snapshot(app: &Application) -> Option<Arc<Snapshot>> {
+    let view = app.state.view(Network::Discord)?;
+    view.directory.clone().as_any().downcast().ok()
+}
+
+/// Discord alone, the networks a test of the backend against the fake
+/// starts.
+pub fn discord_networks() -> crate::chat::Networks {
+    Arc::new([Arc::new(icebreak_discord_text::network::DiscordNetwork)
+        as Arc<dyn icebreak_protocol::backend::Network>])
+}
+
+/// The view of the last snapshot again, listed by the preference to show
+/// the channels hidden from the account, when that changes it.
+pub fn discord_hidden(show: bool) -> Option<Event> {
+    VIEWS
+        .with_borrow_mut(|views| views.show_hidden(show))
+        .map(|view| Event::Account(Network::Discord, AccountEvent::View(view)))
+}
 
 /// Alice, "1", is Staff in a server Owen, "99", owns. Her roles let her
 /// kick, ban, time out, rename and manage roles below Staff. Cara, a Lead,
@@ -82,7 +119,7 @@ pub fn member_server(alice: &[&str]) -> Application {
     }
     names.learn_user(&json!({"id": "8", "username": "helper", "bot": true}));
     let mut app = new_application();
-    app.apply(Event::Discord(Arc::new(Snapshot {
+    app.apply(discord_view(Snapshot {
         status: Status::Online,
         user_id: Some("1".into()),
         servers: vec![MarkedServer {
@@ -143,8 +180,10 @@ pub fn member_server(alice: &[&str]) -> Application {
         )]
         .into(),
         ..Default::default()
-    })));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:11".into()));
     let listed = |id: &str, name: &str| ChatMember {
         bot: false,
@@ -169,7 +208,7 @@ pub fn member_server(alice: &[&str]) -> Application {
         boosting_since: None,
         color_end: None,
     };
-    app.apply(Event::Members {
+    app.apply(Event::People(PeopleEvent::Members {
         room: "discord:10:11".into(),
         members: Ok(["Al:1", "Cara:3", "Dave:4", "Gus:6", "Hal:7", "Owen:99"]
             .iter()
@@ -178,7 +217,7 @@ pub fn member_server(alice: &[&str]) -> Application {
                 listed(id, name)
             })
             .collect()),
-    });
+    }));
     app
 }
 
@@ -209,8 +248,7 @@ pub fn with_clubs(app: &mut Application) {
             {"id": "60", "type": 0, "allow": bits(permission::CREATE_INSTANT_INVITE), "deny": "0"}]}],
     }))
     .unwrap();
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot = Snapshot::clone(&crate::application::discord_snapshot(app).unwrap());
     let mut test = ready::Server::clone(&snapshot.servers[0]);
     test.put_role(&json!({"id": "10", "name": "@everyone", "position": 0,
         "permissions": bits(permission::VIEW_CHANNEL | permission::SEND_MESSAGES
@@ -223,5 +261,5 @@ pub fn with_clubs(app: &mut Application) {
         club.into(),
         den.into(),
     ];
-    app.apply(Event::Discord(Arc::new(snapshot)));
+    app.apply(discord_view(snapshot));
 }

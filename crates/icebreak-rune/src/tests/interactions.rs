@@ -7,7 +7,8 @@ use icebreak_app_state::{Action, DiscordStopped, MfaPrompt, SelectChoice, Select
 use icebreak_model::chat::{
     ButtonStyle, Card, CardButton, CardOption, CardRow, ChatMessage, UnreadPage,
 };
-use icebreak_protocol::chat::{Event, MfaMethod};
+use icebreak_model::network::Network;
+use icebreak_protocol::chat::{AccountEvent, Event, MfaMethod};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -199,10 +200,13 @@ fn inbox_panel_shows_unreads_and_mentions_and_closes_on_escape() {
 #[test]
 fn mfa_modal_switches_methods_handles_backup_warning_and_cancels() {
     let mut runtime = preview();
-    runtime.state.client.apply(Event::MfaRequired {
-        id: 42,
-        methods: vec![MfaMethod::App, MfaMethod::Backup],
-    });
+    runtime.state.client.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::MfaRequired {
+            id: 42,
+            methods: vec![MfaMethod::App, MfaMethod::Backup],
+        },
+    ));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     assert!(runtime.find("mfa/modal").is_some());
@@ -243,7 +247,7 @@ fn global_banners_dismiss_and_alt_arrows_walk_navigation_history() {
     let (first, second) = {
         let state = &mut runtime.state.client.app.state;
         state.notice = Some("Saved settings".into());
-        state.discord_stopped = Some(DiscordStopped {
+        state.discord_mut().stopped = Some(DiscordStopped {
             reason: "Session expired".into(),
             relink: true,
         });

@@ -119,23 +119,31 @@ fn native_voice_switch_is_explicit_and_rechecks_trust_before_leaving() {
         name: "Lounge".into(),
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("friends".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("friends".into()),
+    )));
     assert_eq!(app.state.voice.room.as_deref(), Some("lounge"));
     assert!(
         app.dispatch(Action::RequestJoinVoice("party-voice".into()))
             .is_empty()
     );
     assert_eq!(app.state.voice.room.as_deref(), Some("lounge"));
-    app.apply(Event::Trust {
-        trusted: false,
-        error: None,
-    });
+    app.apply(Event::Account(
+        Network::Matrix,
+        AccountEvent::Trust {
+            trusted: false,
+            error: None,
+        },
+    ));
     assert!(app.dispatch(Action::ConfirmVoiceSwitch).is_empty());
     assert!(app.state.switch_voice.is_none());
-    app.apply(Event::Trust {
-        trusted: true,
-        error: None,
-    });
+    app.apply(Event::Account(
+        Network::Matrix,
+        AccountEvent::Trust {
+            trusted: true,
+            error: None,
+        },
+    ));
     app.dispatch(Action::RequestJoinVoice("party-voice".into()));
     assert!(matches!(
         app.dispatch(Action::ConfirmVoiceSwitch).as_slice(),
@@ -225,7 +233,7 @@ fn discord_dm_calls_start_ring_and_are_answered() {
     );
     assert!(matches!(
         app.dispatch(Action::DeclineCall(dm.clone())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::DeclineCall { room }))] if *room == dm
+        [Effect::Backend(Command::Room(RoomCommand::DeclineCall { room }))] if *room == dm
     ));
     let erin = "discord:@me:40";
     app.dispatch(Action::Open(erin.into()));

@@ -135,7 +135,7 @@ activation = { on = ["event:key_down"] }
 fn key(kind: EventKind, code: &str, repeat: bool) -> EventEnvelope {
     EventEnvelope {
         kind,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 1,
         room: None,
         author: None,

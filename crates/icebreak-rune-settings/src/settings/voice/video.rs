@@ -271,16 +271,6 @@ pub(super) fn advanced_card(w: &Window) -> El {
             boost_note,
         ),
     ];
-    if cfg!(any(windows, target_os = "linux")) {
-        let qos = w.prefs.voice.discord_voice_qos;
-        rows.push(form::switch(
-            w,
-            "settings/packet-priority",
-            Key::PacketPriority,
-            qos,
-            move |w| w.prefs.set_voice_qos(!qos),
-        ));
-    }
     if cfg!(windows) {
         let effects = w.prefs.voice.windows_microphone_effects;
         rows.push(form::switch(

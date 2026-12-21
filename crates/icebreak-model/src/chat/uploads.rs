@@ -169,6 +169,21 @@ pub fn share_list<T: PartialEq>(
     sync_with(list, items, |held, item| **held == *item, Arc::new)
 }
 
+/// [`share_list`] for a list kept as a slice, as an account's view keeps
+/// its rooms: `before` itself when nothing changed, so whoever holds it can
+/// tell by its address, else a new slice sharing every item that stayed.
+pub fn share_slice<T: PartialEq>(
+    before: &Arc<[Arc<T>]>,
+    items: impl IntoIterator<Item = T>,
+) -> Arc<[Arc<T>]> {
+    let mut list = before.to_vec();
+    if share_list(&mut list, items) {
+        list.into()
+    } else {
+        before.clone()
+    }
+}
+
 pub(super) fn sync_with<T, I>(
     list: &mut Vec<Arc<T>>,
     items: impl IntoIterator<Item = I>,

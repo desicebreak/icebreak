@@ -13,7 +13,7 @@ use icebreak_plugin_api::message::PluginStatus;
 /// Something the plugin system did, for the application to act on.
 ///
 /// The bridge hands these to the closure it was opened with, which the
-/// application turns into `Event::Plugin`: that is how a hook's answer reaches
+/// application turns into `PluginEvent::News`: that is how a hook's answer reaches
 /// the composer without the application polling anything.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Notice {
@@ -488,7 +488,7 @@ pub enum PreSend {
     /// draft unchanged, without waiting for anything.
     Send(Draft),
     /// Interceptors are running. The composer is cleared now and the send
-    /// completes when the answer arrives as `Event::Plugin`; a spinner shows
+    /// completes when the answer arrives as `PluginEvent::News`; a spinner shows
     /// only past 100 ms.
     Held { id: u64 },
 }

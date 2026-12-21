@@ -38,8 +38,8 @@ impl ServerSettingsHelpers for Application {
         page.choosing = Some(choice);
         settings.saving = true;
         settings.error = None;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SaveServerSettings {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SaveServerSettings {
                 server,
                 change: Box::new(change),
             },
@@ -77,13 +77,13 @@ impl ServerSettingsHelpers for Application {
 
     fn load_settings(&self, server: String, section: SettingsSection) -> Vec<Effect> {
         let command = match section {
-            SettingsSection::Integrations => DiscordCommand::ServerIntegrations {
+            SettingsSection::Integrations => ServerCommand::ServerIntegrations {
                 webhooks: self.may(&server, Permission::ManageWebhooks),
                 integrations: self.may(&server, Permission::ManageServer),
                 server,
             },
-            _ => DiscordCommand::ServerSettings { server, section },
+            _ => ServerCommand::ServerSettings { server, section },
         };
-        vec![Effect::Backend(Command::Discord(command))]
+        vec![Effect::Backend(Command::from(command))]
     }
 }

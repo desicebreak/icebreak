@@ -119,7 +119,8 @@ rest, in words a plugin's page can show:
   editable row; not both. Labels are plain text on one line, 1 to 64
   characters.
 - **`when`** is a closed set of fields, all of which must match: `network`
-  (`discord` or `matrix`), `own` (the account's own message, or the account
+  (a network's id, such as `discord` or `matrix`; one this build doesn't have
+  never matches), `own` (the account's own message, or the account
   itself), `dm`, `has_attachment`, `has_embeds`, `voice` (a voice channel's
   menu), `is_bot` and
   `role`, a role id the person the menu is about has where the open member
@@ -214,7 +215,7 @@ application, and a change applies where Icebreak already builds that part:
   from what it draws in the `menu.message` and `menu.user` slots
   ([Slots](#slots)).
 - **Choosing a plugin's row.** `choose` checks for the `plugin/` prefix
-  before anything else and sends `Action::PluginInput(Input::Menu)`, carrying
+  before anything else and sends `OverlayAction::PluginInput(Input::Menu)`, carrying
   the row's target and its action. No `Effect` carries it back: `plugin_input`
   in [`dispatch/actions/overlays.rs`](../../crates/icebreak-core/src/application/dispatch/actions/overlays.rs) hands it
   to `PluginState::deliver`, which sends `Request::Input` down the pipe, and
@@ -1106,7 +1107,7 @@ button staying.
 
 [`plugins/slots.rs`](../../crates/icebreak-plugins-ui/src/slots/mod.rs) keeps what
 plugins draw, in `AppState::plugins`, which is `None` with no plugin enabled.
-The plugin runtime changes it by sending `Event::PluginSlot` with an `Output`:
+The plugin runtime changes it by sending `PluginEvent::Slot` with an `Output`:
 `SetSlot` and `ClearSlot` for a slot, and `Decorate` for what a plugin draws
 under a message. The same tree again changes nothing. `Reach::of` sends that
 event to the slots alone, which are built again only when their

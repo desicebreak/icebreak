@@ -10,10 +10,14 @@ import sys
 import tempfile
 import wave
 
+import livekit_ready
+
 for tool in ("pactl", "pw-play", "parec", "cargo"):
     if not shutil.which(tool):
         raise SystemExit(f"{tool} is required. Run inside the development shell on a Linux desktop with PipeWire.")
 
+# The stack's health checks pass before LiveKit takes a join.
+livekit_ready.wait()
 modules = []
 tone = None
 try:
@@ -38,7 +42,16 @@ try:
         env = dict(os.environ, PULSE_SOURCE="icebreak_test_microphone", PULSE_SINK="icebreak_test_output")
         if "--fast" in sys.argv:
             env["ICEBREAK_TEST_FAST"] = "1"
-        result = subprocess.run(["cargo", "test", "--locked", "--profile", "fast", "-p", "icebreak-matrix", "voice::tests::persistent_encrypted_voice_and_native_audio", "--", "--ignored", "--nocapture"], env=env)
+        # Both sides' calls run on the pure-Rust engine, or with
+        # `--matrix-libwebrtc` on libwebrtc's.
+        features = []
+        if "--matrix-libwebrtc" in sys.argv:
+            features = ["--features", "matrix-libwebrtc"]
+        else:
+            # The engine's microphone and speakers are Icebreak's own streams,
+            # which tests replace with silent stand-ins unless this is set.
+            env["ICEBREAK_TEST_AUDIO"] = "1"
+        result = subprocess.run(["cargo", "test", "--locked", "--profile", "fast", "-p", "icebreak-matrix", *features, "voice::tests::persistent_encrypted_voice_and_native_audio", "--", "--ignored", "--nocapture"], env=env)
         raise SystemExit(result.returncode)
 finally:
     if tone:

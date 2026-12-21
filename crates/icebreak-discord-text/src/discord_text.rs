@@ -34,7 +34,13 @@ use icebreak_model::{
     },
     network::Network,
 };
-use icebreak_protocol::chat::{Command, Direction, DiscordCommand, Event, History, Notification};
+use icebreak_protocol::chat::{
+    AccountCommand, AccountEvent, AppsCommand, AppsEvent, Command, Direction, Event,
+    ExpressionCommand, ExpressionEvent, History, MediaCommand, MediaEvent, Notification,
+    PeopleCommand, PeopleEvent, RoomCommand, RoomEvent, ServerCommand, ServerEvent,
+};
+#[cfg(feature = "plugins")]
+use icebreak_protocol::chat::{PluginCommand, PluginEvent};
 use icebreak_text::mention::{Mentioned, Target};
 
 mod account;
@@ -231,6 +237,8 @@ pub struct Chat {
     /// The voice message playing, or paused, in the open channel or the
     /// thread beside it.
     voice_message: Option<icebreak_discord_voice::voice_message::Player>,
+    /// Each snapshot as the view the app shows.
+    views: discord::Views,
 }
 
 impl Drop for Chat {
@@ -279,6 +287,7 @@ impl Chat {
             video: None,
             video_sound: (1.0, false),
             voice_message: None,
+            views: discord::Views::default(),
         }))
     }
 
@@ -290,13 +299,13 @@ impl Chat {
         // A plugin's command is carried out as any other, with the account's
         // requests made for the plugin: whatever it starts holds that copy.
         #[cfg(feature = "plugins")]
-        if let Command::Discord(DiscordCommand::ForPlugin { plugin, command }) = command {
+        if let Command::Plugin(PluginCommand::OnBehalf { plugin, command }) = command {
             let told = events.clone();
             let name = plugin.clone();
             let asker = icebreak_discord_proto::limits::Asker {
                 name: plugin.into(),
                 tell: std::sync::Arc::new(move |note: icebreak_discord_proto::limits::RateNote| {
-                    let _ = told.send(Event::PluginRate {
+                    let _ = told.send(Event::Plugin(PluginEvent::Rate {
                         plugin: name.clone(),
                         note: icebreak_plugin_types::Note {
                             route: note.route,
@@ -308,7 +317,7 @@ impl Chat {
                                 .map(|wait| u64::try_from(wait.as_millis()).unwrap_or(u64::MAX)),
                             global: note.global,
                         },
-                    });
+                    }));
                 }),
             };
             let asking = self.discord.asking_for(asker);
@@ -318,88 +327,98 @@ impl Chat {
             return;
         }
         match command {
-            Command::Discord(DiscordCommand::Pictures(urls)) => {
+            Command::Media(MediaCommand::Pictures(urls)) => {
                 self.pictures.fetch(&self.discord, urls, events);
                 return;
             }
-            Command::Discord(DiscordCommand::CancelPictures(urls)) => {
+            Command::Media(MediaCommand::CancelPictures(urls)) => {
                 self.pictures.cancel(&urls);
                 return;
             }
-            Command::Discord(DiscordCommand::ReleasePreviews) => {
+            Command::Media(MediaCommand::ReleasePreviews) => {
                 self.channels.release_previews();
                 return;
             }
-            Command::Discord(DiscordCommand::Reconnect) => {
+            Command::Account(AccountCommand::Reconnect) => {
                 self.discord.reconnect();
                 return;
             }
-            Command::Discord(DiscordCommand::PrefetchPictures(urls)) => {
+            Command::Account(AccountCommand::ShowHiddenChannels(show)) => {
+                if let Some(view) = self.views.show_hidden(show) {
+                    let _ = events.send(Event::Account(Network::Discord, AccountEvent::View(view)));
+                }
+                return;
+            }
+            Command::Media(MediaCommand::PrefetchPictures(urls)) => {
                 self.pictures.prefetch(&self.discord, urls);
                 return;
             }
-            Command::PlayVideo {
+            Command::Media(MediaCommand::PlayVideo {
                 room,
                 item,
                 index,
                 width,
                 height,
                 speakers,
-            } => {
+            }) => {
                 self.play_video(room, item, index, (width, height), speakers, events);
                 return;
             }
-            Command::Video(VideoCommand::Stop) => {
+            Command::Media(MediaCommand::Video(VideoCommand::Stop)) => {
                 self.stop_video(events);
                 return;
             }
-            Command::Video(command) => {
+            Command::Media(MediaCommand::Video(command)) => {
                 if let Some(playback) = &mut self.video {
                     playback.command(command);
                     self.video_sound = (playback.video.volume, playback.video.muted);
-                    let _ = events.send(Event::Video(Some(playback.video.clone())));
+                    let _ = events.send(Event::Media(MediaEvent::Video(Some(
+                        playback.video.clone(),
+                    ))));
                 }
                 return;
             }
-            Command::PlayVoiceMessage {
+            Command::Media(MediaCommand::PlayVoiceMessage {
                 room,
                 item,
                 speakers,
                 tuning,
-            } => {
+            }) => {
                 self.play_voice_message(room, item, speakers, tuning, None, events);
                 return;
             }
-            Command::MoveVoiceMessage {
+            Command::Media(MediaCommand::MoveVoiceMessage {
                 room,
                 item,
                 at_ms,
                 speakers,
                 tuning,
-            } => {
+            }) => {
                 self.play_voice_message(room, item, speakers, tuning, Some(at_ms), events);
                 return;
             }
-            Command::TuneVoiceMessage(tuning) => {
+            Command::Media(MediaCommand::TuneVoiceMessage(tuning)) => {
                 if let Some(player) = &self.voice_message {
                     player.tune(tuning);
                 }
                 return;
             }
-            Command::PauseVoiceMessage => {
+            Command::Media(MediaCommand::PauseVoiceMessage) => {
                 if let Some(player) = &mut self.voice_message {
                     player.set_playing(false);
-                    let _ = events.send(Event::VoiceMessage(Some(player.playback.clone())));
+                    let _ = events.send(Event::Media(MediaEvent::VoiceMessage(Some(
+                        player.playback.clone(),
+                    ))));
                 }
                 return;
             }
             // A video or voice message plays only while its channel is
             // open, or its thread beside it.
-            Command::Open(_) | Command::CloseRoom => {
+            Command::Room(RoomCommand::Open(_)) | Command::Room(RoomCommand::CloseRoom) => {
                 self.stop_video(events);
                 self.stop_voice_message(events);
             }
-            Command::Aside(ref beside) => {
+            Command::Room(RoomCommand::Aside(ref beside)) => {
                 let shown = self.channels.aside.as_ref().map(|aside| &aside.room);
                 let closes = |room: &String| shown == Some(room) && beside.as_ref() != Some(room);
                 let video = self
@@ -482,7 +501,8 @@ impl Chat {
                         render::publish(channel, &self.discord, &self.done, events);
                     }
                 }
-                let _ = events.send(Event::Discord(snapshot));
+                let view = self.views.build(snapshot);
+                let _ = events.send(Event::Account(Network::Discord, AccountEvent::View(view)));
                 if let Some(channel) = &mut self.channels.open {
                     render::send_topic(channel, &self.discord, events, false);
                 }
@@ -504,16 +524,18 @@ impl Chat {
             Wake::Video(wake) => {
                 if let Some(playback) = &mut self.video {
                     playback.handle(wake);
-                    let _ = events.send(Event::Video(Some(playback.video.clone())));
+                    let _ = events.send(Event::Media(MediaEvent::Video(Some(
+                        playback.video.clone(),
+                    ))));
                 }
             }
             Wake::VoiceMessage(report) => {
                 if let Some(player) = &mut self.voice_message {
                     let gone = report.is_none();
                     let playing = player.handle(report);
-                    let _ = events.send(Event::VoiceMessage(
+                    let _ = events.send(Event::Media(MediaEvent::VoiceMessage(
                         (!gone).then(|| player.playback.clone()),
-                    ));
+                    )));
                     if !playing {
                         self.voice_message = None;
                     }
@@ -525,7 +547,7 @@ impl Chat {
                     song.as_deref(),
                     icebreak_text::clock::now_ms(),
                 );
-                let _ = events.send(Event::SpotifyShared(now));
+                let _ = events.send(Event::Plugin(PluginEvent::SpotifyShared(now)));
             }
             #[cfg(not(feature = "plugins"))]
             Wake::Music(Some(_)) => {}

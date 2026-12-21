@@ -5,7 +5,8 @@
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
-    Action, ExpressionRules, LEVEL_BOOSTS, ServerSettings, StickerInput, StickersPage,
+    Action, ExpressionRules, LEVEL_BOOSTS, ServerSettings, SettingsAction, StickerInput,
+    StickersPage,
 };
 use icebreak_protocol::chat::{ServerPicture, ServerSticker};
 use icebreak_rune_kit::icons;
@@ -85,7 +86,11 @@ pub fn stickers(w: &Window, core: &ServerSettings, page: &StickersPage) -> El {
                 "server-settings/stickers/upload",
                 tr("Upload Sticker"),
                 Kind::Primary,
-                |w| w.dispatch(Action::Stickers(StickerInput::Upload)),
+                |w| {
+                    w.dispatch(Action::Settings(SettingsAction::Stickers(
+                        StickerInput::Upload,
+                    )));
+                },
             ));
         }
         body = body.child(group);
@@ -163,14 +168,22 @@ fn sticker_row(
                 format!("server-settings/sticker/{}/edit", sticker.id),
                 tr("Edit"),
                 Kind::Plain,
-                move |w| w.dispatch(Action::Stickers(StickerInput::Edit(edit_id.clone()))),
+                move |w| {
+                    w.dispatch(Action::Settings(SettingsAction::Stickers(
+                        StickerInput::Edit(edit_id.clone()),
+                    )));
+                },
             ))
             .child(small_button(
                 look,
                 format!("server-settings/sticker/{}/delete", sticker.id),
                 tr("Delete"),
                 Kind::Danger,
-                move |w| w.dispatch(Action::Stickers(StickerInput::Delete(del_id.clone()))),
+                move |w| {
+                    w.dispatch(Action::Settings(SettingsAction::Stickers(
+                        StickerInput::Delete(del_id.clone()),
+                    )));
+                },
             ));
     }
     r
@@ -291,7 +304,11 @@ pub fn sticker_dialog(w: &Window, page: &StickersPage) -> El {
                 "server-settings/sticker-dialog/cancel",
                 tr("Cancel"),
                 Kind::Plain,
-                Some(|w| w.dispatch(Action::Stickers(StickerInput::Cancel))),
+                Some(|w| {
+                    w.dispatch(Action::Settings(SettingsAction::Stickers(
+                        StickerInput::Cancel,
+                    )));
+                }),
             ))
             .child(button(
                 look,
@@ -305,7 +322,9 @@ pub fn sticker_dialog(w: &Window, page: &StickersPage) -> El {
                 },
                 Kind::Primary,
                 ready.then_some(|w: &mut Window| {
-                    w.dispatch(Action::Stickers(StickerInput::Save));
+                    w.dispatch(Action::Settings(SettingsAction::Stickers(
+                        StickerInput::Save,
+                    )));
                 }),
             )),
     );

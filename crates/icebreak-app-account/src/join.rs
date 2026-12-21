@@ -52,7 +52,7 @@ pub trait JoinActions {
     /// Opens the invite the dialog shows in the browser, where Discord's
     /// web app joins it, and its channel here once the server lists; or
     /// opens the server for a member. Accounts were signed out everywhere
-    /// after an in-app join, so `DiscordCommand::JoinServer`, with the
+    /// after an in-app join, so `ServerCommand::JoinServer`, with the
     /// captcha step and the onboarding it opens below, is left unreached
     /// until it matches Discord's client.
     fn join_server(&mut self) -> Vec<Effect>;
@@ -71,7 +71,7 @@ trait JoinHelpers {
 
 impl JoinActions for Application {
     fn open_discover(&mut self) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         let mut effects = Vec::new();
@@ -119,8 +119,8 @@ impl JoinActions for Application {
             discover.loading = false;
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::DiscoverServers {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::DiscoverServers {
                 category,
                 query,
                 offset,
@@ -163,7 +163,7 @@ impl JoinActions for Application {
     }
 
     fn open_discovered_server(&mut self, guild_id: String) -> Vec<Effect> {
-        let server_id = discord::server_id(&guild_id);
+        let server_id = ids::server_in(Network::Discord, &guild_id);
         if self
             .state
             .servers
@@ -186,7 +186,7 @@ impl JoinActions for Application {
     }
 
     fn open_join(&mut self) -> Vec<Effect> {
-        if self.state.discord_online || self.state.preview {
+        if self.state.discord().online || self.state.preview {
             self.state.create_server = None;
             self.state.join = Some(JoinDialog::default());
         }
@@ -194,15 +194,16 @@ impl JoinActions for Application {
     }
 
     fn open_create_server(&mut self) -> Vec<Effect> {
-        if !self.state.discord_online || self.state.preview {
+        if !self.state.discord().online || self.state.preview {
             return vec![];
         }
         self.state.join = None;
         let name = self
             .state
-            .discord_accounts
+            .discord()
+            .saved
             .iter()
-            .find(|account| account.id == self.state.discord_active)
+            .find(|account| account.id == self.state.discord().active)
             .map(|account| account.name.as_str())
             .filter(|name| !name.is_empty())
             .map(|name| format!("{name}'s server"))
@@ -253,8 +254,8 @@ impl JoinActions for Application {
             }
             Some(path) => {
                 dialog.reading_icon = true;
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::ReadServerCreateIcon(path),
+                vec![Effect::Backend(Command::Server(
+                    ServerCommand::ReadServerCreateIcon(path),
                 ))]
             }
         }
@@ -291,8 +292,8 @@ impl JoinActions for Application {
         dialog.creating = true;
         dialog.error = None;
         let icon = dialog.icon.clone();
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::CreateServer { name, icon },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::CreateServer { name, icon },
         ))]
     }
 
@@ -300,7 +301,7 @@ impl JoinActions for Application {
         match result {
             Ok(guild) => {
                 self.state.create_server = None;
-                let server_id = discord::server_id(&guild);
+                let server_id = ids::server_in(Network::Discord, &guild);
                 if self
                     .state
                     .servers
@@ -341,7 +342,7 @@ impl JoinActions for Application {
     }
 
     fn open_invite_link(&mut self, code: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.join = Some(JoinDialog {
@@ -354,7 +355,7 @@ impl JoinActions for Application {
     }
 
     fn resolve_inline_invite(&mut self, code: String) -> Vec<Effect> {
-        if !self.state.discord_online
+        if !self.state.discord().online
             || self.state.preview
             || self.state.inline_invites.contains_key(&code)
         {
@@ -511,8 +512,8 @@ impl JoinHelpers for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveInvite { code, typed },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ResolveInvite { code, typed },
         ))]
     }
 
@@ -522,7 +523,9 @@ impl JoinHelpers for Application {
             return self.dispatch(Action::Open(room));
         }
         if self.state.servers.iter().any(|listed| listed.id == server) {
-            return self.dispatch(Action::Navigate(Navigation::Server(server.to_owned())));
+            return self.dispatch(Action::Overlay(OverlayAction::Navigate(
+                Navigation::Server(server.to_owned()),
+            )));
         }
         self.pending_open = Some(room);
         vec![]
@@ -531,26 +534,10 @@ impl JoinHelpers for Application {
 
 /// The lookup's error says the invite is to a friend or a group DM.
 fn not_a_server(error: &str) -> bool {
-    #[cfg(feature = "discord")]
-    {
-        error == icebreak_discord_proto::invite::NOT_A_SERVER
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = error;
-        false
-    }
+    (network_taps().not_a_server)(error)
 }
 
-/// The invite code in what someone typed, as Discord reads it.
+/// The invite code in what someone typed, as the network reads it.
 fn typed_code(typed: &str) -> Option<String> {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord_proto::invite::typed_code(typed).map(str::to_owned)
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        let _ = typed;
-        None
-    }
+    (network_taps().invite_code)(typed).map(str::to_owned)
 }

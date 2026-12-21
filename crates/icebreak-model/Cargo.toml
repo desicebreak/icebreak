@@ -14,12 +14,6 @@ workspace = true
 # crate on every `cargo test` for none.
 doctest = false
 
-[features]
-# The types Discord's payloads become, which the model names: activities, the
-# activity feed, apps' commands, permission bits and the pictures its cache keeps;
-# see docs/discord/README.md. No Discord crate is under this crate.
-discord = []
-
 # What the window shows and the networks fill in: rooms, servers, members,
 # messages, pictures, who is in a call. No commands and no events: those are
 # `icebreak-protocol`, which changes with every feature where this changes
@@ -35,11 +29,20 @@ tokio.workspace = true
 tempfile.workspace = true
 tracing.workspace = true
 anyhow.workspace = true
+# The search box reads its dates in the person's time zone (`search`).
+chrono.workspace = true
+# Capabilities and permissions as one-word sets of enums (`capability`,
+# `chat::Permissions`).
+enumset = "1.1"
 # Unicode's emoji, their names and shortcodes: what `:name` finds and the
 # names Discord's settings keep emoji by (`emoji.rs`).
 emojis = "0.9"
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Or, from a worker that decodes in hardware, as DMA-BUFs over a socket.
+icebreak-media-hw = { path = "../icebreak-media-hw" }
 
 [dev-dependencies]
 futures-util.workspace = true

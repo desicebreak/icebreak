@@ -10,7 +10,7 @@ pub trait PluginsActions {
     ///
     /// The data directory is where the store and the enabled manifests are.
     /// `events` is the stream a notice goes into as
-    /// [`icebreak_protocol::chat::Event::Plugin`], which is how a hook's answer comes
+    /// [`icebreak_protocol::chat::PluginEvent::News`], which is how a hook's answer comes
     /// back: the application doesn't poll for one. It outlives a session, so
     /// the window opens the system once and hands it the same stream again
     /// when a session after a sign-out opens it again.
@@ -75,7 +75,7 @@ impl PluginsActions for Application {
         // this may be called with another runtime's handle entered, as iced
         // enters the background runtime around every `update`.
         let wake: Arc<dyn Fn(Notice) + Send + Sync> = Arc::new(move |notice| {
-            let _ = events.send(Event::Plugin(News::Notice(notice)));
+            let _ = events.send(Event::Plugin(PluginEvent::News(News::Notice(notice))));
         });
         let mut plugins = match PluginState::open(data_dir, version, wake) {
             Ok(plugins) => plugins,

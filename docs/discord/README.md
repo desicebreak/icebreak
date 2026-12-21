@@ -153,6 +153,13 @@ that a pasted token can make Discord sign the app it came from out, as the
 same session suddenly speaks as another client, and that the code is the
 safe way.
 
+The login runs in Discord's session, on the backend's runtime
+(`crates/icebreak-discord-text/src/network/linking.rs`): the sign-in screen's
+answers ([Sign-in](../client/people.md#sign-in)) start the backend for it when
+no account is signed in yet, and otherwise reach the running session as
+`AccountCommand::SignIn`. The session reports each step as `SignInProgress`,
+and connects the account once the login is saved.
+
 HTTPS requests and WebSockets alike trust the certificates the system trusts,
 through `rustls-platform-verifier`, so a reverse proxy whose CA is in the
 system's store works. The WebSockets share one TLS setup,
@@ -197,7 +204,7 @@ Icebreak trades the ticket again with `X-Captcha-Key`, `X-Captcha-Rqtoken` and
 the gateway is still connected. It shows up to three challenges per attempt. The
 listener lives only while the page waits, so nothing stays loaded afterwards.
 It serves browser requests independently so an idle connection can't delay the
-challenge. While Settings → Advanced → Network names a proxy, the page's server
+challenge. While Settings → Networks names a proxy, the page's server
 also relays hCaptcha's requests through it: the page loads `api.js` from the
 relay and points `endpoint`, `assethost`, `imghost` and `reportapi` there, with
 Sentry and private state tokens off, so the browser reaches only `127.0.0.1`.
@@ -217,8 +224,9 @@ session. Each account keeps how it was linked (`qr` or `pasted`) with its
 token (see Several accounts below); a refreshed login keeps it. An account
 without it, linked before Icebreak kept it, counts as pasted.
 
-Logging out, from Settings or by signing out of a build without Matrix, leaves
-any Discord call and deletes the account's token; with other accounts linked,
+Logging out, from Settings or by signing out while the window shows the
+Discord account (in a build without Matrix, or after signing out of Matrix),
+leaves any Discord call and deletes the account's token; with other accounts linked,
 the next one connects in its place (see below). For a QR login it also ends
 the session with `POST /auth/logout`. A pasted token's session is the app or
 browser it came from, which that would sign out, so Icebreak only forgets it,
@@ -250,8 +258,9 @@ Discord refreshes (`auth_token` in READY) goes to the account it belongs to,
 whichever is active by then.
 
 Only the active account is connected. Switching drops its session and starts
-the other's, and the chat actor (`DiscordCommand::SwitchAccount` in
-`crates/icebreak-core/src/chat/runner.rs`) drops the old session before the new one
+the other's, and Discord's session (`AccountCommand::SwitchAccount` in
+`crates/icebreak-discord-text/src/network/session.rs`, with the accounts it
+runs in `network/accounts.rs`) drops the old connection before the new one
 starts, so the old one saves what it kept under its own login. What Icebreak
 keeps to show while it connects holds one account at a time, labelled by its
 login: after a switch the other account's files are deleted, and the first

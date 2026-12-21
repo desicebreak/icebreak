@@ -172,79 +172,85 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     assert_eq!(app.state.menu_choices(dm)[1], Unpin);
     assert!(matches!(
         app.dispatch(Action::CloseDm(dm.into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::CloseDm { room }))] if room == dm
+        [Effect::Backend(Command::People(PeopleCommand::CloseDm { room }))] if room == dm
     ));
     assert!(app.state.pinned.is_empty());
 
     // Muting goes to Discord; a menu that offers unmuting doesn't mute.
     assert!(
-        app.dispatch(Action::MuteDm {
+        app.dispatch(Action::Place(PlaceAction::MuteDm {
             room: dm.into(),
             muting: Muting::Minutes(15),
-        })
+        }))
         .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::MuteDm { room: dm.into(), muting: Muting::Off }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Mute { room, muting: Muting::Off }))] if room == dm
+        app.dispatch(Action::Place(PlaceAction::MuteDm { room: dm.into(), muting: Muting::Off })).as_slice(),
+        [Effect::Backend(Command::Room(RoomCommand::Mute { room, muting: Muting::Off }))] if room == dm
     ));
 
     // A note loads, then saves; the dialog closes once Discord has it.
     app.apply(discord_event(snapshot(true, false, false, false)));
     assert!(matches!(
-        app.dispatch(Action::AskPerson { user: "2".into(), ask: PersonAsk::Note, location: "ContextMenu" }).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Note { user }))] if user == "2"
+        app.dispatch(Action::Settings(SettingsAction::AskPerson { user: "2".into(), ask: PersonAsk::Note, location: "ContextMenu" })).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::Note { user }))] if user == "2"
     ));
     assert_eq!(app.state.person_dialog.as_ref().unwrap().text, None);
     assert!(
-        app.dispatch(Action::AnswerPerson("early".into()))
-            .is_empty(),
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(
+            "early".into()
+        )))
+        .is_empty(),
         "not before the note is here"
     );
-    app.apply(Event::Note {
+    app.apply(Event::People(PeopleEvent::Note {
         user: "2".into(),
         result: Ok("Likes tea".into()),
-    });
+    }));
     assert_eq!(
         app.state.person_dialog.as_ref().unwrap().text.as_deref(),
         Some("Likes tea")
     );
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(" Likes coffee ".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SetNote { user, note }))]
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(" Likes coffee ".into()))).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::SetNote { user, note }))]
             if user == "2" && note == "Likes coffee"
     ));
-    app.apply(Event::PersonSaved(Err("Discord refused".into())));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Err(
+        "Discord refused".into(),
+    ))));
     let dialog = app.state.person_dialog.as_ref().unwrap();
     assert!(!dialog.saving && dialog.error.as_deref() == Some("Discord refused"));
-    app.dispatch(Action::AnswerPerson("Likes coffee".into()));
-    app.apply(Event::PersonSaved(Ok(())));
+    app.dispatch(Action::Settings(SettingsAction::AnswerPerson(
+        "Likes coffee".into(),
+    )));
+    app.apply(Event::People(PeopleEvent::PersonSaved(Ok(()))));
     assert_eq!(app.state.person_dialog, None);
 
     // The nickname starts from the one there is.
-    app.dispatch(Action::AskPerson {
+    app.dispatch(Action::Settings(SettingsAction::AskPerson {
         user: "2".into(),
         ask: PersonAsk::Nickname,
         location: "ContextMenu",
-    });
+    }));
     assert_eq!(
         app.state.person_dialog.as_ref().unwrap().text.as_deref(),
         Some("Annie")
     );
-    app.dispatch(Action::ClosePersonDialog);
+    app.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
 
     // Blocking asks first; ignoring doesn't.
     assert!(
-        app.dispatch(Action::AskPerson {
+        app.dispatch(Action::Settings(SettingsAction::AskPerson {
             user: "2".into(),
             ask: PersonAsk::Block,
             location: "ContextMenu",
-        })
+        }))
         .is_empty()
     );
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Relationship {
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(String::new()))).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::Relationship {
             user,
             change: RelationshipChange::Block,
             location: "ContextMenu",
@@ -252,14 +258,14 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
     ));
     assert_eq!(app.state.person_dialog, None);
     assert!(matches!(
-        app.dispatch(Action::ChangeRelationship {
+        app.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
             user: "2".into(),
             change: RelationshipChange::Ignore,
             location: "ContextMenu",
-        })
+        }))
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::Relationship { .. }
+        [Effect::Backend(Command::People(
+            PeopleCommand::Relationship { .. }
         ))]
     ));
 }
@@ -285,7 +291,7 @@ fn matrix_peoples_menus_offer_a_dm_but_not_to_this_account() {
     assert_eq!(app.state.selected.as_deref(), Some("dm"));
     assert!(matches!(
         app.dispatch(Action::MessagePerson("@bob:test".into())).as_slice(),
-        [Effect::Backend(Command::StartDm { id, discord: false })] if id == "@bob:test"
+        [Effect::Backend(Command::People(PeopleCommand::StartDm { id, discord: false }))] if id == "@bob:test"
     ));
 }
 
@@ -295,19 +301,23 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
     let mut rooms = owned(&app.state.rooms);
     rooms[0].id = "discord:@me:42".into();
     rooms[0].network = Network::Discord;
+    rooms[0].capabilities = Network::Discord.capabilities();
     rooms[1].id = "discord:10:43".into();
     rooms[1].network = Network::Discord;
+    rooms[1].capabilities = Network::Discord.capabilities();
     app.state.rooms = rooms.into_iter().map(Arc::new).collect();
-    app.state.discord_online = true;
-    app.state.channel_favorites = ["42", "43"]
+    app.state.discord_mut().online = true;
+    app.state.discord_mut().favorites = ["42", "43"]
         .into_iter()
-        .map(|id| ChannelFavorite {
+        .map(|id| icebreak_model::chat::ChannelFavorite {
             id: id.into(),
             reference: true,
             ..Default::default()
         })
         .collect();
-    app.dispatch(Action::Navigate(Navigation::Favorites));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Favorites,
+    )));
     assert_eq!(app.state.scoped_rooms().count(), 2);
     app.dispatch(Action::SelectRoom("discord:10:43".into()));
     assert_eq!(app.state.navigation, Navigation::Favorites);
@@ -318,22 +328,24 @@ fn channel_favorites_navigate_without_crossing_to_the_source_server() {
         MenuChoice::CopyLink,
         MenuChoice::CopyId
     ]));
-    let effects = app.dispatch(Action::FavoriteChannel {
+    let effects = app.dispatch(Action::Place(PlaceAction::FavoriteChannel {
         room: "discord:10:43".into(),
         favorite: false,
-    });
+    }));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::FavoriteChannel {
+        Effect::Backend(Command::Room(RoomCommand::FavoriteChannel {
             favorite: false,
             ..
         }))
     )));
     // Writes are confirmed by a snapshot, so a failed request leaves the list.
-    app.apply(Event::ChannelFavorited(Err("Offline".into())));
+    app.apply(Event::Room(RoomEvent::ChannelFavorited(Err(
+        "Offline".into()
+    ))));
     assert!(app.state.is_channel_favorite("discord:10:43"));
     assert!(app.state.notice.as_deref().unwrap().contains("Offline"));
-    app.state.discord_online = false;
+    app.state.discord_mut().online = false;
     assert!(
         !app.state
             .menu_choices("discord:10:43")

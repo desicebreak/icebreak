@@ -1,7 +1,7 @@
 //! Servers: server dialogs, channel and server settings, boosts, onboarding, discover, forums, threads, members, MFA and sign-in.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, ChannelAsk, INVITE_AGES, INVITE_USES};
+use icebreak_app_state::{Action, ChannelAsk, INVITE_AGES, INVITE_USES, PlaceAction};
 use rune::{El, TextEdit, Tx};
 
 use crate::server_dialogs;
@@ -24,14 +24,14 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
     let state = w.client.state();
     let action = if let Some(edit) = &state.group_edit {
         if edit.discarding {
-            Action::KeepEditingGroup
+            Action::Place(PlaceAction::KeepEditingGroup)
         } else {
-            Action::CloseGroupEdit
+            Action::Place(PlaceAction::CloseGroupEdit)
         }
     } else if state.move_sync.is_some() {
-        Action::AnswerMoveSync(None)
+        Action::Place(PlaceAction::AnswerMoveSync(None))
     } else if state.server_privacy.is_some() {
-        Action::CloseServerPrivacy
+        Action::Place(PlaceAction::CloseServerPrivacy)
     } else {
         return false;
     };
@@ -100,21 +100,39 @@ pub trait WindowAreaServers {
 impl WindowAreaServers for Window {
     fn sync_sign_in(&mut self) -> bool {
         let state = self.client.state();
-        let signed = state.preview || state.account.is_some();
-        let ui = &mut self.areas.servers;
-        if signed {
-            let was = ui.token_open;
-            ui.token_open = false;
-            return was;
+        let taps = icebreak_app_state::state::network_taps();
+        let fields = &mut self.areas.servers.sign_in;
+        for info in taps.networks {
+            let network = icebreak_model::network::Network::of_info(info);
+            if let Some(flow) = (taps.sign_in)(network) {
+                fields.follow(network, flow);
+            }
         }
-        if cfg!(feature = "matrix") {
-            let available = icebreak_core::chat::can_restore(self.client.root());
-            let ui = &mut self.areas.servers;
-            let changed = ui.matrix.restore_available != available;
-            ui.matrix.restore_available = available;
+        // What was typed goes once it's used: an account signed in or
+        // linked, the preview opened, or Manage Accounts closed.
+        let seen = (
+            state.preview,
+            state
+                .accounts
+                .iter()
+                .filter(|account| account.linked || account.signed_in.is_some())
+                .count(),
+            state.manage_accounts.is_some(),
+        );
+        let was = std::mem::replace(&mut fields.seen, seen);
+        let mut changed = false;
+        if (seen.0 && !was.0) || seen.1 > was.1 || (was.2 && !seen.2) {
+            changed = fields.token_open;
+            fields.drop_secrets();
+        }
+        if state.preview || state.primary().signed_in.is_some() {
             return changed;
         }
-        false
+        let available = icebreak_core::chat::has_saved(state.signing_in(), self.client.root());
+        let fields = &mut self.areas.servers.sign_in;
+        changed |= fields.restore_available != available;
+        fields.restore_available = available;
+        changed
     }
 
     fn sync_group_edit(&mut self) -> bool {
@@ -144,7 +162,7 @@ impl WindowAreaServers for Window {
                 if ui.group_name.text != ui.told_group_name {
                     let next = ui.group_name.text.clone();
                     ui.told_group_name.clone_from(&next);
-                    self.dispatch(Action::GroupEditName(next));
+                    self.dispatch(Action::Place(PlaceAction::GroupEditName(next)));
                 }
                 false
             }

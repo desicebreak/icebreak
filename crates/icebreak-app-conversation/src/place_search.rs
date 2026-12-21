@@ -24,7 +24,7 @@ use icebreak_app_state::state::place_search::person_score;
 use icebreak_app_state::{Application, Effect};
 #[cfg(test)]
 use icebreak_model::chat::PlaceUses;
-use icebreak_protocol::chat::{Command, DiscordCommand};
+use icebreak_protocol::chat::{Command, ExpressionCommand};
 
 #[doc(hidden)]
 pub trait PlaceSearchActions {
@@ -38,8 +38,8 @@ impl PlaceSearchActions for Application {
         if self.state.preview || !self.state.places_used.ask() {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::PlacesUsed,
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::PlacesUsed,
         ))]
     }
 }

@@ -6,75 +6,105 @@ use icebreak_protocol::chat::*;
 #[test]
 fn room_changes_reach_every_network_and_the_rest_their_own() {
     let (matrix, discord) = ("!room:test".to_owned(), "discord:10:21".to_owned());
-    let send = |room: &String| Command::Send {
-        room: room.clone(),
-        body: "hi".into(),
-        reply: None,
-        options: Default::default(),
-        files: vec![],
+    let send = |room: &String| {
+        Command::Room(RoomCommand::Send {
+            room: room.clone(),
+            body: "hi".into(),
+            reply: None,
+            options: Default::default(),
+            files: vec![],
+        })
     };
-    let forward = |room: &String, target: &String| Command::Forward {
-        request: 1,
-        room: room.clone(),
-        item: "1".into(),
-        target: target.clone(),
-        note: None,
-        silent: false,
+    let forward = |room: &String, target: &String| {
+        Command::Room(RoomCommand::Forward {
+            request: 1,
+            room: room.clone(),
+            item: "1".into(),
+            target: target.clone(),
+            note: None,
+            silent: false,
+        })
     };
     for (command, route) in [
-        (Command::Open(matrix.clone()), Route::Every),
-        (Command::Open(discord.clone()), Route::Every),
-        (Command::CloseRoom, Route::Every),
+        (
+            Command::Room(RoomCommand::Open(matrix.clone())),
+            Route::Every,
+        ),
+        (
+            Command::Room(RoomCommand::Open(discord.clone())),
+            Route::Every,
+        ),
+        (Command::Room(RoomCommand::CloseRoom), Route::Every),
         (send(&matrix), Route::Matrix),
         (send(&discord), Route::Discord),
-        (Command::Earlier(discord.clone()), Route::Discord),
-        (Command::Later(matrix.clone()), Route::Matrix),
         (
-            Command::Around {
-                room: discord.clone(),
-                item: "d:1".into(),
-            },
+            Command::Room(RoomCommand::Earlier(discord.clone())),
             Route::Discord,
         ),
-        (Command::Present(matrix.clone()), Route::Matrix),
         (
-            Command::VisibleMessages {
-                room: matrix.clone(),
-                items: vec![],
-                at_end: false,
-            },
+            Command::Room(RoomCommand::Later(matrix.clone())),
             Route::Matrix,
         ),
         (
-            Command::VisibleMessages {
+            Command::Room(RoomCommand::Around {
+                room: discord.clone(),
+                item: "d:1".into(),
+            }),
+            Route::Discord,
+        ),
+        (
+            Command::Room(RoomCommand::Present(matrix.clone())),
+            Route::Matrix,
+        ),
+        (
+            Command::Room(RoomCommand::VisibleMessages {
+                room: matrix.clone(),
+                items: vec![],
+                at_end: false,
+            }),
+            Route::Matrix,
+        ),
+        (
+            Command::Room(RoomCommand::VisibleMessages {
                 room: discord.clone(),
                 items: vec![],
                 at_end: false,
-            },
+            }),
             Route::Discord,
         ),
         (forward(&matrix, &matrix), Route::Matrix),
         (forward(&matrix, &discord), Route::Discord),
         (forward(&discord, &matrix), Route::Discord),
         (
-            Command::MarkRead {
+            Command::Room(RoomCommand::MarkRead {
                 room: discord.clone(),
                 sync: true,
-            },
+            }),
             Route::Discord,
         ),
         (
-            Command::MarkRead {
+            Command::Room(RoomCommand::MarkRead {
                 room: matrix.clone(),
                 sync: true,
-            },
+            }),
             Route::Matrix,
         ),
         (
             Command::Voice(icebreak_model::voice::Command::Leave),
             Route::Voice,
         ),
-        (Command::Logout, Route::Matrix),
+        (
+            Command::Account(AccountCommand::Logout(
+                icebreak_model::network::Network::Matrix,
+            )),
+            Route::Matrix,
+        ),
+        (
+            Command::Account(AccountCommand::Logout(
+                icebreak_model::network::Network::Discord,
+            )),
+            Route::Discord,
+        ),
     ] {
         assert_eq!(command.route(), route);
     }

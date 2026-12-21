@@ -1,4 +1,5 @@
 //! The search box's popout and the Filters dialog: open, act and close.
+use icebreak_model::capability::Capability;
 
 use icebreak_rune_timeline::search_filters::WindowSearchFilters;
 use rune::{Key, KeyEvent, Mods, Runtime};
@@ -21,7 +22,7 @@ fn preview() -> Runtime<Window> {
         let state = &mut runtime.state.client.app.state;
         let room_id = state.selected.clone().expect("open room");
         if let Some(room) = state.rooms.iter_mut().find(|room| room.id == room_id) {
-            Arc::make_mut(room).capabilities.search = true;
+            Arc::make_mut(room).capabilities.insert(Capability::Search);
         }
     }
     runtime.invalidate();

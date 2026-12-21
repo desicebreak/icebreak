@@ -5,6 +5,8 @@ use super::*;
 mod calls_and_goes_live;
 mod calls_in_dms;
 mod dropping;
+#[cfg(target_os = "linux")]
+mod goes_live_from_the_gpu;
 mod streams_av1_with_viewer;
 mod streams_gpu_codec_until;
 
@@ -213,8 +215,13 @@ fn recording(codec: Codec) -> Vec<Vec<u8>> {
     let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/fixtures");
     match codec {
         // IVF: a header, then frames after 12-byte headers with their size.
-        Codec::Vp8 => {
-            let file = std::fs::read(fixtures.join("stream-vp8.ivf")).unwrap();
+        Codec::Vp8 | Codec::Vp9 => {
+            let name = if codec == Codec::Vp8 {
+                "stream-vp8.ivf"
+            } else {
+                "stream-vp9.ivf"
+            };
+            let file = std::fs::read(fixtures.join(name)).unwrap();
             let mut at = usize::from(u16::from_le_bytes([file[6], file[7]]));
             let mut frames = vec![];
             while at + 12 <= file.len() {

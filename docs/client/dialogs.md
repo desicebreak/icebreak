@@ -8,7 +8,7 @@ scrolls them when the window is shorter than they are.
 
 - The account's popover, from the account card's picture
   or name: the account
-  as Discord's own card shows it (the core's `account_profile`, asked for
+  as Discord's own card shows it (the Discord account's `profile` in the core's `AccountState`, asked for
   as it opens, its card made while the popover shows and let go as it
   closes): the banner's picture, else its colour, the theme's, or with
   neither the avatar's own colour, the avatar with its decoration and
@@ -25,7 +25,7 @@ scrolls them when the window is shorter than they are.
   four to choose), Set or Change custom status, Switch Accounts, Copy User ID
   and User Settings. Switch Accounts shows once a Discord account is linked:
   with the pointer on its row, a 220 px list opens beside the card (beside the card's second group), each linked account with its
-  picture and username (the core's `discord_accounts`) and a tick on the one
+  picture and username (the Discord account's `saved` in the core's `AccountState`) and a tick on the one
   in use, then Manage Accounts; choosing one switches to it
  . Pressing the row itself opens Manage
   Accounts, as Discord's client does.

@@ -137,9 +137,9 @@ impl ProfileEditor {
         };
         let id = place.id.clone();
         self.wishlist = Wishlist::Loading;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Wishlist { id },
-        ))]
+        vec![Effect::Backend(Command::People(PeopleCommand::Wishlist {
+            id,
+        }))]
     }
 
     /// It edits the main profile, not one server's.

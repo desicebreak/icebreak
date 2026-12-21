@@ -1,7 +1,7 @@
 //! Asks before leaving a server or group DM, in red; a group's offers to
 //! leave without telling its other members.
 
-use icebreak_app_state::{Action, LeaveDialog};
+use icebreak_app_state::{Action, LeaveDialog, PlaceAction};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, row, text};
 
@@ -51,7 +51,9 @@ pub fn leave_modal(w: &Window, dialog: &LeaveDialog) -> El {
                     .wrap(),
             );
         if ready {
-            silent = silent.on_press(|w: &mut Window| w.dispatch(Action::ToggleSilentLeave));
+            silent = silent.on_press(|w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::ToggleSilentLeave));
+            });
         }
         body.push(silent);
     }
@@ -64,14 +66,14 @@ pub fn leave_modal(w: &Window, dialog: &LeaveDialog) -> El {
             "leave/cancel",
             tr("Cancel"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::CloseLeave)),
+            Some(|w| w.dispatch(Action::Place(PlaceAction::CloseLeave))),
         ),
         button(
             look,
             "leave/confirm",
             &i18n::fill(tr("Leave {}"), &[&what]),
             Kind::Danger,
-            ready.then_some(|w: &mut Window| w.dispatch(Action::Leave)),
+            ready.then_some(|w: &mut Window| w.dispatch(Action::Place(PlaceAction::Leave))),
         ),
     ];
     frame(
@@ -79,7 +81,7 @@ pub fn leave_modal(w: &Window, dialog: &LeaveDialog) -> El {
         "leave/",
         WIDE,
         &i18n::fill(tr("Leave '{}'"), &[&dialog.name]),
-        |w| w.dispatch(Action::CloseLeave),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseLeave)),
         body,
         buttons,
     )

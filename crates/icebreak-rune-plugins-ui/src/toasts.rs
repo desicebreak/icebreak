@@ -2,7 +2,7 @@
 //! indicator, recording bar, and activity notice.
 
 use icebreak_app_plugins::Action as PluginAction;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_plugins_ui::{Input, slots::Slot};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -231,11 +231,13 @@ pub fn layer(w: &Window) -> Option<El> {
                     Kind::Plain,
                     move |w| {
                         w.plugins_ui.dismissed_toasts.insert(key_dismiss.clone());
-                        w.dispatch(Action::PluginInput(Input::Dismissed {
-                            plugin: plugin_id.clone(),
-                            slot: Slot::Toast,
-                            toast: subject_close.clone(),
-                        }));
+                        w.dispatch(Action::Overlay(OverlayAction::PluginInput(
+                            Input::Dismissed {
+                                plugin: plugin_id.clone(),
+                                slot: Slot::Toast,
+                                toast: subject_close.clone(),
+                            },
+                        )));
                     },
                 )),
         );
@@ -275,14 +277,16 @@ pub fn layer(w: &Window) -> Option<El> {
                 if let Some(room) = &room {
                     w.dispatch(Action::OpenChat(room.clone()));
                 }
-                w.dispatch(Action::PluginInput(Input::Clicked {
-                    plugin: plugin_click.clone(),
-                    notification: false,
-                    id: id.clone(),
-                    room: room.clone(),
-                    message: message.clone(),
-                    toast: subject_click.clone(),
-                }));
+                w.dispatch(Action::Overlay(OverlayAction::PluginInput(
+                    Input::Clicked {
+                        plugin: plugin_click.clone(),
+                        notification: false,
+                        id: id.clone(),
+                        room: room.clone(),
+                        message: message.clone(),
+                        toast: subject_click.clone(),
+                    },
+                )));
             });
         }
         stack = stack.child(card);

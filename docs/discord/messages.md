@@ -210,7 +210,10 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   without it, the page is read before connecting.
 
 Icebreak encrypts the account, messages, profiles, favourite GIFs and
-previews with a key kept beside the token in the system credential store.
+previews with a key kept beside the token in the system credential store. The
+media folders (`discord-pictures/`, `discord-previews/`, `discord-gifs/`,
+`discord-gif-home/` and `discord-videos/`) are made readable only by their
+owner (mode 700), as the public pictures still tell whom the account sees.
 The encrypted files identify their login by a hash of the token. Another
 linked account starts empty, and unlinking deletes the files. Each write
 creates a file beside the old one and swaps it in. If the folder has gone,
@@ -343,7 +346,9 @@ Icebreak is back, rather than showing an error.
   look-alike stays an ordinary web link. Discord pages Icebreak has no screen for, such
   as the shop and server templates, still open in the browser, as does a
   link Icebreak can't show: to a server the account isn't in, or any while
-  Discord is offline (`AppState::opens_discord_route`).
+  Discord is offline (`opens_link`, core's
+  `discord_account/links.rs`, on the `LinkTarget` that `DiscordNetwork::link`
+  reads from the link, `network/links.rs`).
 - An authorization link (`/oauth2/authorize`) shows what the application
   asks for, in the words of Discord's page, and authorizes it only on the
   click, in the server picked (`link.rs`, `oauth.rs`). A red line warns of
@@ -1279,7 +1284,7 @@ the width is the same for all three tabs and comes back at the next start
   start and the picker asks as it opens.
 - The pictures of every sticker the picker offers — the collection buttons'
   too — are fetched ahead into `discord-pictures/` through
-  `DiscordCommand::PrefetchPictures`, as a start and a changed list bring
+  `MediaCommand::PrefetchPictures`, as a start and a changed list bring
   them, which downloads and keeps without decoding or holding anything, so the tiles read them from the disk instead
   of waiting on the CDN, and cost no memory until they show. A tile's picture
   is decoded at 96px when it shows, a Lottie sticker's JSON with ThorVG as
@@ -1451,7 +1456,7 @@ category's goes in `channel_overrides`, keyed by its id rather than listed:
 `{"channel_overrides": {"<id>": {"muted": true, "mute_config":
 {"selected_time_window": 900, "end_time": "..."}}}}`. A mute for good is
 `selected_time_window` -1 and no end, as Discord's client sends it, and a
-level is `message_notifications`. `Action::ChangeNotifications` asks for a
+level is `message_notifications`. `PlaceAction::ChangeNotifications` asks for a
 change to a server, by its server id, or to a channel or category, by its
 room id: a mute for one of the DM menu's times, a level, or one of the
 server's switches. A server's menu and its header's dropdown offer the
@@ -1478,8 +1483,8 @@ Discord's do, built alike in `crates/icebreak-rune-people/src/menu/notify.rs`:
   category itself.
 
 A folder's menu changes its servers together, which Discord's own folder
-menu doesn't offer: `Action::ChangeNotifications` with the folder's id sends
-`DiscordCommand::FolderNotifications`, one `PATCH
+menu doesn't offer: `PlaceAction::ChangeNotifications` with the folder's id sends
+`ServerCommand::FolderNotifications`, one `PATCH
 /users/@me/guilds/settings` with the same partial settings for each server,
 `{"guilds": {"<id>": {"muted": true, "mute_config": {...}}, ...}}`, the
 request Discord's client sends a server's own settings through. A mute with

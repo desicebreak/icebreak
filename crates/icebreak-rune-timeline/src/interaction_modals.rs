@@ -1,7 +1,7 @@
 //! Modal views for bot select menus (`AppState::select_menu`) and bot forms
 //! (`AppState::interaction_modal`).
 
-use icebreak_app_state::{Action, InteractionModal, ModalField, SelectMenu};
+use icebreak_app_state::{Action, InteractionModal, ModalField, OverlayAction, SelectMenu};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
@@ -79,7 +79,9 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
                 .child(el().size(16.0, 16.0).children(
                     (choice.selected).then(|| icons::draw(&icons::CHECK, 16.0, look.accent)),
                 ))
-                .on_press(move |w: &mut Window| w.dispatch(Action::ToggleSelect(idx))),
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Overlay(OverlayAction::ToggleSelect(idx)));
+                }),
         );
     }
     if shown == 0 {
@@ -98,7 +100,7 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         "select/close",
         tr("Close"),
         Kind::Plain,
-        Some(|w| w.dispatch(Action::CloseSelect)),
+        Some(|w| w.dispatch(Action::Overlay(OverlayAction::CloseSelect))),
     ));
     if menu.max > 1 {
         footer = footer.child(button(
@@ -106,7 +108,7 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
             "select/submit",
             tr("Submit"),
             Kind::Primary,
-            Some(|w| w.dispatch(Action::SubmitSelect)),
+            Some(|w| w.dispatch(Action::Overlay(OverlayAction::SubmitSelect))),
         ));
     }
 
@@ -139,7 +141,7 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         .child(footer);
 
     backdrop("select/backdrop", modal, |w| {
-        w.dispatch(Action::CloseSelect);
+        w.dispatch(Action::Overlay(OverlayAction::CloseSelect));
     })
 }
 
@@ -185,7 +187,7 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                     tr("Close"),
                     Kind::Plain,
                     |w| {
-                        w.dispatch(Action::CloseModal);
+                        w.dispatch(Action::Overlay(OverlayAction::CloseModal));
                     },
                 )),
         )
@@ -208,7 +210,7 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                     "bot-modal/cancel",
                     tr("Cancel"),
                     Kind::Plain,
-                    Some(|w| w.dispatch(Action::CloseModal)),
+                    Some(|w| w.dispatch(Action::Overlay(OverlayAction::CloseModal))),
                 ))
                 .child(button(
                     look,
@@ -219,11 +221,13 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                         tr("Submit")
                     },
                     Kind::Primary,
-                    can_submit.then_some(|w: &mut Window| w.dispatch(Action::SubmitModal)),
+                    can_submit.then_some(|w: &mut Window| {
+                        w.dispatch(Action::Overlay(OverlayAction::SubmitModal));
+                    }),
                 )),
         );
     backdrop("bot-modal/backdrop", box_el, |w| {
-        w.dispatch(Action::CloseModal);
+        w.dispatch(Action::Overlay(OverlayAction::CloseModal));
     })
 }
 
@@ -316,7 +320,9 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
                             .truncate(),
                     )
                     .child(rune::icon(&icons::CHEVRON_DOWN, 14.0).color(look.muted))
-                    .on_press(move |w: &mut Window| w.dispatch(Action::OpenModalSelect(idx))),
+                    .on_press(move |w: &mut Window| {
+                        w.dispatch(Action::Overlay(OverlayAction::OpenModalSelect(idx)));
+                    }),
             );
         }
         RADIO_GROUP | CHECKBOX_GROUP => {
@@ -345,10 +351,10 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
                                 .grow(1.0),
                         )
                         .on_press(move |w: &mut Window| {
-                            w.dispatch(Action::SetModalField {
+                            w.dispatch(Action::Overlay(OverlayAction::SetModalField {
                                 index: idx,
                                 value: val.clone(),
-                            });
+                            }));
                         }),
                 );
             }
@@ -365,10 +371,10 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
                 },
                 if checked { Kind::Primary } else { Kind::Plain },
                 move |w| {
-                    w.dispatch(Action::SetModalField {
+                    w.dispatch(Action::Overlay(OverlayAction::SetModalField {
                         index: idx,
                         value: String::new(),
-                    });
+                    }));
                 },
             ));
         }
@@ -446,7 +452,12 @@ fn file_upload(w: &Window, idx: usize, field: &ModalField) -> El {
                 format!("bot-modal/file-remove/{idx}/{file}"),
                 tr("Remove"),
                 Kind::Plain,
-                move |w| w.dispatch(Action::RemoveModalFile { index: idx, file }),
+                move |w| {
+                    w.dispatch(Action::Overlay(OverlayAction::RemoveModalFile {
+                        index: idx,
+                        file,
+                    }));
+                },
             ));
         }
         files = files.child(line);

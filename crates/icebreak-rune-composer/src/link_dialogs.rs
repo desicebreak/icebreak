@@ -6,7 +6,7 @@
 //! keeps only whether the server list is open and the address last copied
 //! ([`LinkUi`]). Escape or a click outside closes each.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::times::WindowTimes;
 use icebreak_text::i18n::tr;
@@ -61,11 +61,11 @@ impl WindowLinkDialogs for Window {
 pub fn escape(w: &mut Window) -> bool {
     let state = w.client.state();
     let close = if state.oauth.is_some() {
-        Action::CloseOAuth
+        Action::Place(PlaceAction::CloseOAuth)
     } else if state.gift.is_some() {
-        Action::CloseGift
+        Action::Place(PlaceAction::CloseGift)
     } else if state.scheduled_event.is_some() {
-        Action::CloseEvent
+        Action::Place(PlaceAction::CloseEvent)
     } else {
         return false;
     };
@@ -206,14 +206,14 @@ fn event(w: &Window) -> Option<El> {
         w,
         "link/event",
         |w| {
-            w.dispatch(Action::CloseEvent);
+            w.dispatch(Action::Place(PlaceAction::CloseEvent));
         },
         |w| {
             if let Some(prompt) = w.client.state().event_prompt(twelve(w))
                 && !prompt.busy
                 && !prompt.confirm.is_empty()
             {
-                w.dispatch(Action::ToggleEventInterest);
+                w.dispatch(Action::Place(PlaceAction::ToggleEventInterest));
             }
         },
         Foot {
@@ -226,7 +226,7 @@ fn event(w: &Window) -> Option<El> {
     body.extend(rest);
     let panel = modal::panel(w, "link/event", prompt.title, body, buttons);
     Some(modal::backdrop("link/event", panel, |w| {
-        w.dispatch(Action::CloseEvent);
+        w.dispatch(Action::Place(PlaceAction::CloseEvent));
     }))
 }
 
@@ -242,12 +242,14 @@ fn gift(w: &Window) -> Option<El> {
         w,
         "link/gift",
         |w| {
-            w.dispatch(Action::CloseGift);
+            w.dispatch(Action::Place(PlaceAction::CloseGift));
         },
         |w| match w.client.state().gift_prompt() {
             Some(prompt) if prompt.busy || prompt.confirm.is_empty() => {}
-            Some(prompt) if prompt.browser => w.dispatch(Action::OpenGiftInBrowser),
-            Some(_) => w.dispatch(Action::RedeemGift),
+            Some(prompt) if prompt.browser => {
+                w.dispatch(Action::Place(PlaceAction::OpenGiftInBrowser));
+            }
+            Some(_) => w.dispatch(Action::Place(PlaceAction::RedeemGift)),
             None => {}
         },
         Foot {
@@ -260,7 +262,7 @@ fn gift(w: &Window) -> Option<El> {
     body.extend(rest);
     let panel = modal::panel(w, "link/gift", prompt.title, body, buttons);
     Some(modal::backdrop("link/gift", panel, |w| {
-        w.dispatch(Action::CloseGift);
+        w.dispatch(Action::Place(PlaceAction::CloseGift));
     }))
 }
 
@@ -333,14 +335,14 @@ fn oauth(w: &Window) -> Option<El> {
         w,
         "link/oauth",
         |w| {
-            w.dispatch(Action::CloseOAuth);
+            w.dispatch(Action::Place(PlaceAction::CloseOAuth));
         },
         |w| {
             if let Some(prompt) = w.client.state().oauth_prompt()
                 && !prompt.busy
                 && !prompt.confirm.is_empty()
             {
-                w.dispatch(Action::AuthorizeOAuth);
+                w.dispatch(Action::Place(PlaceAction::AuthorizeOAuth));
             }
         },
         Foot {
@@ -353,7 +355,7 @@ fn oauth(w: &Window) -> Option<El> {
     body.extend(rest);
     let panel = modal::panel(w, "link/oauth", &prompt.title, body, buttons);
     Some(modal::backdrop("link/oauth", panel, |w| {
-        w.dispatch(Action::CloseOAuth);
+        w.dispatch(Action::Place(PlaceAction::CloseOAuth));
     }))
 }
 
@@ -437,7 +439,7 @@ fn guilds(w: &Window, prompt: &icebreak_app_state::OAuthPrompt) -> El {
                     )
                     .on_press(move |w: &mut Window| {
                         w.areas.chrome.link.guild_menu = false;
-                        w.dispatch(Action::ChooseOAuthGuild(id.clone()));
+                        w.dispatch(Action::Place(PlaceAction::ChooseOAuthGuild(id.clone())));
                     }),
             );
         }

@@ -1,6 +1,6 @@
 use super::*;
 use icebreak_discord_api::service::{Snapshot, Status};
-use icebreak_protocol::chat::{AuthorizedApp, ConnectedApps, DiscordCommand, LinkedAccount};
+use icebreak_protocol::chat::{AppsCommand, AuthorizedApp, ConnectedApps, LinkedAccount};
 
 fn spotify() -> LinkedAccount {
     LinkedAccount {
@@ -24,28 +24,33 @@ fn bloxlink() -> AuthorizedApp {
 
 fn loaded() -> Application {
     let mut app = new_application();
-    let effects = app.dispatch(Action::LoadConnectedApps);
+    let effects = app.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::LoadConnectedApps
+        [Effect::Backend(Command::Apps(
+            AppsCommand::LoadConnectedApps
         ))]
     ));
     assert!(app.state.connected_apps.loading);
     // Opening the page again while it loads asks nothing more.
-    assert!(app.dispatch(Action::LoadConnectedApps).is_empty());
-    app.apply(Event::ConnectedAppsLoaded(Ok(ConnectedApps {
-        accounts: vec![spotify()],
-        apps: vec![bloxlink()],
-    })));
+    assert!(
+        app.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps))
+            .is_empty()
+    );
+    app.apply(Event::Apps(AppsEvent::ConnectedAppsLoaded(Ok(
+        ConnectedApps {
+            accounts: vec![spotify()],
+            apps: vec![bloxlink()],
+        },
+    ))));
     app
 }
 
-fn backend(effects: &[Effect]) -> Vec<&DiscordCommand> {
+fn backend(effects: &[Effect]) -> Vec<&AppsCommand> {
     effects
         .iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::Discord(command)) => Some(command),
+            Effect::Backend(Command::Apps(command)) => Some(command),
             _ => None,
         })
         .collect()
@@ -63,15 +68,15 @@ fn lists_linked_accounts_and_authorized_apps() {
 #[test]
 fn a_switch_moves_at_once_and_back_if_discord_refuses() {
     let mut app = loaded();
-    let effects = app.dispatch(Action::SetLinkedAccount {
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SetLinkedAccount {
         kind: "spotify".into(),
         id: "sp1".into(),
         on_profile: Some(true),
         show_activity: None,
-    });
+    }));
     assert!(matches!(
         backend(&effects).as_slice(),
-        [DiscordCommand::SetLinkedAccount {
+        [AppsCommand::SetLinkedAccount {
             on_profile: Some(true),
             show_activity: None,
             ..
@@ -82,39 +87,41 @@ fn a_switch_moves_at_once_and_back_if_discord_refuses() {
     assert!(page.busy.contains("spotify/sp1"));
 
     // Refused: the list loads again, to show what Discord has.
-    let effects = app.apply(Event::LinkedAccountChanged {
+    let effects = app.apply(Event::Apps(AppsEvent::LinkedAccountChanged {
         kind: "spotify".into(),
         id: "sp1".into(),
         result: Err("no".into()),
-    });
+    }));
     assert!(matches!(
         backend(&effects).as_slice(),
-        [DiscordCommand::LoadConnectedApps]
+        [AppsCommand::LoadConnectedApps]
     ));
     let page = &app.state.connected_apps;
     assert!(page.busy.is_empty());
     assert_eq!(page.error.as_deref(), Some("no"));
 
     // Accepted: the account is as Discord answered.
-    app.apply(Event::ConnectedAppsLoaded(Ok(ConnectedApps {
-        accounts: vec![spotify()],
-        apps: vec![],
-    })));
-    app.dispatch(Action::SetLinkedAccount {
+    app.apply(Event::Apps(AppsEvent::ConnectedAppsLoaded(Ok(
+        ConnectedApps {
+            accounts: vec![spotify()],
+            apps: vec![],
+        },
+    ))));
+    app.dispatch(Action::Overlay(OverlayAction::SetLinkedAccount {
         kind: "spotify".into(),
         id: "sp1".into(),
         on_profile: None,
         show_activity: Some(true),
-    });
+    }));
     let answered = LinkedAccount {
         show_activity: true,
         ..spotify()
     };
-    let effects = app.apply(Event::LinkedAccountChanged {
+    let effects = app.apply(Event::Apps(AppsEvent::LinkedAccountChanged {
         kind: "spotify".into(),
         id: "sp1".into(),
         result: Ok(Some(answered.clone())),
-    });
+    }));
     assert!(effects.is_empty());
     assert_eq!(app.state.connected_apps.accounts, vec![answered]);
 }
@@ -122,29 +129,34 @@ fn a_switch_moves_at_once_and_back_if_discord_refuses() {
 #[test]
 fn removes_an_account_and_deauthorizes_an_app_once_each() {
     let mut app = loaded();
-    let remove = || Action::RemoveLinkedAccount {
-        kind: "spotify".into(),
-        id: "sp1".into(),
+    let remove = || {
+        Action::Overlay(OverlayAction::RemoveLinkedAccount {
+            kind: "spotify".into(),
+            id: "sp1".into(),
+        })
     };
     assert_eq!(backend(&app.dispatch(remove())).len(), 1);
     // A second click while Discord works asks nothing more.
     assert!(app.dispatch(remove()).is_empty());
-    app.apply(Event::LinkedAccountChanged {
+    app.apply(Event::Apps(AppsEvent::LinkedAccountChanged {
         kind: "spotify".into(),
         id: "sp1".into(),
         result: Ok(None),
-    });
+    }));
     assert!(app.state.connected_apps.accounts.is_empty());
 
     assert!(matches!(
-        backend(&app.dispatch(Action::Deauthorize("tok1".into()))).as_slice(),
-        [DiscordCommand::Deauthorize { id }] if id == "tok1"
+        backend(&app.dispatch(Action::Overlay(OverlayAction::Deauthorize("tok1".into())))).as_slice(),
+        [AppsCommand::Deauthorize { id }] if id == "tok1"
     ));
-    assert!(app.dispatch(Action::Deauthorize("tok1".into())).is_empty());
-    app.apply(Event::Deauthorized {
+    assert!(
+        app.dispatch(Action::Overlay(OverlayAction::Deauthorize("tok1".into())))
+            .is_empty()
+    );
+    app.apply(Event::Apps(AppsEvent::Deauthorized {
         id: "tok1".into(),
         result: Ok(()),
-    });
+    }));
     let page = &app.state.connected_apps;
     assert!(page.apps.is_empty() && page.busy.is_empty());
 }
@@ -152,20 +164,20 @@ fn removes_an_account_and_deauthorizes_an_app_once_each() {
 #[test]
 fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
     let mut app = loaded();
-    let effects = app.dispatch(Action::LinkAccount("steam".into()));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::LinkAccount("steam".into())));
     assert!(matches!(
         backend(&effects).as_slice(),
-        [DiscordCommand::LinkAccount { kind }] if kind == "steam"
+        [AppsCommand::LinkAccount { kind }] if kind == "steam"
     ));
     // One at a time.
     assert!(
-        app.dispatch(Action::LinkAccount("github".into()))
+        app.dispatch(Action::Overlay(OverlayAction::LinkAccount("github".into())))
             .is_empty()
     );
-    let effects = app.apply(Event::LinkAccountAt {
+    let effects = app.apply(Event::Apps(AppsEvent::LinkAccountAt {
         kind: "steam".into(),
         result: Ok("https://steamcommunity.com/openid/login".into()),
-    });
+    }));
     assert!(matches!(
         effects.as_slice(),
         [Effect::OpenPage(url)] if url == "https://steamcommunity.com/openid/login"
@@ -176,15 +188,15 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
 
     // Discord says the links changed: the open page lists them again, and
     // the note goes once the account is there.
-    let effects = app.apply(Event::Discord(Arc::new(Snapshot {
+    let effects = app.apply(discord_event(Snapshot {
         status: Status::Online,
         connections_changed: 1,
         ..Default::default()
-    })));
+    }));
     assert!(
         backend(&effects)
             .iter()
-            .any(|command| matches!(command, DiscordCommand::LoadConnectedApps))
+            .any(|command| matches!(command, AppsCommand::LoadConnectedApps))
     );
     let steam = LinkedAccount {
         id: "st1".into(),
@@ -192,24 +204,26 @@ fn linking_opens_discords_sign_in_page_and_waits_for_the_account() {
         name: "matt".into(),
         ..Default::default()
     };
-    app.apply(Event::ConnectedAppsLoaded(Ok(ConnectedApps {
-        accounts: vec![spotify(), steam],
-        apps: vec![],
-    })));
+    app.apply(Event::Apps(AppsEvent::ConnectedAppsLoaded(Ok(
+        ConnectedApps {
+            accounts: vec![spotify(), steam],
+            apps: vec![],
+        },
+    ))));
     assert_eq!(app.state.connected_apps.linked_in_browser, None);
 }
 
 #[test]
 fn a_closed_page_loads_nothing_when_the_links_change() {
     let mut app = new_application();
-    let effects = app.apply(Event::Discord(Arc::new(Snapshot {
+    let effects = app.apply(discord_event(Snapshot {
         status: Status::Online,
         connections_changed: 3,
         ..Default::default()
-    })));
+    }));
     assert!(
         !backend(&effects)
             .iter()
-            .any(|command| matches!(command, DiscordCommand::LoadConnectedApps))
+            .any(|command| matches!(command, AppsCommand::LoadConnectedApps))
     );
 }

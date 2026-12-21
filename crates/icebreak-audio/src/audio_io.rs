@@ -1,6 +1,6 @@
 //! Icebreak's own sound on this machine, outside LiveKit's calls: Discord voice,
 //! the input meter, ringing, Icebreak's sounds, and a stream's or a video's sound.
-//! A device is named by its id from [`icebreak_model::voice::State`], as LiveKit lists
+//! A device is named by its id from [`icebreak_model::voice::State`], as [`listing`] lists
 //! it, and `None` is the system's default. Streams block on the caller's own
 //! thread: [`Input::read`] waits for the microphone, and [`Output::write`] for
 //! room in the speakers' queue. Samples go to the system as they are, with no

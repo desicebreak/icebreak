@@ -187,7 +187,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         body = body.child(super::fold::body(
             w,
             &message.item,
-            icebreak_rune_kit::markdown::view(w, message, body_ink),
+            icebreak_rune_kit::markdown::view(w, message, markup(w), body_ink),
         ));
     }
     if message.flags & message_extras::LOADING != 0 {
@@ -367,4 +367,14 @@ fn reaction_label(key: &str) -> String {
         Some((name, _)) => format!(":{name}:"),
         None => key.to_owned(),
     }
+}
+
+/// How the open room's network writes its messages.
+fn markup(w: &Window) -> icebreak_model::network::Markup {
+    w.client
+        .state()
+        .selected_room()
+        .map_or(icebreak_model::network::Markup::MatrixHtml, |room| {
+            room.network.info().markup
+        })
 }

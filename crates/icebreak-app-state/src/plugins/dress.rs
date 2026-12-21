@@ -21,7 +21,7 @@ pub type Lookup<'a> = dyn Fn(&str) -> Option<Arc<Identity>> + 'a;
 /// A message as plugins say its author and the people it mentions look; none
 /// when nothing about it changes.
 pub fn message(message: &ChatMessage, look: &Lookup<'_>) -> Option<ChatMessage> {
-    let author = icebreak_model::ids::sender_user(&message.sender)
+    let author = icebreak_model::ids::sender_of(&message.sender)
         .filter(|user| !user.is_empty())
         .and_then(look)
         .map(|identity| identity.at(IdentityPlace::Message))

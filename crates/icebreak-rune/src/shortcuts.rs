@@ -3,6 +3,7 @@
 //! Ctrl+Shift or Ctrl+Alt with a letter, a punctuation mark, Enter or an
 //! arrow, wherever the keys are, a field's too. Voice controls work while a
 //! dialog is open, like the account buttons; the rest wait for it.
+use icebreak_model::capability::Capability;
 
 use crate::window::keys::WindowKeys;
 use icebreak_rune_composer::picker::WindowPicker;
@@ -10,7 +11,7 @@ use icebreak_rune_nav::chrome::unreads::WindowChromeUnreads;
 use icebreak_rune_nav::inbox::WindowInbox;
 use std::sync::LazyLock;
 
-use icebreak_app_state::{Action, Navigation, network_link};
+use icebreak_app_state::{Action, Navigation, OverlayAction, PlaceAction, network_link};
 use rune::{Key, KeyEvent};
 use serde::Deserialize;
 
@@ -62,7 +63,9 @@ pub(crate) trait WindowShortcuts {
 impl WindowShortcuts for Window {
     fn shortcut_key(&mut self, event: &KeyEvent) -> bool {
         let state = self.client.state();
-        if !(state.preview || state.account.is_some()) || self.keybinds.recording.is_some() {
+        if !(state.preview || state.primary().signed_in.is_some())
+            || self.keybinds.recording.is_some()
+        {
             return false;
         }
         // Shift+Page Up jumps to the channel's oldest unread message.
@@ -96,7 +99,10 @@ impl WindowShortcuts for Window {
         let state = self.client.state();
         let room = state.selected_room();
         match shortcut {
-            Pins if room.is_some_and(|room| room.capabilities.pins && !room.forum) => {
+            Pins if room.is_some_and(|room| {
+                room.capabilities.contains(Capability::Pins) && !room.forum
+            }) =>
+            {
                 header::toggle_pins(self);
             }
             Inbox => self.toggle_inbox(),
@@ -120,7 +126,7 @@ impl WindowShortcuts for Window {
                     self.areas.menus.copy = Some(network_link(&place));
                 }
             }
-            JoinServer => self.dispatch(Action::OpenJoinServer),
+            JoinServer => self.dispatch(Action::Place(PlaceAction::OpenJoinServer)),
             CurrentCall if state.voice.active() => self.dispatch(Action::GoToCall),
             Answer => {
                 let ringing = icebreak_rune_calls::call::dm::ringing(state)
@@ -131,7 +137,8 @@ impl WindowShortcuts for Window {
                 }
             }
             StartCall => {
-                if let Some(room) = room.filter(|room| room.direct && room.capabilities.dm_calls)
+                if let Some(room) = room
+                    .filter(|room| room.direct && room.capabilities.contains(Capability::DmCalls))
                     && state.can_join_voice(&room.id)
                 {
                     let id = room.id.clone();
@@ -188,10 +195,10 @@ impl WindowShortcuts for Window {
             (None, false) if count > 0 => Some(count - 1),
             _ => None,
         };
-        self.dispatch(Action::Navigate(match next {
+        self.dispatch(Action::Overlay(OverlayAction::Navigate(match next {
             Some(index) => Navigation::Server(state.servers[index].id.clone()),
             None => Navigation::DirectMessages,
-        }));
+        })));
     }
 }
 

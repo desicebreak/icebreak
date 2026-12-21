@@ -30,19 +30,19 @@ pub(super) fn command(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(command) = command else {
-        return Some(command);
-    };
     let events = events.clone();
     match command {
-        DiscordCommand::OwnProfile { server } => {
+        Command::Account(AccountCommand::OwnProfile { server }) => {
             let guild = guild(server.as_deref());
             let (Ok(discord), Some(guild)) = (discord, guild) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::OwnProfile {
-                    server,
-                    result: Err(why.into()),
-                });
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::OwnProfile {
+                        server,
+                        result: Err(why.into()),
+                    },
+                ));
                 return None;
             };
             let discord = discord.clone();
@@ -58,10 +58,10 @@ pub(super) fn command(
                                 icebreak_discord_proto::ready::PRIVATE,
                                 card,
                             );
-                            let _ = events.send(Event::Profile {
+                            let _ = events.send(Event::People(PeopleEvent::Profile {
                                 user,
-                                result: Ok(card),
-                            });
+                                result: Ok(Box::new(card)),
+                            }));
                         }
                         Ok(own_profile(&discord, guild.as_deref(), profile))
                     }
@@ -73,15 +73,19 @@ pub(super) fn command(
                         Err(format!("Discord didn't send your profile: {error}"))
                     }
                 };
-                let _ = events.send(Event::OwnProfile { server, result });
+                let result = result.map(Box::new);
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::OwnProfile { server, result },
+                ));
             });
         }
-        DiscordCommand::Wishlist { id } => {
+        Command::People(PeopleCommand::Wishlist { id }) => {
             let Ok(discord) = discord else {
-                let _ = events.send(Event::Wishlist {
+                let _ = events.send(Event::People(PeopleEvent::Wishlist {
                     id,
                     wishlist: Wishlist::Failed,
-                });
+                }));
                 return None;
             };
             let discord = discord.clone();
@@ -98,14 +102,14 @@ pub(super) fn command(
                     ),
                     Err(error) => wishlist_refusal(&error),
                 };
-                let _ = events.send(Event::Wishlist { id, wishlist });
+                let _ = events.send(Event::People(PeopleEvent::Wishlist { id, wishlist }));
             });
         }
         // Read-only: what the board names comes from `GET /games` and the
         // applications' public objects.
-        DiscordCommand::ProfileBoard { user, widgets } => {
+        Command::People(PeopleCommand::ProfileBoard { user, widgets }) => {
             let Ok(discord) = discord else {
-                let _ = events.send(Event::ProfileBoard { user, widgets });
+                let _ = events.send(Event::People(PeopleEvent::ProfileBoard { user, widgets }));
                 return None;
             };
             let discord = discord.clone();
@@ -118,13 +122,13 @@ pub(super) fn command(
                     .zip(asked)
                     .map(|(widget, named)| named_widget(widget, named))
                     .collect();
-                let _ = events.send(Event::ProfileBoard { user, widgets });
+                let _ = events.send(Event::People(PeopleEvent::ProfileBoard { user, widgets }));
             });
         }
-        DiscordCommand::ProfileRecent { user } => {
+        Command::People(PeopleCommand::ProfileRecent { user }) => {
             let Ok(discord) = discord else {
                 let recent = Vec::new();
-                let _ = events.send(Event::ProfileRecent { user, recent });
+                let _ = events.send(Event::People(PeopleEvent::ProfileRecent { user, recent }));
                 return None;
             };
             let discord = discord.clone();
@@ -147,23 +151,23 @@ pub(super) fn command(
                         Vec::new()
                     }
                 };
-                let _ = events.send(Event::ProfileRecent { user, recent });
+                let _ = events.send(Event::People(PeopleEvent::ProfileRecent { user, recent }));
             });
         }
         // Read-only, and only on a click, as Discord's client asks.
-        DiscordCommand::ActivityLinks {
+        Command::People(PeopleCommand::ActivityLinks {
             user,
             session,
             application,
-        } => {
+        }) => {
             let Ok(discord) = discord else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::ActivityLinks {
+                let _ = events.send(Event::People(PeopleEvent::ActivityLinks {
                     user,
                     session,
                     application,
                     result: Err(why.into()),
-                });
+                }));
                 return None;
             };
             let discord = discord.clone();
@@ -178,28 +182,34 @@ pub(super) fn command(
                             .collect()
                     })
                     .map_err(|error| error.to_string());
-                let _ = events.send(Event::ActivityLinks {
+                let _ = events.send(Event::People(PeopleEvent::ActivityLinks {
                     user,
                     session,
                     application,
                     result,
-                });
+                }));
             });
         }
-        DiscordCommand::ProfilePicture { kind, path } => {
+        Command::Account(AccountCommand::ProfilePicture { kind, path }) => {
             tokio::task::spawn_blocking(move || {
                 let result = read_picture(&path, kind);
-                let _ = events.send(Event::ProfilePicture { kind, path, result });
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ProfilePicture { kind, path, result },
+                ));
             });
         }
-        DiscordCommand::SaveProfile { server, change } => {
+        Command::Account(AccountCommand::SaveProfile { server, change }) => {
             let guild = guild(server.as_deref());
             let (Ok(discord), Some(guild)) = (discord, guild) else {
                 let why = discord.err().unwrap_or(NOT_DISCORD);
-                let _ = events.send(Event::ProfileSaved {
-                    server,
-                    result: Err(why.into()),
-                });
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ProfileSaved {
+                        server,
+                        result: Err(why.into()),
+                    },
+                ));
                 return None;
             };
             let discord = discord.clone();
@@ -235,12 +245,18 @@ pub(super) fn command(
                         None => format!("There was a problem updating your profile: {error}"),
                     }
                 });
-                let _ = events.send(Event::ProfileSaved { server, result });
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::ProfileSaved { server, result },
+                ));
             });
         }
-        DiscordCommand::ChangeUsername { username, password } => {
+        Command::Account(AccountCommand::ChangeUsername { username, password }) => {
             let Ok(discord) = discord else {
-                let _ = events.send(Event::UsernameChanged(Err(NOT_DISCORD.into())));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::UsernameChanged(Err(NOT_DISCORD.into())),
+                ));
                 return None;
             };
             let discord = discord.clone();
@@ -257,10 +273,13 @@ pub(super) fn command(
                         );
                         error.to_string()
                     });
-                let _ = events.send(Event::UsernameChanged(result));
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::UsernameChanged(result),
+                ));
             });
         }
-        other => return Some(Command::Discord(other)),
+        other => return Some(other),
     }
     None
 }

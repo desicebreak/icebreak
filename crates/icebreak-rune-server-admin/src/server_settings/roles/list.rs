@@ -2,7 +2,7 @@
 //! Role, and the roles in their order, each with its badge, who holds it,
 //! Edit (View while it's locked) and a More menu under the row.
 
-use icebreak_app_state::{Action, RoleInput, RoleLock, RoleRules, RolesPage};
+use icebreak_app_state::{Action, RoleInput, RoleLock, RoleRules, RolesPage, SettingsAction};
 use icebreak_protocol::chat::{RoleDetail, RoleManager};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
@@ -53,7 +53,7 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
                     "server-settings/roles/create",
                     tr("Create Role"),
                     Kind::Primary,
-                    |w| w.dispatch(Action::Roles(RoleInput::Create)),
+                    |w| w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Create))),
                 )),
         )
         .child(form::note(
@@ -130,7 +130,9 @@ fn everyone_card(look: &Look, everyone: &RoleDetail) -> El {
         .hover(look.hover)
         .on_press(move |w: &mut Window| {
             w.server_settings_ui.role_more = None;
-            w.dispatch(Action::Roles(RoleInput::Open(Some(id.clone()))));
+            w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Open(
+                Some(id.clone()),
+            ))));
         })
         .child(
             col()
@@ -241,7 +243,9 @@ fn role_row(
             Kind::Plain,
             move |w| {
                 w.server_settings_ui.role_more = None;
-                w.dispatch(Action::Roles(RoleInput::Open(Some(edit_id.clone()))));
+                w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Open(
+                    Some(edit_id.clone()),
+                ))));
             },
         ));
     if can_copy || open {
@@ -274,10 +278,10 @@ fn role_menu(look: &Look, role: &RoleDetail, up: Option<usize>, down: Option<usi
                 Kind::Plain,
                 move |w| {
                     w.server_settings_ui.role_more = None;
-                    w.dispatch(Action::Roles(RoleInput::Move {
+                    w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Move {
                         role: id.clone(),
                         to,
-                    }));
+                    })));
                 },
             ));
         }
@@ -291,7 +295,9 @@ fn role_menu(look: &Look, role: &RoleDetail, up: Option<usize>, down: Option<usi
         Kind::Plain,
         move |w| {
             w.server_settings_ui.role_more = None;
-            w.dispatch(Action::Roles(RoleInput::Duplicate(dup.clone())));
+            w.dispatch(Action::Settings(SettingsAction::Roles(
+                RoleInput::Duplicate(dup.clone()),
+            )));
         },
     ))
     .child(small_button(
@@ -301,7 +307,9 @@ fn role_menu(look: &Look, role: &RoleDetail, up: Option<usize>, down: Option<usi
         Kind::Danger,
         move |w| {
             w.server_settings_ui.role_more = None;
-            w.dispatch(Action::Roles(RoleInput::Delete(del.clone())));
+            w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Delete(
+                del.clone(),
+            ))));
         },
     ))
 }

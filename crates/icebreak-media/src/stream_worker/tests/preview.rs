@@ -167,39 +167,6 @@ fn changes_stream_audio_without_switching_or_stopping_video() {
 }
 
 #[test]
-fn switches_to_the_last_source_asked_for() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
-    let (controls, received) = channel::channel();
-    let mut sink = Sink {
-        writer: Writer::open(&frames.path().unwrap()).unwrap(),
-        controls: received,
-        server: None,
-        sound: StreamAudio::Off,
-        audio_error: None,
-        video: None,
-        bounds: Resolution::Source.bounds(),
-        fps: 30,
-        effort: Effort::Light,
-        hardware: None,
-        enhanced_preview: false,
-        next_local_preview: None,
-        preview_scratch: Vec::new(),
-        started: Instant::now(),
-        streaming: false,
-        preview_due: None,
-        thumbnail: None,
-        lost: None,
-        captured: None,
-    };
-    let mut report = |_| {};
-    assert_eq!(sink.check(&mut report).unwrap(), None);
-    controls.send(Control::Switch(Source::Display(1))).unwrap();
-    controls.send(Control::Switch(Source::Window(2))).unwrap();
-    assert_eq!(sink.check(&mut report).unwrap(), Some(Source::Window(2)));
-    assert_eq!(sink.check(&mut report).unwrap(), None);
-}
-
-#[test]
 fn previews_a_stream_once_its_picture_shows() {
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
     frames.set_preview_paused(true);

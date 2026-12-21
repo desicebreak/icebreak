@@ -324,7 +324,22 @@ impl Bridge {
     /// The answer comes back as a `CommandDone` frame, which the application
     /// shows; a command that doesn't answer within two seconds is reported as
     /// failed rather than left hanging.
-    pub fn run_command(&mut self, plugin: &PluginId, invocation: CommandInvocation) {
+    pub fn run_command(
+        &mut self,
+        plugin: &PluginId,
+        invocation: CommandInvocation,
+    ) -> Result<(), String> {
+        if let Some(room) = invocation.room.as_deref() {
+            let network = icebreak_plugins_store::networks::id_of(room);
+            if self
+                .shared
+                .registry()
+                .entry(plugin)
+                .is_some_and(|entry| !entry.manifest.works_on(network))
+            {
+                return Err(format!("{plugin} does not support {network}"));
+            }
+        }
         // The person typed this plugin's command, which is the gesture what
         // it sends in answer stands behind.
         self.shared.gesture(plugin);
@@ -332,6 +347,7 @@ impl Bridge {
             plugin: plugin.clone(),
             invocation,
         });
+        Ok(())
     }
 
     /// Drops the plugins' instances now, keeping the process.

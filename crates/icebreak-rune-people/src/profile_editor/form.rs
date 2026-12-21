@@ -4,7 +4,7 @@
 //! offer, as Discord's own Profiles page has them.
 
 use crate::profile_editor::WindowProfileEditor;
-use icebreak_app_state::{Action, BIO_LIMIT, ProfileEditor, ProfileText};
+use icebreak_app_state::{Action, BIO_LIMIT, PlaceAction, ProfileEditor, ProfileText};
 use icebreak_protocol::chat::ProfilePicture;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -94,7 +94,7 @@ pub(super) fn picture_buttons(
             if may {
                 w.pick_profile_picture(kind);
             } else {
-                w.dispatch(Action::UnlockNitro);
+                w.dispatch(Action::Place(PlaceAction::UnlockNitro));
             }
         });
     }
@@ -107,7 +107,7 @@ pub(super) fn picture_buttons(
             Kind::Plain,
             move |w| {
                 if ready {
-                    w.dispatch(Action::ResetProfilePicture(kind));
+                    w.dispatch(Action::Place(PlaceAction::ResetProfilePicture(kind)));
                 }
             },
         );
@@ -346,7 +346,7 @@ fn theme_section(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
             "profile-editor/theme-nitro",
             label,
             Kind::Primary,
-            |w| w.dispatch(Action::UnlockNitro),
+            |w| w.dispatch(Action::Place(PlaceAction::UnlockNitro)),
         )
     } else {
         let handle = |edit: &rune::TextEdit,
@@ -448,11 +448,11 @@ pub(super) fn bio_field(w: &Window, core: &ProfileEditor, enabled: bool) -> El {
 }
 
 fn undo(w: &mut Window) {
-    w.dispatch(Action::UndoProfileEdits);
+    w.dispatch(Action::Place(PlaceAction::UndoProfileEdits));
 }
 
 fn save(w: &mut Window) {
-    w.dispatch(Action::SaveProfile);
+    w.dispatch(Action::Place(PlaceAction::SaveProfile));
 }
 
 /// The bar that asks to save, once something changed.

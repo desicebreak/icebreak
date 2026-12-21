@@ -3,11 +3,11 @@
 //! highest role against theirs. Each check reads the server the latest
 //! snapshot shares, and the member's roles and timeout from the service's
 //! names, only when a menu opens or a choice is made.
+use icebreak_model::capability::Capability;
 
 use crate::prelude::*;
 use crate::*;
 use icebreak_app_state::state::members::RoleChoice;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::Permission;
 use icebreak_protocol::chat::MemberChange;
 
@@ -28,7 +28,6 @@ pub trait MembersQueries {
     /// Where someone's menu is a Discord server member's: the server whose
     /// Members is open in its settings, else the open channel of a known
     /// server; for a Discord user.
-    #[cfg(feature = "discord")]
     fn member_place(&self, user: &str) -> Option<&str>;
     /// Someone in the voice channel `place`, as its list shows them.
     fn voice_person(&self, place: &str, user: &str) -> Option<&icebreak_model::chat::VoicePerson>;
@@ -45,7 +44,6 @@ pub trait MembersQueries {
     fn move_to(&self, place: &str, user: &str, to: &str) -> Option<Action>;
     /// A member's roles in the Discord server a place names, shared with
     /// what learned them: the service's names, else the member list's row.
-    #[cfg(feature = "discord")]
     fn member_roles(&self, place: &str, user: &str) -> Arc<[String]>;
     /// The server's roles for a member's roles submenu, highest first: each
     /// ticked when they hold it, greyed when this account may not give or
@@ -61,7 +59,6 @@ pub trait MembersActions {
     /// group's recipients, not to someone who wrote in it and has left.
     fn can_manage_group_member(&self, user: &str) -> bool;
     /// Someone as the open Members of a server's settings lists them.
-    #[cfg(feature = "discord")]
     fn listed_member(
         &self,
         place: &str,
@@ -74,13 +71,6 @@ pub trait MembersActions {
     fn call_person(&mut self, user: String) -> Vec<Effect>;
     /// Opens a member's dialog: their nickname, or for another member, a
     /// timeout, a kick or a ban, each only when this account may.
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn ask_member(&mut self, place: String, user: String, ask: PersonAsk) -> Vec<Effect>;
     /// Gives a member a role or takes it away, ends their timeout, or mutes,
     /// deafens, moves or disconnects them in voice, when this account may;
@@ -90,13 +80,10 @@ pub trait MembersActions {
 
 impl MembersQueries for Application {
     fn person_choices(&self, user: &str) -> Vec<MenuChoice> {
-        #[cfg(feature = "discord")]
         let mut choices = match self.member_place(user) {
             Some(place) => self.member_choices(place, user),
             None => self.state.person_choices(user),
         };
-        #[cfg(not(feature = "discord"))]
-        let mut choices = self.state.person_choices(user);
         if self.can_manage_group_member(user) {
             choices.push(MenuChoice::RemoveFromGroup);
             choices.push(MenuChoice::TransferGroupOwnership);
@@ -109,7 +96,6 @@ impl MembersQueries for Application {
     }
 
     fn voice_person_choices(&self, room: &str, user: &str) -> Vec<MenuChoice> {
-        #[cfg(feature = "discord")]
         if self.is_member_place(room, user) {
             let me = self.state.relation(user) == Relation::Me;
             let mut choices = vec![MenuChoice::Profile];
@@ -139,7 +125,6 @@ impl MembersQueries for Application {
         vec![]
     }
 
-    #[cfg(feature = "discord")]
     fn member_place(&self, user: &str) -> Option<&str> {
         if let Some(settings) = self.state.server_settings.as_ref() {
             let place = settings.server.as_str();
@@ -161,33 +146,33 @@ impl MembersQueries for Application {
     }
 
     fn move_targets(&self, place: &str, user: &str) -> Vec<(String, String)> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(current), me)) = self.discord_place(place)
-            && self.voice_person(place, user).is_some()
-            && (user == me || self.may(place, Permission::MoveMembers))
+        let directory = self.state.directory_of(place);
+        let Some(me) = directory.own_id() else {
+            return vec![];
+        };
+        if !ids::in_server(place)
+            || !directory.knows(place)
+            || self.voice_person(place, user).is_none()
+            || !(user == me || self.may(place, Permission::MoveMembers))
         {
-            use icebreak_discord_proto::ready::permission::CONNECT;
-            let roles = self.member_roles(place, user);
-            return server
-                .voice_channels
-                .iter()
-                .filter(|channel| channel.id != current)
-                .filter_map(|channel| {
-                    let room = discord::room_id(&server.id, &channel.id);
-                    let may = |permission| self.may(&room, permission);
-                    let allowed = if user == me {
-                        may(Permission::Connect)
-                    } else {
-                        may(Permission::MoveMembers)
-                            && (may(Permission::Connect)
-                                || server.channel_permissions(channel, user, &roles) & CONNECT != 0)
-                    };
-                    allowed.then(|| (room, channel.name.clone()))
-                })
-                .collect();
+            return vec![];
         }
-        let _ = (place, user);
-        vec![]
+        let roles = self.member_roles(place, user);
+        directory
+            .voice_channels(place)
+            .into_iter()
+            .filter(|(room, _)| room != place)
+            .filter(|(room, _)| {
+                let may = |permission| self.may(room, permission);
+                if user == me {
+                    may(Permission::Connect)
+                } else {
+                    may(Permission::MoveMembers)
+                        && (may(Permission::Connect)
+                            || directory.member_may(room, user, &roles, Permission::Connect))
+                }
+            })
+            .collect()
     }
 
     fn move_to(&self, place: &str, user: &str, to: &str) -> Option<Action> {
@@ -201,25 +186,23 @@ impl MembersQueries for Application {
         Some(if self.state.relation(user) == Relation::Me {
             Action::RequestJoinVoice(to.to_owned())
         } else {
-            Action::ChangeMember {
+            Action::Settings(SettingsAction::ChangeMember {
                 place: place.to_owned(),
                 user: user.to_owned(),
                 change: MemberChange::Move(Some(to.to_owned())),
-            }
+            })
         })
     }
 
-    #[cfg(feature = "discord")]
     fn member_roles(&self, place: &str, user: &str) -> Arc<[String]> {
-        let Some((server, _, me)) = self.discord_place(place) else {
+        let directory = self.state.directory_of(place);
+        let Some(mine) = directory.my_roles(place) else {
             return Arc::default();
         };
-        let known = self
-            .discord
-            .as_ref()
-            .and_then(|snapshot| snapshot.names.read().shared_roles(&server.id, user));
-        known
-            .or_else(|| (user == me).then(|| server.marks.roles.as_slice().into()))
+        let me = directory.own_id() == Some(user);
+        directory
+            .member_roles(place, user)
+            .or_else(|| me.then_some(mine))
             .or_else(|| self.state.person(user).map(|person| person.roles))
             .or_else(|| {
                 self.listed_member(place, user)
@@ -229,7 +212,6 @@ impl MembersQueries for Application {
     }
 
     fn role_choices(&self, place: &str, user: &str) -> Vec<RoleChoice> {
-        #[cfg(feature = "discord")]
         {
             let held = self.member_roles(place, user);
             self.server_roles(place)
@@ -241,20 +223,16 @@ impl MembersQueries for Application {
                 })
                 .collect()
         }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = (place, user);
-            vec![]
-        }
     }
 }
 
 impl MembersActions for Application {
     fn can_manage_group_member(&self, user: &str) -> bool {
-        let Some(me) = self.state.discord_user.as_deref() else {
+        let Some(me) = self.state.discord().user.as_deref() else {
             return false;
         };
-        if !self.state.discord_online || self.state.preview || user.starts_with('@') || me == user {
+        if !self.state.discord().online || self.state.preview || user.starts_with('@') || me == user
+        {
             return false;
         }
         let in_group = matches!(
@@ -265,12 +243,11 @@ impl MembersActions for Application {
             && self.state.selected_room().is_some_and(|room| {
                 room.direct
                     && room.person.is_none()
-                    && room.capabilities.group_dms
+                    && room.capabilities.contains(Capability::GroupDms)
                     && self.server_owner(&room.id).as_deref() == Some(me)
             })
     }
 
-    #[cfg(feature = "discord")]
     fn listed_member(
         &self,
         place: &str,
@@ -280,8 +257,9 @@ impl MembersActions for Application {
         let Some(SettingsPage::Members(page)) = settings.page.as_ref() else {
             return None;
         };
-        let (server, _, _) = self.discord_place(place)?;
-        (discord::server_id(&server.id) == settings.server)
+        let server =
+            ids::server_of(place).filter(|_| self.state.directory_of(place).knows(place))?;
+        (server == settings.server)
             .then(|| page.members.iter().find(|member| member.person.id == user))?
     }
 
@@ -320,21 +298,13 @@ impl MembersActions for Application {
         }
         self.starting_dm = true;
         self.pending_call = true;
-        vec![Effect::Backend(Command::StartDm {
+        vec![Effect::Backend(Command::People(PeopleCommand::StartDm {
             id: user,
             discord: true,
-        })]
+        }))]
     }
 
-    #[cfg_attr(
-        not(feature = "discord"),
-        allow(
-            clippy::needless_pass_by_ref_mut,
-            reason = "builds with Discord change it"
-        )
-    )]
     fn ask_member(&mut self, place: String, user: String, ask: PersonAsk) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
         {
             let allowed = match ask {
                 PersonAsk::ServerNickname => self.may_rename(&place, &user),
@@ -347,24 +317,20 @@ impl MembersActions for Application {
                 PersonAsk::Ban => self.may_moderate(&place, &user, Permission::Ban),
                 _ => false,
             };
-            let Some((server, _, _)) = self.discord_place(&place).filter(|_| allowed) else {
+            let Some(server) = ids::server_of(&place)
+                .filter(|_| allowed && self.state.directory_of(&place).knows(&place))
+                .map(str::to_owned)
+            else {
                 return vec![];
             };
-            if !self.state.discord_online {
+            if !self.state.discord().online {
                 return vec![];
             }
-            let guild = server.id.clone();
-            let (name, nickname) = match &self.discord {
-                Some(snapshot) => {
-                    let names = snapshot.names.read();
-                    let owned = |name: Option<&str>| name.map(str::to_owned);
-                    (
-                        owned(names.name(&guild, &user)),
-                        owned(names.nickname(&guild, &user)),
-                    )
-                }
-                None => (None, None),
-            };
+            let directory = self.state.directory_of(&place);
+            let (name, nickname) = (
+                directory.member_name(&place, &user),
+                directory.nickname(&place, &user),
+            );
             let name = name
                 .or_else(|| self.state.person(&user).map(|person| person.name))
                 .unwrap_or_else(|| "this member".into());
@@ -380,17 +346,14 @@ impl MembersActions for Application {
                 text: Some(text),
                 saving: false,
                 error: None,
-                server: Some(discord::server_id(&guild)),
+                server: Some(server),
                 choice: 0,
             });
         }
-        #[cfg(not(feature = "discord"))]
-        let _ = (place, user, ask);
         vec![]
     }
 
     fn change_member(&self, place: String, user: String, change: MemberChange) -> Vec<Effect> {
-        #[cfg(feature = "discord")]
         {
             let allowed = match &change {
                 MemberChange::Role { role, .. } => self.may_grant(&place, role),
@@ -421,12 +384,15 @@ impl MembersActions for Application {
                 }
                 _ => false,
             };
-            let server = self
-                .discord_place(&place)
-                .filter(|_| allowed && self.state.discord_online)
-                .map(|(server, _, _)| discord::server_id(&server.id));
+            let server = ids::server_of(&place)
+                .filter(|_| {
+                    allowed
+                        && self.state.discord().online
+                        && self.state.directory_of(&place).knows(&place)
+                })
+                .map(str::to_owned);
             if let Some(server) = server {
-                return vec![Effect::Backend(Command::Discord(DiscordCommand::Member {
+                return vec![Effect::Backend(Command::People(PeopleCommand::Member {
                     server,
                     user,
                     change,

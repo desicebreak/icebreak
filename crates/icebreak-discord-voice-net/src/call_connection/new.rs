@@ -285,7 +285,7 @@ impl Media {
     }
 
     /// Takes up the bit rate chosen in Voice settings, when it changed.
-    /// One libopus refuses keeps the last, and says so once, as it isn't
+    /// One Opus refuses keeps the last, and says so once, as it isn't
     /// asked again until the setting changes.
     pub(super) fn follow_bitrate(&mut self) {
         let wanted = (crate::voice::bitrate(), crate::voice::constant_bitrate());

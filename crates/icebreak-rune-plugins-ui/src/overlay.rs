@@ -3,7 +3,7 @@
 //! Renders positioned sprites from each plugin's `OverlaySet`, dispatching
 //! `Input::OverlayClick` for sprites marked `clickable`.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_plugins_ui::Input;
 use rune::{El, el, text};
 
@@ -51,10 +51,12 @@ pub fn layer(w: &Window) -> Option<El> {
                 let p = plugin_id.clone();
                 let id = sprite.id.clone();
                 node = node.on_press(move |w: &mut Window| {
-                    w.dispatch(Action::PluginInput(Input::OverlayClick {
-                        plugin: p.clone(),
-                        id: id.clone(),
-                    }));
+                    w.dispatch(Action::Overlay(OverlayAction::PluginInput(
+                        Input::OverlayClick {
+                            plugin: p.clone(),
+                            id: id.clone(),
+                        },
+                    )));
                 });
             }
             root = root.child(node);

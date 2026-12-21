@@ -1,5 +1,6 @@
 //! One headless person, driven by a command file.
 use super::*;
+use livekit::{RoomEvent, prelude::RemoteTrack};
 
 /// One remote participant per process for `testing/join_voice.py`, so each
 /// client's cost and key exchange can be measured on its own. It restores the

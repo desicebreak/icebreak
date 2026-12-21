@@ -45,14 +45,7 @@ pub trait SlashQueries {
 }
 
 fn command_nonce() -> String {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord_proto::message::nonce()
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        uuid::Uuid::new_v4().simple().to_string()
-    }
+    icebreak_model::commands::nonce()
 }
 
 impl SlashQueries for Application {

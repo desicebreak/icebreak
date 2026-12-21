@@ -4,17 +4,11 @@
 //! roles and settings into every room or member.
 
 use crate::*;
-#[cfg(feature = "discord")]
-use icebreak_app_state::state::server::place;
-#[cfg(feature = "discord")]
-use icebreak_discord_proto::{notifications::Level, ready::permission};
-#[cfg(feature = "discord")]
-use icebreak_model::chat::NotifyLevel;
 use icebreak_model::chat::{
     NotificationChange, Notifications, Permission, ServerNotifications, ServerPreview, ServerRole,
     TagServerAnswer,
 };
-use icebreak_protocol::chat::DiscordCommand;
+use icebreak_protocol::chat::{RoomCommand, ServerCommand};
 
 /// What the window asks of this area.
 pub trait ServerQueries {
@@ -24,18 +18,18 @@ pub trait ServerQueries {
     /// A Discord server's roles, highest first, without @everyone; empty for
     /// a place that isn't one, or a server whose roles aren't known.
     fn server_roles(&self, place: &str) -> Vec<ServerRole>;
-    /// Whether this account may do what `permission` names in a Discord
-    /// server, by its server id, or in a channel or category of it, by its
-    /// room id, as its roles and the channel's overwrites say.
+    /// Whether this account may do what `permission` names in a server, by
+    /// its server id, or in a room or category of it, by its room id: the
+    /// bit of the set its network worked out; see
+    /// [`icebreak_app_state::state::AppState::may`].
     fn may(&self, place: &str, permission: Permission) -> bool;
-    /// Whether this account may do what `permission` names in the Discord
-    /// server a place is in, whatever that channel's overwrites say, as
-    /// Discord's member menu asks for Manage Roles.
+    /// Whether this account may do what `permission` names in the server a
+    /// place is in, whatever that room's own overwrites say, as Discord's
+    /// member menu asks for Manage Roles.
     fn may_in_server(&self, place: &str, permission: Permission) -> bool;
     /// Whether this account outranks `user`, holding `roles`, in the Discord
     /// server a place names, as kicking, banning, timing out, renaming or
-    /// changing the roles of someone requires; see
-    /// [`icebreak_discord_proto::ready::Server::outranks`].
+    /// changing the roles of someone requires.
     fn outranks(&self, place: &str, user: &str, roles: &[String]) -> bool;
     /// The boost level of the Discord server a place names: 0 to 3.
     fn premium_tier(&self, place: &str) -> u8;
@@ -97,317 +91,80 @@ pub trait ServerActions {
     fn show_tag_server(&mut self, server: String, result: TagServerAnswer);
 }
 
-#[cfg(feature = "discord")]
-fn level(level: Level) -> NotifyLevel {
-    match level {
-        Level::All => NotifyLevel::All,
-        Level::Mentions => NotifyLevel::Mentions,
-        Level::Nothing => NotifyLevel::Nothing,
-    }
-}
-
-#[cfg(feature = "discord")]
-fn bits(permission: Permission) -> u64 {
-    match permission {
-        Permission::CreateInvite => permission::CREATE_INSTANT_INVITE,
-        Permission::Kick => permission::KICK_MEMBERS,
-        Permission::Ban => permission::BAN_MEMBERS,
-        Permission::Moderate => permission::MODERATE_MEMBERS,
-        Permission::ManageRoles => permission::MANAGE_ROLES,
-        Permission::ManageChannels => permission::MANAGE_CHANNELS,
-        Permission::ManageServer => permission::MANAGE_GUILD,
-        Permission::ChangeNickname => permission::CHANGE_NICKNAME,
-        Permission::ManageNicknames => permission::MANAGE_NICKNAMES,
-        Permission::ViewChannel => permission::VIEW_CHANNEL,
-        Permission::SendMessages => permission::SEND_MESSAGES,
-        Permission::ReadHistory => permission::READ_MESSAGE_HISTORY,
-        Permission::CreatePublicThreads => permission::CREATE_PUBLIC_THREADS,
-        Permission::CreatePrivateThreads => permission::CREATE_PRIVATE_THREADS,
-        Permission::ManageMessages => permission::MANAGE_MESSAGES,
-        Permission::SendPolls => permission::SEND_POLLS,
-        Permission::SendVoiceMessages => permission::SEND_VOICE_MESSAGES,
-        Permission::ManageThreads => permission::MANAGE_THREADS,
-        Permission::Connect => permission::CONNECT,
-        Permission::Settings => permission::SETTINGS,
-        Permission::MuteMembers => permission::MUTE_MEMBERS,
-        Permission::DeafenMembers => permission::DEAFEN_MEMBERS,
-        Permission::MoveMembers => permission::MOVE_MEMBERS,
-        Permission::ViewAuditLog => permission::VIEW_AUDIT_LOG,
-        Permission::ManageExpressions => permission::MANAGE_GUILD_EXPRESSIONS,
-        Permission::CreateExpressions => permission::CREATE_GUILD_EXPRESSIONS,
-        Permission::UseExternalEmojis => permission::USE_EXTERNAL_EMOJIS,
-        Permission::UseExternalStickers => permission::USE_EXTERNAL_STICKERS,
-        Permission::EmbedLinks => permission::EMBED_LINKS,
-        Permission::AttachFiles => permission::ATTACH_FILES,
-        Permission::CreateEvents => permission::CREATE_EVENTS,
-        Permission::Administrator => permission::ADMINISTRATOR,
-        Permission::ManageWebhooks => permission::MANAGE_WEBHOOKS,
-    }
-}
 impl ServerQueries for Application {
     fn server_owner(&self, place: &str) -> Option<String> {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(place) {
-            return server.owner_id.clone();
+        // A group DM's creator is whom its member list crowns, as Discord's
+        // does.
+        let directory = self.state.directory_of(place);
+        match directory.server_info(place) {
+            Some(info) => info.owner,
+            None => directory.group_owner(place),
         }
-        // A group DM's creator, whom its member list crowns, as Discord's does.
-        #[cfg(feature = "discord")]
-        if let Some((_, Some(channel))) = self::place(place)
-            && let Some(snapshot) = self.discord.as_ref()
-        {
-            return snapshot
-                .conversations
-                .iter()
-                .find(|conversation| conversation.id == channel && conversation.group)
-                .and_then(|conversation| conversation.owner.clone());
-        }
-        let _ = place;
-        None
     }
 
     fn server_roles(&self, place: &str) -> Vec<ServerRole> {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(place) {
-            let mut roles: Vec<ServerRole> = server
-                .role_names
-                .iter()
-                .filter(|(id, _)| **id != server.id)
-                .map(|(id, name)| ServerRole {
-                    id: id.clone(),
-                    name: name.clone(),
-                    position: server.role_positions.get(id).copied().unwrap_or_default(),
-                    color: server.role_colors.get(id).map(|(_, color)| *color),
-                    managed: server.managed_roles.contains(id),
-                })
-                .collect();
-            roles.sort_by(|a, b| b.position.cmp(&a.position).then_with(|| a.id.cmp(&b.id)));
-            return roles;
-        }
-        let _ = place;
-        vec![]
+        self.state.directory_of(place).server_roles(place)
     }
 
     fn may(&self, place: &str, permission: Permission) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, id, me)) = self.discord_place(place) {
-            let roles = &server.marks.roles;
-            let channel = id.and_then(|id| server.server.channel(id));
-            let held = match (channel, id) {
-                (Some(channel), _) => server.channel_permissions(channel, me, roles),
-                // A category, or a channel Icebreak doesn't know.
-                (None, Some(id)) => server
-                    .category_permissions(id, me, roles)
-                    .unwrap_or_else(|| server.server_permissions(me, roles)),
-                (None, None) => server.server_permissions(me, roles),
-            };
-            return held & bits(permission) != 0;
-        }
-        let _ = (place, permission);
-        false
+        self.state.may(place, permission)
     }
 
     fn may_in_server(&self, place: &str, permission: Permission) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(place) {
-            return self.may(&discord::server_id(&server.id), permission);
-        }
-        self.may(place, permission)
+        self.state
+            .may(ids::server_of(place).unwrap_or(place), permission)
     }
 
     fn outranks(&self, place: &str, user: &str, roles: &[String]) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, me)) = self.discord_place(place) {
-            return server.outranks(me, &server.marks.roles, user, roles);
-        }
-        let _ = (place, user, roles);
-        false
+        self.state.directory_of(place).outranks(place, user, roles)
     }
 
     fn premium_tier(&self, place: &str) -> u8 {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(place) {
-            return server.premium_tier;
-        }
-        let _ = place;
-        0
+        self.state
+            .directory_of(place)
+            .server_info(place)
+            .map_or(0, |info| info.premium_tier)
     }
 
     fn may_grant(&self, place: &str, role: &str) -> bool {
-        #[cfg(feature = "discord")]
-        if let Some((server, _, me)) = self.discord_place(place) {
-            return server.may_grant(me, &server.marks.roles, role);
-        }
-        let _ = (place, role);
-        false
+        self.state.directory_of(place).may_grant(place, role)
     }
 
     fn notifications(&self, place: &str) -> Option<Notifications> {
-        #[cfg(feature = "discord")]
-        if let Some((server, channel, _)) = self.discord_place(place) {
-            let settings = &server.marks.notifications;
-            let now = icebreak_text::clock::now_ms();
-            let server_level = settings.level.unwrap_or(server.default_level);
-            return Some(match channel {
-                Some(channel) => {
-                    if let Some(known) = server.server.channel(channel)
-                        && let Some(thread) = known.thread.as_ref()
-                    {
-                        let inherited = server.parent(known).map_or(server_level, |parent| {
-                            settings
-                                .of(&parent.id)
-                                .level
-                                .or_else(|| {
-                                    parent
-                                        .parent
-                                        .as_deref()
-                                        .and_then(|category| settings.of(category).level)
-                                })
-                                .unwrap_or(server_level)
-                        });
-                        let muted = thread.mute.active(now);
-                        return Some(Notifications {
-                            muted,
-                            muted_until: thread.mute.until.filter(|_| muted),
-                            level: thread.level.map(level),
-                            inherited: level(inherited),
-                        });
-                    }
-                    let own = settings.of(channel);
-                    let category = server
-                        .text_channels
-                        .iter()
-                        .chain(&server.voice_channels)
-                        .find(|known| known.id == channel)
-                        .and_then(|known| known.parent.as_deref());
-                    let inherited = category
-                        .and_then(|category| settings.of(category).level)
-                        .unwrap_or(server_level);
-                    Notifications {
-                        muted: own.mute.active(now),
-                        muted_until: own.mute.until.filter(|_| own.mute.active(now)),
-                        level: own.level.map(level),
-                        inherited: level(inherited),
-                    }
-                }
-                None => Notifications {
-                    muted: settings.mute.active(now),
-                    muted_until: settings.mute.until.filter(|_| settings.mute.active(now)),
-                    level: settings.level.map(level),
-                    inherited: level(server.default_level),
-                },
-            });
-        }
-        let _ = place;
-        None
+        self.state.directory_of(place).notifications(place)
     }
 
     fn category_of(&self, room: &str) -> Option<String> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(channel), _)) = self.discord_place(room) {
-            return server
-                .text_channels
-                .iter()
-                .chain(&server.voice_channels)
-                .find(|known| known.id == channel)
-                .and_then(|known| known.parent.as_deref())
-                .filter(|parent| server.categories.contains_key(*parent))
-                .map(|parent| discord::room_id(&server.id, parent));
-        }
-        let _ = room;
-        None
+        self.state.directory_of(room).category_of(room)
     }
 
     fn server_notifications(&self, server: &str) -> Option<ServerNotifications> {
-        let own = self.notifications(server)?;
-        #[cfg(feature = "discord")]
-        if let Some((known, None, _)) = self.discord_place(server) {
-            let settings = &known.marks.notifications;
-            return Some(ServerNotifications {
-                own,
-                suppress_everyone: settings.suppress_everyone,
-                suppress_roles: settings.suppress_roles,
-                hide_muted: settings.hide_muted_channels,
-                show_all: known.community.then_some(!settings.follows_only()),
-            });
-        }
-        let _ = own;
-        None
+        self.state.directory_of(server).server_notifications(server)
     }
 
     fn categories(&self, server: &str) -> Vec<ListedCategory> {
-        #[cfg(feature = "discord")]
-        if let Some((known, None, me)) = self.discord_place(server) {
-            let roles = &known.marks.roles;
-            let mut categories: Vec<_> = known
-                .categories
-                .iter()
-                .filter(|(id, _)| {
-                    known
-                        .category_permissions(id, me, roles)
-                        .is_some_and(|held| {
-                            held & icebreak_discord_proto::ready::permission::VIEW_CHANNEL != 0
-                        })
-                })
-                .collect();
-            categories.sort_by_key(|(id, category)| (category.position, id.as_str()));
-            return categories
-                .into_iter()
-                .map(|(id, category)| ListedCategory {
-                    id: discord::room_id(&known.id, id),
-                    name: category.name.clone(),
-                    empty: !known
-                        .text_channels
-                        .iter()
-                        .chain(&known.voice_channels)
-                        .any(|channel| channel.parent.as_ref() == Some(id)),
-                })
-                .collect();
-        }
-        let _ = server;
-        vec![]
+        self.state.directory_of(server).categories(server)
     }
 
     fn thread_state(&self, room: &str) -> Option<(bool, bool)> {
-        #[cfg(feature = "discord")]
-        {
-            let (guild, channel) = discord::parse_room(room)?;
-            let snapshot = self.discord.as_ref()?;
-            let server = snapshot.servers.iter().find(|server| server.id == guild)?;
-            server
-                .channel(channel)?
-                .thread
-                .as_ref()
-                .map(|thread| (thread.joined, thread.archived))
-        }
-        #[cfg(not(feature = "discord"))]
-        {
-            let _ = room;
-            None
-        }
+        self.state.directory_of(room).thread_state(room)
     }
 
     fn unread_in_category(&self, id: &str) -> Vec<String> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(category), _)) = self.discord_place(id) {
-            let inside: HashSet<String> = server
-                .text_channels
-                .iter()
-                .chain(&server.voice_channels)
-                .filter(|channel| channel.parent.as_deref() == Some(category))
-                .map(|channel| discord::room_id(&server.id, &channel.id))
-                .collect();
-            return self
-                .state
-                .rooms
-                .iter()
-                .filter(|room| {
-                    inside.contains(&room.id) && icebreak_app_state::state::rooms::unread(room)
-                })
-                .map(|room| room.id.clone())
-                .collect();
-        }
-        let _ = id;
-        vec![]
+        let inside: HashSet<String> = self
+            .state
+            .directory_of(id)
+            .in_category(id)
+            .into_iter()
+            .collect();
+        self.state
+            .rooms
+            .iter()
+            .filter(|room| {
+                inside.contains(&room.id) && icebreak_app_state::state::rooms::unread(room)
+            })
+            .map(|room| room.id.clone())
+            .collect()
     }
 }
 
@@ -420,12 +177,10 @@ impl ServerActions for Application {
         let Some(room) = room else {
             return true;
         };
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(_), _)) = self.discord_place(room) {
-            return server.roles.is_empty() || self.may(room, permission);
+        match self.state.directory_of(room).roles_known(room) {
+            Some(true) => self.may(room, permission),
+            _ => true,
         }
-        let _ = (room, permission);
-        true
     }
 
     fn change_notifications(&self, place: String, change: NotificationChange) -> Vec<Effect> {
@@ -436,11 +191,11 @@ impl ServerActions for Application {
                 .filter(|server| server.discord)
                 .map(|server| server.id.clone())
                 .collect();
-            if !self.state.discord_online || servers.is_empty() {
+            if !self.state.discord().online || servers.is_empty() {
                 return vec![];
             }
-            return vec![Effect::Backend(Command::Discord(
-                DiscordCommand::FolderNotifications { servers, change },
+            return vec![Effect::Backend(Command::Server(
+                ServerCommand::FolderNotifications { servers, change },
             ))];
         }
         let server_only = matches!(
@@ -450,9 +205,9 @@ impl ServerActions for Application {
                 | NotificationChange::SuppressRoles(_)
         );
         if let Some((joined, _)) = self.thread_state(&place) {
-            return if !server_only && self.state.discord_online && joined {
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::ThreadNotifications {
+            return if !server_only && self.state.discord().online && joined {
+                vec![Effect::Backend(Command::Room(
+                    RoomCommand::ThreadNotifications {
                         room: place,
                         change,
                     },
@@ -461,15 +216,16 @@ impl ServerActions for Application {
                 vec![]
             };
         }
-        let known = discord::parse_room(&place)
-            .filter(|(guild, _)| *guild != discord::DM_GUILD)
+        let known = ids::split_room(&place)
+            .filter(|(guild, _)| *guild != ids::DM)
             .map(|_| false)
-            .or_else(|| discord::parse_server(&place).map(|_| true));
+            .or_else(|| ids::split_server(&place).map(|_| true));
         match known {
-            Some(server) if self.state.discord_online && (server || !server_only) => {
-                vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::Notifications { place, change },
-                ))]
+            Some(server) if self.state.discord().online && (server || !server_only) => {
+                vec![Effect::Backend(Command::Room(RoomCommand::Notifications {
+                    place,
+                    change,
+                }))]
             }
             _ => vec![],
         }
@@ -477,14 +233,17 @@ impl ServerActions for Application {
 
     fn preview_server(&self, server: String) -> Vec<Effect> {
         if self.state.preview
-            || !self.state.discord_online
+            || !self.state.discord().online
             || self.state.server_previews.contains_key(&server)
-            || Network::of(&server) != Network::Discord
+            || !Network::of(&server)
+                .info()
+                .servers
+                .contains(ServerCapability::Discovery)
         {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ServerPreview { server },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::ServerPreview { server },
         ))]
     }
 
@@ -500,10 +259,15 @@ impl ServerActions for Application {
     }
 
     fn open_server_tag(&mut self, server: String) -> Vec<Effect> {
-        if self.state.preview || Network::of(&server) != Network::Discord {
+        if self.state.preview
+            || !Network::of(&server)
+                .info()
+                .servers
+                .contains(ServerCapability::ServerTag)
+        {
             return vec![];
         }
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             let failed = Err("Discord is out of reach".to_owned());
             self.state.tag_server = Some((server, failed));
             return vec![];
@@ -516,9 +280,9 @@ impl ServerActions for Application {
         {
             self.state.tag_server = None;
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::TagServer { server },
-        ))]
+        vec![Effect::Backend(Command::Server(ServerCommand::TagServer {
+            server,
+        }))]
     }
 
     fn show_tag_server(&mut self, server: String, result: TagServerAnswer) {

@@ -1,11 +1,16 @@
 //! A tile of the call's stage: its picture or avatar, name chip, marks, and
-//! the buttons over it (Watch stream, Stop watching, zoom, full screen).
+//! the buttons over it (Watch stream, Stop watching, zoom, full screen), as
+//! icons on a tile too narrow for their labels.
 
 use icebreak_app_state::Action;
+use icebreak_media_hw::{
+    Direction, VideoCodec,
+    display::{self, Unavailable},
+};
 use icebreak_model::voice::{Command, SharePhase};
 use icebreak_model::voice::{Participant, Watching};
 use icebreak_text::i18n::{self, tr};
-use rune::{El, PointerPress, SurfaceFit, col, el, row, text};
+use rune::{Color, El, Icon, PointerPress, SurfaceFit, col, el, row, text};
 
 use super::{
     popups::person,
@@ -13,12 +18,13 @@ use super::{
 };
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
+    ui::call_video::StreamPicture,
     widgets::avatar,
     window::Window,
 };
 
 /// A pill over a tile's picture.
-pub fn pill(text_: &str, ground: rune::Color, ink: rune::Color) -> El {
+pub fn pill(text_: &str, ground: Color, ink: Color) -> El {
     el().px(8.0)
         .py(2.0)
         .radius(10.0)
@@ -41,6 +47,48 @@ pub fn glass_with(
     glass_face(look, key, label).on_press(press)
 }
 
+macro_rules! icons {
+    ($($name:ident => $file:literal),* $(,)?) => {
+        $(static $name: Icon = Icon::svg($file, include_str!(concat!("../../../../assets/icons/ui/", $file, ".svg")));)*
+    };
+}
+
+// The buttons over a tile too narrow for their labels.
+icons! {
+    WATCH => "eye",
+    WATCH_ALONGSIDE => "eye-plus",
+    STOP_WATCHING => "eye-off",
+    POP_OUT => "external-link",
+}
+
+/// A button over a tile drawn as an icon, its label its tooltip.
+fn icon_face(key: String, icon: &'static Icon, label: &str, ground: Color, ink: Color) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .help(label)
+        .focusable(true)
+        .size(26.0, 26.0)
+        .center()
+        .radius(6.0)
+        .fill(ground)
+        .hover(ground.alpha(1.0))
+        .child(rune::icon(icon, 16.0).color(ink))
+}
+
+/// A [`glass`] button drawn as an icon.
+fn glass_icon(look: &Look, key: String, icon: &'static Icon, label: &str) -> El {
+    icon_face(key, icon, label, rgb(0x111214).alpha(0.7), look.text)
+}
+
+/// About how wide a pill or [`glass`] button with this label is: the small
+/// type's average letter and the 8 px each side. Translations change the
+/// labels' lengths, so the tile estimates rather than fixes its threshold.
+fn label_width(label: &str) -> f32 {
+    label.chars().count() as f32 * 6.5 + 16.0
+}
+
 fn glass_face(look: &Look, key: String, label: &str) -> El {
     row()
         .key(key)
@@ -60,10 +108,57 @@ pub fn watch_status(watching: &Watching) -> String {
     if watching.frames.is_none() {
         return tr("Waiting for stream...").to_owned();
     }
+    if watching.undecodable {
+        return tr("This stream's video can't be decoded on this computer.").to_owned();
+    }
     if watching.opening {
         i18n::fill(tr("Connecting to {}'s stream..."), &[&watching.name])
+    } else if let Some(why) = video_unavailable() {
+        why
     } else {
         i18n::fill(tr("Waiting for {}'s picture..."), &[&watching.name])
+    }
+}
+
+/// Why no stream's video shows in this window, if none can: on Linux,
+/// where video decodes on the GPU, the CPU renderer shows none.
+fn video_unavailable() -> Option<String> {
+    if !cfg!(target_os = "linux") {
+        return None;
+    }
+    let shown = display::get()?;
+    (!shown.gpu).then(|| unavailable_words(Unavailable::NeedsGpuRenderer))
+}
+
+/// What the window says when video can't run one way; see
+/// [`icebreak_media_hw::display::unavailable`].
+pub fn unavailable_words(why: Unavailable) -> String {
+    let codec_name = |codec: VideoCodec| match codec {
+        VideoCodec::H264 => "H.264",
+        VideoCodec::H265 => "H.265",
+        VideoCodec::Av1 => "AV1",
+        VideoCodec::Vp9 => "VP9",
+        VideoCodec::Vp8 => "VP8",
+    };
+    match why {
+        Unavailable::NeedsGpuRenderer => {
+            tr("Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced.")
+                .to_owned()
+        }
+        Unavailable::NoHardware(Direction::Decode) => {
+            tr("This GPU can't decode video in hardware, so video can't play.").to_owned()
+        }
+        Unavailable::NoHardware(Direction::Encode) => {
+            tr("This GPU can't encode video in hardware, so video can't be sent.").to_owned()
+        }
+        Unavailable::NoHardwareFor(codec, Direction::Decode) => i18n::fill(
+            tr("This GPU can't decode {} video in hardware."),
+            &[&codec_name(codec)],
+        ),
+        Unavailable::NoHardwareFor(codec, Direction::Encode) => i18n::fill(
+            tr("This GPU can't encode {} video in hardware."),
+            &[&codec_name(codec)],
+        ),
     }
 }
 
@@ -83,6 +178,14 @@ pub fn tile(
     let (width, height) = (bounds.width, bounds.height);
     let frame = |pixels: &rune::Pixels| {
         let framed = el().pixels_fit(pixels, SurfaceFit::Fit).size(width, height);
+        if large && calls.zoom > 1.0 {
+            framed.scale(calls.zoom)
+        } else {
+            framed
+        }
+    };
+    let stream_frame = |picture: &StreamPicture| {
+        let framed = picture.fill(el().size(width, height), SurfaceFit::Fit);
         if large && calls.zoom > 1.0 {
             framed.scale(calls.zoom)
         } else {
@@ -112,9 +215,9 @@ pub fn tile(
                 .find(|p| p.local)
                 .map(|p| p.id.clone());
             let content = match &w.call_video.share_frame {
-                Some(pixels) => {
+                Some(picture) => {
                     zooms = true;
-                    let framed = frame(pixels);
+                    let framed = stream_frame(picture);
                     if live && !w.around.focused {
                         el().size(width, height).child(framed).child(
                             col()
@@ -139,6 +242,7 @@ pub fn tile(
                 }
                 None => note(super::share_status(voice).to_owned()),
             };
+            let content = super::popout::watch_own(w, content);
             (
                 content,
                 rgb(0x000000),
@@ -154,9 +258,9 @@ pub fn tile(
             let content = if let Some(watching) = watched(&person.id) {
                 stop = Some(person.id.clone());
                 match w.call_video.watching_frames.get(&person.id) {
-                    Some(pixels) => {
+                    Some(picture) => {
                         zooms = true;
-                        frame(pixels)
+                        stream_frame(picture)
                     }
                     None => note(watch_status(watching)),
                 }
@@ -186,9 +290,9 @@ pub fn tile(
             } else if let Some(watching) = streaming {
                 stop = Some(person.id.clone());
                 match w.call_video.watching_frames.get(&person.id) {
-                    Some(pixels) => {
+                    Some(picture) => {
                         zooms = true;
-                        frame(pixels)
+                        stream_frame(picture)
                     }
                     None => note(watch_status(watching)),
                 }
@@ -231,7 +335,7 @@ pub fn tile(
         _ => false,
     };
     let mut tile = el()
-        .key(tile_key)
+        .key(tile_key.clone())
         .size(width, height)
         .radius(if full { 0.0 } else { 8.0 })
         .fill(ground)
@@ -273,6 +377,7 @@ pub fn tile(
         .items_center()
         .child(chip);
     if live {
+        let viewers_key = format!("{tile_key}/viewers");
         bottom = bottom.child(pill(tr("LIVE"), look.danger, look.on_danger));
         let viewers = match slot {
             Slot::OwnScreen => voice
@@ -287,50 +392,98 @@ pub fn tile(
             }
         };
         if let Some(viewers) = viewers {
-            bottom = bottom.child(pill(&viewers, rgb(0x111214).alpha(0.7), rgb(0xffffff)));
+            // The names give way where the tile is narrow, as in the
+            // strip.
+            let ground = rgb(0x111214).alpha(0.7);
+            let names = text(&viewers)
+                .font(type_::SMALL)
+                .color(rgb(0xffffff))
+                .truncate()
+                .shrink();
+            let names = el()
+                .key(viewers_key)
+                .shrink()
+                .px(8.0)
+                .py(2.0)
+                .radius(10.0)
+                .fill(ground)
+                .child(names);
+            bottom = bottom.child(names);
         }
     }
     tile = tile.child(bottom);
+    let alongside = watch.is_some() && !voice.watching.is_empty();
+    let pop_out = (width >= 160.0).then(|| stage.tile_of(slot));
+    // Labelled while the labels fit across the tile; else icons, named by
+    // their tooltips.
+    let labels = [
+        watch.as_ref().map(|_| tr("Watch stream")),
+        stop.as_ref().map(|_| tr("Stop watching")),
+        pop_out.as_ref().map(|tile| super::popout::label(w, tile)),
+    ];
+    let wanted = labels
+        .iter()
+        .flatten()
+        .map(|label| label_width(label) + 6.0)
+        .sum::<f32>()
+        + if alongside { 32.0 } else { 0.0 };
+    let compact = wanted > width - 16.0;
     let mut top = row()
         .absolute(8.0, 8.0)
         .w(width - 16.0)
         .gap(6.0)
+        .items_center()
         .justify_end();
     let mut any = false;
     if let Some(id) = &watch {
-        let others = !voice.watching.is_empty();
         any = true;
-        if others {
+        if alongside {
             let alongside = id.clone();
-            top = top.child(glass(
-                look,
-                format!("voice/watch-alongside/{id}"),
-                tr("Start watching multiple streams"),
-                move |w| w.dispatch(Action::WatchAlongside(alongside.clone())),
-            ));
+            top = top.child(
+                glass_icon(
+                    look,
+                    format!("voice/watch-alongside/{id}"),
+                    &WATCH_ALONGSIDE,
+                    tr("Start watching multiple streams"),
+                )
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::WatchAlongside(alongside.clone()));
+                }),
+            );
         }
         let user = id.clone();
-        top = top.child(
+        let button = if compact {
+            icon_face(
+                format!("voice/watch/{id}"),
+                &WATCH,
+                tr("Watch stream"),
+                look.danger,
+                look.on_danger,
+            )
+        } else {
             pill(tr("Watch stream"), look.danger, look.on_danger)
                 .key(format!("voice/watch/{id}"))
                 .role("button")
                 .label(tr("Watch stream"))
                 .focusable(true)
-                .on_press(move |w: &mut Window| {
-                    w.areas.calls.focus = Some(Focus::Stream(user.clone()));
-                    w.dispatch(Action::Voice(Command::Watch(user.clone())));
-                }),
-        );
+        };
+        top = top.child(button.on_press(move |w: &mut Window| {
+            w.areas.calls.focus = Some(Focus::Stream(user.clone()));
+            w.dispatch(Action::Voice(Command::Watch(user.clone())));
+        }));
     }
     if let Some(id) = &stop {
         any = true;
         let user = id.clone();
-        top = top.child(glass(
-            look,
-            format!("voice/stop-watch/{id}"),
-            tr("Stop watching"),
-            move |w| w.dispatch(Action::Voice(Command::StopWatching(user.clone()))),
-        ));
+        let key = format!("voice/stop-watch/{id}");
+        let button = if compact {
+            glass_icon(look, key, &STOP_WATCHING, tr("Stop watching"))
+        } else {
+            glass_face(look, key, tr("Stop watching"))
+        };
+        top = top.child(button.on_press(move |w: &mut Window| {
+            w.dispatch(Action::Voice(Command::StopWatching(user.clone())));
+        }));
     }
     if large && zooms {
         any = true;
@@ -359,15 +512,18 @@ pub fn tile(
             },
         ));
     }
-    if width >= 160.0 {
+    if let Some(tile_focus) = pop_out {
         any = true;
-        let tile_focus = stage.tile_of(slot);
-        top = top.child(glass_with(
-            look,
-            format!("stage/pop-out/{place}"),
-            super::popout::label(w, &tile_focus),
-            move |w: &mut Window, tx: &mut rune::Tx| super::popout::pop(w, tx, tile_focus.clone()),
-        ));
+        let key = format!("stage/pop-out/{place}");
+        let label = super::popout::label(w, &tile_focus);
+        let button = if compact {
+            glass_icon(look, key, &POP_OUT, label)
+        } else {
+            glass_face(look, key, label)
+        };
+        top = top.child(button.on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+            super::popout::pop(w, tx, tile_focus.clone());
+        }));
     }
     if any {
         tile = tile.child(top);

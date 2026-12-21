@@ -33,7 +33,7 @@ impl ServerSettingsSoundboardActions for Application {
         };
         let rules = self.expression_rules(&server);
         let (manage, create) = (rules.manage, rules.create);
-        let me = self.state.discord_user.clone();
+        let me = self.state.discord().user.clone();
         let may_change = |owner: Option<&str>| {
             manage || (create && me.as_deref().is_some() && owner == me.as_deref())
         };
@@ -98,8 +98,8 @@ impl ServerSettingsSoundboardActions for Application {
                 {
                     draft.reading = Some(path.clone());
                     draft.error = None;
-                    return vec![Effect::Backend(Command::Discord(
-                        DiscordCommand::ServerSoundFile { path },
+                    return vec![Effect::Backend(Command::Server(
+                        ServerCommand::ServerSoundFile { path },
                     ))];
                 }
                 return vec![];
@@ -164,8 +164,8 @@ impl ServerSettingsSoundboardActions for Application {
             }
         };
         page.pending += 1;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SoundboardAdmin {
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SoundboardAdmin {
                 server,
                 action: Box::new(action),
             },

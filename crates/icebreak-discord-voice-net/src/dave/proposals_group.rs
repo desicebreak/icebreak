@@ -37,6 +37,7 @@ impl Dave {
     pub fn encrypt(&mut self, codec: rtp::Codec, frame: &[u8]) -> Option<Vec<u8>> {
         let codec = match codec {
             rtp::Codec::Vp8 => Codec::VP8,
+            rtp::Codec::Vp9 => Codec::VP9,
             rtp::Codec::H264 => Codec::H264,
             rtp::Codec::H265 => Codec::H265,
             rtp::Codec::Av1 => Codec::AV1,

@@ -2,7 +2,7 @@
 //! the dialog for adding friends to a DM or group.
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, MUTE_TIMES};
+use icebreak_app_state::{Action, MUTE_TIMES, PlaceAction};
 use icebreak_model::chat::{Muting, NotificationChange, NotifyLevel};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
@@ -76,10 +76,10 @@ fn line(
         )
         .on_press(move |w: &mut Window| {
             w.areas.messages.bell = false;
-            w.dispatch(Action::ChangeNotifications {
+            w.dispatch(Action::Place(PlaceAction::ChangeNotifications {
                 place: room.clone(),
                 change,
-            });
+            }));
         })
 }
 
@@ -220,7 +220,7 @@ pub fn people(w: &Window) -> El {
             tr("Close"),
             Kind::Plain,
             |w| {
-                w.dispatch(Action::CloseAddPeople);
+                w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
             },
         ));
     let field = text_input(&w.areas.messages.people, type_::ROW)
@@ -243,7 +243,7 @@ pub fn people(w: &Window) -> El {
                 .as_ref()
                 .is_some_and(|picker| !picker.chosen.is_empty() && !picker.adding);
             if ready {
-                w.dispatch(Action::AddPeople);
+                w.dispatch(Action::Place(PlaceAction::AddPeople));
             }
         });
     let friends = state.addable_friends();
@@ -280,9 +280,9 @@ pub fn people(w: &Window) -> El {
             )
             .child(icons::checkbox(look, ticked));
         if can {
-            line = line
-                .hover(look.hover)
-                .on_press(move |w: &mut Window| w.dispatch(Action::ChoosePerson(id.clone())));
+            line = line.hover(look.hover).on_press(move |w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::ChoosePerson(id.clone())));
+            });
         }
         list = list.child(line);
     }
@@ -307,8 +307,9 @@ pub fn people(w: &Window) -> El {
     } else {
         tr("Add to Group")
     };
-    let go = (chosen > 0 && !picker.adding)
-        .then_some((|w: &mut Window| w.dispatch(Action::AddPeople)) as fn(&mut Window));
+    let go = (chosen > 0 && !picker.adding).then_some(
+        (|w: &mut Window| w.dispatch(Action::Place(PlaceAction::AddPeople))) as fn(&mut Window),
+    );
     let mut modal = icebreak_rune_kit::widgets::modal_card(w, "people/modal", 420.0, 480.0)
         .gap(10.0)
         .child(header)
@@ -343,7 +344,7 @@ pub fn people(w: &Window) -> El {
                 .h_full()
                 .absolute(0.0, 0.0)
                 .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.dispatch(Action::CloseAddPeople)),
+                .on_press(|w: &mut Window| w.dispatch(Action::Place(PlaceAction::CloseAddPeople))),
         )
         .child(el().w_full().h_full().center().child(modal))
 }

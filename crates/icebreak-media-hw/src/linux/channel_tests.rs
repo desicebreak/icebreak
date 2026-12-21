@@ -1,0 +1,115 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use super::*;
+
+/// A memfd stands in for a DMA-BUF: any file crosses the socket alike.
+fn buffer(id: u64) -> Arc<DmabufBuffer> {
+    let fd = rustix::fs::memfd_create("frame", rustix::fs::MemfdFlags::CLOEXEC).unwrap();
+    rustix::fs::ftruncate(&fd, 64 * 48 * 3 / 2).unwrap();
+    let uv = fd.try_clone().unwrap();
+    Arc::new(DmabufBuffer {
+        id,
+        fourcc: crate::frame::DRM_FORMAT_NV12,
+        width: 64,
+        height: 48,
+        planes: vec![
+            DmabufPlane {
+                fd,
+                offset: 0,
+                stride: 64,
+                modifier: 0,
+            },
+            DmabufPlane {
+                fd: uv,
+                offset: 64 * 48,
+                stride: 64,
+                modifier: 0,
+            },
+        ],
+    })
+}
+
+fn frame(buffer: &Arc<DmabufBuffer>, released: &Arc<AtomicUsize>) -> DmabufFrame {
+    let released = released.clone();
+    DmabufFrame {
+        buffer: buffer.clone(),
+        orientation: Orientation::default(),
+        hold: Hold::new(move || {
+            released.fetch_add(1, Ordering::SeqCst);
+        }),
+    }
+}
+
+fn inode(fd: &OwnedFd) -> u64 {
+    rustix::fs::fstat(fd).unwrap().st_ino
+}
+
+#[test]
+fn pictures_cross_with_their_buffers_once() {
+    let (receiver, worker) = pair().unwrap();
+    let mut sender = FrameSender::new(worker);
+    let released = Arc::new(AtomicUsize::new(0));
+    let (a, b) = (buffer(1), buffer(2));
+    assert!(receiver.take().unwrap().is_none());
+
+    assert!(sender.send(frame(&a, &released)).unwrap());
+    let first = receiver.take().unwrap().expect("a picture");
+    assert_eq!(first.buffer.id, 1);
+    assert_eq!((first.buffer.width, first.buffer.height), (64, 48));
+    assert_eq!(first.buffer.planes[1].offset, 64 * 48);
+    // The same file, not a copy.
+    assert_eq!(inode(&first.buffer.planes[0].fd), inode(&a.planes[0].fd));
+
+    // Two more: the window gets the newest and lets the older go unshown.
+    assert!(sender.send(frame(&b, &released)).unwrap());
+    assert!(sender.send(frame(&a, &released)).unwrap());
+    let newest = receiver.take().unwrap().expect("a picture");
+    assert_eq!(newest.buffer.id, 1);
+    assert!(Arc::ptr_eq(&newest.buffer, &first.buffer), "imported once");
+    drop(first);
+    sender.poll().unwrap();
+    assert_eq!(released.load(Ordering::SeqCst), 2);
+    assert_eq!(sender.held(), 1);
+    drop(newest);
+    sender.poll().unwrap();
+    assert_eq!(released.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn stops_sending_to_a_window_that_takes_nothing() {
+    let (receiver, worker) = pair().unwrap();
+    let mut sender = FrameSender::new(worker);
+    let released = Arc::new(AtomicUsize::new(0));
+    let a = buffer(7);
+    for _ in 0..MOST_HELD {
+        assert!(sender.send(frame(&a, &released)).unwrap());
+    }
+    // Dropped here, which gives its buffer back at once.
+    assert!(!sender.send(frame(&a, &released)).unwrap());
+    assert_eq!(released.load(Ordering::SeqCst), 1);
+    assert!(!sender.unseen(), "not yet a while");
+    std::thread::sleep(UNSEEN_AFTER);
+    assert!(sender.unseen());
+    // The window takes the newest again: the rest are let go.
+    drop(receiver.take().unwrap());
+    sender.poll().unwrap();
+    assert_eq!(sender.held(), 0);
+    assert!(!sender.unseen());
+}
+
+#[test]
+fn forgets_buffers_and_notices_the_worker_go() {
+    let (receiver, worker) = pair().unwrap();
+    let mut sender = FrameSender::new(worker);
+    let released = Arc::new(AtomicUsize::new(0));
+    let a = buffer(3);
+    sender.send(frame(&a, &released)).unwrap();
+    drop(receiver.take().unwrap());
+    sender.forget(3).unwrap();
+    // Not sent again unasked: a picture in a forgotten buffer is an error.
+    sender.sent.insert(3);
+    sender.send(frame(&a, &released)).unwrap();
+    assert!(receiver.take().is_err());
+    drop(sender);
+    assert!(receiver.take().is_err());
+}

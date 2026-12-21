@@ -39,7 +39,7 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
         .key("new-dm/query")
         .label(tr("Search"))
         .placeholder(
-            if cfg!(feature = "matrix") {
+            if icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix) {
                 tr("Find a friend, or type a Matrix id")
             } else {
                 tr("Find a friend")
@@ -57,7 +57,7 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
 
     let mut list = col().w_full().gap(4.0);
     let contacts: Vec<&Contact> = dm.discord.iter().chain(&dm.matrix).collect();
-    let matrix = cfg!(feature = "matrix");
+    let matrix = icebreak_app_state::signs_in(icebreak_model::network::Network::Matrix);
     if contacts.is_empty() {
         let note = if let Some(error) = &dm.error {
             error.as_str()

@@ -15,12 +15,12 @@ pub trait InteractionsModalActions {
     /// stays open with what was entered and why; a control's message says
     /// why under its components.
     fn interaction_answered(&mut self, nonce: &str, failure: Option<String>, settled: bool);
-    /// [`Action::SetModalField`].
+    /// [`OverlayAction::SetModalField`].
     fn set_modal_field(&mut self, index: usize, value: String) -> Vec<Effect>;
-    /// [`Action::AddModalFiles`]: up to as many as the upload takes, and
+    /// [`OverlayAction::AddModalFiles`]: up to as many as the upload takes, and
     /// the form's attachments may carry.
     fn add_modal_files(&mut self, index: usize, files: Vec<PathBuf>) -> Vec<Effect>;
-    /// [`Action::RemoveModalFile`].
+    /// [`OverlayAction::RemoveModalFile`].
     fn remove_modal_file(&mut self, index: usize, file: usize) -> Vec<Effect>;
     fn submit_modal(&mut self) -> Vec<Effect>;
 }
@@ -40,8 +40,9 @@ impl InteractionsModalActions for Application {
         if !select_kind(field.kind) {
             return vec![];
         }
-        let room = discord::room_id(
-            modal.guild_id.as_deref().unwrap_or(discord::DM_GUILD),
+        let room = ids::room_in(
+            Network::Discord,
+            modal.guild_id.as_deref().unwrap_or(ids::DM),
             &modal.channel_id,
         );
         let mut choices = field.options.clone();
@@ -99,15 +100,16 @@ impl InteractionsModalActions for Application {
                     .state
                     .rooms
                     .iter()
-                    .filter_map(|room| discord::parse_room(&room.id))
+                    .filter_map(|room| ids::split_room(&room.id))
                     .find(|(_, channel)| *channel == modal.channel_id)
                     .map(|(guild, _)| guild)
-                    .filter(|guild| *guild != discord::DM_GUILD)
+                    .filter(|guild| *guild != ids::DM)
                     .map(str::to_owned),
             };
         }
-        let room = discord::room_id(
-            modal.guild_id.as_deref().unwrap_or(discord::DM_GUILD),
+        let room = ids::room_in(
+            Network::Discord,
+            modal.guild_id.as_deref().unwrap_or(ids::DM),
             &modal.channel_id,
         );
         for index in 0..modal.fields.len() {
@@ -251,7 +253,7 @@ impl InteractionsModalActions for Application {
                 guild,
             },
         );
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Interact(
+        vec![Effect::Backend(Command::Apps(AppsCommand::Interact(
             Box::new(interaction),
         )))]
     }

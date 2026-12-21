@@ -188,8 +188,9 @@ impl Target {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct When {
+    /// The id of the network the row is for.
     #[serde(default)]
-    pub network: Option<NetworkName>,
+    pub network: Option<String>,
     /// The menu is about this account, or its own message.
     #[serde(default)]
     pub own: Option<bool>,
@@ -220,19 +221,11 @@ pub struct When {
     pub setting: Option<Box<icebreak_plugin_api::manifest::SettingTest>>,
 }
 
-/// A network as a manifest names it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum NetworkName {
-    #[default]
-    Matrix,
-    Discord,
-}
-
 /// What a menu is about, for [`When`] to test.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Subject<'a> {
-    pub network: NetworkName,
+    /// The id of the network the menu is on.
+    pub network: &'a str,
     pub own: bool,
     pub dm: bool,
     pub has_attachment: bool,
@@ -278,6 +271,7 @@ impl When {
     pub fn matches(&self, subject: &Subject<'_>) -> bool {
         let network = self
             .network
+            .as_deref()
             .is_none_or(|network| subject.network == network);
         network
             && self.own.is_none_or(|own| own == subject.own)

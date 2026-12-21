@@ -1,9 +1,10 @@
-//! Encoding for Go Live and the camera, through native/vp8.c with the libvpx
-//! inside libwebrtc, native/h264.c with x264 (vendor/x264-src), and
-//! native/hwenc.c with FFmpeg's hardware encoders (vendor/ffmpeg-src) where
-//! the GPU has one. Frames arrive as RGBA or I420 and leave as VP8 frames,
-//! H264 or H265 access units in Annex B form, or AV1 temporal units of OBUs
-//! that give their sizes.
+//! Encoding for Go Live and the camera on the CPU, through native/vp8.c with
+//! the libvpx inside libwebrtc, and off Linux native/h264.c with x264
+//! (vendor/x264-src) and native/hwenc.c with FFmpeg's hardware encoders
+//! (vendor/ffmpeg-src) where the GPU has one. Linux encodes H264 on a GPU
+//! only, through icebreak-media-hw. Frames arrive as RGBA or I420 and leave
+//! as VP8 frames, H264 or H265 access units in Annex B form, or AV1 temporal
+//! units of OBUs that give their sizes.
 
 use std::{
     ffi::{c_int, c_long, c_longlong, c_uchar, c_uint, c_ulong},
@@ -23,6 +24,7 @@ use livekit::webrtc::{
 // call: linked only while named.
 #[cfg(hwenc)]
 use ffmpeg_src as _;
+#[cfg(x264)]
 use x264_src as _;
 
 #[repr(C)]
@@ -74,6 +76,10 @@ unsafe extern "C" {
     fn icebreak_vp8_drain(encoder: *mut Raw, out: *mut c_uchar, capacity: usize) -> c_long;
     fn icebreak_vp8_set_bitrate(encoder: *mut Raw, kbps: c_uint) -> c_int;
     fn icebreak_vp8_free(encoder: *mut Raw);
+}
+
+#[cfg(x264)]
+unsafe extern "C" {
     fn icebreak_h264_new(
         width: c_uint,
         height: c_uint,
@@ -330,7 +336,8 @@ impl Encoder {
 
     /// Encodes a camera's picture, at least the encoder's size: its top left
     /// corner, when it's larger, as a picture an odd size loses a row or a
-    /// column.
+    /// column. On Linux a camera encodes on a GPU (`camera::gpu`).
+    #[cfg(not(target_os = "linux"))]
     pub fn encode_picture(
         &mut self,
         picture: &icebreak_model::picture::I420<'_>,
@@ -483,6 +490,7 @@ fn open_software(
             icebreak_vp8_free,
             "libvpx".into(),
         ),
+        #[cfg(x264)]
         Codec::H264 => (
             // SAFETY: plain values.
             unsafe { icebreak_h264_new(width, height, fps, kbps, threads, effort as c_uint) },
@@ -492,10 +500,16 @@ fn open_software(
             icebreak_h264_free,
             "x264".into(),
         ),
+        #[cfg(not(x264))]
+        Codec::H264 => {
+            let _ = effort;
+            bail!("H264 encodes only on a GPU on Linux, through icebreak-media-hw")
+        }
         Codec::H265 | Codec::Av1 => bail!(
             "{} encodes only on a GPU, and this one has no encoder for it",
             codec.name()
         ),
+        Codec::Vp9 => bail!("Icebreak doesn't send VP9"),
     };
     if opened.0.is_null() {
         bail!("could not start the {codec:?} encoder");
@@ -517,7 +531,7 @@ fn open_hardware(
         Codec::H264 => 0,
         Codec::H265 => 1,
         Codec::Av1 => 2,
-        Codec::Vp8 => return None,
+        Codec::Vp8 | Codec::Vp9 => return None,
     };
     let mut report = [0u8; 512];
     // SAFETY: plain values and a buffer of the size given, which the shim

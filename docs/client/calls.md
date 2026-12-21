@@ -9,24 +9,29 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   channel line, shows the call.
 - The stage lays the tiles out in a grid, or one large with the rest in a row under
   it; a click on a tile makes it large, and a click beside it the grid
-  again. While a tile is large beside others, a pill on the strip's top
-  edge (Hide Members) hides the strip under it, so its cameras stop
-  decoding and the large tile fills the stage's height; the pill then sits
-  just over the controls (Show Members) to bring it back. Each voice
+  again. While a tile is large beside others, a pill in a band of its own
+  between it and the strip (Hide Members), clear of the tiles' buttons,
+  hides the strip, so its cameras stop decoding and the large tile fills
+  the stage's height; the pill then sits just over the controls, under
+  the tile (Show Members), to bring it back. Each voice
   channel keeps its choice while Icebreak runs, through leaving and joining
   again, as Discord's client keeps it. The stage takes the height left
   between the line over it and the controls, laid out where it is drawn, so a banner over the call (the preview's line, a notice)
   never pushes the tiles under the controls; Everyone fits while
   tiles stay 120 px wide, and the tiles scroll past that. On a tile under
   200 px tall the avatar sits above the name's chip, where its neighbours'
-  do, and Watch stream goes on the chip's line opposite it, or as its eye
-  icon alone where both don't fit. Each tile is a camera, a stream or the avatar (a camera shows the
+  do. The buttons across a tile's top (Watch stream, Stop watching, Pop
+  Out) carry their labels while the labels fit across it, and are icons
+  otherwise, an eye, a struck-out eye and an arrow out of a box, named by
+  their tooltips. Each tile is a camera, a stream or the avatar (a camera shows the
   avatar until its first frame, and keeps its last if frames stop), a green ring while the
-  person speaks, their name and marks, LIVE and how many watch. On a
+  person speaks, their name and marks, LIVE and who watches, whose names
+  are cut short where the tile is too narrow for them, as in the strip. On a
   full-screen stream the green ring goes around the streamer's name chip
   at the bottom left, leaving the edges of the screen clear. A stream
-  not watched offers Watch stream, and while another is watched the eye
-  with a plus beside it (Start watching multiple streams), which watches
+  not watched offers Watch stream, and while another is watched an eye
+  with a plus beside it, an icon named by its tooltip (Start watching
+  multiple streams), which watches
   it beside the others; a plain click watches it in place of the one
   watched, unless two or more are, and Shift and a click beside them
   ([Go Live](../discord/go-live.md)). Each watched stream keeps its own

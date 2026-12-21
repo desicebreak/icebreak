@@ -14,21 +14,23 @@ fn fixture_conversation() {
     runtime.block_on(async {
         let (commands, mut events, actor) = start(&root.join("bob")).await;
         receive(&mut events, |event| match event {
-            Event::Sync(true) => Some(()),
+            Event::Account(Network::Matrix, AccountEvent::Sync(true)) => Some(()),
             _ => None,
         })
         .await;
-        commands.send(Command::Open(room.clone())).unwrap();
+        commands
+            .send(Command::Room(RoomCommand::Open(room.clone())))
+            .unwrap();
         timeline_where(&mut events, |_| true).await;
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "Welcome to **Icebreak**, with `code` and a [link](https://matrix.org)"
                     .into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         let messages = timeline_where(&mut events, |messages| {
             messages
@@ -44,13 +46,13 @@ fn fixture_conversation() {
         .save(&picture)
         .unwrap();
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: String::new(),
                 reply: None,
                 options: Default::default(),
                 files: vec![picture.into()],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -61,13 +63,13 @@ fn fixture_conversation() {
         let notes = root.join("trip-notes.txt");
         std::fs::write(&notes, "Bring snacks.").unwrap();
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: String::new(),
                 reply: None,
                 options: Default::default(),
                 files: vec![notes.into()],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages.iter().any(|m| {
@@ -76,13 +78,13 @@ fn fixture_conversation() {
         })
         .await;
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "The welcome has the plan".into(),
                 reply: Some(welcome),
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages
@@ -106,13 +108,13 @@ fn fixture_conversation() {
                 _ => format!("Message {index}: 👍 sounds good"),
             };
             commands
-                .send(Command::Send {
+                .send(Command::Room(RoomCommand::Send {
                     room: room.clone(),
                     body,
                     reply: None,
                     options: Default::default(),
                     files: vec![],
-                })
+                }))
                 .unwrap();
             // Each wait has its own deadline, so wait for every twentieth message.
             if index % 20 == 19 {
@@ -127,13 +129,13 @@ fn fixture_conversation() {
             }
         }
         commands
-            .send(Command::Send {
+            .send(Command::Room(RoomCommand::Send {
                 room: room.clone(),
                 body: "Last message from **Bob** with `code`".into(),
                 reply: None,
                 options: Default::default(),
                 files: vec![],
-            })
+            }))
             .unwrap();
         timeline_where(&mut events, |messages| {
             messages

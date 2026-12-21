@@ -297,13 +297,9 @@ msgstr "@ Mati"
 msgid "@ On"
 msgstr "@ Hidup"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "@you:matrix.org"
 msgstr "@you:matrix.org"
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked."
-msgstr "Suara dan video panggilan tidak melewati ini. Gunakan hanya proxy yang Anda percaya. socks5h:// memungkinkan proxy mencari alamat Discord, di mana pencarian jaringan Anda diblokir."
 
 #: crates/icebreak-rune-timeline/src/embed.rs
 msgid "A card, \"{}\", hidden while link previews are off."
@@ -352,6 +348,10 @@ msgstr "Kode baru dihasilkan saat orang bergabung atau keluar dari panggilan ini
 #: crates/icebreak-rune-people/src/profile_editor/mod.rs
 msgid "A nickname can be up to {} characters."
 msgstr "Nama panggilan bisa mencapai {} karakter."
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "A packet of your own"
+msgstr ""
 
 #: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
@@ -1289,7 +1289,7 @@ msgstr "JAWABAN"
 msgid "Any changes you made will be lost if you exit now."
 msgstr "Perubahan yang Anda buat akan hilang jika Anda keluar sekarang."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Siapa pun yang memiliki tokenmu dapat menggunakan akunmu. Tempelkan token hanya di sini dan jangan pernah membagikannya."
 
@@ -1321,7 +1321,7 @@ msgstr "Ikon aplikasi"
 msgid "Applied theme"
 msgstr "Tema yang diterapkan"
 
-#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
+#: crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-settings/src/settings/network.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs
 msgid "Apply"
 msgstr "Terapkan"
 
@@ -1528,10 +1528,6 @@ msgstr "Larangan"
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Bans by default are by account and IP.\nA user can circumvent an IP ban by using a proxy.\nBan circumvention can be made very hard by enabling phone verification in Safety Setup."
 msgstr "Pemblokiran secara default berlaku berdasarkan akun dan IP.\nSeorang pengguna dapat mengelak pemblokiran IP dengan menggunakan proxy.\nPemblokiran dapat sangat sulit dielak dengan mengaktifkan verifikasi telepon di Pengaturan Keamanan."
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Before a call connects, sends a few small packets to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
-msgstr "Sebelum panggilan terhubung, mengirim beberapa paket kecil ke server suara, lalu menunggu, seperti Discord Drover. Bergabung dalam panggilan memperpanjang waktu tunggu."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Before searching, we need to index this server. Give us a bit."
@@ -1833,7 +1829,7 @@ msgstr "Saluran yang sudah dibaca di Icebreak juga ditampilkan sebagai dibaca di
 msgid "Chat message display"
 msgstr "Tampilkan pesan obrolan"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Check again"
 msgstr "Periksa lagi"
 
@@ -2125,7 +2121,7 @@ msgstr "Terhubung di klien lain"
 msgid "Connecting to {}'s stream..."
 msgstr "Menghubungkan ke aliran {}..."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Connecting..."
 msgstr "Sedang terhubung..."
 
@@ -2829,7 +2825,7 @@ msgstr "Discord meminta captcha terlebih dahulu. Selesaikan di browser Anda."
 msgid "Discord asks for a passkey or security key, which Icebreak can't use. Confirm in Discord's app, then try again."
 msgstr "Discord meminta kunci atau kunci keamanan, yang tidak dapat digunakan oleh Icebreak. Konfirmasi di aplikasi Discord, lalu coba lagi."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord tidak mengizinkan penggunaan aplikasi seperti Icebreak dengan akun pribadi. Jika kamu menautkan akun, akunmu bisa ditangguhkan."
 
@@ -2861,17 +2857,13 @@ msgstr "Discord menampilkan semuanya sebagai teks yang diketik. Nonaktif menampi
 msgid "Discord thinks {} may be spam"
 msgstr "Discord menganggap {} mungkin spam"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Discord token"
 msgstr "Token Discord"
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Discord voice and its level aren't available on this system yet."
 msgstr "Fitur suara Discord dan tingkatnya belum tersedia di sistem ini."
-
-#: crates/icebreak-rune-settings/src/signin.rs
-msgid "Discord wants to check you're a person before it links your account. Icebreak opened the check in your browser; linking finishes once it's solved."
-msgstr "Discord ingin memverifikasi bahwa Anda adalah orang sebelum menghubungkan akun Anda. Icebreak membuka verifikasi di browser Anda; penghubungan selesai setelah diselesaikan."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord's own app sends the channel's bitrate, 64 kbps unless the server changes it, and at most 384 kbps on a server with three boosts, which is as far as this goes."
@@ -3551,9 +3543,9 @@ msgstr "Untuk mikrofon yang diproses dengan EasyEffects dan sejenisnya. Menonakt
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Untuk mikrofon yang diproses dengan Equalizer APO dan sejenisnya. Menonaktifkan penangkal gema, penekanan kebisingan, peningkatan gain otomatis, penyesuaian suara, dan gerbang suara, sehingga aktivitas suara terus dikirim. Fitur push-to-talk tetap berfungsi. Mematikannya juga memungkinkan efek Windows berjalan, yang dibutuhkan oleh Equalizer APO."
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "For Discord's messages, pictures, captchas and the connections calls start with."
-msgstr "Untuk pesan, gambar, captcha, dan panggilan yang dimulai di Discord."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
+msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -3879,9 +3871,9 @@ msgstr "Kualitas lebih tinggi"
 msgid "Highest"
 msgstr "Paling tinggi"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Hints to your router that voice packets are high priority."
-msgstr "Memberi tanda kepada router bahwa paket suara memiliki prioritas tinggi."
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
+msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -3891,7 +3883,7 @@ msgstr "Tahan Alt di atas saluran atau DM untuk melihat pesan terbaru tanpa memb
 msgid "Hold shift when clearing embeds to skip this modal."
 msgstr "Tekan Shift saat menghapus embed untuk melewati modal ini."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "HOMESERVER"
 msgstr "SERVER UTAMA"
 
@@ -4010,6 +4002,10 @@ msgstr "Icebreak menggambar dengan CPU."
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak menggambar dengan GPU, dan dengan CPU jika tidak ada GPU yang dimulai."
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr ""
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4146,6 +4142,18 @@ msgstr "Tema telah diimpor {}."
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "Di Saluran Suara"
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In hex, sent before the packets above."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "In milliseconds, at most 500. Empty waits 50, as Drover does."
+msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "In order to change this setting, you must have 2FA enabled on your account."
@@ -4639,7 +4647,7 @@ msgstr "Terang"
 msgid "Line numbers beside code blocks of more than three lines. Copy leaves them out."
 msgstr "Nomor baris di samping blok kode lebih dari tiga baris. Salin tidak menyertakannya."
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link"
 msgstr "Hubungkan"
 
@@ -4655,7 +4663,7 @@ msgstr "Kirim tautan lagi"
 msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
 msgstr "Hubungkan akun Discord Anda untuk melihat server dan pesan pribadi di Icebreak, serta bergabung dengan panggilan. Login tetap ada di komputer ini."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
 msgstr "Hubungkan akun Discord Anda dengan ponsel Anda."
 
@@ -4663,7 +4671,7 @@ msgstr "Hubungkan akun Discord Anda dengan ponsel Anda."
 msgid "Linked Channel"
 msgstr "Saluran Terhubung"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Linking {}. Tap Log in on your phone to finish."
 msgstr "Menghubungkan {}. Klik Masuk di ponsel Anda untuk selesai."
 
@@ -4983,7 +4991,7 @@ msgstr "Tandai {} sebagai spoiler"
 msgid "Marketplace"
 msgstr "Pasar"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "MATRIX ID"
 msgstr "ID MATRIX"
 
@@ -5384,8 +5392,8 @@ msgid "Neon"
 msgstr "Neon"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
-msgid "Network"
-msgstr "Jaringan"
+msgid "Networks"
+msgstr ""
 
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
@@ -6019,7 +6027,7 @@ msgstr "pada @{}"
 msgid "On hover"
 msgstr "Saat dihover"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "On your phone, open Discord, go to Settings, tap Scan QR Code, and point the camera here. A new code replaces this one after a couple of minutes."
 msgstr "Di ponsel Anda, buka Discord, buka Pengaturan, ketuk Scan Kode QR, laluarahkan kamera ke sini. Kode baru akan menggantikan yang satu ini setelah beberapa menit."
 
@@ -6199,6 +6207,10 @@ msgstr "Pilihan keluaran"
 msgid "Overview"
 msgstr "Ringkasan"
 
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Packets"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Halaman {0} dari {1}"
@@ -6207,7 +6219,7 @@ msgstr "Halaman {0} dari {1}"
 msgid "Partnered or Verified servers must reach out to the Community team for ownership transfer requests. However, our Partner and Verified Server Programs are currently paused and not able to handle any requests."
 msgstr "Server bermitra atau terverifikasi harus menghubungi tim Komunitas untuk permintaan transfer kepemilikan. Namun, program Partner dan Verified Server saat ini sedang dihentikan dan tidak dapat menangani permintaan apa pun."
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "PASSWORD"
 msgstr "KATA SANDI"
 
@@ -6230,6 +6242,10 @@ msgstr "Tempelkan tautan undangan atau kode untuk bergabung ke server yang Anda 
 #: crates/icebreak-rune-plugins-ui/src/safe_mode.rs
 msgid "Paste the token or redirect URL"
 msgstr "Tempel token atau URL pengalihan"
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Pasting a token from another app can make Discord sign that app out. The QR code is the safe way to link."
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs
 msgid "Pause"
@@ -6600,7 +6616,7 @@ msgstr "Tips:"
 msgid "Protip: "
 msgstr "Tips: "
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Proxy"
 msgstr "Proxy"
 
@@ -6632,7 +6648,7 @@ msgstr "Tombol push to talk"
 msgid "Push to talk release delay"
 msgstr "Waktu penundaan pelepasan push to talk"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Quality of Service high packet priority"
 msgstr "Kualitas Layanan prioritas paket tinggi"
 
@@ -6752,11 +6768,11 @@ msgstr "Catat pesan suara"
 msgid "Records both channels of your microphone or audio interface and sends them apart."
 msgstr "Merekam kedua saluran mikrofon atau antarmuka suara dan mengirimkannya terpisah"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Recover"
 msgstr "Pulihkan"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Recovery key"
 msgstr "Kunci pemulihan"
 
@@ -7004,7 +7020,7 @@ msgstr "Memulai ulang…"
 msgid "Retry"
 msgstr "Coba lagi"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Retry saved session"
 msgstr "Coba sesi yang disimpan"
 
@@ -7136,7 +7152,7 @@ msgstr "Simpan {}"
 msgid "Saving..."
 msgstr "Disimpan..."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Scan it with the Discord app"
 msgstr "Scan dengan aplikasi Discord"
 
@@ -7368,7 +7384,7 @@ msgstr "Kirim Pesan di Thread"
 msgid "Send Messages in Threads and Posts"
 msgstr "Kirim Pesan di Thread dan Posting"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+#: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Send packets before joining a call"
 msgstr "Kirim paket sebelum bergabung dalam panggilan"
 
@@ -7724,7 +7740,7 @@ msgstr "Tampilkan tag server"
 msgid "Show Styles"
 msgstr "Tampilkan Gaya"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Show the code"
 msgstr "Tampilkan kode"
 
@@ -7772,15 +7788,15 @@ msgstr "Menampilkan pratinjau aliran Anda dengan resolusi dan frame rate yang se
 msgid "Sidebar and member list"
 msgstr "Sisi samping dan daftar anggota"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in"
 msgstr "Masuk"
 
-#: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Sign in to Icebreak"
 msgstr "Masuk ke Icebreak"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
 msgstr "Masuk dengan kata sandi Matrix Anda. Single sign-on belum tersedia."
 
@@ -7844,17 +7860,13 @@ msgstr "Solid"
 msgid "Solve the captcha in your browser"
 msgstr "Selesaikan captcha di browser Anda"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Some networks that block calls let them through after a few small packets."
-msgstr "Beberapa jaringan yang memblokir panggilan memungkinkan mereka melalui setelah beberapa paket kecil"
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Some networks that block calls let them through after a few small packets. Before a call connects, sends the packets below to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
+msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Some programs Icebreak takes for games aren't. Name one by its executable, a file name or a full path (Browse finds one), or by the name shown after Playing, and it isn't shown as the game you play."
 msgstr "Beberapa program yang dianggap Icebreak sebagai game sebenarnya bukan. Sebutkan satu dengan nama eksekusi, nama file, atau jalur lengkap (Browse mencari satu), atau dengan nama yang muncul setelah Playing, dan tidak ditampilkan sebagai game yang dimainkan."
-
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
-msgstr "Beberapa router atau penyedia layanan internet mungkin berperilaku salah saat pengaturan ini diatur. Efeknya muncul saat Anda bergabung kembali ke panggilan"
 
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "someone"
@@ -8416,11 +8428,11 @@ msgstr "Salinan papan klip tidak mengandung teks."
 msgid "The colours that run across a name with a gradient or holographic role colour."
 msgstr "Warna yang mengalir di sepanjang nama dengan gradasi atau warna peran holografik."
 
-#: crates/icebreak-discord-text/src/discord_link.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "The Discord token is stored in a file on this computer that only your user can read."
 msgstr "Token Discord disimpan dalam file di komputer ini yang hanya bisa dibaca oleh pengguna Anda."
 
-#: crates/icebreak-discord-text/src/discord_link.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "The Discord token is stored in the OS credential store."
 msgstr "Token Discord disimpan di penyimpanan kredensial sistem operasi."
 
@@ -8824,6 +8836,10 @@ msgstr "Server ini memiliki semua manfaat boost."
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Pengaturan ini secara otomatis dinonaktifkan karena pengaturan Reduced Motion Anda."
 
+#: crates/icebreak-rune-settings/src/settings/network.rs
+msgid "This takes effect when Icebreak starts again."
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "This theme doesn't set a window look, so yours shows."
 msgstr "Tema ini tidak menentukan tampilan jendela, jadi tampilan Anda yang terlihat."
@@ -8984,7 +9000,7 @@ msgstr "Ikon tray"
 msgid "Trending GIFs"
 msgstr "GIF Populer"
 
-#: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "Coba lagi"
 
@@ -9416,7 +9432,7 @@ msgstr "Gunakan kode yang dikirim ke ponsel Anda"
 msgid "Use a passkey or security key"
 msgstr "Gunakan passkey atau kunci keamanan"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Use a token"
 msgstr "Gunakan token"
 
@@ -9496,11 +9512,11 @@ msgstr "Gunakan Aktivitas Suara"
 msgid "Use your authenticator app"
 msgstr "Gunakan aplikasi autentikator Anda"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-matrix/src/chat/network.rs
 msgid "Use your existing Matrix account."
 msgstr "Gunakan akun Matrix Anda yang sudah ada"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Use your Matrix recovery key, or verify Icebreak in another client and check again."
 msgstr "Gunakan kunci pemulihan Matrix Anda, atau verifikasi Icebreak di klien lain dan cek kembali"
 
@@ -9572,7 +9588,7 @@ msgstr "Kode verifikasi telah dikirim."
 msgid "VERIFICATION LEVEL"
 msgstr "TINGKAT VERIFIKASI"
 
-#: crates/icebreak-rune-settings/src/signin_matrix.rs
+#: crates/icebreak-rune-settings/src/verify.rs
 msgid "Verify this device to send messages"
 msgstr "Verifikasi perangkat ini untuk mengirim pesan"
 
@@ -9739,6 +9755,10 @@ msgstr "Vote"
 #: crates/icebreak-rune-timeline/src/reactions.rs
 msgid "Votes"
 msgstr "Suara"
+
+#: crates/icebreak-discord-text/src/network/settings.rs
+msgid "Wait before the call finds its address"
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Waiting for stream..."
@@ -10603,6 +10623,10 @@ msgstr "{} memperbarui salinan ini."
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "{} Volume"
 msgstr "{} Volume"
+
+#: crates/icebreak-rune-settings/src/signin.rs
+msgid "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."
+msgstr ""
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "{} wants to message you"

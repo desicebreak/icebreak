@@ -11,9 +11,8 @@ pub struct Ui {
     pub invite_copied: Option<String>,
     /// The message the picker is choosing a reaction for (a forum post's).
     pub react_item: Option<String>,
-    /// Sign-in: Matrix's fields, and whether Discord's token field is open.
-    pub matrix: crate::ui::signin_matrix::Fields,
-    pub token_open: bool,
+    /// What's typed into the sign-in screen.
+    pub sign_in: crate::ui::signin::Fields,
     pub invite_open: bool,
     /// The tags picked in the thread-tags dialog, while it's open.
     pub tags: Vec<String>,
@@ -31,8 +30,7 @@ impl Default for Ui {
             invite_uses: 0,
             invite_copied: None,
             react_item: None,
-            matrix: Default::default(),
-            token_open: false,
+            sign_in: Default::default(),
             invite_open: false,
             tags: Vec::new(),
             tags_open: false,

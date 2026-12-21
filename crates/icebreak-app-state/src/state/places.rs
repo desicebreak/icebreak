@@ -5,15 +5,7 @@ use super::*;
 use icebreak_model::chat::ServerPrivacy;
 use icebreak_model::chat::{ChannelKind, ChannelSettings};
 
-/// A Discord category as the channel list heads its channels with it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ListedCategory {
-    /// Its room id, which its menu takes.
-    pub id: String,
-    pub name: String,
-    /// No channel sits in it, so it shows as its heading alone.
-    pub empty: bool,
-}
+pub use icebreak_model::chat::ListedCategory;
 
 /// The server menu's choices its header's dropdown lists, in its order.
 pub const HEADER: [MenuChoice; 12] = [

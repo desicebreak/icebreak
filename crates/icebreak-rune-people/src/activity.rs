@@ -2,9 +2,10 @@
 //! are playing, listening to or watching, as Discord's feed gives it. The
 //! eye hides the cards; the first three show until the panel is opened.
 
-use icebreak_app_state::{Action, AppState, Navigation, discord::parse_room};
+use icebreak_app_state::{Action, AppState, Navigation};
 use icebreak_discord_proto::activity_feed::Kind;
 use icebreak_model::chat::{ActivityKind, ChatMember, FeedEntry, Presence};
+use icebreak_model::ids::split_room;
 use icebreak_rune_kit::icons;
 use icebreak_text::{
     clock,
@@ -36,7 +37,7 @@ fn cards(state: &AppState, room: &str, members: &[ChatMember], now_ms: u64) -> V
     let Some((asked, people)) = &state.activity_people else {
         return Vec::new();
     };
-    let server = |room: &str| parse_room(room).map(|(server, _)| server.to_owned());
+    let server = |room: &str| split_room(room).map(|(server, _)| server.to_owned());
     if server(asked) != server(room) {
         return Vec::new();
     }

@@ -110,7 +110,13 @@ struct LogFile {
 
 impl LogFile {
     fn open(root: &Path) -> io::Result<Self> {
-        std::fs::create_dir_all(root)?;
+        // The first line logged can come before `prepare`: the folder is
+        // made readable only by its owner here too, as Matrix asks of it.
+        let mut folder = std::fs::DirBuilder::new();
+        folder.recursive(true);
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
+        folder.create(root)?;
         let path = root.join(LOG_NAME);
         let append = std::fs::OpenOptions::new()
             .create(true)
@@ -479,5 +485,16 @@ mod tests {
         log.clear().unwrap();
         log.append(b"after clear\n").unwrap();
         assert_eq!(recent(folder.path()).unwrap(), "after clear\n");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn a_folder_the_log_makes_is_readable_only_by_its_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().join("data");
+        LogFile::open(&root).unwrap();
+        let mode = std::fs::metadata(&root).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
     }
 }

@@ -7,7 +7,7 @@ use super::*;
 fn a_room_shows_beside_the_friends_list() {
     use icebreak_app_state::plugins::state::AppCall;
     let mut app = unread_and_a_discord_dm();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
+    app.apply(matrix_index(icebreak_model::chat::RoomIndex {
         rooms: vec![
             icebreak_model::chat::ChatRoom {
                 network: icebreak_model::network::Network::Discord,
@@ -30,12 +30,12 @@ fn a_room_shows_beside_the_friends_list() {
         },
     );
     assert!(matches!(answer, HostReturn::Ok(_)), "{answer:?}");
-    app.dispatch(AppAction::Navigate(
+    app.dispatch(AppAction::Overlay(OverlayAction::Navigate(
         icebreak_app_state::Navigation::DirectMessages,
-    ));
-    app.dispatch(AppAction::OpenDmScreen(
+    )));
+    app.dispatch(AppAction::Overlay(OverlayAction::OpenDmScreen(
         icebreak_app_state::DmScreen::Friends,
-    ));
+    )));
     assert_eq!(app.state.selected, None, "the friends list");
     assert!(
         app.state
@@ -103,7 +103,7 @@ fn a_click_on_a_plugins_notification_opens_its_room() {
     assert!(matches!(answer, HostReturn::Error { .. }));
 
     assert_ne!(app.state.selected.as_deref(), Some("discord:@me:7"));
-    app.dispatch(AppAction::PluginInput(
+    app.dispatch(AppAction::Overlay(OverlayAction::PluginInput(
         icebreak_plugins_ui::Input::Clicked {
             plugin: plugin().to_string(),
             notification: true,
@@ -112,7 +112,7 @@ fn a_click_on_a_plugins_notification_opens_its_room() {
             message: None,
             toast: None,
         },
-    ));
+    )));
     assert_eq!(app.state.selected.as_deref(), Some("discord:@me:7"));
 }
 
@@ -197,7 +197,7 @@ fn a_plugin_reads_the_reactions_the_open_timeline_holds() {
 #[test]
 fn a_plugin_changes_a_server_only_where_the_person_may() {
     let mut app = connected();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
+    app.apply(matrix_index(icebreak_model::chat::RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
         servers: vec![icebreak_model::chat::ChatServer {
             id: "discord:10".into(),
@@ -264,11 +264,14 @@ fn a_decorator_is_told_the_author_by_id() {
 #[test]
 fn a_plugin_is_given_the_accounts_own_id() {
     let mut app = new_application();
-    app.apply(Event::Connected {
-        user: "Discord".into(),
-        trusted: true,
-        storage: "test",
-    });
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::Connected {
+            user: "Discord".into(),
+            trusted: true,
+            storage: "test",
+        },
+    ));
     assert_eq!(
         icebreak_app_plugins::events::plugin_account(&app.state),
         None
@@ -278,7 +281,7 @@ fn a_plugin_is_given_the_accounts_own_id() {
         Some(true),
         "account_ready waits for Discord to say whose account it is"
     );
-    app.state.discord_user = Some("1111".into());
+    app.state.discord_mut().user = Some("1111".into());
     assert_eq!(
         icebreak_app_plugins::events::plugin_account(&app.state).as_deref(),
         Some("1111")
@@ -317,7 +320,7 @@ fn a_reaction_takes_every_shape_and_adds_only_when_asked() {
             add,
         };
     let sent = |effects: &[AppEffect]| match effects {
-        [AppEffect::Backend(Command::React { key, .. })] => Some(key.clone()),
+        [AppEffect::Backend(Command::Room(RoomCommand::React { key, .. }))] => Some(key.clone()),
         _ => None,
     };
     for shape in ["pog:10", "<a:pog:10>", "a:pog:10", ":pog:"] {
@@ -345,7 +348,7 @@ fn a_reaction_takes_every_shape_and_adds_only_when_asked() {
 #[test]
 fn a_server_is_reached_by_its_bare_id() {
     let mut app = connected();
-    app.apply(Event::Rooms(icebreak_model::chat::RoomIndex {
+    app.apply(matrix_index(icebreak_model::chat::RoomIndex {
         rooms: vec![preview_room("dm", "DM", true, 2)],
         servers: vec![icebreak_model::chat::ChatServer {
             id: "discord:10".into(),

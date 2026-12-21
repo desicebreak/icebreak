@@ -1,7 +1,7 @@
 //! My Account: this account's card with its profile and status, reconnect
 //! and sign out; and Discord's "Change your username" dialog over Settings.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_text::i18n::tr;
 use rune::{El, TextEdit, col, row, text};
 
@@ -33,13 +33,14 @@ fn edit_username(w: &mut Window) {
     let current = w
         .client
         .state()
-        .account_username
+        .discord()
+        .username
         .clone()
         .unwrap_or_default();
     w.areas.profile.username_text = TextEdit::new(current);
     w.areas.profile.password_text = TextEdit::new("").secure();
     w.areas.profile.username = Some(UsernameDraft { submitted: false });
-    w.dispatch(Action::ClearUsernameError);
+    w.dispatch(Action::Place(PlaceAction::ClearUsernameError));
 }
 
 /// It stays open while Discord answers, as Discord's does.
@@ -48,7 +49,7 @@ fn cancel_username(w: &mut Window) {
         return;
     }
     w.areas.profile.username = None;
-    w.dispatch(Action::ClearUsernameError);
+    w.dispatch(Action::Place(PlaceAction::ClearUsernameError));
 }
 
 /// Escape closes the username dialog.
@@ -70,10 +71,10 @@ fn save_username(w: &mut Window) {
         return;
     }
     draft.submitted = true;
-    let action = Action::ChangeUsername {
+    let action = Action::Place(PlaceAction::ChangeUsername {
         username: ui.username_text.text.clone(),
         password: ui.password_text.text.clone(),
-    };
+    });
     w.dispatch(action);
 }
 
@@ -168,13 +169,14 @@ pub fn username_dialog(w: &Window) -> Option<El> {
 pub(super) fn page(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let linked = state.discord_linked || state.servers.iter().any(|server| server.discord);
+    let linked = state.discord().linked || state.servers.iter().any(|server| server.discord);
     let name = state
-        .account_name
+        .discord()
+        .name
         .clone()
-        .or_else(|| state.account.clone())
+        .or_else(|| state.primary().signed_in.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
-    let detail = state.account.as_deref().unwrap_or("");
+    let detail = state.primary().signed_in.as_deref().unwrap_or("");
     let hidden = w.prefs.streamer.on;
     let mut identity = row()
         .w_full()
@@ -182,10 +184,10 @@ pub(super) fn page(w: &Window) -> El {
         .items_center()
         .child(avatar(
             w,
-            state.account_avatar.as_deref(),
+            state.discord().avatar.as_deref(),
             &name,
             64.0,
-            Some(dot(state.discord_presence, state.preview)),
+            Some(dot(state.discord().presence, state.preview)),
             look.raised,
         ))
         .child(
@@ -204,7 +206,7 @@ pub(super) fn page(w: &Window) -> El {
             Kind::Plain,
             |w| {
                 w.settings.open = false;
-                w.dispatch(Action::EditProfile);
+                w.dispatch(Action::Place(PlaceAction::EditProfile));
             },
         ));
     }
@@ -216,7 +218,7 @@ pub(super) fn page(w: &Window) -> El {
             Some(if hidden {
                 tr("Hidden by streamer mode")
             } else {
-                state.account_username.as_deref().unwrap_or(tr("Not set"))
+                state.discord().username.as_deref().unwrap_or(tr("Not set"))
             }),
             Some(small_button(
                 look,
@@ -235,7 +237,7 @@ pub(super) fn page(w: &Window) -> El {
             Some(small_button(
                 look,
                 "account/custom-status-edit",
-                if state.custom_status.is_some() {
+                if state.discord().custom_status.is_some() {
                     tr("Change custom status")
                 } else {
                     tr("Set a custom status")
@@ -243,13 +245,13 @@ pub(super) fn page(w: &Window) -> El {
                 Kind::Plain,
                 |w| {
                     w.settings.open = false;
-                    w.dispatch(Action::OpenStatusEditor);
+                    w.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
                 },
             )),
         ));
     }
     let mut device = Vec::new();
-    if let Some(storage) = state.storage {
+    if let Some(storage) = state.primary().storage {
         device.push(setting(
             look,
             tr("Where your login is kept"),

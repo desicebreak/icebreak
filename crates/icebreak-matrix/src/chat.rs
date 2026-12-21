@@ -1,4 +1,4 @@
-//! Matrix in the chat actor: the signed-in session, its rooms and timelines.
+//! Matrix's session: the signed-in account, its rooms and timelines.
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -59,32 +59,24 @@ use icebreak_model::{
     chat::{
         Attachment, ChatMember, ChatMessage, ChatRoom, ChatServer, Contact, Delivery,
         MAX_MESSAGE_BYTES, MAX_PREVIEW_DOWNLOAD_BYTES, Picture, Placement, Reaction, Reactor,
-        Reacts, Reply, Role, RoomIndex, notification_text, plain_snippet, sort_members,
+        Reacts, Reply, Role, RoomIndex, notification_text, plain_snippet, share_slice,
+        sort_members,
     },
     network::Network,
     voice,
 };
 use icebreak_protocol::chat::{
-    Command, Direction, Event, ForwardFailure, History, Notification, Start,
+    AccountCommand, AccountEvent, AccountView, Command, Connection, Direction, Event,
+    ForwardFailure, History, MediaCommand, MediaEvent, Notification, PeopleCommand, PeopleEvent,
+    RoomCommand, RoomEvent, SignedIn, ViewChanges,
 };
+
+use icebreak_protocol::backend::{CallOffer, Which};
 
 use crate::{
     media,
-    session::{Session, SessionLease, SessionSync},
+    session::{Session, SessionSync},
 };
-
-/// The voice worker the chat actor drives: what Matrix asks of it while the
-/// account signs in and out, recovers its keys and checks its trust.
-pub trait VoiceControl {
-    /// Sends `command` to the worker, which says whether it is still running.
-    fn command(&self, command: voice::Command) -> bool;
-    /// Whether a call is joined or joining.
-    fn active(&self) -> bool;
-    /// Waits for the worker to leave its call and end.
-    fn stop(&mut self) -> impl Future<Output = ()>;
-    /// Starts the worker again after `stop`, as after a failed sign-out.
-    fn restart(&mut self, session: SessionLease);
-}
 
 /// Synapse's default upload limit; the send queue holds the whole file in memory.
 const MAX_ATTACHMENT_BYTES: u64 = 50 * 1024 * 1024;
@@ -117,7 +109,7 @@ impl OpenRoom {
         self.timeline.room().room_id().as_str()
     }
 
-    /// How the timeline reaches the room's ends, for [`Event::HistoryLoaded`].
+    /// How the timeline reaches the room's ends, for [`RoomEvent::HistoryLoaded`].
     fn history(&self) -> History {
         History::Loaded {
             start: self.start,
@@ -171,15 +163,20 @@ impl OpenRoom {
     }
 }
 
-/// Restore the saved session or sign in.
-pub async fn open(root: PathBuf, start: Start) -> anyhow::Result<Session> {
-    match start {
-        Start::Restore => Session::restore(root).await,
-        Start::Login {
-            homeserver,
-            username,
-            password,
-        } => Session::login(root, &homeserver, &username, &password).await,
+/// Restore the saved session or sign in, with the answers to the fields
+/// `homeserver`, `username` and `password`.
+pub async fn open(root: PathBuf, which: Which) -> anyhow::Result<Session> {
+    match which {
+        Which::Saved => Session::restore(root).await,
+        Which::SignIn(answers) => {
+            Session::login(
+                root,
+                answers.get("homeserver"),
+                answers.get("username"),
+                answers.get("password"),
+            )
+            .await
+        }
     }
 }
 
@@ -192,7 +189,7 @@ impl Drop for AbortOnDrop {
     }
 }
 
-/// What woke the Matrix side of the chat actor.
+/// What woke Matrix's session.
 pub enum Wake {
     Rooms,
     Members(String),
@@ -201,10 +198,12 @@ pub enum Wake {
     QueueError(Result<SendQueueRoomError, broadcast::error::RecvError>),
     RetryQueue,
     Sync(State),
+    /// A room's power levels changed.
+    Powers(OwnedRoomId),
 }
 
 /// The signed-in Matrix account: sync, the room list, the open room and the
-/// send queue. The chat actor owns it beside Discord and voice.
+/// send queue. Matrix's session (`network`) owns it.
 pub struct Matrix {
     session: Session,
     client: Client,
@@ -228,12 +227,18 @@ pub struct Matrix {
     online: bool,
     restart_sync: bool,
     stale_voice_checked: bool,
+    powers: Powers,
+    /// What the account looks like now, as last sent.
+    view: Arc<AccountView>,
 }
 
 mod attachments;
 mod command;
 mod items;
 mod lifecycle;
+mod matrix_calls;
+pub(crate) mod network;
+mod power;
 mod room;
 mod sending;
 #[cfg(test)]
@@ -243,6 +248,9 @@ mod timeline;
 use attachments::*;
 pub use items::item_key;
 use items::*;
+pub use matrix_calls::MatrixCalls;
+pub use network::MatrixNetwork;
+use power::*;
 use room::*;
 use sending::*;
 use timeline::*;

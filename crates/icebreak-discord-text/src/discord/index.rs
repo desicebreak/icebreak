@@ -1,7 +1,7 @@
 use super::*;
 #[cfg(test)]
 use icebreak_model::chat::sync_list;
-use icebreak_model::chat::{ServerFolder, ServerTag, share_list};
+use icebreak_model::chat::{ServerFolder, share_list};
 
 /// When the session of a voice channel with people in it started; none
 /// once it's empty, though Discord's word that it ended may lag.
@@ -25,15 +25,7 @@ pub(super) fn in_voice(snapshot: &Snapshot, channel: &str) -> Vec<VoicePerson> {
         .collect()
 }
 
-/// A server tag as Icebreak's chat shows it.
-pub fn server_tag(tag: Option<icebreak_discord_proto::message::Tag>) -> Option<ServerTag> {
-    let tag = tag?;
-    Some(ServerTag {
-        text: tag.text,
-        badge: tag.badge,
-        guild: tag.guild,
-    })
-}
+pub use icebreak_discord_proto::threads::server_tag;
 
 /// Discord's presence as Icebreak's chat names it.
 pub fn presence(
@@ -85,7 +77,7 @@ pub fn index(snapshot: &Snapshot, show_hidden: bool) -> (Vec<Arc<ChatRoom>>, Vec
 }
 
 /// [`index`], kept between snapshots: each server's rooms are made again
-/// only when the server, this account's marks in it, who is in its voice
+/// only when the server, this account or its marks in it, who is in its voice
 /// channels or its listed member count changed, so a large account's
 /// thousands of channels aren't remade for every change. Rooms and servers
 /// that come out the same as before are kept, so the application's lists go
@@ -206,14 +198,14 @@ impl Indexed {
 
 impl Index {
     /// The DMs, then each server's rooms, as listed from the last snapshot.
-    pub fn rooms(&self) -> impl Iterator<Item = &Arc<ChatRoom>> {
+    pub fn rooms(&self) -> impl Iterator<Item = &Arc<ChatRoom>> + Clone {
         self.dms
             .iter()
             .chain(self.servers.iter().flat_map(|indexed| &indexed.rooms))
     }
 
     /// The servers, as listed from the last snapshot.
-    pub fn servers(&self) -> impl Iterator<Item = &Arc<ChatServer>> {
+    pub fn servers(&self) -> impl Iterator<Item = &Arc<ChatServer>> + Clone {
         self.servers.iter().map(|indexed| &indexed.server)
     }
 
@@ -225,6 +217,11 @@ impl Index {
             .as_ref()
             .map_or(0, |account| account.premium_type);
         let me = snapshot.user_id.as_deref().unwrap_or_default();
+        // What a server's rooms allow is this account's: another's, or
+        // the account becoming known, makes them again.
+        if self.me != me {
+            self.servers.clear();
+        }
         let mut kept: std::collections::HashMap<String, Indexed> =
             std::mem::take(&mut self.servers)
                 .into_iter()

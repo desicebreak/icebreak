@@ -335,7 +335,7 @@ mod tests {
     fn event(kind: EventKind, room: Option<&str>) -> EventEnvelope {
         EventEnvelope {
             kind,
-            network: Network::Discord,
+            network: Network::new("discord"),
             at: 0,
             room: room.map(str::to_owned),
             author: None,

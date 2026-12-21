@@ -7,7 +7,7 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{
     Action, AppState, BAN_HISTORY, MenuChoice, OwnershipInput, PersonAsk, PersonDialog, Relation,
-    TIMEOUT_TIMES,
+    SettingsAction, TIMEOUT_TIMES,
 };
 use icebreak_protocol::chat::MemberChange;
 use icebreak_rune_kit::icons;
@@ -58,7 +58,7 @@ impl WindowPersonDialog for Window {
             self.prefs.set_skip_call_prompt(true);
         }
         let text = self.person_text.edit.text.clone();
-        self.dispatch(Action::AnswerPerson(text));
+        self.dispatch(Action::Settings(SettingsAction::AnswerPerson(text)));
     }
 }
 
@@ -98,26 +98,28 @@ pub fn moderation(w: &Window, user: &str) -> Vec<El> {
 
 /// What a moderation choice of a member's menu sends.
 fn chosen(place: &str, user: &str, choice: MenuChoice) -> Action {
-    let ask = |ask| Action::AskMember {
-        place: place.to_owned(),
-        user: user.to_owned(),
-        ask,
+    let ask = |ask| {
+        Action::Settings(SettingsAction::AskMember {
+            place: place.to_owned(),
+            user: user.to_owned(),
+            ask,
+        })
     };
     match choice {
         MenuChoice::Timeout => ask(PersonAsk::Timeout),
-        MenuChoice::RemoveTimeout => Action::ChangeMember {
+        MenuChoice::RemoveTimeout => Action::Settings(SettingsAction::ChangeMember {
             place: place.to_owned(),
             user: user.to_owned(),
             change: MemberChange::Timeout {
                 until_ms: None,
                 reason: String::new(),
             },
-        },
+        }),
         MenuChoice::Kick => ask(PersonAsk::Kick),
         MenuChoice::Ban => ask(PersonAsk::Ban),
-        MenuChoice::TransferOwnership => {
-            Action::Ownership(OwnershipInput::Transfer(user.to_owned()))
-        }
+        MenuChoice::TransferOwnership => Action::Settings(SettingsAction::Ownership(
+            OwnershipInput::Transfer(user.to_owned()),
+        )),
         _ => ask(PersonAsk::ServerNickname),
     }
 }
@@ -173,7 +175,9 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
                     .radius(6.0)
                     .fill(if chosen { look.active } else { look.sidebar })
                     .hover(look.hover)
-                    .on_press(move |w: &mut Window| w.dispatch(Action::ChoosePersonOption(index)))
+                    .on_press(move |w: &mut Window| {
+                        w.dispatch(Action::Settings(SettingsAction::ChoosePersonOption(index)));
+                    })
                     .child(
                         el().size(16.0, 16.0)
                             .children(
@@ -277,7 +281,7 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
                 "person-dialog/cancel",
                 tr("Cancel"),
                 Kind::Plain,
-                |w| w.dispatch(Action::ClosePersonDialog),
+                |w| w.dispatch(Action::Settings(SettingsAction::ClosePersonDialog)),
             ))
             .child(confirm),
     );

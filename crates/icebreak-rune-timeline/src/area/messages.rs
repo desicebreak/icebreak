@@ -4,7 +4,7 @@
 
 use crate::message_keys::WindowMessageKeys;
 use crate::reactions::WindowReactions;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PickerAction, PlaceAction};
 use icebreak_rune_kit::times::WindowTimes2;
 use rune::{El, TextEdit, Tx};
 
@@ -17,11 +17,11 @@ use icebreak_rune_kit::window::Window;
 pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
         Layer::Dialog if w.client.state().add_people.is_some() => {
-            w.dispatch(Action::CloseAddPeople);
+            w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
             true
         }
         Layer::Dialog if w.client.state().reactions.is_some() => {
-            w.dispatch(Action::CloseReactions);
+            w.dispatch(Action::Picker(PickerAction::CloseReactions));
             true
         }
         Layer::Menu => {
@@ -55,7 +55,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
         && query != w.areas.messages.people.text
     {
         let query = w.areas.messages.people.text.clone();
-        w.dispatch(Action::AddPeopleQuery(query));
+        w.dispatch(Action::Place(PlaceAction::AddPeopleQuery(query)));
     }
     let day = w.sync_day(tx);
     let stepped = w.sync_keys();

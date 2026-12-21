@@ -92,6 +92,7 @@ pub(super) fn view(w: &Window, plugin: &Installed) -> El {
                     .color(look.muted),
             ),
     );
+    out = out.child(super::networks(w, plugin));
     if !plugin.description.is_empty() {
         out = out.child(
             text(&plugin.description)

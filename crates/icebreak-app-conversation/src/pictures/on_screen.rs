@@ -33,24 +33,27 @@ pub(super) fn pictures_on_screen<'a>(
         .iter()
         .filter(move |_| list_avatars)
         .filter_map(|server| server.icon.as_deref())
-        .chain(state.account_avatar.as_deref())
+        .chain(state.discord().avatar.as_deref())
         // The accounts the switcher lists.
         .chain(
             state
-                .discord_accounts
+                .discord()
+                .saved
                 .iter()
                 .filter_map(|account| account.avatar.as_deref()),
         )
-        .chain(cosmetics.decoration(state.account_decoration.as_deref()))
+        .chain(cosmetics.decoration(state.discord().decoration.as_deref()))
         .chain(
             state
-                .account_profile
+                .discord()
+                .profile
                 .iter()
                 .filter_map(move |profile| cosmetics.background(profile.banner.as_deref())),
         )
         .chain(
             state
-                .account_nameplate
+                .discord()
+                .nameplate
                 .as_ref()
                 .filter(|_| !state.hide_nameplates)
                 .map(|plate| &*plate.picture),
@@ -91,6 +94,7 @@ pub(super) fn pictures_on_screen<'a>(
         )
         .chain(
             state
+                .discord()
                 .friend_requests
                 .iter()
                 .filter(move |_| list_avatars)
@@ -99,6 +103,7 @@ pub(super) fn pictures_on_screen<'a>(
         )
         .chain(
             state
+                .discord()
                 .friends
                 .iter()
                 .filter(move |_| list_avatars)

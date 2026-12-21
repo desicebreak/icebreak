@@ -4,7 +4,7 @@
 //! details; someone's volumes are `person.rs`.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, MenuChoice};
+use icebreak_app_state::{Action, MenuChoice, PlaceAction};
 use icebreak_audio::meter::InputMeter;
 use icebreak_model::voice::Command;
 use icebreak_text::i18n::tr;
@@ -214,7 +214,7 @@ fn more_options(w: &Window) -> Option<El> {
                         return;
                     };
                     close(w);
-                    w.dispatch(Action::OpenInvite(room));
+                    w.dispatch(Action::Place(PlaceAction::OpenInvite(room)));
                 }),
             ))
             .child(line(look));

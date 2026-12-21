@@ -33,8 +33,12 @@ impl PluginState {
 
     /// Runs one command: the helper calls the plugin, and its answer comes
     /// back as [`Notice::Command`].
-    pub fn run_command(&mut self, plugin: &PluginId, invocation: CommandInvocation) {
-        self.bridge.run_command(plugin, invocation);
+    pub fn run_command(
+        &mut self,
+        plugin: &PluginId,
+        invocation: CommandInvocation,
+    ) -> Result<(), String> {
+        self.bridge.run_command(plugin, invocation)
     }
 
     /// Hands a plugin what the person did with something it drew: a menu row

@@ -1,9 +1,10 @@
 //! Headless tests for Threads, Forum channels, Create Poll modal, New DM modal,
 //! and composer mention autocomplete.
+use icebreak_model::capability::Capability;
 
 use std::sync::Arc;
 
-use icebreak_app_state::{Action, ForumView, Navigation, NewDm};
+use icebreak_app_state::{Action, ForumView, Navigation, NewDm, OverlayAction};
 use icebreak_model::{
     chat::{ChatMessage, Contact, ListedThread, MentionGroup, ThreadLink},
     network::Network,
@@ -37,7 +38,7 @@ fn thread_link_opens_aside_panel_syncs_draft_and_closes_on_escape() {
     let thread_id = "discord:10:thread-1".to_owned();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         if let Some(selected) = state.selected.clone()
             && let Some(room) = state.rooms.iter_mut().find(|r| r.id == selected)
         {
@@ -52,7 +53,7 @@ fn thread_link_opens_aside_panel_syncs_draft_and_closes_on_escape() {
         thread_room.forum = false;
         thread_room.read_only = false;
         thread_room.parent = state.selected.clone();
-        thread_room.capabilities.threads = true;
+        thread_room.capabilities.insert(Capability::Threads);
         state.rooms.push(Arc::new(thread_room));
         let msgs = Arc::make_mut(&mut state.messages);
         if let Some(last) = msgs.last_mut() {
@@ -121,7 +122,7 @@ fn forum_channel_renders_posts_and_new_post_form_discard_flow() {
     let post_id = "discord:10:post-1".to_owned();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         let mut forum_room = (*state.rooms[0]).clone();
         forum_room.id = forum_id.clone();
         forum_room.name = "showcase".into();
@@ -130,7 +131,7 @@ fn forum_channel_renders_posts_and_new_post_form_discard_flow() {
         forum_room.voice = false;
         forum_room.forum = true;
         forum_room.read_only = false;
-        forum_room.capabilities.threads = true;
+        forum_room.capabilities.insert(Capability::Threads);
         state.rooms.push(Arc::new(forum_room));
         state.selected = Some(forum_id.clone());
         let mut forum = ForumView::default();
@@ -191,12 +192,13 @@ fn create_poll_modal_edits_question_answers_and_closes_on_escape() {
     let mut runtime = preview();
     {
         let state = &mut runtime.state.client.app.state;
-        state.discord_online = true;
+        state.discord_mut().online = true;
         if let Some(selected) = state.selected.clone()
             && let Some(room) = state.rooms.iter_mut().find(|r| r.id == selected)
         {
             let r = Arc::make_mut(room);
             r.network = Network::Discord;
+            r.capabilities = Network::Discord.capabilities();
             r.direct = true;
         }
     }
@@ -277,7 +279,9 @@ fn new_dm_modal_and_mention_autocomplete_work() {
 
     runtime
         .state
-        .dispatch(Action::Navigate(Navigation::DirectMessages));
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 

@@ -325,7 +325,7 @@ fn a_plugin_makes_at_most_64_changes() {
 fn when_matches_each_field_given() {
     let roles = ["7".to_owned()];
     let subject = Subject {
-        network: NetworkName::Discord,
+        network: "discord",
         own: false,
         dm: true,
         roles: &roles,
@@ -335,6 +335,8 @@ fn when_matches_each_field_given() {
     let when = |json: &str| serde_json::from_str::<When>(json).unwrap();
     assert!(when(r#"{ "network": "discord", "own": false, "role": "7" }"#).matches(&subject));
     assert!(!when(r#"{ "network": "matrix" }"#).matches(&subject));
+    // A network the build doesn't have never matches.
+    assert!(!when(r#"{ "network": "fluxer" }"#).matches(&subject));
     assert!(!when(r#"{ "dm": false }"#).matches(&subject));
     assert!(!when(r#"{ "is_bot": true }"#).matches(&subject));
     assert!(!when(r#"{ "role": "8" }"#).matches(&subject));

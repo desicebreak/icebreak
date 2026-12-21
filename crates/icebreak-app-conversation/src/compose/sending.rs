@@ -1,4 +1,5 @@
 //! Staging files and sending what the composer holds.
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::{MAX_MESSAGE_BYTES, OutgoingFile};
@@ -75,7 +76,7 @@ impl ComposeSendActions for Application {
             .rooms
             .iter()
             .find(|listed| listed.id == room)
-            .is_some_and(|listed| listed.capabilities.spoilers);
+            .is_some_and(|listed| listed.capabilities.contains(Capability::Spoilers));
         if spoilers
             && let Some(file) = self
                 .state
@@ -191,12 +192,12 @@ impl ComposeSendActions for Application {
         compose: Option<Compose>,
         files: Vec<OutgoingFile>,
     ) -> Vec<Effect> {
-        // Discord's `@silent` at the start sends a message that notifies
-        // nobody; Matrix has no such thing. An edit can't change it.
+        // `@silent` at the start sends a message that notifies nobody, where
+        // the network has that (Discord; Matrix has no such thing). An edit can't change it.
         let silent_text = draft
             .strip_prefix("@silent")
             .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
-            .filter(|_| Network::of(&id) == Network::Discord);
+            .filter(|_| Network::of(&id).info().rooms.contains(Capability::Silent));
         let silent = silent_text.is_some();
         let text = silent_text.map_or(draft.as_str(), str::trim_start);
         let body = self.outgoing_body(&id, text, Vec::new());
@@ -276,7 +277,7 @@ impl ComposeSendActions for Application {
         } else {
             vec![]
         };
-        effects.push(Effect::Backend(Command::Send {
+        effects.push(Effect::Backend(Command::Room(RoomCommand::Send {
             room: id,
             body,
             options: SendOptions {
@@ -288,7 +289,7 @@ impl ComposeSendActions for Application {
                 _ => None,
             },
             files,
-        }));
+        })));
         effects
     }
 

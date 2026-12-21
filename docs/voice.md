@@ -79,15 +79,20 @@ preview there until stopped, or until settings close. An unplugged camera
 gives way to the first one listed until it returns, as audio devices do.
 `--audio-devices` lists cameras too.
 
-Icebreak films through libwebrtc's own capture module, which its libwebrtc
-archive already holds (`crates/icebreak-media/native/camera.cc`), through V4L2 on
-Linux and DirectShow on Windows. The module reads the device on a thread of its
-own. Icebreak registers for the device's raw frames, so the module hands over
-the driver's buffer without converting it, and libyuv converts each one (YUY2,
-MJPEG, NV12, RGB and the rest) into the same I420 buffer, frame after frame. It
-asks for 1280×720 at 30 frames a second, as Discord's client films without
-Nitro and as LiveKit's default camera does, and scales down a camera that can't
-film that small.
+On Linux, Icebreak films through PipeWire, from the nodes the session manager
+makes for V4L2 and libcamera cameras, in Rust (`camera/pipewire.rs`), on a
+thread of the camera's own. Each picture comes in YUY2, NV12 or I420, as the
+camera filmed it, and goes on that way to a GPU's encoder, which uploads and
+converts it ([Cameras on Linux](client/video.md#cameras-on-linux)); LiveKit,
+which takes I420, gets YUY2 and NV12 converted by libyuv. A camera that films
+only MJPEG isn't offered. On Windows, Icebreak films through libwebrtc's own
+capture module, which its libwebrtc archive already holds
+(`crates/icebreak-media/native/camera.cc`): Icebreak registers for the device's
+raw frames, so the module hands over the driver's buffer without converting
+it, and libyuv converts each one (YUY2, MJPEG, NV12, RGB and the rest) into the
+same I420 buffer, frame after frame. Either asks for 1280×720 at 30 frames a
+second, as Discord's client films without Nitro and as LiveKit's default
+camera does, and scales down a camera that can't film that small.
 
 A picture on screen, such as the preview, is a `picture::Feed`: whoever makes
 the frames converts each straight to RGBA at the size it shows, in one of at
@@ -146,26 +151,24 @@ sight, or muted, is paused at the server: nothing arrives to decode, and its
 buffers go. `testing/measure_cameras.py` measures a five-person call as the
 others' cameras and then Alice's turn on.
 
-In a Discord call, Icebreak encodes the camera in H264 itself and sends it over
+In a Discord call, Icebreak encodes the camera in H264 itself, on a GPU on
+Linux, and sends it over
 the call's own voice connection, and decodes each remote camera on one
 thread, into its tile's feed; [Camera video](discord/voice.md#camera-video)
 has the details.
 
-libwebrtc's module was chosen over V4L2 directly, PipeWire's camera portal
-and nokhwa: it adds no dependency, converts once into a reused buffer where
-nokhwa makes a new one each frame, and films on Windows too.
+PipeWire on Linux is the library a screen share reads already, sees every
+camera the session manager does, V4L2 or libcamera, and needs no dialog
+outside a sandbox; in one, the camera portal hands over the same kind of
+PipeWire remote.
 
-The portal is in the same module: `VideoCaptureOptions` with PipeWire allowed
-asks it over D-Bus, as screen sharing asks its own portal. Icebreak will turn it
-on when it ships in a sandbox; until then V4L2 needs no dialog.
-
-On Windows the same module films through DirectShow (`VideoCaptureDS`), from
+On Windows libwebrtc's module films through DirectShow (`VideoCaptureDS`), from
 the Windows libwebrtc archive, and libyuv flips DirectShow's bottom-up RGB in
 the same conversion. The module's device list joins COM's multithreaded
 apartment on the thread that opens a camera, and leaves it on the thread that
 closes it. A camera there is opened, kept and closed by a thread of its own,
-`icebreak-camera`, so no other thread's apartment is joined or left by mistake;
-it's one thread more than on Linux, parked while the camera films. A camera's
+`icebreak-camera`, so no other thread's apartment is joined or left by mistake,
+and it stays parked while the camera films. A camera's
 id is its device path (`\\?\usb#vid_…&pid_…#…`), which stays the same across
 restarts; a camera without a serial number may get a new one in another USB
 port, and the first camera stands in until it's chosen again. A camera
@@ -175,7 +178,10 @@ aren't listed. [Windows beta](windows-beta.md#cameras-on-windows) has what
 was checked under Wine.
 
 `ICEBREAK_CAMERA_TEST_PATTERN=1` adds a "Test pattern" camera that films moving
-bars, for tests and machines without a camera. `cargo test -p icebreak-core
+bars, for tests and machines without a camera. On Linux, `cargo run -p
+icebreak-media-hw --example test_screen_source --features
+vaapi,vulkan,screencast,fixtures -- camera yuy2` adds a PipeWire camera that
+films the test picture until its input closes. `cargo test -p icebreak-media
 films_a_real_camera -- --ignored` films the first real camera for a second,
 or the first whose name holds `ICEBREAK_TEST_CAMERA`; a V4L2 loopback device fed
 by `ffmpeg -re -f lavfi -i testsrc2=size=1280x720:rate=30 -pix_fmt yuyv422 -f
@@ -323,21 +329,25 @@ stays in the platform module on Linux and Windows: hearing other
 applications' sound for Go Live (`others`, `playback_apps`, Windows'
 `window_audio`), and raising audio threads' priority.
 
-A device is named by the id LiveKit lists. cpal's PulseAudio host describes
+A device is named by the id `audio_io::listing` lists: cpal's, as `name:` and
+the server's description on Linux and the endpoint's id on Windows, the ids
+libwebrtc gives the same devices; or, in a build with `matrix-libwebrtc`
+(`icebreak-audio`'s `livekit` feature), LiveKit's own, which its calls choose
+by, with cpal's where LiveKit can't list. cpal's PulseAudio host describes
 a sink or source by the server's description, which is what `name:` ids
 carry, so one name finds the same device on both; an id that is an
 endpoint's own, as on Windows, matches cpal's device id. cpal's streams stay
 on the device they opened on, so on Linux the endpoint that
 `LastingOutput` and `LastingInput` follow is the device's id, the default's
-while none is chosen, and a stream moves when the default does. When
-LiveKit can't list devices, `voice::list_devices` lists cpal's, as
-`name:` and its description.
+while none is chosen, and a stream moves when the default does.
 
-LiveKit's calls (Matrix) still choose their devices in libwebrtc's own audio
-device module, which also holds the echo canceller; feeding cpal's frames to
-and from LiveKit instead would be a separate change. On Android, `icebreak_core::initialize_android` gives
+Matrix calls on the default pure-Rust engine open their devices through cpal
+as Discord's do, with the same processing chain. Only a build with
+`matrix-libwebrtc` still chooses them in libwebrtc's own audio device module,
+which then also holds the echo canceller. On Android, `icebreak_core::initialize_android` gives
 cpal the Java VM and the application's context from the app's entry point, which
-Rune's own JNI layer doesn't, and libwebrtc the same for its Java classes; on iOS the app configures its `AVAudioSession`
+Rune's own JNI layer doesn't, and, in a build with `matrix-libwebrtc`,
+libwebrtc the same for its Java classes; on iOS the app configures its `AVAudioSession`
 (play and record) before a stream opens.
 
 ## Run the local demo
@@ -404,6 +414,16 @@ SDK's active-index handling, so native tracks first published after a key
 rotation don't carry stale key indices. The call experiment
 (`--call-experiment`) separately covers recovery, invalid keys and departure
 key rotation. Release performance remains unverified.
+Calls run on the pure-Rust engine
+([Matrix calls on a pure-Rust WebRTC stack](matrix/rust-webrtc.md));
+`scripts/test-voice --matrix-libwebrtc` runs the same test on libwebrtc.
+Before it starts, `testing/livekit_ready.py` waits until LiveKit takes a
+join: it creates a room through LiveKit's room API, joins it over the signal
+WebSocket until the join response comes, and deletes it, as the stack's health
+checks pass earlier. The test then waits up to 20 seconds for the tone to
+reach the other side's speakers before it takes it as the reference, and
+waits for the gate to shut and open again too, so audio that's slow to start
+on a busy machine is waited for rather than failing the first check.
 
 Continue manual checks with the [Windows package](windows-beta.md) and two verified
 accounts in the same encrypted channel:
@@ -424,8 +444,9 @@ The controller shows reconnecting and allows up to 60 seconds before ending a
 degraded connection. A joining request has a 35-second deadline. Leave cancels
 a pending join immediately and waits up to ten seconds for membership cleanup;
 normal leaving has the same cleanup deadline. Crash membership expiry uses a
-five-minute sticky lifetime. Ringing DM/group calls and screen sharing are
-later slices. Push-to-talk and the other [keybinds](keybinds.md) work as in
+five-minute sticky lifetime. Ringing DM/group calls are a later slice, and
+sharing the screen works on the [Rust engine](matrix/rust-webrtc.md) on
+Linux only. Push-to-talk and the other [keybinds](keybinds.md) work as in
 Discord calls; see [Discord's microphone](discord/voice.md#push-to-talk). A call goes
 on with the window closed to the [tray](tray.md), whose menu can disconnect it.
 

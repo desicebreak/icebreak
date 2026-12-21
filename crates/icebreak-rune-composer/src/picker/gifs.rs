@@ -2,7 +2,7 @@
 //! GIFs, and category cards), Trending/Search/Favorites grids, and starring.
 
 use crate::picker::WindowPicker;
-use icebreak_app_state::{Action, AppState, GifView};
+use icebreak_app_state::{Action, AppState, GifView, PickerAction};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
@@ -61,7 +61,7 @@ pub fn view(w: &Window) -> (El, El) {
             tr("Back"),
             Kind::Plain,
             |w| {
-                w.dispatch(Action::ShowGifs(GifView::Home));
+                w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Home)));
             },
         ));
     }
@@ -97,7 +97,7 @@ fn home_view(look: &Look, state: &AppState) -> El {
         "picker/gif/favorites",
         tr("Favorites"),
         None,
-        |w| w.dispatch(Action::ShowGifs(GifView::Favorites)),
+        |w| w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Favorites))),
     ));
     let trending_pic = gifs
         .trending_preview
@@ -108,7 +108,7 @@ fn home_view(look: &Look, state: &AppState) -> El {
         "picker/gif/trending",
         tr("Trending GIFs"),
         trending_pic,
-        |w| w.dispatch(Action::ShowGifs(GifView::Trending)),
+        |w| w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Trending))),
     ));
     for (idx, cat) in gifs.categories.iter().enumerate() {
         let name = cat.name.clone();
@@ -121,7 +121,9 @@ fn home_view(look: &Look, state: &AppState) -> El {
             move |w| {
                 w.picker.gif_query.replace_text(name.clone());
                 w.picker.told_gif_query.clone_from(&name);
-                w.dispatch(Action::SearchGifCategory(name.clone()));
+                w.dispatch(Action::Picker(PickerAction::SearchGifCategory(
+                    name.clone(),
+                )));
             },
         ));
     }
@@ -151,7 +153,7 @@ fn results_view(look: &Look, state: &AppState) -> El {
                 move |w| {
                     w.picker.gif_query.replace_text(term_owned.clone());
                     w.picker.told_gif_query.clone_from(&term_owned);
-                    w.dispatch(Action::SearchGifs(term_owned.clone()));
+                    w.dispatch(Action::Picker(PickerAction::SearchGifs(term_owned.clone())));
                 },
             ));
         }
@@ -268,10 +270,10 @@ fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -
                 .hover(look.hover)
                 .radius(6.0)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::PickGif {
+                    w.dispatch(Action::Picker(PickerAction::PickGif {
                         url: send_url.clone(),
                         insert: false,
-                    });
+                    }));
                     w.close_picker();
                 })
                 .child(preview),
@@ -292,7 +294,7 @@ fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -
                         tr("Add to Favorites")
                     },
                     Kind::Plain,
-                    move |w| w.dispatch(Action::FavoriteGif(fav_url.clone())),
+                    move |w| w.dispatch(Action::Picker(PickerAction::FavoriteGif(fav_url.clone()))),
                 )
                 .label(if is_fav {
                     tr("Remove from Favorites")

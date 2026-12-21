@@ -576,3 +576,19 @@ fn keybinds_and_sounds_need_their_capability_and_their_names() {
         "attaching needs sending, and no folder"
     );
 }
+
+#[test]
+fn supported_networks_are_optional_and_unique() {
+    let parse = |ids: &str| PluginManifest::parse(&format!("networks = {ids}\n{WORD_FILTER}"));
+    assert!(
+        PluginManifest::parse(WORD_FILTER)
+            .unwrap()
+            .works_on("future")
+    );
+    let plugin = parse(r#"["matrix", "fluxer"]"#).unwrap();
+    assert!(plugin.works_on("fluxer"));
+    assert!(!plugin.works_on("discord"));
+    for invalid in ["[]", r#"[""]"#, r#"["Discord"]"#, r#"["matrix","matrix"]"#] {
+        assert!(parse(invalid).is_err(), "{invalid}");
+    }
+}

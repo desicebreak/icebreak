@@ -5,7 +5,7 @@
 
 use crate::profile::WindowProfile;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, Navigation, ProfileTab, ProfileView};
+use icebreak_app_state::{Action, Navigation, OverlayAction, ProfileTab, ProfileView};
 use icebreak_model::chat::{Presence, Profile, Wishlist};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
@@ -353,6 +353,7 @@ fn friends_page(w: &Window, profile: &Profile) -> El {
             continue;
         }
         let presence = state
+            .discord()
             .friends
             .iter()
             .find(|known| known.id == friend.id)
@@ -399,7 +400,9 @@ fn servers_page(w: &Window, profile: &Profile) -> El {
             server.nick.as_deref(),
             move |w| {
                 close(w);
-                w.dispatch(Action::Navigate(Navigation::Server(id.clone())));
+                w.dispatch(Action::Overlay(OverlayAction::Navigate(
+                    Navigation::Server(id.clone()),
+                )));
             },
         ));
     }

@@ -4,9 +4,8 @@ use crate::ui::search_suggest::{self as suggest, channels, people};
 use chrono::NaiveDate;
 use chrono::{Datelike, TimeZone};
 use icebreak_app_state::AppState;
-use icebreak_app_state::discord;
-use icebreak_discord_proto::search;
-use icebreak_discord_proto::search::Filter;
+use icebreak_model::search;
+use icebreak_model::search::Filter;
 
 /// How a person's or channel's row looks.
 #[derive(Clone, Debug, PartialEq)]
@@ -262,7 +261,8 @@ pub fn parse(text: &str, state: &AppState) -> search::Query {
                 .filter(|room| {
                     !room.direct
                         && room.name == name
-                        && discord::parse_room(&room.id).map(|(server, _)| server) == self.server
+                        && icebreak_model::ids::split_room(&room.id).map(|(server, _)| server)
+                            == self.server
                 })
                 .map(|room| room.id.clone())
                 .collect()
@@ -273,7 +273,7 @@ pub fn parse(text: &str, state: &AppState) -> search::Query {
     }
     let place = state.search_place();
     let here = Here {
-        server: place.as_deref().and_then(discord::parse_server),
+        server: place.as_deref().and_then(icebreak_model::ids::split_server),
         rooms: &state.rooms,
     };
     search::Query::parse(text, &here, &chrono::Local::now())
@@ -287,7 +287,7 @@ pub fn capitalized(word: &str) -> String {
 }
 
 /// A date answer as a day: as typed when it's one, else the day its
-/// snowflakes start (the day before an `after:`'s).
+/// period starts (the day before an `after:`'s).
 pub fn day_of(filter: Filter, typed: &str, answer: &search::Answer) -> Option<NaiveDate> {
     if let Ok(day) = NaiveDate::parse_from_str(typed, "%Y-%m-%d") {
         return Some(day);
@@ -295,8 +295,7 @@ pub fn day_of(filter: Filter, typed: &str, answer: &search::Answer) -> Option<Na
     let search::Answer::Dates { min, max } = answer else {
         return None;
     };
-    let day = |snowflake: u64| {
-        let ms = (snowflake >> 22) + 1_420_070_400_000;
+    let day = |ms: u64| {
         chrono::Local
             .timestamp_millis_opt(ms as i64)
             .single()

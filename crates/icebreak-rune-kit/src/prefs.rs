@@ -20,6 +20,7 @@ use crate::voice_prefs::{InputMode, VoicePrefs};
 
 pub mod applied;
 mod more;
+mod networks;
 mod voice_set;
 
 #[derive(Clone, Debug)]
@@ -74,6 +75,9 @@ pub struct Prefs {
     pub announced_update: Option<String>,
     /// Counts the changes kept, so what applies a setting looks when it moves.
     revision: u64,
+    /// `[networks]` as the file had it when Icebreak started: what the
+    /// networks were applied with, for a setting that takes a restart.
+    networks_at_start: Option<Value>,
 }
 
 /// Subset of `layout.toml`'s `streamer_mode` used by the Rune window.
@@ -228,6 +232,7 @@ impl Prefs {
             skipped_update: string("skipped_update"),
             announced_update: string("announced_update"),
             revision: 0,
+            networks_at_start: raw.get("networks").cloned(),
             raw,
         }
     }

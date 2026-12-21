@@ -40,7 +40,7 @@ fn a_read_is_answered_from_what_the_application_published() {
         vec![icebreak_plugin_api::event::RoomView {
             id: "discord:1:2".to_owned(),
             name: "general".to_owned(),
-            network: Network::Discord,
+            network: Network::new("discord"),
             server: Some("1".to_owned()),
             dm: false,
             group: false,
@@ -290,4 +290,18 @@ fn history_forwards_one_discord_cursor_and_rejects_invalid_combinations() {
         assert!(matches!(answer, HostReturn::Error { .. }), "{answer:?}");
     }
     assert!(told(&notices).0.is_empty());
+}
+
+#[test]
+fn an_excluded_room_cannot_trigger_a_history_fetch() {
+    let manifest = format!("networks = [\"matrix\"]\n{READ_MANIFEST}");
+    let (_directory, plugin, shared, notices) = setup(&manifest);
+    let answer = call_host(
+        &shared,
+        &plugin,
+        call::method::MESSAGES_HISTORY,
+        serde_json::json!({"room":"discord:1:9"}),
+    );
+    assert!(matches!(answer, HostReturn::Denied { reason } if reason.contains("discord")));
+    assert!(notices.try_recv().is_err());
 }

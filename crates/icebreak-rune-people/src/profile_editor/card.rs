@@ -4,7 +4,9 @@
 //! bar asking to save once something changed.
 
 use crate::profile_editor::WindowProfileEditor;
-use icebreak_app_state::{Action, BIO_LIMIT, PersonAsk, ProfileEditor, ProfileText};
+use icebreak_app_state::{
+    Action, BIO_LIMIT, PersonAsk, PlaceAction, ProfileEditor, ProfileText, SettingsAction,
+};
 use icebreak_protocol::chat::ProfilePicture;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
@@ -92,7 +94,7 @@ pub(super) fn nitro_offer(w: &Window, core: &ProfileEditor) -> El {
                 tr("Unlock with Nitro")
             },
             Kind::Primary,
-            |w| w.dispatch(Action::UnlockNitro),
+            |w| w.dispatch(Action::Place(PlaceAction::UnlockNitro)),
         ))
 }
 
@@ -127,7 +129,7 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
     let may_banner = core.may_picture(ProfilePicture::Banner);
     let banner_press = move |w: &mut Window| {
         if !may_banner {
-            w.dispatch(Action::UnlockNitro);
+            w.dispatch(Action::Place(PlaceAction::UnlockNitro));
         } else if ready {
             w.pick_profile_picture(ProfilePicture::Banner);
         }
@@ -172,7 +174,7 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
         .fill(look.chat)
         .on_press(move |w: &mut Window| {
             if !may_avatar {
-                w.dispatch(Action::UnlockNitro);
+                w.dispatch(Action::Place(PlaceAction::UnlockNitro));
             } else if ready {
                 w.pick_profile_picture(ProfilePicture::Avatar);
             }
@@ -196,7 +198,9 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
                 .radius(12.0)
                 .fill(look.raised)
                 .hover(look.hover)
-                .on_press(|w: &mut Window| w.dispatch(Action::OpenStatusEditor))
+                .on_press(|w: &mut Window| {
+                    w.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
+                })
                 .child(
                     text(tr("Set a custom status"))
                         .font(type_::ROW)
@@ -217,7 +221,7 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
                 "profile-editor/close",
                 tr("Close"),
                 Kind::Plain,
-                |w| w.dispatch(Action::CloseProfileEditor),
+                |w| w.dispatch(Action::Place(PlaceAction::CloseProfileEditor)),
             ));
     }
     top = top.child(
@@ -291,7 +295,7 @@ fn names(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
 /// shop and More.
 fn own_actions(w: &Window, ui: &EditorUi) -> El {
     let look = &w.look;
-    let id = w.client.state().discord_user.clone().unwrap_or_default();
+    let id = w.client.state().discord().user.clone().unwrap_or_default();
     let mut more = col().gap(4.0).child(small_button(
         look,
         "profile-editor/more",
@@ -474,12 +478,12 @@ fn about(w: &Window, core: &ProfileEditor) -> El {
                         .radius(4.0)
                         .hover(look.hover)
                         .on_press(|w: &mut Window| {
-                            if let Some(user) = w.client.state().discord_user.clone() {
-                                w.dispatch(Action::AskPerson {
+                            if let Some(user) = w.client.state().discord().user.clone() {
+                                w.dispatch(Action::Settings(SettingsAction::AskPerson {
                                     user,
                                     ask: PersonAsk::Note,
                                     location: "ContextMenu",
-                                });
+                                }));
                             }
                         })
                         .child(
@@ -551,6 +555,6 @@ pub(super) fn view(w: &Window) -> Option<El> {
             WIDTH + 36.0
         },
         card,
-        |w| w.dispatch(Action::CloseProfileEditor),
+        |w| w.dispatch(Action::Place(PlaceAction::CloseProfileEditor)),
     ))
 }

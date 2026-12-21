@@ -51,7 +51,7 @@ pub(crate) fn read_kept(url: &str, mut picture: Picture) -> Picture {
     picture
 }
 
-/// Downloads server icons and avatars, and reports each as [`Event::Picture`].
+/// Downloads server icons and avatars, and reports each as [`MediaEvent::Picture`].
 /// Dropping it cancels the downloads.
 pub(crate) struct Pictures {
     /// Counts the batches asked for, which take turns newest first.
@@ -436,10 +436,10 @@ impl Pending {
             && Arc::ptr_eq(&waiting.batch, &self.batch)
             && let Some(events) = &waiting.events
         {
-            let _ = events.send(Event::Picture {
+            let _ = events.send(Event::Media(MediaEvent::Picture {
                 url: self.url.clone(),
                 picture: Arc::new(picture),
-            });
+            }));
         }
     }
 }

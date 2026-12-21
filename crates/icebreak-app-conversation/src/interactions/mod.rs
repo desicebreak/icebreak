@@ -144,25 +144,12 @@ impl InteractionsActions for Application {
         if types.is_empty() {
             return None;
         }
-        #[cfg(feature = "discord")]
-        if let Some((server, _, _)) = self.discord_place(room) {
-            return Some(
-                server
-                    .text_channels
-                    .iter()
-                    .chain(&server.voice_channels)
-                    .chain(server.threads.iter())
-                    .filter(|channel| {
-                        channel
-                            .channel_type
-                            .is_some_and(|kind| types.contains(&u64::from(kind)))
-                    })
-                    .map(|channel| channel.id.as_str())
-                    .collect(),
-            );
-        }
-        let _ = room;
-        Some(HashSet::new())
+        Some(
+            self.state
+                .directory_of(room)
+                .channels_of_types(room, types)
+                .unwrap_or_default(),
+        )
     }
 
     fn search_select(&mut self, query: String) -> Vec<Effect> {
@@ -177,8 +164,8 @@ impl InteractionsActions for Application {
                 && query.chars().count() >= 2
                 && let Some(room) = room
             {
-                return vec![Effect::Backend(Command::Discord(
-                    DiscordCommand::SearchMembers { room, query },
+                return vec![Effect::Backend(Command::People(
+                    PeopleCommand::SearchMembers { room, query },
                 ))];
             }
         }
@@ -359,7 +346,7 @@ impl InteractionsHelpers for Application {
             );
         }
         if kind == 8
-            && let Some((guild, _)) = discord::parse_room(room)
+            && let Some((guild, _)) = ids::split_room(room)
         {
             let prefix = format!("discord:{guild}:");
             let allowed = self.select_channels(room, channel_types);
@@ -377,7 +364,7 @@ impl InteractionsHelpers for Application {
             }));
             if channel_types.is_empty() || channel_types.contains(&4) {
                 choices.extend(
-                    self.categories(&discord::server_id(guild))
+                    self.categories(&ids::server_in(Network::Discord, guild))
                         .into_iter()
                         .filter_map(|category| {
                             Some(SelectChoice {
@@ -404,7 +391,7 @@ impl InteractionsHelpers for Application {
         let Some(room) = self.state.room_of(&item) else {
             return vec![];
         };
-        let Some((guild, channel)) = discord::parse_room(room) else {
+        let Some((guild, channel)) = ids::split_room(room) else {
             return vec![];
         };
         let Some(message) = self.state.message(&item) else {
@@ -418,12 +405,12 @@ impl InteractionsHelpers for Application {
         let Some(application) = message
             .application_id
             .as_deref()
-            .or_else(|| discord::sender_user(&message.sender))
+            .or_else(|| ids::sender_of(&message.sender))
             .map(str::to_owned)
         else {
             return vec![];
         };
-        let guild = (guild != discord::DM_GUILD).then(|| guild.to_owned());
+        let guild = (guild != ids::DM).then(|| guild.to_owned());
         let nonce = self.state.interactions.nonce();
         let interaction = Interaction::Component {
             nonce: nonce.clone(),
@@ -453,7 +440,7 @@ impl InteractionsHelpers for Application {
                 guild,
             },
         );
-        vec![Effect::Backend(Command::Discord(DiscordCommand::Interact(
+        vec![Effect::Backend(Command::Apps(AppsCommand::Interact(
             Box::new(interaction),
         )))]
     }

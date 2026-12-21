@@ -188,37 +188,34 @@ impl PluginsComposeActions for Application {
 
     fn locked_emoji_in(&self, room: &str, text: &str) -> (String, Vec<LockedEmoji>) {
         let none = || (text.to_owned(), Vec::new());
-        if !self.unlocks_emoji() || Network::of(room) != Network::Discord {
+        if !self.unlocks_emoji() || Network::of(room).info().markup != Markup::ChatMarkdown {
             return none();
         }
-        #[cfg(feature = "discord")]
-        if let Some(snapshot) = &self.discord {
-            let usable = self.emoji_rule(Some(room));
-            let here = icebreak_app_state::discord::parse_room(room).map(|(guild, _)| guild);
-            let mut servers: Vec<_> = snapshot.servers.iter().collect();
-            servers.sort_by_key(|server| Some(server.id.as_str()) != here);
-            let usable_names: std::collections::HashSet<&str> = servers
-                .iter()
-                .flat_map(|server| server.emojis.iter().map(move |emoji| (server, emoji)))
-                .filter(|(server, emoji)| usable(&server.id, emoji))
-                .map(|(_, emoji)| emoji.name.as_str())
+        {
+            // Every server's emoji, the room's own server's first, those
+            // its boosts no longer cover too, each saying whether this
+            // account may use it here.
+            let sets = self.emoji_sets_as(Some(room), true);
+            let all = || {
+                sets.iter()
+                    .flat_map(|set| set.emoji.iter().map(move |emoji| (set, emoji)))
+            };
+            let usable_names: std::collections::HashSet<&str> = all()
+                .filter(|(_, emoji)| emoji.usable)
+                .map(|(_, emoji)| emoji.text.as_str())
                 .collect();
-            let (locked, sources): (Vec<icebreak_model::chat::CustomEmoji>, Vec<&str>) = servers
-                .iter()
-                .flat_map(|server| server.emojis.iter().map(move |emoji| (server, emoji)))
-                .filter(|(server, emoji)| {
-                    !usable(&server.id, emoji) && !usable_names.contains(emoji.name.as_str())
-                })
-                .map(|(server, emoji)| {
+            let (locked, sources): (Vec<icebreak_model::chat::CustomEmoji>, Vec<&str>) = all()
+                .filter(|(_, emoji)| !emoji.usable && !usable_names.contains(emoji.text.as_str()))
+                .map(|(set, emoji)| {
                     (
                         icebreak_model::chat::CustomEmoji {
-                            text: format!(":{}:", emoji.name),
+                            text: emoji.text.clone(),
                             id: emoji.id.clone(),
                             animated: emoji.animated,
                             usable: true,
                             picture: String::new(),
                         },
-                        server.id.as_str(),
+                        set.id.as_str(),
                     )
                 })
                 .unzip();
@@ -244,9 +241,8 @@ impl PluginsComposeActions for Application {
                     });
                 }
             }
-            return (wired, named);
+            (wired, named)
         }
-        none()
     }
 
     fn plugins_send_sticker(&mut self, room: String, sticker: LockedSticker) -> Vec<AppEffect> {

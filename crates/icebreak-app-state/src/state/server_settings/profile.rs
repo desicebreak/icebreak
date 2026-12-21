@@ -50,7 +50,6 @@ impl ProfilePage {
     }
 
     /// Takes a name or icon changed elsewhere, unless the draft changed it.
-    #[cfg(feature = "discord")]
     pub fn follow(&mut self, name: String, icon: Option<String>) {
         if self.name == self.original.name {
             self.name.clone_from(&name);

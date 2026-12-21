@@ -50,7 +50,7 @@ const UNPROCESSED: &str =
 /// Whether a Discord account is linked, for Discord calls' own settings.
 pub(super) fn linked(w: &Window) -> bool {
     let state = w.client.state();
-    !state.preview && (state.discord_linked || state.servers.iter().any(|s| s.discord))
+    !state.preview && (state.discord().linked || state.servers.iter().any(|s| s.discord))
 }
 
 pub(super) fn voice_page(w: &Window) -> El {

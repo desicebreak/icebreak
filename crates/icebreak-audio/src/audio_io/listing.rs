@@ -1,10 +1,21 @@
 //! The microphones and speakers the system has, and the ids they go by.
 //! Cameras are listed by `camera`; `voice` puts the two together.
+//!
+//! cpal lists them (`portable::list`), named as libwebrtc names
+//! PulseAudio's, unless LiveKit's calls are built in (the `livekit` feature,
+//! which only Matrix's `matrix-libwebrtc` engine turns on): then LiveKit lists
+//! them, as its calls choose them, and cpal only where LiveKit can't.
 
 use anyhow::Result;
+#[cfg(feature = "livekit")]
 use livekit::PlatformAudio;
 
-use icebreak_model::voice::{Device, Devices, NAMED, State};
+#[cfg(feature = "livekit")]
+use icebreak_model::voice::Device;
+use icebreak_model::voice::{Devices, NAMED, State};
+
+const UNAVAILABLE: &str =
+    "Audio devices are unavailable. Check your system's audio service and permissions.";
 
 /// The system's microphones and speakers, listed without opening any of
 /// them. `cameras` is left empty: `voice::list_devices` fills it.
@@ -21,25 +32,30 @@ pub fn list_devices() -> Result<Devices> {
 pub fn audio_devices(state: &mut State) -> Result<()> {
     // LiveKit lists them, as the calls through it choose them. Where it can't,
     // as without a sound server it can reach, cpal lists what the system has.
-    match audio() {
-        Ok(audio) => collect_devices(&audio, state),
-        Err(error) => {
-            let (microphones, speakers) = super::list_devices().ok_or(error)?;
-            (state.microphones, state.speakers) = (microphones, speakers);
+    #[cfg(feature = "livekit")]
+    let unavailable = match audio() {
+        Ok(audio) => {
+            collect_devices(&audio, state);
+            return Ok(());
         }
-    }
+        Err(error) => error,
+    };
+    #[cfg(not(feature = "livekit"))]
+    let unavailable = anyhow::anyhow!(UNAVAILABLE);
+    let (microphones, speakers) = super::list_devices().ok_or(unavailable)?;
+    (state.microphones, state.speakers) = (microphones, speakers);
     Ok(())
 }
 
+/// LiveKit's audio devices, with Icebreak's leveling installed in what it
+/// captures.
+#[cfg(feature = "livekit")]
 pub fn audio() -> Result<PlatformAudio> {
     crate::leveling::install();
-    PlatformAudio::new().map_err(|_| {
-        anyhow::anyhow!(
-            "Audio devices are unavailable. Check your system's audio service and permissions."
-        )
-    })
+    PlatformAudio::new().map_err(|_| anyhow::anyhow!(UNAVAILABLE))
 }
 
+#[cfg(feature = "livekit")]
 pub fn collect_devices(audio: &PlatformAudio, state: &mut State) {
     state.microphones = audio
         .recording_devices()

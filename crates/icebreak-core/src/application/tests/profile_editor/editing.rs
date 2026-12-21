@@ -28,8 +28,8 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
 
     // Opening it asks Discord for her profile there.
     assert!(matches!(
-        app.dispatch(Action::EditServerProfile("discord:10:11".into())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::OwnProfile { server }))]
+        app.dispatch(Action::Place(PlaceAction::EditServerProfile("discord:10:11".into()))).as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::OwnProfile { server }))]
             if server.as_deref() == Some("discord:10")
     ));
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -49,13 +49,16 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         },
     };
     let pictures = |app: &mut Application| {
-        app.apply(Event::OwnProfile {
-            server: Some("discord:10".into()),
-            result: Ok(profile.clone()),
-        })
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::OwnProfile {
+                server: Some("discord:10".into()),
+                result: Ok(Box::new(profile.clone())),
+            },
+        ))
         .into_iter()
         .flat_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::Pictures(urls))) => urls,
+            Effect::Backend(Command::Media(MediaCommand::Pictures(urls))) => urls,
             _ => vec![],
         })
         .collect::<Vec<_>>()
@@ -75,36 +78,43 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         (ProfileText::Pronouns, "they/them "),
         (ProfileText::Bio, "Hi"),
     ] {
-        app.dispatch(Action::WriteProfile {
+        app.dispatch(Action::Place(PlaceAction::WriteProfile {
             field,
             text: text.into(),
-        });
+        }));
     }
     assert!(
-        app.dispatch(Action::PickProfilePicture {
+        app.dispatch(Action::Place(PlaceAction::PickProfilePicture {
             kind: ProfilePicture::Avatar,
             path: "cat.png".into(),
-        })
+        }))
         .is_empty()
     );
     let saved = |effects: Vec<Effect>| match effects.as_slice() {
-        [Effect::Backend(Command::Discord(DiscordCommand::SaveProfile { server, change }))] => {
+        [Effect::Backend(Command::Account(AccountCommand::SaveProfile { server, change }))] => {
             assert_eq!(server.as_deref(), Some("discord:10"));
             change.clone()
         }
         other => panic!("{} effects", other.len()),
     };
-    let change = saved(app.dispatch(Action::SaveProfile));
+    let change = saved(app.dispatch(Action::Place(PlaceAction::SaveProfile)));
     assert_eq!(change.pronouns.as_deref(), Some("they/them"));
     assert!(change.name.is_none() && change.bio.is_none() && change.avatar.is_none());
-    assert!(app.dispatch(Action::SaveProfile).is_empty(), "once");
-    app.apply(Event::ProfileSaved {
-        server: Some("discord:10".into()),
-        result: Err("Discord said no".into()),
-    });
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty(),
+        "once"
+    );
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::ProfileSaved {
+            server: Some("discord:10".into()),
+            result: Err("Discord said no".into()),
+        },
+    ));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(!editor.saving && editor.error.as_deref() == Some("Discord said no"));
-    app.dispatch(Action::CloseProfileEditor);
+    app.dispatch(Action::Place(PlaceAction::CloseProfileEditor));
     assert!(app.state.profile_editor.is_none());
 
     // With Nitro and Change Nickname, everything; a new avatar, then the
@@ -118,8 +128,9 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
                                             "permissions": bits.to_string()}),
         );
     });
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&app).unwrap(),
+    );
     snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
@@ -133,40 +144,47 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         nsfw_commands_in_dms: false,
     });
     app.apply(discord_event(snapshot));
-    app.dispatch(Action::EditServerProfile("discord:10".into()));
+    app.dispatch(Action::Place(PlaceAction::EditServerProfile(
+        "discord:10".into(),
+    )));
     pictures(&mut app);
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.may_rename && editor.nitro() && !editor.upgrade());
-    app.dispatch(Action::WriteProfile {
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Name,
         text: "Ally".into(),
-    });
-    app.dispatch(Action::WriteProfile {
+    }));
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Bio,
         text: "x".repeat(BIO_LIMIT + 1),
-    });
+    }));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert_eq!(editor.too_long(), Some(ProfileText::Bio));
-    assert!(app.dispatch(Action::SaveProfile).is_empty(), "too long");
-    app.dispatch(Action::WriteProfile {
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty(),
+        "too long"
+    );
+    app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Bio,
         text: "Here for #general.".into(),
-    });
+    }));
     assert!(matches!(
-        app.dispatch(Action::PickProfilePicture {
+        app.dispatch(Action::Place(PlaceAction::PickProfilePicture {
             kind: ProfilePicture::Avatar,
             path: "cat.png".into(),
-        })
+        }))
         .as_slice(),
-        [Effect::Backend(Command::Discord(
-            DiscordCommand::ProfilePicture {
+        [Effect::Backend(Command::Account(
+            AccountCommand::ProfilePicture {
                 kind: ProfilePicture::Avatar,
                 ..
             }
         ))]
     ));
     assert!(
-        app.dispatch(Action::SaveProfile).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty(),
         "while it reads"
     );
     let picked = PickedPicture {
@@ -174,11 +192,14 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         data: Arc::from(&b"png"[..]),
         preview: Arc::default(),
     };
-    app.apply(Event::ProfilePicture {
-        kind: ProfilePicture::Avatar,
-        path: "cat.png".into(),
-        result: Ok(picked),
-    });
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::ProfilePicture {
+            kind: ProfilePicture::Avatar,
+            path: "cat.png".into(),
+            result: Ok(picked),
+        },
+    ));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.picture(ProfilePicture::Avatar).1.is_some());
     assert!(editor.resettable(ProfilePicture::Avatar));
@@ -186,16 +207,21 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
         !editor.resettable(ProfilePicture::Banner),
         "it has none of its own"
     );
-    app.dispatch(Action::ResetProfilePicture(ProfilePicture::Banner));
-    let change = saved(app.dispatch(Action::SaveProfile));
+    app.dispatch(Action::Place(PlaceAction::ResetProfilePicture(
+        ProfilePicture::Banner,
+    )));
+    let change = saved(app.dispatch(Action::Place(PlaceAction::SaveProfile)));
     assert_eq!(change.name.as_deref(), Some("Ally"));
     assert_eq!(change.bio.as_deref(), Some("Here for #general."));
     assert!(matches!(&change.avatar, Some(Some(picked)) if &*picked.data == b"png"));
     assert!(change.banner.is_none(), "nothing to reset");
-    app.apply(Event::ProfileSaved {
-        server: Some("discord:10".into()),
-        result: Ok(()),
-    });
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::ProfileSaved {
+            server: Some("discord:10".into()),
+            result: Ok(()),
+        },
+    ));
     assert!(
         app.state
             .profile_editor
@@ -207,15 +233,19 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     );
 
     // Resetting the server avatar sends none, so the main one shows.
-    app.dispatch(Action::EditServerProfile("discord:10".into()));
+    app.dispatch(Action::Place(PlaceAction::EditServerProfile(
+        "discord:10".into(),
+    )));
     pictures(&mut app);
-    app.dispatch(Action::ResetProfilePicture(ProfilePicture::Avatar));
+    app.dispatch(Action::Place(PlaceAction::ResetProfilePicture(
+        ProfilePicture::Avatar,
+    )));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert_eq!(editor.picture(ProfilePicture::Avatar), (None, None));
-    let change = saved(app.dispatch(Action::SaveProfile));
+    let change = saved(app.dispatch(Action::Place(PlaceAction::SaveProfile)));
     assert!(matches!(change.avatar, Some(None)));
     assert!(matches!(
-        app.dispatch(Action::UnlockNitro).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::UnlockNitro)).as_slice(),
         [Effect::OpenPage(page)] if page == "https://discord.com/nitro"
     ));
 }
@@ -225,16 +255,18 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     use icebreak_protocol::chat::{OwnProfile, PickedPicture, ProfilePicture};
     let mut app = new_application();
     assert!(
-        app.dispatch(Action::EditProfile).is_empty(),
+        app.dispatch(Action::Place(PlaceAction::EditProfile))
+            .is_empty(),
         "not without Discord"
     );
     let mut app = discord_server();
     // The account's own profile comes too, for its theme and name style,
     // when the account is known.
     assert!(matches!(
-        app.dispatch(Action::EditProfile).as_slice(),
+        app.dispatch(Action::Place(PlaceAction::EditProfile))
+            .as_slice(),
         [
-            Effect::Backend(Command::Discord(DiscordCommand::OwnProfile {
+            Effect::Backend(Command::Account(AccountCommand::OwnProfile {
                 server: None
             })),
             ..
@@ -253,16 +285,22 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
         ..Default::default()
     };
     let load = |app: &mut Application| {
-        app.apply(Event::OwnProfile {
-            server: None,
-            result: Ok(profile.clone()),
-        });
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::OwnProfile {
+                server: None,
+                result: Ok(Box::new(profile.clone())),
+            },
+        ));
     };
     // A server's answer doesn't fill it.
-    app.apply(Event::OwnProfile {
-        server: Some("discord:10".into()),
-        result: Ok(OwnProfile::default()),
-    });
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::OwnProfile {
+            server: Some("discord:10".into()),
+            result: Ok(Box::new(OwnProfile::default())),
+        },
+    ));
     assert!(app.state.profile_editor.as_ref().unwrap().loading());
     load(&mut app);
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -279,18 +317,22 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     assert!(editor.change().is_none());
 
     let write = |app: &mut Application, field, text: &str| {
-        app.dispatch(Action::WriteProfile {
+        app.dispatch(Action::Place(PlaceAction::WriteProfile {
             field,
             text: text.into(),
-        });
+        }));
     };
     write(&mut app, ProfileText::Name, "Ally");
     write(&mut app, ProfileText::Bio, "Hello");
     write(&mut app, ProfileText::Colour, "teal");
-    assert!(app.dispatch(Action::SaveProfile).is_empty(), "not a colour");
+    assert!(
+        app.dispatch(Action::Place(PlaceAction::SaveProfile))
+            .is_empty(),
+        "not a colour"
+    );
     write(&mut app, ProfileText::Colour, "#00f");
     // The bar's Reset puts back what Discord has.
-    app.dispatch(Action::UndoProfileEdits);
+    app.dispatch(Action::Place(PlaceAction::UndoProfileEdits));
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert_eq!((editor.name.as_str(), editor.bio.as_str()), ("Alice", "Hi"));
     assert_eq!(editor.colour, "#ff0000");
@@ -299,10 +341,10 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     write(&mut app, ProfileText::Bio, "Hello");
     write(&mut app, ProfileText::Colour, "#00f");
     assert!(
-        app.dispatch(Action::PickProfilePicture {
+        app.dispatch(Action::Place(PlaceAction::PickProfilePicture {
             kind: ProfilePicture::Banner,
             path: "sky.png".into(),
-        })
+        }))
         .is_empty(),
         "a banner takes Nitro"
     );
@@ -313,18 +355,21 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     };
     let read = |app: &mut Application, picked: &PickedPicture| {
         assert_eq!(
-            app.dispatch(Action::PickProfilePicture {
+            app.dispatch(Action::Place(PlaceAction::PickProfilePicture {
                 kind: ProfilePicture::Avatar,
                 path: "cat.gif".into(),
-            })
+            }))
             .len(),
             1
         );
-        app.apply(Event::ProfilePicture {
-            kind: ProfilePicture::Avatar,
-            path: "cat.gif".into(),
-            result: Ok(picked.clone()),
-        });
+        app.apply(Event::Account(
+            Network::Discord,
+            AccountEvent::ProfilePicture {
+                kind: ProfilePicture::Avatar,
+                path: "cat.gif".into(),
+                result: Ok(picked.clone()),
+            },
+        ));
     };
     read(&mut app, &gif);
     let editor = app.state.profile_editor.as_ref().unwrap();
@@ -334,26 +379,31 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
     );
     assert_eq!(editor.picture(ProfilePicture::Avatar).0, Some("alice.png"));
     // Remove Avatar goes back to Discord's default.
-    app.dispatch(Action::ResetProfilePicture(ProfilePicture::Avatar));
+    app.dispatch(Action::Place(PlaceAction::ResetProfilePicture(
+        ProfilePicture::Avatar,
+    )));
     let saved = |effects: Vec<Effect>| match effects.as_slice() {
         [
-            Effect::Backend(Command::Discord(DiscordCommand::SaveProfile {
+            Effect::Backend(Command::Account(AccountCommand::SaveProfile {
                 server: None,
                 change,
             })),
         ] => change.clone(),
         other => panic!("{} effects", other.len()),
     };
-    let change = saved(app.dispatch(Action::SaveProfile));
+    let change = saved(app.dispatch(Action::Place(PlaceAction::SaveProfile)));
     assert_eq!(change.name.as_deref(), Some("Ally"));
     assert_eq!(change.bio.as_deref(), Some("Hello"));
     assert_eq!(change.accent, Some(Some(0x0000ff)));
     assert!(matches!(change.avatar, Some(None)));
     assert!(change.pronouns.is_none() && change.banner.is_none());
-    app.apply(Event::ProfileSaved {
-        server: None,
-        result: Ok(()),
-    });
+    app.apply(Event::Account(
+        Network::Discord,
+        AccountEvent::ProfileSaved {
+            server: None,
+            result: Ok(()),
+        },
+    ));
     assert!(
         app.state
             .profile_editor
@@ -365,8 +415,9 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
 
     // With Nitro: a banner and an animated avatar, and no banner colour,
     // which Discord shows only without.
-    let mut snapshot =
-        icebreak_discord_api::service::Snapshot::clone(app.discord.as_ref().unwrap());
+    let mut snapshot = icebreak_discord_api::service::Snapshot::clone(
+        &crate::application::discord_snapshot(&app).unwrap(),
+    );
     snapshot.account = Some(icebreak_discord_api::service::Account {
         username: String::new(),
         name: "Alice".into(),
@@ -380,14 +431,14 @@ fn the_main_profile_is_edited_as_discords_profile_editor_does() {
         nsfw_commands_in_dms: false,
     });
     app.apply(discord_event(snapshot));
-    app.dispatch(Action::EditProfile);
+    app.dispatch(Action::Place(PlaceAction::EditProfile));
     load(&mut app);
     write(&mut app, ProfileText::Colour, "");
     let editor = app.state.profile_editor.as_ref().unwrap();
     assert!(editor.may_picture(ProfilePicture::Banner) && !editor.may_write(ProfileText::Colour));
     assert!(editor.change().is_none(), "the colour isn't sent");
     read(&mut app, &gif);
-    let change = saved(app.dispatch(Action::SaveProfile));
+    let change = saved(app.dispatch(Action::Place(PlaceAction::SaveProfile)));
     assert!(matches!(&change.avatar, Some(Some(picked)) if picked.mime == "image/gif"));
     assert!(change.accent.is_none());
 }

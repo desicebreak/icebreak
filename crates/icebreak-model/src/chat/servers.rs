@@ -1,10 +1,12 @@
+use enumset::{EnumSet, EnumSetType};
+
 use super::*;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct VoicePerson {
     pub id: String,
     pub name: String,
-    /// The address of their avatar; see [`DiscordCommand::Pictures`].
+    /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     /// Muted or deafened, by themselves or by a Discord server.
     pub muted: bool,
@@ -42,7 +44,7 @@ pub struct ChatServer {
     pub muted: bool,
     /// Out of reach in a Discord outage, shown as last known until it's back.
     pub unavailable: bool,
-    /// The address of the server's icon; see [`DiscordCommand::Pictures`].
+    /// The address of the server's icon; see [`MediaCommand::Pictures`].
     pub icon: Option<String>,
     /// The tag its members can wear, if it offers one.
     pub tag: Option<ServerTag>,
@@ -88,6 +90,16 @@ pub struct ChatServer {
     /// How many boosts it has, whether or not its progress bar shows,
     /// which the Server Boosts row's dialog counts.
     pub boost_count: u32,
+    /// What this account may do in it as a whole, as its roles say; none
+    /// for a Matrix space. See [`ChatRoom::allowed`].
+    pub allowed: Permissions,
+    /// What Icebreak can do in it, within its network's
+    /// [`NetworkInfo::servers`](crate::network::NetworkInfo::servers).
+    pub capabilities: crate::capability::ServerCapabilities,
+    /// What this account may do in each of its categories, by the
+    /// category's room id, which its channels' [`ChatRoom::category_id`]
+    /// share; empty where it has none.
+    pub category_allowed: Vec<(Arc<str>, Permissions)>,
 }
 
 /// A Discord server's scheduled event, as its events list shows it.
@@ -130,8 +142,10 @@ pub struct ServerRole {
 }
 
 /// What a Discord server's roles may let this account do, as Discord names
-/// it: `Application::may` asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// it: `Application::may` asks. A room's or server's [`Permissions`] hold
+/// those this account has there.
+#[derive(Debug, Hash, EnumSetType)]
+#[enumset(repr = "u64")]
 pub enum Permission {
     CreateInvite,
     Kick,
@@ -192,6 +206,10 @@ pub enum Permission {
     ManageWebhooks,
 }
 
+/// What this account may do in a room or a server, as its network works it
+/// out when it lists it: one bit per [`Permission`].
+pub type Permissions = EnumSet<Permission>;
+
 /// Which messages notify, in a Discord server or channel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NotifyLevel {
@@ -215,6 +233,16 @@ pub struct Notifications {
     /// The level that applies when `level` is none, as a menu's subtitle
     /// shows it.
     pub inherited: NotifyLevel,
+}
+
+/// A server's category as the channel list heads its channels with it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ListedCategory {
+    /// Its room id, which its menu takes.
+    pub id: String,
+    pub name: String,
+    /// No channel sits in it, so it shows as its heading alone.
+    pub empty: bool,
 }
 
 /// Effective privacy settings for one Discord server (true = allowed).
@@ -329,4 +357,16 @@ pub enum Role {
     Admin,
     Moderator,
     Member,
+}
+
+/// A channel saved to the account's Favorites, or a category there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChannelFavorite {
+    pub id: String,
+    pub name: String,
+    pub reference: bool,
+    pub category: bool,
+    pub parent: String,
+    pub position: u32,
+    pub collapsed: bool,
 }

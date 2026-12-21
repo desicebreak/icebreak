@@ -1,6 +1,6 @@
 //! Inbox side panel: Unreads across channels and Recent Mentions with filters.
 
-use icebreak_app_state::{Action, DmScreen, Navigation};
+use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction};
 use icebreak_model::chat::MentionsQuery;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -330,7 +330,9 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
         .hover(look.hover)
         .on_press(|w: &mut Window| {
             w.close_inbox();
-            w.dispatch(Action::OpenDmScreen(DmScreen::Requests));
+            w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+                DmScreen::Requests,
+            )));
         })
         .child(rune::icon(&icons::USERS, 16.0).color(look.secondary));
     if waiting > 0 {

@@ -11,8 +11,8 @@ pub(super) fn for_plugin(plugin: &PluginId, effects: Vec<AppEffect>) -> Vec<AppE
             AppEffect::Backend(command)
                 if matches!(command.route(), icebreak_protocol::chat::Route::Discord) =>
             {
-                AppEffect::Backend(Command::Discord(
-                    icebreak_protocol::chat::DiscordCommand::ForPlugin {
+                AppEffect::Backend(Command::Plugin(
+                    icebreak_protocol::chat::PluginCommand::OnBehalf {
                         plugin: plugin.to_string(),
                         command: Box::new(command),
                     },
@@ -51,9 +51,10 @@ pub fn voice_moves(
 /// The account as plugins name it: the Discord account's own id, as every
 /// message, member and menu names people, or the Matrix account's.
 pub fn plugin_account(state: &icebreak_app_state::AppState) -> Option<String> {
-    state.discord_user.clone().or_else(|| {
+    state.discord().user.clone().or_else(|| {
         state
-            .account
+            .primary()
+            .signed_in
             .clone()
             .filter(|account| account != OLD_ACCOUNT)
     })
@@ -70,7 +71,7 @@ pub fn decorate_request(
     // The row above, when it is a message of its own; a notice is nobody's.
     let before = before.filter(|before| before.notice.is_none());
     let bare = |message: &icebreak_model::chat::ChatMessage| -> String {
-        icebreak_app_state::discord::sender_user(&message.sender)
+        ids::sender_of(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned()
     };
@@ -81,7 +82,7 @@ pub fn decorate_request(
             .is_none_or(|before| !icebreak_model::chat::continues_group(before, message)),
         room: room.to_owned(),
         message: message.item.clone(),
-        author: icebreak_app_state::discord::sender_user(&message.sender)
+        author: ids::sender_of(&message.sender)
             .unwrap_or(&message.sender)
             .to_owned(),
         author_name: message.author.clone(),

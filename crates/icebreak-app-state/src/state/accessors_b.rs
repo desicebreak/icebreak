@@ -61,8 +61,9 @@ impl AppState {
     }
 
     pub fn is_channel_favorite(&self, room: &str) -> bool {
-        discord::parse_room(room).is_some_and(|(_, id)| {
-            self.channel_favorites
+        ids::split_room(room).is_some_and(|(_, id)| {
+            self.discord()
+                .favorites
                 .iter()
                 .any(|entry| entry.reference && entry.id == id)
         })
@@ -107,7 +108,8 @@ impl AppState {
         navigation: &Navigation,
     ) -> impl Iterator<Item = &'a ChatRoom> + use<'a> {
         let favorites = (*navigation == Navigation::Favorites).then(|| {
-            self.channel_favorites
+            self.discord()
+                .favorites
                 .iter()
                 .filter(|entry| entry.reference)
                 .map(|entry| entry.id.as_str())
@@ -140,7 +142,7 @@ impl AppState {
             if let Some(favorites) = &favorites {
                 !room.locked
                     && !room.request
-                    && discord::parse_room(&room.id).is_some_and(|(_, id)| favorites.contains(id))
+                    && ids::split_room(&room.id).is_some_and(|(_, id)| favorites.contains(id))
             } else {
                 match &channels {
                     None => room.direct,
@@ -259,7 +261,7 @@ impl AppState {
             return Some(member.clone());
         }
         let sender = |message: &&Arc<ChatMessage>| {
-            message.sender == user || discord::sender_user(&message.sender) == Some(user)
+            message.sender == user || ids::sender_of(&message.sender) == Some(user)
         };
         if let Some(message) = self.messages.iter().rev().find(sender) {
             return Some(ChatMember {
@@ -374,7 +376,7 @@ impl AppState {
         } else {
             return Vec::new();
         };
-        let on_discord = Network::of(room) == Network::Discord;
+        let chat_markdown = Network::of(room).info().markup == Markup::ChatMarkdown;
         let mut seen = HashSet::new();
         let mut candidates = Vec::new();
         let listed = self
@@ -402,19 +404,19 @@ impl AppState {
             )
         });
         for (id, name, username, avatar, color) in people.chain(authors) {
-            let id = discord::sender_user(id).unwrap_or(id);
+            let id = ids::sender_of(id).unwrap_or(id);
             if id.is_empty() || name.is_empty() || !seen.insert(id) {
                 continue;
             }
             candidates.push(Candidate {
                 name: name.clone(),
                 // Matrix names people by their user id.
-                username: if on_discord {
+                username: if chat_markdown {
                     username.cloned()
                 } else {
                     Some(id.to_owned())
                 },
-                mention: if on_discord {
+                mention: if chat_markdown {
                     format!("<@{id}>")
                 } else {
                     let name = name.replace(['[', ']'], "");

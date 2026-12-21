@@ -5,7 +5,7 @@ use icebreak_rune_kit::icons;
 use icebreak_rune_kit::threads::WindowThreads;
 use std::rc::Rc;
 
-use icebreak_app_state::{Action, NewThread};
+use icebreak_app_state::{Action, NewThread, PickerAction};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
@@ -44,7 +44,7 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             &icons::X,
             tr("Close"),
             Kind::Plain,
-            |w| w.dispatch(Action::CloseNewThread),
+            |w| w.dispatch(Action::Picker(PickerAction::CloseNewThread)),
         ));
 
     let name_placeholder = if form.default_name.is_empty() {
@@ -94,8 +94,9 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             tr("Private Thread"),
             Some(words),
             form.private,
-            (!form.only_private && !form.starting)
-                .then(|| Rc::new(move || Action::SetThreadPrivate(next)) as form::Press),
+            (!form.only_private && !form.starting).then(|| {
+                Rc::new(move || Action::Picker(PickerAction::SetThreadPrivate(next))) as form::Press
+            }),
         ));
     }
 
@@ -117,7 +118,7 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             })
             .on_submit(|w: &mut Window, _| {
                 w.sync_threads();
-                w.dispatch(Action::CreateThread);
+                w.dispatch(Action::Picker(PickerAction::CreateThread));
             }),
     );
 
@@ -148,7 +149,7 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             "new-thread/cancel",
             tr("Cancel"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::CloseNewThread)),
+            Some(|w| w.dispatch(Action::Picker(PickerAction::CloseNewThread))),
         ))
         .child(button(
             look,
@@ -161,7 +162,7 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             Kind::Primary,
             (!form.starting).then_some(|w: &mut Window| {
                 w.sync_threads();
-                w.dispatch(Action::CreateThread);
+                w.dispatch(Action::Picker(PickerAction::CreateThread));
             }),
         ));
 
@@ -186,8 +187,8 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
         panel = panel.child(leave_question(
             w,
             "new-thread",
-            |w| w.dispatch(Action::StayInNewThread),
-            |w| w.dispatch(Action::LeaveNewThread),
+            |w| w.dispatch(Action::Picker(PickerAction::StayInNewThread)),
+            |w| w.dispatch(Action::Picker(PickerAction::LeaveNewThread)),
         ));
     }
     panel

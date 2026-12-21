@@ -138,7 +138,7 @@ fn a_plugin_quiets_declines_and_mutes_calls() {
     assert!(matches!(answer, HostReturn::Ok(_)));
     assert!(effects.iter().any(|effect| matches!(
         effect,
-        Effect::Backend(Command::Discord(DiscordCommand::DeclineCall { room })) if *room == dm
+        Effect::Backend(Command::Room(RoomCommand::DeclineCall { room })) if *room == dm
     )));
     // Taken back, the next call notifies again.
     let (_, answer) = app.plugins_more_call(
@@ -420,7 +420,7 @@ fn a_plugin_moves_idle_and_keeps_it_until_wake() {
         effects
             .iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Discord(DiscordCommand::Inactive {
+                Effect::Backend(Command::Account(AccountCommand::Inactive {
                     since,
                     show_idle,
                     idle_after_ms,

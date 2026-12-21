@@ -99,7 +99,10 @@ impl RememberedActions for Application {
 /// Preview ownership stays in the backend's shared byte-bounded cache.
 /// Rows without previews stay shared with the timeline.
 pub fn shelved(messages: &[Arc<ChatMessage>]) -> Vec<Arc<ChatMessage>> {
-    let mut kept = messages[messages.len().saturating_sub(discord::KEPT_MESSAGES)..].to_vec();
+    let mut kept = messages[messages
+        .len()
+        .saturating_sub(icebreak_model::chat::KEPT_MESSAGES)..]
+        .to_vec();
     for message in &mut kept {
         if message
             .attachments

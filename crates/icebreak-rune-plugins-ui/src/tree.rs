@@ -1,7 +1,7 @@
 //! Declarative renderer turning `icebreak_plugins_ui::ui::Tree` into Rune
 //! elements and dispatching `Input::Widget` events back to `icebreak-core`.
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, OverlayAction};
 use icebreak_plugins_ui::{
     Input,
     slots::Slot,
@@ -116,13 +116,13 @@ fn emit(w: &mut Window, plugin: &str, slot: Slot, subject: &str, id: &str, value
     if id.is_empty() {
         return;
     }
-    w.dispatch(Action::PluginInput(Input::Widget {
+    w.dispatch(Action::Overlay(OverlayAction::PluginInput(Input::Widget {
         plugin: plugin.to_owned(),
         slot,
         id: id.to_owned(),
         value,
         subject: subject.to_owned(),
-    }));
+    })));
 }
 
 fn tone_color(look: &Look, tone: Tone, hex_override: &str) -> Color {

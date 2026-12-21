@@ -4,16 +4,29 @@
 //! `dispatch` and `apply` in `icebreak-core`. See `docs/architecture.md`.
 
 pub mod action;
-pub mod discord;
 #[cfg(feature = "plugins")]
 pub mod plugins;
 pub mod startup;
 pub mod state;
-pub mod timestamps;
+pub mod view_builder;
 pub use state::*;
 
 /// Everything an area's behaviour names: the state, the action and effect types and the
 /// common imports.
 pub mod prelude {
     pub use crate::state::prelude::*;
+}
+
+use icebreak_model::network::{Network, NetworkInfo};
+
+/// The networks this build signs in to, Discord's first: what the window
+/// asks, rather than the features it was built with. The assembler names
+/// them as it fills [`state::NetworkTaps`]; none before it does.
+pub fn networks() -> &'static [&'static NetworkInfo] {
+    state::network_taps().networks
+}
+
+/// Whether this build signs in to `network`.
+pub fn signs_in(network: Network) -> bool {
+    networks().contains(&network.info())
 }

@@ -5,7 +5,7 @@
 #[cfg(feature = "plugins")]
 use crate::look::on::WindowPluginsLookOn;
 use icebreak_model::chat::ChatMessage;
-use icebreak_plugins_ui::ui::{NetworkName, Subject, Target};
+use icebreak_plugins_ui::ui::{Subject, Target};
 
 use super::{
     Editable, Surface,
@@ -52,10 +52,10 @@ impl WindowPluginsLookSurfaces for Window {
         let state = self.client.state();
         let room = state.selected_room();
         Subject {
-            network: match room.map(|room| room.network) {
-                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
-                _ => NetworkName::Matrix,
-            },
+            network: room.map_or_else(
+                || icebreak_model::network::Network::default().info().id,
+                |room| room.network.info().id,
+            ),
             own: false,
             dm: room.is_some_and(|room| room.direct),
             has_attachment: false,
@@ -107,13 +107,13 @@ impl WindowPluginsLookSurfaces for Window {
             .map(|place| self.plugin_granted(place))
             .unwrap_or_default();
         // The author's roles where the member list knows them, for `when.role`.
-        let author = icebreak_app_state::discord::sender_user(&message.sender)
-            .and_then(|user| state.person(user));
+        let author =
+            icebreak_model::ids::sender_of(&message.sender).and_then(|user| state.person(user));
         let subject = Subject {
-            network: match room.map(|room| room.network) {
-                Some(icebreak_model::network::Network::Discord) => NetworkName::Discord,
-                _ => NetworkName::Matrix,
-            },
+            network: room.map_or_else(
+                || icebreak_model::network::Network::default().info().id,
+                |room| room.network.info().id,
+            ),
             own: message.own,
             dm: room.is_some_and(|room| room.direct),
             has_attachment: !message.attachments.is_empty(),
@@ -263,8 +263,8 @@ impl WindowPluginsLookSurfaces5 for Window {
             .state()
             .selected
             .as_deref()
-            .and_then(icebreak_app_state::discord::parse_room)
-            .filter(|(server, _)| *server != icebreak_app_state::discord::DM_GUILD)
+            .and_then(icebreak_model::ids::split_room)
+            .filter(|(server, _)| *server != icebreak_model::ids::DM)
         {
             Some((server, _)) => format!("{server}:{role}"),
             None => role.to_owned(),

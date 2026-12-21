@@ -15,8 +15,12 @@
 use crate::prelude::*;
 use icebreak_app_state::plugins::PluginState;
 use icebreak_app_state::plugins::state::{Notice, PreSend};
-use icebreak_app_state::{Action as AppAction, Application, Compose, Effect as AppEffect};
-use icebreak_model::network::Network;
+use icebreak_app_state::{
+    Action as AppAction, Application, Compose, Effect as AppEffect, OverlayAction, PlaceAction,
+    SettingsAction,
+};
+use icebreak_model::ids;
+use icebreak_model::network::{Markup, Network};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::{CommandInvocation, HostReturn, ReactionCount};
 use icebreak_plugin_api::event::{EventEnvelope, EventKind, Network as PluginNetwork, RoomView};
@@ -24,8 +28,8 @@ use icebreak_plugin_api::hook::{AttachmentPending, Draft, LockedEmoji, LockedSti
 use icebreak_plugin_api::manifest::{CommandDecl, OptionKind};
 pub use icebreak_plugin_types::News;
 pub use icebreak_plugin_types::{content_type, envelope};
-use icebreak_protocol::chat::Command;
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{Command, RoomCommand};
+use icebreak_protocol::chat::{Event, PluginEvent};
 use serde_json::Value;
 use std::path::Path;
 use std::sync::Arc;
@@ -84,15 +88,16 @@ impl PluginsQueries for Application {
                     .rooms
                     .iter()
                     .find(|room| {
-                        icebreak_app_state::discord::parse_room(&room.id)
-                            .is_some_and(|(_, channel)| channel == segment)
+                        ids::split_room(&room.id).is_some_and(|(_, channel)| channel == segment)
                     })
                     .map(|room| format!("#{}", room.name)),
                 "guilds" => self
                     .state
                     .servers
                     .iter()
-                    .find(|server| server.id == icebreak_app_state::discord::server_id(segment))
+                    .find(|server| {
+                        server.id == icebreak_model::ids::server_in(Network::Discord, segment)
+                    })
                     .map(|server| server.name.clone()),
                 _ => None,
             };

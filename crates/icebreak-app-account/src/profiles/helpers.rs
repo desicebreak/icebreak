@@ -40,7 +40,7 @@ pub(super) trait ProfilesHelpers {
 
 impl ProfilesHelpers for Application {
     fn show_linked_discord_profile(&mut self, user: String, large: bool) -> Vec<Effect> {
-        if !self.state.discord_online
+        if !self.state.discord().online
             || user.is_empty()
             || !user.bytes().all(|byte| byte.is_ascii_digit())
         {
@@ -49,20 +49,36 @@ impl ProfilesHelpers for Application {
         let room = self
             .state
             .selected_room()
-            .filter(|room| room.network == Network::Discord)
+            .filter(|room| {
+                room.network
+                    .info()
+                    .accounts
+                    .contains(AccountCapability::Profiles)
+            })
             .map(|room| room.id.clone())
             .or_else(|| {
                 self.state
                     .rooms
                     .iter()
-                    .find(|room| room.network == Network::Discord && room.direct)
+                    .find(|room| {
+                        room.network
+                            .info()
+                            .accounts
+                            .contains(AccountCapability::Profiles)
+                            && room.direct
+                    })
                     .map(|room| room.id.clone())
             })
             .or_else(|| {
                 self.state
                     .rooms
                     .iter()
-                    .find(|room| room.network == Network::Discord)
+                    .find(|room| {
+                        room.network
+                            .info()
+                            .accounts
+                            .contains(AccountCapability::Profiles)
+                    })
                     .map(|room| room.id.clone())
             });
         let Some(room) = room else {
@@ -99,8 +115,8 @@ impl ProfilesHelpers for Application {
     }
 
     fn keep_own_profile(&mut self, user: &str, profile: &Profile) {
-        if self.state.discord_user.as_deref() == Some(user) && profile.joined.is_none() {
-            self.state.account_profile = Some(Arc::new(profile.clone()));
+        if self.state.discord().user.as_deref() == Some(user) && profile.joined.is_none() {
+            self.state.discord_mut().profile = Some(Arc::new(profile.clone()));
         }
     }
 
@@ -123,16 +139,16 @@ impl ProfilesHelpers for Application {
         }
         if view.activity_open && !profile.recent_asked && !view.loading {
             profile.recent_asked = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ProfileRecent {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ProfileRecent {
                     user: profile.id.clone(),
                 },
             )));
         }
         if view.board_open && !profile.board_asked && names_games(&profile.widgets) {
             profile.board_asked = true;
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ProfileBoard {
+            effects.push(Effect::Backend(Command::People(
+                PeopleCommand::ProfileBoard {
                     user: profile.id.clone(),
                     widgets: profile.widgets.clone(),
                 },
@@ -143,9 +159,9 @@ impl ProfilesHelpers for Application {
                 Some(place) => {
                     let id = place.id.clone();
                     profile.wishlist = Wishlist::Loading;
-                    effects.push(Effect::Backend(Command::Discord(
-                        DiscordCommand::Wishlist { id },
-                    )));
+                    effects.push(Effect::Backend(Command::People(PeopleCommand::Wishlist {
+                        id,
+                    })));
                 }
                 // The profile on its way may yet say where it is.
                 None if view.loading => {}
@@ -226,8 +242,13 @@ pub fn keep_board(new: &mut Profile, old: &mut Profile) {
 pub fn dm_profile(room: &ChatRoom, person: String) -> Profile {
     Profile {
         name: room.name.clone(),
-        // A Discord username comes with the profile.
-        handle: if room.network == Network::Discord {
+        // A username comes with a fetched profile.
+        handle: if room
+            .network
+            .info()
+            .accounts
+            .contains(AccountCapability::Profiles)
+        {
             String::new()
         } else {
             person.clone()

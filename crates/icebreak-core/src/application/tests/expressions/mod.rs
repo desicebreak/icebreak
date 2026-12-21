@@ -64,13 +64,17 @@ fn settings(tier: u8, features: &[&str]) -> GuildSettings {
 }
 
 fn open(app: &mut Application, section: SettingsSection, page: ServerSettingsPage) {
-    app.dispatch(Action::OpenServerSettings(SERVER.into()));
-    app.dispatch(Action::ServerSettingsSection(section));
-    app.apply(Event::ServerSettingsLoaded {
+    app.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
+        SERVER.into(),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+        section,
+    )));
+    app.apply(Event::Server(ServerEvent::ServerSettingsLoaded {
         server: SERVER.into(),
         section,
         result: Ok(page),
-    });
+    }));
 }
 
 fn emojis(app: &Application) -> &EmojiPage {
@@ -89,7 +93,7 @@ fn stickers(app: &Application) -> &StickersPage {
 
 fn emoji_asked(effects: Vec<Effect>) -> Option<EmojiAction> {
     match <[_; 1]>::try_from(effects).ok()? {
-        [Effect::Backend(Command::Discord(DiscordCommand::Emoji { server, action }))]
+        [Effect::Backend(Command::Server(ServerCommand::Emoji { server, action }))]
             if server == SERVER =>
         {
             Some(action)
@@ -100,7 +104,7 @@ fn emoji_asked(effects: Vec<Effect>) -> Option<EmojiAction> {
 
 fn sticker_asked(effects: Vec<Effect>) -> Option<StickerAction> {
     match <[_; 1]>::try_from(effects).ok()? {
-        [Effect::Backend(Command::Discord(DiscordCommand::Stickers { server, action }))]
+        [Effect::Backend(Command::Server(ServerCommand::Stickers { server, action }))]
             if server == SERVER =>
         {
             Some(*action)
@@ -111,12 +115,12 @@ fn sticker_asked(effects: Vec<Effect>) -> Option<StickerAction> {
 
 /// Discord's answer to Emoji, with the list as it now stands.
 fn emojis_now(app: &mut Application, upload: bool, list: Vec<ServerEmoji>) {
-    app.apply(Event::EmojisChanged {
+    app.apply(Event::Server(ServerEvent::EmojisChanged {
         server: SERVER.into(),
         upload,
         result: Ok(()),
         emojis: Some(list),
-    });
+    }));
 }
 
 mod emoji_pages;

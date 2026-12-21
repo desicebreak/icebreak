@@ -1,7 +1,7 @@
 //! Server Settings > Server Template: generate a template from the server,
 //! inspect/sync it when dirty, copy its link, or delete it with confirmation.
 
-use icebreak_app_state::{Action, ServerExtraInput, TemplatePage};
+use icebreak_app_state::{Action, ServerExtraInput, SettingsAction, TemplatePage};
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, row, text};
 
@@ -98,7 +98,11 @@ pub fn template(w: &Window, page: &TemplatePage) -> El {
                     tr("Sync Template")
                 },
                 Kind::Primary,
-                |w| w.dispatch(Action::ServerExtra(ServerExtraInput::SyncTemplate)),
+                |w| {
+                    w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                        ServerExtraInput::SyncTemplate,
+                    )));
+                },
             ));
         }
         actions = actions.child(small_button(
@@ -106,7 +110,11 @@ pub fn template(w: &Window, page: &TemplatePage) -> El {
             "server-settings/template/delete",
             tr("Delete Template"),
             Kind::Danger,
-            |w| w.dispatch(Action::ServerExtra(ServerExtraInput::DeleteTemplate)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                    ServerExtraInput::DeleteTemplate,
+                )));
+            },
         ));
         body = body.child(card.child(actions));
     } else {
@@ -121,7 +129,9 @@ pub fn template(w: &Window, page: &TemplatePage) -> El {
             },
             Kind::Primary,
             ready.then_some(|w: &mut Window| {
-                w.dispatch(Action::ServerExtra(ServerExtraInput::CreateTemplate));
+                w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                    ServerExtraInput::CreateTemplate,
+                )));
             }),
         );
         body = body.child(
@@ -188,14 +198,22 @@ pub fn confirm_delete_dialog(w: &Window, page: &TemplatePage) -> El {
                     "server-settings/template-delete/cancel",
                     tr("Cancel"),
                     Kind::Plain,
-                    Some(|w| w.dispatch(Action::ServerExtra(ServerExtraInput::Cancel))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                            ServerExtraInput::Cancel,
+                        )));
+                    }),
                 ))
                 .child(button(
                     look,
                     "server-settings/template-delete/confirm",
                     tr("Delete Template"),
                     Kind::Danger,
-                    Some(|w| w.dispatch(Action::ServerExtra(ServerExtraInput::ConfirmDelete))),
+                    Some(|w| {
+                        w.dispatch(Action::Settings(SettingsAction::ServerExtra(
+                            ServerExtraInput::ConfirmDelete,
+                        )));
+                    }),
                 )),
         );
     over(look, card)

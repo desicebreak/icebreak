@@ -159,6 +159,7 @@ fn plugins_settings_lists_filters_opens_detail_and_confirms_uninstall() {
         installed: vec![Installed {
             id: "com.example.alpha".into(),
             name: "Alpha Helper".into(),
+            networks: Some(vec!["fluxer".into()]),
             description: "Adds neat badges".into(),
             version: "1.2.3".into(),
             enabled: true,
@@ -179,12 +180,35 @@ fn plugins_settings_lists_filters_opens_detail_and_confirms_uninstall() {
             .is_some()
     );
     assert!(runtime.find("settings/plugins/powerful").is_some());
+    assert!(
+        runtime
+            .elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("Unavailable · No linked account for fluxer"))
+    );
+
+    runtime.state.client.app.state.discord_mut().linked = true;
+    runtime.state.plugins_ui.page.as_mut().unwrap().installed[0].networks =
+        Some(vec!["discord".into(), "fluxer".into()]);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(
+        runtime
+            .elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some("Networks · discord, fluxer"))
+    );
 
     // Drill down into detail view via setting selection.
     runtime.state.plugins_ui.selected = Some("com.example.alpha".into());
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     assert!(runtime.find("settings/plugins/back").is_some());
+    assert!(
+        runtime
+            .find("settings/plugins/networks/com.example.alpha")
+            .is_some()
+    );
     assert!(runtime.find("settings/plugins/scope-mode").is_some());
     assert!(
         runtime

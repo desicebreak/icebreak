@@ -25,6 +25,15 @@ pub enum Job {
         gpu_effort: Effort,
         #[serde(default)]
         enhanced_preview: bool,
+        /// The GPU the window draws on, which captures and encodes a screen
+        /// the portal picks where it encodes H264, and the window previews
+        /// its pictures over the socket it handed the worker.
+        #[serde(default)]
+        gpu: Option<GpuTarget>,
+        /// What encodes it, as an earlier share on this GPU found; none
+        /// asks each GPU, and reports what it found.
+        #[serde(default)]
+        engines: Option<Engines>,
     },
     /// Receives and decodes the stream at `server`, writing pictures that
     /// fit `width` by `height` to the frames file at `frames`.
@@ -43,6 +52,16 @@ pub enum Job {
         /// How loud its sound plays; see [`icebreak_audio::volume`].
         #[serde(default = "as_it_comes")]
         volume: f32,
+        /// The GPU to decode on in hardware, sending each picture as a
+        /// DMA-BUF over the socket the window handed the worker; none
+        /// decodes on the CPU into the frames file off Linux, and nothing on
+        /// Linux.
+        #[serde(default)]
+        gpu: Option<GpuTarget>,
+        /// Only the sound: the window draws on the CPU, which shows no
+        /// video.
+        #[serde(default)]
+        sound_only: bool,
     },
     /// Plays the video file at `file`, which may still be downloading,
     /// writing pictures that fit `width` by `height` to the frames file at
@@ -92,6 +111,24 @@ impl Job {
             | Self::Glance { width, height, .. } => (width, height),
         }
     }
+}
+
+/// The encoders a share may use, best first.
+#[cfg(target_os = "linux")]
+pub type Engines = Vec<icebreak_media_hw::linux::share::Engine>;
+/// None off Linux, where a share finds its encoder as it starts.
+#[cfg(not(target_os = "linux"))]
+pub type Engines = Vec<()>;
+
+/// The GPU the window draws on, for a watched stream to decode on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GpuTarget {
+    /// Its render node, such as `/dev/dri/renderD128`.
+    pub node: PathBuf,
+    /// The `(fourcc, modifier)` pairs the window imports; the GPU's
+    /// pictures go to it only in one of these. Empty when it didn't say.
+    #[serde(default)]
+    pub importable: Vec<(u32, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -249,6 +286,9 @@ pub enum Report {
     Sending(StreamStats),
     /// Watching: how the stream comes in and shows, once a second.
     Receiving(WatchStats),
+    /// Watching: no decoder here takes the stream's video, which only its
+    /// sound plays without. On Linux video decodes only on the GPU.
+    Undecodable,
     /// Sharing: a preview of the stream for Discord to show, a JPEG as a
     /// data URI. The first comes once a picture isn't black, then one every
     /// 5 minutes, as Discord's client sends them.
@@ -282,6 +322,9 @@ pub enum Report {
         #[serde(with = "base64_pixels")]
         rgba: Vec<u8>,
     },
+    /// Sharing: what encodes a share here, as the worker found it, for the
+    /// next share to start without asking each GPU again.
+    Engines(Engines),
     /// The job ended: without an error when it was told to stop.
     Ended { error: Option<String> },
 }

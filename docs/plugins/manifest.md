@@ -10,6 +10,19 @@ silently granted nothing would be worse than a refused install.
 The types are in
 [`crates/icebreak-plugin-api/src/manifest/mod.rs`](../../crates/icebreak-plugin-api/src/manifest/mod.rs).
 
+## Supported chat networks
+
+Set `networks = ["discord", "matrix", "fluxer"]` at the top level and
+keep the IDs the plugin supports. Omit the field for a plugin that works
+on any network. IDs use lowercase letters, digits and hyphens. An empty
+list or a repeated ID fails validation. An ID can name a network that is
+absent from the current build.
+
+Icebreak filters room lists before applying the requested limit. A selected
+room outside the list appears as no selection. Room events, send hooks and
+commands also respect the list. The separate `permissions.network` field
+controls HTTP hosts.
+
 ## A complete example
 
 ```toml

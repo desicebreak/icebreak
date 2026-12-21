@@ -51,16 +51,12 @@ pub fn share_status(voice: &State) -> &'static str {
     }
 }
 
-/// Whether this account can share its screen here: connected to a Discord
-/// call, outside the preview.
+/// Whether this account can share its screen here: connected to a call
+/// that carries its share, outside the preview.
 pub fn can_share(w: &Window) -> bool {
     let state = w.client.state();
     let voice = &state.voice;
-    !state.preview
-        && voice.phase == Phase::Connected
-        && voice.room.as_deref().is_some_and(|room| {
-            icebreak_model::network::Network::of(room) == icebreak_model::network::Network::Discord
-        })
+    !state.preview && voice.phase == Phase::Connected && voice.can_share
 }
 
 /// What a control does, if it can.

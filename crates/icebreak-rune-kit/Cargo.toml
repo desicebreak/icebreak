@@ -15,8 +15,6 @@ doctest = false
 
 [features]
 default = ["plugins"]
-# Matrix beside Discord, as icebreak-iced's feature of the same name.
-matrix = ["icebreak-core/matrix", "icebreak-app-state/matrix"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
 plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-discord-text/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "dep:icebreak-app-plugins", "dep:icebreak-plugins-ui", "dep:icebreak-plugin-api"]
 # The headless tests of the window lay it out without a title bar
@@ -24,18 +22,17 @@ plugins = ["icebreak-core/plugins", "icebreak-app-account/plugins", "icebreak-ap
 testing = []
 
 [dependencies]
-icebreak-app-account = { path = "../icebreak-app-account", features = ["discord"] }
-icebreak-app-conversation = { path = "../icebreak-app-conversation", features = ["discord"] }
+icebreak-app-account = { path = "../icebreak-app-account" }
+icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 icebreak-app-plugins = { path = "../icebreak-app-plugins", optional = true }
-icebreak-app-state = { path = "../icebreak-app-state", features = ["discord"] }
+icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
-icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-discord-voice = { path = "../icebreak-discord-voice" }
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
-icebreak-protocol = { path = "../icebreak-protocol", features = ["discord"] }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together.
@@ -81,3 +78,5 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 [target.'cfg(target_os = "linux")'.dependencies]
 # KWin's blur property on an X11 window (`native/x11_blur.rs`).
 x11rb = { version = "0.14", default-features = false }
+# Watched streams decoded on the GPU arrive as DMA-BUFs (`ui/call_video.rs`).
+icebreak-media-hw = { path = "../icebreak-media-hw" }

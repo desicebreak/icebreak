@@ -71,7 +71,7 @@ if args.discord:
             time.sleep(.2)
     environment['ICEBREAK_DISCORD_TEST_SERVER'] = discord
 
-data = state / 'data'
+(data := state / 'data').mkdir(mode=0o700, exist_ok=True)
 icebreak = None
 tray = None
 # The pointer's position, where Weston puts it until the first move.

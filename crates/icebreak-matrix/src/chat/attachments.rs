@@ -54,13 +54,13 @@ pub(super) async fn view_image(
         _ => None,
     };
     let (Some(open), Some(source)) = (open.as_mut(), source) else {
-        let _ = events.send(Event::Image {
+        let _ = events.send(Event::Media(MediaEvent::Image {
             request,
             room,
             item,
             index,
             picture: Err("This image is no longer available."),
-        });
+        }));
         return;
     };
     let (client, events) = (client.clone(), events.clone());
@@ -79,13 +79,13 @@ pub(super) async fn view_image(
                 Err("Icebreak couldn't download this image. Check your connection and try again.")
             }
         };
-        let _ = events.send(Event::Image {
+        let _ = events.send(Event::Media(MediaEvent::Image {
             request,
             room,
             item,
             index,
             picture,
-        });
+        }));
     });
 }
 

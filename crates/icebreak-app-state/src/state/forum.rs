@@ -2,7 +2,6 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::*;
-use icebreak_model::chat::ShownEmoji;
 use icebreak_model::chat::{ForumTag, ListedThread, PostStarter};
 use std::collections::HashMap;
 use threads::ThreadList;
@@ -65,22 +64,7 @@ pub struct ForumPost {
     pub new: bool,
 }
 
-/// What a forum says of its posts, besides them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ForumInfo {
-    pub tags: Vec<ForumTag>,
-    pub by_creation: bool,
-    /// Its posts show as a gallery by default; a media channel's always do.
-    pub gallery: bool,
-    /// A media channel, which has no list view.
-    pub media: bool,
-    /// Filtering by tags keeps the posts with all of them, not some.
-    pub match_all: bool,
-    /// A post must take one of its tags.
-    pub require_tag: bool,
-    /// The emoji a post without reactions offers.
-    pub reaction: Option<ShownEmoji>,
-}
+pub use icebreak_model::chat::ForumInfo;
 
 impl ForumView {
     /// Search and archive pages keep their own copies of posts. A deletion

@@ -24,7 +24,7 @@ pub trait GiftActions {
 
 impl GiftActions for Application {
     fn open_gift_link(&mut self, code: String) -> Vec<Effect> {
-        if !self.state.discord_online && !self.state.preview {
+        if !self.state.discord().online && !self.state.preview {
             return vec![];
         }
         self.state.gift = Some(GiftDialog {
@@ -36,8 +36,8 @@ impl GiftActions for Application {
         if self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::ResolveGift { code },
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::ResolveGift { code },
         ))]
     }
 
@@ -71,8 +71,8 @@ impl GiftActions for Application {
         }
         gift.error = None;
         self.state.redeeming_gifts.push(gift.code.clone());
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RedeemGift {
+        vec![Effect::Backend(Command::Account(
+            AccountCommand::RedeemGift {
                 code: gift.code.clone(),
                 room: gift.room.clone(),
             },

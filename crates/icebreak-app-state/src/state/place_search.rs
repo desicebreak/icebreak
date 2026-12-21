@@ -2,9 +2,10 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 use super::{AppState, PlacesUsed};
-use crate::discord;
 use icebreak_model::chat::{ChatRoom, ChatServer, PlaceUses};
+use icebreak_model::chat::{REQUESTS, SPAM};
 use icebreak_model::network::Network;
+use icebreak_model::{capability::AccountCapability, ids};
 use std::{cell::OnceCell, collections::HashMap, sync::Arc};
 
 /// The most places listed before a search.
@@ -39,7 +40,7 @@ impl PlacesUsed {
         self.visited.insert(0, room.to_owned());
         self.visited.truncate(VISITED_KEPT);
         self.changes += 1;
-        let Some((_, channel)) = discord::parse_room(room) else {
+        let Some((_, channel)) = ids::split_room(room) else {
             return;
         };
         self.pending.push((channel.to_owned(), now));
@@ -164,7 +165,7 @@ pub fn person_score(name: &str, query: &str) -> u32 {
 
 /// The Discord channel a room is.
 pub fn channel(room: &ChatRoom) -> Option<&str> {
-    discord::parse_room(&room.id).map(|(_, channel)| channel)
+    ids::split_room(&room.id).map(|(_, channel)| channel)
 }
 
 /// `query`'s letters all come in `name`, in order.
@@ -319,7 +320,8 @@ impl<'a> Ranking<'a> {
                 // People get more for being friends, and for a DM.
                 let friend = self
                     .state
-                    .discord_friends
+                    .discord()
+                    .friend_ids
                     .iter()
                     .any(|friend| friend == person);
                 let boost = boost + if friend { 0.2 } else { 0.0 } + 0.1;
@@ -360,7 +362,7 @@ impl<'a> Ranking<'a> {
     /// How well a server matches `query`, in lower case.
     pub fn server(&self, server: &ChatServer, query: &str) -> f64 {
         let score = name_score(&server.name.to_lowercase(), query);
-        f64::from(score) * self.boost(server.id.strip_prefix(discord::PREFIX))
+        f64::from(score) * self.boost(ids::split_server(&server.id))
     }
 }
 
@@ -393,7 +395,11 @@ impl AppState {
             .map(Arc::as_ref)
             .filter(|room| self.can_forward_to(&forwarding.room, room));
         let query = forwarding.query.trim().to_lowercase();
-        if Network::of(&forwarding.room) != Network::Discord {
+        if !Network::of(&forwarding.room)
+            .info()
+            .accounts
+            .contains(AccountCapability::PlacesUsed)
+        {
             return places
                 .filter(|room| room.name.to_lowercase().contains(&query))
                 .collect();
@@ -426,9 +432,11 @@ impl AppState {
         let Some(query) = &self.switcher else {
             return vec![];
         };
-        let places = self.rooms.iter().map(Arc::as_ref).filter(|room| {
-            !room.locked && room.category != discord::REQUESTS && room.category != discord::SPAM
-        });
+        let places = self
+            .rooms
+            .iter()
+            .map(Arc::as_ref)
+            .filter(|room| !room.locked && room.category != REQUESTS && room.category != SPAM);
         let ranking = Ranking::new(self);
         let query = query.trim().to_lowercase();
         if query.is_empty() {
@@ -454,9 +462,11 @@ impl AppState {
         if query.is_empty() {
             return vec![];
         }
-        let places = self.rooms.iter().map(Arc::as_ref).filter(|room| {
-            !room.locked && room.category != discord::REQUESTS && room.category != discord::SPAM
-        });
+        let places = self
+            .rooms
+            .iter()
+            .map(Arc::as_ref)
+            .filter(|room| !room.locked && room.category != REQUESTS && room.category != SPAM);
         self.matching_places(places, &Ranking::new(self), &query, SUGGESTED)
     }
 
@@ -503,8 +513,8 @@ impl AppState {
             .filter(|room| {
                 room.mentions > 0
                     && !room.locked
-                    && room.category != discord::REQUESTS
-                    && room.category != discord::SPAM
+                    && room.category != REQUESTS
+                    && room.category != SPAM
                     && Some(room.id.as_str()) != self.selected.as_deref()
                     && !listed
                         .iter()

@@ -5,7 +5,8 @@
 //! its profile only to its members says so, one that failed to load offers
 //! to try again, and Go to Server shows for a server this account is in.
 
-use icebreak_app_state::{Action, AppState, Navigation, discord};
+use crate::discord;
+use icebreak_app_state::{Action, AppState, Navigation, OverlayAction};
 use icebreak_model::chat::ServerTag;
 use icebreak_text::{
     clock,
@@ -210,7 +211,9 @@ pub fn overlay(w: &Window, shown: &Shown) -> El {
             button(look, "tag-card/go", tr("Go to Server"), Kind::Primary, None).on_press(
                 move |w: &mut Window| {
                     w.dispatch(Action::CloseProfile);
-                    w.dispatch(Action::Navigate(Navigation::Server(server.clone())));
+                    w.dispatch(Action::Overlay(OverlayAction::Navigate(
+                        Navigation::Server(server.clone()),
+                    )));
                     w.areas.chrome.tag = None;
                 },
             ),

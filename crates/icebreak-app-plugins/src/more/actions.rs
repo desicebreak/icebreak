@@ -269,8 +269,7 @@ impl PluginsMoreActions for Application {
         let Some(message) = self.state.message(item) else {
             return;
         };
-        let author =
-            icebreak_app_state::discord::sender_user(&message.sender).unwrap_or(&message.sender);
+        let author = ids::sender_of(&message.sender).unwrap_or(&message.sender);
         let payload = serde_json::json!({
             "room": room,
             "message": item,
@@ -325,7 +324,8 @@ impl PluginsMoreActions for Application {
             dnd,
             status: self
                 .state
-                .discord_presence
+                .discord()
+                .presence
                 .map_or("", icebreak_model::chat::AccountPresence::as_wire)
                 .to_owned(),
             silent: notification.silent,
@@ -517,8 +517,8 @@ impl PluginsMoreActions for Application {
 
     fn plugins_activities(&mut self, id: u64, activities: Value) -> Vec<AppEffect> {
         let as_is = |id: u64| {
-            vec![AppEffect::Backend(Command::Discord(
-                icebreak_protocol::chat::DiscordCommand::PluginPresence {
+            vec![AppEffect::Backend(Command::Plugin(
+                icebreak_protocol::chat::PluginCommand::Presence {
                     id,
                     activities: None,
                 },

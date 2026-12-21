@@ -53,9 +53,10 @@ fn json_len(value: &impl serde::Serialize) -> usize {
     icebreak_plugins_store::store::json_bytes(value).map_or(0, |bytes| bytes as usize + 1)
 }
 
-/// The picture store as Icebreak keeps it: the Discord client's disk cache,
-/// which holds what a conversation, a member list or a profile has already
-/// shown. It is read and never filled: a URL the store doesn't hold is a miss
+/// The picture store as Icebreak keeps it: the disk cache of the network
+/// that keeps one (Discord's), as `icebreak_model::kept` finds it, which
+/// holds what a conversation, a member list or a profile has already shown.
+/// It is read and never filled: a URL the store doesn't hold is a miss
 /// and not a request, because asking Discord for it would be a fetch the
 /// network gate never saw.
 pub struct Disk;
@@ -63,7 +64,7 @@ pub struct Disk;
 impl icebreak_plugins_store::media::Pictures for Disk {
     fn bytes(&self, url: &str) -> Option<Vec<u8>> {
         use std::io::Read;
-        let kept = icebreak_discord_api::cache::kept_picture(url)?;
+        let kept = icebreak_model::kept::kept_picture(url)?;
         let mut reader = kept.open().ok()?;
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).ok()?;
@@ -339,12 +340,17 @@ impl World {
 
     /// `rooms.list`, in the order the sidebar lists them, cut to `limit` and to
     /// one frame.
-    pub fn rooms(&self, limit: Option<usize>) -> Vec<RoomView> {
+    pub fn rooms(&self, limit: Option<usize>, allows: &dyn Fn(&str) -> bool) -> Vec<RoomView> {
         let held = self.read();
         let most = limit.unwrap_or(MAX_ROOMS).min(MAX_ROOMS);
         let mut out = Vec::new();
         let mut bytes = 2;
-        for room in held.rooms.iter().take(most) {
+        for room in held
+            .rooms
+            .iter()
+            .filter(|room| allows(room.network.id()))
+            .take(most)
+        {
             let size = json_len(room);
             if bytes + size > ANSWER_BYTES {
                 break;

@@ -147,11 +147,13 @@ core itself defines:
 | `kit` | `new_application` and `Backend` (`client.rs`), `layout_file` (`prefs.rs`), `zoom`, `stream_worker` (what a call can share), and the `DiscordLinking` trait |
 | `calls` | `stream_worker` (the share picker) |
 | `settings` | `logging` and `legacy` |
-| `server_admin`, `rune` | `chat::can_restore`; `rune` also `default_directory` and `layout_file` |
+| `server_admin`, `rune` | `chat::has_saved` and `chat::can_restore`, which ask the networks the program registered; `rune` also `default_directory` and `layout_file` |
 | `timeline`, `composer`, `people`, `nav`, `plugins_ui` | nothing |
 
 `icebreak-mobile` and the root crate also take the start-up code (`init_tls`,
-`default_directory`, `logging`, `cli`).
+`default_directory`, `logging`, `cli`, and `chat::register` and `prepare` for
+the networks they carry). The Matrix session commands are
+`icebreak_matrix::cli`.
 
 `scripts/crate-graph --check` holds the first column of the table: a window
 crate not in it that gains a dependency on `icebreak-core` fails the check, and

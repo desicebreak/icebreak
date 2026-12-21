@@ -125,7 +125,7 @@ opens their menu, not the message's; the name is underlined under the
 pointer. On the line over an
 app's answer, the person who used the command opens their card, and a
 slash command, where one may write, is written in the composer
-(`Action::SlashQuery`) with the keys there.
+(`OverlayAction::SlashQuery`) with the keys there.
 
 - Pictures: one shows at its own size, several as square
   tiles two to a row, scaled down to the room there is. A tile has a
@@ -319,7 +319,8 @@ slash command, where one may write, is written in the composer
   with no trusted domains: Go back, or Visit site.
   The text, and its embeds', is read once per message by the core's
   [Discord Markdown parser](../../crates/icebreak-text/src/discord_markdown/mod.rs)
-  (Matrix's by `matrix_markdown.rs`) and laid out by `markdown.rs` and
+  (Matrix's by `matrix_markdown.rs`, as the open room's network says by its
+  `NetworkInfo.markup`) and laid out by `markdown.rs` and
   `rich_text.rs`: its blocks (headings, subtext, quotes, lists, fenced code)
   apart, and in each the inline styles as runs, with a table in its own
   sideways scroll (`message_table.rs`), a task's box read only, a swatch beside
@@ -345,8 +346,8 @@ this account's (with "Get Nitro to use it everywhere." without Nitro), as
 the snapshot lists every server's stickers; else from the default pack it
 is in, by name; else from a server "either invite-only or unavailable"
 (Discord's client asks `GET /stickers/{id}` first; Icebreak doesn't). A Discord link this
-account can follow stays in the app, as the core's `discord_route` reads
-it: an invite opens its Join dialog, an app's authorization, a gift and
+account can follow stays in the app, as the network's `link` reads
+it (a `LinkTarget`): an invite opens its Join dialog, an app's authorization, a gift and
 an event their dialogs (see [dialogs](dialogs.md)), a server, channel or
 message goes
 there, and a person's opens their card.

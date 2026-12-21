@@ -43,11 +43,11 @@ impl UnreadsActions for Application {
                 self.state.unreads.insert(room, Some(Ok(page)));
                 continue;
             }
-            if discord::parse_room(&room).is_none() {
+            if ids::split_room(&room).is_none() {
                 continue;
             }
             self.state.unreads.insert(room.clone(), None);
-            effects.push(Effect::Backend(Command::Discord(DiscordCommand::Unreads {
+            effects.push(Effect::Backend(Command::Room(RoomCommand::Unreads {
                 room,
                 after,
             })));
@@ -56,20 +56,18 @@ impl UnreadsActions for Application {
     }
 
     fn undo_mark_read(&self, room: String, last_read: &str, mentions: u64) -> Vec<Effect> {
-        let Some(last) = discord::item_order(last_read) else {
+        let Some(last) = ids::item_order(last_read) else {
             return vec![];
         };
-        if discord::parse_room(&room).is_none() || self.state.preview {
+        if ids::split_room(&room).is_none() || self.state.preview {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::MarkUnread {
-                room,
-                last,
-                mentions,
-                sync: self.state.sync_discord_reads,
-            },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::MarkUnread {
+            room,
+            last,
+            mentions,
+            sync: self.state.sync_discord_reads,
+        }))]
     }
 
     fn unreads_came(&mut self, room: String, result: Result<UnreadPage, String>) {

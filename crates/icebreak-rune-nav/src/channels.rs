@@ -4,8 +4,8 @@
 //! hundreds of channels builds only those in view.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, Navigation};
-use icebreak_model::{chat::ChatRoom, network::Network};
+use icebreak_app_state::{Action, Navigation, OverlayAction, PlaceAction};
+use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
@@ -164,7 +164,7 @@ pub fn view(w: &Window) -> El {
         );
     }
     if let Navigation::Server(server_id) = &state.navigation
-        && state.discord_online
+        && state.discord().online
         && state
             .servers
             .iter()
@@ -185,7 +185,9 @@ pub fn view(w: &Window) -> El {
                     .radius(6.0)
                     .fill(if active { look.active } else { look.sidebar })
                     .hover(look.hover)
-                    .on_press(|w: &mut Window| w.dispatch(Action::BrowseChannels))
+                    .on_press(|w: &mut Window| {
+                        w.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
+                    })
                     .child(
                         text(tr("Browse channels"))
                             .font(if active { type_::NAME } else { type_::ROW })
@@ -219,7 +221,9 @@ pub fn view(w: &Window) -> El {
                 .items_center()
                 .radius(6.0)
                 .hover(look.hover)
-                .on_press(move |w: &mut Window| w.dispatch(Action::OpenDmScreen(target)))
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(target)));
+                })
                 .child(
                     text(label)
                         .font(if active { type_::NAME } else { type_::ROW })
@@ -364,7 +368,12 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
                 ),
         );
     }
-    if room.direct && room.person.is_none() && room.network == Network::Discord {
+    if room.direct
+        && room.person.is_none()
+        && room
+            .capabilities
+            .contains(icebreak_model::capability::Capability::GroupDms)
+    {
         item = item.child(
             text(fill(tr("{} members"), &[&room.members]))
                 .font(type_::SMALL)
@@ -420,7 +429,9 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
                 .radius(4.0)
                 .hover(look.hover)
                 .help(tr("Create invite"))
-                .on_press(move |w: &mut Window| w.dispatch(Action::OpenInvite(place.clone())))
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Place(PlaceAction::OpenInvite(place.clone())));
+                })
                 .child(rune::icon(&icons::USER, 14.0).color(look.secondary)),
         );
     }

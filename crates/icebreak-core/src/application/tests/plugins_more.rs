@@ -24,12 +24,14 @@ fn discord_channel() -> Application {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
         id: "com.example.picky".into(),
         name: "Picky".into(),
@@ -37,7 +39,7 @@ fn discord_channel() -> Application {
     app
 }
 
-fn ask(app: &mut Application, pref: icebreak_plugins_ui::prefs::Pref) {
+pub(super) fn ask(app: &mut Application, pref: icebreak_plugins_ui::prefs::Pref) {
     let slots = app.state.plugin_slots.as_mut().expect("slots");
     assert!(slots.apply(Output::Pref {
         plugin: "com.example.picky".into(),
@@ -61,7 +63,7 @@ fn a_plugin_has_picks_go_into_the_composer() {
         })),
     );
     assert_eq!(app.plugin_picker().gif_insert, Some(true));
-    app.dispatch(Action::OpenGifs);
+    app.dispatch(Action::Picker(PickerAction::OpenGifs));
     assert_eq!(app.state.gifs.view, icebreak_app_state::GifView::Favorites);
     app.state.gifs.results = vec![Gif {
         id: Some("id-cat".into()),
@@ -70,14 +72,15 @@ fn a_plugin_has_picks_go_into_the_composer() {
         ..Default::default()
     }];
     app.dispatch(Action::SetDraft("Look".into()));
-    let effects = app.dispatch(Action::PickGif {
+    let effects = app.dispatch(Action::Picker(PickerAction::PickGif {
         url: "https://klipy.com/gifs/cat".into(),
         insert: false,
-    });
+    }));
     assert!(
-        !effects
-            .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::Send { .. }))),
+        !effects.iter().any(|effect| matches!(
+            effect,
+            Effect::Backend(Command::Room(RoomCommand::Send { .. }))
+        )),
         "nothing sent"
     );
     assert_eq!(app.state.draft(), "Look https://klipy.com/gifs/cat");
@@ -254,7 +257,7 @@ fn a_gating_plugin_may_show_a_notification_without_its_sound() {
 fn a_plugins_voice_loop_plays_a_voice_message_again() {
     use icebreak_plugins_ui::prefs::{MediaOptions, Pref};
     let mut app = discord_channel();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: vec![Arc::new(ChatMessage {
             id: "1".into(),
@@ -265,25 +268,29 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
             }),
             ..Default::default()
         })],
-    });
+    }));
     let play_to_the_end = |app: &mut Application| {
         app.dispatch(Action::ToggleVoiceMessage("d:1".into()));
         let playing = app.state.voice_message.clone().expect("playing");
-        app.apply(Event::VoiceMessage(Some(VoicePlayback {
-            loading: false,
-            position_ms: 4900,
-            ..playing.clone()
-        })));
-        app.apply(Event::VoiceMessage(Some(VoicePlayback {
-            loading: false,
-            playing: false,
-            position_ms: 0,
-            ..playing
-        })))
+        app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+            VoicePlayback {
+                loading: false,
+                position_ms: 4900,
+                ..playing.clone()
+            },
+        ))));
+        app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+            VoicePlayback {
+                loading: false,
+                playing: false,
+                position_ms: 0,
+                ..playing
+            },
+        ))))
     };
     let again = |effects: &[Effect]| {
         effects.iter().any(|effect| {
-            matches!(effect, Effect::Backend(Command::PlayVoiceMessage { item, .. }) if item == "d:1")
+            matches!(effect, Effect::Backend(Command::Media(MediaCommand::PlayVoiceMessage { item, .. })) if item == "d:1")
         })
     };
     assert!(
@@ -301,12 +308,14 @@ fn a_plugins_voice_loop_plays_a_voice_message_again() {
     // Paused part way: no end.
     let playing = app.state.voice_message.clone().expect("playing again");
     app.dispatch(Action::ToggleVoiceMessage("d:1".into()));
-    let effects = app.apply(Event::VoiceMessage(Some(VoicePlayback {
-        loading: false,
-        playing: false,
-        position_ms: 1200,
-        ..playing
-    })));
+    let effects = app.apply(Event::Media(MediaEvent::VoiceMessage(Some(
+        VoicePlayback {
+            loading: false,
+            playing: false,
+            position_ms: 1200,
+            ..playing
+        },
+    ))));
     assert!(!again(&effects));
 }
 
@@ -354,237 +363,4 @@ fn a_gating_plugin_sets_a_notifications_volume() {
         };
         assert_eq!(notified.volume, shown);
     }
-}
-
-/// FakeNitro's host side: while a plugin asks for them, the emoji and
-/// stickers this account can't use are offered in the composer's picker and
-/// suggestions, a send names them to the hook as Discord's markup, and a
-/// picked sticker goes through the hook as a draft of its own, its answer's
-/// text sent in its place. Reactions keep Discord's rule.
-#[test]
-#[cfg(feature = "discord")]
-fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
-    use icebreak_discord_proto::ready::{Channel, Emoji, Server};
-    use icebreak_plugins_ui::prefs::{PickerOptions, Pref};
-    use icebreak_protocol::chat::DiscordCommand;
-    use std::sync::Arc;
-    let backend = |effects: Vec<Effect>| -> Vec<Command> {
-        effects
-            .into_iter()
-            .filter_map(|effect| match effect {
-                Effect::Backend(command) => Some(command),
-                _ => None,
-            })
-            .collect()
-    };
-    let text_sent = |sent: &[Command]| -> Vec<String> {
-        sent.iter()
-            .filter_map(|command| match command {
-                Command::Send { body, files, .. } if files.is_empty() => Some(body.clone()),
-                _ => None,
-            })
-            .collect()
-    };
-    let stickers_sent = |sent: &[Command]| -> Vec<String> {
-        sent.iter()
-            .filter_map(|command| match command {
-                Command::Discord(DiscordCommand::SendSticker { id, .. }) => Some(id.clone()),
-                _ => None,
-            })
-            .collect()
-    };
-    let emoji = |id: &str, name: &str, animated, available| Emoji {
-        id: id.into(),
-        name: name.into(),
-        animated,
-        available,
-    };
-    let mut app = connected();
-    // No Nitro: "Test"'s still emoji are usable in its channel, its animated
-    // one and the one its boosts no longer cover aren't; "Other"'s aren't.
-    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
-        status: icebreak_discord_api::service::Status::Online,
-        servers: vec![
-            MarkedServer::from(Server {
-                id: "10".into(),
-                name: "Test".into(),
-                text_channels: vec![Channel {
-                    id: "21".into(),
-                    name: "general".into(),
-                    ..Default::default()
-                }],
-                emojis: vec![
-                    emoji("3", "dance", true, true),
-                    emoji("4", "pog", false, true),
-                    emoji("6", "gone", false, false),
-                ]
-                .into(),
-                ..Default::default()
-            }),
-            MarkedServer::from(Server {
-                id: "30".into(),
-                name: "Other".into(),
-                emojis: vec![
-                    emoji("5", "wave", false, true),
-                    emoji("8", "pog", false, true),
-                ]
-                .into(),
-                stickers: Arc::new(vec![icebreak_discord_proto::stickers::Sticker {
-                    id: "7".into(),
-                    name: "Hi".into(),
-                    format: 1,
-                    unavailable: false,
-                    ..Default::default()
-                }]),
-                ..Default::default()
-            }),
-        ],
-        ..Default::default()
-    }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
-    app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
-        room: "discord:10:21".into(),
-        messages: timeline(vec![]),
-    });
-    app.state.plugin_slots = Some(Box::new(Slots::new(vec![PluginName {
-        id: "com.example.picky".into(),
-        name: "Picky".into(),
-    }])));
-    let room = Some("discord:10:21");
-    let usable = |sets: &[icebreak_model::chat::EmojiSet]| -> Vec<String> {
-        let mut ids: Vec<String> = sets
-            .iter()
-            .flat_map(|set| &set.emoji)
-            .filter(|emoji| emoji.usable)
-            .map(|emoji| emoji.id.clone())
-            .collect();
-        ids.sort();
-        ids
-    };
-    assert_eq!(usable(&app.chat_emoji_sets_for(room)), ["4"]);
-    assert_eq!(
-        app.locked_emoji_in("discord:10:21", "hi :wave:"),
-        ("hi :wave:".to_owned(), Vec::new()),
-        "nothing is named while no plugin asks"
-    );
-    app.dispatch(Action::OpenStickers);
-    assert!(
-        stickers_sent(&backend(app.dispatch(Action::PickSticker("7".into())))).is_empty(),
-        "another server's sticker can't go without Nitro"
-    );
-
-    ask(
-        &mut app,
-        Pref::Picker(Some(PickerOptions {
-            locked_emoji: Some(true),
-            locked_stickers: Some(true),
-            ..PickerOptions::default()
-        })),
-    );
-    // Every emoji offered, the uncovered one too; a reaction keeps the rule.
-    assert_eq!(
-        usable(&app.chat_emoji_sets_for(room)),
-        ["3", "4", "5", "6", "8"]
-    );
-    assert_eq!(usable(&app.emoji_sets_for(room)), ["4"]);
-    assert_eq!(usable(&app.chat_usable_emoji()), ["3", "4", "5", "6", "8"]);
-
-    // A send names the locked ones as Discord's markup; a name usable here
-    // stays the usable one's, and code is left alone.
-    let (body, locked) =
-        app.locked_emoji_in("discord:10:21", "hi :wave: :dance: :pog: `:wave:` :gone:");
-    assert_eq!(body, "hi <:wave:5> <a:dance:3> :pog: `:wave:` <:gone:6>");
-    let named: Vec<(&str, &str, bool, &str)> = locked
-        .iter()
-        .map(|emoji| {
-            (
-                emoji.id.as_str(),
-                emoji.name.as_str(),
-                emoji.animated,
-                emoji.server.as_str(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        named,
-        [
-            ("3", "dance", true, "10"),
-            ("6", "gone", false, "10"),
-            ("5", "wave", false, "30")
-        ]
-    );
-    // Sent with no plugin to rewrite it, the markup goes as written.
-    app.dispatch(Action::SetDraft("hi :wave: :pog:".into()));
-    let sent = backend(app.dispatch(Action::Send));
-    assert_eq!(text_sent(&sent), ["hi <:wave:5> <:pog:4>"]);
-    app.dispatch(Action::OpenStickers);
-    assert!(backend(app.dispatch(Action::PickSticker("7".into()))).is_empty());
-    assert!(app.state.stickers.open, "the pending send keeps its slot");
-    app.apply(Event::SendResult {
-        room: "discord:10:21".into(),
-        body: "hi <:wave:5> <:pog:4>".into(),
-        result: Ok(()),
-    });
-
-    // A locked sticker is offered, and with no chain to run it goes as it
-    // was picked, as a chain that fails lets it.
-    app.dispatch(Action::OpenStickers);
-    assert!(app.state.stickers.unlocked);
-    assert_eq!(app.state.stickers.locked_server(false, "7"), Some("30"));
-    let sent = backend(app.dispatch(Action::PickSticker("7".into())));
-    assert_eq!(stickers_sent(&sent), ["7"]);
-
-    // The chain's answer: the sticker taken out, its link in its place, sent
-    // as a message of its own; the composer's text stays.
-    app.dispatch(Action::SetDraft("still typing".into()));
-    let link = "[Hi](https://media.discordapp.net/stickers/7.png?size=160&name=Hi&lossless=true)";
-    let answered = |stickers: Vec<String>| icebreak_plugin_api::hook::Draft {
-        room: "discord:10:21".into(),
-        body: link.into(),
-        stickers: Some(stickers),
-        ..Default::default()
-    };
-    app.plugins_sticker_decided(
-        "discord:10:21".into(),
-        icebreak_app_state::plugins::state::PreSend::Held { id: 1 },
-    );
-    assert_eq!(app.state.draft(), "still typing");
-    app.dispatch(Action::OpenStickers);
-    assert!(backend(app.dispatch(Action::PickSticker("7".into()))).is_empty());
-    assert!(app.state.stickers.open, "the pending send keeps its slot");
-    let sent = backend(app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
-        icebreak_app_state::plugins::state::Notice::SendReady {
-            id: 1,
-            draft: answered(Vec::new()),
-        },
-    ))));
-    assert_eq!(text_sent(&sent), [link]);
-    assert!(stickers_sent(&sent).is_empty());
-    assert_eq!(app.state.draft(), "still typing");
-    app.dispatch(Action::SetDraft(link.into()));
-    app.apply(Event::SendResult {
-        room: "discord:10:21".into(),
-        body: link.into(),
-        result: Ok(()),
-    });
-    assert_eq!(app.state.draft(), link, "even an identical draft stays");
-    app.dispatch(Action::SetDraft("still typing".into()));
-    // One that keeps the sticker sends it.
-    app.plugins_sticker_decided(
-        "discord:10:21".into(),
-        icebreak_app_state::plugins::state::PreSend::Held { id: 2 },
-    );
-    assert_eq!(app.state.draft(), "still typing");
-    let sent = backend(app.apply(Event::Plugin(icebreak_app_plugins::News::Notice(
-        icebreak_app_state::plugins::state::Notice::SendReady {
-            id: 2,
-            draft: icebreak_plugin_api::hook::Draft {
-                body: String::new(),
-                ..answered(vec!["7".into()])
-            },
-        },
-    ))));
-    assert_eq!(stickers_sent(&sent), ["7"]);
-    assert!(text_sent(&sent).is_empty());
 }

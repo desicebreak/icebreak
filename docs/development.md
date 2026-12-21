@@ -120,8 +120,16 @@ cargo test --locked --profile fast -p icebreak-matrix \
 
 This creates disposable accounts and checks session restoration, encrypted
 delivery, duplicate-free retry, Space membership and live channel removal, and
-refusal of plaintext rooms and unverified devices. The window's own tests are
-in [the Rune window's headless tests](client/rune.md#headless-for-screenshots-and-checks).
+refusal of plaintext rooms and unverified devices. Signing in, restoring and
+signing out through the backend, as the window starts Matrix, is the root
+crate's `tests/matrix_sessions.rs`:
+
+```sh
+cargo test --locked --profile fast -p icebreak --features matrix \
+  --test matrix_sessions -- --ignored
+```
+
+The window's own tests are in [the Rune window's headless tests](client/rune.md#headless-for-screenshots-and-checks).
 
 The headless build includes the Matrix and native media libraries. The
 smoke check allocates a synthetic audio source. It does not sign in, connect
@@ -160,13 +168,15 @@ authorization.
 With the local services running:
 
 ```sh
-cargo run --locked --no-default-features --features matrix,discord -- --call-experiment
+cargo run --locked --no-default-features --features matrix-libwebrtc,discord -- --call-experiment
 ```
 
 This creates fresh disposable accounts, checks restoration and recovery, then
 tests audio in both directions, invalid keys and key rotation after a
 participant leaves. It uses synthetic PCM and accesses no microphone or
-speaker.
+speaker. Its calls run on libwebrtc, so it needs `matrix-libwebrtc`; with
+`matrix` alone it checks the sessions, then stops with an error before the
+calls.
 
 Run `cargo run --locked --no-default-features --features matrix,discord --
 --help` for session commands. [Session instructions](sessions.md) cover

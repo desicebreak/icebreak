@@ -61,20 +61,20 @@ const _: () = assert!(size_of::<Header>() <= HEADER);
 /// UI asked to be woken for frames ([`crate::picture::set_frame_wake`]):
 /// the UI's side reads the slots without a wake of its own, so the reports'
 /// pipe brings it.
-#[cfg_attr(
-    not(feature = "discord"),
-    allow(dead_code, reason = "only Discord uses it")
-)]
 pub const FRAME_LINE: &str = "\"frame\"";
 
 static TELL: OnceLock<fn()> = OnceLock::new();
 
+/// Wakes the UI for a frame that went another way than a [`Writer`], such
+/// as a GPU picture over the stream worker's socket.
+pub fn tell() {
+    if let Some(tell) = TELL.get() {
+        tell();
+    }
+}
+
 /// Calls `tell` after each frame a [`Writer`] shows, from the thread that
 /// wrote it.
-#[cfg_attr(
-    not(feature = "discord"),
-    allow(dead_code, reason = "only Discord uses it")
-)]
 pub fn tell_each_frame(tell: fn()) {
     let _ = TELL.set(tell);
 }
@@ -133,6 +133,11 @@ pub struct Frames {
     name: Mutex<Option<Name>>,
     /// The size the UI asks frames at, and when a draw last needed it.
     wish: Mutex<Option<((u32, u32), Instant)>>,
+    /// Pictures that stay on the GPU, from a worker that decodes in
+    /// hardware. Pictures it decodes on the CPU still come through the
+    /// slots.
+    #[cfg(target_os = "linux")]
+    gpu: OnceLock<icebreak_media_hw::linux::FrameReceiver>,
 }
 
 /// What keeps the file's name until [`Frames::unlink`].
@@ -231,6 +236,8 @@ impl Frames {
             front: Mutex::new(2),
             name: Mutex::new(Some(name)),
             wish: Mutex::new(None),
+            #[cfg(target_os = "linux")]
+            gpu: OnceLock::new(),
         })
     }
 
@@ -284,6 +291,33 @@ impl Frames {
             .header()
             .wanted
             .store(size.0 << 16 | size.1, Ordering::Relaxed);
+    }
+
+    /// Takes GPU pictures from `receiver` as well as the slots'.
+    #[cfg(target_os = "linux")]
+    pub fn set_gpu(&self, receiver: icebreak_media_hw::linux::FrameReceiver) {
+        let _ = self.gpu.set(receiver);
+    }
+
+    /// Whether the pictures stay on the GPU: [`Self::take_gpu`] has them.
+    pub fn on_gpu(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.gpu.get().is_some();
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    /// The newest GPU picture, if one arrived since the last call. A
+    /// worker gone or a broken message gives none; the worker's end says
+    /// why.
+    #[cfg(target_os = "linux")]
+    pub fn take_gpu(&self) -> Option<icebreak_media_hw::linux::DmabufFrame> {
+        let receiver = self.gpu.get()?;
+        receiver
+            .take()
+            .inspect_err(|error| tracing::debug!(error = format!("{error:#}"), "no GPU picture"))
+            .ok()
+            .flatten()
     }
 
     /// Calls `show` with the newest frame's width, height and RGBA pixels,
@@ -346,7 +380,6 @@ impl Writer {
     }
 
     /// Whether to skip preparing the local share preview.
-    #[cfg(feature = "discord")]
     pub fn preview_paused(&self) -> bool {
         self.mapping.header().preview_paused.load(Ordering::Relaxed) != 0
     }

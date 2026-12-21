@@ -57,8 +57,10 @@ fn preview_and_voice_switching_need_no_backend_and_voice_survives_navigation() {
     assert_eq!(app.state.voice.phase, Phase::Connected);
     assert!(app.state.voice.muted);
     assert!(
-        app.dispatch(Action::Navigate(Navigation::DirectMessages))
-            .is_empty()
+        app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages
+        )))
+        .is_empty()
     );
     assert_eq!(app.state.voice.room.as_deref(), Some("lounge"));
     assert!(
@@ -147,6 +149,7 @@ fn a_second_stream_replaces_the_first_unless_watched_alongside() {
                 user: user.into(),
                 name: user.into(),
                 opening: false,
+                undecodable: false,
                 frames: None,
                 viewers: vec![],
             })
@@ -232,6 +235,7 @@ fn streams_sound_as_others_start_and_stop_watching() {
                 user: "sam".into(),
                 name: "sam".into(),
                 opening: false,
+                undecodable: false,
                 frames: None,
                 viewers: viewers.iter().map(|&viewer| viewer.into()).collect(),
             })

@@ -160,7 +160,7 @@ pub(super) fn asking_for(folder: &TempDir, request: &str) -> PathBuf {
 pub(super) fn an_event() -> EventEnvelope {
     EventEnvelope {
         kind: EventKind::MessageCreate,
-        network: Network::Discord,
+        network: Network::new("discord"),
         at: 1,
         room: Some("room-1".into()),
         author: None,

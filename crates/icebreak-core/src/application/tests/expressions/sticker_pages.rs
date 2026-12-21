@@ -11,27 +11,37 @@ fn a_sticker_is_uploaded_and_edited_with_discords_form() {
             settings: settings(0, &[]),
         },
     );
-    app.dispatch(Action::Stickers(StickerInput::Upload));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Upload,
+    )));
     let draft = || stickers(&app).draft.clone().unwrap();
     assert!(draft().editing.is_none() && !draft().ready());
-    let pick = app.dispatch(Action::PickServerPicture {
+    let pick = app.dispatch(Action::Settings(SettingsAction::PickServerPicture {
         kind: ServerPicture::Sticker,
         path: "wave.png".into(),
-    });
+    }));
     assert_eq!(pick.len(), 1);
-    app.apply(Event::ServerPicture {
+    app.apply(Event::Server(ServerEvent::ServerPicture {
         kind: ServerPicture::Sticker,
         path: "wave.png".into(),
         result: Ok(picked("image/png")),
-    });
-    app.dispatch(Action::Stickers(StickerInput::Name(" wave ".into())));
-    app.dispatch(Action::Stickers(StickerInput::Tags("👋".into())));
-    app.dispatch(Action::Stickers(StickerInput::Description("x".into())));
+    }));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Name(" wave ".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Tags("👋".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Description("x".into()),
+    )));
     assert!(
         !stickers(&app).draft.as_ref().unwrap().ready(),
         "a description of one"
     );
-    app.dispatch(Action::Stickers(StickerInput::Description("a".repeat(120))));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Description("a".repeat(120)),
+    )));
     assert_eq!(
         stickers(&app)
             .draft
@@ -42,14 +52,16 @@ fn a_sticker_is_uploaded_and_edited_with_discords_form() {
             .len(),
         STICKER_DESCRIPTION_LIMIT
     );
-    app.dispatch(Action::Stickers(StickerInput::Description(String::new())));
-    let Some(StickerAction::Upload { form, file }) =
-        sticker_asked(app.dispatch(Action::Stickers(StickerInput::Save)))
-    else {
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Description(String::new()),
+    )));
+    let Some(StickerAction::Upload { form, file }) = sticker_asked(app.dispatch(Action::Settings(
+        SettingsAction::Stickers(StickerInput::Save),
+    ))) else {
         panic!("no upload");
     };
     assert_eq!((form.name.as_str(), file.mime), ("wave", "image/png"));
-    app.apply(Event::StickersChanged {
+    app.apply(Event::Server(ServerEvent::StickersChanged {
         server: SERVER.into(),
         form: true,
         result: Ok(()),
@@ -58,34 +70,43 @@ fn a_sticker_is_uploaded_and_edited_with_discords_form() {
             sticker("6", "1"),
             sticker("9", "1"),
         ]),
-    });
+    }));
     assert!(stickers(&app).draft.is_none());
     assert_eq!(stickers(&app).stickers.len(), 3);
 
     // Another's sticker isn't hers to edit or delete; her own is.
-    app.dispatch(Action::Stickers(StickerInput::Edit("5".into())));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Edit("5".into()),
+    )));
     assert!(stickers(&app).draft.is_none());
     assert!(
-        sticker_asked(app.dispatch(Action::Stickers(StickerInput::Delete("5".into())))).is_none()
+        sticker_asked(app.dispatch(Action::Settings(SettingsAction::Stickers(
+            StickerInput::Delete("5".into())
+        ))))
+        .is_none()
     );
-    app.dispatch(Action::Stickers(StickerInput::Edit("6".into())));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Edit("6".into()),
+    )));
     assert_eq!(stickers(&app).draft.as_ref().unwrap().form.name, "sticker6");
-    app.dispatch(Action::Stickers(StickerInput::Name("renamed".into())));
+    app.dispatch(Action::Settings(SettingsAction::Stickers(
+        StickerInput::Name("renamed".into()),
+    )));
     let renamed = StickerForm {
         name: "renamed".into(),
         tags: "smile".into(),
         description: String::new(),
     };
     assert!(matches!(
-        sticker_asked(app.dispatch(Action::Stickers(StickerInput::Save))),
+        sticker_asked(app.dispatch(Action::Settings(SettingsAction::Stickers(StickerInput::Save)))),
         Some(StickerAction::Edit { id, form }) if id == "6" && form == renamed
     ));
-    app.apply(Event::StickersChanged {
+    app.apply(Event::Server(ServerEvent::StickersChanged {
         server: SERVER.into(),
         form: true,
         result: Err("Invalid Asset".into()),
         stickers: None,
-    });
+    }));
     let draft = stickers(&app).draft.clone().unwrap();
     assert_eq!(draft.error.as_deref(), Some("Invalid Asset"));
     assert!(!draft.saving);
@@ -108,10 +129,10 @@ fn stickers_changed_elsewhere_keep_who_uploaded_them() {
         user_id: None,
         ..sticker(id, "2")
     };
-    app.apply(Event::ServerStickers {
+    app.apply(Event::Server(ServerEvent::ServerStickers {
         server: SERVER.into(),
         stickers: vec![bare("5"), bare("6")],
-    });
+    }));
     let page = stickers(&app);
     assert_eq!(page.stickers.len(), 2);
     assert_eq!(page.stickers[0].user_id.as_deref(), Some("2"));
@@ -245,20 +266,32 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
         _ => panic!("Soundboard is open"),
     };
     assert!(
-        app.dispatch(Action::Soundboard(SoundInput::Edit("11".into())))
-            .is_empty()
+        app.dispatch(Action::Settings(SettingsAction::Soundboard(
+            SoundInput::Edit("11".into())
+        )))
+        .is_empty()
     );
-    app.dispatch(Action::Soundboard(SoundInput::Delete("11".into())));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Delete("11".into()),
+    )));
     assert_eq!(page(&app).confirm, None, "not hers to delete");
 
     // Can edit her own sound.
-    app.dispatch(Action::Soundboard(SoundInput::Edit("10".into())));
-    app.dispatch(Action::Soundboard(SoundInput::Name("Chime".into())));
-    app.dispatch(Action::Soundboard(SoundInput::Volume(65)));
-    let effects = app.dispatch(Action::Soundboard(SoundInput::Save));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Edit("10".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Name("Chime".into()),
+    )));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Volume(65),
+    )));
+    let effects = app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Save,
+    )));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SoundboardAdmin {
+        [Effect::Backend(Command::Server(ServerCommand::SoundboardAdmin {
             server,
             action,
         }))] if server == SERVER
@@ -268,33 +301,39 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
                     if id == "10" && form.name == "Chime" && form.volume_pct == 65
             )
     ));
-    app.apply(Event::SoundboardChanged {
+    app.apply(Event::Server(ServerEvent::SoundboardChanged {
         server: SERVER.into(),
         form: true,
         result: Ok(()),
         sounds: Some(vec![sound("10", "Chime", "1"), sound("11", "Theirs", "2")]),
-    });
+    }));
 
     // Uploading a new sound requires a validated audio file and 2-32 char name.
-    app.dispatch(Action::Soundboard(SoundInput::Upload));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Upload,
+    )));
     let path = std::path::PathBuf::from("airhorn.mp3");
-    let effects = app.dispatch(Action::Soundboard(SoundInput::PickFile(path.clone())));
+    let effects = app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::PickFile(path.clone()),
+    )));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::ServerSoundFile { path: p }))]
+        [Effect::Backend(Command::Server(ServerCommand::ServerSoundFile { path: p }))]
             if *p == path
     ));
-    app.apply(Event::ServerSoundFile {
+    app.apply(Event::Server(ServerEvent::ServerSoundFile {
         path,
         result: Ok(PickedSound {
             data_uri: "data:audio/mpeg;base64,SUQz".into(),
             size: 3,
         }),
-    });
-    let effects = app.dispatch(Action::Soundboard(SoundInput::Save));
+    }));
+    let effects = app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Save,
+    )));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SoundboardAdmin {
+        [Effect::Backend(Command::Server(ServerCommand::SoundboardAdmin {
             server,
             action,
         }))] if server == SERVER
@@ -303,30 +342,38 @@ fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
                 SoundAction::Upload { form, .. } if form.name == "airhorn" && form.volume_pct == 100
             )
     ));
-    app.apply(Event::SoundboardChanged {
+    app.apply(Event::Server(ServerEvent::SoundboardChanged {
         server: SERVER.into(),
         form: true,
         result: Ok(()),
         sounds: Some(vec![sound("10", "Chime", "1"), sound("11", "Theirs", "2")]),
-    });
+    }));
 
     // Deleting her own sound asks first, as Discord's client does; Cancel
     // keeps it.
     assert!(
-        app.dispatch(Action::Soundboard(SoundInput::Delete("10".into())))
-            .is_empty()
+        app.dispatch(Action::Settings(SettingsAction::Soundboard(
+            SoundInput::Delete("10".into())
+        )))
+        .is_empty()
     );
     assert_eq!(page(&app).confirm.as_deref(), Some("10"));
-    app.dispatch(Action::Soundboard(SoundInput::Cancel));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Cancel,
+    )));
     assert_eq!(page(&app).confirm, None);
     assert_eq!(page(&app).sounds.len(), 2);
     // Delete in the question removes it at once and sends Delete.
-    app.dispatch(Action::Soundboard(SoundInput::Delete("10".into())));
-    let effects = app.dispatch(Action::Soundboard(SoundInput::ConfirmDelete));
+    app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::Delete("10".into()),
+    )));
+    let effects = app.dispatch(Action::Settings(SettingsAction::Soundboard(
+        SoundInput::ConfirmDelete,
+    )));
     assert_eq!(page(&app).sounds.len(), 1);
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::SoundboardAdmin {
+        [Effect::Backend(Command::Server(ServerCommand::SoundboardAdmin {
             server,
             action,
         }))] if server == SERVER && matches!(action.as_ref(), SoundAction::Delete(id) if id == "10")

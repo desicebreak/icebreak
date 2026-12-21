@@ -1,6 +1,7 @@
 //! How plugins hear of people, and what they say about how people look.
 
 use super::*;
+use icebreak_model::chat::RoleTable;
 
 #[doc(hidden)]
 pub trait PluginsEventsPeople {
@@ -87,7 +88,7 @@ impl PluginsEventsPeople for Application {
         for (person, name) in joined {
             envelopes.push(envelope(
                 EventKind::MemberJoin,
-                network,
+                network.clone(),
                 Some(room.clone()),
                 Some(person.clone()),
                 own(&person),
@@ -97,7 +98,7 @@ impl PluginsEventsPeople for Application {
         for person in left {
             envelopes.push(envelope(
                 EventKind::MemberLeave,
-                network,
+                network.clone(),
                 Some(room.clone()),
                 Some(person.clone()),
                 own(&person),
@@ -142,7 +143,7 @@ impl PluginsEventsPeople for Application {
                     .map(|member| member.name.clone());
                 envelope(
                     EventKind::Presence,
-                    network,
+                    network.clone(),
                     Some(room.clone()),
                     Some(person.clone()),
                     own,
@@ -173,7 +174,7 @@ impl PluginsEventsPeople for Application {
             return;
         }
         // The timeline is the open room's, which is the room these rows are in:
-        // `Action::VisibleMessages` only reports the selected conversation.
+        // `OverlayAction::VisibleMessages` only reports the selected conversation.
         // As Icebreak made it, not as a plugin's identity dressed it.
         let timeline = self
             .plugin_dress
@@ -329,19 +330,13 @@ impl PluginsEventsPeople for Application {
         }
         // The server's owner, role names and role permissions, which a badge
         // that marks owners, admins or a role reads.
-        let guild = self.discord_place(room).map(|(server, _, _)| {
-            (
-                server.owner_id.clone(),
-                Arc::clone(&server.role_names),
-                Arc::clone(&server.roles),
-                server.id.clone(),
-            )
-        });
+        let guild = self.state.directory_of(room).role_table(room);
         // The people as Icebreak made them, not as a plugin's identity dressed
         // them.
         let Some(members) = self.members_made().cloned() else {
             return;
         };
+        let me = self.state.discord().user.clone();
         let Some(slots) = self.state.plugin_slots.as_deref_mut() else {
             return;
         };
@@ -355,9 +350,9 @@ impl PluginsEventsPeople for Application {
         if decorators == 0 {
             return;
         }
-        let server = icebreak_app_state::discord::parse_room(room)
+        let server = ids::split_room(room)
             .map(|(guild, _)| guild.to_owned())
-            .filter(|guild| guild != icebreak_app_state::discord::DM_GUILD)
+            .filter(|guild| guild != ids::DM)
             .unwrap_or_default();
         let asked: Vec<icebreak_plugin_api::message::DecorateMemberRequest> = ids
             .iter()
@@ -372,12 +367,12 @@ impl PluginsEventsPeople for Application {
                             room: room.to_owned(),
                             member: member.id.clone(),
                             name: member.name.clone(),
-                            own: self.state.discord_user.as_deref() == Some(member.id.as_str()),
+                            own: me.as_deref() == Some(member.id.as_str()),
                             bot: member.bot,
                             roles: member.roles.to_vec(),
                             role_names: guild
                                 .as_ref()
-                                .map(|(_, names, _, _)| {
+                                .map(|RoleTable { names, .. }| {
                                     member
                                         .roles
                                         .iter()
@@ -385,12 +380,12 @@ impl PluginsEventsPeople for Application {
                                         .collect()
                                 })
                                 .unwrap_or_default(),
-                            owner: guild.as_ref().is_some_and(|(owner, _, _, _)| {
-                                owner.as_deref() == Some(member.id.as_str())
+                            owner: guild.as_ref().is_some_and(|table| {
+                                table.owner.as_deref() == Some(member.id.as_str())
                             }),
                             permissions: guild
                                 .as_ref()
-                                .map(|(_, _, bits, everyone)| {
+                                .map(|RoleTable { bits, everyone, .. }| {
                                     let everyone = bits.get(everyone).copied().unwrap_or(0);
                                     member
                                         .roles

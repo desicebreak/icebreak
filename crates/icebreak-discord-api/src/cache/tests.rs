@@ -352,3 +352,16 @@ fn prunes_the_least_lately_used_files() {
     media::prune(directory.path(), u64::MAX, 2);
     assert_eq!(left(), ["e"]);
 }
+
+#[test]
+#[cfg(unix)]
+fn media_folders_are_readable_only_by_their_owner() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join("discord-gif-home").join("kept");
+    media::private_folder(&folder).unwrap();
+    for made in [folder.parent().unwrap(), folder.as_path()] {
+        let mode = std::fs::metadata(made).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700, "{}", made.display());
+    }
+}

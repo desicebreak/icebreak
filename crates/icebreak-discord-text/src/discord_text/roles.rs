@@ -14,7 +14,7 @@ use icebreak_protocol::chat::{
     RoleAction, RoleChange, RoleDetail, RoleManager, RoleMember, ServerRoles, ServerSettingsPage,
 };
 
-/// Carries out a [`DiscordCommand::RoleAction`], or gives back any other
+/// Carries out a [`ServerCommand::RoleAction`], or gives back any other
 /// command.
 pub(super) fn command(
     command: Command,
@@ -22,23 +22,23 @@ pub(super) fn command(
     searches: &Arc<AtomicU64>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    let Command::Discord(DiscordCommand::RoleAction { server, action }) = command else {
+    let Command::Server(ServerCommand::RoleAction { server, action }) = command else {
         return Some(command);
     };
     let events = events.clone();
     let (Ok(discord), Some(guild)) = (discord, discord::parse_server(&server)) else {
         let why = discord.err().unwrap_or(NOT_DISCORD).to_owned();
         let _ = match action {
-            RoleAction::Members(role) => events.send(Event::RoleHolders {
+            RoleAction::Members(role) => events.send(Event::Server(ServerEvent::RoleHolders {
                 server,
                 role,
                 result: Err(why),
-            }),
+            })),
             RoleAction::FindMembers(_) => Ok(()),
-            _ => events.send(Event::ServerSettingsSaved {
+            _ => events.send(Event::Server(ServerEvent::ServerSettingsSaved {
                 server,
                 result: Err(why),
-            }),
+            })),
         };
         return None;
     };
@@ -47,11 +47,11 @@ pub(super) fn command(
         RoleAction::Members(role) => {
             tokio::spawn(async move {
                 let result = holders(&discord, &guild, &role).await;
-                let _ = events.send(Event::RoleHolders {
+                let _ = events.send(Event::Server(ServerEvent::RoleHolders {
                     server,
                     role,
                     result,
-                });
+                }));
             });
         }
         RoleAction::FindMembers(query) => {
@@ -74,11 +74,11 @@ pub(super) fn command(
                     .into_iter()
                     .map(|user| member(&discord, &guild, user))
                     .collect();
-                let _ = events.send(Event::RoleCandidates {
+                let _ = events.send(Event::Server(ServerEvent::RoleCandidates {
                     server,
                     query,
                     members,
-                });
+                }));
             });
         }
         RoleAction::AddMembers { role, members } => {
@@ -103,7 +103,10 @@ pub(super) fn command(
                     tracing::warn!(error = format!("{error:#}"), "could not change roles");
                     format!("That didn't work: {error}")
                 });
-                let _ = events.send(Event::ServerSettingsSaved { server, result });
+                let _ = events.send(Event::Server(ServerEvent::ServerSettingsSaved {
+                    server,
+                    result,
+                }));
             });
         }
     }
@@ -328,25 +331,25 @@ async fn changed_holders(
             error = format!("{error:#}"),
             "could not change a role's members"
         );
-        let _ = events.send(Event::RoleHolders {
+        let _ = events.send(Event::Server(ServerEvent::RoleHolders {
             server,
             role,
             result: Err(format!("That didn't work: {error}")),
-        });
+        }));
         return;
     }
-    let _ = events.send(Event::RoleHolders {
+    let _ = events.send(Event::Server(ServerEvent::RoleHolders {
         server: server.clone(),
         role: role.clone(),
         result: holders(discord, guild, &role).await,
-    });
+    }));
     if let Ok(counts) = discord.role_member_counts(guild).await {
         let count = counts.get(&role).copied().unwrap_or_default();
-        let _ = events.send(Event::RoleCount {
+        let _ = events.send(Event::Server(ServerEvent::RoleCount {
             server,
             role,
             count,
-        });
+        }));
     }
 }
 

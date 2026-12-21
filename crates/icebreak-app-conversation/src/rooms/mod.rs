@@ -97,7 +97,7 @@ impl RoomsActions for Application {
         self.state.switcher = Some(String::new());
         // It ranks places by how much they're used, which Discord's
         // settings count.
-        if self.state.discord_linked {
+        if self.state.discord().linked {
             return self.ask_places_used();
         }
         vec![]
@@ -136,15 +136,10 @@ impl RoomsActions for Application {
     }
 
     fn open_thread(&mut self, id: String, beside: bool) -> Vec<Effect> {
-        let in_server = discord::parse_room(&id).is_some_and(|(guild, _)| {
-            guild != discord::DM_GUILD
-                && self
-                    .state
-                    .servers
-                    .iter()
-                    .any(|server| server.id == discord::server_id(guild))
-        });
-        if !in_server || self.state.preview || !self.state.discord_online {
+        let in_server = ids::in_server(&id)
+            && ids::server_of(&id)
+                .is_some_and(|server| self.state.servers.iter().any(|known| known.id == server));
+        if !in_server || self.state.preview || !self.state.discord().online {
             return vec![];
         }
         if beside {
@@ -152,9 +147,10 @@ impl RoomsActions for Application {
         } else {
             self.pending_open = Some(id.clone());
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OpenThread { room: id, beside },
-        ))]
+        vec![Effect::Backend(Command::Room(RoomCommand::OpenThread {
+            room: id,
+            beside,
+        }))]
     }
 
     fn thread_opened(&mut self, room: String, result: Result<(), String>) {
@@ -374,11 +370,11 @@ impl RoomsHelpers for Application {
                 self.state.members = Some(Ok(Arc::new(preview_members(&id))));
             }
         } else if voice_room {
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         } else if forum && !locked {
             // Its posts show in place of messages, which it has none of.
             self.state.room_ready = true;
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
             effects.extend(self.show_forum(id));
             effects.extend(self.mark_discord_read());
         } else if locked {
@@ -387,16 +383,16 @@ impl RoomsHelpers for Application {
             self.state.room_ready = true;
             self.state.notice =
                 Some("Your roles on this Discord server don't let you read this channel.".into());
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         } else {
-            effects.push(Effect::Backend(Command::Open(id)));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::Open(id))));
             // An unread Discord channel that shows nothing yet opens at its
             // last read message: the messages around it load beside the
             // newest, rather than once those showed they don't reach it.
             // The backend answers from what it kept when that reaches it.
             if self.state.messages.is_empty()
                 && let Some((marker, false)) = self.read_marker.clone()
-                && discord::item_order(&marker).is_some()
+                && ids::item_order(&marker).is_some()
             {
                 self.read_marker = Some((marker.clone(), true));
                 effects.extend(self.focus(marker));
@@ -447,7 +443,7 @@ impl RoomsHelpers for Application {
         self.state.selection_version = self.state.selection_version.wrapping_add(1);
         self.forget_matrix_typing();
         if !self.state.preview {
-            effects.push(Effect::Backend(Command::CloseRoom));
+            effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         }
         effects
     }

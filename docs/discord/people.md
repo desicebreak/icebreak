@@ -244,7 +244,7 @@ threads](servers.md#a-channels-list-of-threads).
   CHANNEL_UPDATE changes. Icebreak keeps it with the channel, shared between the
   server's snapshots (`Option<Arc<str>>`), and when a channel opens, renders
   its Discord markup as a message's: mentions by name, custom emoji,
-  Markdown and links. It sends the result (`Event::Topic`) again only when
+  Markdown and links. It sends the result (`RoomEvent::Topic`) again only when
   the topic changes, or when it mentions someone and the names Icebreak knows
   change. The header shows it on one line, after a rule, cut at the last
   word that fits; clicking it shows it in full under the header, with its
@@ -313,7 +313,9 @@ threads](servers.md#a-channels-list-of-threads).
   `doing_deep_historical_index` on a page says older messages are still
   being indexed.
 - The box reads Discord's filters as its client's tokenizer does
-  (`icebreak_discord_proto::search`). A key may start anywhere, even inside a
+  (`icebreak_model::search`, the grammar every network's box uses, its
+  dates in Unix milliseconds; `icebreak_discord_proto::search` turns a read
+  query into Discord's query string). A key may start anywhere, even inside a
   word, any letter case, and its answer may follow a space: `from:` and
   `mentions:` an id of 17 to 19 digits, `@me`, an old `name#1234` or a
   username; `in:` a channel, voice channel or thread of the server by its
@@ -609,7 +611,7 @@ person is ("1.816 Stunden gespielt"). That comes from `GET
 than the profile, so the card doesn't wait for it: `Discord::profile` returns
 at once, and `Discord::badge_levels` asks afterwards, only when a badge has a
 `simple_icon_url` or a link, and gives the card its levels as
-`Event::BadgeLevels`. It also puts them in the kept and saved copy of the
+`PeopleEvent::BadgeLevels`. It also puts them in the kept and saved copy of the
 profile, so the next opening has them from the start, and asks once for each
 kept profile, as Discord's client keeps its answer. Each of its `badges` has a `name` (the kind), an `info_label` (the
 progress), a `current_tier` naming one of its `tiers`, whose `name` is the
@@ -875,7 +877,7 @@ The layers are APNGs on the CDN, 450 by 880 pixels, scaled to the card; each
 picture decodes at no more than `EFFECT_SIZE`, and a layer's is asked for when
 it first plays. An effect's pictures are the size of the card, so they go as
 soon as its card closes (`let_go_of_effect_pictures`) rather than waiting for
-the trim. The backend keeps the last eight effects (`Event::ProfileEffect`);
+the trim. The backend keeps the last eight effects (`PeopleEvent::ProfileEffect`);
 each card's profile points to one by SKU. A layer plays as many times as its
 APNG's `acTL` says, then holds its last frame, as a browser does, and stops
 asking for frames; a file that says 0 plays for as long as its layer shows.
@@ -890,7 +892,7 @@ of type 3 (`profile_frame` in some answers), in `guild_member_profile` before
 `/media/v1/collectibles-shop/{sku}/{id}/static`; the client has no moving
 version of these. `Discord::profile_frame` keeps each SKU's layers, a few
 addresses, for as long as the session runs, so a frame seen once comes with
-its card; the first time, `Event::ProfileFrame` brings it after the card.
+its card; the first time, `PeopleEvent::ProfileFrame` brings it after the card.
 
 The card draws the layers as Discord's stylesheet does, from 12px past each
 side of a small card and 16px past a full one's: a `staple` once past the
@@ -991,7 +993,7 @@ window draws carry no address for it, so the window asks for nothing either.
 
 | Switch (`layout.toml` key) | Off | Default |
 | --- | --- | --- |
-| Play profile effects (`profile_effects`) | No `/user-profile-effects` or `/collectibles-products/` request for a profile's effect (`DiscordCommand::Profile`'s `effect`), and none of its layers | On |
+| Play profile effects (`profile_effects`) | No `/user-profile-effects` or `/collectibles-products/` request for a profile's effect (`PeopleCommand::Profile`'s `effect`), and none of its layers | On |
 | Show avatar decorations (`decorations`) | No decoration on messages, member lists, DM rows, profile cards or the account | On |
 | Show nameplates (`nameplates`) | No nameplate in member lists or on the account's card (`AppState::hide_nameplates`) | On |
 | Animate decorations and nameplates (`moving_cosmetics`) | Their `/animated` APNG is never asked for (`animated_url` gives none), so only the still is fetched and decoded | On |
@@ -999,7 +1001,7 @@ window draws carry no address for it, so the window asks for nothing either.
 | Draw role colour gradients (`name_colours`) | One span a name in the role's first colour, instead of a span a letter redrawn with the name | On |
 | Show server tags (`server_tags`) | No tag chip, and no badge picture | On |
 | Show badges (`badges`) | No badge picture on a profile card, and no levels request for one | On |
-| Show profile frames (`profile_frames`) | No `/collectibles-products/` request for a profile's frame (`DiscordCommand::Profile`'s `frame`), and none of its layers | On |
+| Show profile frames (`profile_frames`) | No `/collectibles-products/` request for a profile's frame (`PeopleCommand::Profile`'s `frame`), and none of its layers | On |
 | Show profile backgrounds (`profile_backgrounds`) | No banner picture asked for, shown or kept going, and the top in the card's own colour rather than the accent or the avatar's | On |
 
 Every switch starts on, so profiles look as in Discord's client. The

@@ -52,18 +52,6 @@ pub enum Navigation {
     Server(String),
 }
 
-/// A saved Discord channel reference or Favorites category.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ChannelFavorite {
-    pub id: String,
-    pub name: String,
-    pub reference: bool,
-    pub category: bool,
-    pub parent: String,
-    pub position: u32,
-    pub collapsed: bool,
-}
-
 /// The dialog for starting a DM, while it's open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct NewDm {
@@ -76,29 +64,31 @@ pub struct NewDm {
     pub error: Option<String>,
 }
 
-/// Linking a Discord account by QR code or token, while it's under way.
+/// Adding an account while it's under way, as its network's session
+/// reports it ([`icebreak_protocol::backend::SignInProgress`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum DiscordLink {
-    /// Icebreak is asking Discord for a code.
+pub enum SignInPhase {
+    /// Icebreak is asking the network for a code.
     Starting,
-    /// Discord is checking a pasted token.
+    /// The network is checking the answers, such as a pasted token.
     Checking,
     /// The code to scan, as the address it carries.
     Code(String),
-    /// Someone scanned it, by their username, and confirms on their phone.
+    /// Someone scanned it, by their name, and confirms on their device.
     Scanned(String),
-    /// They confirmed, and Discord wants a captcha solved first, on the page
-    /// at this address, open in the browser.
+    /// They confirmed, and the network wants a captcha solved first, on the
+    /// page at this address, open in the browser.
     Captcha(String),
     /// No keyring is running on this Linux desktop to keep the login in:
-    /// keeping it in a file is offered ([`Action::KeepDiscordLoginInFile`]),
-    /// and [`KEYRING_GUIDE`] beside it.
+    /// keeping it in a file is offered
+    /// ([`icebreak_protocol::backend::IN_FILE`]), and [`KEYRING_GUIDE`]
+    /// beside it.
     NoKeyring,
     Failed(String),
 }
 
 /// Where setting up a keyring on Linux is explained, for
-/// [`Action::OpenKeyringGuide`].
+/// [`SettingsAction::OpenKeyringGuide`].
 pub const KEYRING_GUIDE: &str = "https://yapfast.com/docs/keyring/";
 
 /// Why Icebreak stopped reconnecting to Discord.
@@ -164,7 +154,7 @@ pub enum PersonAsk {
     Block,
     /// Make another member of the open Discord group DM its owner.
     TransferGroupOwnership,
-    // A server member's, with [`Action::AskMember`].
+    // A server member's, with [`SettingsAction::AskMember`].
     /// Their nickname in the server, this account's own included.
     ServerNickname,
     Timeout,

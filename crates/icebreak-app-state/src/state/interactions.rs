@@ -5,15 +5,7 @@ use super::*;
 use serde_json::{Value, json};
 
 pub fn interaction_nonce() -> String {
-    #[cfg(feature = "discord")]
-    {
-        icebreak_discord_proto::message::nonce()
-    }
-    #[cfg(not(feature = "discord"))]
-    {
-        // Only local model tests can submit Discord forms in this build.
-        uuid::Uuid::new_v4().simple().to_string()
-    }
+    icebreak_model::commands::nonce()
 }
 
 /// What a message says under its controls when its bot didn't answer in

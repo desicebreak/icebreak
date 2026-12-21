@@ -1,5 +1,6 @@
 //! A Discord channel's list of its threads, as its header's Threads button
 //! (the behaviour is in the conversation area; this file holds the types)
+use icebreak_model::capability::Capability;
 
 use super::*;
 use icebreak_model::chat::ListedThread;
@@ -121,7 +122,7 @@ impl ThreadList {
 
     /// Asks for a page of threads with the tags picked.
     pub fn ask(&self, query: Option<String>, offset: u32) -> Effect {
-        Effect::Backend(Command::Discord(DiscordCommand::Threads {
+        Effect::Backend(Command::Room(RoomCommand::Threads {
             room: self.room.clone(),
             query,
             tags: self.tags.clone(),
@@ -234,8 +235,8 @@ impl AppState {
     /// open Discord server text or announcement channel, or the channel of
     /// the open thread; not a forum.
     pub fn threads_channel(&self) -> Option<&str> {
-        let room = self.conversation_that(|can| can.threads)?;
-        if room.direct || room.voice || !self.discord_online {
+        let room = self.conversation_that(|can| can.contains(Capability::Threads))?;
+        if room.direct || room.voice || !self.discord().online {
             return None;
         }
         let channel = room.parent.as_deref().unwrap_or(&room.id);
@@ -289,7 +290,7 @@ impl AppState {
     /// Whether the form's files can be marked as spoilers.
     pub fn can_mark_first_spoilers(&self) -> bool {
         self.first_room()
-            .is_some_and(|room| room.capabilities.spoilers)
+            .is_some_and(|room| room.capabilities.contains(Capability::Spoilers))
     }
 
     /// Why files dropped on the form can't go with its first message, if

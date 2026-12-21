@@ -3,8 +3,8 @@
 //! loaded), Follow or Following, and Copy link.
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, network_link};
-use icebreak_model::{chat::Reacts, network::Network};
+use icebreak_app_state::{Action, PlaceAction, network_link};
+use icebreak_model::chat::Reacts;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -18,7 +18,8 @@ pub fn post_bar(w: &Window) -> Option<El> {
     let look = &w.look;
     let state = w.client.state();
     let room = state.selected_room().filter(|room| {
-        room.network == Network::Discord
+        room.capabilities
+            .contains(icebreak_model::capability::Capability::Forum)
             && !room.forum
             && room.parent.as_deref().is_some_and(|parent| {
                 state
@@ -93,11 +94,11 @@ pub fn post_bar(w: &Window) -> Option<El> {
                 pill("forum/post-bar/follow", &icons::ADD, Some(tr("Follow")))
             }
             .on_press(move |w: &mut Window| {
-                w.dispatch(Action::JoinThread {
+                w.dispatch(Action::Place(PlaceAction::JoinThread {
                     room: id.clone(),
                     join: !following,
                     location: "Context Menu",
-                });
+                }));
             }),
         );
     }

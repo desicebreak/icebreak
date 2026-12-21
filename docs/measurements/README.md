@@ -230,6 +230,12 @@ To compare two builds, use glibc's heap in use, which reclaim doesn't move:
 append `stats` to `.local/ui-session/window-control`, and Icebreak writes
 glibc's `malloc_stats` to `.local/ui-session/icebreak.log`.
 
+Build the commit before a change in a worktree of its own, with its own target
+directory, and save each binary under its own name. Two checkouts that share a
+target directory share the build script's run: it watches the Git files of the
+checkout that ran it first, so the other checkout's binary reports the first
+one's commit in `--version` and in crash reports.
+
 `scripts/measure-process PID --seconds N` samples one process once a second
 and prints the mean and peak RSS, mean PSS and CPU, with one core as 100%; it
 doesn't read `RssAnon`. For a process's lifetime peak, read `VmHWM` from
@@ -261,6 +267,32 @@ Alternate the builds over several runs and give the spread between runs of
 one build. Keep the hardware, workload, warm-up, window state and memory
 metric with every result. Dated records of past measurements are in the
 private `records.md` beside this file.
+
+### A screen share
+
+A share on Linux needs the portal's dialog, which nobody answers on a
+private display. `ICEBREAK_SHARE_PIPEWIRE_NODE` names a PipeWire node to
+share in its place, and the `test_screen_source` example makes one: the
+test screen as DMA-BUFs from a GPU, at any size. It prints the node's id
+and runs until its standard input closes:
+
+```sh
+sleep infinity | nix develop path:./nix --command cargo run --locked --profile fast \
+  -p icebreak-media-hw --features vaapi,vulkan,screencast,fixtures \
+  --example test_screen_source -- /dev/dri/renderD128 1920x1080
+```
+
+Start the window with `ICEBREAK_SHARE_PIPEWIRE_NODE` set to that id,
+`PIPEWIRE_RUNTIME_DIR=/run/user/$UID` (the session's private
+`XDG_RUNTIME_DIR` has no PipeWire) and `ICEBREAK_LOG=info`, join a call
+and go live. `the share's first frame went out` in the log gives
+`after_ms`, from the worker's start to its first frame sent. The stream
+worker is the window's child process named `exe`; read its `RssAnon` and
+`VmHWM`. Read NVIDIA's video memory per process from
+`nvidia-smi -q -d PIDS`, and Intel's or AMD's from the `drm-total-*` lines of
+`/proc/PID/fdinfo` for the process's render node descriptors. A window drawn
+on the CPU (`--renderer software`) has no GPU, so its share tries every
+GPU.
 
 ### The plugin helper
 

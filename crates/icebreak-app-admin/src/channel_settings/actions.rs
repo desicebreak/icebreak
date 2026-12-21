@@ -36,7 +36,6 @@ pub trait ChannelSettingsActions {
 
     /// Keeps the open settings to what this account may still change, as
     /// a new snapshot says, and takes overwrites changed elsewhere.
-    #[cfg(feature = "discord")]
     fn follow_channel_settings(&mut self) -> Vec<Effect>;
 }
 impl ChannelSettingsActions for Application {
@@ -47,8 +46,7 @@ impl ChannelSettingsActions for Application {
         let Some(&section) = self.channel_sections(&room).first() else {
             return vec![];
         };
-        let Some(server) = discord::parse_room(&room).map(|(guild, _)| discord::server_id(guild))
-        else {
+        let Some(server) = ids::server_of(&room).map(str::to_owned) else {
             return vec![];
         };
         let kind = self.channel_kind(&room);
@@ -87,16 +85,16 @@ impl ChannelSettingsActions for Application {
         self.state.channel_settings = Some(screen);
         let mut effects = vec![];
         if load {
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::ChannelSettings {
+            effects.push(Effect::Backend(Command::Server(
+                ServerCommand::ChannelSettings {
                     room: room.clone(),
                     voice: region_override,
                 },
             )));
         }
         if !names.is_empty() {
-            effects.push(Effect::Backend(Command::Discord(
-                DiscordCommand::OverwriteNames {
+            effects.push(Effect::Backend(Command::Server(
+                ServerCommand::OverwriteNames {
                     room,
                     members: names,
                 },
@@ -122,26 +120,7 @@ impl ChannelSettingsActions for Application {
     }
 
     fn snapshot_overwrites(&self, room: &str) -> Option<Vec<ChannelOverwrite>> {
-        #[cfg(feature = "discord")]
-        if let Some((server, Some(id), _)) = self.discord_place(room) {
-            let overwrites = match server.server.channel(id) {
-                Some(channel) => &channel.overwrites,
-                None => &server.categories.get(id)?.overwrites,
-            };
-            return Some(
-                overwrites
-                    .iter()
-                    .map(|overwrite| ChannelOverwrite {
-                        id: overwrite.id.clone(),
-                        member: overwrite.member,
-                        allow: overwrite.allow,
-                        deny: overwrite.deny,
-                    })
-                    .collect(),
-            );
-        }
-        let _ = room;
-        None
+        self.state.directory_of(room).overwrites(room)
     }
 
     fn same_overwrites(&self, room: &str, other: &str) -> bool {
@@ -249,11 +228,10 @@ impl ChannelSettingsActions for Application {
         true
     }
 
-    #[cfg(feature = "discord")]
     fn follow_channel_settings(&mut self) -> Vec<Effect> {
         // While Discord is away nothing may change, but the draft waits
         // for it rather than closing with the settings.
-        if !self.state.discord_online {
+        if !self.state.discord().online {
             return vec![];
         }
         let Some(room) = self
@@ -278,8 +256,8 @@ impl ChannelSettingsActions for Application {
         if members.is_empty() {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::OverwriteNames { room, members },
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::OverwriteNames { room, members },
         ))]
     }
 }

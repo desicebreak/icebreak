@@ -1,0 +1,63 @@
+[package]
+name = "icebreak-livekit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+license = "GPL-3.0-or-later"
+
+[package.metadata.cargo-machete]
+# The exact protocol version the signal client's types come from.
+ignored = ["livekit-protocol"]
+
+[lints]
+workspace = true
+
+[lib]
+# No documentation examples run as tests: rustdoc would read the whole
+# crate on every `cargo test` for none.
+doctest = false
+
+# LiveKit's client side on a pure-Rust WebRTC stack: LiveKit's own Rust
+# signal client over a WebSocket, str0m for ICE, DTLS-SRTP, RTP and data
+# channels, with RustCrypto for its cryptography. No C or C++ is compiled for
+# it. docs/matrix/rust-webrtc.md describes the design.
+[dependencies]
+anyhow.workspace = true
+# LiveKit's GCM frame encryption, in RustCrypto.
+aes-gcm = "0.11"
+bytes = "1"
+hkdf = "0.13"
+# Opus, the ropus wrapper Discord's calls use, behind the `AudioCodecs` seam.
+icebreak-opus = { path = "../icebreak-opus" }
+# The same LiveKit API and protocol versions the libwebrtc path pins, so both
+# share one build of them.
+livekit-api = { version = "=0.5.3", features = ["signal-client-tokio", "rustls-tls-native-roots", "rustls-tls-webpki-roots"] }
+livekit-protocol = "=0.7.9"
+# TURN beside str0m, which has no client: webrtc-rs's sans-I/O one, with
+# aws-lc-rs, which rustls links here already, for its HMAC and MD5.
+rtc-shared = { version = "0.21.4", default-features = false }
+rtc-turn = { version = "0.21.4", default-features = false, features = ["crypto-aws-lc-rs"] }
+# TURN over TLS (`turns:`), trusting what the system trusts, as Discord's
+# WebSockets do; all three are in the tree already.
+rustls.workspace = true
+rustls-platform-verifier = "0.7"
+sansio = "1"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+str0m = { version = "0.26", default-features = false, features = ["rust-crypto"] }
+thiserror = "2"
+tokio = { workspace = true, features = ["macros"] }
+tokio-rustls = { version = "0.26", default-features = false }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+# The live test joins the same room through the libwebrtc path Icebreak uses
+# today; LiveKit's server API (in livekit-api's default features, which its
+# signal client needs) creates the room and the tokens.
+futures-util.workspace = true
+livekit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tracing-subscriber = { workspace = true, features = ["env-filter"] }

@@ -49,7 +49,10 @@ pub(super) const GROUPS: [(&str, &[Section]); 4] = [
             Section::Plugins,
         ],
     ),
-    (later("System"), &[Section::Advanced, Section::About]),
+    (
+        later("System"),
+        &[Section::Networks, Section::Advanced, Section::About],
+    ),
 ];
 
 /// The search, as typed.
@@ -109,7 +112,7 @@ pub(super) fn sections(w: &Window, nav: &mut Vec<El>, row_of: impl Fn(Section, b
 pub(super) fn offers(w: &Window, key: Key) -> bool {
     let state = w.client.state();
     let linked =
-        !state.preview && (state.discord_linked || state.servers.iter().any(|s| s.discord));
+        !state.preview && (state.discord().linked || state.servers.iter().any(|s| s.discord));
     let platform = &w.settings.platform;
     let has = match key {
         Key::InputSensitivity
@@ -127,7 +130,6 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
         | Key::SyncReads
         | Key::ShowIdle
         | Key::HideBlocked => linked,
-        Key::PacketPriority => linked && cfg!(any(windows, target_os = "linux")),
         Key::WindowsEffects => linked && cfg!(windows),
         Key::MicTest => icebreak_discord_voice::discord_audio::AVAILABLE,
         Key::FlashTaskbar => cfg!(windows),
@@ -141,7 +143,7 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
 /// Whether a place is there for this account.
 fn has_place(w: &Window, place: &Place) -> bool {
     let state = w.client.state();
-    place.section.shown(w) && (!place.linked || (state.discord_linked && !state.preview))
+    place.section.shown(w) && (!place.linked || (state.discord().linked && !state.preview))
 }
 
 fn finds(w: &Window, section: Section, query: &str) -> bool {

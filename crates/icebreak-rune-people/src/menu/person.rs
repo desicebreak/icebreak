@@ -7,8 +7,8 @@
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{
-    Action, Application, CommandTarget, MenuChoice, OwnershipInput, PersonAsk, network_id,
-    network_link,
+    Action, Application, CommandTarget, MenuChoice, OverlayAction, OwnershipInput, PersonAsk,
+    PlaceAction, SettingsAction, network_id, network_link,
 };
 use icebreak_model::chat::Muting;
 use icebreak_protocol::chat::{MemberChange, RelationshipChange};
@@ -189,7 +189,8 @@ impl WindowMenuPerson for Window {
             ..Menu::new(at, user, rows)
         });
         // Its Apps follow the permissions as they are now.
-        self.client.dispatch(Action::AskAppCommands);
+        self.client
+            .dispatch(Action::Overlay(OverlayAction::AskAppCommands));
     }
 
     fn choose_person(&mut self, user: String, location: &'static str, choice: MenuChoice) {
@@ -206,28 +207,36 @@ impl WindowMenuPerson for Window {
             .member_place(&user)
             .map(str::to_owned)
             .or_else(|| state.selected.clone());
-        let ask = |ask| Action::AskPerson {
-            user: user.clone(),
-            ask,
-            location,
-        };
-        let change = |change| Action::ChangeRelationship {
-            user: user.clone(),
-            change,
-            location,
-        };
-        let ask_member = |ask| {
-            place.clone().map(|place| Action::AskMember {
-                place,
+        let ask = |ask| {
+            Action::Settings(SettingsAction::AskPerson {
                 user: user.clone(),
                 ask,
+                location,
+            })
+        };
+        let change = |change| {
+            Action::Settings(SettingsAction::ChangeRelationship {
+                user: user.clone(),
+                change,
+                location,
+            })
+        };
+        let ask_member = |ask| {
+            place.clone().map(|place| {
+                Action::Settings(SettingsAction::AskMember {
+                    place,
+                    user: user.clone(),
+                    ask,
+                })
             })
         };
         let member = |change| {
-            place.clone().map(|place| Action::ChangeMember {
-                place,
-                user: user.clone(),
-                change,
+            place.clone().map(|place| {
+                Action::Settings(SettingsAction::ChangeMember {
+                    place,
+                    user: user.clone(),
+                    change,
+                })
             })
         };
         let action = match choice {
@@ -252,27 +261,33 @@ impl WindowMenuPerson for Window {
                 room,
                 pinned: choice == MenuChoice::Pin,
             }),
-            MenuChoice::AddFavorite | MenuChoice::RemoveFavorite => {
-                room.map(|room| Action::FavoriteChannel {
+            MenuChoice::AddFavorite | MenuChoice::RemoveFavorite => room.map(|room| {
+                Action::Place(PlaceAction::FavoriteChannel {
                     room,
                     favorite: choice == MenuChoice::AddFavorite,
                 })
-            }
-            MenuChoice::CloseDm => room.map(Action::CloseDm),
-            MenuChoice::Unmute => room.map(|room| Action::MuteDm {
-                room,
-                muting: Muting::Off,
             }),
-            MenuChoice::EditServerProfile => place.clone().map(Action::EditServerProfile),
+            MenuChoice::CloseDm => room.map(Action::CloseDm),
+            MenuChoice::Unmute => room.map(|room| {
+                Action::Place(PlaceAction::MuteDm {
+                    room,
+                    muting: Muting::Off,
+                })
+            }),
+            MenuChoice::EditServerProfile => place
+                .clone()
+                .map(|value| Action::Place(PlaceAction::EditServerProfile(value))),
             MenuChoice::ServerNickname => ask_member(PersonAsk::ServerNickname),
             MenuChoice::Timeout => ask_member(PersonAsk::Timeout),
             MenuChoice::Kick => ask_member(PersonAsk::Kick),
             MenuChoice::Ban => ask_member(PersonAsk::Ban),
-            MenuChoice::TransferOwnership => {
-                Some(Action::Ownership(OwnershipInput::Transfer(user.clone())))
-            }
+            MenuChoice::TransferOwnership => Some(Action::Settings(SettingsAction::Ownership(
+                OwnershipInput::Transfer(user.clone()),
+            ))),
             // Discord's client removes them at once, with nothing asked first.
-            MenuChoice::RemoveFromGroup => Some(Action::RemoveFromGroup(user.clone())),
+            MenuChoice::RemoveFromGroup => Some(Action::Settings(SettingsAction::RemoveFromGroup(
+                user.clone(),
+            ))),
             MenuChoice::TransferGroupOwnership => Some(ask(PersonAsk::TransferGroupOwnership)),
             MenuChoice::RemoveTimeout => member(MemberChange::Timeout {
                 until_ms: None,
@@ -281,7 +296,9 @@ impl WindowMenuPerson for Window {
             MenuChoice::ServerMute => member(MemberChange::ServerMute(true)),
             MenuChoice::ServerDeafen => member(MemberChange::ServerDeafen(true)),
             MenuChoice::Disconnect => member(MemberChange::Move(None)),
-            MenuChoice::Mention => Some(Action::MentionPerson(user.clone())),
+            MenuChoice::Mention => Some(Action::Settings(SettingsAction::MentionPerson(
+                user.clone(),
+            ))),
             _ => None,
         };
         match choice {

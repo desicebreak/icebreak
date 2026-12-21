@@ -27,7 +27,7 @@ use icebreak_plugins_store::installing;
 use icebreak_plugins_store::store::{Package, Store};
 use icebreak_plugins_ui::slots::{Badge, Hidden, Output, Slot};
 use icebreak_plugins_ui::ui::{PluginName, Tree};
-use icebreak_protocol::chat::Event;
+use icebreak_protocol::chat::{Event, PluginEvent};
 
 /// The two plugins the interface is told about, as the page lists them.
 const ONE: &str = "dev.local.one";
@@ -121,8 +121,8 @@ fn disabling_a_plugin_takes_away_every_part_it_changed() {
     let banners = slots.changes(Slot::Banner);
 
     // What the runtime reports when the plugin is turned off.
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SlotsGone(
-        PluginId::parse(ONE).expect("a plugin id"),
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SlotsGone(PluginId::parse(ONE).expect("a plugin id")),
     ))));
     assert!(
         asked_to_redraw(&effects),
@@ -154,7 +154,9 @@ fn disabling_a_plugin_takes_away_every_part_it_changed() {
     );
 
     // A store that changed under the instances takes all of it away.
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SlotsReset)));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SlotsReset,
+    ))));
     assert!(asked_to_redraw(&effects));
     let slots = app
         .state
@@ -166,10 +168,12 @@ fn disabling_a_plugin_takes_away_every_part_it_changed() {
     assert_eq!(slots.badges("person-1").count(), 0, "and every badge");
 
     // Nothing left is no redraw, from a reset or from a plugin that never drew.
-    let again = app.apply(Event::Plugin(News::Notice(Notice::SlotsReset)));
+    let again = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SlotsReset,
+    ))));
     assert!(!asked_to_redraw(&again), "an empty reset draws nothing");
-    let quiet = app.apply(Event::Plugin(News::Notice(Notice::SlotsGone(
-        PluginId::parse("dev.local.nothing").expect("a plugin id"),
+    let quiet = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SlotsGone(PluginId::parse("dev.local.nothing").expect("a plugin id")),
     ))));
     assert!(!asked_to_redraw(&quiet), "and neither does a quiet plugin");
 }
@@ -208,21 +212,25 @@ fn turning_a_plugin_off_clears_its_overlay_toasts_menu_rows_and_buttons() {
     ];
     for plugin in [ONE, TWO] {
         for slot in surfaces {
-            app.apply(Event::Plugin(News::Notice(Notice::Slot(Output::SetSlot {
-                plugin: plugin.to_owned(),
-                slot,
-                tree: tree(plugin),
-            }))));
+            app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+                Notice::Slot(Output::SetSlot {
+                    plugin: plugin.to_owned(),
+                    slot,
+                    tree: tree(plugin),
+                }),
+            ))));
         }
-        app.apply(Event::Plugin(News::Notice(Notice::Overlay {
-            plugin: PluginId::parse(plugin).expect("a plugin id"),
-            layer: Some(cat(12)),
-        })));
+        app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+            Notice::Overlay {
+                plugin: PluginId::parse(plugin).expect("a plugin id"),
+                layer: Some(cat(12)),
+            },
+        ))));
     }
     assert_eq!(app.state.plugin_overlays.len(), 2, "both floated a cat");
 
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SlotsGone(
-        PluginId::parse(ONE).expect("a plugin id"),
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SlotsGone(PluginId::parse(ONE).expect("a plugin id")),
     ))));
     assert!(
         effects
@@ -246,7 +254,9 @@ fn turning_a_plugin_off_clears_its_overlay_toasts_menu_rows_and_buttons() {
     }
 
     // A reset takes the last cat too, and says so.
-    let effects = app.apply(Event::Plugin(News::Notice(Notice::SlotsReset)));
+    let effects = app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+        Notice::SlotsReset,
+    ))));
     assert!(
         effects
             .iter()
@@ -342,7 +352,9 @@ fn draw(app: &mut Application, plugin: &str) {
             badge: Some(badge),
         },
     ] {
-        app.apply(Event::Plugin(News::Notice(Notice::Slot(output))));
+        app.apply(Event::Plugin(PluginEvent::News(News::Notice(
+            Notice::Slot(output),
+        ))));
     }
 }
 

@@ -6,12 +6,12 @@
 //! which draws it faintly under the pointer, scrolls the list near its ends
 //! and cancels on Escape; the rows it can't land among dim, a line marks
 //! where it would land, and let go over a place it may drop on, it moves
-//! there (`Application::landing`, `Action::MoveChannel`), which may first ask
+//! there (`Application::landing`, `PlaceAction::MoveChannel`), which may first ask
 //! whether a channel takes its new category's permissions
 //! (`server_dialogs`, the core's `MoveSync`).
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 use rune::{DragPayload, El, PayloadDragOutcome, PayloadHover, PointerEvent, Tx, el};
 
 use super::channels::ROW;
@@ -128,7 +128,7 @@ impl WindowArrange for Window {
         };
         if let Some(landing) = self.client.app.landing(ids, dragged, onto) {
             let room = room.clone();
-            self.dispatch(Action::MoveChannel { room, landing });
+            self.dispatch(Action::Place(PlaceAction::MoveChannel { room, landing }));
         }
     }
 }

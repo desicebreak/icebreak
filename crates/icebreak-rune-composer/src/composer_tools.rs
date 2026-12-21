@@ -4,7 +4,7 @@
 use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_expressions::prelude::*;
-use icebreak_app_state::{Action, POLL_HOURS, PollDraft, PollEdit, ThreadFrom};
+use icebreak_app_state::{Action, POLL_HOURS, PickerAction, PollDraft, PollEdit, ThreadFrom};
 use icebreak_rune_kit::icons;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
@@ -276,10 +276,10 @@ pub fn tools_bar(w: &Window) -> Option<El> {
             Kind::Plain,
             |w| {
                 w.composer_tools.tools_open = false;
-                w.dispatch(Action::NewThread {
+                w.dispatch(Action::Picker(PickerAction::NewThread {
                     message: None,
                     from: ThreadFrom::PlusButton,
-                });
+                }));
             },
         ));
     }

@@ -10,15 +10,12 @@ use rune::{El, ScrollSpec, col, el, row, text};
 use super::{
     control, pressing,
     stage::{
-        self, CALL_HINT, Size, VOICE_HINT, call_stage, focus_tile, full_shown, members_hidden,
-        tiles, voice_here,
+        self, CALL_HINT, MEMBERS, MEMBERS_BAND, Size, VOICE_HINT, call_stage, focus_tile,
+        full_shown, members_hidden, tiles, voice_here,
     },
     tile_view::tile,
 };
 use icebreak_rune_kit::{look::type_, widgets::line, window::Window};
-
-/// The Hide/Show Members pill.
-const MEMBERS: (f32, f32) = (96.0, 28.0);
 
 /// A voice channel's view: its call's stage with the controls, or its Join
 /// while this account is elsewhere.
@@ -38,8 +35,22 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         .child(body)
 }
 
+/// The large tile over the whole window, while it's full screen: the stage
+/// drawn alone, which its Exit full screen button leaves.
+pub fn full_overlay(w: &Window) -> Option<El> {
+    full_shown(w).then(|| {
+        col()
+            .key("voice/full")
+            .absolute(0.0, 0.0)
+            .w_full()
+            .h_full()
+            .fill(icebreak_rune_kit::look::rgb(0x000000))
+            .child(stage_el(w))
+    })
+}
+
 /// The call this account is in: the line over the stage, the stage (unless
-/// it's full screen), and the controls.
+/// it's full screen, when [`full_overlay`] draws it), and the controls.
 pub fn panel(w: &Window) -> El {
     let look = &w.look;
     let description = stage::description(w);
@@ -212,7 +223,8 @@ fn stage_el(w: &Window) -> El {
             .find(|&(place, _)| focused != Some(place))
             .map(|(_, bounds)| bounds.y)
     {
-        let y = (top + 8.0).clamp(0.0, (content - MEMBERS.1).max(0.0));
+        // In the band between the large tile and the strip.
+        let y = (top - (MEMBERS_BAND + MEMBERS.1) / 2.0).max(0.0);
         layer =
             layer.child(members_toggle(w).absolute(((size.width - MEMBERS.0) / 2.0).max(0.0), y));
     }

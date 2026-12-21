@@ -11,7 +11,9 @@ use icebreak_model::voice::{Participant, SharePhase, Sharing};
 use std::time::{Duration, Instant};
 
 use icebreak_app_state::Action;
-use icebreak_model::voice::{CameraPhase, Command, Phase, Quality};
+use icebreak_model::voice::{
+    CameraPhase, Command, NO_CAMERA_ENCODING, NO_HARDWARE_ENCODING, Phase, Quality,
+};
 use icebreak_text::i18n::{self, tr};
 use rune::{Color, El, Icon, PointerPress, col, row, text};
 
@@ -196,6 +198,12 @@ pub fn view(w: &Window) -> Option<El> {
     }
     let note = |words: &str, ink| text(words).font(type_::SMALL).color(ink).w_full().wrap();
     if let Some(error) = &voice.error {
+        // The errors worded here; the rest come as services word them.
+        let error = match error.as_str() {
+            NO_HARDWARE_ENCODING => tr(NO_HARDWARE_ENCODING),
+            NO_CAMERA_ENCODING => tr(NO_CAMERA_ENCODING),
+            error => error,
+        };
         dock = dock.child(
             note(error, look.danger)
                 .key("voice/error")

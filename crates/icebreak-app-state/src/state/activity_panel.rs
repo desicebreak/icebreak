@@ -2,7 +2,6 @@
 //! (the behaviour is in the conversation area; this file holds the types)
 
 /// How long without input counts as idle for the feed, in milliseconds.
-#[cfg(feature = "discord")]
 pub const FEED_IDLE_MS: u64 = 15 * 60 * 1000;
 
 /// Where the feed's asking stands.

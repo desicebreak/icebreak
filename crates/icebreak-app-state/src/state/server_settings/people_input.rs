@@ -5,5 +5,5 @@ use super::*;
 use icebreak_protocol::chat::MembersQuery;
 
 pub fn members(server: String, query: MembersQuery) -> Effect {
-    Effect::Backend(Command::Discord(DiscordCommand::Members { server, query }))
+    Effect::Backend(Command::Server(ServerCommand::Members { server, query }))
 }

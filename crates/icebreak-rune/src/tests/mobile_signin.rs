@@ -22,6 +22,11 @@ fn sign_in_is_one_column_with_finger_sized_buttons() {
     for _ in 0..4 {
         runtime.frame(1.0 / 60.0);
     }
+    // Discord's way in, where Matrix's is offered first.
+    if runtime.find("signin/network/discord").is_some() {
+        super::press(&mut runtime, "signin/network/discord");
+        runtime.frame(1.0 / 60.0);
+    }
     let [_, _, card_width, _] = rect(&runtime, "signin/card");
     assert!(card_width <= 390.0, "the column fits the window");
 

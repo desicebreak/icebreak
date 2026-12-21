@@ -3,7 +3,7 @@ use super::*;
 /// Carries out a choice from a DM's menu: a change to a relationship, a note
 /// or a nickname, or to the DM itself. Each says how it went.
 pub(super) fn change_person(
-    command: DiscordCommand,
+    command: Command,
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) {
@@ -11,15 +11,16 @@ pub(super) fn change_person(
         Ok(discord) => discord.clone(),
         Err(why) => {
             let _ = events.send(match command {
-                DiscordCommand::Note { user } => Event::Note {
+                Command::People(PeopleCommand::Note { user }) => Event::People(PeopleEvent::Note {
                     user,
                     result: Err(why.into()),
-                },
-                DiscordCommand::SetNote { .. } | DiscordCommand::SetNickname { .. } => {
-                    Event::PersonSaved(Err(why.into()))
+                }),
+                Command::People(PeopleCommand::SetNote { .. })
+                | Command::People(PeopleCommand::SetNickname { .. }) => {
+                    Event::People(PeopleEvent::PersonSaved(Err(why.into())))
                 }
-                DiscordCommand::Member { change, .. } if from_dialog(&change) => {
-                    Event::PersonSaved(Err(why.into()))
+                Command::People(PeopleCommand::Member { change, .. }) if from_dialog(&change) => {
+                    Event::People(PeopleEvent::PersonSaved(Err(why.into())))
                 }
                 _ => Event::Error(why.into()),
             });
@@ -34,30 +35,30 @@ pub(super) fn change_person(
     };
     tokio::spawn(async move {
         let (result, what) = match command {
-            DiscordCommand::Note { user } => {
+            Command::People(PeopleCommand::Note { user }) => {
                 let result = discord.note(&user).await.map_err(|error| error.to_string());
-                let _ = events.send(Event::Note { user, result });
+                let _ = events.send(Event::People(PeopleEvent::Note { user, result }));
                 return;
             }
-            DiscordCommand::SetNote { user, note } => {
+            Command::People(PeopleCommand::SetNote { user, note }) => {
                 let result = discord.set_note(&user, &note).await;
-                let _ = events.send(Event::PersonSaved(
+                let _ = events.send(Event::People(PeopleEvent::PersonSaved(
                     result.map_err(|error| error.to_string()),
-                ));
+                )));
                 return;
             }
-            DiscordCommand::SetNickname { user, nickname } => {
+            Command::People(PeopleCommand::SetNickname { user, nickname }) => {
                 let result = discord.set_friend_nickname(&user, &nickname).await;
-                let _ = events.send(Event::PersonSaved(
+                let _ = events.send(Event::People(PeopleEvent::PersonSaved(
                     result.map_err(|error| error.to_string()),
-                ));
+                )));
                 return;
             }
-            DiscordCommand::Member {
+            Command::People(PeopleCommand::Member {
                 server,
                 user,
                 change,
-            } => {
+            }) => {
                 let guild = discord::parse_server(&server).unwrap_or_default();
                 let dialog = from_dialog(&change);
                 let (result, what) = match change {
@@ -146,15 +147,15 @@ pub(super) fn change_person(
                         tracing::warn!(error = format!("{error:#}"), "could not {what}");
                     }
                     let result = result.map_err(|error| format!("Could not {what}: {error}"));
-                    let _ = events.send(Event::PersonSaved(result));
+                    let _ = events.send(Event::People(PeopleEvent::PersonSaved(result)));
                     return;
                 }
             }
-            DiscordCommand::Relationship {
+            Command::People(PeopleCommand::Relationship {
                 user,
                 change,
                 location,
-            } => match change {
+            }) => match change {
                 RelationshipChange::Unfriend => {
                     (discord.unfriend(&user, location).await, "remove the friend")
                 }
@@ -169,10 +170,10 @@ pub(super) fn change_person(
                     (discord.ignore(&user, false).await, "stop ignoring them")
                 }
             },
-            DiscordCommand::CloseDm { room } => {
+            Command::People(PeopleCommand::CloseDm { room }) => {
                 (discord.close_dm(&channel(&room)).await, "close the DM")
             }
-            DiscordCommand::Notifications { place, change } => {
+            Command::Room(RoomCommand::Notifications { place, change }) => {
                 let (guild, channel) = match discord::parse_room(&place) {
                     Some((guild, channel)) => (guild, Some(channel)),
                     None => (discord::parse_server(&place).unwrap_or_default(), None),
@@ -182,7 +183,7 @@ pub(super) fn change_person(
                     .await;
                 (result, "change the notification settings")
             }
-            DiscordCommand::ThreadNotifications { room, change } => {
+            Command::Room(RoomCommand::ThreadNotifications { room, change }) => {
                 let result = match discord::parse_room(&room) {
                     Some((_, channel)) => {
                         discord
@@ -193,7 +194,7 @@ pub(super) fn change_person(
                 };
                 (result, "change the thread's notification settings")
             }
-            DiscordCommand::FolderNotifications { servers, change } => {
+            Command::Server(ServerCommand::FolderNotifications { servers, change }) => {
                 let guilds: Vec<&str> = servers
                     .iter()
                     .filter_map(|server| discord::parse_server(server))
@@ -203,7 +204,7 @@ pub(super) fn change_person(
                     .await;
                 (result, "change the folder's notification settings")
             }
-            DiscordCommand::PinChannel { room, flags } => {
+            Command::Room(RoomCommand::PinChannel { room, flags }) => {
                 let result = match discord::parse_room(&room) {
                     Some((guild, channel)) => discord.channel_flags(guild, channel, flags).await,
                     None => Err(anyhow::anyhow!(NOT_DISCORD)),
@@ -218,11 +219,11 @@ pub(super) fn change_person(
                     },
                 )
             }
-            DiscordCommand::MoveChannels {
+            Command::Server(ServerCommand::MoveChannels {
                 server,
                 placements,
                 lock,
-            } => {
+            }) => {
                 let id = |room: &str| {
                     discord::parse_room(room).map_or_else(String::new, |(_, id)| id.to_owned())
                 };
@@ -250,7 +251,7 @@ pub(super) fn change_person(
                 };
                 (result, "move the channel")
             }
-            DiscordCommand::FollowChannel { room, flags } => {
+            Command::Room(RoomCommand::FollowChannel { room, flags }) => {
                 let result = match discord::parse_room(&room) {
                     Some((guild, channel)) => discord.channel_flags(guild, channel, flags).await,
                     None => Err(anyhow::anyhow!(NOT_DISCORD)),
@@ -269,22 +270,22 @@ pub(super) fn change_person(
                     },
                 )
             }
-            DiscordCommand::ShowAllChannels {
+            Command::Server(ServerCommand::ShowAllChannels {
                 server,
                 flags,
                 follow,
-            } => {
+            }) => {
                 let result = match discord::parse_server(&server) {
                     Some(guild) => discord.show_all_channels(guild, flags, &follow).await,
                     None => Err(anyhow::anyhow!(NOT_DISCORD)),
                 };
                 (result, "change which channels show")
             }
-            DiscordCommand::JoinThread {
+            Command::Room(RoomCommand::JoinThread {
                 room,
                 join,
                 location,
-            } => (
+            }) => (
                 discord.join_thread(&channel(&room), join, location).await,
                 if join {
                     "join the thread"
@@ -292,7 +293,7 @@ pub(super) fn change_person(
                     "leave the thread"
                 },
             ),
-            DiscordCommand::Mute { room, muting } => {
+            Command::Room(RoomCommand::Mute { room, muting }) => {
                 let (muted, seconds) = mute(muting);
                 let result = discord.mute_private(&channel(&room), muted, seconds).await;
                 (

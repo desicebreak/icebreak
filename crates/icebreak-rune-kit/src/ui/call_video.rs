@@ -1,7 +1,7 @@
 //! State the window keeps between frames for `view/call_video`.
 
 use icebreak_model::picture::Feed;
-use rune::Pixels;
+use rune::{El, NativeSurface, Pixels, SurfaceFit};
 use std::collections::HashMap;
 
 #[derive(Default)]
@@ -12,7 +12,60 @@ pub struct CallVideoUi {
     /// Live camera frames keyed by participant ID.
     pub participant_frames: HashMap<String, Pixels>,
     /// Live preview frame of this account's shared screen.
-    pub share_frame: Option<Pixels>,
+    pub share_frame: Option<StreamPicture>,
+    /// Whether the last view drew this account's stream, in its tile or in
+    /// the corner: the view clears it as it starts and sets it as it draws
+    /// the picture. Together with [`Self::own_visible`], it says whether
+    /// the stream worker writes the preview at all.
+    pub own_drawn: std::cell::Cell<bool>,
+    /// Whether this account's stream's picture is on screen, as Rune last
+    /// reported it (`on_visible`). A picture taken out of the view doesn't
+    /// report leaving, which [`Self::own_drawn`] covers.
+    pub own_visible: bool,
     /// Live frames of watched remote streams keyed by participant ID.
-    pub watching_frames: HashMap<String, Pixels>,
+    pub watching_frames: HashMap<String, StreamPicture>,
+    /// The GPU the window draws on, once told to the stream workers.
+    pub display_noted: bool,
+}
+
+/// A watched stream's newest picture, or the shared screen's: RGBA the CPU
+/// decoded or read back, or the GPU's own, pushed to a surface Rune samples
+/// on the GPU.
+pub enum StreamPicture {
+    Pixels(Pixels),
+    Gpu(GpuStream),
+}
+
+impl StreamPicture {
+    /// `el` showing the picture, fitted as `fit` says.
+    pub fn fill(&self, el: El, fit: SurfaceFit) -> El {
+        match self {
+            Self::Pixels(pixels) => el.pixels_fit(pixels, fit),
+            Self::Gpu(gpu) => el.native_surface(&gpu.surface, fit),
+        }
+    }
+}
+
+/// A stream whose pictures stay on the GPU: the surface they're shown on,
+/// and each buffer of the decoder's imported once.
+#[derive(Default)]
+pub struct GpuStream {
+    pub surface: NativeSurface,
+    /// The pictures pushed, which number each.
+    pub pushed: u64,
+    /// The last picture couldn't be shown, which the log has said.
+    pub failing: bool,
+    /// Rune's view of each buffer, by the worker's id, while the worker
+    /// keeps it.
+    #[cfg(target_os = "linux")]
+    pub buffers: HashMap<u64, GpuBuffer>,
+}
+
+/// A decoder's buffer as the window imports it.
+#[cfg(target_os = "linux")]
+pub struct GpuBuffer {
+    /// Gone once the worker forgets the buffer and no picture in it is
+    /// left.
+    pub source: std::sync::Weak<icebreak_media_hw::linux::DmabufBuffer>,
+    pub imported: std::sync::Arc<rune::native_surface::linux::DmabufBuffer>,
 }

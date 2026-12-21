@@ -29,6 +29,7 @@ fn words(w: &Window) -> String {
     let state = w.client.state();
     let live = state.online && !state.preview;
     let custom = state
+        .discord()
         .custom_status
         .as_ref()
         .filter(|_| live)
@@ -46,17 +47,18 @@ fn words(w: &Window) -> String {
     } else if let Some(custom) = custom {
         custom
     } else if let Some(playing) = state
-        .discord_playing
+        .discord()
+        .playing
         .as_ref()
-        .filter(|_| live && state.discord_show_game)
+        .filter(|_| live && state.discord().show_game)
     {
         playing.name.clone()
     } else if live
-        && state.discord_online
-        && let Some(status) = state.discord_presence
+        && state.discord().online
+        && let Some(status) = state.discord().presence
     {
         presence_label(status).to_owned()
-    } else if let Some(status) = &state.account_status {
+    } else if let Some(status) = &state.discord().status {
         status.clone()
     } else if state.online {
         tr("Online").to_owned()
@@ -233,13 +235,14 @@ pub fn bar(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let name = state
-        .account_name
+        .discord()
+        .name
         .clone()
-        .or_else(|| state.account.clone())
+        .or_else(|| state.primary().signed_in.clone())
         .unwrap_or_else(|| tr("Preview").to_owned());
-    let presence = dot(state.discord_presence, state.preview);
+    let presence = dot(state.discord().presence, state.preview);
     let subtitle = words(w);
-    let linked = state.discord_linked || state.servers.iter().any(|server| server.discord);
+    let linked = state.discord().linked || state.servers.iter().any(|server| server.discord);
 
     let mut identity = row()
         .key("account/card")
@@ -256,7 +259,7 @@ pub fn bar(w: &Window) -> El {
         .hover(look.hover)
         .child(avatar(
             w,
-            state.account_avatar.as_deref(),
+            state.discord().avatar.as_deref(),
             &name,
             32.0,
             Some(presence),

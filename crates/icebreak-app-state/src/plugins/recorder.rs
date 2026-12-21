@@ -74,8 +74,9 @@ pub fn start(
     folder: &Path,
     answerer: icebreak_plugins::bridge::Answerer,
 ) -> Result<Recording> {
-    #[cfg(not(feature = "discord"))]
-    if format == RecordingFormat::Opus {
+    if format == RecordingFormat::Opus
+        && crate::state::network_taps().plugins.opus_encoder.is_none()
+    {
         bail!("this build has no Opus encoder; ask for `pcm`");
     }
     std::fs::create_dir_all(folder).context("couldn't make the recordings' folder")?;
@@ -224,10 +225,9 @@ fn loudness(peak: f32) -> u8 {
 
 /// Where the samples go.
 enum Writer {
-    #[cfg(feature = "discord")]
     Opus {
         ogg: Ogg,
-        encoder: icebreak_discord_voice_net::opus::Encoder,
+        encoder: Box<dyn crate::state::VoiceEncoder>,
         packet: Vec<u8>,
     },
     Wav(Wav),
@@ -236,24 +236,22 @@ enum Writer {
 impl Writer {
     fn new(path: &Path, format: RecordingFormat) -> Result<Self> {
         Ok(match format {
-            #[cfg(feature = "discord")]
             RecordingFormat::Opus => {
-                use icebreak_discord_voice_net::opus::{Application, Encoder};
+                let Some(encoder) = crate::state::network_taps().plugins.opus_encoder else {
+                    bail!("this build has no Opus encoder");
+                };
                 Writer::Opus {
                     ogg: Ogg::new(path)?,
-                    encoder: Encoder::new(1, Application::Voice, BITRATE)?,
+                    encoder: encoder(BITRATE)?,
                     packet: vec![0; 4000],
                 }
             }
-            #[cfg(not(feature = "discord"))]
-            RecordingFormat::Opus => bail!("this build has no Opus encoder"),
             RecordingFormat::Pcm => Writer::Wav(Wav::new(path)?),
         })
     }
 
     fn write(&mut self, frame: &[f32]) -> Result<()> {
         match self {
-            #[cfg(feature = "discord")]
             Writer::Opus {
                 ogg,
                 encoder,
@@ -268,7 +266,6 @@ impl Writer {
 
     fn finish(self, _samples: u64) -> Result<u64> {
         match self {
-            #[cfg(feature = "discord")]
             Writer::Opus { ogg, .. } => ogg.finish(),
             Writer::Wav(wav) => wav.finish(),
         }
@@ -560,8 +557,22 @@ mod tests {
     /// A recording of the silent stand-in microphone the tests use: it runs
     /// to its length, is an Ogg Opus file with a waveform of silence, and
     /// says how long it ran.
+    /// Writes each frame as a three-byte packet: the container and the
+    /// waveform are this file's, the encoding the network crate's.
+    struct Stand;
+
+    impl crate::state::VoiceEncoder for Stand {
+        fn encode_float(&mut self, _frame: &[f32], packet: &mut [u8]) -> Result<usize> {
+            packet[..3].copy_from_slice(&[0xf8, 0xff, 0xfe]);
+            Ok(3)
+        }
+    }
+
     #[test]
     fn a_recording_runs_to_its_length_as_ogg_opus() {
+        let mut taps = crate::state::NO_NETWORK_TAPS;
+        taps.plugins.opus_encoder = Some(|_| Ok(Box::new(Stand)));
+        crate::state::install_network_taps(taps);
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("a.ogg");
         let stop = AtomicU8::new(RUNNING);

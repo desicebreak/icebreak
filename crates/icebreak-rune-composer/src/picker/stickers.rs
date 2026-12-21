@@ -4,7 +4,7 @@
 
 use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, AppState, StickerPicture};
+use icebreak_app_state::{Action, AppState, PickerAction, StickerPicture};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
@@ -144,7 +144,7 @@ fn sticker_tile(
         .child(preview);
     if usable {
         click = click.on_press(move |w: &mut Window| {
-            w.dispatch(Action::PickSticker(send_id.clone()));
+            w.dispatch(Action::Picker(PickerAction::PickSticker(send_id.clone())));
             w.close_picker();
         });
     }
@@ -181,7 +181,11 @@ fn sticker_tile(
                             tr("Add to Favorites")
                         },
                         Kind::Plain,
-                        move |w| w.dispatch(Action::FavoriteSticker(fav_id.clone())),
+                        move |w| {
+                            w.dispatch(Action::Picker(PickerAction::FavoriteSticker(
+                                fav_id.clone(),
+                            )));
+                        },
                     )
                     .label(if is_fav {
                         tr("Remove from Favorites")

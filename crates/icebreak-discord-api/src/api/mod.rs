@@ -28,7 +28,8 @@ use crate::{
 use icebreak_discord_proto::{
     client,
     limits::{self, Limits, Refusals, Stopped},
-    scheduled_event, search,
+    scheduled_event,
+    search::{self, Params as _},
 };
 
 mod authorize_connection;

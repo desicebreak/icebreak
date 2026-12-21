@@ -5,7 +5,7 @@
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_state::{
     Action, DEFAULT_ROLE_COLOR, PermissionLock, ROLE_COLORS, ROLE_PERMISSIONS, RoleDraft,
-    RoleInput, RoleLock, RoleRules, RoleTab, RolesPage,
+    RoleInput, RoleLock, RoleRules, RoleTab, RolesPage, SettingsAction,
 };
 use icebreak_protocol::chat::{RoleManager, ServerPicture};
 use icebreak_rune_kit::icons;
@@ -35,7 +35,11 @@ pub fn view(w: &Window, page: &RolesPage, draft: &RoleDraft, rules: &RoleRules) 
             "server-settings/role-editor/back",
             tr("← Back"),
             Kind::Plain,
-            |w| w.dispatch(Action::Roles(RoleInput::Open(None))),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Open(
+                    None,
+                ))));
+            },
         ))
         .child(form::title(
             look,
@@ -121,7 +125,9 @@ fn tab_btn(look: &Look, key: &str, label: &str, active: bool, tab: RoleTab) -> E
         .radius(6.0)
         .fill(if active { look.active } else { look.rail })
         .hover(look.hover)
-        .on_press(move |w: &mut Window| w.dispatch(Action::Roles(RoleInput::Tab(tab))))
+        .on_press(move |w: &mut Window| {
+            w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Tab(tab))));
+        })
         .child(
             text(label.to_owned())
                 .font(if active { type_::NAME } else { type_::ROW })
@@ -225,7 +231,11 @@ fn display_tab(
                 "server-settings/role-editor/remove-icon",
                 tr("Remove Icon"),
                 Kind::Plain,
-                |w| w.dispatch(Action::RemoveServerPicture(ServerPicture::RoleIcon)),
+                |w| {
+                    w.dispatch(Action::Settings(SettingsAction::RemoveServerPicture(
+                        ServerPicture::RoleIcon,
+                    )));
+                },
             ));
         }
         side = side.child(buttons).child(
@@ -250,7 +260,9 @@ fn display_tab(
                     |w| {
                         let typed = w.server_settings_ui.role_emoji.edit.text.trim().to_owned();
                         if !typed.is_empty() {
-                            w.dispatch(Action::Roles(RoleInput::Emoji(typed)));
+                            w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Emoji(
+                                typed,
+                            ))));
                         }
                     },
                 )),
@@ -279,7 +291,7 @@ fn display_tab(
             tr("Display role members separately from online members"),
             None,
             draft.hoist,
-            editable.then(|| form::act(RoleInput::Hoist, Action::Roles)),
+            editable.then(|| form::act(RoleInput::Hoist, |value| Action::Settings(SettingsAction::Roles(value)))),
         ))
         .child(form::switch(
             look,
@@ -289,7 +301,7 @@ fn display_tab(
                 "Note: Members with the \"Mention @everyone, @here, and All Roles\" permission will always be able to ping this role.",
             )),
             draft.mentionable,
-            editable.then(|| form::act(RoleInput::Mentionable, Action::Roles)),
+            editable.then(|| form::act(RoleInput::Mentionable, |value| Action::Settings(SettingsAction::Roles(value)))),
         ));
     body
 }
@@ -313,7 +325,11 @@ fn swatch(look: &Look, key: &str, color: u32, selected: bool, editable: bool) ->
             .role("button")
             .label(format!("#{color:06x}"))
             .focusable(true)
-            .on_press(move |w: &mut Window| w.dispatch(Action::Roles(RoleInput::Color(color))));
+            .on_press(move |w: &mut Window| {
+                w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Color(
+                    color,
+                ))));
+            });
     } else {
         let _ = look;
     }
@@ -347,7 +363,11 @@ fn permissions_tab(
         "server-settings/role-editor/clear-perms",
         tr("Clear permissions"),
         Kind::Plain,
-        |w| w.dispatch(Action::Roles(RoleInput::ClearPermissions)),
+        |w| {
+            w.dispatch(Action::Settings(SettingsAction::Roles(
+                RoleInput::ClearPermissions,
+            )));
+        },
     ));
     if !clearable {
         clear = clear.help(tr(
@@ -418,8 +438,11 @@ fn permissions_tab(
                 tr(perm.title),
                 Some(&desc),
                 on,
-                (editable && why.is_empty())
-                    .then(|| form::act(RoleInput::Permission(bit), Action::Roles)),
+                (editable && why.is_empty()).then(|| {
+                    form::act(RoleInput::Permission(bit), |value| {
+                        Action::Settings(SettingsAction::Roles(value))
+                    })
+                }),
             ));
         }
         body = body.child(section);

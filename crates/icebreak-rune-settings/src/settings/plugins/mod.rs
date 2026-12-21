@@ -129,7 +129,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     } else {
         let mut list = col().w_full().gap(8.0);
         for plugin in shown {
-            list = list.child(plugin_row(look, plugin));
+            list = list.child(plugin_row(w, plugin));
         }
         out = out.child(list);
     }
@@ -206,7 +206,8 @@ pub(super) fn status_color(look: &Look, status: &Status) -> rune::Color {
     }
 }
 
-fn plugin_row(look: &Look, plugin: &Installed) -> El {
+fn plugin_row(w: &Window, plugin: &Installed) -> El {
+    let look = &w.look;
     let id_open = plugin.id.clone();
     let id_toggle = plugin.id.clone();
     let enabled = plugin.enabled;
@@ -240,6 +241,7 @@ fn plugin_row(look: &Look, plugin: &Installed) -> El {
     }
 
     let mut info = col().grow(1.0).min_w(0.0).gap(3.0).child(header);
+    info = info.child(networks(w, plugin));
     if !plugin.description.is_empty() {
         info = info.child(
             text(&plugin.description)
@@ -275,4 +277,31 @@ fn plugin_row(look: &Look, plugin: &Installed) -> El {
                 });
             },
         ))
+}
+
+fn networks(w: &Window, plugin: &Installed) -> El {
+    let (label, color) = if let Some(ids) = &plugin.networks {
+        let state = w.client.state();
+        let available = state.accounts.iter().any(|account| {
+            (account.linked || account.user.is_some())
+                && ids.iter().any(|id| id == account.network.info().id)
+        });
+        let names = ids.join(", ");
+        if available {
+            (format!("Networks · {names}"), w.look.secondary)
+        } else {
+            (
+                format!("Unavailable · No linked account for {names}"),
+                w.look.muted,
+            )
+        }
+    } else {
+        ("All networks".to_owned(), w.look.secondary)
+    };
+    text(label)
+        .key(format!("settings/plugins/networks/{}", plugin.id))
+        .font(type_::SMALL)
+        .color(color)
+        .w_full()
+        .wrap()
 }

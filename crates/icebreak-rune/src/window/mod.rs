@@ -40,8 +40,8 @@ pub(crate) mod keys;
 pub use icebreak_rune_kit::window::Window;
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, DiscordLink};
-use rune::{TextEdit, Tx};
+use icebreak_app_state::{Action, OverlayAction, PlaceAction, SettingsAction, SignInPhase};
+use rune::Tx;
 
 use icebreak_rune_kit::pump::Inbound;
 
@@ -73,29 +73,35 @@ impl WindowWindow for Window {
                     }
                 }
                 Inbound::Stopped => self.client.stopped(),
-                Inbound::Link(step) => self.client.linking(step),
                 Inbound::Picked(kind, path) => {
                     self.client
-                        .dispatch(Action::PickServerPicture { kind, path });
+                        .dispatch(Action::Settings(SettingsAction::PickServerPicture {
+                            kind,
+                            path,
+                        }));
                 }
                 Inbound::ProfilePicked(kind, path) => {
                     self.client
-                        .dispatch(Action::PickProfilePicture { kind, path });
+                        .dispatch(Action::Place(PlaceAction::PickProfilePicture {
+                            kind,
+                            path,
+                        }));
                 }
                 Inbound::PickedIcon(target, path) => {
                     self.client.dispatch(match target {
                         icebreak_rune_kit::pump::DialogIcon::NewServer => {
-                            Action::CreateServerIcon(Some(path))
+                            Action::Place(PlaceAction::CreateServerIcon(Some(path)))
                         }
                         icebreak_rune_kit::pump::DialogIcon::Group => {
-                            Action::GroupEditIcon(Some(path))
+                            Action::Place(PlaceAction::GroupEditIcon(Some(path)))
                         }
                     });
                 }
                 Inbound::PickedSound(path) => {
-                    self.client.dispatch(Action::Soundboard(
-                        icebreak_app_state::SoundInput::PickFile(path),
-                    ));
+                    self.client
+                        .dispatch(Action::Settings(SettingsAction::Soundboard(
+                            icebreak_app_state::SoundInput::PickFile(path),
+                        )));
                 }
                 Inbound::CustomSound(slot, result) => {
                     self.custom_sound_ready(slot, result);
@@ -103,7 +109,10 @@ impl WindowWindow for Window {
                 Inbound::Fonts(load, files) => self.fonts_loaded(load, files, tx),
                 Inbound::Attached(place, paths) => self.stage_picked(place, paths),
                 Inbound::ModalFiles(index, files) => {
-                    self.dispatch(Action::AddModalFiles { index, files });
+                    self.dispatch(Action::Overlay(OverlayAction::AddModalFiles {
+                        index,
+                        files,
+                    }));
                 }
                 Inbound::SettingsFiles(purpose, paths) => {
                     icebreak_rune_settings::settings::picked(self, purpose, &paths);
@@ -117,7 +126,10 @@ impl WindowWindow for Window {
                 }
                 Inbound::CommandFile { index, value } => {
                     self.client
-                        .dispatch(Action::SetCommandOption { index, value });
+                        .dispatch(Action::Overlay(OverlayAction::SetCommandOption {
+                            index,
+                            value,
+                        }));
                 }
                 Inbound::Devices(result) => {
                     self.client.app.preview_devices(result);
@@ -186,17 +198,13 @@ impl WindowWindow for Window {
         changed |= icebreak_rune_kit::code::poll();
         self.follow();
         let state = self.client.state();
-        if (state.preview || state.account.is_some() || state.discord_linked)
-            && state.manage_accounts.is_none()
-            && !self.token.text.is_empty()
-        {
-            // Drop the editor and its undo history on leaving sign-in.
-            self.token = TextEdit::new("").secure();
-        }
-        let address = match &state.discord_link {
-            Some(DiscordLink::Code(address)) => Some(address.as_str()),
-            _ => None,
-        };
+        let address = state
+            .accounts
+            .iter()
+            .find_map(|account| match &account.sign_in {
+                Some(SignInPhase::Code(address)) => Some(address.as_str()),
+                _ => None,
+            });
         self.qr.follow(address);
         self.roster.follow(state);
         self.friends.sync(state);

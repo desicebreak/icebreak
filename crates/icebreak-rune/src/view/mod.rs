@@ -32,6 +32,8 @@ use icebreak_rune_plugins_ui::look::Part;
 
 /// The window: the page under the title bar, where there is one.
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
+    // Set again where this view draws the account's own stream.
+    w.call_video.own_drawn.set(false);
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     title_bar::wrap(w, cx, bar, page)
@@ -45,7 +47,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     let state = w.client.state();
     mobile::note(w, cx);
-    if !(state.preview || state.account.is_some()) {
+    if !(state.preview || state.primary().signed_in.is_some()) {
         return signin::view(w);
     }
     let dm_screen = (state.navigation == Navigation::DirectMessages && state.selected.is_none())

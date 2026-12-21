@@ -4,7 +4,9 @@
 
 use crate::server_settings::state::WindowServerSettingsState;
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, EmojiInput, EmojiPage, ExpressionRules, ServerSettings};
+use icebreak_app_state::{
+    Action, EmojiInput, EmojiPage, ExpressionRules, ServerSettings, SettingsAction,
+};
 use icebreak_protocol::chat::{ServerEmoji, ServerPicture};
 use icebreak_text::i18n::{fill, tr, trn};
 use rune::{El, col, el, row, text};
@@ -221,10 +223,12 @@ fn emoji_row(w: &Window, look: &Look, item: &ServerEmoji, rules: &ExpressionRule
                     .get(&id_save)
                     .map(|t| t.edit.text.clone())
                     .unwrap_or_default();
-                w.dispatch(Action::Emoji(EmojiInput::Rename {
-                    id: id_save.clone(),
-                    name,
-                }));
+                w.dispatch(Action::Settings(SettingsAction::Emoji(
+                    EmojiInput::Rename {
+                        id: id_save.clone(),
+                        name,
+                    },
+                )));
             },
         ))
         .child(small_button(
@@ -232,7 +236,11 @@ fn emoji_row(w: &Window, look: &Look, item: &ServerEmoji, rules: &ExpressionRule
             format!("server-settings/emoji/{}/delete", item.id),
             tr("Delete"),
             Kind::Danger,
-            move |w| w.dispatch(Action::Emoji(EmojiInput::Delete(id_del.clone()))),
+            move |w| {
+                w.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Delete(
+                    id_del.clone(),
+                ))));
+            },
         ))
     } else {
         r = r.child(el().grow(1.0).min_w(0.0).child(name)).child(by);
@@ -277,7 +285,7 @@ pub fn emoji_upload_dialog(w: &Window, page: &EmojiPage) -> El {
                 "server-settings/emoji-upload/cancel",
                 tr("Cancel"),
                 Kind::Plain,
-                Some(|w| w.dispatch(Action::Emoji(EmojiInput::Cancel))),
+                Some(|w| w.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Cancel)))),
             ))
             .child(button(
                 look,
@@ -289,7 +297,7 @@ pub fn emoji_upload_dialog(w: &Window, page: &EmojiPage) -> El {
                 },
                 Kind::Primary,
                 (!upload.saving).then_some(|w: &mut Window| {
-                    w.dispatch(Action::Emoji(EmojiInput::Finish));
+                    w.dispatch(Action::Settings(SettingsAction::Emoji(EmojiInput::Finish)));
                 }),
             )),
     );

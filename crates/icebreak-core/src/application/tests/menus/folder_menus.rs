@@ -19,7 +19,7 @@ fn a_folder_marks_its_servers_read() {
         folder: Some(folder),
         ..servers[0].clone()
     });
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: rooms.clone(),
         servers: servers.clone(),
     }));
@@ -35,19 +35,22 @@ fn a_folder_marks_its_servers_read() {
     assert!(
         !app.dispatch(Action::MarkRead("discord-folder:7".into()))
             .iter()
-            .any(|effect| matches!(effect, Effect::Backend(Command::MarkRead { .. })))
+            .any(|effect| matches!(
+                effect,
+                Effect::Backend(Command::Room(RoomCommand::MarkRead { .. }))
+            ))
     );
 
     for (id, unread) in [("general", 4), ("standup", 1)] {
         rooms.iter_mut().find(|room| room.id == id).unwrap().unread = unread;
     }
-    app.apply(Event::Rooms(RoomIndex { rooms, servers }));
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
     assert!(app.state.folder_unread("discord-folder:7"));
     let marked: Vec<String> = app
         .dispatch(Action::MarkRead("discord-folder:7".into()))
         .into_iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::MarkRead { room, .. }) => Some(room),
+            Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) => Some(room),
             _ => None,
         })
         .collect();
@@ -57,7 +60,7 @@ fn a_folder_marks_its_servers_read() {
 #[test]
 fn a_folder_changes_its_servers_notifications_in_one_command() {
     use icebreak_model::chat::{Muting, NotificationChange};
-    use icebreak_protocol::chat::DiscordCommand;
+    use icebreak_protocol::chat::ServerCommand;
     let mut app = connected();
     let folder = icebreak_model::chat::ServerFolder {
         id: "discord-folder:7".into(),
@@ -75,16 +78,16 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
         ..servers[0].clone()
     });
     let first = servers[0].id.clone();
-    app.apply(Event::Rooms(RoomIndex {
+    app.apply(matrix_index(RoomIndex {
         rooms: owned(&app.state.rooms),
         servers,
     }));
     let change = NotificationChange::Mute(Muting::Minutes(15));
     let ask = |app: &mut Application| {
-        app.dispatch(Action::ChangeNotifications {
+        app.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place: "discord-folder:7".into(),
             change,
-        })
+        }))
     };
     assert!(ask(&mut app).is_empty(), "Discord isn't connected");
     // Without each server's settings, the menu leaves the folder's out.
@@ -92,11 +95,11 @@ fn a_folder_changes_its_servers_notifications_in_one_command() {
         !app.menu_choices("discord-folder:7")
             .contains(&MenuChoice::MuteFolder)
     );
-    app.state.discord_online = true;
+    app.state.discord_mut().online = true;
     let sent: Vec<_> = ask(&mut app)
         .into_iter()
         .filter_map(|effect| match effect {
-            Effect::Backend(Command::Discord(DiscordCommand::FolderNotifications {
+            Effect::Backend(Command::Server(ServerCommand::FolderNotifications {
                 servers,
                 change,
             })) => Some((servers, change)),
@@ -122,7 +125,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         .unwrap()
         .mentions = 1;
     let servers = owned(&app.state.servers);
-    app.apply(Event::Rooms(RoomIndex { rooms, servers }));
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
     assert_eq!(
         app.state.menu_choices("dm"),
         [Profile, Pin, CopyLink, CopyId]
@@ -145,7 +148,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::MarkRead { room, .. }) => Some(room),
+                Effect::Backend(Command::Room(RoomCommand::MarkRead { room, .. })) => Some(room),
                 _ => None,
             })
             .collect()
@@ -179,12 +182,16 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         use icebreak_discord_api::commands::CommandIndex;
         const GENERAL: &str = "discord:10:11";
         let mut app = discord_server();
-        app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+        app.dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::Server("discord:10".into()),
+        )));
         app.dispatch(Action::SelectRoom(GENERAL.into()));
         assert!(!app.person_choices("2").contains(&Apps), "no index yet");
-        let asked = app.dispatch(Action::AskAppCommands);
-        assert!(asked.iter().any(|effect| matches!(effect,
-            Effect::Backend(Command::Discord(DiscordCommand::CommandIndex { room })) if room == GENERAL)));
+        let asked = app.dispatch(Action::Overlay(OverlayAction::AskAppCommands));
+        assert!(
+            asked.iter().any(|effect| matches!(effect,
+            Effect::Backend(Command::Apps(AppsCommand::CommandIndex { room })) if room == GENERAL))
+        );
         // Status Bot's Wave needs Use Application Commands, which Alice
         // lacks in "Test"; Notes is installed for her, so its work anywhere.
         let server = CommandIndex::parse(
@@ -208,10 +215,10 @@ fn menus_offer_what_fits_their_conversation_or_server() {
             }),
             true,
         );
-        app.apply(Event::CommandIndex {
+        app.apply(Event::Apps(AppsEvent::CommandIndex {
             room: GENERAL.into(),
             index: Ok(Arc::new(own.merged(&server))),
-        });
+        }));
         let names = |target| -> Vec<String> {
             app.commands_for_target(GENERAL, target)
                 .into_iter()
@@ -235,7 +242,7 @@ fn menus_offer_what_fits_their_conversation_or_server() {
             effects
                 .into_iter()
                 .filter_map(|effect| match effect {
-                    Effect::Backend(Command::Discord(DiscordCommand::RunCommand(run))) => Some((
+                    Effect::Backend(Command::Apps(AppsCommand::RunCommand(run))) => Some((
                         run.command["name"].as_str().unwrap_or_default().to_owned(),
                         run.target,
                         run.options,
@@ -254,10 +261,10 @@ fn menus_offer_what_fits_their_conversation_or_server() {
         };
         app.state.messages = Arc::new(vec![message("d:5", 0), message("d:6", 1 << 6)]);
         let run = |app: &mut Application, command: &str, target: &str| {
-            ran(app.dispatch(Action::RunAppCommand {
+            ran(app.dispatch(Action::Overlay(OverlayAction::RunAppCommand {
                 command: command.into(),
                 target: Some(target.into()),
-            }))
+            })))
         };
         // On the message by its Discord id, and on the person, with no
         // options; each shows as sending.
@@ -362,18 +369,18 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
         ..Default::default()
     }));
     assert!(
-        app.dispatch(Action::AskPerson {
+        app.dispatch(Action::Settings(SettingsAction::AskPerson {
             user: "5".into(),
             ask: PersonAsk::Block,
             location: profile,
-        })
+        }))
         .is_empty()
     );
     let dialog = app.state.person_dialog.as_ref().unwrap();
     assert_eq!((dialog.name.as_str(), dialog.location), ("Eve", profile));
     assert!(matches!(
-        app.dispatch(Action::AnswerPerson(String::new())).as_slice(),
-        [Effect::Backend(Command::Discord(DiscordCommand::Relationship {
+        app.dispatch(Action::Settings(SettingsAction::AnswerPerson(String::new()))).as_slice(),
+        [Effect::Backend(Command::People(PeopleCommand::Relationship {
             user,
             change: RelationshipChange::Block,
             location: "user profile overflow menu",
@@ -389,11 +396,11 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
         ..Default::default()
     }));
     assert!(
-        app.dispatch(Action::AskPerson {
+        app.dispatch(Action::Settings(SettingsAction::AskPerson {
             user: "1".into(),
             ask: PersonAsk::Block,
             location: profile,
-        })
+        }))
         .is_empty()
     );
     assert_eq!(app.state.person_dialog, None);

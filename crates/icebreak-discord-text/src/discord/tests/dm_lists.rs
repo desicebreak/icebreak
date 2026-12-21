@@ -1,4 +1,5 @@
 use super::*;
+use icebreak_model::capability::Capability;
 
 #[test]
 fn dms_that_stay_the_same_stay_shared() {
@@ -293,7 +294,10 @@ fn lists_channels_under_their_server() {
     );
     assert_eq!(rooms[0].id, "discord:10:21");
     assert!(rooms.iter().all(|room| room.network == Network::Discord));
-    assert!(rooms[0].capabilities.categories && rooms[0].capabilities.forward);
+    assert!(
+        rooms[0].capabilities.contains(Capability::Categories)
+            && rooms[0].capabilities.contains(Capability::Forward)
+    );
     assert_eq!(
         rooms[2].people[0].name, "Ann",
         "who is in voice shows without joining"

@@ -1,5 +1,5 @@
 use super::*;
-#[cfg(feature = "discord")]
+#[cfg(feature = "plugins")]
 use icebreak_model::chat::Staged;
 use icebreak_model::chat::{MAX_FILES, Refusal};
 
@@ -30,18 +30,20 @@ fn files_wait_in_the_composer_until_sent() {
     app.dispatch(Action::Unstage(1));
     app.dispatch(Action::Stage(vec![notes.clone()]));
     assert!(app.state.can_send(), "files alone make a message");
-    let Command::Send { body, files, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { body, files, .. }) =
+        send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(
         (body.as_str(), files),
         ("", vec![picture.clone().into(), notes.clone().into()])
     );
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body,
         result: Ok(()),
-    });
+    }));
     assert!(
         app.state.staged().is_empty(),
         "sent files leave the composer"
@@ -64,16 +66,17 @@ fn files_wait_in_the_composer_until_sent() {
     app.dispatch(Action::ToggleSpoiler(1));
     app.dispatch(Action::ToggleSpoiler(1));
     app.dispatch(Action::ToggleSpoiler(0));
-    let Command::Send { files, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { files, .. }) = send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     let spoilers: Vec<_> = files.iter().map(|file| file.spoiler).collect();
     assert_eq!(spoilers, [true, false]);
-    app.apply(Event::SendResult {
+    app.apply(Event::Room(RoomEvent::SendResult {
         room: "dm".into(),
         body: String::new(),
         result: Ok(()),
-    });
+    }));
     app.dispatch(Action::Stage(vec![picture.clone(); MAX_FILES + 1]));
     assert_eq!(app.state.staged().len(), MAX_FILES);
     assert_eq!(
@@ -198,21 +201,23 @@ fn attaching_files_respects_attach_files_permission() {
         })],
         ..Default::default()
     }));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_attach());
     app.dispatch(Action::Stage(vec![image.clone()]));
     assert_eq!(app.state.staged().len(), 1);
 
     app.dispatch(Action::SelectRoom("discord:10:22".into()));
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:22".into(),
         messages: timeline(vec![]),
-    });
+    }));
     assert!(app.state.can_write(), "text messages still allowed");
     assert!(
         !app.state.can_attach(),
@@ -242,11 +247,11 @@ fn a_slowmode_waits_after_a_message_and_holds_one_sent_too_soon() {
     let sent = |app: &mut Application| {
         app.dispatch(Action::SetDraft("Hi".into()));
         send_command(app.dispatch(Action::Send));
-        app.apply(Event::SendResult {
+        app.apply(Event::Room(RoomEvent::SendResult {
             room: "dm".into(),
             body: "Hi".into(),
             result: Ok(()),
-        });
+        }));
     };
     let now = icebreak_text::clock::now_ms();
     // One who may bypass it doesn't wait.
@@ -268,7 +273,7 @@ fn a_slowmode_waits_after_a_message_and_holds_one_sent_too_soon() {
     slowmode(&mut app, 0, false);
     assert!(matches!(
         send_command(app.dispatch(Action::Send)),
-        Command::Send { .. }
+        Command::Room(RoomCommand::Send { .. })
     ));
 }
 
@@ -306,7 +311,8 @@ fn a_held_upload_stages_what_its_plugin_finished_with() {
     );
     assert_eq!(app.state.staged["dm"].len(), 1, "nothing more goes");
     assert_eq!(app.state.draft(), "look https://f.example/c");
-    let Command::Send { files, .. } = send_command(app.dispatch(Action::Send)) else {
+    let Command::Room(RoomCommand::Send { files, .. }) = send_command(app.dispatch(Action::Send))
+    else {
         unreachable!()
     };
     assert_eq!(files[0].name, "cat.webp");
@@ -332,10 +338,10 @@ fn an_edit_keeps_mentions_of_people_no_longer_suggested() {
         color: None,
         at: vec![3],
     }];
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.into(),
         messages: timeline(vec![mine]),
-    });
+    }));
     app.dispatch(Action::Edit("d:5".into()));
     app.dispatch(Action::SetEditText("hi @Gone and @Gonzo".into()));
     assert_eq!(
@@ -366,10 +372,10 @@ fn an_edit_leaves_a_name_two_mentioned_people_share_as_text() {
             at: vec![at],
         })
         .collect();
-    app.apply(Event::Timeline {
+    app.apply(Event::Room(RoomEvent::Timeline {
         room: room.into(),
         messages: timeline(vec![mine]),
-    });
+    }));
     app.dispatch(Action::Edit("d:6".into()));
     app.dispatch(Action::SetEditText(
         "@Discord user and @Discord user!".into(),

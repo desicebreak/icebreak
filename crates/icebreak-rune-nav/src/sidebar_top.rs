@@ -3,7 +3,7 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, Navigation};
+use icebreak_app_state::{Action, Navigation, PlaceAction};
 use icebreak_model::chat::{ChatServer, Permission};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
@@ -92,7 +92,9 @@ pub fn invite_button(w: &Window, server: &str) -> Option<El> {
                 .radius(6.0)
                 .hover(look.hover)
                 .help(tr("Invite people"))
-                .on_press(move |w: &mut Window| w.dispatch(Action::OpenInvite(id.clone())))
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::Place(PlaceAction::OpenInvite(id.clone())));
+                })
                 .child(rune::icon(&icons::USER, 16.0).color(look.secondary))
         })
 }

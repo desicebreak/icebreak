@@ -157,6 +157,7 @@ pub fn friends_since(state: &AppState, profile: &Profile) -> String {
         return String::new();
     }
     state
+        .discord()
         .friends
         .iter()
         .find(|friend| friend.id == profile.id)

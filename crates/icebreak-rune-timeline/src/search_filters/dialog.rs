@@ -29,9 +29,10 @@ pub fn view(w: &Window) -> Option<El> {
     let server = server_of(state);
     let in_server = server.is_some();
     let own = state
-        .account_username
+        .discord()
+        .username
         .clone()
-        .or_else(|| state.account_name.clone())
+        .or_else(|| state.discord().name.clone())
         .unwrap_or_else(|| "username".to_owned());
     let here = state
         .selected_room()

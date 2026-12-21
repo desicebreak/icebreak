@@ -12,7 +12,6 @@ pub trait ConnectedAppsActions {
     fn load_connected_apps(&mut self) -> Vec<Effect>;
     fn connected_apps_loaded(&mut self, result: Result<ConnectedApps, String>);
     /// Discord said the links changed: the open page lists them again.
-    #[cfg(feature = "discord")]
     fn connections_changed(&mut self, changes: u64) -> Vec<Effect>;
     /// Shows a linked account on the profile or not, or what it does as
     /// the status; the switch moves at once, and back if Discord refuses.
@@ -50,8 +49,8 @@ impl ConnectedAppsActions for Application {
             return vec![];
         }
         page.loading = true;
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::LoadConnectedApps,
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::LoadConnectedApps,
         ))]
     }
 
@@ -75,7 +74,6 @@ impl ConnectedAppsActions for Application {
         }
     }
 
-    #[cfg(feature = "discord")]
     fn connections_changed(&mut self, changes: u64) -> Vec<Effect> {
         let page = &mut self.state.connected_apps;
         if page.changes == changes {
@@ -110,8 +108,8 @@ impl ConnectedAppsActions for Application {
             account.show_activity = on;
         }
         page.busy.insert(account_key(&kind, &id));
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::SetLinkedAccount {
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::SetLinkedAccount {
                 kind,
                 id,
                 on_profile,
@@ -125,8 +123,8 @@ impl ConnectedAppsActions for Application {
         if !page.busy.insert(account_key(&kind, &id)) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::RemoveLinkedAccount { kind, id },
+        vec![Effect::Backend(Command::Apps(
+            AppsCommand::RemoveLinkedAccount { kind, id },
         ))]
     }
 
@@ -167,9 +165,9 @@ impl ConnectedAppsActions for Application {
             return vec![];
         }
         page.linking = Some(kind.clone());
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::LinkAccount { kind },
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::LinkAccount {
+            kind,
+        }))]
     }
 
     fn link_account_at(&mut self, kind: String, result: Result<String, String>) -> Vec<Effect> {
@@ -195,9 +193,9 @@ impl ConnectedAppsActions for Application {
         if !self.state.connected_apps.busy.insert(id.clone()) {
             return vec![];
         }
-        vec![Effect::Backend(Command::Discord(
-            DiscordCommand::Deauthorize { id },
-        ))]
+        vec![Effect::Backend(Command::Apps(AppsCommand::Deauthorize {
+            id,
+        }))]
     }
 
     fn deauthorized(&mut self, id: String, result: Result<(), String>) {

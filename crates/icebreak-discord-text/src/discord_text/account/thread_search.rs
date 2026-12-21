@@ -6,7 +6,7 @@ pub(super) fn thread_search(
     previews: &SharedPreviews,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::Threads {
+    if let Command::Room(RoomCommand::Threads {
         room,
         query,
         tags,
@@ -55,30 +55,30 @@ pub(super) fn thread_search(
                             Err(format!("Couldn't load the threads: {error}"))
                         }
                     };
-                    let _ = events.send(Event::Threads {
+                    let _ = events.send(Event::Room(RoomEvent::Threads {
                         room,
                         query,
                         tags,
                         offset,
                         result,
                         starters,
-                    });
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::Threads {
+                let _ = events.send(Event::Room(RoomEvent::Threads {
                     room,
                     query,
                     tags,
                     offset,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
                     starters: vec![],
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::StartThread {
+    if let Command::Room(RoomCommand::StartThread {
         room,
         message,
         name,
@@ -114,19 +114,19 @@ pub(super) fn thread_search(
                             );
                             format!("Couldn't start the thread: {error}")
                         });
-                    let _ = events.send(Event::ThreadStarted { room, result });
+                    let _ = events.send(Event::Room(RoomEvent::ThreadStarted { room, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::ThreadStarted {
+                let _ = events.send(Event::Room(RoomEvent::ThreadStarted {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::PostInForum {
+    if let Command::Room(RoomCommand::PostInForum {
         room,
         title,
         tags,
@@ -160,32 +160,32 @@ pub(super) fn thread_search(
                             );
                             format!("Couldn't create the post: {error}")
                         });
-                    let _ = events.send(Event::ForumPosted { room, result });
+                    let _ = events.send(Event::Room(RoomEvent::ForumPosted { room, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::ForumPosted {
+                let _ = events.send(Event::Room(RoomEvent::ForumPosted {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ViewForum { room }) = &command {
+    if let Command::Room(RoomCommand::ViewForum { room }) = &command {
         if let (Ok(discord), Some((guild, forum))) = (discord, discord::parse_room(room)) {
             // Its posts come with the server's threads; it has no member list.
             discord.view(guild, None);
             // Its topic is the guidelines the form for a post shows.
             let topic = super::render::forum_topic(discord, guild, forum);
-            let _ = events.send(Event::Topic {
+            let _ = events.send(Event::Room(RoomEvent::Topic {
                 room: room.clone(),
                 topic,
-            });
+            }));
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Posts { room, posts }) = command {
+    if let Command::Room(RoomCommand::Posts { room, posts }) = command {
         let place =
             discord::parse_room(&room).map(|(guild, forum)| (guild.to_owned(), forum.to_owned()));
         match (discord, place) {
@@ -212,25 +212,25 @@ pub(super) fn thread_search(
                             Err(format!("Couldn't load the posts: {error}"))
                         }
                     };
-                    let _ = events.send(Event::Posts { room, result });
+                    let _ = events.send(Event::Room(RoomEvent::Posts { room, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::Posts {
+                let _ = events.send(Event::Room(RoomEvent::Posts {
                     room,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::CloseThreads) = command {
+    if let Command::Room(RoomCommand::CloseThreads) = command {
         if let Ok(discord) = discord {
             discord.forget_listed_threads();
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::Search {
+    if let Command::Room(RoomCommand::Search {
         place,
         query,
         sort,
@@ -243,12 +243,14 @@ pub(super) fn thread_search(
             .or_else(|| discord::parse_server(&place).map(|guild| (guild.to_owned(), None)));
         let found = {
             let query = query.clone();
-            move |result| Event::Found {
-                place: place.clone(),
-                query: query.clone(),
-                sort,
-                offset,
-                result,
+            move |result| {
+                Event::Room(RoomEvent::Found {
+                    place: place.clone(),
+                    query: query.clone(),
+                    sort,
+                    offset,
+                    result,
+                })
             }
         };
         match (discord, scope) {

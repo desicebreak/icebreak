@@ -13,8 +13,8 @@
 
 use crate::search_filters::pick::WindowSearchFiltersPick;
 use chrono::{Datelike, NaiveDate};
-use icebreak_app_state::{AppState, discord};
-use icebreak_discord_proto::search::{self, Filter};
+use icebreak_app_state::AppState;
+use icebreak_model::search::{self, Filter};
 
 use icebreak_rune_kit::window::Window;
 
@@ -50,7 +50,7 @@ pub const DATE_KINDS: [(Filter, &str); 3] = [
 pub fn server_of(state: &AppState) -> Option<String> {
     state
         .search_place()
-        .and_then(|place| discord::parse_server(&place).map(str::to_owned))
+        .and_then(|place| icebreak_model::ids::split_server(&place).map(str::to_owned))
 }
 
 /// What the dialog's controls do.

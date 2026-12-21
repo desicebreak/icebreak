@@ -9,7 +9,7 @@ pub struct OwnProfile {
     pub pronouns: String,
     pub bio: String,
     /// The addresses of its avatar and banner, when set; see
-    /// [`DiscordCommand::Pictures`].
+    /// [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
     pub banner: Option<String>,
     /// The main profile's banner colour; a server has none of its own.

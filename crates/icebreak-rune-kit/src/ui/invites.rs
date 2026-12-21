@@ -1,7 +1,7 @@
 //! The invite codes messages link, looked up for their cards
 //! (`view/message_cards`).
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, PlaceAction};
 
 use crate::window::Window;
 
@@ -11,7 +11,7 @@ pub fn unresolved(w: &Window, body: &str) -> Vec<String> {
         return Vec::new();
     }
     let known = &w.client.state().inline_invites;
-    icebreak_app_state::discord::invite_codes(body)
+    crate::discord::invite_codes(body)
         .into_iter()
         .filter(|code| !known.contains_key(code))
         .collect()
@@ -29,7 +29,7 @@ impl Window {
             .flat_map(|message| unresolved(self, &message.body))
             .collect();
         for code in codes {
-            self.dispatch(Action::ResolveInlineInvite(code));
+            self.dispatch(Action::Place(PlaceAction::ResolveInlineInvite(code)));
         }
     }
 }

@@ -5,6 +5,7 @@
 //! with someone else in it) and Stream (how this account's screen goes out,
 //! while it's live), over how the call is secured. What they show is
 //! copied out of the call only while they show, again each second.
+use icebreak_model::capability::Capability;
 
 use std::time::{Duration, Instant};
 
@@ -363,12 +364,10 @@ fn note(look: &Look, words: String, ink: rune::Color) -> El {
 pub fn region_room(w: &Window) -> Option<&ChatRoom> {
     let state = w.client.state();
     let id = state.voice.room.as_ref()?;
-    state.discord_online.then_some(())?;
-    state
-        .rooms
-        .iter()
-        .map(std::sync::Arc::as_ref)
-        .find(|room| &room.id == id && room.direct && room.capabilities.dm_calls)
+    state.discord().online.then_some(())?;
+    state.rooms.iter().map(std::sync::Arc::as_ref).find(|room| {
+        &room.id == id && room.direct && room.capabilities.contains(Capability::DmCalls)
+    })
 }
 
 fn call_regions(w: &Window) -> &[VoiceRegion] {

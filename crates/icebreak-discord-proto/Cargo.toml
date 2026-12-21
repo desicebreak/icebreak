@@ -21,7 +21,7 @@ doctest = false
 [dependencies]
 # The types the payloads become: activities, the feed's entries, apps' commands
 # and permission bits; see `crates/icebreak-model`.
-icebreak-model = { path = "../icebreak-model", features = ["discord"] }
+icebreak-model = { path = "../icebreak-model" }
 anyhow.workspace = true
 base64 = "0.23"
 chrono.workspace = true

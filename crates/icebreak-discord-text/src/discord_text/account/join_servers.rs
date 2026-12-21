@@ -6,7 +6,7 @@ pub(super) fn join_servers(
     discord: Result<&Discord, &str>,
     events: &UnboundedSender<Event>,
 ) -> Option<Command> {
-    if let Command::Discord(DiscordCommand::JoinServer { preview, from_link }) = command {
+    if let Command::Server(ServerCommand::JoinServer { preview, from_link }) = command {
         let code = preview.code.clone();
         let invite = discord::parse_room(&preview.room).map(|(guild, channel)| {
             icebreak_discord_proto::invite::Preview {
@@ -34,10 +34,10 @@ pub(super) fn join_servers(
                     let captchas = events.clone();
                     let result = discord
                         .join_invite(&invite, from, |page| {
-                            let _ = captchas.send(Event::JoinCaptcha {
+                            let _ = captchas.send(Event::Server(ServerEvent::JoinCaptcha {
                                 code: invite.code.clone(),
                                 page: page.to_owned(),
-                            });
+                            }));
                         })
                         .await
                         .map(|joined| JoinedServer {
@@ -49,19 +49,19 @@ pub(super) fn join_servers(
                             tracing::warn!(error = format!("{error:#}"), "could not join a server");
                             format!("Couldn't join the server: {error}")
                         });
-                    let _ = events.send(Event::ServerJoined { code, result });
+                    let _ = events.send(Event::Server(ServerEvent::ServerJoined { code, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::ServerJoined {
+                let _ = events.send(Event::Server(ServerEvent::ServerJoined {
                     code,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::LoadOnboarding {
+    if let Command::Server(ServerCommand::LoadOnboarding {
         server,
         prompts,
         verification,
@@ -112,19 +112,22 @@ pub(super) fn join_servers(
                         Ok(data)
                     }
                     .await;
-                    let _ = events.send(Event::OnboardingLoaded { server, result });
+                    let _ = events.send(Event::Server(ServerEvent::OnboardingLoaded {
+                        server,
+                        result,
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OnboardingLoaded {
+                let _ = events.send(Event::Server(ServerEvent::OnboardingLoaded {
                     server,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SubmitOnboarding {
+    if let Command::Server(ServerCommand::SubmitOnboarding {
         server,
         onboarding,
         verification,
@@ -172,19 +175,22 @@ pub(super) fn join_servers(
                         Ok(())
                     }
                     .await;
-                    let _ = events.send(Event::OnboardingSubmitted { server, result });
+                    let _ = events.send(Event::Server(ServerEvent::OnboardingSubmitted {
+                        server,
+                        result,
+                    }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OnboardingSubmitted {
+                let _ = events.send(Event::Server(ServerEvent::OnboardingSubmitted {
                     server,
                     result: Err(discord.err().unwrap_or(NOT_DISCORD).into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveEvent { guild, event }) = command {
+    if let Command::Server(ServerCommand::ResolveEvent { guild, event }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -200,19 +206,20 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::EventResolved { event, result });
+                    let _ =
+                        events.send(Event::Server(ServerEvent::EventResolved { event, result }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::EventResolved {
+                let _ = events.send(Event::Server(ServerEvent::EventResolved {
                     event,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::SetEventInterest {
+    if let Command::Server(ServerCommand::SetEventInterest {
         preview,
         interested,
     }) = command
@@ -233,24 +240,24 @@ pub(super) fn join_servers(
                             );
                             format!("Couldn't change your interest: {error}")
                         });
-                    let _ = events.send(Event::EventInterestSet {
+                    let _ = events.send(Event::Server(ServerEvent::EventInterestSet {
                         event,
                         interested,
                         result,
-                    });
+                    }));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::EventInterestSet {
+                let _ = events.send(Event::Server(ServerEvent::EventInterestSet {
                     event,
                     interested,
                     result: Err(error.into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveGift { code }) = command {
+    if let Command::Account(AccountCommand::ResolveGift { code }) = command {
         match discord {
             Ok(discord) => {
                 let (discord, events) = (discord.clone(), events.clone());
@@ -266,19 +273,25 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::GiftResolved { code, result });
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::GiftResolved { code, result },
+                    ));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::GiftResolved {
-                    code,
-                    result: Err(error.into()),
-                });
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::GiftResolved {
+                        code,
+                        result: Err(error.into()),
+                    },
+                ));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::RedeemGift { code, room }) = command {
+    if let Command::Account(AccountCommand::RedeemGift { code, room }) = command {
         let channel = room
             .as_deref()
             .and_then(discord::parse_room)
@@ -294,19 +307,25 @@ pub(super) fn join_servers(
                             tracing::warn!(error = format!("{error:#}"), "could not redeem a gift");
                             format!("Couldn't redeem the gift: {error}")
                         });
-                    let _ = events.send(Event::GiftRedeemed { code, result });
+                    let _ = events.send(Event::Account(
+                        Network::Discord,
+                        AccountEvent::GiftRedeemed { code, result },
+                    ));
                 });
             }
             Err(error) => {
-                let _ = events.send(Event::GiftRedeemed {
-                    code,
-                    result: Err(error.into()),
-                });
+                let _ = events.send(Event::Account(
+                    Network::Discord,
+                    AccountEvent::GiftRedeemed {
+                        code,
+                        result: Err(error.into()),
+                    },
+                ));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::ResolveOAuth { query }) = command {
+    if let Command::Apps(AppsCommand::ResolveOAuth { query }) = command {
         let request = icebreak_discord_proto::oauth::Request::parse(&query);
         match (discord, request) {
             (Ok(discord), Some(request)) => {
@@ -323,22 +342,22 @@ pub(super) fn join_servers(
                             );
                             error.to_string()
                         });
-                    let _ = events.send(Event::OAuthResolved { query, result });
+                    let _ = events.send(Event::Apps(AppsEvent::OAuthResolved { query, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OAuthResolved {
+                let _ = events.send(Event::Apps(AppsEvent::OAuthResolved {
                     query,
                     result: Err(discord
                         .err()
                         .unwrap_or("That isn't an authorization link.")
                         .into()),
-                });
+                }));
             }
         }
         return None;
     }
-    if let Command::Discord(DiscordCommand::AuthorizeOAuth { query, guild }) = command {
+    if let Command::Apps(AppsCommand::AuthorizeOAuth { query, guild }) = command {
         let request = icebreak_discord_proto::oauth::Request::parse(&query);
         match (discord, request) {
             (Ok(discord), Some(request)) => {
@@ -354,17 +373,17 @@ pub(super) fn join_servers(
                             );
                             format!("Couldn't authorize it: {error}")
                         });
-                    let _ = events.send(Event::OAuthAuthorized { query, result });
+                    let _ = events.send(Event::Apps(AppsEvent::OAuthAuthorized { query, result }));
                 });
             }
             (discord, _) => {
-                let _ = events.send(Event::OAuthAuthorized {
+                let _ = events.send(Event::Apps(AppsEvent::OAuthAuthorized {
                     query,
                     result: Err(discord
                         .err()
                         .unwrap_or("That isn't an authorization link.")
                         .into()),
-                });
+                }));
             }
         }
         return None;

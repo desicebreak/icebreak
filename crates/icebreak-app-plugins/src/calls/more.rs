@@ -133,7 +133,7 @@ impl PluginsCallsMore for Application {
             // As a click on the invite's link: the server for a member, else
             // Join a Server showing it.
             AppCall::OpenInvite { code } => match super::account::invite_code(&code) {
-                Some(code) if self.state.discord_online => (self.open_invite_link(code), done),
+                Some(code) if self.state.discord().online => (self.open_invite_link(code), done),
                 Some(_) => (
                     Vec::new(),
                     HostReturn::Error {

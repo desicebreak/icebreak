@@ -1,17 +1,27 @@
 //! Matrix: sign-in and the session store, encrypted rooms and their timelines,
-//! and MatrixRTC calls over LiveKit. The chat actor in `icebreak-core` starts
-//! [`chat::open`] and routes the window's commands to the [`chat::Matrix`] it
-//! connects; the voice worker joins calls through [`voice::call`].
+//! and MatrixRTC calls over LiveKit. A program registers
+//! [`chat::MatrixNetwork`], whose session opens the account with
+//! [`chat::open`] and runs the [`chat::Matrix`] it connects; the voice thread
+//! joins its calls through [`voice::call`].
 // Matrix sync's encrypted-event futures exceed rustc's default trait depth.
 #![recursion_limit = "256"]
 
 pub mod calls;
 pub mod chat;
+pub mod cli;
 pub mod experiment;
 pub mod legacy;
 pub mod live_fixtures;
 mod media;
+#[cfg(feature = "matrix-rust-webrtc")]
+pub mod rust_webrtc;
 pub mod session;
+// The voice tests' participants film with it too.
+#[cfg(any(test, feature = "matrix-libwebrtc"))]
+#[cfg_attr(
+    not(feature = "matrix-libwebrtc"),
+    allow(dead_code, reason = "tests use only its camera")
+)]
 mod video;
 pub mod voice;
 pub mod voice_demo;

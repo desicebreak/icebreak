@@ -20,9 +20,9 @@ pub fn voice_view(
         Phase::Connected => "connected",
         Phase::Reconnecting => "reconnecting",
     };
-    let server = icebreak_model::ids::parse_room(&room)
+    let server = icebreak_model::ids::split_room(&room)
         .map(|(guild, _)| guild.to_owned())
-        .filter(|guild| guild != icebreak_model::ids::DM_GUILD);
+        .filter(|guild| guild != icebreak_model::ids::DM);
     let watching = state.watching.first().map(|watching| {
         state
             .participants
@@ -66,9 +66,9 @@ pub(super) const OLD_ACCOUNT: &str = "Discord";
 /// The server a room id belongs to, for Discord's channel ids; nothing for a
 /// DM or a Matrix room, which no server holds.
 pub(super) fn room_server(room: &str) -> Option<String> {
-    icebreak_model::ids::parse_room(room)
+    icebreak_model::ids::split_room(room)
         .map(|(server, _)| server.to_owned())
-        .filter(|server| server != icebreak_model::ids::DM_GUILD)
+        .filter(|server| server != icebreak_model::ids::DM)
 }
 
 /// A room as a plugin sees it: what the sidebar shows of it, and the server it
@@ -81,12 +81,7 @@ pub fn room_view(
     RoomView {
         id: room.id.clone(),
         name: room.name.clone(),
-        network: match room.network {
-            icebreak_model::network::Network::Discord => {
-                icebreak_plugin_api::event::Network::Discord
-            }
-            icebreak_model::network::Network::Matrix => icebreak_plugin_api::event::Network::Matrix,
-        },
+        network: icebreak_plugin_api::event::Network::new(room.network.info().id),
         server: room_server(&room.id),
         dm: room.direct,
         group: is_group(room),
@@ -154,7 +149,7 @@ pub(super) fn category_view(id: &str, under: &RoomView) -> RoomView {
     RoomView {
         id: id.to_owned(),
         name: under.category_name.clone().unwrap_or_default(),
-        network: under.network,
+        network: under.network.clone(),
         server: under.server.clone(),
         dm: false,
         group: false,
@@ -220,7 +215,7 @@ pub(super) fn message_view(message: &ChatMessage, room: &str) -> MessageView {
     // A Discord message by its own id, `d:<id>`, as live events, decorations
     // and menus name it: the row id of a message this client sent this
     // session is its nonce (`n:<nonce>`), which names nothing on Discord.
-    let id = if icebreak_model::ids::parse_room(room).is_some() && message.item.starts_with("d:") {
+    let id = if icebreak_model::ids::split_room(room).is_some() && message.item.starts_with("d:") {
         message.item.clone()
     } else {
         message.id.clone()
@@ -229,7 +224,7 @@ pub(super) fn message_view(message: &ChatMessage, room: &str) -> MessageView {
         room: room.to_owned(),
         author: PersonView {
             // The person as every surface names them: the bare snowflake.
-            id: icebreak_model::ids::sender_user(&message.sender)
+            id: icebreak_model::ids::sender_of(&message.sender)
                 .unwrap_or(&message.sender)
                 .to_owned(),
             name: message.author.clone(),
@@ -293,7 +288,7 @@ pub fn raw_body(message: &ChatMessage, room: &str) -> String {
     if message.body.is_empty() && !message.left_out.is_empty() {
         return message.left_out.clone();
     }
-    if icebreak_model::ids::parse_room(room).is_none()
+    if icebreak_model::ids::split_room(room).is_none()
         || (message.mentions.is_empty() && message.emoji.is_empty())
     {
         return message.body.clone();
@@ -321,7 +316,7 @@ pub fn raw_body(message: &ChatMessage, room: &str) -> String {
         let token = match &mention.target {
             Target::User(id) => format!("<@{id}>"),
             Target::Role(id) => format!("<@&{id}>"),
-            Target::Channel(room) => match icebreak_model::ids::parse_room(room) {
+            Target::Channel(room) => match icebreak_model::ids::split_room(room) {
                 Some((_, channel)) => format!("<#{channel}>"),
                 None => continue,
             },

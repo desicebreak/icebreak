@@ -1,4 +1,5 @@
 use super::*;
+#[cfg(x264)]
 use crate::decode::Decoder;
 use std::{
     collections::VecDeque,
@@ -57,6 +58,7 @@ fn encodes_vp8_keyframes_and_deltas() {
 
 /// Main profile H264 at `size` that decodes: parameter sets and an IDR
 /// first, a forced IDR third. Returns the engine.
+#[cfg(x264)]
 fn check_h264(effort: Effort, size: (u32, u32), hardware: Option<Effort>) -> String {
     let encoder = test_encoder(Codec::H264, effort, size, hardware).unwrap();
     let (frames, engine) = encode_four(encoder);
@@ -91,10 +93,21 @@ fn check_h264(effort: Effort, size: (u32, u32), hardware: Option<Effort>) -> Str
 }
 
 #[test]
+#[cfg(x264)]
 fn encodes_main_profile_h264_that_decodes() {
     for effort in [Effort::Light, Effort::High] {
         assert_eq!(check_h264(effort, (64, 36), None), "x264");
     }
+}
+
+/// Without x264, as on Linux, H264 encodes only on a GPU.
+#[test]
+#[cfg(not(x264))]
+fn h264_needs_a_gpu() {
+    let Err(error) = Encoder::new(Codec::H264, 64, 36, 30, 500, Effort::Light, None) else {
+        panic!("H264 encoded on the CPU");
+    };
+    assert!(format!("{error:#}").contains("GPU"), "{error:#}");
 }
 
 /// H265 on the GPU, where it has an encoder for it: parameter sets and
@@ -156,6 +169,7 @@ fn encodes_av1_on_the_gpu() {
 /// The GPU's encoder where this machine has one, x264 where it hasn't:
 /// the same stream either way.
 #[test]
+#[cfg(x264)]
 fn encodes_h264_on_the_gpu_or_falls_back() {
     for preset in [Effort::Light, Effort::High] {
         let engine = check_h264(Effort::Light, (320, 180), Some(preset));
@@ -287,7 +301,7 @@ fn a_frame_too_big_for_the_lean_buffer_grows_the_pool() {
         BULKY as c_long
     }
 
-    let mut encoder = Encoder::new(Codec::H264, 1280, 720, 30, 500, Effort::Light, None).unwrap();
+    let mut encoder = Encoder::new(Codec::Vp8, 1280, 720, 30, 500, Effort::Light, None).unwrap();
     assert_eq!(encoder.out.capacity(), 512 * 1024);
     encoder.encode = produces_bulky;
     encoder.drain = drains_bulky;

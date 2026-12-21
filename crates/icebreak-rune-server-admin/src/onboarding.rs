@@ -1,7 +1,7 @@
 //! Discord server onboarding questions and membership verification (rules
 //! screening) screen (`AppState::onboarding`).
 
-use icebreak_app_state::{Action, OnboardingScreen};
+use icebreak_app_state::{Action, OnboardingScreen, OverlayAction};
 use icebreak_protocol::chat::{VerificationAnswer, VerificationKind};
 use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
@@ -41,7 +41,7 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
             "onboarding/dismiss",
             tr("Close"),
             Kind::Plain,
-            |w| w.dispatch(Action::DismissOnboarding),
+            |w| w.dispatch(Action::Overlay(OverlayAction::DismissOnboarding)),
         ));
 
     let mut body = col().w_full().padding(20.0).gap(12.0);
@@ -106,10 +106,10 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                 })
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::ToggleOnboardingOption {
+                    w.dispatch(Action::Overlay(OverlayAction::ToggleOnboardingOption {
                         prompt: prompt_id.clone(),
                         option: opt_id.clone(),
-                    });
+                    }));
                 })
                 .child(text(opt.title.clone()).font(type_::NAME).color(look.text));
             if !opt.description.is_empty() {
@@ -162,10 +162,10 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                         ),
                         if agreed { Kind::Primary } else { Kind::Plain },
                         move |w| {
-                            w.dispatch(Action::SetVerificationTerms {
+                            w.dispatch(Action::Overlay(OverlayAction::SetVerificationTerms {
                                 index: idx,
                                 agreed: !agreed,
-                            });
+                            }));
                         },
                     ));
                     body = body.child(rules);
@@ -193,10 +193,10 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                                 Kind::Plain
                             },
                             move |w| {
-                                w.dispatch(Action::SetVerificationChoice {
+                                w.dispatch(Action::Overlay(OverlayAction::SetVerificationChoice {
                                     index: idx,
                                     choice: c_idx,
-                                });
+                                }));
                             },
                         ));
                     }
@@ -256,7 +256,7 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
             "onboarding/back",
             tr("Back"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::OnboardingBack)),
+            Some(|w| w.dispatch(Action::Overlay(OverlayAction::OnboardingBack))),
         ));
     }
     footer = footer.child(el().grow(1.0));
@@ -271,7 +271,9 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                 tr("Finish")
             },
             Kind::Primary,
-            can_advance.then_some(|w: &mut Window| w.dispatch(Action::SubmitOnboarding)),
+            can_advance.then_some(|w: &mut Window| {
+                w.dispatch(Action::Overlay(OverlayAction::SubmitOnboarding));
+            }),
         ));
     } else {
         footer = footer.child(button(
@@ -287,7 +289,9 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
                 tr("Next")
             },
             Kind::Primary,
-            can_advance.then_some(|w: &mut Window| w.dispatch(Action::OnboardingNext)),
+            can_advance.then_some(|w: &mut Window| {
+                w.dispatch(Action::Overlay(OverlayAction::OnboardingNext));
+            }),
         ));
     }
 
@@ -355,10 +359,10 @@ pub fn banner(w: &Window) -> Option<El> {
                 label,
                 Kind::Primary,
                 move |w| {
-                    w.dispatch(Action::OpenOnboarding {
+                    w.dispatch(Action::Overlay(OverlayAction::OpenOnboarding {
                         server: id.clone(),
                         edit_prompts: false,
-                    });
+                    }));
                 },
             )),
     )

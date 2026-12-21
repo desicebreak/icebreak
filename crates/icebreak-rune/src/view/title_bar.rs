@@ -70,7 +70,7 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
         return band;
     }
     let state = w.client.state();
-    let workspace = state.preview || state.account.is_some();
+    let workspace = state.preview || state.primary().signed_in.is_some();
     let settings = w.settings.open;
     let back = workspace && !settings && state.can_go_back();
     let forward = workspace && !settings && state.can_go_forward();

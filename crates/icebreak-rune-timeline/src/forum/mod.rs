@@ -10,7 +10,7 @@ mod post_form;
 pub use post_bar::post_bar;
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, ForumInfo, ForumView};
+use icebreak_app_state::{Action, ForumInfo, ForumView, PickerAction};
 use icebreak_model::chat::{ChatRoom, Permission};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -43,7 +43,8 @@ impl WindowForum for Window {
         if ui.search.text != ui.told_search {
             ui.told_search.clone_from(&ui.search.text);
             if ui.search.text.is_empty() {
-                self.client.dispatch(Action::SearchPosts(String::new()));
+                self.client
+                    .dispatch(Action::Picker(PickerAction::SearchPosts(String::new())));
             }
         }
         if self.client.state().forum().is_none() {
@@ -95,10 +96,11 @@ impl WindowForum for Window {
                                 .clone_from(&self.forum_ui.post_body.text);
                             self.forum_ui.told_body.clone()
                         });
-                        self.client.dispatch(Action::WriteNewPost {
-                            title: next_title,
-                            body: next_body,
-                        });
+                        self.client
+                            .dispatch(Action::Picker(PickerAction::WriteNewPost {
+                                title: next_title,
+                                body: next_body,
+                            }));
                     }
                 }
             }
@@ -168,7 +170,7 @@ pub fn view(w: &Window, room: &ChatRoom, forum: &ForumView) -> El {
                     .on_edit(|w: &mut Window| &mut w.forum_ui.search)
                     .on_submit(|w: &mut Window, _| {
                         let q = w.forum_ui.search.text.trim().to_owned();
-                        w.dispatch(Action::SearchPosts(q));
+                        w.dispatch(Action::Picker(PickerAction::SearchPosts(q)));
                     }),
             );
         } else {
@@ -180,7 +182,7 @@ pub fn view(w: &Window, room: &ChatRoom, forum: &ForumView) -> El {
                 "forum/new-post",
                 tr("New Post"),
                 Kind::Primary,
-                |w| w.dispatch(Action::NewPost),
+                |w| w.dispatch(Action::Picker(PickerAction::NewPost)),
             ));
         }
         root = root.child(top);
@@ -246,7 +248,7 @@ pub fn view(w: &Window, room: &ChatRoom, forum: &ForumView) -> El {
                 "forum/more",
                 tr("Load more"),
                 Kind::Plain,
-                |w| w.dispatch(Action::MorePosts),
+                |w| w.dispatch(Action::Picker(PickerAction::MorePosts)),
             ));
         }
         root = root.child(line(look)).child(
@@ -331,7 +333,7 @@ fn controls(w: &Window, forum: &ForumView, info: &ForumInfo) -> El {
                     })
                     .hover(look.raised)
                     .on_press(move |w: &mut Window| {
-                        w.dispatch(Action::ToggleForumTag(tag_id.clone()));
+                        w.dispatch(Action::Picker(PickerAction::ToggleForumTag(tag_id.clone())));
                     })
                     .child(text(label).font(type_::NAME).color(if selected {
                         look.text
@@ -352,7 +354,9 @@ fn controls(w: &Window, forum: &ForumView, info: &ForumInfo) -> El {
                     .items_center()
                     .radius(14.0)
                     .hover(look.hover)
-                    .on_press(|w: &mut Window| w.dispatch(Action::ClearForumTags))
+                    .on_press(|w: &mut Window| {
+                        w.dispatch(Action::Picker(PickerAction::ClearForumTags));
+                    })
                     .child(text(tr("Clear")).font(type_::HEADING).color(look.muted)),
             );
         }
@@ -405,11 +409,11 @@ fn sort_menu(look: &Look, by_creation: bool, gallery: bool, media: bool) -> El {
         .child(heading(tr("SORT BY")))
         .child(option("active", tr("Recently Active"), !by_creation, |w| {
             w.forum_ui.sort_menu = false;
-            w.dispatch(Action::SetForumSort(false));
+            w.dispatch(Action::Picker(PickerAction::SetForumSort(false)));
         }))
         .child(option("date", tr("Date Posted"), by_creation, |w| {
             w.forum_ui.sort_menu = false;
-            w.dispatch(Action::SetForumSort(true));
+            w.dispatch(Action::Picker(PickerAction::SetForumSort(true)));
         }));
     if !media {
         menu = menu
@@ -417,11 +421,11 @@ fn sort_menu(look: &Look, by_creation: bool, gallery: bool, media: bool) -> El {
             .child(heading(tr("VIEW AS")))
             .child(option("list", tr("List View"), !gallery, |w| {
                 w.forum_ui.sort_menu = false;
-                w.dispatch(Action::SetForumGallery(false));
+                w.dispatch(Action::Picker(PickerAction::SetForumGallery(false)));
             }))
             .child(option("gallery", tr("Gallery View"), gallery, |w| {
                 w.forum_ui.sort_menu = false;
-                w.dispatch(Action::SetForumGallery(true));
+                w.dispatch(Action::Picker(PickerAction::SetForumGallery(true)));
             }));
     }
     menu

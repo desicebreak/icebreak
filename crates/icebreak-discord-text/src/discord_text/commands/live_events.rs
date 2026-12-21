@@ -25,12 +25,14 @@ pub fn live(
         let events = events.clone();
         tokio::spawn(async move {
             tokio::time::sleep(wait).await;
-            let _ = events.send(Event::ActivityFeedDue);
+            let _ = events.send(Event::People(PeopleEvent::ActivityFeedDue));
         });
         return;
     }
     if let Ok(Live::FavoriteGifs(favorites)) = &event {
-        let _ = events.send(Event::FavoriteGifs(Ok(gifs::favorites(favorites))));
+        let _ = events.send(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(
+            gifs::favorites(favorites),
+        ))));
         tokio::spawn(icebreak_discord_api::service::keep_favorite_gifs(
             favorites.clone(),
         ));
@@ -41,62 +43,70 @@ pub fn live(
             .iter()
             .map(|&method| super::server_settings::method(method))
             .collect();
-        let _ = events.send(Event::MfaRequired { id: *id, methods });
+        let _ = events.send(Event::Account(
+            Network::Discord,
+            AccountEvent::MfaRequired { id: *id, methods },
+        ));
         return;
     }
     if let Ok(Live::ServerSettings { guild, settings }) = &event {
-        let _ = events.send(Event::ServerSettingsChanged {
+        let _ = events.send(Event::Server(ServerEvent::ServerSettingsChanged {
             server: discord::server_id(guild),
             settings: Box::new(super::server_settings::guild_settings(
                 DiscordSettings::clone(settings),
             )),
-        });
+        }));
         return;
     }
     if let Ok(Live::ServerRole { guild, role }) = &event {
-        let _ = events.send(Event::ServerRoleChanged {
+        let _ = events.send(Event::Server(ServerEvent::ServerRoleChanged {
             server: discord::server_id(guild),
             role: Box::new(super::roles::detail((**role).clone(), 0)),
-        });
+        }));
         return;
     }
     if let Ok(Live::ServerBan { guild, ban, banned }) = &event {
-        let _ = events.send(Event::ServerBan {
+        let _ = events.send(Event::Server(ServerEvent::ServerBan {
             server: discord::server_id(guild),
             ban: Box::new(super::server_settings::ban((**ban).clone())),
             banned: *banned,
-        });
+        }));
         return;
     }
     if let Ok(Live::ServerStickers { guild, stickers }) = &event {
-        let _ = events.send(Event::ServerStickers {
+        let _ = events.send(Event::Server(ServerEvent::ServerStickers {
             server: discord::server_id(guild),
             stickers: stickers
                 .iter()
                 .cloned()
                 .map(super::expressions::server_sticker)
                 .collect(),
-        });
+        }));
         return;
     }
     if let Ok(Live::ServerRoleDeleted { guild, role }) = &event {
-        let _ = events.send(Event::ServerRoleDeleted {
+        let _ = events.send(Event::Server(ServerEvent::ServerRoleDeleted {
             server: discord::server_id(guild),
             role: role.clone(),
-        });
+        }));
         return;
     }
     if let Ok(Live::PlacesUsed(places)) = &event {
         let places = account::places_used(places.clone());
-        let _ = events.send(Event::PlacesUsed(Ok(places)));
+        let _ = events.send(Event::Expressions(ExpressionEvent::PlacesUsed(Ok(places))));
         return;
     }
     if let Ok(Live::Emojis(emojis)) = &event {
-        let _ = events.send(Event::DiscordEmojis(account::emojis(emojis.clone())));
+        let _ = events.send(Event::Expressions(ExpressionEvent::DiscordEmojis(
+            account::emojis(emojis.clone()),
+        )));
         return;
     }
     if let Ok(Live::Captcha(page)) = &event {
-        let _ = events.send(Event::Captcha(page.clone()));
+        let _ = events.send(Event::Account(
+            Network::Discord,
+            AccountEvent::Captcha(page.clone()),
+        ));
         return;
     }
     if let Ok(Live::Notify { guild, message }) = &event {
@@ -177,7 +187,7 @@ pub fn live(
                 let room = channel.room.clone();
                 let members = members.into_iter().map(chat_member).collect();
                 let _ = events.send(match rows {
-                    Some(rows) => Event::MemberRows {
+                    Some(rows) => Event::People(PeopleEvent::MemberRows {
                         room,
                         members,
                         rows: icebreak_model::chat::MemberRows {
@@ -185,11 +195,11 @@ pub fn live(
                             headings: rows.headings,
                             members: rows.members,
                         },
-                    },
-                    None => Event::Members {
+                    }),
+                    None => Event::People(PeopleEvent::Members {
                         room,
                         members: Ok(members),
-                    },
+                    }),
                 });
             }
             // The list taught Names its members' roles and nicknames, which

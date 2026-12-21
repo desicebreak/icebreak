@@ -8,7 +8,8 @@ use std::sync::Arc;
 
 use icebreak_app_state::{
     AFK_TIMEOUTS, Action, BOOSTED, BoostPage, DESCRIPTION_LIMIT, EngagementPage, ProfilePage,
-    SETUP_TIPS, ServerSettings, SettingsChoice, SettingsToggle, WELCOME, WELCOME_STICKER,
+    SETUP_TIPS, ServerSettings, SettingsAction, SettingsChoice, SettingsToggle, WELCOME,
+    WELCOME_STICKER,
 };
 use icebreak_model::chat::Picture;
 use icebreak_protocol::chat::ServerPicture;
@@ -82,7 +83,11 @@ pub fn profile(w: &Window, core: &ServerSettings, page: &ProfilePage) -> El {
             "server-settings/icon-remove",
             tr("Remove Icon"),
             Kind::Plain,
-            |w| w.dispatch(Action::RemoveServerPicture(ServerPicture::Icon)),
+            |w| {
+                w.dispatch(Action::Settings(SettingsAction::RemoveServerPicture(
+                    ServerPicture::Icon,
+                )));
+            },
         ));
     }
     buttons = buttons.child(row_of);
@@ -160,10 +165,9 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
             None,
             page.sends(bit),
             (ready && sends).then(|| {
-                form::act(
-                    SettingsToggle::SystemMessage(bit),
-                    Action::ToggleServerSetting,
-                )
+                form::act(SettingsToggle::SystemMessage(bit), |value| {
+                    Action::Settings(SettingsAction::ToggleServerSetting(value))
+                })
             }),
         ));
     }
@@ -189,10 +193,9 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
         AFK_TIMEOUTS
             .iter()
             .map(|seconds| {
-                form::act(
-                    SettingsChoice::AfkTimeout(*seconds),
-                    Action::ChooseServerSetting,
-                )
+                form::act(SettingsChoice::AfkTimeout(*seconds), |value| {
+                    Action::Settings(SettingsAction::ChooseServerSetting(value))
+                })
             })
             .collect(),
         ready && page.afk_channel.is_some(),
@@ -226,7 +229,7 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
                 &[tr("All Messages"), tr("Only @mentions")],
                 usize::from(page.default_notifications.min(1)),
                 (0..2)
-                    .map(|level| form::act(SettingsChoice::Notifications(level), Action::ChooseServerSetting))
+                    .map(|level| form::act(SettingsChoice::Notifications(level), |value| Action::Settings(SettingsAction::ChooseServerSetting(value))))
                     .collect(),
             ),
         ]))
@@ -273,7 +276,7 @@ pub fn boost(w: &Window, core: &ServerSettings, page: &BoostPage) -> El {
                 "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set).",
             )),
             page.progress_bar,
-            (!core.saving).then(|| form::act(SettingsToggle::ProgressBar, Action::ToggleServerSetting)),
+            (!core.saving).then(|| form::act(SettingsToggle::ProgressBar, |value| Action::Settings(SettingsAction::ToggleServerSetting(value)))),
         ))
         .child(background(
             w,
@@ -347,7 +350,7 @@ fn background(
             format!("server-settings/{key}-remove"),
             tr("Remove Background"),
             Kind::Plain,
-            move |w| w.dispatch(Action::RemoveServerPicture(kind)),
+            move |w| w.dispatch(Action::Settings(SettingsAction::RemoveServerPicture(kind))),
         ));
     }
     form::group([
@@ -396,7 +399,11 @@ fn channel_dropdown(
         .collect();
     let actions = std::iter::once(None)
         .chain(channels.iter().map(|(id, _)| Some(id.clone())))
-        .map(|channel| form::act(choice(channel), Action::ChooseServerSetting))
+        .map(|channel| {
+            form::act(choice(channel), |value| {
+                Action::Settings(SettingsAction::ChooseServerSetting(value))
+            })
+        })
         .collect();
     let index = chosen
         .and_then(|chosen| channels.iter().position(|(id, _)| id == chosen))

@@ -5,7 +5,7 @@ use icebreak_discord_proto::{
     ready::{Channel, Server},
 };
 use icebreak_protocol::chat::{
-    DiscordCommand, OnboardingData, OnboardingOption, OnboardingPrompt, VerificationAnswer,
+    OnboardingData, OnboardingOption, OnboardingPrompt, ServerCommand, VerificationAnswer,
     VerificationField, VerificationForm, VerificationKind,
 };
 
@@ -103,10 +103,12 @@ fn sample_data(with_verification: bool) -> OnboardingData {
 #[test]
 fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
     let mut app = onboarding_server(true, true);
-    let effects = app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert!(matches!(
-        effects.iter().find(|e| matches!(e, Effect::Backend(Command::Discord(DiscordCommand::LoadOnboarding { .. })))),
-        Some(Effect::Backend(Command::Discord(DiscordCommand::LoadOnboarding {
+        effects.iter().find(|e| matches!(e, Effect::Backend(Command::Server(ServerCommand::LoadOnboarding { .. })))),
+        Some(Effect::Backend(Command::Server(ServerCommand::LoadOnboarding {
             server,
             prompts: true,
             verification: true,
@@ -114,41 +116,41 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
     ));
     assert!(app.state.onboarding().is_some_and(|s| s.loading));
 
-    app.apply(Event::OnboardingLoaded {
+    app.apply(Event::Server(ServerEvent::OnboardingLoaded {
         server: "discord:10".into(),
         result: Ok(sample_data(true)),
-    });
+    }));
     let screen = app.state.onboarding().expect("onboarding open");
     assert!(!screen.loading);
     assert_eq!(screen.total_steps(), 3);
     assert!(screen.can_advance(), "first prompt is optional");
 
     // Multi-select toggles both options on step 0.
-    app.dispatch(Action::ToggleOnboardingOption {
+    app.dispatch(Action::Overlay(OverlayAction::ToggleOnboardingOption {
         prompt: "p1".into(),
         option: "o1".into(),
-    });
-    app.dispatch(Action::ToggleOnboardingOption {
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::ToggleOnboardingOption {
         prompt: "p1".into(),
         option: "o2".into(),
-    });
+    }));
     assert_eq!(
         app.state.onboarding().unwrap().selected_for("p1"),
         ["o1", "o2"]
     );
 
     // Step 1 is single-select and required.
-    app.dispatch(Action::OnboardingNext);
+    app.dispatch(Action::Overlay(OverlayAction::OnboardingNext));
     assert_eq!(app.state.onboarding().unwrap().step, 1);
     assert!(!app.state.onboarding().unwrap().can_advance());
-    app.dispatch(Action::ToggleOnboardingOption {
+    app.dispatch(Action::Overlay(OverlayAction::ToggleOnboardingOption {
         prompt: "p2".into(),
         option: "o3".into(),
-    });
-    app.dispatch(Action::ToggleOnboardingOption {
+    }));
+    app.dispatch(Action::Overlay(OverlayAction::ToggleOnboardingOption {
         prompt: "p2".into(),
         option: "o4".into(),
-    });
+    }));
     assert_eq!(
         app.state.onboarding().unwrap().selected_for("p2"),
         ["o4"],
@@ -157,20 +159,20 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
     assert!(app.state.onboarding().unwrap().can_advance());
 
     // Step 2 is the membership verification rules form.
-    app.dispatch(Action::OnboardingNext);
+    app.dispatch(Action::Overlay(OverlayAction::OnboardingNext));
     let screen = app.state.onboarding().unwrap();
     assert!(screen.on_verification());
     assert!(!screen.can_advance(), "terms must be accepted");
 
-    app.dispatch(Action::SetVerificationTerms {
+    app.dispatch(Action::Overlay(OverlayAction::SetVerificationTerms {
         index: 0,
         agreed: true,
-    });
+    }));
     assert!(app.state.onboarding().unwrap().can_advance());
 
-    let effects = app.dispatch(Action::SubmitOnboarding);
+    let effects = app.dispatch(Action::Overlay(OverlayAction::SubmitOnboarding));
     let submitted = effects.into_iter().find_map(|effect| match effect {
-        Effect::Backend(Command::Discord(DiscordCommand::SubmitOnboarding {
+        Effect::Backend(Command::Server(ServerCommand::SubmitOnboarding {
             server,
             onboarding,
             verification,
@@ -188,20 +190,22 @@ fn navigating_to_a_server_needing_onboarding_opens_the_flow_and_submits() {
         Some(VerificationAnswer::Terms(true))
     );
 
-    app.apply(Event::OnboardingSubmitted {
+    app.apply(Event::Server(ServerEvent::OnboardingSubmitted {
         server: "discord:10".into(),
         result: Ok(()),
-    });
+    }));
     assert!(app.state.onboarding().is_none());
 }
 
 #[test]
 fn dismissing_onboarding_keeps_banner_and_allows_reopening() {
     let mut app = onboarding_server(true, false);
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert!(app.state.onboarding().is_some());
 
-    app.dispatch(Action::DismissOnboarding);
+    app.dispatch(Action::Overlay(OverlayAction::DismissOnboarding));
     assert!(app.state.onboarding().is_none());
     assert!(
         app.state.pending_server_onboarding().is_some(),
@@ -209,15 +213,19 @@ fn dismissing_onboarding_keeps_banner_and_allows_reopening() {
     );
 
     // Navigating away and back doesn't force it open again in the same session.
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert!(app.state.onboarding().is_none());
 
     // Clicking Start on the banner opens it again.
-    let effects = app.dispatch(Action::OpenOnboarding {
+    let effects = app.dispatch(Action::Overlay(OverlayAction::OpenOnboarding {
         server: "discord:10".into(),
         edit_prompts: false,
-    });
+    }));
     assert!(!effects.is_empty());
     assert!(app.state.onboarding().is_some());
 }
@@ -225,20 +233,22 @@ fn dismissing_onboarding_keeps_banner_and_allows_reopening() {
 #[test]
 fn editing_completed_onboarding_uses_put_and_keeps_all_prompts() {
     let mut app = onboarding_server(false, false);
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert!(app.state.onboarding().is_none());
 
-    app.dispatch(Action::OpenOnboarding {
+    app.dispatch(Action::Overlay(OverlayAction::OpenOnboarding {
         server: "discord:10".into(),
         edit_prompts: true,
-    });
+    }));
     let mut data = sample_data(false);
     data.prompts[0].in_onboarding = false;
     data.responses = vec!["o2".into()];
-    app.apply(Event::OnboardingLoaded {
+    app.apply(Event::Server(ServerEvent::OnboardingLoaded {
         server: "discord:10".into(),
         result: Ok(data),
-    });
+    }));
     let screen = app.state.onboarding().expect("editing open");
     assert!(screen.editing);
     assert_eq!(
@@ -252,23 +262,29 @@ fn editing_completed_onboarding_uses_put_and_keeps_all_prompts() {
 #[test]
 fn nothing_to_ask_does_not_load_again() {
     let mut app = onboarding_server(true, false);
-    app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     let mut data = sample_data(false);
     for prompt in &mut data.prompts {
         prompt.in_onboarding = false;
     }
-    app.apply(Event::OnboardingLoaded {
+    app.apply(Event::Server(ServerEvent::OnboardingLoaded {
         server: "discord:10".into(),
         result: Ok(data),
-    });
+    }));
     assert!(app.state.onboarding().is_none());
 
-    app.dispatch(Action::Navigate(Navigation::DirectMessages));
-    let effects = app.dispatch(Action::Navigate(Navigation::Server("discord:10".into())));
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    let effects = app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
     assert!(
         !effects.iter().any(|effect| matches!(
             effect,
-            Effect::Backend(Command::Discord(DiscordCommand::LoadOnboarding { .. }))
+            Effect::Backend(Command::Server(ServerCommand::LoadOnboarding { .. }))
         )),
         "loads once"
     );

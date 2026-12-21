@@ -54,19 +54,16 @@ pub fn hold_opened(
 ///
 /// The network an event came from, as the plugin API names it.
 pub(crate) fn plugin_network(network: Network) -> PluginNetwork {
-    match network {
-        Network::Discord => PluginNetwork::Discord,
-        Network::Matrix => PluginNetwork::Matrix,
-    }
+    PluginNetwork::new(network.info().id)
 }
 
 /// The server a room id belongs to, as the plugin API names one: nothing for a
 /// DM or a room no server holds, which is one answer for that person
 /// everywhere.
 pub(crate) fn plugin_server(room: &str) -> Option<String> {
-    icebreak_app_state::discord::parse_room(room)
+    ids::split_room(room)
         .map(|(server, _)| server.to_owned())
-        .filter(|server| server != icebreak_app_state::discord::DM_GUILD)
+        .filter(|server| server != ids::DM)
 }
 
 /// Draws a profile as a plugin says its person looks.
@@ -233,7 +230,6 @@ pub(crate) fn typed(value: &str, kind: OptionKind) -> Option<Value> {
 /// A plugin's picture where the reader that prepares an emoji or a sticker
 /// takes one: a file, as a person's own picker hands it over, removed as soon
 /// as it's read.
-#[cfg(feature = "discord")]
 pub(crate) fn with_brought_picture<T>(
     image: &[u8],
     read: impl FnOnce(&Path) -> Result<T, String>,

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use icebreak_app_state::{Action, AppState, DmScreen};
+use icebreak_app_state::{Action, AppState, DmScreen, OverlayAction, SettingsAction};
 use icebreak_model::chat::{Blocked, Friend, Presence};
 use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
@@ -67,7 +67,7 @@ fn friends_view(w: &Window) -> El {
             }))
             .on_press(move |w: &mut Window| {
                 if w.client.state().add_friend.is_some() {
-                    w.dispatch(Action::CloseAddFriend);
+                    w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
                 }
                 w.friends.tab = tab;
             })
@@ -96,7 +96,11 @@ fn friends_view(w: &Window) -> El {
             "friends/tab-pending",
             tr("Pending"),
             Kind::Plain,
-            |w| w.dispatch(Action::OpenDmScreen(DmScreen::Requests)),
+            |w| {
+                w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+                    DmScreen::Requests,
+                )));
+            },
         ))
         .child(el().grow(1.0));
     if !state.preview {
@@ -108,7 +112,7 @@ fn friends_view(w: &Window) -> El {
             |w| w.dispatch(Action::OpenNewDm),
         ));
     }
-    if state.discord_user.is_some() {
+    if state.discord().user.is_some() {
         header = header.child(small_button(
             look,
             "friends/add-open",
@@ -116,7 +120,7 @@ fn friends_view(w: &Window) -> El {
             Kind::Primary,
             |w| {
                 w.friends.add_name = TextEdit::new("");
-                w.dispatch(Action::OpenAddFriend);
+                w.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
             },
         ));
     }
@@ -141,6 +145,7 @@ fn friends_view(w: &Window) -> El {
 fn matching_friends<'a>(state: &'a AppState, tab: FriendTab, query: &str) -> Vec<&'a Friend> {
     let needle = query.trim().to_lowercase();
     state
+        .discord()
         .friends
         .iter()
         .filter(|friend| {
@@ -155,7 +160,8 @@ fn matching_friends<'a>(state: &'a AppState, tab: FriendTab, query: &str) -> Vec
 fn matching_blocked<'a>(state: &'a AppState, query: &str) -> Vec<&'a Blocked> {
     let needle = query.trim().to_lowercase();
     state
-        .discord_blocked
+        .discord()
+        .blocked
         .iter()
         .filter(|person| {
             needle.is_empty()
@@ -219,7 +225,7 @@ fn friends_list(w: &Window) -> El {
             FriendTab::Online => format!("{} — {count}", tr("Online")),
             _ => format!("{} — {count}", tr("All Friends")),
         };
-        let body = if count == 0 && state.friends.is_empty() {
+        let body = if count == 0 && state.discord().friends.is_empty() {
             super::friends_extra::no_friends(w)
         } else if count == 0 {
             let empty = if !query.trim().is_empty() {
@@ -432,11 +438,11 @@ fn blocked_row(w: &Window, person: &Blocked) -> El {
             tr("Unblock"),
             Kind::Plain,
             move |w| {
-                w.dispatch(Action::ChangeRelationship {
+                w.dispatch(Action::Settings(SettingsAction::ChangeRelationship {
                     user: id.clone(),
                     change: RelationshipChange::Unblock,
                     location: "Friends",
-                });
+                }));
             },
         ))
 }

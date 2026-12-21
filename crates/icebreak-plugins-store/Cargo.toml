@@ -32,6 +32,8 @@ tempfile.workspace = true
 uuid.workspace = true
 # The wire types shared with a plugin and with the helper.
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
+# A room id says which network it is on, which a manifest may limit a plugin to.
+icebreak-model = { path = "../icebreak-model" }
 # The helper's process, which an install tests a package against.
 icebreak-plugins-spawn = { path = "../icebreak-plugins-spawn" }
 # A plugin's own HTTP, through the gate: the same TLS stack Discord's client
