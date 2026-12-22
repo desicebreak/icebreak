@@ -126,3 +126,81 @@ fn a_channel_dragged_onto_another_category_asks_about_its_permissions() {
         ("rules", "Games")
     );
 }
+
+#[test]
+fn folding_a_category_keeps_the_open_room_and_follows_selection() {
+    let mut rt = with_server();
+    super::press(&mut rt, "discord:10:11");
+    super::press(&mut rt, "category/discord:10:4");
+    assert!(
+        rt.state
+            .client
+            .state()
+            .folded_categories
+            .contains("discord:10:4")
+    );
+    assert!(rt.find("discord:10:11").is_some());
+    assert!(rt.find("discord:10:12").is_none());
+    assert!(rt.find("discord:10:21").is_some());
+    let saved: std::collections::BTreeMap<String, Vec<String>> =
+        rt.state.prefs.value("collapsed").unwrap();
+    assert_eq!(saved["discord:10"], ["discord:10:4"]);
+    super::press(&mut rt, "discord:10:5");
+    assert!(rt.find("discord:10:11").is_none());
+    super::press(&mut rt, "category/discord:10:4");
+    assert!(rt.find("discord:10:12").is_some());
+    assert!(rt.state.client.state().folded_categories.is_empty());
+}
+
+#[test]
+fn a_categorys_plus_opens_creation_without_toggling_it() {
+    let mut rt = with_server();
+    rt.state.client.app.state.preview = false;
+    rt.state.client.app.state.primary_mut().signed_in = Some("1".into());
+    rt.state.client.app.state.discord_mut().online = true;
+    rt.invalidate();
+    super::press(&mut rt, "category/create/discord:10:4");
+    let state = rt.state.client.state();
+    assert!(state.folded_categories.is_empty());
+    assert_eq!(state.channel_dialog.as_ref().unwrap().name, "Talk");
+}
+
+#[test]
+fn saved_category_folds_are_restored_without_publishing_other_sections() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("layout.toml"),
+        "[collapsed]\n\"discord:10\" = [\"discord:10:4\", \"VOICE CHANNELS\"]\n",
+    )
+    .unwrap();
+    let mut rt = super::signed_out_in(dir.path().to_owned());
+    super::press(&mut rt, "signin/preview");
+    let folded = &rt.state.client.state().folded_categories;
+    assert_eq!(folded.len(), 1);
+    assert!(folded.contains("discord:10:4"));
+}
+
+#[test]
+fn an_unread_post_keeps_its_forum_in_a_folded_category() {
+    let mut rt = with_server();
+    let state = &mut rt.state.client.app.state;
+    for room in &mut state.rooms {
+        match room.id.as_str() {
+            "discord:10:11" => Arc::make_mut(room).forum = true,
+            "discord:10:12" => {
+                let post = Arc::make_mut(room);
+                post.parent = Some("discord:10:11".into());
+                post.unread = 5;
+                post.mentions = 2;
+            }
+            _ => {}
+        }
+    }
+    state.list_changes += 1;
+    rt.invalidate();
+    super::press(&mut rt, "category/discord:10:4");
+    assert_eq!(rt.state.lists.forum_counts["discord:10:11"], (1, 2));
+    assert!(rt.find("row/posts").is_some());
+    assert!(rt.find("row/branch").is_some());
+    assert!(rt.find("row/unread").is_some());
+}

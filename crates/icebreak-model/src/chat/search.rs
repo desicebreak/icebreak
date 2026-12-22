@@ -107,39 +107,6 @@ pub struct EmojiSet {
     pub emoji: Vec<CustomEmoji>,
 }
 
-/// `text` with each `:name:` of a usable custom emoji, outside code, in Discord's
-/// form, `<:name:id>`. The first emoji of a name wins.
-pub fn wire_emoji(text: &str, usable: &[CustomEmoji]) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut code = false;
-    let mut rest = text;
-    while let Some(next) = rest.chars().next() {
-        if next == '`' {
-            code = !code;
-        }
-        if !code
-            && next == ':'
-            && !out.ends_with('<')
-            && !out.ends_with("<a")
-            && let Some(end) = rest[1..].find(':')
-            && let name = &rest[1..1 + end]
-            && name.len() >= 2
-            && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-            && let Some(emoji) = usable
-                .iter()
-                .find(|emoji| emoji.text[1..emoji.text.len() - 1] == *name)
-        {
-            let animated = if emoji.animated { "a" } else { "" };
-            let _ = write!(out, "<{animated}:{name}:{}>", emoji.id);
-            rest = &rest[end + 2..];
-            continue;
-        }
-        out.push(next);
-        rest = &rest[next.len_utf8()..];
-    }
-    out
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reaction {
     pub key: String,

@@ -3,7 +3,7 @@
 //! that matches opens its page at it, and each place opens its page.
 
 use crate::settings::WindowSettings2;
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, sheet};
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, col, row, text, text_input};
 
@@ -63,16 +63,28 @@ pub(super) fn query(w: &Window) -> &str {
 /// The search field over the sections.
 pub(super) fn field(w: &Window) -> El {
     let look = &w.look;
-    text_input(&w.areas.settings.query, type_::ROW)
-        .key("settings/search")
-        .label(tr("Search settings"))
-        .placeholder(tr("Search settings"), look.faint)
+    row()
+        .key("settings/search-box")
         .w_full()
-        .padding(8.0)
-        .radius(6.0)
-        .fill(look.field)
-        .color(look.text)
-        .on_edit(|w: &mut Window| &mut w.areas.settings.query)
+        .h(40.)
+        .px(10.)
+        .gap(8.)
+        .items_center()
+        .border(1., look.line)
+        .radius(8.)
+        .child(icons::draw(&icons::SEARCH, 16., look.secondary))
+        .child(
+            text_input(&w.areas.settings.query, type_::MENU)
+                .key("settings/search")
+                .h(38.)
+                .grow(1.)
+                .min_w(0.)
+                .align_y(rune::Align::Center)
+                .label(tr("Search settings"))
+                .placeholder(tr("Search"), look.faint)
+                .color(look.text)
+                .on_edit(|w: &mut Window| &mut w.areas.settings.query),
+        )
 }
 
 /// The sections the list shows: under each group's name, or while
@@ -83,13 +95,10 @@ pub(super) fn sections(w: &Window, nav: &mut Vec<El>, row_of: impl Fn(Section, b
     let lower = query.to_lowercase();
     for (group, sections) in GROUPS {
         if query.is_empty() {
-            nav.push(
-                text(tr(group))
-                    .font(type_::HEADING)
-                    .color(look.muted)
-                    .px(10.0)
-                    .py(4.0),
-            );
+            if !nav.is_empty() {
+                nav.push(sheet::nav_divider(look));
+            }
+            nav.push(sheet::nav_heading(look, tr(group)));
         }
         for &section in sections {
             if !section.shown(w) {

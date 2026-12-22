@@ -23,8 +23,12 @@ use crate::{
     window::Window,
 };
 
+/// A group's title over its parts, as Settings' cards have theirs.
 pub fn title(look: &Look, words: &str) -> El {
-    text(words.to_owned()).font(type_::HERO).color(look.text)
+    row()
+        .min_h(40.0)
+        .items_center()
+        .child(text(words.to_owned()).font(type_::CARD).color(look.text))
 }
 
 pub fn heading(look: &Look, words: &str) -> El {
@@ -58,6 +62,19 @@ pub fn group(parts: impl IntoIterator<Item = El>) -> El {
         .fold(col().w_full().gap(8.0), |group, part| group.child(part))
 }
 
+/// A switch's track and knob, lit while it's on.
+pub fn track(look: &Look, on: bool) -> El {
+    let track = row()
+        .size(44.0, 24.0)
+        .px(3.0)
+        .radius(12.0)
+        .items_center()
+        .fill(if on { look.accent } else { look.field })
+        .border(1.0, if on { look.accent } else { look.line });
+    let track = if on { track.justify_end() } else { track };
+    track.child(el().size(18.0, 18.0).radius(9.0).fill(rgb(0xffffff)))
+}
+
 /// A switch with its label, the description under it, and, when it can't
 /// be changed, why.
 pub fn switch(
@@ -69,19 +86,6 @@ pub fn switch(
     press: Option<Press>,
 ) -> El {
     let enabled = press.is_some();
-    let knob = el().size(18.0, 18.0).radius(9.0).fill(rgb(0xffffff));
-    let track = row()
-        .w(40.0)
-        .h(24.0)
-        .px(3.0)
-        .radius(12.0)
-        .items_center()
-        .fill(if on { rgb(0x23a55a) } else { look.muted })
-        .child(if on {
-            row().grow(1.0).child(el().grow(1.0)).child(knob)
-        } else {
-            row().grow(1.0).child(knob)
-        });
     let mut words = col().grow(1.0).min_w(0.0).gap(4.0).child(
         text(label.to_owned())
             .font(type_::ROW)
@@ -102,7 +106,7 @@ pub fn switch(
         .gap(12.0)
         .items_center()
         .child(words)
-        .child(track);
+        .child(track(look, on));
     if let Some(action) = press {
         switch = switch.on_press(move |w: &mut Window| w.dispatch(action()));
     }

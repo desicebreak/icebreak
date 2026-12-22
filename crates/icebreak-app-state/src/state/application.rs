@@ -86,6 +86,9 @@ pub struct Application {
     pub samples: HashMap<String, Vec<Arc<ChatMessage>>>,
     /// How often this device added each reaction.
     pub reaction_uses: HashMap<String, u32>,
+    /// Whether the fonts can draw an emoji's glyph, as the window says, so
+    /// that the reactions offered are never empty boxes; `None` draws all.
+    pub emoji_drawn: Option<fn(&str) -> bool>,
     /// Pictures still wanted, including downloads in flight. A late result
     /// for a released URL can be discarded without remembering cancellations.
     pub requested_pictures: HashSet<String>,

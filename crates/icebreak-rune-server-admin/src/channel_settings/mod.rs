@@ -12,14 +12,13 @@ use icebreak_app_state::{
     Action, ChannelInput, ChannelSection, ChannelSettingsScreen, PlaceAction,
 };
 use icebreak_model::chat::ChannelKind;
-use icebreak_text::i18n::tr;
-use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
+use icebreak_text::i18n::{self, tr};
+use rune::{El, TextEdit, col, el, row, text};
 
-use super::server_settings::over;
 pub use icebreak_rune_kit::ui::channel_settings::ChannelSettingsUi;
 use icebreak_rune_kit::{
-    form,
-    widgets::{Kind, line, small_button},
+    form, sheet,
+    widgets::{Kind, small_button},
 };
 use icebreak_rune_kit::{
     look::{rgb, type_},
@@ -135,7 +134,7 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
         ChannelSection::Overview => overview::overview(w, core),
         ChannelSection::Permissions => permissions::view(w, core),
     };
-    let mut page = col().w_full().padding(24.0).gap(20.0).child(body_content);
+    let mut page = col().w_full().gap(20.0).child(body_content);
     if let Some(problem) = core.problem() {
         page = page.child(form::error(look, &problem));
     }
@@ -143,41 +142,23 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
         page = page.child(form::error(look, error));
     }
 
-    let mut right = col()
-        .grow(1.0)
-        .min_w(0.0)
-        .h_full()
-        .min_h(0.0)
-        .fill(look.chat)
-        .child(
-            row()
-                .w_full()
-                .h(52.0)
-                .px(20.0)
-                .items_center()
-                .child(el().grow(1.0))
-                .child(icebreak_rune_kit::sheet::close(
-                    w,
-                    "channel-settings/close",
-                    tr("Edit channel"),
-                    |w| {
-                        w.dispatch(Action::Place(PlaceAction::ChannelSettings(
-                            ChannelInput::Close,
-                        )));
-                    },
-                )),
-        )
-        .child(
-            col()
-                .key("channel-settings/body")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(page),
-        );
+    let title = match core.section {
+        ChannelSection::Overview => tr("Overview"),
+        ChannelSection::Permissions => tr("Permissions"),
+    };
+    let mut right = sheet::right(look)
+        .child(sheet::head(
+            w,
+            title,
+            "channel-settings/close",
+            &i18n::fill(tr("Close {}"), &[&tr("Edit channel")]),
+            |w| {
+                w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Close,
+                )));
+            },
+        ))
+        .child(sheet::page(w, "channel-settings/body", page));
     if core.changed() || core.saving {
         right = right.child(bar(w, core));
     }
@@ -191,24 +172,16 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
             w.mobile.detail,
         )
     } else {
-        row()
-            .key("channel-settings")
+        sheet::card(w, "channel-settings", nav(w, core), right)
             .role("dialog")
             .label(tr("Channel settings"))
-            .w(900.0)
-            .h(640.0)
-            .max_w_full()
-            .radius(12.0)
-            .fill(look.chat)
-            .child(nav(w, core))
-            .child(right)
     };
     let mut layers = el()
         .key("channel-settings/layers")
         .absolute(0.0, 0.0)
         .w_full()
         .h_full()
-        .child(over(look, card).key("channel-settings/backdrop"));
+        .child(sheet::backdrop(w, "channel-settings/backdrop", card));
     if core.permissions.confirm.is_some() {
         layers = layers.child(dialogs::confirm_dialog(w, core));
     } else if core.permissions.adding.is_some() {
@@ -220,91 +193,42 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
 fn nav(w: &Window, core: &ChannelSettingsScreen) -> El {
     let look = &w.look;
     let app = &w.client.app;
-    let heading = app.channel_title(&core.room).to_uppercase();
-    let mut column = col()
-        .key("channel-settings/nav")
-        .w(w.side(220.0))
-        .h_full()
-        .padding(12.0)
-        .gap(2.0)
-        .fill(look.rail)
-        .child(
-            text(heading)
-                .font(type_::HEADING)
-                .color(look.muted)
-                .w_full()
-                .pt(12.0)
-                .pb(4.0)
-                .px(10.0)
-                .truncate(),
-        );
+    let mut list = col()
+        .w_full()
+        .gap(4.0)
+        .child(sheet::nav_heading(look, &app.channel_title(&core.room)));
     for section in app.channel_sections(&core.room) {
         let (key, label) = match section {
             ChannelSection::Overview => ("overview", tr("Overview")),
             ChannelSection::Permissions => ("permissions", tr("Permissions")),
         };
         let active = core.section == section;
-        column = column.child(nav_row(look, key, label, active, false, move |w| {
-            w.mobile.detail = true;
-            w.dispatch(Action::Place(PlaceAction::ChannelSettings(
-                ChannelInput::Section(section),
-            )));
-        }));
-    }
-    if app.may_delete_channel(&core.room) {
-        column = column.child(line(look)).child(nav_row(
-            look,
-            "delete",
-            if core.kind == ChannelKind::Category {
-                tr("Delete Category")
-            } else {
-                tr("Delete Channel")
-            },
-            false,
-            true,
-            |w| {
+        let key = format!("channel-settings/nav/{key}");
+        list = list.child(sheet::nav_row(w, key, label, None, active, false).on_press(
+            move |w: &mut Window| {
+                w.mobile.detail = true;
                 w.dispatch(Action::Place(PlaceAction::ChannelSettings(
-                    ChannelInput::Delete,
+                    ChannelInput::Section(section),
                 )));
             },
         ));
     }
-    column
-}
-
-fn nav_row(
-    look: &icebreak_rune_kit::look::Look,
-    key: &str,
-    label: &str,
-    active: bool,
-    danger: bool,
-    press: impl Fn(&mut Window) + 'static,
-) -> El {
-    row()
-        .key(format!("channel-settings/nav/{key}"))
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .w_full()
-        .h(32.0)
-        .px(10.0)
-        .items_center()
-        .radius(6.0)
-        .fill(if active { look.active } else { look.rail })
-        .hover(look.hover)
-        .on_press(press)
-        .child(
-            text(label.to_owned())
-                .font(if active { type_::NAME } else { type_::ROW })
-                .color(if danger {
-                    look.danger
-                } else if active {
-                    look.text
-                } else {
-                    look.secondary
-                })
-                .truncate(),
-        )
+    if app.may_delete_channel(&core.room) {
+        let label = if core.kind == ChannelKind::Category {
+            tr("Delete Category")
+        } else {
+            tr("Delete Channel")
+        };
+        let key = "channel-settings/nav/delete".to_owned();
+        list = list.child(sheet::nav_divider(look)).child(
+            sheet::nav_row(w, key, label, None, false, true).on_press(|w: &mut Window| {
+                w.dispatch(Action::Place(PlaceAction::ChannelSettings(
+                    ChannelInput::Delete,
+                )));
+            }),
+        );
+    }
+    sheet::sidebar(w).key("channel-settings/nav").child(list)
 }
 
 fn bar(w: &Window, core: &ChannelSettingsScreen) -> El {

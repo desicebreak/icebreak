@@ -149,6 +149,11 @@ impl Window {
         self.motion_reduced() || matches!(self.applied.animate, Animate::Never | Animate::Hover)
     }
 
+    /// Whether the window has its animated pictures held just now.
+    pub fn pictures_held(&self) -> bool {
+        self.applied.still == Some(true)
+    }
+
     fn apply_motion(&mut self, tx: &mut Tx) {
         self.applied.reduce_motion = self.prefs.flag("reduce_motion", false);
         self.applied.sync_motion = self.prefs.flag("sync_reduced_motion", false);

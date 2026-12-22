@@ -274,7 +274,6 @@ pub fn server_initials(name: &str) -> String {
         .split_whitespace()
         .filter_map(|word| word.chars().next())
         .take(3)
-        .flat_map(char::to_uppercase)
         .collect();
     if shown.is_empty() { "?".into() } else { shown }
 }
@@ -519,8 +518,8 @@ mod tests {
 
     #[test]
     fn initials_make_three_letters_at_most() {
-        assert_eq!(server_initials("Co-op crew"), "CC");
-        assert_eq!(server_initials("a b c d"), "ABC");
+        assert_eq!(server_initials("Co-op crew"), "Cc");
+        assert_eq!(server_initials("a b c d"), "abc");
         assert_eq!(server_initials(""), "?");
     }
 }

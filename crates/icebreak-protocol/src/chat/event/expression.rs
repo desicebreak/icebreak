@@ -54,4 +54,10 @@ pub enum ExpressionEvent {
     SoundCatalog(Result<Arc<[icebreak_model::voice::SoundGroup]>, String>),
     /// Whether [`ExpressionCommand::SetJoinSound`] changed it, or why not.
     JoinSoundSet(Result<(), String>),
+    /// [`ExpressionCommand::TopEmojis`]'s emoji of `server`, by id, the most
+    /// used first, or why they didn't come.
+    TopEmojis {
+        server: String,
+        result: Result<Vec<String>, String>,
+    },
 }

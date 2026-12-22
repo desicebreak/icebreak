@@ -574,7 +574,7 @@ was made. For a server Discord lists in Discover (`DISCOVERABLE` among the
 profile's `features`), its `custom_banner_hash` is a discovery splash across
 the card's top; without one, `brand_color_primary` fills it. Its `traits`,
 at most five, show as pills, each with the emoji its `emoji_name` names by
-shortcode; a custom emoji's `emoji_id` isn't drawn. The games Discord's card
+one of Discord's [emoji names](messages.md#emoji-names); a custom emoji's `emoji_id` isn't drawn. The games Discord's card
 also shows aren't.
 
 Discord shows the profile to the server's members, and to anyone for a
@@ -944,8 +944,12 @@ A name can carry a style, `display_name_styles: {font_id, effect_id, colors}`,
 on a user object or a member object (which wins in its server, as the
 decorations do): a font, an effect and up to five colours. Discord's client
 draws it on a message's author, a member list's rows, a one-to-one DM's row
-and the profile card's name; the window shows it only in the editor's Display
-Name Style window, and draws those names plain elsewhere.
+and the profile card's name. The window draws the font and colours together:
+on the rows of the member list and Friends (not an offline member's, nor one
+whose role name is a gradient), on the editor's preview and tile, and in the
+Display Name Style window, while Settings shows name styles. Authors, DM rows
+and other people's profile cards are drawn plain, and no effect is drawn
+outside the editor.
 
 - **Fonts**, by `font_id`: 11 is the usual font, then Sakura 3, Jellybean 4,
   Modern 6, Medieval 7, 8Bit 8, Vampyre 10, Tempo 12, Monkey Bars 13,
@@ -1197,12 +1201,10 @@ beside them in the same way.
 The nickname and pronouns are free. The avatar, banner and bio take
 Discord's full Nitro: the client checks `canUsePremiumProfileCustomization`,
 a feature of the Nitro SKU alone, so `premium_type` 2 and not Basic (3) or
-Classic (1). Without it Discord still shows them, greyed, under an offer:
-"Make unique profiles for each server", "Customize your profile for every
-server, from avatar decorations to bios. Only with Nitro.", and "Unlock
-with Nitro", or "Upgrade Nitro" with a lesser Nitro, which opens
-`https://discord.com/nitro`. Icebreak shows the offer under the name, and
-a lock in place of the pencil on each of them.
+Classic (1). Without it Discord still shows them, greyed, under an offer to
+buy Nitro. Icebreak greys them and says "Needs Nitro.", with no offer and no
+link to Discord's Nitro page. The main profile's theme, picture banner and
+display name style are greyed the same way.
 
 Change Avatar and Change Banner use the file chooser attachments use. Icebreak
 reads the picture off the UI thread, as Discord's cropper sends it: the

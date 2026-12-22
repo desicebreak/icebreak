@@ -4,7 +4,7 @@ use super::*;
 use icebreak_model::chat::Delivery;
 
 /// A Discord server channel open, "discord:10:21", with Bob to mention.
-fn in_discord_channel() -> (Application, String) {
+pub(super) fn in_discord_channel() -> (Application, String) {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Server};
     let mut app = connected();
@@ -43,7 +43,7 @@ fn in_discord_channel() -> (Application, String) {
 
 /// A command index in Discord's shape: Status Bot's commands, and a
 /// user-installed app's that only DMs take.
-fn command_index() -> Arc<icebreak_model::chat::CommandIndex> {
+pub(super) fn command_index() -> Arc<icebreak_model::chat::CommandIndex> {
     let index = serde_json::json!({
         "version": "1",
         "applications": [

@@ -344,6 +344,7 @@ impl Tracker {
                 let known = self.presences.get(user);
                 let nickname = self.nicknames.get(user).cloned();
                 Friend {
+                    tag: names.server_tag(user).cloned(),
                     user_id: user.clone(),
                     name: nickname.clone().unwrap_or_else(|| {
                         names.user_name(user).unwrap_or("Discord user").to_owned()

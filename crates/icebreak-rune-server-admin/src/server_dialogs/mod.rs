@@ -12,6 +12,7 @@ mod join;
 mod leave;
 mod privacy;
 
+use icebreak_rune_kit::chrome::modal::backdrop;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
@@ -26,7 +27,7 @@ pub use privacy::{move_sync_modal, privacy_modal};
 
 use icebreak_rune_kit::widgets::{Kind, small_button};
 use icebreak_rune_kit::{
-    look::{Look, rgb, type_},
+    look::{Look, type_},
     window::Window,
 };
 
@@ -86,22 +87,7 @@ pub(super) fn frame(
                 .children(buttons),
         );
     }
-    backdrop(&format!("{prefix}backdrop"), modal, close)
-}
-
-pub(super) fn backdrop(key: &str, modal: El, dismiss: fn(&mut Window)) -> El {
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(key)
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(el().w_full().h_full().center().child(modal))
+    backdrop(prefix.trim_end_matches('/'), modal, close)
 }
 
 /// Choices side by side, the chosen one filled; each press runs `pick`

@@ -4,12 +4,12 @@
 
 A Discord server's settings (`crates/icebreak-rune-server-admin/src/server_settings/`) open from the server's
 menu (Server settings): on
-the settings frame (`crates/icebreak-rune-kit/src/sheet.rs`), a card over the window dimmed by 70%,
-48 px in from its edges, the pages this account may change down its left
-on the sidebar's ground, headed by the server's name and grouped under
-Expression, People and Moderation as Discord's are, with Delete Server
-after a line for its owner; the open page on the right, at most 660 px
-wide, with the round close button and ESC at its top right. What each page
+the frame Settings has (`crates/icebreak-rune-kit/src/sheet.rs`,
+[settings](settings.md)): the pages this account may change down its left,
+headed by the server's name and grouped under Expression, People and
+Moderation as Discord's are, with Delete Server after a line for its owner;
+the open page on the right, its name and Close over a line and the page in
+one column. What each page
 holds, what this account may do there and what saving sends are the
 core's (`ServerSettings`); the screen keeps only its own (an open
 dropdown, the description's field, the bar's shake) and lets go of it,
@@ -104,7 +104,7 @@ A Discord channel's or category's settings (`crates/icebreak-rune-server-admin/s
 from Edit channel (or Edit
 category) in its menu; a category's heading in the sidebar opens its menu
 on a right click. They sit on the same settings frame: the channel's name
-in capitals (a text channel's with its `#`) over Overview and Permissions,
+(a text channel's with its `#`) over Overview and Permissions,
 and Delete Channel (or Category) in red after a line where the channel's
 menu offers it, which closes them and asks. What they hold and may change
 is the core's (`ChannelSettingsScreen`); the screen keeps only the bar's

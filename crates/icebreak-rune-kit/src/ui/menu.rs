@@ -147,14 +147,14 @@ impl Notify {
     /// elsewhere in it.
     pub fn mute_label(&self) -> &'static str {
         match (self.settings.muted, self.thread, self.category) {
-            (false, Some("post"), _) => tr("Mute post"),
-            (false, Some(_), _) => tr("Mute thread"),
-            (false, None, false) => tr("Mute channel"),
-            (false, None, true) => tr("Mute category"),
-            (true, Some("post"), _) => tr("Unmute post"),
-            (true, Some(_), _) => tr("Unmute thread"),
-            (true, None, false) => tr("Unmute channel"),
-            (true, None, true) => tr("Unmute category"),
+            (false, Some("post"), _) => tr("Mute Post"),
+            (false, Some(_), _) => tr("Mute Thread"),
+            (false, None, false) => tr("Mute Channel"),
+            (false, None, true) => tr("Mute Category"),
+            (true, Some("post"), _) => tr("Unmute Post"),
+            (true, Some(_), _) => tr("Unmute Thread"),
+            (true, None, false) => tr("Unmute Channel"),
+            (true, None, true) => tr("Unmute Category"),
         }
     }
 

@@ -23,8 +23,11 @@ mod code_blocks;
 mod commands;
 mod ctrl_chords;
 mod desktop;
+mod desktop_parity;
+mod friends_page;
 mod interactions;
 mod keybinds;
+mod launcher;
 mod link_dialogs;
 mod media;
 mod menus_place;
@@ -37,6 +40,7 @@ mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
 mod mobile_signin;
+mod name_fonts;
 mod peek;
 mod people;
 mod permissions;
@@ -60,7 +64,9 @@ mod profile_account;
 mod profile_editor;
 mod profile_full;
 mod rail;
+mod report_speak;
 mod rich_messages;
+mod saved;
 mod search_filters;
 mod server_admin;
 mod server_settings;
@@ -69,6 +75,7 @@ mod servers;
 mod servers_a;
 mod settings;
 mod settings_catalog;
+mod settings_frame;
 mod shortcuts;
 mod theme_art;
 mod themes;
@@ -347,10 +354,10 @@ fn reply_and_edit_leave_the_draft_in_place() {
         .item
         .clone();
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/reply");
+    press(&mut runtime, "message-menu/reply");
     assert!(runtime.state.client.state().compose().is_some());
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/edit");
+    press(&mut runtime, "message-menu/edit");
     runtime.state.editor.replace_text("corrected".to_owned());
     press(&mut runtime, "edit/save");
     let state = runtime.state.client.state();
@@ -375,7 +382,10 @@ fn deleting_requires_confirmation_and_reactions_toggle() {
         .item
         .clone();
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/like");
+    press(&mut runtime, "message-menu/add-reaction");
+    press(&mut runtime, "picker/emoji/search");
+    runtime.paste("thumbsup");
+    press(&mut runtime, "picker/emoji/uni/thumbsup");
     assert!(
         runtime
             .state
@@ -398,11 +408,11 @@ fn deleting_requires_confirmation_and_reactions_toggle() {
             .is_empty()
     );
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/delete");
+    press(&mut runtime, "message-menu/delete");
     press(&mut runtime, "delete/cancel");
     assert!(!runtime.state.client.state().message(&own).unwrap().deleted);
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/delete");
+    press(&mut runtime, "message-menu/delete");
     press(&mut runtime, "delete/confirm");
     assert!(runtime.state.client.state().message(&own).unwrap().deleted);
 }

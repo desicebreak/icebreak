@@ -192,7 +192,25 @@ fn pins_panel_opens_shows_items_and_closes() {
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
 
+    let before = runtime.find("composer/input-row").unwrap();
+    let members = runtime.find("members").unwrap();
     press(&mut runtime, "pins/toggle");
+    super::settled(&mut runtime, "pins");
+    assert_eq!(runtime.find("composer/input-row"), Some(before));
+    assert_eq!(runtime.find("members"), Some(members));
+    let rect = |key: &str| {
+        runtime
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+            .rect
+    };
+    let [x, y, width, height] = rect("pins");
+    let [tx, ty, tw, th] = rect("pins/toggle");
+    assert_eq!([width, height], [420.0, 386.0]);
+    assert_eq!(x + width, tx + tw);
+    assert_eq!(y, ty + th + 8.0);
     assert!(runtime.state.client.state().pins.is_some());
     assert!(runtime.find("pins").is_some());
 
@@ -204,9 +222,20 @@ fn pins_panel_opens_shows_items_and_closes() {
     runtime.frame(1.0 / 60.0);
     assert!(runtime.find(&format!("pin/{}", sample.item)).is_some());
 
-    press(&mut runtime, "pins/close");
+    // A click in unused space inside the card is not an outside click.
+    runtime.pointer_down(x + 24.0, y + height - 20.0);
+    runtime.pointer_up(x + 24.0, y + height - 20.0);
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.state.client.state().pins.is_some());
+    press(&mut runtime, "pins/toggle");
     assert!(runtime.state.client.state().pins.is_none());
     assert!(runtime.find("pins").is_none());
+    press(&mut runtime, "pins/toggle");
+    super::settled(&mut runtime, "pins");
+    runtime.pointer_down(100.0, 170.0);
+    runtime.pointer_up(100.0, 170.0);
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.state.client.state().pins.is_none());
 }
 
 #[test]
@@ -224,7 +253,7 @@ fn search_panel_displays_results_and_sorts_and_closes() {
     };
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
-    assert!(runtime.find("search/input").is_some());
+    let input = runtime.find("search/input").unwrap();
 
     runtime.state.client.app.state.search = Some(Search {
         place,
@@ -248,6 +277,16 @@ fn search_panel_displays_results_and_sorts_and_closes() {
     runtime.frame(1.0 / 60.0);
 
     assert!(runtime.find("search").is_some());
+    assert_eq!(runtime.find("search/input"), Some(input));
+    assert!(runtime.find("members").is_none());
+    let panel = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("search"))
+        .unwrap()
+        .rect;
+    assert_eq!(panel[2], 420.0);
+    assert_eq!(panel[0] + panel[2], crate::SIZE.0);
     assert!(
         runtime
             .find(&format!("search-hit/{}", sample.item))

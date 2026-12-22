@@ -238,13 +238,14 @@ impl Prefs {
     }
 
     /// Actions to inform the core of persisted preferences on startup.
-    pub fn startup_actions(&self) -> [Action; 5] {
+    pub fn startup_actions(&self) -> [Action; 6] {
         [
             Action::HideBlocked(self.hide_blocked),
             Action::ReplyPing(self.reply_ping),
             Action::StripTracking(self.strip_tracking),
             Action::ShowHiddenChannels(self.show_hidden_channels),
             Action::SyncDiscordReads(self.sync_discord_reads),
+            Action::ActivityCardsHidden(self.flag("activity_cards_hidden", false)),
         ]
     }
 

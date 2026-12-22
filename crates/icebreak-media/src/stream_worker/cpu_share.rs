@@ -6,7 +6,7 @@
 use icebreak_discord_voice_net::congestion;
 use livekit::webrtc::native::yuv_helper;
 
-use super::{capture::i420, *};
+use super::{capture::i420, sink::Video, watch::bars, *};
 
 #[derive(Default)]
 pub(super) struct Captured {

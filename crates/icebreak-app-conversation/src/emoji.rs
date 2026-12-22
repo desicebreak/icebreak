@@ -38,6 +38,12 @@ pub trait EmojiQueries {
     /// ([`Self::chat_emoji_sets_for`]) that may be sent there, which the `:`
     /// suggestions offer.
     fn chat_usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet>;
+    /// The custom emoji a message in `room` can go out with, in the order
+    /// their names are numbered by (`icebreak_model::emoji::composer_name`).
+    fn sendable_emoji(&self, room: Option<&str>) -> Vec<icebreak_model::chat::CustomEmoji>;
+    /// What the emoji `key` puts in the open room's composer: the emoji
+    /// itself, or a custom one's `:name:`, which goes out in Discord's form.
+    fn composer_text(&self, key: &str) -> String;
     /// Whether a running plugin asked for the emoji this account can't use to
     /// be offered (`ui.picker_options` `locked_emoji`).
     fn unlocks_emoji(&self) -> bool;
@@ -94,6 +100,12 @@ pub trait EmojiActions {
     /// or takes it out, as Discord's client does, which keeps at most
     /// [`MOST_FAVORITE_EMOJIS`]; every client of the account shares them.
     fn favorite_emoji(&mut self, name: String) -> Vec<Effect>;
+    /// Asks which emoji the open room's Discord server uses most, once a
+    /// server while the account's session lasts; the picker shows them first.
+    fn ask_top_emojis(&mut self) -> Vec<Effect>;
+    /// [`ExpressionCommand::TopEmojis`]'s answer; without one the server
+    /// keeps none.
+    fn top_emojis_came(&mut self, server: String, result: Result<Vec<String>, String>);
     /// Restore counts kept from [`Self::reaction_uses`], keeping any higher count.
     fn remember_reaction_uses(&mut self, uses: HashMap<String, u32>);
 }
@@ -139,6 +151,30 @@ impl EmojiQueries for Application {
 
     fn chat_usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet> {
         Self::only_usable(self.chat_emoji_sets_for(self.state.selected.as_deref()))
+    }
+
+    fn sendable_emoji(&self, room: Option<&str>) -> Vec<icebreak_model::chat::CustomEmoji> {
+        let unlock = self.unlocks_emoji();
+        let mut sendable: Vec<_> = self
+            .emoji_sets_as(room, unlock)
+            .into_iter()
+            .flat_map(|set| set.emoji)
+            .filter(|emoji| unlock || emoji.usable)
+            .collect();
+        // The first of a name has it plain. Keep the picker's order within
+        // each group.
+        if unlock {
+            sendable.sort_by_key(|emoji| !emoji.usable);
+        }
+        sendable
+    }
+
+    fn composer_text(&self, key: &str) -> String {
+        let Some((name, id)) = key.split_once(':') else {
+            return key.to_owned();
+        };
+        let sendable = self.sendable_emoji(self.state.selected.as_deref());
+        icebreak_model::emoji::composer_name(id, &sendable).unwrap_or_else(|| format!(":{name}:"))
     }
 
     fn unlocks_emoji(&self) -> bool {
@@ -229,18 +265,15 @@ impl EmojiQueries for Application {
             .iter()
             .map(|emoji| (emoji.id.as_str(), emoji))
             .collect();
+        let drawn = |key: &String| self.emoji_drawn.is_none_or(|drawn| drawn(key));
         let synced = synced.iter().filter_map(|name| {
             icebreak_model::emoji::discord_key(name, &by_id)
-                .filter(|(_, usable)| *usable)
+                .filter(|(key, usable)| *usable && drawn(key))
                 .map(|(key, _)| key)
         });
         let usable = |key: &String| match key.rsplit_once(':') {
             Some((_, id)) => by_id.get(id).is_some_and(|emoji| emoji.usable),
-            None => {
-                icebreak_model::emoji::regional_indicator(key).is_some()
-                    || emojis::get(key)
-                        .is_some_and(|emoji| icebreak_model::emoji::offered(emoji, |_| true))
-            }
+            None => icebreak_model::emoji::unicode_glyph(key).is_some() && drawn(key),
         };
         let mut frequent: Vec<String> = Vec::with_capacity(count);
         for key in synced
@@ -294,6 +327,36 @@ impl EmojiActions for Application {
         vec![Effect::Backend(Command::Expressions(
             ExpressionCommand::SetFavoriteEmojis(favorites.clone()),
         ))]
+    }
+
+    fn ask_top_emojis(&mut self) -> Vec<Effect> {
+        let Some(server) = self.state.selected.as_deref().and_then(ids::server_of) else {
+            return vec![];
+        };
+        if self.state.preview
+            || Network::of(server) != Network::Discord
+            || !self.state.discord().online
+        {
+            return vec![];
+        }
+        let server = server.to_owned();
+        let asked = &mut self.state.discord_mut().top_emojis;
+        if asked.contains_key(&server) {
+            return vec![];
+        }
+        asked.insert(server.clone(), Vec::new());
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::TopEmojis { server },
+        ))]
+    }
+
+    fn top_emojis_came(&mut self, server: String, result: Result<Vec<String>, String>) {
+        // One not asked about is from a session since forgotten.
+        if let Some(kept) = self.state.discord_mut().top_emojis.get_mut(&server)
+            && let Ok(emojis) = result
+        {
+            *kept = emojis;
+        }
     }
 
     fn remember_reaction_uses(&mut self, uses: HashMap<String, u32>) {

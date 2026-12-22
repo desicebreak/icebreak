@@ -354,6 +354,8 @@ async fn connected_session(
     let _ = shared
         .live
         .send(Live::CommandIndexStale(crate::commands::Stale::All));
+    // Saved messages aren't in READY, so whoever lists them asks again.
+    let _ = shared.live.send(Live::SavedMessagesStale);
     let quiet = tracker.next_quiet(now_ms());
     let mut session = Session {
         gateway,

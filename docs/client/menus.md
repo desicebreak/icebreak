@@ -4,6 +4,8 @@ A right click opens a menu at the pointer (`crates/icebreak-rune-people/src/menu
 keeps the open one (`Ui::menu`), draws it over the window with a backdrop
 that closes it, and closes it on Escape.
 
+- Rows are lettered at 13 px with grey icons, except a destructive row's,
+  and light up under the pointer.
 - A row has its label, an optional subtitle, a tick (a level in force, or a
   checkbox for a switch), a line above it (`separated`) and a submenu that
   opens beside it (unless folded, below), on hover or a press. A row with `click` does that on a
@@ -26,7 +28,7 @@ that closes it, and closes it on Escape.
 - `notify.rs` has the mute times and the notification levels and switches a
   server's, folder's, category's and channel's menus share, and the
   Servers list of a folder's menu.
-- `choose.rs` carries out the chosen row. Copy ID and Copy link go to the
+- `choose.rs` carries out the chosen row. Copy ID and Copy Link go to the
   clipboard, and View Server Icon opens the large icon in the browser, on
   the next frame (`Ui::copy`, `Ui::open`).
 
@@ -40,9 +42,19 @@ Privacy; a message's menu has Copy selection while words are selected in the
 timeline (`Ui::selected`, kept as the selection changes and carried by the menu
 as it opens).
 
+A message's menu is `message_menu.rs` of `icebreak-rune-timeline`. After
+Copy Text it has Bookmark Message and Create Reminder, which folds its times
+open in place as Apps does (`message_menu/saved.rs`; see [bookmarks and
+reminders](../discord/messages.md#bookmarks-and-reminders)). They show only
+where the room's network has saved messages. Speak Message comes after
+Copy Message Link, as Stop Speaking while that message is read, and Report
+Message is in red in a group of its own before Copy Message ID
+(`message_menu/read_report.rs`; see
+[messages](../discord/messages.md#reporting-a-message)).
+
 Plugin rows are in the place menus and a person's (see [Rune](rune.md)).
 
-Not ported: icons in the rows, plugin rows in the message, composer, picture
+Not ported: most of the rows' icons, plugin rows in the message, composer, picture
 and emoji menus, the boosts dialog behind Server Boost, and a menu staying open to tick several switches (a chosen row closes
 the menu).
 

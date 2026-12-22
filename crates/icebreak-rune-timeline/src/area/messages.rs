@@ -8,7 +8,7 @@ use icebreak_app_state::{Action, PickerAction, PlaceAction};
 use icebreak_rune_kit::times::WindowTimes2;
 use rune::{El, TextEdit, Tx};
 
-use crate::{media_menu, message_menu, reactions};
+use crate::{media_menu, message_menu, reactions, report};
 use icebreak_rune_composer::header_popovers;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
@@ -16,6 +16,14 @@ use icebreak_rune_kit::window::Window;
 /// True when this area closed something at `layer`.
 pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
+        Layer::Dialog if w.client.state().confirm_delete.is_some() => {
+            w.dispatch(Action::CancelDelete);
+            true
+        }
+        Layer::Dialog if w.client.state().report.is_some() => {
+            report::escape(w);
+            true
+        }
         Layer::Dialog if w.client.state().add_people.is_some() => {
             w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
             true
@@ -60,11 +68,24 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let day = w.sync_day(tx);
     let stepped = w.sync_keys();
     w.reactions_pictures();
-    gone || day || stepped
+    let report = report::sync(w);
+    gone || day || stepped || report
 }
 
 /// Pushes this area's overlays over the workspace.
 pub fn overlays(w: &Window, out: &mut Vec<El>) {
+    let state = w.client.state();
+    // Under the delete prompt, which the report can lead to.
+    if let Some(dialog) = &state.report {
+        out.push(report::view(w, dialog));
+    }
+    if let Some(message) = state
+        .confirm_delete
+        .as_deref()
+        .and_then(|item| state.message(item))
+    {
+        out.push(crate::actions::delete_prompt(w, message));
+    }
     if let Some(menu) = &w.areas.messages.menu {
         out.push(message_menu::view(w, menu));
     }

@@ -1,13 +1,14 @@
-//! The Requests screen: incoming friend requests and message requests, sent
-//! friend requests, and spam folded away.
+//! Pending on the Friends page: incoming friend requests and message
+//! requests, sent friend requests, and spam folded away.
 
 use icebreak_app_state::{Action, AppState};
 use icebreak_rune_kit::discord;
-use icebreak_text::i18n::{self, tr};
-use rune::{El, ScrollSpec, Tx, col, row, text};
+use icebreak_text::i18n::tr;
+use rune::{El, Icon, ScrollSpec, Tx, col, el, row, text};
 
-use icebreak_rune_kit::widgets::{Kind, avatar, line, small_button};
-use icebreak_rune_kit::{look::type_, window::Window};
+use crate::friends::{ROW, STATUS, count_text, search};
+use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
+use icebreak_rune_kit::{icons, look::type_, window::Window};
 
 /// Incoming friend requests and message requests waiting for an answer.
 pub fn waiting(state: &AppState) -> usize {
@@ -115,56 +116,69 @@ fn collect(
     (incoming, sent, spam)
 }
 
-pub fn view(w: &Window) -> El {
+/// Pending, under the friends header: what waits for an answer, as friend
+/// rows.
+pub(super) fn view(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let (incoming, sent, spam) = collect(state);
-    let mut list = col().w_full().padding(16.0).gap(6.0);
+    let (mut incoming, mut sent, mut spam) = collect(state);
+    let needle = w.friends.filter.text.trim().to_lowercase();
+    let filtered = !needle.is_empty();
+    if filtered {
+        for list in [&mut incoming, &mut sent, &mut spam] {
+            list.retain(|item| item.name.to_lowercase().contains(&needle));
+        }
+    }
+    let mut list = col().w_full().pl(14.).pr(26.);
     if incoming.is_empty() && sent.is_empty() && spam.is_empty() {
-        list = list
-            .child(text(tr("No requests")).font(type_::ROW).color(look.text))
-            .child(
-                text(tr(
-                    "Friend requests and messages from people you don't know show up here.",
-                ))
-                .font(type_::ROW)
-                .color(look.muted)
-                .wrap(),
-            );
-    } else {
-        if !incoming.is_empty() {
-            list = list.child(
-                text(i18n::fill(tr("REQUESTS — {}"), &[&incoming.len()]))
-                    .font(type_::HEADING)
-                    .color(look.muted),
-            );
-            for item in incoming {
-                list = list.child(request_item(w, &item, false));
-            }
+        let (title, words) = if filtered {
+            (tr("No requests"), tr("No request's name matches that."))
+        } else {
+            (
+                tr("No requests"),
+                tr("Friend requests and messages from people you don't know show up here."),
+            )
+        };
+        list = list.child(
+            col()
+                .w_full()
+                .px(10.)
+                .py(16.)
+                .gap(6.)
+                .child(text(title).font(type_::ROW).color(look.text))
+                .child(text(words).font(type_::ROW).color(look.muted).wrap()),
+        );
+    }
+    for (label, items) in [(tr("Requests"), incoming), (tr("Sent"), sent)] {
+        if items.is_empty() {
+            continue;
         }
-        if !sent.is_empty() {
-            list = list.child(
-                text(i18n::fill(tr("SENT — {}"), &[&sent.len()]))
-                    .font(type_::HEADING)
-                    .color(look.muted),
-            );
-            for item in sent {
-                list = list.child(request_item(w, &item, false));
-            }
+        // The list is inset by what a friend row is; its headings aren't.
+        list = list.child(
+            row()
+                .w_full()
+                .px(10.)
+                .pt(6.)
+                .h(58.)
+                .items_center()
+                .child(count_text(look, label, items.len())),
+        );
+        for item in items {
+            list = list.child(request_item(w, &item, false));
         }
-        if !spam.is_empty() {
-            let label = i18n::fill(tr("SPAM — {}"), &[&spam.len()]);
-            list = list.child(small_button(
-                look,
-                "requests/spam-toggle",
-                label,
-                Kind::Plain,
-                |w| w.friends.spam_open = !w.friends.spam_open,
-            ));
-            if w.friends.spam_open {
-                for item in spam {
-                    list = list.child(request_item(w, &item, true));
-                }
+    }
+    if !spam.is_empty() {
+        let label = format!("{} \u{2013} {}", tr("Spam"), spam.len());
+        list = list.child(row().w_full().px(10.).py(12.).child(small_button(
+            look,
+            "requests/spam-toggle",
+            label,
+            Kind::Plain,
+            |w| w.friends.spam_open = !w.friends.spam_open,
+        )));
+        if w.friends.spam_open {
+            for item in spam {
+                list = list.child(request_item(w, &item, true));
             }
         }
     }
@@ -173,18 +187,8 @@ pub fn view(w: &Window) -> El {
         .grow(1.0)
         .shrink()
         .min_w(0.0)
-        .h_full()
         .min_h(0.0)
-        .fill(look.chat)
-        .child(
-            row()
-                .w_full()
-                .h(48.0)
-                .px(16.0)
-                .items_center()
-                .child(text(tr("Requests")).font(type_::TITLE).color(look.text)),
-        )
-        .child(line(look))
+        .child(search(w))
         .child(
             col()
                 .key("requests/scroll")
@@ -207,66 +211,55 @@ fn request_item(w: &Window, item: &RequestRow<'_>, spam: bool) -> El {
         (_, Some(false), _) => tr("You sent a friend request"),
         (_, None, _) => tr("Wants to message you"),
     };
-    let mut info = col()
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .child(
-            text(item.name)
-                .font(type_::NAME)
-                .color(look.text)
-                .truncate(),
-        )
-        .child(
-            text(about)
-                .font(type_::SMALL)
-                .color(if spam { look.danger } else { look.muted })
-                .truncate(),
-        );
-    match item.message {
-        Some(preview) if !preview.is_empty() => {
-            info = info.child(
-                text(preview)
-                    .font(type_::SMALL)
-                    .color(if item.unread {
-                        look.text
-                    } else {
-                        look.secondary
-                    })
-                    .truncate(),
-            );
-        }
-        _ if item.room.is_some() => {
-            info = info.child(
-                text(tr("Open to read their message"))
-                    .font(type_::SMALL)
-                    .color(look.muted)
-                    .truncate(),
-            );
-        }
-        _ => {}
-    }
+    let message = item.message.filter(|preview| !preview.is_empty());
+    let line = match message {
+        Some(preview) => format!("{about} \u{b7} {preview}"),
+        None if item.friend.is_none() => tr("Open to read their message").to_owned(),
+        None => about.to_owned(),
+    };
+    let ink = if spam {
+        look.danger
+    } else if item.unread {
+        look.text
+    } else {
+        look.secondary
+    };
     let mut r = row()
         .key(format!("request/{}", item.id))
         .w_full()
+        .h(ROW)
         .px(10.0)
-        .py(8.0)
+        .pt(2.0)
         .gap(10.0)
         .items_center()
         .radius(8.0)
-        .fill(look.raised)
-        .child(avatar(w, item.avatar, item.name, 36.0, None, look.raised))
-        .child(info);
+        .hover(look.hover)
+        .child(
+            el().pin(Some(10.), Some(0.), Some(10.), None)
+                .h(1.)
+                .fill(look.line),
+        )
+        .child(avatar(w, item.avatar, item.name, 32.0, None, look.chat).mr(2.0))
+        .child(
+            col()
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0)
+                .child(
+                    text(item.name)
+                        .font(type_::NAME)
+                        .color(look.text)
+                        .truncate(),
+                )
+                .child(text(line).font(STATUS).color(ink).truncate()),
+        );
     if let Some(room) = item.room {
         let room_id = room.to_owned();
-        r = r
-            .role("button")
-            .label(item.name)
-            .focusable(true)
-            .hover(look.hover)
-            .on_press(move |w: &mut Window, _: &mut Tx| {
+        r = r.role("button").label(item.name).focusable(true).on_press(
+            move |w: &mut Window, _: &mut Tx| {
                 w.dispatch(Action::SelectRoom(room_id.clone()));
-            });
+            },
+        );
     }
     if item.unread {
         r = r.child(
@@ -278,25 +271,33 @@ fn request_item(w: &Window, item: &RequestRow<'_>, spam: bool) -> El {
                 .radius(4.0),
         );
     }
-    if item.friend == Some(true) {
+    let round = |key: String, icon: &'static Icon, label: &str, press: fn(&mut Window, String)| {
         let id = item.id.to_owned();
-        r = r.child(small_button(
+        icons::ghost_button(
             look,
+            key,
+            icon,
+            label,
+            (36., 20.),
+            look.secondary,
+            Some(move |w: &mut Window| press(w, id.clone())),
+        )
+        .radius(18.)
+    };
+    if item.friend == Some(true) {
+        r = r.child(round(
             format!("request-accept/{}", item.id),
+            &icons::CHECK,
             tr("Accept"),
-            Kind::Primary,
-            move |w| w.dispatch(Action::Befriend(id.clone())),
+            |w, id| w.dispatch(Action::Befriend(id)),
         ));
     }
     if let Some(incoming) = item.friend {
-        let id = item.id.to_owned();
-        let label = if incoming { tr("Ignore") } else { tr("Cancel") };
-        r = r.child(small_button(
-            look,
+        r = r.child(round(
             format!("request-remove/{}", item.id),
-            label,
-            Kind::Plain,
-            move |w| w.dispatch(Action::RemoveFriendRequest(id.clone())),
+            &icons::X,
+            if incoming { tr("Ignore") } else { tr("Cancel") },
+            |w, id| w.dispatch(Action::RemoveFriendRequest(id)),
         ));
     }
     r

@@ -52,11 +52,10 @@ pub(super) fn first_line(markdown: &str, mut each: impl FnMut(&str, bool)) {
     }
 }
 
-/// A Markdown body as plain text for a notification: its paragraphs and list items on
-/// lines of their own, cut at about 300 characters.
-pub fn notification_text(markdown: &str) -> String {
+/// A Markdown body as plain text, its paragraphs and list items on lines of
+/// their own.
+pub fn plain_text(markdown: &str) -> String {
     use pulldown_cmark::{Event, Parser, TagEnd};
-    const LIMIT: usize = 300;
     let mut text = String::new();
     for event in Parser::new(markdown) {
         match event {
@@ -71,9 +70,17 @@ pub fn notification_text(markdown: &str) -> String {
             _ => {}
         }
     }
-    let text = text.trim_end();
+    text.truncate(text.trim_end().len());
+    text
+}
+
+/// A Markdown body as plain text for a notification: [`plain_text`], cut at
+/// about 300 characters.
+pub fn notification_text(markdown: &str) -> String {
+    const LIMIT: usize = 300;
+    let text = plain_text(markdown);
     match text.char_indices().nth(LIMIT) {
         Some((cut, _)) => format!("{}…", text[..cut].trim_end()),
-        None => text.to_owned(),
+        None => text,
     }
 }

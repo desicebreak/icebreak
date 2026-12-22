@@ -161,6 +161,6 @@ pub(super) fn server_choice(w: &Window) -> El {
         .w_full()
         .max_w(360.0)
         .gap(8.0)
-        .child(form::heading(look, tr("SERVER")))
+        .child(form::heading(look, tr("Server")))
         .child(dropdown)
 }

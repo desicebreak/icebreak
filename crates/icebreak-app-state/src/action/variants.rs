@@ -12,6 +12,10 @@ pub enum Action {
     Place(PlaceAction),
     /// Server settings, sign-in checks, person dialogs and Discord accounts.
     Settings(SettingsAction),
+    /// The dialog that reports a message.
+    Report(ReportAction),
+    /// Reading a message aloud.
+    Speech(SpeechAction),
     /// The rows of a Discord server channel's member list in view, `first`
     /// to `last` of [`AppState::member_rows`], which Discord sends.
     MemberRowsInView {
@@ -316,6 +320,8 @@ pub enum Action {
     /// Asks for this account's recent Discord mentions, as its Mentions
     /// inbox lists them under its filter.
     LoadRecentMentions(icebreak_model::chat::MentionsQuery),
+    /// Discord's For Later: bookmarks and reminders.
+    Saved(super::SavedAction),
     /// Pictures the picker draws that are not on screen, by address, which it
     /// shows once they come.
     WantedPictures(Vec<String>),

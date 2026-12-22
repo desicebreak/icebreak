@@ -124,4 +124,6 @@ fn emojis_now(app: &mut Application, upload: bool, list: Vec<ServerEmoji>) {
 }
 
 mod emoji_pages;
+mod launcher;
 mod sticker_pages;
+mod top_emojis;

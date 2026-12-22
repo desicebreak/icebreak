@@ -27,12 +27,14 @@ use std::cell::OnceCell;
 
 mod actions;
 mod helpers;
+mod launch;
 #[cfg(test)]
 mod tests;
 
 use helpers::SlashHelpers;
 
 pub use actions::SlashActions;
+pub use launch::LaunchActions;
 /// What the window asks of this area.
 pub trait SlashQueries {
     /// What the picker says above `rows`, [`Self::command_rows`]'s, or in

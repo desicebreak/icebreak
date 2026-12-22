@@ -4,8 +4,6 @@
 
 use crate::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use crate::picker::WindowPicker;
-use icebreak_app_account::prelude::*;
-use icebreak_app_expressions::prelude::*;
 use icebreak_app_state::{Action, AppState, SettingsAction};
 use icebreak_model::{capability::Capability, chat::ChatRoom, network::Network};
 #[cfg(not(feature = "plugins"))]
@@ -233,7 +231,7 @@ fn tool(w: &Window, key: &str, label: &str, icon: &'static Icon, lit: bool, on: 
         .role("button")
         .label(label)
         .help(label)
-        .size(36.0, 36.0)
+        .size(32.0, 32.0)
         .center()
         .radius(8.0)
         .fill(if lit { look.active } else { look.field })
@@ -270,7 +268,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         .grow(1.0)
         .min_w(0.0)
         .min_h(44.0)
-        .px(12.0)
+        .px(4.0)
         .py(12.0)
         .radius(8.0)
         .fill(look.field);
@@ -290,48 +288,40 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
                 |w: &mut Window, id, _, _| w.plugin_field_picked(id),
             );
     }
-    let mut input_row = row().w_full().gap(8.0).items_center();
-    if !inert {
-        let tools_open = w.composer_tools.tools_open;
-        let plus = w.client.app.can_start_threads() || w.client.app.can_create_polls();
-        if !w.plugin_hides(Part::ComposerPlus) {
-            input_row = input_row.child(
-                tool(
-                    w,
-                    "composer/tools-toggle",
-                    if plus {
-                        tr("More options")
-                    } else {
-                        tr("Attach files")
-                    },
-                    &icons::ADD,
-                    tools_open,
-                    true,
-                )
-                .on_press(|w: &mut Window| {
-                    w.composer_tools.tools_open = !w.composer_tools.tools_open;
-                }),
-            );
-        }
-        if state.can_attach() {
-            input_row = input_row.child(
-                tool(
-                    w,
-                    "composer/attach",
-                    tr("Upload a File"),
-                    &icons::FILE,
-                    false,
-                    true,
-                )
-                .on_press(|w: &mut Window| {
-                    w.attach_files(icebreak_rune_kit::uploads::Place::Channel);
-                }),
-            );
-        }
+    let mut input_row = row()
+        .w_full()
+        .min_h(58.0)
+        .key("composer/input-row")
+        .on_layout(|w: &mut Window, bounds: [f32; 4]| {
+            w.picker.composer_bounds = Some(bounds);
+        })
+        .px(12.0)
+        .gap(if w.compact() { 2.0 } else { 8.0 })
+        .items_center()
+        .radius(8.0)
+        .fill(look.field)
+        .border(1.0, look.line);
+    if !w.plugin_hides(Part::ComposerPlus) {
+        input_row = input_row.child(if !inert && crate::plus_menu::offers(w) {
+            tool(
+                w,
+                "composer/tools-toggle",
+                tr("More options"),
+                &icons::ADD,
+                w.composer_tools.tools_open,
+                true,
+            )
+            .on_press(crate::plus_menu::press)
+        } else {
+            el().key("composer/tools-disabled")
+                .size(32., 32.)
+                .center()
+                .child(icons::draw(&icons::ADD, 22., look.faint))
+        });
     }
     input_row = input_row.child(field);
     if !inert {
-        input_row = buttons(w, input_row, &chrome);
+        input_row = buttons(w, room, input_row, &chrome);
     }
     let mut frame = col().key("composer/frame").w_full();
     if let Some(strip) = strip(w, &chrome) {
@@ -346,9 +336,6 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     }
     if let Some(pills) = crate::commands::pills_bar(w) {
         frame = frame.child(pills);
-    }
-    if let Some(tools) = composer_tools::tools_bar(w) {
-        frame = frame.child(tools);
     }
     if let Some(preview) = preview(w) {
         frame = frame.child(preview);
@@ -367,27 +354,30 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     } else {
         state.typing_line().iter().map(|piece| piece.0).collect()
     };
-    frame.child(row().w_full().px(16.0).child(input_row)).child(
-        el().w_full().h(20.0).px(16.0).pb(4.0).child(
-            text(typing)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .truncate(),
-        ),
-    )
+    frame
+        .pb(8.0)
+        .child(
+            el().w_full().h(16.0).px(16.0).child(
+                text(typing)
+                    .font(type_::SMALL)
+                    .color(look.secondary)
+                    .truncate(),
+            ),
+        )
+        .child(row().w_full().px(8.0).child(input_row))
 }
 
 fn look_of(w: &Window, room: &ChatRoom) -> Look {
     look(w.client.state(), Some(room))
 }
 
-/// The buttons at the field's end: the formatting preview, the voice
-/// message, the GIFs, the stickers and the emoji.
-fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
+/// The buttons at the field's end: the preview of a draft's formatting, the
+/// GIFs, the stickers, the emoji and the apps.
+fn buttons(w: &Window, room: &ChatRoom, mut input_row: El, chrome: &Look) -> El {
     let state = w.client.state();
     let shown = w.areas.chrome.preview;
     let filled = !w.composer.text.trim().is_empty();
-    if state.command_draft().is_none() {
+    if filled && state.command_draft().is_none() {
         input_row = input_row.child(
             tool(
                 w,
@@ -399,25 +389,12 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 },
                 if shown { &icons::EYE_OFF } else { &icons::EYE },
                 shown,
-                chrome.enabled && filled,
+                chrome.enabled,
             )
             .on_press(|w: &mut Window| w.areas.chrome.preview = !w.areas.chrome.preview),
         );
     }
-    if chrome.enabled && w.client.app.can_record_voice_messages() {
-        input_row = input_row.child(
-            tool(
-                w,
-                "composer/record",
-                tr("Record voice message"),
-                &icons::MIC,
-                false,
-                true,
-            )
-            .on_press(|w: &mut Window| w.dispatch(Action::StartVoiceRecording)),
-        );
-    }
-    let picker = w.picker.open;
+    let open = |tab| w.picker.open && w.picker.tab == tab;
     if state.can_pick_gifs() && !w.plugin_hides(Part::ComposerGif) {
         input_row = input_row.child(
             tool(
@@ -425,7 +402,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 "composer/gif",
                 tr("Open GIF picker"),
                 &icons::GIF,
-                false,
+                open(crate::picker::PickerTab::Gifs),
                 true,
             )
             .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Gifs)),
@@ -438,7 +415,7 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
                 "composer/sticker",
                 tr("Open sticker picker"),
                 &icons::STICKER,
-                false,
+                open(crate::picker::PickerTab::Stickers),
                 true,
             )
             .on_press(|w: &mut Window| {
@@ -446,20 +423,33 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
             }),
         );
     }
-    if w.plugin_hides(Part::ComposerEmoji) {
-        return input_row;
+    if !w.plugin_hides(Part::ComposerEmoji) {
+        input_row = input_row.child(
+            tool(
+                w,
+                "composer/emoji-toggle",
+                tr("Add an emoji"),
+                &icons::SMILE,
+                open(crate::picker::PickerTab::Emoji),
+                true,
+            )
+            .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Emoji)),
+        );
     }
-    input_row.child(
-        tool(
-            w,
-            "composer/emoji-toggle",
-            tr("Add an emoji"),
-            &icons::SMILE,
-            picker,
-            true,
-        )
-        .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Emoji)),
-    )
+    if room.capabilities.contains(Capability::Commands) {
+        input_row = input_row.child(
+            tool(
+                w,
+                "composer/apps",
+                tr("Apps"),
+                &icons::APPS,
+                w.composer_tools.apps_open,
+                true,
+            )
+            .on_press(crate::app_launcher::press),
+        );
+    }
+    input_row
 }
 
 /// The draft as it will read once sent, under the bars.

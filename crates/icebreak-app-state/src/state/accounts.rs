@@ -9,6 +9,7 @@ use icebreak_model::chat::{
 use icebreak_model::network::AccountKey;
 use icebreak_protocol::chat::{AccountView, DiscordAccount};
 use smallvec::SmallVec;
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// One account's state in the app. Today a build has one account per
@@ -70,6 +71,10 @@ pub struct AccountState {
     /// Its favourite emoji and the emoji it uses, which the emoji picker
     /// shows first.
     pub emojis: DiscordEmojiLists,
+    /// The emoji each server uses most, by its id, the most used first;
+    /// empty while asked for, or when they didn't come. A server in it isn't
+    /// asked about again.
+    pub top_emojis: HashMap<String, Vec<String>>,
     /// An account of this network is linked on this device, whether or not
     /// it's connected, and adding one, while that's under way.
     pub linked: bool,
@@ -126,6 +131,7 @@ impl AccountState {
             favorites_visible: false,
             favorites_muted: false,
             emojis: DiscordEmojiLists::default(),
+            top_emojis: HashMap::new(),
             linked: false,
             sign_in: None,
             saved: Vec::new(),
@@ -160,6 +166,7 @@ impl AccountState {
         self.playing = None;
         self.activities = Activities::default();
         self.join_sounds = Arc::default();
+        self.top_emojis = HashMap::new();
     }
 }
 

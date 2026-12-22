@@ -109,3 +109,16 @@ it couldn't, and Close, or Cancel beside its main button.
   for, the server it's added to (a list to choose from, or the one its
   link names), the address Discord sends on to with Copy where Icebreak
   won't open it, and Authorize.
+
+## Report Message
+
+A message's Report Message opens a dialog that shows Discord's report menu
+one page at a time (`crates/icebreak-rune-timeline/src/report/`): the page's
+title and words, its elements (the message, checkboxes, a dropdown, text
+fields with their limit, links, a number to text, the choices taken so far),
+its choices with a chevron, then Back, Cancel and the page's Next, Submit
+Report or Done. A tall page scrolls between the title and the buttons. While
+the menu loads or a report goes, the dialog says so; a failure shows its
+reason with Retry. Escape closes an open dropdown, then the dialog, as
+Cancel and a click outside do. See
+[reporting a message](../discord/messages.md#reporting-a-message).

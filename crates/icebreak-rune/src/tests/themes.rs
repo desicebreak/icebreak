@@ -183,3 +183,23 @@ fn the_applied_packages_options_are_kept_where_they_differ_from_the_default() {
         runtime.state.prefs.get("theme_options").expect("kept");
     assert_eq!(kept["pkg"]["dim"], true);
 }
+
+#[test]
+fn appearance_swatches_and_account_link_work_at_narrow_desktop_width() {
+    let mut rt = preview();
+    rt.set_viewport((900., 720.), 1.);
+    open(&mut rt, "appearance");
+    let swatch = rt
+        .elements()
+        .into_iter()
+        .find(|e| e.key.as_deref() == Some("settings/theme/midnight"))
+        .expect("Midnight");
+    assert_eq!(&swatch.rect[2..], &[48., 48.]);
+    super::press(&mut rt, "settings/identity");
+    assert_eq!(
+        rt.state.settings.section,
+        icebreak_rune_settings::settings::Section::Account
+    );
+    super::press(&mut rt, "settings/close");
+    assert!(!rt.state.settings.open);
+}

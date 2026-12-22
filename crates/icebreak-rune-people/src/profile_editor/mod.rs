@@ -293,16 +293,16 @@ pub(super) fn preview(w: &Window, core: &ProfileEditor, width: f32) -> El {
         .unwrap_or_else(|| el().w_full().h(84.0).fill(ground));
     let avatar = picture(w, core, ProfilePicture::Avatar, (72.0, 72.0), 36.0)
         .unwrap_or_else(|| icebreak_rune_kit::widgets::initials(look, &name, 72.0));
-    let name_ink = core
-        .name_style()
+    let styled = core.name_style();
+    let font = styled.map_or(11, |style| style.font);
+    let name_ink = styled
         .and_then(|style| style.colors().first().copied())
         .map_or(look.text, rgb);
-    let mut details = col()
-        .w_full()
-        .padding(16.0)
-        .pt(44.0)
-        .gap(6.0)
-        .child(text(name).font(type_::TITLE).color(name_ink).wrap());
+    let mut details = col().w_full().padding(16.0).pt(44.0).gap(6.0).child(
+        icebreak_rune_kit::fonts::name_text(font, &name, type_::TITLE)
+            .color(name_ink)
+            .wrap(),
+    );
     if let Some(handle) = own.map(|own| own.handle.as_str()).filter(|h| !h.is_empty()) {
         details = details.child(
             text(handle.to_owned())

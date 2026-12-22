@@ -12,6 +12,7 @@ mod apps;
 mod command;
 mod event;
 mod profile;
+mod saved;
 mod services;
 mod settings;
 mod view;
@@ -44,6 +45,7 @@ pub use event::{
 pub use profile::{
     MemberChange, OwnProfile, PickedPicture, ProfileChange, ProfilePicture, RelationshipChange,
 };
+pub use saved::{SavedCommand, SavedEvent};
 pub use services::{ADDABLE as ADDABLE_SERVICES, service_colour, service_name};
 pub use settings::{
     AuditChange, AuditEntry, AuditLog, AuditQuery, AuditUser, Ban, ChannelOverwrite, GuildSettings,

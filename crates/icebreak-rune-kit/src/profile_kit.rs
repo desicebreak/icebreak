@@ -13,7 +13,8 @@ use crate::{
 };
 
 /// `body` as a dialog `width` wide over the dimmed window; a press outside
-/// it, or Escape in the area's hook, ends it with `dismiss`.
+/// it, or Escape in the area's hook, ends it with `dismiss`. The dialog takes
+/// the presses on its own ground, which would otherwise reach the dim.
 pub fn modal(key: &str, width: f32, body: El, dismiss: fn(&mut Window)) -> El {
     el().w_full()
         .h_full()
@@ -27,10 +28,13 @@ pub fn modal(key: &str, width: f32, body: El, dismiss: fn(&mut Window)) -> El {
                 .on_press(dismiss),
         )
         .child(
-            el().w_full()
-                .h_full()
-                .center()
-                .child(body.key(key.to_owned()).w(width).max_h(640.0).min_h(0.0)),
+            el().w_full().h_full().center().child(
+                body.key(key.to_owned())
+                    .w(width)
+                    .max_h(640.0)
+                    .min_h(0.0)
+                    .on_press(|_: &mut Window| {}),
+            ),
         )
 }
 

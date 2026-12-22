@@ -19,19 +19,19 @@ use crate::{desktop::Around, window::Window};
 
 /// What the window asked of the fake desktop.
 #[derive(Default)]
-struct Seen {
+pub(super) struct Seen {
     tell: Option<Tell>,
     /// Each notification's room, and whether it said what the message says.
-    notified: Vec<(String, bool)>,
+    pub(super) notified: Vec<(String, bool)>,
     /// Each time the tray was told (unread, in a call).
     tray: Vec<(bool, bool)>,
 }
 
 #[derive(Clone, Default)]
-struct Fake(Arc<Mutex<Seen>>);
+pub(super) struct Fake(Arc<Mutex<Seen>>);
 
 impl Fake {
-    fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
+    pub(super) fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
         self.0.lock().unwrap()
     }
 }
@@ -71,7 +71,7 @@ impl Desktop for Fake {
 }
 
 /// The preview with the fake desktop around it.
-fn with_fake() -> (rune::Runtime<Window>, Fake) {
+pub(super) fn with_fake() -> (rune::Runtime<Window>, Fake) {
     let mut runtime = preview();
     let fake = Fake::default();
     runtime.state.around = Around::for_tests(Arc::new(fake.clone()));
@@ -162,7 +162,7 @@ fn notifications_and_closing_into_the_tray_are_kept() {
         "what they say rests with them"
     );
 
-    press(&mut runtime, "settings/nav/window");
+    super::settings_catalog::tap(&mut runtime, "settings/nav/window");
     press(&mut runtime, "settings/close-to-tray");
     assert!(!runtime.state.prefs.close_to_tray);
     assert!(
@@ -172,4 +172,68 @@ fn notifications_and_closing_into_the_tray_are_kept() {
 
     let kept = icebreak_rune_kit::prefs::Prefs::load(runtime.state.client.root());
     assert!(!kept.notifications && !kept.notification_text && !kept.close_to_tray);
+}
+
+#[test]
+fn a_long_status_leaves_the_panes_their_width() {
+    let mut runtime = super::title_bar::with_bar(false, true);
+    let state = &mut runtime.state.client.app.state;
+    // Out of the preview, which says "Local only" there.
+    state.preview = false;
+    state.primary_mut().signed_in = Some("1".to_owned());
+    state.online = true;
+    state.discord_mut().custom_status = Some(icebreak_model::chat::CustomStatus {
+        text: "a status much longer than the sidebar is wide ".repeat(6),
+        emoji: None,
+        emoji_id: None,
+        expires_at_ms: None,
+    });
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    let elements = runtime.elements();
+    let rect = |key: &str| {
+        elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    assert_eq!(rect("navigation")[2], 376.0);
+    assert_eq!(rect("sidebar/account"), [8.0, 694.0, 360.0, 58.0]);
+}
+
+#[test]
+fn desktop_chat_and_overlays_align_with_the_window_and_input() {
+    let mut runtime = super::title_bar::with_bar(false, true);
+    let bounds = |rt: &rune::Runtime<crate::window::Window>, key: &str| {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    assert_eq!(
+        bounds(&runtime, "conversation/header"),
+        [376.0, 32.0, 744.0, 49.0]
+    );
+    assert_eq!(bounds(&runtime, "members"), [856.0, 82.0, 264.0, 678.0]);
+    let input = bounds(&runtime, "composer/input-row");
+    assert_eq!(input, [384.0, 694.0, 463.0, 58.0]);
+    assert_eq!(bounds(&runtime, "sidebar/account")[1], input[1]);
+    super::press(&mut runtime, "composer/emoji-toggle");
+    let [x, y, width, height] = bounds(&runtime, "picker/modal");
+    assert_eq!([width, height], [498.0, 486.0]);
+    assert_eq!(x + width, input[0] + input[2] - 24.0);
+    assert_eq!(y + height, input[1] - 8.0);
+    assert!(runtime.find("picker/close").is_none());
+    let [sx, sy, sw, sh] = bounds(&runtime, "picker/search-box");
+    assert_eq!([sx, sy, sh], [x + 17., y + 59., 40.]);
+    assert!(sw <= width - 34.);
+    runtime.key(rune::KeyEvent {
+        key: rune::Key::Escape,
+        mods: rune::Mods::default(),
+    });
+    runtime.frame(1. / 60.);
+    super::press(&mut runtime, "account/settings");
+    assert_eq!(bounds(&runtime, "settings"), [40.0, 40.0, 1040.0, 680.0]);
 }

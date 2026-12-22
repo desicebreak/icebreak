@@ -9,6 +9,45 @@ use crate::{
     window::Window,
 };
 
+/// Rune sizes the outer menu to the room beside its anchor. Only the
+/// viewport shrinks, leaving every action at its natural height.
+pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {
+    col()
+        .key(key)
+        .w(width)
+        .padding(8.0)
+        .radius(8.0)
+        .fill(look.panel)
+        .border(1.0, look.line)
+        .child(
+            col()
+                .key(format!("{key}/scroll"))
+                .w_full()
+                .shrink()
+                .min_h(0.0)
+                .scroll(rune::ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(rows),
+        )
+}
+
+/// A short text centred line by line. Rune wraps a text to the left, so its
+/// words are a wrapping row's.
+pub fn centered(words: &str, font: rune::TextStyle, ink: rune::Color) -> El {
+    row()
+        .w_full()
+        .label(words)
+        .flex_wrap()
+        .justify_center()
+        .gap(font.size * 0.27)
+        .children(
+            words
+                .split_whitespace()
+                .map(|word| text(word).font(font).color(ink)),
+        )
+}
+
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -99,9 +138,18 @@ pub fn line(look: &Look) -> El {
     el().w_full().h(1.0).fill(look.line)
 }
 
-/// A round picture's stand-in: the name's first letter on the avatar
-/// ground, until pictures are ported.
-pub fn initials(look: &Look, name: &str, side: f32) -> El {
+/// A white initial on a stable tint while no avatar picture is available.
+pub fn initials(_look: &Look, name: &str, side: f32) -> El {
+    const TINTS: [u32; 8] = [
+        0xc2554d, 0xb86e22, 0x3a9357, 0x2b8a98, 0x4a74c9, 0x7a5fc9, 0xb34f8c, 0x646b7a,
+    ];
+    // Match the Iced palette and FNV-1a name hash without allocating a lowercase name.
+    let mut hash = 0x811c_9dc5_u32;
+    for ch in name.chars().flat_map(char::to_lowercase) {
+        for byte in ch.encode_utf8(&mut [0; 4]).bytes() {
+            hash = (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193);
+        }
+    }
     let letter: String = name
         .chars()
         .find(|c| c.is_alphanumeric())
@@ -109,12 +157,12 @@ pub fn initials(look: &Look, name: &str, side: f32) -> El {
         .collect();
     el().size(side, side)
         .radius(side / 2.0)
-        .fill(look.avatar)
+        .fill(rgb(TINTS[(hash >> 20) as usize % TINTS.len()]))
         .center()
         .child(
             text(letter.to_uppercase())
-                .font(type_::NAME)
-                .color(look.text),
+                .font(rune::TextStyle::new(side * 0.4, 500.0))
+                .color(rgb(0xffffff)),
         )
 }
 
@@ -137,28 +185,71 @@ pub fn avatar(
     ring: Color,
 ) -> El {
     let look = &w.look;
-    let mut face = el().size(side, side).child(
+    let face = el().size(side, side).child(
         w.icon(address, side, side / 2.0)
             .unwrap_or_else(|| initials(look, name, side)),
     );
-    if let Some(presence) = presence {
-        let outer = (side * 0.375).clamp(12.0, 18.0);
-        let inner = outer - 4.0;
-        let offset = side - outer + 1.0;
-        face = face.child(
-            el().size(outer, outer)
-                .absolute(offset, offset)
-                .radius(outer / 2.0)
-                .fill(ring)
-                .center()
-                .child(
-                    el().size(inner, inner)
-                        .radius(inner / 2.0)
-                        .fill(presence_color(look, presence)),
-                ),
-        );
-    }
-    face
+    with_presence(face, look, side, presence, ring)
+}
+
+/// Paint presence last so decorations cannot cover it. The cutouts use
+/// the same colour as the ring, including on a transparent avatar.
+pub fn with_presence(
+    face: El,
+    look: &Look,
+    side: f32,
+    presence: Option<Presence>,
+    ring: Color,
+) -> El {
+    let Some(status) = presence else { return face };
+    let d = (side * 0.3125).clamp(8., 14.);
+    let outer = d + 4.;
+    let offset = side - outer + 2.;
+    let ink = presence_color(look, status);
+    let dot = el().size(d, d).radius(d / 2.).fill(ink).center();
+    let mark = match status {
+        Presence::Online => dot,
+        Presence::Idle => dot.key("presence/idle").child(
+            el().absolute(-d * 0.08, -d * 0.08)
+                .size(d * 0.76, d * 0.76)
+                .radius(d / 2.)
+                .fill(ring),
+        ),
+        Presence::DoNotDisturb => dot
+            .key("presence/dnd")
+            .child(el().size(d * 0.66, d * 0.2).radius(d * 0.1).fill(ring)),
+        Presence::Offline => dot
+            .key("presence/offline")
+            .child(el().size(d * 0.5, d * 0.5).radius(d * 0.25).fill(ring)),
+        Presence::Mobile => {
+            let phone = col()
+                .key("presence/mobile")
+                .size(d, d * 1.5)
+                .radius(2.)
+                .fill(ink)
+                .items_center()
+                .pt(d * 0.15)
+                .gap(d * 0.1)
+                .child(el().size(d * 0.7, d * 0.9).radius(1.).fill(ring))
+                .child(el().size(d * 0.2, d * 0.2).radius(d * 0.1).fill(ring));
+            return face.child(
+                el().size(outer, d * 1.5 + 4.)
+                    .absolute(offset, offset - d * 0.5)
+                    .radius(4.)
+                    .fill(ring)
+                    .center()
+                    .child(phone),
+            );
+        }
+    };
+    face.child(
+        el().size(outer, outer)
+            .absolute(offset, offset)
+            .radius(outer / 2.)
+            .fill(ring)
+            .center()
+            .child(mark),
+    )
 }
 
 /// The red pill with a count of mentions.

@@ -19,6 +19,11 @@ pub struct Ui {
     pub found: Option<Key>,
     /// The cards that fold, opened.
     pub unfolded: Vec<Card>,
+    /// The page's card marked under its row in the list: the one pressed,
+    /// or the highest whose title shows.
+    pub anchor: Option<Card>,
+    /// The cards whose titles show.
+    pub showing: Vec<Card>,
     /// Voice: the Discord gate's meter while the page shows, which plays
     /// the microphone back while the mic test runs.
     pub gate: Option<GateMeter>,

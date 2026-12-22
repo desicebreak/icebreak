@@ -34,6 +34,7 @@ pub mod onboarding;
 pub mod profile;
 pub mod profile_effect;
 pub mod ready;
+pub mod saved;
 pub mod scheduled_event;
 pub mod search;
 pub mod server_marks;
