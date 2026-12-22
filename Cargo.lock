@@ -4970,6 +4970,7 @@ dependencies = [
  "async-io",
  "cc",
  "cros-libva",
+ "ffmpeg-src",
  "jni 0.21.1",
  "libloading",
  "ndk",
@@ -4985,6 +4986,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-server",
+ "windows 0.62.2",
  "x11rb",
 ]
 
@@ -9681,7 +9683,6 @@ dependencies = [
 [[package]]
 name = "rune"
 version = "0.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
 dependencies = [
  "bytemuck",
  "js-sys",

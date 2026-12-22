@@ -126,10 +126,10 @@ pub fn panel(w: &Window) -> El {
         .color(look.text)
         .grow(1.0)
         .min_w(0.0)
-        .h(38.0)
         .px(12.0)
         .radius(8.0)
         .fill(look.field);
+    input = w.message_field(input, 38.0);
     if !read_only {
         input = input
             .on_edit(|w: &mut Window| &mut w.threads_ui.aside_composer)
@@ -146,7 +146,7 @@ pub fn panel(w: &Window) -> El {
                 .role("button")
                 .label(tr("Attach files"))
                 .focusable(true)
-                .size(36.0, 36.0)
+                .size(w.tap(36.0), w.tap(36.0))
                 .center()
                 .radius(8.0)
                 .fill(look.field)
@@ -157,7 +157,12 @@ pub fn panel(w: &Window) -> El {
                 .child(rune::icon(&icons::FILE, 16.0).color(look.secondary)),
         );
     }
-    composer_box = composer_box.child(input_row.child(input));
+    input_row = input_row.child(input);
+    let written = !w.threads_ui.aside_composer.text.trim().is_empty();
+    if !read_only && w.compact() && (written || !state.aside_staged().is_empty()) {
+        input_row = input_row.child(w.send_button("aside/send", true, |w| w.send_aside()));
+    }
+    composer_box = composer_box.child(input_row);
 
     col()
         .key("aside/panel")

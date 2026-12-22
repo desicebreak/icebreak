@@ -39,6 +39,8 @@ pub struct Mobile {
     /// for the sheet that shows them.
     pub tools: RefCell<Option<El>>,
     pub layout: Cell<Layout>,
+    /// Whether the system bars were last told the theme under them is dark.
+    pub bars_dark: Option<bool>,
 }
 
 impl Mobile {

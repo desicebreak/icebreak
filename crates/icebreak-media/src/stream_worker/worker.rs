@@ -183,7 +183,7 @@ impl Worker {
         // A window that said it draws on the CPU shows no video; one that
         // hasn't said, as in tests, gets the CPU's pictures.
         let sound_only = cfg!(target_os = "linux") && display.as_ref().is_some_and(|d| !d.gpu);
-        let gpu = window_gpu(&transport, display.filter(|_| !sound_only), &frames)?;
+        let gpu = watching_gpu(&transport, display.filter(|_| !sound_only), &frames)?;
         let job = Job::Watch {
             server: server.clone(),
             frames: path,
@@ -317,6 +317,9 @@ impl Worker {
     }
 }
 
+#[cfg(not(d3d11va))]
+use window_gpu as watching_gpu;
+
 /// The window's GPU, for a worker process to decode or encode on, and the
 /// end of the socket the worker sends the window its pictures over; none
 /// where the window hasn't named its GPU, off Linux, and on a thread, which
@@ -349,4 +352,29 @@ fn window_gpu(
     _: &Frames,
 ) -> Result<WindowGpu> {
     Ok(None)
+}
+
+/// As [`window_gpu`], for a watched stream on Windows: the shared memory the
+/// window takes its pictures from, which names its adapter.
+#[cfg(d3d11va)]
+fn watching_gpu(
+    transport: &Transport,
+    display: Option<icebreak_media_hw::display::Display>,
+    frames: &Frames,
+) -> Result<WindowGpu> {
+    display
+        .filter(|display| display.gpu && matches!(transport, Transport::Process(_)))
+        .and_then(|display| display.adapter)
+        .map(|adapter| {
+            let receiver = icebreak_media_hw::win::Receiver::new()?;
+            receiver.set_adapter(adapter);
+            let target = GpuTarget {
+                node: PathBuf::new(),
+                importable: Vec::new(),
+                pictures: receiver.name().to_owned(),
+            };
+            frames.set_gpu(receiver);
+            Ok((target, ()))
+        })
+        .transpose()
 }

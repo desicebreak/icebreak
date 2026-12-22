@@ -1,12 +1,20 @@
-//! Off Linux, where no GPU decodes streams yet: a watched stream decodes on
-//! the CPU, each picture scaled to the size the window draws it and written
-//! to the frames file as RGBA.
+//! Off Linux, what no GPU decodes of a watched stream: it decodes on the
+//! CPU, each picture scaled to the size the window draws it and written to
+//! the frames file as RGBA. Where the GPU decodes (Windows on x86-64),
+//! only VP8 does.
 
 use icebreak_discord_voice_net::stream_connection::ReceivedFrame;
 use icebreak_model::picture::Turn;
 
 use super::*;
 use crate::decode::Decoder;
+
+/// What the CPU decodes here, most wanted first.
+const DECODES: &[Codec] = if cfg!(d3d11va) {
+    &[Codec::Vp8]
+} else {
+    crate::decode::DECODES
+};
 
 #[derive(Default)]
 pub(super) struct CpuWatch {
@@ -22,13 +30,12 @@ impl CpuWatch {
         Some(Self::default())
     }
 
-    /// What the CPU decodes, most wanted first.
     pub(super) fn decodes(&self) -> Vec<Codec> {
-        crate::decode::DECODES.to_vec()
+        DECODES.to_vec()
     }
 
     pub(super) fn takes(&self, codec: Codec) -> bool {
-        crate::decode::DECODES.contains(&codec)
+        DECODES.contains(&codec)
     }
 
     pub(super) fn engine(&self) -> &str {

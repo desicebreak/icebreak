@@ -205,3 +205,22 @@ fn names_the_gpu_in_brackets() {
         assert_eq!(rows, [("GPU:", place.to_owned())], "{engine}");
     }
 }
+
+/// What Windows' decoder reports, its adapter's name with brackets of its
+/// own.
+#[test]
+fn names_the_windows_gpu_that_decodes() {
+    let watching = WatchStats {
+        decoder: "D3D11VA (Intel(R) UHD Graphics 770)".into(),
+        hardware: true,
+        ..Default::default()
+    };
+    let rows = watching_rows(&watching, english);
+    for row in [
+        ("Decoder:", "D3D11VA on the GPU"),
+        ("GPU:", "Intel(R) UHD Graphics 770"),
+        ("Pictures to the window:", "GPU buffers"),
+    ] {
+        assert!(rows.contains(&(row.0, row.1.to_owned())), "{row:?}");
+    }
+}

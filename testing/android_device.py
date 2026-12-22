@@ -10,6 +10,7 @@ events.
 import contextlib
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -35,11 +36,12 @@ LIMIT = '3G'
 # No emulator is booted with less than this much memory free.
 FLOOR_MIB = 5 * 1024
 INSPECT = 'icebreak-inspect'
-KEY_BACK, KEY_HOME, KEY_ENTER = 4, 3, 66
+KEY_BACK, KEY_HOME, KEY_ENTER, KEY_SHIFT = 4, 3, 66, 59
 # Where Android's own keyboard has its keys on this screen, in pixels: each
-# row's letters with the first one's centre, one key apart; then the space bar.
+# row's letters with the first one's centre, one key apart; then the space bar,
+# and the key at the lower right: Return, or Next or Go.
 KEY_ROWS = (('qwertyuiop', 55, 1690), ('asdfghjkl', 108, 1850), ('zxcvbnm', 216, 2015))
-KEY_PITCH, SPACE_BAR = 108, (540, 2180)
+KEY_PITCH, SPACE_BAR, RETURN_KEY = 108, (540, 2180), (995, 2180)
 
 
 class Failure(Exception):
@@ -305,11 +307,15 @@ class Device:
         x, y, width, height = element['rect']
         self.shell('input', 'tap', str(round((x + width / 2) * SCALE)), str(round((y + height / 2) * SCALE)))
 
-    def scroll_to(self, what, match, seconds=60):
-        """Swipes up until the element is in the screen's upper two thirds, and taps nothing."""
+    def bottom(self, element):
+        """Where the element ends, in the screen's pixels."""
+        return (element['rect'][1] + element['rect'][3]) * SCALE
+
+    def scroll_to(self, what, match, seconds=60, above=.66):
+        """Swipes up until the element is wholly in the screen's upper `above`, and taps nothing."""
         def shown():
             element = self.find(match)
-            if element and element['rect'] and (element['rect'][1] + element['rect'][3]) * SCALE < HEIGHT * .66:
+            if element and element['rect'] and self.bottom(element) < HEIGHT * above:
                 return element
             self.shell('input', 'swipe', str(WIDTH // 2), str(HEIGHT * 3 // 5), str(WIDTH // 2),
                        str(HEIGHT // 5), '400')
@@ -321,10 +327,9 @@ class Device:
         self.shell('input', 'text', "'" + text.replace(' ', '%s') + "'")
 
     def tap_keys(self, words):
-        """Types lowercase letters and spaces on the on-screen keyboard. The
-        composer can take `type_text`'s events, a hardware keyboard's, out of
-        order."""
-        keys = {' ': SPACE_BAR}
+        """Types lowercase letters, spaces and Returns on the on-screen
+        keyboard, which capitalises what it starts a sentence with."""
+        keys = {' ': SPACE_BAR, '\n': RETURN_KEY}
         for letters, left, y in KEY_ROWS:
             keys.update((letter, (left + at * KEY_PITCH, y)) for at, letter in enumerate(letters))
         self.shell(';'.join(f'input tap {keys[letter][0]} {keys[letter][1]}' for letter in words))
@@ -332,8 +337,28 @@ class Device:
     def key(self, code):
         self.shell('input', 'keyevent', str(code))
 
+    def chord(self, *codes):
+        """A hardware keyboard's keys held together."""
+        self.shell('input', 'keycombination', *map(str, codes))
+
     def keyboard_shown(self):
         return 'mInputShown=true' in self.shell('dumpsys', 'input_method', check=False)
+
+    def keyboard_top(self):
+        """Where the on-screen keyboard starts, in the screen's pixels, as
+        Android tells the windows under it; none while it is away."""
+        state = self.shell('dumpsys', 'window')
+        frames = re.findall(r'InsetsSource [^\n]*type=(?:ITYPE_)?ime\b[^\n]*?frame=\[\d+,(\d+)\]'
+                            r'[^\n]*?visible=true', state, re.IGNORECASE)
+        return min(map(int, frames), default=None)
+
+    def dark_bar_icons(self):
+        """Whether Android draws the status and navigation bars' icons dark
+        over the app."""
+        package = ACTIVITY.split('/')[0]
+        windows = self.shell('dumpsys', 'window', 'windows').split('Window #')
+        ours = ''.join(window for window in windows if f'package={package}' in window)
+        return 'LIGHT_STATUS_BARS' in ours and 'LIGHT_NAVIGATION_BARS' in ours
 
     def shot(self, name, settle=1.5):
         """A screenshot, after what's moving has had `settle` seconds."""

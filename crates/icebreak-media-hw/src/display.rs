@@ -1,8 +1,8 @@
 //! What the window draws with, as the rest of Icebreak needs to know it for
-//! video: whether it draws on the GPU at all, and on Linux which render node
-//! and which DMA-BUF formats it imports. The window says so once its GPU
-//! has started; a stream started before then, or in a window drawn on the
-//! CPU, has no hardware video.
+//! video: whether it draws on the GPU at all, on Windows which adapter, and
+//! on Linux which render node and which DMA-BUF formats it imports. The
+//! window says so once its GPU has started; a stream started before then, or
+//! in a window drawn on the CPU, has no hardware video.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -20,6 +20,10 @@ pub struct Display {
     pub render_node: Option<String>,
     /// The `(fourcc, modifier)` pairs the window imports.
     pub formats: Vec<(u32, u64)>,
+    /// The adapter the window draws on, as its LUID's high and low parts:
+    /// video decodes there, into textures the window opens.
+    #[cfg(windows)]
+    pub adapter: Option<(i32, u32)>,
 }
 
 static DISPLAY: Mutex<Option<Display>> = Mutex::new(None);

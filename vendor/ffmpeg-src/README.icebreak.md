@@ -1,12 +1,15 @@
 # FFmpeg for Icebreak
 
-Windows x64 builds FFmpeg 9.1 with NVENC, AMF and libx264 encoders and
-the HEVC decoder for streams and attachments. Linux uses the development
+Windows x64 builds FFmpeg 9.1 with NVENC, AMF and libx264 encoders, the HEVC
+decoder for streams and attachments, and the H.264, HEVC and AV1 decoders
+through Direct3D 11 (D3D11VA) for watched streams. FFmpeg's AV1 decoder has no
+software path: it decodes on the GPU only. Linux uses the development
 shell’s FFmpeg. The Linux configuration generated here is for rebuilding
 the source subset only.
 `crates/icebreak-media/native/hwenc.c` drives the encoders,
-`native/hwenc_d3d11.c` NVENC from Direct3D 11 textures (Windows is configured
-with D3D11VA for it), and `native/hevc.c` the stream decoder and `native/video_hevc.c` the file decoder.
+`native/hwenc_d3d11.c` NVENC from Direct3D 11 textures,
+`native/hevc.c` the CPU stream decoder, `native/video_hevc.c` the file decoder,
+and `../../crates/icebreak-media-hw/src/windows/decode.c` the D3D11VA decoders.
 
 `update.sh` makes everything here except `src/` and `patches/`. It downloads
 FFmpeg's release, nv-codec-headers 12.0.16.1 and AMD's AMF headers 1.5.2
@@ -63,6 +66,10 @@ folder only when an AMF encoder opens.
   bitrate only when it opens the encoder. AMF takes the target, peak and
   buffer size as it runs; the patch sets them before the next frame when
   the bitrate changes, the peak first when it rises.
+
+- `h264-qpel-renamed-symbols.patch`: the H.264 decoder's x86 code redefines two
+  assembly functions as macros, which dropped their prefix (`gen/rename.h`) and
+  didn't compile; the macros now call them through inline functions.
 
 ## Updating
 

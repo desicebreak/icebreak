@@ -108,18 +108,20 @@ pub(super) fn view(w: &Window, room: &ChatRoom, form_: &NewPost) -> El {
         fields = fields.child(guidelines(w, &topic.body));
     }
     fields = fields.child(
-        text_input(&w.forum_ui.post_body, type_::ROW)
-            .key("forum/post-body")
-            .label(tr("Enter a message..."))
-            .placeholder(tr("Enter a message..."), look.faint)
-            .align_y(Align::Center)
-            .color(look.text)
-            .w_full()
-            .h(44.0)
-            .px(12.0)
-            .radius(6.0)
-            .fill(look.field)
-            .on_edit(|w: &mut Window| &mut w.forum_ui.post_body),
+        w.message_field(
+            text_input(&w.forum_ui.post_body, type_::ROW)
+                .key("forum/post-body")
+                .label(tr("Enter a message..."))
+                .placeholder(tr("Enter a message..."), look.faint)
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .px(12.0)
+                .radius(6.0)
+                .fill(look.field)
+                .on_edit(|w: &mut Window| &mut w.forum_ui.post_body),
+            44.0,
+        ),
     );
     if let Some(tray) = uploads::tray(w) {
         fields = fields.child(tray);

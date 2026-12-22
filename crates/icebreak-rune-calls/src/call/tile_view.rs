@@ -110,27 +110,33 @@ pub fn watch_status(watching: &Watching) -> String {
     }
     if watching.undecodable {
         return if cfg!(target_os = "android") {
-            tr("This phone can't play this stream's video.")
+            tr("This phone can't play this stream's video.").to_owned()
         } else if cfg!(target_os = "ios") {
-            tr("This stream's video can't play on phones yet.")
+            tr("This stream's video can't play on phones yet.").to_owned()
         } else {
-            tr("This stream's video can't be decoded on this computer.")
-        }
-        .to_owned();
+            // Windows' CPU renderer shows only what the CPU decodes: say
+            // what turns the rest on.
+            video_unavailable()
+                .filter(|_| cfg!(all(windows, target_arch = "x86_64")))
+                .unwrap_or_else(|| {
+                    tr("This stream's video can't be decoded on this computer.").to_owned()
+                })
+        };
     }
     if watching.opening {
         i18n::fill(tr("Connecting to {}'s stream..."), &[&watching.name])
-    } else if let Some(why) = video_unavailable() {
+    } else if let Some(why) = video_unavailable().filter(|_| cfg!(target_os = "linux")) {
         why
     } else {
         i18n::fill(tr("Waiting for {}'s picture..."), &[&watching.name])
     }
 }
 
-/// Why no stream's video shows in this window, if none can: on Linux,
-/// where video decodes on the GPU, the CPU renderer shows none.
+/// Why no stream's video shows in this window, if none can: where video
+/// decodes on the GPU (Linux, and Windows but for VP8), the CPU renderer
+/// shows none.
 fn video_unavailable() -> Option<String> {
-    if !cfg!(target_os = "linux") {
+    if !cfg!(any(target_os = "linux", windows)) {
         return None;
     }
     let shown = display::get()?;

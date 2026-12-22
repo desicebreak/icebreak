@@ -27,7 +27,7 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use memmap2::MmapMut;
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", windows))]
 mod gpu;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"TKF2");
@@ -161,7 +161,7 @@ pub struct Frames {
     /// Pictures that stay on the GPU, from a worker that decodes in
     /// hardware. Pictures it decodes on the CPU still come through the
     /// slots.
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_os = "linux", target_os = "android", windows))]
     gpu: OnceLock<gpu::Receiver>,
 }
 
@@ -281,7 +281,7 @@ impl Frames {
             front: Mutex::new(2),
             name: Mutex::new(name),
             wish: Mutex::new(None),
-            #[cfg(any(target_os = "linux", target_os = "android"))]
+            #[cfg(any(target_os = "linux", target_os = "android", windows))]
             gpu: OnceLock::new(),
         }
     }
@@ -348,6 +348,14 @@ impl Frames {
         }
         #[cfg(not(target_os = "android"))]
         let _ = hidden;
+    }
+
+    /// Whether the pictures stay on the GPU: [`Self::take_gpu`] has them.
+    pub fn on_gpu(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "android", windows))]
+        return self.gpu.get().is_some();
+        #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+        false
     }
 
     /// Calls `show` with the newest frame's width, height and RGBA pixels,

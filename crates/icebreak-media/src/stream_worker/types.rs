@@ -54,9 +54,10 @@ pub enum Job {
         #[serde(default = "as_it_comes")]
         volume: f32,
         /// The GPU to decode on in hardware, sending each picture as a
-        /// DMA-BUF over the socket the window handed the worker; none
-        /// decodes on the CPU into the frames file off Linux, and nothing on
-        /// Linux.
+        /// DMA-BUF over the socket the window handed the worker (Linux) or
+        /// in a shared texture (Windows). Without one, nothing decodes on
+        /// Linux, and the CPU decodes what it does into the frames file
+        /// elsewhere: only VP8 on Windows.
         #[serde(default)]
         gpu: Option<GpuTarget>,
         /// Only the sound: the window draws on the CPU, which shows no
@@ -130,6 +131,11 @@ pub struct GpuTarget {
     /// pictures go to it only in one of these. Empty when it didn't say.
     #[serde(default)]
     pub importable: Vec<(u32, u64)>,
+    /// On Windows, the shared memory the window takes its pictures from,
+    /// which also names its adapter.
+    #[cfg(windows)]
+    #[serde(default)]
+    pub pictures: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

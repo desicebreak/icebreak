@@ -185,7 +185,7 @@ impl VideoDecoder {
                     let picture = self.images.take(
                         |ten_bit, height| {
                             if live {
-                                described.watched(ten_bit, height)
+                                described.watched(ten_bit)
                             } else {
                                 described.color(height)
                             }

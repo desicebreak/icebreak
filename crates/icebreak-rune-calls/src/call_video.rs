@@ -10,7 +10,7 @@ use icebreak_model::frames::Frames;
 use icebreak_model::picture::{self, Feed, FrameBuffer};
 use rune::Pixels;
 
-#[cfg(any(target_os = "linux", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "android", windows))]
 use icebreak_rune_kit::ui::call_video::GpuStream;
 use icebreak_rune_kit::{
     ui::{call::Focus, call_video::StreamPicture},
@@ -198,16 +198,16 @@ pub(crate) fn take_stream(
     current: Option<&mut StreamPicture>,
     changed: &mut bool,
 ) -> Option<StreamPicture> {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    let gpu = frames.take_gpu();
+    #[cfg(any(target_os = "linux", target_os = "android", windows))]
+    let gpu = crate::gpu_pictures::take(frames);
     let next =
         if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
             *changed = true;
             StreamPicture::Pixels(pixels)
         } else {
-            #[cfg(not(any(target_os = "linux", target_os = "android")))]
+            #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
             return None;
-            #[cfg(any(target_os = "linux", target_os = "android"))]
+            #[cfg(any(target_os = "linux", target_os = "android", windows))]
             {
                 let frame = gpu?;
                 if let Some(StreamPicture::Gpu(stream)) = current {
@@ -228,8 +228,9 @@ pub(crate) fn take_stream(
 }
 
 /// Records what the window draws with, for the stream workers: with the
-/// GPU, its render node once Rune has made its device, or the CPU, which
-/// shows no video. See docs/client/video.md.
+/// GPU, its render node (Linux) or adapter (Windows) once Rune has made its
+/// device, or the CPU, which shows no video but what the CPU decodes off
+/// Linux. See docs/client/video.md.
 pub fn note_renderer(gpu: bool) {
     if !gpu {
         icebreak_media_hw::display::set(icebreak_media_hw::display::Display::default());
@@ -241,11 +242,11 @@ fn note_display(noted: &mut bool) {
     if *noted {
         return;
     }
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(any(target_os = "linux", target_os = "android", windows))]
     {
         *noted = crate::gpu_pictures::note_display();
     }
-    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
     {
         *noted = true;
     }

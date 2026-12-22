@@ -52,21 +52,34 @@ pub fn view(w: &Window, form: El) -> El {
         .key("signin/card")
         .w_full()
         .gap(24.0)
-        .pt(top + 24.0)
+        .pt(24.0)
         .pr(right + 20.0)
-        .pb(bottom + 24.0)
+        .pb(24.0)
         .pl(left + 20.0)
         .child(form)
         .child(line(look))
         .child(preview);
+    // The safe area and the keyboard are outside what scrolls: nothing slides
+    // under the status bar, and a focused field is brought above the keyboard,
+    // whole.
     col()
         .w_full()
         .h_full()
+        .pt(top)
+        .pb(bottom)
         .fill(look.rail)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        })
-        .child(body)
+        .child(
+            col()
+                .key("signin/scroll")
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .scroll_margin(w.field_margin())
+                .child(body),
+        )
 }
 
 /// A button across the column, as tall as a finger needs.

@@ -1,8 +1,8 @@
 //! A decoded or captured picture that stays in GPU memory: what a hardware
 //! decoder hands the window and a capture hands a hardware encoder. Each
-//! platform's kind is its own variant: DMA-BUFs on Linux, AHardwareBuffers
-//! on Android, and later D3D shared textures on Windows and IOSurfaces on
-//! macOS. Nothing here maps the pixels to the CPU.
+//! platform's kind is its own variant: DMA-BUFs on Linux, D3D11 textures on
+//! Windows, AHardwareBuffers on Android, and later IOSurfaces on macOS.
+//! Nothing here maps the pixels to the CPU.
 
 #[cfg(target_os = "android")]
 pub use crate::android::HardwareBufferFrame;
@@ -18,6 +18,8 @@ pub enum GpuFrame {
     Dmabuf(DmabufFrame),
     #[cfg(target_os = "android")]
     HardwareBuffer(HardwareBufferFrame),
+    #[cfg(d3d11va)]
+    D3d11(crate::win::D3d11Frame),
 }
 
 /// How a picture is turned to stand upright: quarter turns clockwise, then
@@ -29,9 +31,9 @@ pub struct Orientation {
     pub flip: bool,
 }
 
-/// Keeps a picture's buffer from being written while it's shown, and
-/// gives it back when dropped. A frame replaced before it's drawn is
-/// dropped unread, which gives it back too.
+/// Keeps a picture's buffer from being written while it's shown, and gives
+/// it back when dropped. A frame replaced before it's drawn is dropped
+/// unread, which gives it back too.
 pub struct Hold(Option<Box<dyn FnOnce() + Send>>);
 
 impl Hold {
@@ -67,7 +69,8 @@ impl std::fmt::Debug for Hold {
 mod linux {
     use std::{os::fd::OwnedFd, sync::Arc};
 
-    use super::{Hold, Orientation};
+    pub use super::Hold;
+    use super::Orientation;
     pub use crate::color::Color;
 
     /// DRM's fourcc for NV12: a Y plane, then interleaved U and V at half

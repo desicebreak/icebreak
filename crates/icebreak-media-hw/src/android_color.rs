@@ -74,14 +74,15 @@ impl Described {
         }
     }
 
-    /// The colours of a watched stream's picture, by the rule Linux's
-    /// decoder has: 8-bit SDR is taken as [`Color::BT601`] whatever it says,
-    /// as Discord's streams always were; HDR and 10-bit at their word.
-    pub fn watched(self, ten_bit: bool, height: u32) -> Color {
+    /// The colours of a watched stream's picture, by the rule the desktop's
+    /// decoders have (`signal.rs`): 8-bit SDR is taken as [`Color::BT601`]
+    /// whatever it says, as Discord's streams always were; HDR and 10-bit at
+    /// their word, and BT.709 or BT.2020 at any size where they say none.
+    pub fn watched(self, ten_bit: bool) -> Color {
         if !self.hdr() && !ten_bit {
             return Color::BT601;
         }
-        self.color(height)
+        self.color(720)
     }
 }
 
@@ -140,13 +141,13 @@ mod tests {
             range: Some(RANGE_FULL),
             peak_nits: None,
         };
-        assert_eq!(described.watched(false, 1080), Color::BT601);
-        assert_eq!(described.watched(true, 1080).matrix, Matrix::Bt709);
+        assert_eq!(described.watched(false), Color::BT601);
+        assert_eq!(described.watched(true).matrix, Matrix::Bt709);
         let pq = Described {
             transfer: Some(TRANSFER_ST2084),
             ..Described::default()
         };
-        assert_eq!(pq.watched(false, 1080).transfer, Transfer::Pq);
+        assert_eq!(pq.watched(false).transfer, Transfer::Pq);
     }
 
     #[test]

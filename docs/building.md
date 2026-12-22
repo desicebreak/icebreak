@@ -195,11 +195,17 @@ dependency in Cargo.toml:
   building against libva 2.24, whose VP9 encoding parameters gained fields,
   with handles on surfaces it doesn't own, exports one layer per plane, and
   video processing, which converts a screen capture for the encoder.
+- `rune`: Rune's main crate at the window's rev, whose Android host has a
+  Return that adds a line, commits a composed word before a key or a press and
+  keeps the cursor when the keyboard marks a word (its
+  [README](../vendor/rune/README.icebreak.md)). `scripts/build-android` takes
+  the Kotlin host from it too.
 - `rune-text-fonts`: Rune's fonts crate at the window's rev, mapping system
   fonts from `/nix/store` instead of reading them into the heap.
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
   offers NV12, P010 and the 16-bit formats P010's planes are copied into, and
-  copies a plane, for the DMA-BUFs video decodes into.
+  copies a plane, for the DMA-BUFs video decodes into, and whose DirectX 12
+  backend offers the 16-bit formats, for the textures it decodes into on Windows.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 and P010 DMA-BUFs one plane per image, whose chroma Rune read
   as zeros, each plane at its own modifier, and tone mapping HDR to SDR as
@@ -216,11 +222,13 @@ GPU only. NASM assembles its x86-64 code, so every shell, package and native
 build off Linux needs `nasm`.
 
 `vendor/ffmpeg-src` is FFmpeg's source trimmed to libx264 on Windows x64, its hardware encoders
-(NVENC, AMF on Windows, VA-API on Linux) and its HEVC decoder, with
+(NVENC, AMF on Windows, VA-API on Linux), its HEVC decoder and, on Windows,
+its H.264, HEVC and AV1 decoders through D3D11VA, with
 nv-codec-headers', AMF's and libva's headers and configure's output for
 Linux and Windows, all made by its `update.sh`, which configures Windows
 with clang-cl against the MSVC runtime and SDK cargo-xwin downloads; three
-patches let NVENC, AMF and VA-API change their bitrate without a keyframe.
+patches let NVENC, AMF and VA-API change their bitrate without a keyframe,
+and a fourth keeps the H.264 decoder's assembly under the prefix.
 Only builds off Linux use it: its Linux configuration (`gen/linux-*`,
 `src/va.c` and libva's headers) goes unused until `update.sh` drops it.
 Its build script compiles it, and NASM assembles its x86-64 assembly, with
@@ -712,12 +720,14 @@ emulator against `testing/fake_discord.ts`. It builds the test APK (unless
 `--apk` names one), enters `nix develop path:./nix#android-emulator` (the
 emulator, an x86_64 Android 35 AOSP system image and Bun), makes an AVD under
 `target/android-avd` with a phone's screen (1080x2400 at 420 dpi), installs the
-APK and walks it through signing in with the fake's token, opening a server,
-sending a message, pressing Back and reopening the app as a new activity in the
-same process. It types the message on the on-screen keyboard but sends it with a
-hardware keyboard's Enter: the on-screen keyboard's doesn't send yet. It checks
-that the window is at 100% zoom and that the log holds no crash, and writes a
-screenshot of each step,
+APK and walks it through signing in with the fake's token (sent with the
+on-screen keyboard's Go), opening a server, sending two lines from the
+on-screen keyboard with the send button, sending from a hardware keyboard with
+Shift+Enter and Enter while the on-screen one is up, leaving the channel with
+two presses of Back, choosing the light theme and reopening the app as a new
+activity in the same process. It checks that the token's field and the composer
+are above the keyboard, that the window is at 100% zoom and that the log holds
+no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
 `target/android-test/` (on a failure also `failure-tree.json`, what was on
 screen). It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where

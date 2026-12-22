@@ -532,9 +532,21 @@ Rune sends as `Key::Escape`, through `App::on_key`) all run
 `Window::escape`, which closes the topmost of the dialogs, menus, panels and
 composer states and, last, steps the stack out of the members page, the
 sheet and Conversation (`mobile_escape`). On Home it closes nothing, and
-Android leaves the app. `App::on_back_gesture` is set to a handler that
-declines: Android hands the system's Back to Rune only when the window has a
-handler, and a declined gesture falls back to Escape.
+Android leaves the app. `App::on_back_gesture` is set to
+`WindowKeys::on_back_gesture`: Android hands the system's Back to Rune only
+when the window has a handler, and a gesture it declines falls back to Escape.
+It declines unless a field has the focus. A field keeps the focus after the
+system puts its keyboard away, and would take Escape only to let that go, so in
+the compact layout the handler lets the field go and runs Escape's chain
+itself, and one press leaves the page.
+
+**The keyboard and the system's bars.** Rune brings a focused field's caret
+line above the on-screen keyboard. A scrolling part that holds fields keeps
+`Window::field_margin` around what it reveals, so the whole field shows. A
+field a message is written in takes `Window::message_input` or
+`message_field`. The status and navigation bars' icons follow the theme under
+them, dark over a light one and light over a dark one, whatever the system's
+own setting (`Window::sync_system_bars`).
 
 **Permissions** (`permissions.rs`). On a phone the microphone's is asked
 before it is first opened: the actions that join or unmute, a click on a

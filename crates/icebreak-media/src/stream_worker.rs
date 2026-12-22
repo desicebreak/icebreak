@@ -126,8 +126,9 @@ fn hardware(codec: Codec) -> Option<icebreak_media_hw::VideoCodec> {
 
 #[cfg_attr(target_os = "linux", path = "stream_worker/gpu_watch.rs")]
 #[cfg_attr(target_os = "android", path = "stream_worker/android_gpu_watch.rs")]
+#[cfg_attr(d3d11va, path = "stream_worker/d3d11_watch.rs")]
 #[cfg_attr(
-    not(any(target_os = "linux", target_os = "android")),
+    not(any(target_os = "linux", target_os = "android", d3d11va)),
     path = "stream_worker/unsupported_gpu_watch.rs"
 )]
 mod gpu_watch;
