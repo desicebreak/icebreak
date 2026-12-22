@@ -54,11 +54,30 @@ impl RoomsActions for Application {
         {
             return vec![];
         }
+        // Discord's DM home comes back as it was left: on the conversation
+        // open there, or else on the friends list.
+        let left_open = self.last_selected.get(&navigation);
+        let friends = navigation == Navigation::DirectMessages
+            && self.state.discord().user.is_some()
+            && !self
+                .state
+                .rooms
+                .iter()
+                .any(|room| Some(&room.id) == left_open);
+        if friends && !self.state.nav_walking {
+            let previous = self.state.place();
+            self.state
+                .record_visit(previous, &HistoryPlace::Dm(DmScreen::Friends));
+        }
         self.state.navigation = navigation;
         // A room restored records the screen it replaces in the history, so
         // they go once it has.
-        let mut effects = self.restore_selection();
-        self.state.dm_screen = None;
+        let mut effects = if friends {
+            self.deselect()
+        } else {
+            self.restore_selection()
+        };
+        self.state.dm_screen = friends.then_some(DmScreen::Friends);
         self.state.add_friend = None;
         self.state.browse = None;
         self.state.onboarding = None;

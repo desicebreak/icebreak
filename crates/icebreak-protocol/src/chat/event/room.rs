@@ -37,6 +37,8 @@ pub enum RoomEvent {
         query: MentionsQuery,
         result: Result<Vec<(String, ChatMessage)>, String>,
     },
+    /// The saved messages came, changed, or are to be listed again.
+    Saved(SavedEvent),
     /// [`RoomCommand::StartThread`]'s thread, by room id, in the channel
     /// `room`, or why it didn't start.
     ThreadStarted {
@@ -141,6 +143,16 @@ pub enum RoomEvent {
         request: u64,
         room: String,
         result: Result<(), ForwardFailure>,
+    },
+    /// [`RoomCommand::ReportMenu`]'s menu, or why Discord gave none.
+    ReportMenu {
+        request: u64,
+        result: Result<Arc<icebreak_model::report::ReportMenu>, String>,
+    },
+    /// [`RoomCommand::Report`]'s report went in, or why it didn't.
+    Reported {
+        request: u64,
+        result: Result<(), String>,
     },
     /// A draft saved by an earlier run.
     Draft {

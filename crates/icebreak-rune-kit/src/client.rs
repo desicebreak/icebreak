@@ -5,12 +5,13 @@
 //! the parts of the window that use them are ported (docs/client/rune.md).
 
 use icebreak_app_account::prelude::*;
+use icebreak_app_conversation::traits::SpeechActions;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use std::{path::PathBuf, sync::Arc};
 
 use icebreak_app_state::{Action, AppState, Application, Effect};
-use icebreak_audio::sounds::Sound;
+use icebreak_audio::{sounds::Sound, speech::SpeechError};
 use icebreak_core::{application::new_application, backend::Backend};
 use icebreak_protocol::{
     chat::{Alert, Event},
@@ -55,28 +56,41 @@ pub struct Client {
     plugin_interface: bool,
 }
 
-/// Notifications, sounds and a copied picture, for the desktop around the
-/// window (`desktop.rs`) to show, play and copy.
+/// A message to read aloud (`Effect::Speak`), or the reading to stop.
+pub enum SpeechOrder {
+    Speak { id: u64, text: String },
+    Stop,
+}
+
+/// Notifications, sounds, a copied picture and speech, for the desktop around the
+/// window (`desktop.rs`) to show, play, copy and read.
 #[derive(Default)]
 pub struct ForDesktop {
     pub alerts: Vec<Alert>,
     /// Each at a share of its loudness, from 0 to 1.
     pub sounds: Vec<(Sound, f32)>,
     pub picture: Option<Vec<u8>>,
+    /// What to read aloud now, or to stop reading: only the last asked.
+    pub speech: Option<SpeechOrder>,
 }
 
 impl ForDesktop {
     pub fn is_empty(&self) -> bool {
-        self.alerts.is_empty() && self.sounds.is_empty() && self.picture.is_none()
+        self.alerts.is_empty()
+            && self.sounds.is_empty()
+            && self.picture.is_none()
+            && self.speech.is_none()
     }
 }
 
 impl Client {
     pub fn new(runtime: Arc<BackgroundRuntime>, root: PathBuf) -> Self {
+        let mut app = new_application();
+        app.emoji_drawn = Some(crate::emoji_fonts::draws);
         Self {
             runtime,
             root,
-            app: new_application(),
+            app,
             share_typing: true,
             backend: None,
             events: None,
@@ -212,6 +226,11 @@ impl Client {
         self.execute(effects);
     }
 
+    /// The reading numbered `id` ended, or couldn't start.
+    pub fn speech_ended(&mut self, id: u64, result: Result<(), SpeechError>) {
+        self.app.speech_ended(id, result);
+    }
+
     /// The backend's events ended: it stopped.
     pub fn stopped(&mut self) {
         self.app.stopped();
@@ -253,6 +272,10 @@ impl Client {
                 Effect::Sound(sound) => self.for_desktop.sounds.push((sound, 1.0)),
                 Effect::SoundAt(sound, share) => self.for_desktop.sounds.push((sound, share)),
                 Effect::CopyPicture(bytes) => self.for_desktop.picture = Some(bytes),
+                Effect::Speak { id, text } => {
+                    self.for_desktop.speech = Some(SpeechOrder::Speak { id, text });
+                }
+                Effect::StopSpeaking => self.for_desktop.speech = Some(SpeechOrder::Stop),
                 Effect::ListDevices => self.list_devices = true,
                 Effect::PreviewCamera(camera) => self.preview_camera = Some(camera),
                 #[cfg(feature = "plugins")]

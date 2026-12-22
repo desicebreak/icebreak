@@ -76,7 +76,14 @@ fn the_message_menu_opens_on_a_right_click_acts_and_closes_on_escape() {
     settle(&mut runtime);
     runtime.state.open_message_menu(&item, (300.0, 300.0));
     settle(&mut runtime);
-    assert!(runtime.find("message-menu").is_some());
+    let list = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("message-menu"))
+        .unwrap()
+        .rect;
+    assert_eq!(list[2], 222.0);
+    assert!(list[3] >= 36.0);
     runtime.key(KeyEvent {
         key: Key::Escape,
         mods: Mods::default(),
@@ -120,6 +127,9 @@ fn add_reaction_opens_the_emoji_picker_and_a_pick_reacts() {
     settle(&mut runtime);
     assert!(runtime.state.picker.open);
     assert!(shows(&runtime, "Pick an emoji to react with."));
+    press(&mut runtime, "picker/emoji/search");
+    runtime.paste("thumbsup");
+    runtime.frame(1.0 / 60.0);
     press(&mut runtime, "picker/emoji/uni/thumbsup");
     assert!(!runtime.state.picker.open);
 }
@@ -334,4 +344,94 @@ fn a_long_message_folds_to_twelve_lines_and_unfolds() {
     press(&mut runtime, &key);
     settle(&mut runtime);
     assert!(words(&runtime), "whole, with Show less");
+}
+
+#[test]
+fn desktop_hover_offers_reply_without_moving_the_row() {
+    let mut rt = preview();
+    let message = last(&mut rt);
+    message.can_reply = true;
+    message.can_edit = false;
+    let key = format!("more/{}", message.item);
+    settle(&mut rt);
+    let (x, y) = super::settled(&mut rt, &key);
+    rt.pointer_move(x, y);
+    let (after_x, after_y) = super::settled(&mut rt, &key);
+    assert!((x - after_x).abs() < 1. && (y - after_y).abs() < 1.);
+    press(&mut rt, "message/toolbar/reply");
+    assert!(rt.state.client.state().compose().is_some());
+}
+
+#[test]
+fn the_first_day_and_a_new_unread_day_each_get_one_rule() {
+    let mut rt = super::preview_on_discord();
+    let state = &mut rt.state.client.app.state;
+    let mut rows = Vec::new();
+    for (index, seconds) in [1700000000, 1700000001, 1700086400].into_iter().enumerate() {
+        let mut m = state.messages[0].as_ref().clone();
+        m.item = format!("test-day-{index}");
+        m.timestamp = seconds;
+        rows.push(Arc::new(m));
+    }
+    state.messages = rows.into();
+    state.history_start = true;
+    state.caught_up = false;
+    state.first_unread = Some("test-day-2".into());
+    settle(&mut rt);
+    let bounds = |key: &str| {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    assert!(bounds("timeline/day/test-day-0")[1] < bounds("timeline/day/test-day-2")[1]);
+    assert!(rt.find("timeline/day/test-day-1").is_none());
+    let center = |rect: [f32; 4]| rect[1] + rect[3] / 2.;
+    assert!(
+        (center(bounds("timeline/new")) - center(bounds("timeline/day/test-day-2"))).abs() < 1.
+    );
+    rt.state.client.app.state.history_start = false;
+    settle(&mut rt);
+    assert!(rt.find("timeline/day/test-day-0").is_none());
+    assert!(rt.find("timeline/day/test-day-2").is_some());
+}
+
+#[test]
+fn a_read_only_channel_can_allow_new_reactions_without_enabling_uploads() {
+    use icebreak_model::chat::{Reaction, Reacts};
+    let mut rt = super::preview_on_discord();
+    let state = &mut rt.state.client.app.state;
+    state.discord_mut().online = true;
+    state.room_ready = true;
+    state.busy = false;
+    let index = state
+        .rooms
+        .iter()
+        .position(|r| Some(&r.id) == state.selected.as_ref())
+        .unwrap();
+    let room = Arc::make_mut(&mut state.rooms[index]);
+    room.read_only = true;
+    room.reacts = Reacts::Existing;
+    let msg = last(&mut rt);
+    msg.can_react = true;
+    msg.reactions = vec![Reaction {
+        key: "🎉".into(),
+        count: 1,
+        mine: false,
+    }];
+    let item = msg.item.clone();
+    settle(&mut rt);
+    let add = format!("reaction-add/{item}");
+    assert!(rt.find("composer/tools-toggle").is_none());
+    assert!(rt.find("composer/tools-disabled").is_some());
+    assert!(rt.find(&add).is_none());
+    assert!(rt.find(&format!("reaction/{item}/🎉")).is_some());
+    Arc::make_mut(&mut rt.state.client.app.state.rooms[index]).reacts = Reacts::Any;
+    settle(&mut rt);
+    press(&mut rt, &add);
+    assert_eq!(
+        rt.state.picker.target,
+        icebreak_rune_composer::picker::PickerTarget::React(item)
+    );
 }

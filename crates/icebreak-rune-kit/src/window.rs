@@ -33,6 +33,8 @@ pub struct Window {
     pub applied: crate::apply::Applied,
     /// Away detection via `rune::power::system_idle_time()`.
     pub away: crate::ui::away::Away,
+    /// For Later's reminder timer.
+    pub reminders: crate::ui::reminders::Reminders,
     /// Plugin dialogs, toasts, and widget state.
     #[cfg_attr(
         not(feature = "plugins"),
@@ -126,6 +128,7 @@ impl Window {
             updates: Default::default(),
             applied,
             away: Default::default(),
+            reminders: Default::default(),
             plugins_ui: Default::default(),
             composer,
             composer_selection,
@@ -208,6 +211,7 @@ impl Window {
             self.menu = None;
             self.member_menu = None;
             self.composer_tools.tools_open = false;
+            self.composer_tools.apps_open = false;
             self.composer_tools.told_mention = None;
             self.composer
                 .replace_text(self.client.state().draft().to_owned());

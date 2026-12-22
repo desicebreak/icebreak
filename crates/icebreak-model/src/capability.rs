@@ -25,6 +25,8 @@ pub enum Capability {
     DmCalls,
     /// It lists its pinned messages.
     Pins,
+    /// Its messages can be bookmarked and reminded of, for For Later.
+    SavedMessages,
     /// Its messages can be searched.
     Search,
     /// Friends can be added to a DM, which makes a group of it.
@@ -68,6 +70,9 @@ pub enum Capability {
     /// Another's reaction can be taken off a message, by those who manage
     /// its messages.
     RemoveReactions,
+    /// Another's message can be reported to the network, by walking its
+    /// report menu.
+    Report,
 }
 
 /// What Icebreak can do in a server of a network.

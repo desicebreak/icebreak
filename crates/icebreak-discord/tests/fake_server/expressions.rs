@@ -29,6 +29,23 @@ async fn saves_favourite_emoji_without_changing_gifs_or_usage() {
     assert_eq!(after.reactions, before.reactions);
 }
 
+/// The emoji picker's "Top Emojis": the server's ids, the best ranked first.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
+async fn lists_a_servers_most_used_emoji() {
+    let fixture = Fixture::start("lists_a_servers_most_used_emoji").await;
+    let guild = fixture.guild.as_str();
+    let emojis = fixture.discord.guild_emojis(guild).await.unwrap();
+    // The fake ranks the newest first, listed oldest first.
+    let ranked: Vec<&str> = emojis.iter().rev().map(|emoji| emoji.id.as_str()).collect();
+    assert_eq!(fixture.discord.top_emojis(guild).await.unwrap(), ranked);
+    assert_eq!(
+        control(fixture.server, "GET", "/_control/top-emoji-asks", ""),
+        format!("[\"{guild}\"]")
+    );
+    assert!(fixture.discord.top_emojis("1").await.is_err());
+}
+
 /// Emoji and Stickers in Server Settings: listing them with who uploaded
 /// each, adding, renaming and deleting her own, as her Crew role's Create
 /// Expressions allows, and not Bob's; part of [`talks_to_the_fake_server`].

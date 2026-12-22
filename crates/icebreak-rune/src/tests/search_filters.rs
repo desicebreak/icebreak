@@ -79,6 +79,19 @@ fn the_box_opens_a_popout_of_filters_and_escape_closes_it() {
     press(&mut runtime, "search/input");
     settled(&mut runtime, "search/popout");
     assert!(runtime.find("search/popout/0").is_some());
+    let bounds = |key: &str| {
+        runtime
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+            .rect
+    };
+    let [x, y, width, _] = bounds("search/popout");
+    let [left, top, w, h] = bounds("search/input");
+    assert_eq!(width, 356.0);
+    assert_eq!(x + width, left + w - 4.0);
+    assert_eq!(y, top + h + 8.0);
     key(&mut runtime, Key::Escape);
     assert!(runtime.find("search/popout").is_none());
 }
@@ -204,4 +217,21 @@ fn the_results_filters_button_opens_the_dialog_on_the_search() {
     assert_eq!(filters.has, ["link"]);
     press(&mut runtime, "search/filters/close");
     assert!(runtime.find("search/filters").is_none());
+}
+
+#[test]
+fn the_search_action_stays_inside_the_box_when_typing_and_clearing() {
+    let mut rt = preview();
+    let input = settled(&mut rt, "search/input");
+    let action = settled(&mut rt, "search/magnifier");
+    press(&mut rt, "search/magnifier");
+    settled(&mut rt, "search/popout");
+    press(&mut rt, "search/popout/0");
+    assert!(!rt.state.search_input.text.is_empty());
+    assert_eq!(settled(&mut rt, "search/clear"), action);
+    assert_eq!(rt.find("search/input"), Some(input));
+    press(&mut rt, "search/clear");
+    assert!(rt.state.search_input.text.is_empty());
+    assert_eq!(settled(&mut rt, "search/magnifier"), action);
+    assert_eq!(rt.find("search/input"), Some(input));
 }

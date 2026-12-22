@@ -363,6 +363,13 @@ pub struct AppState {
     pub sending: Option<String>,
     /// The selected room's message the user is asked to confirm deleting.
     pub confirm_delete: Option<String>,
+    /// The report of a message, while its dialog is open.
+    pub report: Option<Box<crate::state::report::ReportDialog>>,
+    /// The message being read aloud.
+    pub speaking: Option<crate::state::speech::Speaking>,
+    /// The last number given to a report's command or to speech, so that an
+    /// answer finds what it was for.
+    pub last_ask: u64,
     /// The message whose poll the user is asked to confirm closing now.
     pub confirm_end_poll: Option<String>,
     /// The poll being made, while its dialog is open.
@@ -390,6 +397,8 @@ pub struct AppState {
     pub recent_mentions: Arc<Vec<(String, Arc<ChatMessage>)>>,
     /// What they were last asked for, whose answer the list holds or will.
     pub recent_mentions_query: Option<icebreak_model::chat::MentionsQuery>,
+    /// Discord's saved messages; see [`super::saved`].
+    pub saved: super::saved::SavedState,
     /// The open Discord channel's list of its threads.
     pub threads: Option<ThreadList>,
     /// The Discord forum on screen.

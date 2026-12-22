@@ -1,20 +1,22 @@
 # Settings
 
-Settings (`crates/icebreak-rune-settings/src/settings/`) is a card over the window dimmed by 70%, 72 px in
-from its
-edges and at most 1400 px wide, centred; on its left, on the chat's ground, the account with Edit Profile,
-a search (see [Search](#search)), the sections under
-Account, Experience, Look and feel, and System (Profiles, Discord, Game
-Activity and Connected Apps only outside the preview, and Profiles only
-with Discord linked; Networks only while a network has settings), and which build this is, which a click copies; on
-the right the section's title and the close button over its page, a
-column at most 696 px wide that starts at its top for each section. The
-title is the page's only one: a page starts with its first card. The
-account card's gear opens it on the section it last showed (My Account at
-first), a device menu's Voice Settings on Voice & Video. Edit Profile
-closes it under the profile editor. Escape closes an open dropdown, then the
-username dialog, then stops recording a key, then Settings; so does a click
-outside or the close button.
+Settings opens over a dimmed workspace with a 40 px margin on desktop.
+Server Settings and Channel Settings use the same frame
+(`crates/icebreak-rune-kit/src/sheet.rs`): the sidebar, the page's name and
+Close over a line, and the page in one column at most 696 px wide.
+The 253 px sidebar shows the account avatar and name above search.
+Selecting the account opens My Account and clears the search. Each section
+has an icon and label. The section list scrolls independently of the page.
+The open page's groups are listed under its row where it has more than one:
+a press scrolls the page to that group, and the one being read is marked
+(`settings/anchors.rs`; Themes lists none). Pressing a page's row scrolls
+the list to show them.
+The title and Close Settings button stay above the page as it scrolls.
+On compact screens the section list and page open separately.
+
+The gear opens the last section used, initially My Account. Voice Settings
+in a device menu opens Voice & Video. Escape closes an open dropdown or
+dialog before closing Settings.
 
 Its state lives only while it's open, and closing it lets go of
 the theme being edited, the camera being tried, the gate's meter and the
@@ -49,8 +51,12 @@ pointer reveal for Redacted off.
 
 ## Cards and rows
 
-A page is a column of cards (24 px apart): a title in
-sentence case over a raised, bordered box whose rows a hairline divides.
+As on Discord's, a page is a column of cards 32 px apart: a 20 px title in
+sentence case over its rows, straight on the page's ground. A switch is a
+track and knob (`form::track` in the kit). Built-in themes are 48 px squares
+with a check on the current one. A line parts the groups of the sections
+list, and the account over it opens Profiles, or My Account for an account
+with no Discord profile.
 Every setting is one row: its name and a hint of a line
 or two on the left, its control at the row's end (a switch, a dropdown,
 a slider with its value beside it), and anything wider under them
@@ -217,11 +223,9 @@ place leads to the page and no further.
   with the parts Icebreak has: a preview of two messages at the text size,
   then the Reading card's text size in chat, a slider that stops only at
   Discord's sizes (12, 14, 15, 16, 18, 20 and 24 px, labelled under it),
-  which the timeline's text and names take, their lines 1.3 times the
-  text where that's more than the 19.5 px (names 20 px) they keep up to
-  15 px, kept as `chat_text_size` when it's let
-  go. 15 px is the default, as Messages' Default was, where Discord's is
-  16; a layout from before keeps its Small (14), Default or Large (18)
+  saved as `chat_text_size`. Names and message bodies default to 16 px on
+  22 px lines. The line height scales with the chosen size. Older layouts
+  keep their Small (14), Default (15) or Large (18) setting
   from `text_size`. Then Scroll speed, which Discord's client hasn't: how
   far the mouse wheel or touchpad moves lists and message fields. Its slider
   stops at 25%, 50%, 100%, 150%, 200%, 250%, and 300%
@@ -294,11 +298,9 @@ place leads to the page and no further.
   Restart Icebreak. Developer has Developer Mode, Open Discord links in Icebreak (outside
   the preview) and the log's level; the Log card under it shows the log
   with Copy and Clear.
-- Appearance: each theme as a small window in its own
-  colours, as many 150 px or wider across as fit, grouped by family with
-  a separate group for custom themes. Each group is sorted by name, with
-  Yap pinned first.
-  Long names end in an ellipsis.
+- Appearance groups built-in themes by family in 48 px circular swatches.
+  Hovering shows the theme name. A check and accent ring mark the active
+  theme. Custom themes keep a larger preview with the name and Edit button.
   All, Dark and Light filter the tiles
   and hide empty groups. A click shows and keeps the theme, and its preview
   gains a check. Its full name stays beside the filter. New theme opens the

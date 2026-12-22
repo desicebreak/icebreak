@@ -67,7 +67,13 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
                     });
                 });
         }
-        return super::media_menu::attach(el, item, index, file);
+        let el = super::media_menu::attach(el, item, index, file);
+        // Discord marks a GIF in its corner while it holds still.
+        let held = !pictures::plays(pictures::Kind::Gif) || w.pictures_held();
+        if held && file.gif.is_some() && file.placement != Placement::Sticker {
+            return row().child(el).child(gif_badge(item, index));
+        }
+        return el;
     }
     if file.placement == Placement::Sticker {
         return text(i18n::fill(tr("Sticker: {}"), &[&file.name]))
@@ -141,4 +147,22 @@ fn file_card(look: &Look, item: &str, index: usize, file: &Attachment) -> El {
         ));
     }
     card
+}
+
+/// The small GIF tag in a moving picture's corner.
+fn gif_badge(item: &str, index: usize) -> El {
+    row()
+        .key(format!("gif-badge/{item}/{index}"))
+        .absolute(6.0, 6.0)
+        .h(21.0)
+        .px(4.5)
+        .center()
+        .radius(4.0)
+        .fill(rune::Color::srgb(0x000000).alpha(0.6))
+        .child(
+            text(tr("GIF"))
+                .font(rune::TextStyle::new(12.0, 700.0))
+                .color(rune::Color::srgb(0xffffff))
+                .key(format!("gif-badge-text/{item}/{index}")),
+        )
 }

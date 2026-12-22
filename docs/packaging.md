@@ -151,6 +151,14 @@ window's move to Rune will give macOS its own shell for these, so they are not
 built separately. The Discord token goes in the macOS Keychain, through
 `keyring`.
 
+## Speech on Linux
+
+Speak Message needs Speech Dispatcher (`speech-dispatcher`, with a synthesizer
+such as eSpeak NG) on the machine. Icebreak links none of it and talks to its
+socket, so no package depends on it: the Arch packages name it as optional,
+and the AppImage uses the host's. Without it a notice says speech isn't
+available.
+
 ## Arch Linux packages
 
 `packaging/arch/PKGBUILD` builds the default three-network release from source with

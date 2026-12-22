@@ -18,7 +18,7 @@ use icebreak_rune_kit::widgets::line;
 use icebreak_rune_kit::{look::type_, window::Window};
 use icebreak_rune_plugins_ui::look::Part;
 
-pub fn view(w: &Window, members: bool) -> El {
+pub fn view(w: &Window, members: bool, roster: Option<El>) -> El {
     let look = &w.look;
     let state = w.client.state();
     let Some(room) = state
@@ -43,8 +43,7 @@ pub fn view(w: &Window, members: bool) -> El {
     } else {
         super::header::bar(w, room, members)
     };
-    let mut conversation = col()
-        .key("conversation")
+    let conversation = col()
         .grow(1.0)
         .shrink()
         .min_w(0.0)
@@ -55,6 +54,30 @@ pub fn view(w: &Window, members: bool) -> El {
         .children(w.plugin_strip(false))
         .child(header)
         .child(line(look));
+    let body = body(w, room);
+    match roster {
+        Some(list) => conversation.child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(body)
+                .child(el().w(1.0).h_full().fill(look.line.alpha(0.5)))
+                .child(list),
+        ),
+        None => conversation.child(body),
+    }
+}
+
+fn body(w: &Window, room: &icebreak_model::chat::ChatRoom) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let mut conversation = col()
+        .key("conversation")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .min_h(0.0);
     if let Some(bar) = icebreak_rune_settings::verify::verify_banner(w) {
         conversation = conversation.child(bar);
     }
@@ -77,12 +100,21 @@ pub fn view(w: &Window, members: bool) -> El {
                 .w_full()
                 .px(16.0)
                 .py(8.0)
+                .items_center()
+                .gap(10.0)
                 .fill(look.raised)
+                .child(icebreak_rune_kit::icons::draw(
+                    &icebreak_rune_kit::icons::TRIANGLE_ALERT,
+                    16.0,
+                    look.accent,
+                ))
                 .child(
                     text(tr(
                         "Local preview: sample data. Nothing leaves this computer.",
                     ))
-                    .font(type_::SMALL)
+                    .font(rune::TextStyle::new(14.0, 500.0))
+                    .shrink()
+                    .min_w(0.0)
                     .color(look.secondary)
                     .wrap(),
                 ),

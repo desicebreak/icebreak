@@ -1,10 +1,14 @@
 # Rail and sidebar
 
+On the Rune desktop, 40 px server tiles sit in a 72 px rail. The rail and
+sidebar scroll independently above a shared account panel. The DM search
+occupies the header, with New DM beside the Direct Messages heading.
+
 The rail (`view/rail.rs`) holds, from the top: the DM home (the logo; its
 badge counts DM mentions and friend
 requests), the DMs with unread messages, a line, then the servers and
 folders, then the "Add a server" tile after the last of them, which opens Join a Server (a plus
-cut from a disc on a raised ground, a step toward the rail's at rest; it has no menu and is
+cut from a disc on the ground a tile has at rest; it has no menu and is
 there while Discord is connected or in the preview). A message in the DM
 being read (its newest message in view, the window in front) shows neither on
 the rail nor in the DM home's count while its read is on its way to Discord,
@@ -52,9 +56,13 @@ The icon rail builds rows near the visible area using the height and
 scroll position reported on redraw. The rail reports them even when all
 rows fit, so it can recover a stale viewport when the window reopens or
 a folder closes.
+
+Desktop channel menus are 198 px wide. Check marks sit after the label,
+and the menu scrolls when the window cannot fit all the actions.
+
 A right click on a server, a folder or an unread DM opens its menu, the
-one its row in the sidebar opens. A folder's starts with Mark folder as
-read, greyed while none of its servers has anything to read, as Discord's;
+one its row in the sidebar opens. A folder's starts with Mark Folder as
+Read, greyed while none of its servers has anything to read, as Discord's;
 while Discord is connected and knows each server's settings, Mute folder
 (the server menu's times beside it, a click on the row itself muting until
 it's turned back on; Unmute folder once all are muted, with when the last
@@ -67,40 +75,51 @@ Unmute server, its levels and its two switches, which change that server
 alone and leave the menu open, a level or a switch checked in place.
 Close all folders comes last while a folder is open.
 A middle click on a server or a folder marks it all read, as its menu's
-Mark as read does.
+Mark as Read does.
 
-The sidebar (`crates/icebreak-rune-nav/src/channels.rs`, `sidebar_rows.rs`, `crates/icebreak-rune-nav/src/sidebar_top.rs`)
-shows, on the DM
-home, the search field (which keeps the DMs whose names hold its text,
-and empties as the rail goes elsewhere), or with "Search DMs with the
-quick switcher" on (`dm_search_switcher`, off by default) "Find or start a
-conversation", a button drawn as a field that opens the quick switcher, as
-Discord's does,
-Friends and Requests (rows 38 px tall, in the navigation greys), "Direct
-Messages" and each DM with its person's
-presence, the voice channel they're in (a click goes to it, in its
-server) and what they're up to; a Discord DM's row, under the pointer or
-while selected, has a close button (an x), which closes the DM as its menu's
-Close DM does, or for a group asks to leave it as Leave Group does; in a
-server its name, which opens the server's menu, then its pinned channels,
-then each category's heading and channels. A category folds on a click,
-keeping the open channel, unread ones and busy voice channels, as
-Discord's does; under the pointer its heading offers a "+" that makes a
-channel in it, where this account may. A channel's row shows its kind's
-icon, its unread mark at the sidebar's edge, its mentions, and muted or
-locked faint; a forum's row counts its unread posts in a bold number
-where a text channel's mentions go, and its badge the mentions in its posts
-(the row alone: the server's badge counts each post already). Listed threads
-and forum posts have a curved connector under the parent channel's icon.
-Its 2 px stem starts one pixel below the parent row and spans the gaps
-between threads. The arms are 2 px thick and curve into the stem. The
-last arm ends the stem with a taller outer bend. A channel's row under
-the pointer or while selected offers Create invite, to that
-channel, for those who may invite. A capped Discord voice channel shows
-Discord's limit pill, who is in it against its limit, zero-padded (`03`
-then `04` on a stronger ground), in the subtle ink even when full; not on
-the open channel nor where this account may not connect, a mention badge
-takes its place, and it takes the call's clock's. A busy
+The DM sidebar (`crates/icebreak-rune-nav/src/channels/direct.rs` and
+`crates/icebreak-rune-nav/src/sidebar_top.rs`) opens the quick switcher
+from "Find or start a conversation" by default. Turning off "Search DMs
+with the quick switcher" (`dm_search_switcher`) replaces that button with
+a name filter that clears when you leave the DM list.
+
+Friends and Message Requests are 38 px rows, 40 px apart. Under Direct
+Messages, each 44 px conversation row shows presence on the avatar and
+activity below the name when available. Group DMs show the member count
+there. A person's avatar decoration, name style and server tag show as
+they do on the friends list, under the same Appearance switches. An unread
+conversation has a bold name and a pill at the list's edge; its mention
+count is on the rail only.
+
+The DM home comes back as it was left: on the conversation open there.
+If a screen such as Friends was open over it, none was opened yet, or that
+conversation is gone, it shows the friends list.
+Hovering or selecting a conversation reveals the same Close DM or Leave
+Group action as its menu. Leaving a group requires confirmation.
+
+A line frames the sidebar, over it and on both sides, round at its top left
+corner; a phone's has none. The server sidebar
+(`crates/icebreak-rune-nav/src/channels.rs`) opens
+the server menu from the name or chevron. Pinned channels come before
+categories, including visible empty categories. Click a heading to
+collapse it or right-click for its menu. The list keeps the selected
+channel, unread channels, mentions and busy voice rooms visible. The
+window saves folds under `collapsed` by server and category ID and
+publishes the IDs to plugins. Where permitted, the + opens channel
+creation inside that category.
+
+Channel icons distinguish rules, announcements, media, stage, voice,
+forums and text, including locks and age restrictions. Unread channels
+have a mark on the left edge. Consecutive threads and forum posts connect
+to their parent with a curved branch. The forum row counts unread posts
+and includes their mentions without changing the server badge.
+
+Hovering or selecting a channel reveals its available actions, including
+Create invite and Open chat for a voice channel with readable messages.
+Open chat leaves the voice connection alone. A capped voice channel
+shows occupancy and limit side by side, such as 03 and 04. This pill
+stays off selected or locked rooms and gives way to a mention badge.
+A busy
 voice channel lists who is in it (the call this
 account is in, in the call's order: this account first; this account in
 the call from another client dimmed until pointed at, without its marks,
@@ -129,7 +148,7 @@ that ask first or need more opening their dialog (see
 [dialogs](dialogs.md)). A menu
 taller than the window scrolls, kept inside it. A
 DM's menu mutes it for a time and, for its person, offers what their own
-menu does, with Invite to server and Apps in submenus.
+menu does, with Invite to Server and Apps in submenus.
 
 A server's top: with a banner, the picture with a
 shade over its top and the name and chevron in white on it, the banner
@@ -138,8 +157,9 @@ those who may invite; under it, while the server shows its Boost progress
 bar, the Boost Goal pill (its boosts of 33, filled in pink; in a narrow
 sidebar its count drops "Boosts", then its chevron, before "Boost Goal" is
 cut); then, drawn as channel rows, the Events row on a
-server with events or one where this account may create them, and the
-Server Boosts row for an administrator. Events' menu lists
+server with events or one where this account may create them, the Browse
+Channels row on a Community server while Discord is connected, and the
+Server Boosts row for an administrator, with a line under the last. Events' menu lists
 each event with "Happening now" or when it starts and where, or "No
 upcoming events" greyed; an event's row does nothing. Server Boosts, and
 Server Boost first in the server's dropdown, open the boosts dialog
@@ -150,7 +170,9 @@ server's name has Discord's green badge before it
 Community badge, and another at Boost level 1 to 3 has the level, its
 number in a scallop, before the name.
 
-The account's card (`crates/icebreak-rune-nav/src/account.rs`) spans the foot of both: the avatar with
+The account's card (`crates/icebreak-rune-nav/src/account.rs`) spans the foot of both, the account's
+nameplate behind it unless Appearance turns nameplates off or a plugin hides
+the account's identity: the avatar with
 its decoration and presence, in a green ring while the microphone carries
 voice in a call (without a Discord presence, in the preview or a Matrix
 build, a dot instead: the accent in the preview, green online, grey
@@ -172,7 +194,7 @@ one they set whether the next call starts unmuted or deafened. The carets
 beside the mic and headphones, or a right click on either, open the input
 and output menus (in a call the call's, with the mic's level and the
 output's volume), and a muted
-or deafened one sits on a dark ground with a faint seam before its caret. Settings
+or deafened one and its caret are red on a red-tinted ground. Settings
 open on the section they last showed, My
 Account at first. While
 Icebreak is offline (not in the preview), Reconnect stands before Settings

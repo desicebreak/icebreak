@@ -46,7 +46,7 @@ comes from Discord's sync of a server's active threads and the messages
 that follow; without it, as for an archived thread, the card says there
 are no recent messages. Its head is the
 thread's icon and name, More (the thread's own menu: Leave thread, Copy
-link and the rest, as the sidebar's), Open in full view and Close. Closing
+Link and the rest, as the sidebar's), Open in full view and Close. Closing
 the panel releases its timeline and its references to image previews.
 The thread menu offers editing its title and closing or reopening it when
 allowed. A forum post also offers Edit Tags when it has editable tags.

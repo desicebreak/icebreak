@@ -8,9 +8,13 @@ use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
-use super::{card::SHOP, parse_colour};
+use super::{
+    card::{LOCKED, SHOP, needs_nitro},
+    parse_colour,
+};
 use crate::name_style;
 use icebreak_rune_kit::{
+    fonts,
     look::{Look, rgb, type_},
     widgets::line,
     window::Window,
@@ -25,7 +29,8 @@ const TILE: f32 = (SIDE - 32.0 - 8.0) / 2.0;
 type Press = Box<dyn Fn(&mut Window, &mut rune::Tx)>;
 
 /// A tile of the column: raised, lit under the pointer while it does
-/// something, filled with a colour where it has one.
+/// something, filled with a colour where it has one. `locked` greys one this
+/// account can't use.
 fn cell(
     look: &Look,
     key: &str,
@@ -70,6 +75,15 @@ fn group(look: &Look, title: &str, body: El) -> El {
         .gap(8.0)
         .child(text(title.to_owned()).font(type_::NAME).color(look.text))
         .child(body)
+}
+
+/// A group whose controls Nitro sets: greyed with a line saying so where
+/// this account has none.
+fn nitro_group(look: &Look, title: &str, body: El, key: &str, locked: bool) -> El {
+    if !locked {
+        return group(look, title, body);
+    }
+    group(look, title, body.dim(LOCKED)).child(needs_nitro(look, key))
 }
 
 /// What the main profile wears, down the card's left, in the order
@@ -126,20 +140,23 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
         None,
         shop(),
     );
-    let ink = core
-        .name_style()
+    let styled = core.name_style();
+    let font = styled.map_or(11, |style| style.font);
+    let ink = styled
         .and_then(|style| style.colors().first().copied())
         .map_or(look.text, rgb);
     let style = cell(
         look,
         "profile-editor/tile-style",
         tr("Display Name Style"),
-        text(name.clone()).font(type_::NAME).color(ink).truncate(),
+        fonts::name_text(font, &name, type_::NAME)
+            .color(ink)
+            .truncate(),
         42.0,
         None,
         look_enabled.then(|| {
             Box::new(|w: &mut Window, tx: &mut rune::Tx| {
-                icebreak_rune_kit::fonts::name_fonts(tx);
+                fonts::name_fonts(tx);
                 name_style::open(w);
             }) as Press
         }),
@@ -217,8 +234,20 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
             tr("Avatar & Decoration"),
             tiles(avatar, decoration),
         ))
-        .child(group(look, tr("Display Name Style"), style))
-        .child(group(look, tr("Theme & Banner"), tiles(theme, banner)))
+        .child(nitro_group(
+            look,
+            tr("Display Name Style"),
+            style,
+            "profile-editor/style-nitro",
+            !core.nitro(),
+        ))
+        .child(nitro_group(
+            look,
+            tr("Theme & Banner"),
+            tiles(theme, banner),
+            "profile-editor/banner-nitro",
+            !core.nitro(),
+        ))
         .child(group(
             look,
             tr("Profile Effect & Frame"),

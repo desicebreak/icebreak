@@ -154,11 +154,6 @@ impl ProfileEditor {
         self.premium == 2
     }
 
-    /// Whether it has a lesser Nitro, which Discord asks it to upgrade.
-    pub fn upgrade(&self) -> bool {
-        self.premium != 0 && !self.nitro()
-    }
-
     /// Whether it may set an animated avatar, which Classic may too.
     pub fn animated(&self) -> bool {
         matches!(self.premium, 1 | 2)

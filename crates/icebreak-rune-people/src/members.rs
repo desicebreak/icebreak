@@ -1,6 +1,11 @@
 //! Member positions come from Discord for a partial list. For a complete
 //! list, cache only the extra heading positions, never copies of members.
 
+pub(crate) mod art;
+mod row_line;
+
+pub use art::{plate as nameplate, styled, tag_chip};
+
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
 use icebreak_rune_kit::icons;
@@ -16,13 +21,14 @@ pub use icebreak_rune_kit::ui::members::Line;
 pub use icebreak_rune_kit::ui::members::people;
 use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
 use icebreak_rune_kit::{
+    fonts,
     look::{rgb, type_},
     window::Window,
 };
 use icebreak_rune_plugins_ui::look::Sized;
 
-pub const WIDTH: f32 = 226.0;
-const HEIGHT: f32 = 44.0;
+pub const WIDTH: f32 = 264.0;
+const HEIGHT: f32 = 43.0;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
@@ -52,20 +58,34 @@ pub fn view(w: &Window) -> El {
                     _ => format!("position/{i}").into(),
                 },
                 |w: &Window, i| match w.roster.line(w.client.state(), i) {
-                    Line::Heading(label) => row().h(HEIGHT).w_full().px(10.0).pt(16.0).child(
-                        text(label)
-                            .font(type_::HEADING)
-                            .color(w.look.muted)
-                            .truncate(),
-                    ),
+                    Line::Heading(label) => {
+                        let icon = match w.roster.line(w.client.state(), i + 1) {
+                            Line::Person(m) => w.icon(m.group_icon.as_deref(), 16., 2.),
+                            _ => None,
+                        };
+                        row()
+                            .h(HEIGHT)
+                            .w_full()
+                            .px(8.)
+                            .pt(16.)
+                            .gap(4.)
+                            .items_center()
+                            .children(icon)
+                            .child(
+                                text(label)
+                                    .font(rune::TextStyle::new(14.0, 500.0))
+                                    .color(w.look.muted)
+                                    .truncate(),
+                            )
+                    }
                     Line::Person(member) => person(w, member),
                     Line::Waiting => row()
                         .h(HEIGHT)
                         .w_full()
-                        .px(10.0)
-                        .gap(10.0)
+                        .px(8.0)
+                        .gap(12.0)
                         .items_center()
-                        .child(el().size(30.0, 30.0).radius(15.0).fill(w.look.raised))
+                        .child(el().size(32.0, 32.0).radius(16.0).fill(w.look.raised))
                         .child(el().size(100.0, 10.0).radius(5.0).fill(w.look.raised)),
                 },
             )
@@ -76,18 +96,17 @@ pub fn view(w: &Window) -> El {
         .w(w.side(w.plugin_size(Sized::MembersWidth).unwrap_or(WIDTH)))
         .h_full()
         .min_h(0.0)
-        .fill(look.sidebar)
+        .fill(if w.compact() { look.sidebar } else { look.chat })
         .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Members))
-        .child(
+        .children(w.compact().then(|| {
             row()
                 .w_full()
                 .h(48.0)
                 .px(16.0)
                 .items_center()
                 .children(w.back_lead())
-                .child(text(tr("Members")).font(type_::TITLE).color(look.text)),
-        )
-        .child(icebreak_rune_kit::widgets::line(look));
+                .child(text(tr("Members")).font(type_::TITLE).color(look.text))
+        }));
     if let Some(activity) = super::activity::panel(w) {
         panel = panel.child(activity);
     }
@@ -102,7 +121,7 @@ pub fn view(w: &Window) -> El {
             .grow(1.0)
             .min_h(0.0)
             .w_full()
-            .px(6.0)
+            .px(8.0)
             .scroll(ScrollSpec {
                 stick_bottom: false,
             })
@@ -214,13 +233,18 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
         return false;
     };
     let mut ids = Vec::new();
-    let urls = w.missing(range.clone().filter_map(|i| {
-        let Line::Person(member) = w.roster.line(state, i) else {
-            return None;
-        };
-        ids.push(member.id.clone());
-        member.avatar.as_deref()
-    }));
+    let urls = w.missing(
+        range
+            .clone()
+            .filter_map(|i| {
+                let Line::Person(member) = w.roster.line(state, i) else {
+                    return None;
+                };
+                ids.push(member.id.clone());
+                Some(member)
+            })
+            .flat_map(|member| art::urls(w, member)),
+    );
     let shown = Action::Overlay(OverlayAction::VisibleMembers {
         room: room.clone(),
         ids,
@@ -241,29 +265,44 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
 
 fn person(w: &Window, member: &ChatMember) -> El {
     let look = &w.look;
-    let face = avatar(
-        w,
-        member.avatar.as_deref(),
-        &member.name,
-        32.0,
-        member.presence,
-        look.sidebar,
-    );
+    let ring = if w.compact() { look.sidebar } else { look.chat };
+    let face = avatar(w, member.avatar.as_deref(), &member.name, 32., None, ring);
     let ink = if member.presence == Some(Presence::Offline) {
         look.muted
     } else {
-        member.color.map_or(look.text, rgb)
+        member.color.map_or(look.secondary, rgb)
     };
-    let mut name = row().w_full().gap(4.0).items_center().child(
-        text(&member.name)
-            .font(type_::ROW)
-            .color(ink)
-            .shrink()
-            .truncate(),
-    );
-    if member.bot {
-        name = name.child(text(tr("APP")).font(type_::SMALL).color(look.muted));
+    // A role gradient wins over the person's own style, and someone offline
+    // is drawn plain.
+    let style = member.style.as_ref().filter(|_| {
+        member.presence != Some(Presence::Offline)
+            && member.color_end.is_none()
+            && w.prefs.flag("name_styles", true)
+    });
+    let font = style.map_or(11, |style| style.font);
+    let mut label = fonts::name_text(font, &member.name, rune::TextStyle::new(16., 500.))
+        .color(ink)
+        .shrink()
+        .truncate();
+    if let Some((end, third)) = member.color_end
+        && member.presence != Some(Presence::Offline)
+        && w.prefs.flag("name_colours", true)
+    {
+        label = label.text_gradient(match third {
+            Some(last) => {
+                rune::Gradient::linear_deg(90., [(0., ink), (0.5, rgb(end)), (1., rgb(last))])
+            }
+            None => rune::Gradient::horizontal(ink, rgb(end)),
+        });
     }
+    if let Some(style) = style {
+        label = art::styled(label, style.colors());
+    }
+    let mut name = art::badges(
+        w,
+        member,
+        row().w_full().gap(4.).items_center().child(label),
+    );
     // Discord's boost gem, which says since when, where Settings shows it.
     if let Some(since) = member.boosting_since
         && w.prefs.flag("boost_gems", true)
@@ -280,35 +319,44 @@ fn person(w: &Window, member: &ChatMember) -> El {
     }
     let mut details = col().grow(1.0).shrink().min_w(0.0).child(name);
     if let Some(activity) = &member.activity {
-        let single = activity.replace('\n', " ");
-        details = details.child(text(single).font(type_::SMALL).color(look.muted).truncate());
+        let plated = member.nameplate.is_some() && w.prefs.flag("nameplates", true);
+        let ink = if plated { look.secondary } else { look.muted };
+        details = details.child(row_line::view(w, member, activity, ink).pr(if plated {
+            40.
+        } else {
+            0.
+        }));
     }
     let user = member.id.clone();
     let menu_user = member.id.clone();
-    row()
+    let item = row()
         .role("button")
         .label(&member.name)
         .focusable(true)
         .w_full()
-        .h(HEIGHT)
-        .px(8.0)
+        .h(40.)
+        .px(8.)
         .items_center()
-        .gap(10.0)
+        .gap(12.)
         .radius(6.0)
-        .hover(look.hover)
-        .child(face)
-        .child(details)
-        .on_press(move |w: &mut Window| {
-            w.member_menu = None;
-            w.dispatch(Action::ShowProfile {
-                user: user.clone(),
-                large: false,
-            });
-        })
-        .on_secondary_press(move |w: &mut Window, at, _| {
-            w.member_menu = None;
-            w.open_person_menu(&menu_user, (at.x, at.y), super::menu::CONTEXT_MENU);
-        })
+        .hover(look.hover);
+    let (item, face) = art::adorn(w, member, item, face);
+    let face = icebreak_rune_kit::widgets::with_presence(face, look, 32., member.presence, ring);
+    row().w_full().h(HEIGHT).child(
+        item.child(face)
+            .child(details)
+            .on_press(move |w: &mut Window| {
+                w.member_menu = None;
+                w.dispatch(Action::ShowProfile {
+                    user: user.clone(),
+                    large: false,
+                });
+            })
+            .on_secondary_press(move |w: &mut Window, at, _| {
+                w.member_menu = None;
+                w.open_person_menu(&menu_user, (at.x, at.y), super::menu::CONTEXT_MENU);
+            }),
+    )
 }
 
 /// What a plugin's folded member list shows while only its sliver does

@@ -14,15 +14,17 @@ use std::sync::Arc;
 use icebreak_app_state::Action;
 use icebreak_model::chat::ChatMessage;
 use icebreak_text::i18n::tr;
-use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text};
 
-use super::{message_cards, message_extras, timeline_edges};
+use super::{message_cards, message_extras, reply_line, timeline_edges};
 use icebreak_rune_kit::widgets::initials;
 use icebreak_rune_kit::{look::rgb, window::Window};
 use icebreak_rune_plugins_ui::look::Sized;
 
-const AVATAR: f32 = 40.0;
+pub(super) const AVATAR: f32 = 40.0;
 pub(super) const GUTTER: f32 = 16.0;
+/// The room Discord keeps right of the messages for the scrollbar.
+pub(super) const SCROLLBAR: f32 = 16.0;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
@@ -56,11 +58,27 @@ pub fn view(w: &Window) -> El {
                 let messages = &w.client.state().messages;
                 match messages.get(index) {
                     Some(message) => {
-                        let joined = index
-                            .checked_sub(1)
-                            .and_then(|before| messages.get(before))
-                            .is_some_and(|before| joins(before, message));
-                        message_row(w, message, joined)
+                        let state = w.client.state();
+                        let before = index.checked_sub(1).and_then(|i| messages.get(i));
+                        let day = message.timestamp != 0
+                            && before.map_or(state.history_start, |prev| {
+                                prev.timestamp != 0
+                                    && icebreak_text::clock::date(prev.timestamp)
+                                        != icebreak_text::clock::date(message.timestamp)
+                            });
+                        let unread = !state.caught_up
+                            && state.first_unread.as_deref() == Some(message.item.as_str());
+                        let joined =
+                            !day && !unread && before.is_some_and(|prev| joins(prev, message));
+                        let content = message_row(w, message, joined, day || unread);
+                        if day || unread {
+                            col()
+                                .w_full()
+                                .child(timeline_edges::divider(w, message, day, unread))
+                                .child(content)
+                        } else {
+                            content
+                        }
                     }
                     None => el(),
                 }
@@ -72,6 +90,7 @@ pub fn view(w: &Window) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
+        .pr(if w.compact() { 0.0 } else { SCROLLBAR })
         .scroll(ScrollSpec { stick_bottom: true })
         .on_selection_change(
             |w: &mut Window, change: &rune::SelectionChange, _: &mut rune::Tx| {
@@ -84,12 +103,13 @@ pub fn view(w: &Window) -> El {
                 }
             },
         )
+        .child(el().grow(1.0).min_h(0.0))
         .child(stack)
         .child(rows);
     if let Some(newer) = timeline_edges::newer_edge(w) {
         timeline = timeline.child(newer);
     }
-    super::message_keys::follow_press(w, timeline.child(el().h(16.0)))
+    super::message_keys::follow_press(w, timeline.child(el().h(8.0)))
 }
 
 /// Whether `message` sits under `before` without its sender's name again.
@@ -100,7 +120,7 @@ fn joins(before: &ChatMessage, message: &ChatMessage) -> bool {
         && icebreak_model::chat::continues_group(before, message)
 }
 
-fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
+fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bool) -> El {
     let look = &w.look;
     if message.blocked || message.ignored {
         let key = format!("hidden/{}", message.item);
@@ -119,7 +139,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         return icebreak_rune_kit::chrome::notice::view(w, message, notice);
     }
     let compact = w.prefs.message_display_compact;
-    let mut body = col().grow(1.0).shrink().min_w(0.0).gap(2.0);
+    let mut body = col().grow(1.0).shrink().min_w(0.0).gap(0.0);
     if !joined {
         let name_ink = message.color.map_or(look.text, rgb);
         let mut head = row().gap(8.0).items_center();
@@ -173,7 +193,8 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
     if message.forwarded {
         body = body.child(message_extras::forwarded(w));
     }
-    if let Some(reply) = &message.reply {
+    // Compact keeps the quote in the body; the cozy layout draws it above.
+    if let Some(reply) = message.reply.as_ref().filter(|_| compact) {
         body = body.child(
             text(format!("↪ {}: {}", reply.author, reply.body))
                 .font(w.look.size.small())
@@ -184,11 +205,23 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
     if w.editing.as_ref() == Some(&message.item) {
         body = body.child(super::actions::editor(w));
     } else if !message.body.is_empty() {
-        body = body.child(super::fold::body(
-            w,
-            &message.item,
-            icebreak_rune_kit::markdown::view(w, message, markup(w), body_ink),
-        ));
+        let content = icebreak_rune_kit::markdown::view(w, message, markup(w), body_ink);
+        // A fenced block has its own fold control. Clipping it again at
+        // message level can put that control outside the clickable area.
+        let standalone_code = w.prefs.flag("collapse_long", false)
+            && message.formatted
+            && icebreak_rune_kit::markdown::extras(w)
+            && message
+                .body
+                .trim()
+                .strip_prefix("```")
+                .and_then(|s| s.strip_suffix("```"))
+                .is_some_and(|s| !s.contains("```") && s.lines().nth(16).is_some());
+        body = body.child(if standalone_code {
+            content
+        } else {
+            super::fold::body(w, &message.item, content)
+        });
     }
     if message.flags & message_extras::LOADING != 0 {
         body = body.child(message_extras::thinking(w, message));
@@ -234,7 +267,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         body = body.child(extra);
     }
     if !message.reactions.is_empty() {
-        let mut chips = row().gap(4.0).pt(4.0);
+        let mut chips = row().w_full().flex_wrap().gap(6.0).py(4.0);
         for reaction in &message.reactions {
             let ground = if reaction.mine {
                 look.accent.alpha(0.2)
@@ -245,23 +278,23 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
                 .emoji
                 .iter()
                 .find(|emoji| emoji.text == reaction.key)
-                .and_then(|emoji| w.icon(Some(&emoji.picture), 16.0, 2.0))
+                .and_then(|emoji| w.icon(Some(&emoji.picture), 20.0, 2.0))
                 .unwrap_or_else(|| {
                     text(reaction_label(&reaction.key))
-                        .font(w.look.size.small())
+                        .font(w.look.size.body())
                         .color(look.text)
                 });
             let mut chip = row()
-                .h(24.0)
-                .px(8.0)
-                .gap(4.0)
+                .h(30.0)
+                .px(10.0)
+                .gap(8.0)
                 .items_center()
                 .radius(8.0)
                 .fill(ground)
                 .child(face)
                 .child(
                     text(reaction.count.to_string())
-                        .font(w.look.size.small())
+                        .font(w.look.size.scaled(TextStyle::new(14.0, 600.0)))
                         .color(look.secondary),
                 );
             if message.can_react && !message.deleted {
@@ -288,6 +321,27 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
                 &reaction.key,
             ));
         }
+        if !message.deleted && super::actions::can_add_reaction(w, message) {
+            use icebreak_rune_composer::picker::{PickerTarget, WindowPicker2};
+            use icebreak_rune_kit::icons;
+            let item = message.item.clone();
+            chips = chips.child(
+                icons::ghost_button(
+                    look,
+                    format!("reaction-add/{item}"),
+                    &icons::SMILE_PLUS,
+                    tr("Add Reaction"),
+                    (30., 20.),
+                    look.secondary,
+                    Some(move |w: &mut Window| {
+                        w.open_emoji_picker_for(PickerTarget::React(item.clone()));
+                    }),
+                )
+                .w(32.)
+                .fill(look.raised)
+                .hover(look.active),
+            );
+        }
         body = body.child(chips);
     }
     if let Some(delivery) = message_extras::delivery(w, message) {
@@ -304,38 +358,52 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
     } else if joined {
         el().w(AVATAR)
     } else {
-        author_face(w, message, AVATAR)
+        // Discord sets the avatar a little under the name line's top.
+        author_face(w, message, AVATAR).mt(2.0)
     };
     // Space Between Message Groups: 16 px in Default, none in Compact until chosen.
     // A plugin sets the gap between two messages, and between groups.
     let between = w
         .plugin_size(Sized::MessageGap)
         .map_or(2.0, |gap| gap / 2.0);
-    let top_pad = if joined {
+    let top_pad = if divided {
+        w.plugin_size(Sized::GroupGap).unwrap_or(8.)
+    } else if joined {
         between
     } else {
         w.plugin_size(Sized::GroupGap)
-            .unwrap_or_else(|| f32::from(w.prefs.group_spacing()).max(2.0))
+            .unwrap_or_else(|| f32::from(w.prefs.group_spacing()) + between + 1.0)
     };
-    let container = row()
+    let quoted = message.reply.as_ref().filter(|_| !compact);
+    let right = if w.compact() { GUTTER } else { 40.0 };
+    // The gap over a group stays outside the row, so the pointer's highlight
+    // starts just above the name, as Discord's does.
+    let mut container = row()
         .key("message")
         .w_full()
-        .px(GUTTER)
-        .pt(top_pad)
+        .pl(GUTTER)
+        .pr(right)
+        .pt(between + quoted.map_or(0.0, |_| reply_line::SPACE))
         .pb(between)
         .gap(if compact { 0.0 } else { GUTTER })
-        .hover(look.hover.alpha(0.5))
+        .hover(look.hover)
         .child(lead);
+    if let Some(reply) = quoted {
+        container = container.child(reply_line::view(w, message, reply).pin(
+            Some(GUTTER),
+            Some(between),
+            Some(right),
+            None,
+        ));
+    }
     let container = super::message_keys::light(w, &message.item, container);
     let row = super::actions::message(w, message, body, container);
-    let state = w.client.state();
-    if !state.caught_up && state.first_unread.as_deref() == Some(message.item.as_str()) {
-        return col()
-            .w_full()
-            .child(timeline_edges::new_marker(w))
-            .child(row);
+    let gap = top_pad - between;
+    if gap > 0.0 {
+        col().w_full().pt(gap).child(row)
+    } else {
+        row
     }
-    row
 }
 
 /// The author's avatar, or their initial, `side` across; it opens their

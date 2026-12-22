@@ -107,6 +107,7 @@ impl EventsLookups for Application {
             Event::Room(RoomEvent::Pins { room, result }) => self.pins_came(room, result),
             Event::Room(RoomEvent::Peeked { room, result }) => self.peeked(room, result),
             Event::Room(RoomEvent::Unreads { room, result }) => self.unreads_came(room, result),
+            Event::Room(RoomEvent::Saved(event)) => return self.saved_event(event),
             Event::Room(RoomEvent::RecentMentions { query, result }) => {
                 self.recent_mentions_came(query, result);
             }
@@ -151,6 +152,9 @@ impl EventsLookups for Application {
                 if let Some(used) = emojis.stickers_used {
                     stickers.discord_used = used;
                 }
+            }
+            Event::Expressions(ExpressionEvent::TopEmojis { server, result }) => {
+                self.top_emojis_came(server, result);
             }
             Event::Expressions(ExpressionEvent::GifPicture { url, picture }) => {
                 self.gif_picture_came(url, picture);

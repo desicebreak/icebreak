@@ -34,12 +34,7 @@ pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) 
     let slug = format!("{card:?}").to_lowercase();
     let folds = card.folds();
     let open = !folds || w.areas.settings.unfolded.contains(&card);
-    let mut head = row().w_full().gap(8.0).items_center().child(
-        text(tr(card.title()))
-            .font(type_::HEADING)
-            .color(look.muted)
-            .grow(1.0),
-    );
+    let mut head = title_row(w, tr(card.title()));
     if folds {
         head = head
             .key(format!("settings/card/{slug}"))
@@ -82,11 +77,11 @@ pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) 
             move |w| restore::card(w, card),
         ));
     }
-    let mut out = col().w_full().gap(6.0).child(head);
+    let mut out = group().child(super::anchors::watch(card, head));
     if open {
-        out = out.child(rows_box(w, rows));
+        out = out.child(rows_box(rows));
     }
-    out
+    out.key(super::anchors::key(card))
 }
 
 /// A card under a title of its own, not the table's.
@@ -94,15 +89,37 @@ pub(super) fn titled(w: &Window, title: &str, rows: Vec<El>) -> El {
     if rows.is_empty() {
         return el();
     }
-    col()
-        .w_full()
-        .gap(6.0)
-        .child(text(title).font(type_::HEADING).color(w.look.muted))
-        .child(rows_box(w, rows))
+    group().child(title_row(w, title)).child(rows_box(rows))
 }
 
-fn rows_box(w: &Window, rows: Vec<El>) -> El {
-    let mut body = col().w_full().gap(2.0).radius(8.0).fill(w.look.raised);
+/// What a card's rows are inset by, which the card is wider than the column
+/// by on each side, so that their words line up with it.
+const INSET: f32 = 12.0;
+
+/// A group of rows under its head.
+fn group() -> El {
+    // Stretched by the page, not `w_full`, for the margins to widen it.
+    col().mx(-INSET).gap(14.0)
+}
+
+/// A group's title, and room at its end for its buttons.
+pub(super) fn title_row(w: &Window, title: &str) -> El {
+    row()
+        .w_full()
+        .min_h(40.0)
+        .px(INSET)
+        .gap(8.0)
+        .items_center()
+        .child(
+            text(title.to_owned())
+                .font(type_::CARD)
+                .color(w.look.text)
+                .grow(1.0),
+        )
+}
+
+fn rows_box(rows: Vec<El>) -> El {
+    let mut body = col().w_full().gap(8.0);
     for row in rows {
         body = body.child(row);
     }
@@ -278,18 +295,9 @@ pub(super) fn switch_with(
         .on_press(turn)
 }
 
-/// A switch's pill, ON or OFF.
+/// A switch's track and knob.
 pub(super) fn pill(w: &Window, on: bool) -> El {
-    let look = &w.look;
-    el().px(10.0)
-        .py(4.0)
-        .radius(12.0)
-        .fill(if on { look.accent } else { look.sidebar })
-        .child(
-            text(if on { "ON" } else { "OFF" })
-                .font(type_::SMALL)
-                .color(if on { look.on_accent } else { look.muted }),
-        )
+    icebreak_rune_kit::form::track(&w.look, on)
 }
 
 /// A value with − and + on each side: `id/down`, `id/up`.

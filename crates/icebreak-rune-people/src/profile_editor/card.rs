@@ -57,46 +57,13 @@ pub(super) fn link_with(look: &Look, key: &str, label: &str, url: &'static str, 
         .child(face)
 }
 
-/// Discord's offer, over what Nitro unlocks in a server.
-pub(super) fn nitro_offer(w: &Window, core: &ProfileEditor) -> El {
-    let look = &w.look;
-    row()
-        .key("profile-editor/nitro")
-        .w_full()
-        .padding(12.0)
-        .gap(12.0)
-        .items_center()
-        .radius(8.0)
-        .fill(look.sidebar)
-        .child(rune::icon(&icons::LOCK, 18.0).color(look.accent))
-        .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(2.0)
-                .child(
-                    text(tr("Make unique profiles for each server"))
-                        .font(type_::NAME)
-                        .color(look.text)
-                        .wrap(),
-                )
-                .child(kit_form::note(
-                    look,
-                    tr("Customize your profile for every server, from avatar decorations to bios. Only with Nitro."),
-                )),
-        )
-        .child(small_button(
-            look,
-            "profile-editor/nitro-button",
-            if core.upgrade() {
-                tr("Upgrade Nitro")
-            } else {
-                tr("Unlock with Nitro")
-            },
-            Kind::Primary,
-            |w| w.dispatch(Action::Place(PlaceAction::UnlockNitro)),
-        ))
+/// The line under or beside what this account can't use.
+pub(super) fn needs_nitro(look: &Look, key: &str) -> El {
+    kit_form::note(look, tr("Needs Nitro.")).key(key.to_owned())
 }
+
+/// How faint a control this account can't use is drawn.
+pub(super) const LOCKED: f32 = 0.45;
 
 fn heading(look: &Look, words: &str) -> El {
     text(words.to_owned())
@@ -127,28 +94,28 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
     let banner = super::picture(w, core, ProfilePicture::Banner, (WIDTH, BANNER), 0.0)
         .unwrap_or_else(|| el().w_full().h(BANNER).fill(ground));
     let may_banner = core.may_picture(ProfilePicture::Banner);
-    let banner_press = move |w: &mut Window| {
-        if !may_banner {
-            w.dispatch(Action::Place(PlaceAction::UnlockNitro));
-        } else if ready {
-            w.pick_profile_picture(ProfilePicture::Banner);
-        }
-    };
-    let banner = row()
+    // Without Nitro the main banner is a colour, which a press opens; a
+    // server's banner is Nitro's alone.
+    let usable = may_banner || main;
+    let mut banner = row()
         .key("profile-editor/banner")
         .role("button")
         .label(tr("Change Banner"))
-        .focusable(true)
+        .focusable(usable)
         .w_full()
         .h(BANNER)
-        .on_press(move |w: &mut Window| {
-            if may_banner || !core_main(w) {
-                banner_press(w);
-            } else {
-                w.areas.profile.editor.colour_open = !w.areas.profile.editor.colour_open;
-            }
-        })
         .child(banner);
+    if usable {
+        banner = banner.on_press(move |w: &mut Window| {
+            if !may_banner {
+                w.areas.profile.editor.colour_open = !w.areas.profile.editor.colour_open;
+            } else if ready {
+                w.pick_profile_picture(ProfilePicture::Banner);
+            }
+        });
+    } else {
+        banner = banner.disabled(true).dim(LOCKED);
+    }
     let name = if core.name.trim().is_empty() {
         own.map(|own| own.name.clone()).unwrap_or_default()
     } else {
@@ -167,19 +134,20 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
         .key("profile-editor/avatar")
         .role("button")
         .label(tr("Change Avatar"))
-        .focusable(true)
+        .focusable(may_avatar)
         .size(AVATAR + 12.0, AVATAR + 12.0)
         .center()
         .radius((AVATAR + 12.0) / 2.0)
         .fill(look.chat)
-        .on_press(move |w: &mut Window| {
-            if !may_avatar {
-                w.dispatch(Action::Place(PlaceAction::UnlockNitro));
-            } else if ready {
+        .disabled(!may_avatar)
+        .child(if may_avatar { face } else { face.dim(LOCKED) });
+    if may_avatar {
+        avatar = avatar.on_press(move |w: &mut Window| {
+            if ready {
                 w.pick_profile_picture(ProfilePicture::Avatar);
             }
-        })
-        .child(face);
+        });
+    }
     if core.reading.is_some() {
         avatar = avatar.child(text(tr("Reading...")).font(type_::SMALL).color(look.text));
     }
@@ -229,10 +197,6 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
             .child(el().absolute(0.0, -(AVATAR / 2.0)).w_full().child(beside)),
     );
     top.child(el().h(AVATAR / 2.0 + 8.0))
-}
-
-fn core_main(w: &Window) -> bool {
-    core(w).is_some_and(ProfileEditor::main)
 }
 
 /// The display name and pronouns, in their fields.
@@ -384,6 +348,9 @@ fn bio(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
     if !enabled {
         field = field.focusable(false);
     }
+    if !core.may_write(ProfileText::Bio) {
+        field = field.dim(LOCKED);
+    }
     col()
         .w_full()
         .gap(6.0)
@@ -516,7 +483,8 @@ pub(super) fn view(w: &Window) -> Option<El> {
         body = body.child(own_actions(w, ui));
     }
     if !main && !core.nitro() {
-        body = body.child(nitro_offer(w, core));
+        // The avatar, banner and About Me in a server, greyed above and below.
+        body = body.child(needs_nitro(look, "profile-editor/needs-nitro"));
     }
     body = body.child(bio(w, core, ui)).child(about(w, core));
     if main {

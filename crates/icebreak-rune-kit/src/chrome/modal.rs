@@ -9,6 +9,8 @@ use crate::{
 };
 
 /// `card` centred over a backdrop that dismisses with `dismiss` when pressed.
+/// The card takes the presses on its own ground, which would otherwise reach
+/// the backdrop.
 pub fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
     el().w_full()
         .h_full()
@@ -21,7 +23,12 @@ pub fn backdrop(key: &str, card: El, dismiss: fn(&mut Window)) -> El {
                 .fill(rgb(0x000000).alpha(0.55))
                 .on_press(dismiss),
         )
-        .child(el().w_full().h_full().center().child(card))
+        .child(
+            el().w_full()
+                .h_full()
+                .center()
+                .child(card.on_press(|_: &mut Window| {})),
+        )
 }
 
 /// The dialog's panel: a title, its body and a row of buttons.

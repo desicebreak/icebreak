@@ -45,6 +45,8 @@ pub(super) struct Card {
     pub(super) doing: String,
     pub(super) start: Option<u64>,
     pub(super) face: Someone,
+    pub(super) icon: Option<Box<str>>,
+    pub(super) decoration: Option<std::sync::Arc<str>>,
     pub(super) presence: Option<Presence>,
     pub(super) rows: Vec<CardRow>,
 }
@@ -294,9 +296,7 @@ fn voice_card(
     card(
         friends,
         activity.map_or(tr("In a Voice Channel").to_owned(), self::doing),
-        activity
-            .and_then(|activity| activity.start)
-            .map(|ms| ms / 1000),
+        activity,
         rows,
     )
 }
@@ -329,16 +329,27 @@ fn doing_card(friends: &[&Friend], doing: &[Doing<'_>]) -> Card {
             room: None,
         });
     }
-    card(friends, what, activity.start.map(|ms| ms / 1000), rows)
+    card(friends, what, Some(activity), rows)
 }
 
-fn card(friends: &[&Friend], doing: String, start: Option<u64>, rows: Vec<CardRow>) -> Card {
+fn card(
+    friends: &[&Friend],
+    doing: String,
+    activity: Option<&Activity>,
+    rows: Vec<CardRow>,
+) -> Card {
     let first = friends[0];
     let all: Vec<&str> = friends.iter().map(|friend| friend.name.as_str()).collect();
     Card {
         title: names(&all),
         doing,
-        start,
+        start: activity
+            .and_then(|activity| activity.start)
+            .map(|ms| ms / 1000),
+        icon: activity
+            .and_then(|a| a.small_image.as_ref().or(a.large_image.as_ref()))
+            .cloned(),
+        decoration: first.decoration.clone(),
         face: Someone {
             name: first.name.clone(),
             avatar: first.avatar.clone(),

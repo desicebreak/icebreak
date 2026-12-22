@@ -143,7 +143,7 @@ fn a_menu_is_a_sheet_from_the_bottom_with_submenus_as_pages() {
     runtime.state.areas.menus.menu = Some(Menu::new(
         (10.0, 10.0),
         "room",
-        vec![Row::plain(Act::Event, "Mark as read"), mute],
+        vec![Row::plain(Act::Event, "Mark as Read"), mute],
     ));
     runtime.invalidate();
     for _ in 0..4 {
@@ -179,7 +179,7 @@ fn a_menu_is_a_pointer_menu_on_the_desktop() {
     runtime.state.areas.menus.menu = Some(Menu::new(
         (300.0, 200.0),
         "room",
-        vec![Row::plain(Act::Event, "Mark as read")],
+        vec![Row::plain(Act::Event, "Mark as Read")],
     ));
     runtime.invalidate();
     for _ in 0..4 {

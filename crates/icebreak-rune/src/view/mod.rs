@@ -12,20 +12,23 @@ use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+mod frame;
 mod title_bar;
 
 use icebreak_app_state::{DmScreen, Navigation};
 use icebreak_rune_calls::{playback, voice};
-use icebreak_rune_composer::{composer_tools, forward, new_thread, picker};
+use icebreak_rune_composer::{
+    app_launcher, composer_tools, forward, new_thread, picker, plus_menu,
+};
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
-use icebreak_rune_people::{chrome::active_now, friends, new_dm, person_dialog, profile};
+use icebreak_rune_people::{friends, new_dm, person_dialog, profile};
 use icebreak_rune_server_admin::{
     channel_settings, onboarding, server_dialogs, server_settings, servers,
 };
 use icebreak_rune_settings::{mfa, settings, signin};
 use icebreak_rune_timeline::{aside, conversation, interaction_modals, panels, viewer};
-use rune::{Cx, El, el, row};
+use rune::{Cx, El, col, el, row};
 
 use crate::window::Window;
 use icebreak_rune_plugins_ui::look::Part;
@@ -37,6 +40,33 @@ pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     title_bar::wrap(w, cx, bar, page)
+}
+
+/// The rail and channel list scroll independently above one desktop card.
+fn navigation(w: &Window) -> El {
+    let panes = row()
+        .h_full()
+        .min_h(0.0)
+        .child(rail::view(w))
+        .child(rail::column(w))
+        .child(w.plugin_sidebar());
+    if !account::shared(w) {
+        return panes;
+    }
+    col()
+        .key("navigation")
+        .h_full()
+        .min_h(0.0)
+        .fill(w.look.sidebar)
+        .child(panes.grow(1.0))
+        // Pinned, so a long status can't widen the panes over it.
+        .child(
+            el().w_full().h(66.0).child(
+                row()
+                    .pin(Some(8.0), Some(0.0), Some(8.0), None)
+                    .child(account::bar(w)),
+            ),
+        )
 }
 
 fn page(w: &Window, cx: &mut Cx<Window>) -> El {
@@ -59,6 +89,44 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         && !w.plugin_hides(Part::Members)
         && state.lists_members()
         && w.roster.open.unwrap_or(cx.window_size().0 >= 1000.0);
+    let mut roster = None;
+    // Desktop pins float over whichever column is already open.
+    let pin_overlay = state
+        .pins
+        .as_ref()
+        .filter(|_| !w.compact() && !w.inbox_ui.open && !special_main)
+        .map(|pins| panels::pins(w, pins));
+    let panel = if mobile::on_home(w) {
+        None
+    } else if w.inbox_ui.open {
+        Some(inbox::panel(w))
+    } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large) {
+        Some(profile::view(w, profile))
+    } else if let Some(pins) = &state.pins
+        && w.compact()
+    {
+        Some(panels::pins(w, pins))
+    } else if let Some(search) = search {
+        if w.compact() || special_main || state.selected_room().is_none() {
+            Some(panels::search(w, search))
+        } else {
+            roster = Some(panels::search(w, search));
+            None
+        }
+    } else if let Some(form) = state.new_thread() {
+        Some(new_thread::new_thread_panel(w, form))
+    } else if state.aside.is_some() {
+        Some(aside::panel(w))
+    } else if let Some(list) = state.thread_list() {
+        Some(thread_list::panel(w, list))
+    } else if members && w.compact() {
+        Some(w.plugin_members())
+    } else if members {
+        roster = Some(w.plugin_members());
+        None
+    } else {
+        None
+    };
     let main = if mobile::skip_main(w, members) {
         el()
     } else if let Some(screen) = &state.onboarding {
@@ -68,16 +136,11 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if dm_screen == Some(DmScreen::Discover) {
         discover::discover_view(w, state.discover.as_ref())
     } else if let Some(screen) = dm_screen {
-        let page = friends::view(w, screen);
-        if screen == DmScreen::Friends {
-            active_now::beside(w, page, cx.window_size().0)
-        } else {
-            page
-        }
+        friends::view(w, screen)
     } else {
-        conversation::view(w, members)
+        conversation::view(w, members, roster)
     };
-    let mut workspace = row()
+    let workspace = row()
         .key("workspace")
         .w_full()
         .h_full()
@@ -89,29 +152,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .on_drop_files(|w: &mut Window, paths, _| {
             w.stage_dropped(uploads::Place::Channel, paths);
         })
-        .child(mobile::home(w, rail::view))
-        .child(mobile::home(w, rail::column))
-        .child(mobile::home(w, Window::plugin_sidebar))
-        .child(main);
-    if mobile::on_home(w) {
-        // Home shows the lists alone, whatever panel is open.
-    } else if w.inbox_ui.open {
-        workspace = workspace.child(inbox::panel(w));
-    } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large) {
-        workspace = workspace.child(profile::view(w, profile));
-    } else if let Some(pins) = &state.pins {
-        workspace = workspace.child(panels::pins(w, pins));
-    } else if let Some(search) = search {
-        workspace = workspace.child(panels::search(w, search));
-    } else if let Some(form) = state.new_thread() {
-        workspace = workspace.child(new_thread::new_thread_panel(w, form));
-    } else if state.aside.is_some() {
-        workspace = workspace.child(aside::panel(w));
-    } else if let Some(list) = state.thread_list() {
-        workspace = workspace.child(thread_list::panel(w, list));
-    } else if members {
-        workspace = workspace.child(w.plugin_members());
-    }
+        .child(mobile::home(w, navigation))
+        .child(frame::top(w, main))
+        .children(panel.map(|panel| frame::top(w, panel)));
     let workspace = mobile::frame(w, workspace);
     let server_menu_id = w
         .servers_ui
@@ -124,7 +167,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
     let area_overlays = crate::area::overlays(w);
-    let has_overlay = drop_card.is_some()
+    let has_overlay = pin_overlay.is_some()
+        || drop_card.is_some()
         || video_full.is_some()
         || !area_overlays.is_empty()
         || state.viewer.is_some()
@@ -146,6 +190,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         || state.switcher.is_some()
         || w.settings.open
         || w.picker.open
+        || w.composer_tools.tools_open
+        || w.composer_tools.apps_open
         || w.account_ui.open
         || server_menu_id.is_some()
         || w.plugin_has_overlay()
@@ -153,12 +199,20 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     if !has_overlay {
         return workspace;
     }
-    let mut root = w.plugin_fold_overlays(el().w_full().h_full().child(workspace));
+    let mut root = w
+        .plugin_fold_overlays(el().w_full().h_full().child(workspace))
+        .children(pin_overlay);
     if let Some(server_id) = server_menu_id {
         root = root.child(servers::server_menu(w, server_id));
     }
     if w.account_ui.open {
         root = root.child(account::popover(w));
+    }
+    if w.composer_tools.tools_open {
+        root = root.child(plus_menu::view(w));
+    }
+    if w.composer_tools.apps_open {
+        root = root.child(app_launcher::view(w));
     }
     if w.picker.open {
         root = root.child(picker::modal(w));

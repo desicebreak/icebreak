@@ -39,6 +39,9 @@ export const expressions = {
   pictures: new Map<string, { type: string; data: Uint8Array }>(),
 };
 
+/** The servers whose most used emoji were asked for, in order. */
+export const topEmojiAsks: string[] = [];
+
 export function isAnimatedEmoji(id: string | null): boolean {
   return id !== null && expressions.emojis.some((emoji) => emoji.id === id && emoji.animated);
 }

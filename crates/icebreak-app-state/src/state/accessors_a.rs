@@ -180,6 +180,7 @@ impl AppState {
             || self.add_people.is_some()
             || self.group_edit.is_some()
             || self.switch_voice.is_some()
+            || self.report.is_some()
             || self.viewer.is_some()
     }
 }

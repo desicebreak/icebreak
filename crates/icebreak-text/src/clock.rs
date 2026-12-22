@@ -356,8 +356,8 @@ where
 
 /// When a message was sent, as Discord's client stamps it from `now`: its
 /// time today, such as `21:41`, `Yesterday at …` or `Tomorrow at …`, and
-/// the date before the time on other days, `20/10/2026 21:41` on a 24-hour
-/// clock and `10/20/2026 9:41 PM` on a 12-hour one, as British and American
+/// the date before the time on other days, `20/10/2026, 21:41` on a 24-hour
+/// clock and `10/20/2026, 9:41 PM` on a 12-hour one, as British and American
 /// English write it, unless a date format is chosen.
 pub fn sent(seconds: u64, now: u64, twelve_hour: bool, with_seconds: bool) -> String {
     // A plugin's pattern for that day, when one gave one.
@@ -392,7 +392,13 @@ where
         0 => time,
         -1 => phrase(language(), "Yesterday at {time}", &time, "", ""),
         1 => phrase(language(), "Tomorrow at {time}", &time, "", ""),
-        _ => format!("{} {time}", date_text(&then, dates, false)),
+        _ => {
+            let date = date_text(&then, dates, false);
+            match dates {
+                DateFormat::YearMonthDay => format!("{date} {time}"),
+                _ => format!("{date}, {time}"),
+            }
+        }
     }
 }
 

@@ -33,13 +33,12 @@ pub fn note(w: &Window, cx: &Cx<Window>) {
         known: true,
         compact,
         width,
-        height: 0.0,
+        height: cx.window_height(),
         inset: [0.0; 4],
     };
     if compact {
         let [top, right, bottom, left] = cx.safe_area();
         layout.width = (width - left - right).max(0.0);
-        layout.height = cx.window_height();
         layout.inset = [top, right, bottom.max(cx.keyboard_inset()), left];
     }
     w.mobile.note(layout);

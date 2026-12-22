@@ -9,11 +9,13 @@ use rune::{Align, El, col, row, text, text_input};
 
 use super::{gif_pic, placeholder_box};
 use icebreak_rune_kit::{
-    look::{Look, type_},
+    look::{Look, rgb, type_},
     widgets::{Kind, small_button},
     window::Window,
 };
 
+const WIDTH: f32 = 230.;
+const HEIGHT: f32 = 110.;
 const TILE_W: f32 = 152.0;
 const TILE_H: f32 = 104.0;
 
@@ -21,11 +23,19 @@ pub fn wanted_pictures(state: &AppState, limit: usize) -> Vec<(String, u32, u32)
     let mut out = Vec::new();
     match state.gifs.view {
         GifView::Home => {
-            if let Some(gif) = &state.gifs.trending_preview {
-                out.push((gif.src.clone(), TILE_W as u32, TILE_H as u32));
+            if let Some(fav) = state.favorite_gifs.as_deref().and_then(|list| list.first()) {
+                out.push((fav.src.clone(), WIDTH as u32, HEIGHT as u32));
             }
-            for cat in state.gifs.categories.iter().take(limit) {
-                out.push((cat.src.clone(), TILE_W as u32, TILE_H as u32));
+            if let Some(gif) = &state.gifs.trending_preview {
+                out.push((gif.src.clone(), WIDTH as u32, HEIGHT as u32));
+            }
+            for cat in state
+                .gifs
+                .categories
+                .iter()
+                .take(limit.saturating_sub(out.len()))
+            {
+                out.push((cat.src.clone(), WIDTH as u32, HEIGHT as u32));
             }
         }
         GifView::Trending | GifView::Search => {
@@ -65,21 +75,16 @@ pub fn view(w: &Window) -> (El, El) {
             },
         ));
     }
-    top = top.child(
+    top = top.child(super::search(
+        w,
         text_input(&w.picker.gif_query, type_::ROW)
             .key("picker/gif/search")
             .label(placeholder)
             .placeholder(placeholder, look.faint)
             .align_y(Align::Center)
             .color(look.text)
-            .grow(1.0)
-            .min_w(0.0)
-            .h(34.0)
-            .px(10.0)
-            .radius(6.0)
-            .fill(look.field)
             .on_edit(|w: &mut Window| &mut w.picker.gif_query),
-    );
+    ));
 
     let body = match gifs.view {
         GifView::Home => home_view(look, state),
@@ -91,12 +96,16 @@ pub fn view(w: &Window) -> (El, El) {
 
 fn home_view(look: &Look, state: &AppState) -> El {
     let gifs = &state.gifs;
-    let mut grid = row().w_full().gap(8.0).flex_wrap();
+    let mut grid = row().w_full().gap(12.0).flex_wrap();
     grid = grid.child(category_card(
         look,
         "picker/gif/favorites",
         tr("Favorites"),
-        None,
+        state
+            .favorite_gifs
+            .as_deref()
+            .and_then(|list| list.first())
+            .and_then(|fav| gif_pic(state, &fav.src)),
         |w| w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Favorites))),
     ));
     let trending_pic = gifs
@@ -223,30 +232,33 @@ fn category_card(
     pic: Option<El>,
     on_press: impl Fn(&mut Window) + 'static,
 ) -> El {
-    let body = match pic {
-        Some(img) => img.size(TILE_W, TILE_H).radius(8.0).label(label),
-        None => placeholder_box(look, label, TILE_W, TILE_H),
-    };
-    col()
+    let mut tile = col()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
-        .w(TILE_W)
-        .gap(4.0)
-        .radius(8.0)
+        .size(WIDTH, HEIGHT)
+        .center()
+        .radius(4.0)
         .fill(look.raised)
         .hover(look.hover)
-        .on_press(on_press)
-        .child(body)
-        .child(
-            text(label.to_owned())
-                .font(type_::SMALL)
-                .color(look.text)
-                .px(6.0)
-                .pb(6.0)
-                .truncate(),
-        )
+        .on_press(on_press);
+    if let Some(img) = pic {
+        tile = tile.child(img.size(WIDTH, HEIGHT).radius(4.0).absolute(0.0, 0.0));
+    }
+    let mut overlay = row().w_full().h_full().radius(4.).center().gap(6.).px(8.);
+    let white = rgb(0xffffff);
+    overlay = match key {
+        "picker/gif/favorites" => overlay.fill(look.accent.alpha(0.86)),
+        "picker/gif/trending" => {
+            overlay
+                .fill(rgb(0).alpha(0.45))
+                .child(icons::draw(&icons::TRENDING_UP, 18., white))
+        }
+        _ => overlay.fill(rgb(0).alpha(0.45)),
+    };
+    let font = rune::TextStyle::new(15.0, 600.0);
+    tile.child(overlay.child(text(label).font(font).color(white).truncate()))
 }
 
 fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -> El {
@@ -269,10 +281,10 @@ fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -
                 .focusable(true)
                 .hover(look.hover)
                 .radius(6.0)
-                .on_press(move |w: &mut Window| {
+                .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
                     w.dispatch(Action::Picker(PickerAction::PickGif {
                         url: send_url.clone(),
-                        insert: false,
+                        insert: tx.mods().shift,
                     }));
                     w.close_picker();
                 })

@@ -49,7 +49,7 @@ fn a_plugins_rows_join_a_servers_menu_and_its_edits_apply() {
     let runtime = with_plugin(PLUGIN);
     let server = runtime.state.client.state().servers[0].id.clone();
     let mut rows = vec![
-        Row::plain(Act::Place(MenuChoice::MarkRead), "Mark as read"),
+        Row::plain(Act::Place(MenuChoice::MarkRead), "Mark as Read"),
         Row::plain(Act::Place(MenuChoice::Mute), "Mute Server"),
     ];
     runtime
@@ -75,12 +75,12 @@ fn a_plugins_rows_join_a_servers_menu_and_its_edits_apply() {
     );
 
     // Another kind of place gets none of them.
-    let mut rows = vec![Row::plain(Act::Place(MenuChoice::MarkRead), "Mark as read")];
+    let mut rows = vec![Row::plain(Act::Place(MenuChoice::MarkRead), "Mark as Read")];
     runtime
         .state
         .plugin_edit_place_rows(PlaceKind::Category, "x", &mut rows);
     assert_eq!(rows.len(), 1);
-    assert_eq!(&*rows[0].label, "Mark as read");
+    assert_eq!(&*rows[0].label, "Mark as Read");
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn hidden_parts_leave_the_composers_and_the_windows_panes() {
         runtime.find("composer/emoji-toggle").is_none(),
         "the emoji button goes"
     );
-    assert!(runtime.find("composer/attach").is_some() || runtime.find("composer").is_some());
+    assert!(runtime.find("composer").is_some());
 
     let panes = PLUGIN.replace(
         "\"timeline.typing\", \"composer.emoji\"",

@@ -178,6 +178,25 @@ pub(super) fn live_events(
                 Live::Updated(message)
             }]
         }
+        Event::SavedMessageCreate => icebreak_discord_proto::saved::parse(data)
+            .map(|saved| {
+                if data["message"].is_object() {
+                    names
+                        .write()
+                        .unwrap_or_else(|poisoned| poisoned.into_inner())
+                        .learn_message(saved.guild_id.as_deref(), &data["message"]);
+                }
+                Live::SavedMessage(Box::new(saved))
+            })
+            .into_iter()
+            .collect(),
+        Event::SavedMessageDelete => data["message_id"]
+            .as_str()
+            .map(|id| Live::SavedMessageDeleted {
+                message: id.to_owned(),
+            })
+            .into_iter()
+            .collect(),
         Event::MessageDelete => data["id"]
             .as_str()
             .map(|id| Live::Deleted {
@@ -397,6 +416,28 @@ mod tests {
                 reaction(":party:", true, false)
             ]
         );
+    }
+
+    #[test]
+    fn saved_messages_come_and_go() {
+        let names = RwLock::default();
+        let live = |event: Event, data: Value| {
+            live_events("3", None, &names, &event, &data, None)
+                .pop()
+                .expect("a live event")
+        };
+        let save = json!({"channel_id": "10", "message_id": "20", "due_at": null});
+        assert!(matches!(
+            live(Event::SavedMessageCreate, json!({"message": null, "save_data": save})),
+            Live::SavedMessage(saved) if saved.message_id == "20" && saved.due_ms.is_none()
+        ));
+        assert!(matches!(
+            live(
+                Event::SavedMessageDelete,
+                json!({"channel_id": "10", "message_id": "20"})
+            ),
+            Live::SavedMessageDeleted { message } if message == "20"
+        ));
     }
 
     #[test]

@@ -166,7 +166,6 @@ def dependency_notices(metadata, package, licenses, webrtc):
     icon_notices.mkdir()
     shutil.copy2(asset_licenses / "icons/LICENSE", icon_notices / "LICENSE")
     shutil.copy2(attribution / "icons.md", icon_notices / "ATTRIBUTION.md")
-    shutil.copy2(asset_licenses / "LICENSE-emojibase.txt", licenses / "LICENSE-emojibase.txt")
     for name, filename, license_id, repository in (
         ("Built-in theme palettes", "LICENSE-theme-palettes.txt", "MIT", None),
         ("tokyonight.nvim palette", "LICENSE-tokyonight.nvim.txt", "Apache-2.0",

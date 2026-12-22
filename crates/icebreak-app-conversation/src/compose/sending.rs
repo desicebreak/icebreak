@@ -200,7 +200,7 @@ impl ComposeSendActions for Application {
             .filter(|_| Network::of(&id).info().rooms.contains(Capability::Silent));
         let silent = silent_text.is_some();
         let text = silent_text.map_or(draft.as_str(), str::trim_start);
-        let body = self.outgoing_body(&id, text, Vec::new());
+        let body = self.outgoing_body(&id, text, Vec::new(), &[]);
         if body.len() > MAX_MESSAGE_BYTES {
             self.state.notice = Some("Keep messages under 16 KB.".into());
             return vec![];

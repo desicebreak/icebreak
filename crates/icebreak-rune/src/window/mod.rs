@@ -6,6 +6,7 @@
 
 use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
+use crate::reminders::WindowReminders;
 use crate::window::control::WindowControl;
 use icebreak_rune_calls::call_video::WindowCallVideo;
 use icebreak_rune_calls::playback::WindowPlayback;
@@ -134,6 +135,7 @@ impl WindowWindow for Window {
                 Inbound::Devices(result) => {
                     self.client.app.preview_devices(result);
                 }
+                Inbound::Spoken(id, result) => self.client.speech_ended(id, result),
                 Inbound::Heard(heard) => self.heard(heard),
                 Inbound::Keybind(count, told) => self.keybind_told(count, told),
                 Inbound::Control(command) => self.run_control(&command, tx),
@@ -174,6 +176,8 @@ impl WindowWindow for Window {
         self.sync_person_dialog();
         self.sync_profile_note();
         self.profile_pictures();
+        // Before the desktop, which shows what it asks to be told.
+        changed |= self.sync_reminders(now, tx);
         self.sync_desktop();
         self.sync_plugins(tx);
         self.run_dialogs(tx);

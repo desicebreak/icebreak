@@ -7,9 +7,9 @@
 use icebreak_app_account::prelude::*;
 use icebreak_model::emoji;
 use icebreak_text::i18n::{self, tr};
-use rune::{El, Key, KeyEvent, Tx, col, row, text};
+use rune::{El, Key, KeyEvent, Tx, col, el, row, text};
 
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{emoji_fonts, look::type_, window::Window};
 
 /// The most emoji a `:name` suggests.
 const MOST: usize = 10;
@@ -47,7 +47,18 @@ impl WindowChromeEmojiSuggest for Window {
             return true;
         };
         let sets = self.client.app.chat_usable_emoji();
-        let found = emoji::suggestions(&name, &sets, |_| true, MOST);
+        let mut found = emoji::suggestions(&name, &sets, emoji_fonts::draws, MOST);
+        // A server's emoji by the name it will be written by: `:skull~1:`.
+        if found.iter().any(|found| found.key.contains(':')) {
+            let app = &self.client.app;
+            let sendable = app.sendable_emoji(app.state.selected.as_deref());
+            for found in &mut found {
+                let id = found.key.split_once(':').map(|(_, id)| id);
+                if let Some(name) = id.and_then(|id| emoji::composer_name(id, &sendable)) {
+                    found.name = name;
+                }
+            }
+        }
         let pictures: Vec<Option<String>> = found
             .iter()
             .map(|found| {
@@ -81,7 +92,7 @@ impl WindowChromeEmojiSuggest for Window {
         if text.get(at..end) != Some(format!(":{name}").as_str()) {
             return;
         }
-        let inserted = format!("{} ", emoji::composer_text(&chosen.key));
+        let inserted = format!("{} ", self.client.app.composer_text(&chosen.key));
         let caret = at + inserted.len();
         let next = format!("{}{inserted}{}", &text[..at], &text[end..]);
         self.composer.replace_text(next);
@@ -130,14 +141,10 @@ pub fn bar(w: &Window) -> Option<El> {
             Some(url) => w.icon(Some(url), SIDE, 4.0),
             None => None,
         }
-        .unwrap_or_else(|| {
-            text(
-                emoji::unicode_glyph(&found.key)
-                    .unwrap_or(&found.key)
-                    .to_owned(),
-            )
-            .font(type_::ROW)
-            .color(look.text)
+        .unwrap_or_else(|| match emoji::unicode_glyph(&found.key) {
+            Some(glyph) => text(glyph.to_owned()).font(type_::ROW).color(look.text),
+            // Blank until its picture comes, as the picker's is.
+            None => el(),
         });
         rows = rows.child(
             row()

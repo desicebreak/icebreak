@@ -68,7 +68,7 @@ fn a_right_click_on_a_server_opens_its_menu_and_escape_closes_it() {
         "the right click opened a menu"
     );
     assert!(runtime.find("menu/list").is_some(), "the menu draws");
-    assert!(labels(&runtime).contains(&"Mark as read".to_owned()));
+    assert!(labels(&runtime).contains(&"Mark as Read".to_owned()));
     escape(&mut runtime);
     assert!(runtime.find("menu/list").is_none(), "Escape closes it");
 }
@@ -86,7 +86,14 @@ fn a_room_menu_closes_on_its_backdrop() {
         .expect("a room");
     runtime.state.open_place_menu(&room, (300.0, 200.0), false);
     settle(&mut runtime);
-    assert!(runtime.find("menu/list").is_some());
+    let list = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("menu/list"))
+        .unwrap()
+        .rect;
+    assert_eq!(list[2], 198.0);
+    assert!(list[3] >= 34.0);
     press(&mut runtime, "menu/backdrop");
     assert!(
         runtime.find("menu/list").is_none(),
@@ -113,7 +120,7 @@ fn rows_open_their_submenu_and_a_chosen_row_closes_the_menu() {
     };
     let switch = Row {
         check: Check::Box(true),
-        ..Row::plain(Act::Event, "Hide muted channels")
+        ..Row::plain(Act::Event, "Hide Muted Channels")
     };
     runtime.state.areas.menus.menu = Some(Menu::new((300.0, 200.0), &room, vec![mute, switch]));
     settle(&mut runtime);
@@ -193,4 +200,23 @@ fn folding_submenus_open_under_their_row_and_ignore_hover() {
         runtime.find("menu/list").is_none(),
         "a chosen row closes it"
     );
+}
+
+#[test]
+fn a_long_menu_scrolls_to_the_last_action_inside_the_window() {
+    let mut runtime = signed_in();
+    let rows = (0..40)
+        .map(|i| Row::plain(Act::Event, format!("Action {i}")))
+        .collect();
+    runtime.state.areas.menus.menu = Some(Menu::new((300.0, 100.0), "test", rows));
+    settle(&mut runtime);
+    let (x, y) = runtime.find("menu/list").unwrap();
+    let before = runtime.find("menu/row/39").unwrap().1;
+    assert!(before > crate::SIZE.1);
+    runtime.wheel(x, y, -2000.0);
+    for _ in 0..30 {
+        runtime.frame(1.0 / 60.0);
+    }
+    let last = runtime.find("menu/row/39").unwrap().1;
+    assert!(last > y && last < crate::SIZE.1, "last action at {last}");
 }

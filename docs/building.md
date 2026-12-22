@@ -202,6 +202,9 @@ dependency in Cargo.toml:
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros,
   each plane at its own modifier.
+- `ssip-client`: ssip-client 0.10.2, Speech Dispatcher's protocol for Speak
+  Message, without the `log` release limit that clashed with cros-libva's,
+  and not logging the text it sends.
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of

@@ -7,11 +7,11 @@
 
 use icebreak_app_state::{Action, DmScreen, Navigation};
 use icebreak_text::i18n::tr;
-use rune::{Cx, El, Tx, col, row, text};
+use rune::{Cx, El, Tx, col, el, row, text};
 
 use crate::window::Window;
 use icebreak_rune_calls::call::stage;
-use icebreak_rune_kit::{look::type_, titlebar};
+use icebreak_rune_kit::{icons, look::type_, titlebar, widgets::initials};
 use icebreak_rune_timeline::header;
 
 /// What the bar is this frame.
@@ -38,6 +38,7 @@ pub(super) fn plan(w: &Window, cx: &mut Cx<Window>) -> Bar {
     }
     let parts = height > 0.0 && discord;
     w.areas.titlebar.parts.set(parts);
+    w.areas.titlebar.height.set(height);
     Bar { height, parts }
 }
 
@@ -74,8 +75,10 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
     let settings = w.settings.open;
     let back = workspace && !settings && state.can_go_back();
     let forward = workspace && !settings && state.can_go_forward();
-    band.pl(insets.leading + 12.0)
-        .pr(insets.trailing + 4.0)
+    // Centred on the window, whatever sits at either end.
+    band.child(place(w, workspace).pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)))
+        .pl(insets.leading + 12.0)
+        .pr(insets.trailing + 12.0)
         .gap(4.0)
         .child(arrow(
             w,
@@ -95,7 +98,7 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
             forward,
             |w, _| w.dispatch(Action::NavigateForward),
         ))
-        .child(place(w, workspace))
+        .child(el().grow(1.0))
         .children(workspace.then(|| header::inbox_tool(w).key("title-bar/inbox")))
 }
 
@@ -121,21 +124,49 @@ fn place(w: &Window, workspace: bool) -> El {
             Navigation::DirectMessages => tr("Direct Messages").to_owned(),
         }
     };
+    let ink = if w.around.focused {
+        w.look.text
+    } else {
+        w.look.faint
+    };
+    let face = workspace.then(|| place_face(w, &name, friends));
     row()
         .key("title-bar/place")
-        .grow(1.0)
         .min_w(0.0)
         .center()
+        .gap(8.0)
+        .children(face)
         .child(
             text(name)
-                .font(type_::SMALL)
-                .color(if w.around.focused {
-                    w.look.secondary
-                } else {
-                    w.look.faint
-                })
+                .font(type_::HEADING)
+                .color(ink)
+                .shrink()
                 .truncate(),
         )
+}
+
+/// The open server's icon, or its initial; the Friends page's
+/// people, and elsewhere a chat bubble.
+fn place_face(w: &Window, name: &str, friends: bool) -> El {
+    let state = w.client.state();
+    let server = match &state.navigation {
+        Navigation::Server(id) => state.servers.iter().find(|server| server.id == *id),
+        _ => None,
+    };
+    match server {
+        Some(server) => w
+            .icon(server.icon.as_deref(), 14.0, 7.0)
+            .unwrap_or_else(|| initials(&w.look, name, 14.0))
+            .key("title-bar/server-icon"),
+        None => {
+            let face = if friends {
+                &icons::FRIENDS
+            } else {
+                &icons::MESSAGE_CIRCLE
+            };
+            icons::draw(face, 16.0, w.look.secondary)
+        }
+    }
 }
 
 /// A button of the bar's left end: dimmed while it can't be pressed.

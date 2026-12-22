@@ -196,6 +196,8 @@ impl RoomsViewActions for Application {
             self.state.record_visit(previous, &HistoryPlace::Dm(screen));
         }
         self.state.dm_screen = Some(screen);
+        // The DM home was left on a screen, not the conversation before it.
+        self.last_selected.remove(&Navigation::DirectMessages);
         if open { vec![] } else { self.deselect() }
     }
 

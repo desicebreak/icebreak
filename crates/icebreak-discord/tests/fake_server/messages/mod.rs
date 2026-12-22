@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod reports_messages;
 mod sends_edits_and_deletes;
 mod shows_embeds_and_media;
 

@@ -47,6 +47,11 @@ fn snapshot() -> Snapshot {
         )],
         friends: vec!["4".into()].into(),
         friend_list: vec![Friend {
+            tag: Some(icebreak_discord_proto::message::Tag {
+                text: "ART".into(),
+                badge: None,
+                guild: None,
+            }),
             user_id: "4".into(),
             name: "Dave".into(),
             avatar: String::new(),
@@ -84,6 +89,10 @@ fn a_view_says_what_the_snapshot_does() {
     assert_eq!(view.user.as_deref(), Some("1"));
     assert_eq!(view.presence, Some(AccountPresence::Idle));
     assert_eq!(view.friend_list[0].name, "Dave");
+    assert_eq!(
+        view.friend_list[0].tag.as_ref().unwrap().text.as_ref(),
+        "ART"
+    );
     assert_eq!(view.blocked[0].id, "3");
     assert_eq!(
         view.rooms

@@ -24,6 +24,7 @@ mod join_servers;
 mod own_status;
 mod person;
 mod previews;
+pub(super) mod saved;
 mod server_calls;
 mod thread_search;
 mod voice_invites;
@@ -57,6 +58,7 @@ pub(super) fn command(
     let command = find_people(command, discord, searches, events)?;
     let command = own_status(command, discord, events)?;
     let command = call_requests(command, discord, previews, events)?;
+    let command = saved::command(command, discord, events)?;
     let command = thread_search(command, discord, previews, events)?;
     let command = group_dms(command, discord, events)?;
     let command = voice_invites(command, discord, events)?;

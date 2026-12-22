@@ -24,8 +24,13 @@ pub enum Row {
 pub struct Lists {
     /// What the lists were made from.
     made_from: Option<(u64, Navigation)>,
+    categories_at: u64,
+    selected: Option<String>,
+    voice_room: Option<String>,
     /// The open place's rows, in order.
     pub rows: Vec<Row>,
+    /// Unread posts and mentions, counted once when rebuilding the list.
+    pub forum_counts: HashMap<String, (u64, u64)>,
     /// The places one may drag: each movable category and channel, and the
     /// place of each row.
     pub places: Places,
@@ -39,10 +44,28 @@ impl Lists {
     /// Makes the lists again when the rooms, the servers or the open place
     /// changed.
     pub fn follow(&mut self, state: &AppState) -> bool {
+        // An open room stays visible under a collapsed category, even
+        // when switching rooms doesn't change the underlying room list.
+        let folded = !state.folded_categories.is_empty()
+            && matches!(state.navigation, Navigation::Server(_));
+        let voice = state
+            .voice
+            .active()
+            .then_some(state.voice.room.as_deref())
+            .flatten();
         if self.made_from.as_ref().is_some_and(|(version, place)| {
-            *version == state.list_changes && *place == state.navigation
+            *version == state.list_changes
+                && *place == state.navigation
+                && self.categories_at == state.category_changes
+                && (!folded
+                    || (self.selected == state.selected && self.voice_room.as_deref() == voice))
         }) {
             return false;
+        }
+        self.categories_at = state.category_changes;
+        if folded {
+            self.selected.clone_from(&state.selected);
+            self.voice_room = voice.map(str::to_owned);
         }
         self.made_from = Some((state.list_changes, state.navigation.clone()));
         let rooms: HashMap<&str, &Arc<ChatRoom>> = state
@@ -50,7 +73,14 @@ impl Lists {
             .iter()
             .map(|room| (room.id.as_str(), room))
             .collect();
-        let listing = crate::sidebar_rows::rows(state, &rooms, &self.query, self.voice_all);
+        self.forum_counts.clear();
+        let listing = crate::sidebar_rows::rows(
+            state,
+            &rooms,
+            &self.query,
+            self.voice_all,
+            &mut self.forum_counts,
+        );
         self.places = if self.query.is_empty() {
             Places::of(&listing.rows, listing.movable)
         } else {

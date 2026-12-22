@@ -1,5 +1,5 @@
 //! Icebreak's sound: the audio devices and what plays through them
-//! (`audio_io`), the sounds, the microphone's processing
+//! (`audio_io`), the sounds, reading text aloud (`speech`), the microphone's processing
 //! (noise suppression, levelling, echo and gain (`apm`), and reverb, run
 //! in a call's order in `microphone`) and the settings that
 //! shape it. Everything with a thread of its own for audio is here, and
@@ -24,6 +24,7 @@ pub mod push_to_talk;
 #[cfg(feature = "discord")]
 pub mod ring;
 pub mod sounds;
+pub mod speech;
 #[cfg(feature = "discord")]
 pub mod stream_audio;
 pub mod voice_modules;

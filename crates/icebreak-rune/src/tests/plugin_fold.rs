@@ -78,7 +78,7 @@ fn rest_on(runtime: &mut Runtime<Window>, x: f32, y: f32) {
 fn no_fold_without_a_plugin_and_the_pane_is_whole() {
     let mut runtime = preview();
     runtime.frame(1.0 / 60.0);
-    assert_eq!(rect(&runtime, "sidebar")[2], 240.0);
+    assert_eq!(rect(&runtime, "sidebar")[2], 304.0);
     assert!(runtime.find("fold/sidebar").is_none());
 }
 
@@ -92,7 +92,7 @@ fn a_folded_channel_list_is_a_sliver_that_unrolls_into_its_room() {
     let [x, y, _, _] = rect(&runtime, "fold/sidebar");
     rest_on(&mut runtime, x + 20.0, y + 200.0);
     assert!(runtime.state.plugins_ui.folds.open(FoldPane::Sidebar));
-    assert_eq!(rect(&runtime, "sidebar")[2], 240.0, "the whole list");
+    assert_eq!(rect(&runtime, "sidebar")[2], 304.0, "the whole list");
     assert!(
         rect(&runtime, "conversation")[0] > chat_before,
         "the chat gives up its room"
@@ -119,7 +119,7 @@ fn a_pane_unrolled_over_the_chat_leaves_the_chat_where_it_is() {
     let chat_before = rect(&runtime, "conversation")[0];
     let [x, y, _, _] = rect(&runtime, "fold/sidebar/panel");
     rest_on(&mut runtime, x + 20.0, y + 200.0);
-    assert_eq!(rect(&runtime, "sidebar")[2], 240.0, "the whole list");
+    assert_eq!(rect(&runtime, "sidebar")[2], 304.0, "the whole list");
     assert_eq!(
         rect(&runtime, "conversation")[0],
         chat_before,
@@ -138,7 +138,7 @@ fn the_pin_keeps_a_pane_open_in_its_room_and_a_plugins_pin_does_too() {
     assert!(runtime.state.plugins_ui.folds.open(FoldPane::Sidebar));
     assert_eq!(
         rect(&runtime, "fold/sidebar")[2],
-        240.0,
+        304.0,
         "pinned, it takes its room"
     );
     assert_eq!(
@@ -177,5 +177,5 @@ fn a_folded_member_list_shows_its_faces_and_unrolls() {
     let [x, y, _, _] = rect(&runtime, "fold/members/panel");
     rest_on(&mut runtime, x + 20.0, y + 200.0);
     assert!(runtime.state.plugins_ui.folds.open(FoldPane::Members));
-    assert_eq!(rect(&runtime, "members")[2], 226.0, "the whole list");
+    assert_eq!(rect(&runtime, "members")[2], 264.0, "the whole list");
 }

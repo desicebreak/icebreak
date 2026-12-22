@@ -351,7 +351,7 @@ msgstr "Tên gọi có thể lên đến {} ký tự."
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "A packet of your own"
-msgstr ""
+msgstr "Gói tin của riêng bạn"
 
 #: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
@@ -389,12 +389,8 @@ msgstr "Nổi bật"
 msgid "Accept"
 msgstr "Chấp nhận"
 
-#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/profile_actions.rs
+#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Accept Friend Request"
-msgstr "Chấp Nhận Yêu Cầu Kết Bạn"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Accept friend request"
 msgstr "Chấp Nhận Yêu Cầu Kết Bạn"
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
@@ -437,11 +433,11 @@ msgstr "Đang Hoạt Động"
 msgid "Active Now"
 msgstr "Đang Hoạt Động"
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Activities"
 msgstr "Hoạt động"
 
-#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/profile_editor/pages.rs
+#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/activity.rs crates/icebreak-rune-people/src/profile_editor/pages.rs
 msgid "Activity"
 msgstr "Hoạt động"
 
@@ -501,16 +497,16 @@ msgstr "Thêm Bot"
 msgid "Add date"
 msgstr "Thêm ngày"
 
-#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/friends_extra.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune-composer/src/picker/tools.rs
+msgid "Add Emoji"
+msgstr "Thêm Emoji"
+
+#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-people/src/friends_extra.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Add Friend"
 msgstr "Thêm Bạn"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add friend"
-msgstr "Thêm Bạn"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add friend nickname"
+msgid "Add Friend Nickname"
 msgstr "Thêm Biệt danh Bạn bè"
 
 #: crates/icebreak-rune-timeline/src/header.rs
@@ -538,15 +534,15 @@ msgid "Add members"
 msgstr "Thêm thành viên"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add note"
+msgid "Add Note"
 msgstr "Thêm ghi chú"
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Add pronouns"
 msgstr "Thêm đại từ nhân xưng"
 
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Add reaction"
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/timeline.rs
+msgid "Add Reaction"
 msgstr "Thêm Biểu Cảm"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
@@ -562,10 +558,10 @@ msgid "Add tags"
 msgstr "Thêm tag"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add to channel list"
+msgid "Add to Channel List"
 msgstr "Thêm vào Danh sách kênh"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Add to Favorites"
 msgstr "Thêm vào Ưa thích"
 
@@ -641,7 +637,7 @@ msgstr "Sau 10 phút không sử dụng Icebreak, như trong Discord"
 msgid "Age-Restricted Channel"
 msgstr "Kênh giới hạn độ tuổi"
 
-#: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
+#: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "Tất cả"
 
@@ -1245,10 +1241,6 @@ msgstr "Biểu tượng hoạt động được giải khóa ở cấp độ tă
 msgid "and {} more"
 msgstr "và {} thêm"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Animals & nature"
-msgstr "Động vật & thiên nhiên"
-
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "Chuyển động các phụ kiện và bảng tên"
@@ -1293,7 +1285,7 @@ msgstr "Những thay đổi bạn đã thực hiện sẽ bị mất nếu bạn
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Bất kỳ ai có mã token của bạn đều có thể dùng tài khoản của bạn. Chỉ dán mã vào đây và tuyệt đối không chia sẻ với ai."
 
-#: crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-timeline/src/timeline.rs
+#: crates/icebreak-rune-people/src/members/art.rs crates/icebreak-rune-timeline/src/timeline.rs
 msgid "APP"
 msgstr "APP"
 
@@ -1333,11 +1325,7 @@ msgstr "Áp Dụng Bộ Lọc"
 msgid "Apply, update or remove the themes you have."
 msgstr "Ứng dụng và bot được phép sử dụng tài khoản Discord của bạn."
 
-#: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "APPS"
-msgstr "Ứng dụng"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Apps"
 msgstr "Ứng dụng"
 
@@ -1409,7 +1397,7 @@ msgstr "Đề nghị một lời mời mới"
 msgid "Attach Files"
 msgstr "Đính kèm tập tin"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-timeline/src/aside.rs crates/icebreak-rune-timeline/src/forum/post_form.rs
+#: crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-timeline/src/aside.rs crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Attach files"
 msgstr "Đính kèm tập tin"
 
@@ -1465,7 +1453,7 @@ msgstr "Ảnh Đại Diện & Trang Trí"
 msgid "Average ping:"
 msgstr "Trễ trung bình:"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Back"
 msgstr "Trở lại"
 
@@ -1549,11 +1537,15 @@ msgstr "Băng tầng"
 msgid "Block"
 msgstr "Chặn"
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Block {}"
+msgstr "Chặn {}"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Block {}?"
 msgstr "Bạn có muốn chặn {} không?"
 
-#: crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-people/src/friends.rs
 msgid "Blocked"
 msgstr "Đã chặn"
 
@@ -1568,10 +1560,6 @@ msgstr "Tin nhắn bị chặn"
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Blocked user"
 msgstr "Người dùng bị chặn"
-
-#: crates/icebreak-rune-people/src/friends.rs
-msgid "Blocked — {}"
-msgstr "Đã chặn — {}"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Blocking {} also removes them as a friend. Their messages show collapsed, and they can't message you."
@@ -1588,6 +1576,14 @@ msgstr "mờ"
 #: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/profile_editor/pages.rs
 msgid "Board"
 msgstr "Bảng"
+
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Bookmark a message or set a reminder from its menu."
+msgstr "Đánh dấu tin nhắn hoặc đặt lời nhắc từ menu của nó."
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Bookmark Message"
+msgstr "Đánh Dấu Tin Nhắn"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "Boost Goal"
@@ -1621,7 +1617,7 @@ msgstr "Tìm duyệt"
 msgid "Browse Channels"
 msgstr "Duyệt các Kênh"
 
-#: crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "Browse channels"
 msgstr "Duyệt các Kênh"
 
@@ -1685,7 +1681,7 @@ msgstr "Trước khi sử dụng máy ảnh"
 msgid "CAMERAS"
 msgstr "CAMERA"
 
-#: crates/icebreak-rune-calls/src/call/dm.rs crates/icebreak-rune-composer/src/commands.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/chrome/modal.rs crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/requests.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-plugins-ui/src/safe_mode.rs crates/icebreak-rune-server-admin/src/channel_settings/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/ownership.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/about.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+#: crates/icebreak-rune-calls/src/call/dm.rs crates/icebreak-rune-composer/src/commands.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/chrome/modal.rs crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/requests.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-plugins-ui/src/safe_mode.rs crates/icebreak-rune-server-admin/src/channel_settings/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/ownership.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/about.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Cancel"
 msgstr "Hủy bỏ"
 
@@ -1702,7 +1698,7 @@ msgid "Cancel Event"
 msgstr "Hủy Sự Kiện"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Cancel friend request"
+msgid "Cancel Friend Request"
 msgstr "Hủy Yêu Cầu Kết Bạn"
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
@@ -1746,16 +1742,12 @@ msgid "Change Display Name Style"
 msgstr "Thay Đổi Kiểu Tên Hiển Thị"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Change friend nickname"
+msgid "Change Friend Nickname"
 msgstr "Đổi Biệt danh Bạn bè"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Change Nickname"
 msgstr "Đổi Biệt Danh"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Change nickname"
-msgstr "Đổi biệt danh"
 
 #: crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Change Server Icon"
@@ -1858,6 +1850,10 @@ msgid "Checking for updates…"
 msgstr "Đang kiểm tra cập nhật…"
 
 #: crates/icebreak-rune-settings/src/signin.rs
+msgid "Checking the code..."
+msgstr "Đang kiểm tra mã..."
+
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Checking the token..."
 msgstr "Đang kiểm tra mã token..."
 
@@ -1949,6 +1945,10 @@ msgstr "Chọn biểu tượng vai trò"
 msgid "Choose what to share"
 msgstr "Chọn nội dung chia sẻ"
 
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Choosing another command drops what you've written for /{}."
+msgstr "Chọn lệnh khác sẽ bỏ những gì bạn đã viết cho /{}."
+
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "Chosen device"
 msgstr "Thiết bị đã chọn"
@@ -2009,7 +2009,7 @@ msgstr "Nhấn để xem những điều mới nhất"
 msgid "Clicks, hovers, menus and send. Only while Icebreak is in front, never in Do Not Disturb."
 msgstr "Nhấp, di chuột, mở menu và gửi. Chỉ khi Icebreak ở phía trước, không bao giờ trong chế độ Không bị gián đoạn"
 
-#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/profile_kit.rs crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-plugins-ui/src/slots.rs crates/icebreak-rune-server-admin/src/boosts.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-settings/src/settings/mod.rs crates/icebreak-rune-timeline/src/forum/post_form.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/reactions.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-kit/src/profile_kit.rs crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-nav/src/inbox.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-plugins-ui/src/slots.rs crates/icebreak-rune-plugins-ui/src/toasts.rs crates/icebreak-rune-server-admin/src/boosts.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/mod.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/sounds/mod.rs crates/icebreak-rune-timeline/src/aside.rs crates/icebreak-rune-timeline/src/forum/post_form.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/reactions.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Close"
 msgstr "Tắt"
 
@@ -2017,12 +2017,12 @@ msgstr "Tắt"
 msgid "Close all folders"
 msgstr "Đóng tất cả các thư mục"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Close DM"
 msgstr "Đóng trò chuyện"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Close post"
+msgid "Close Post"
 msgstr "Đóng bài đăng"
 
 #: crates/icebreak-rune-timeline/src/panels.rs
@@ -2034,14 +2034,14 @@ msgid "Close Settings"
 msgstr "Đóng cài đặt"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Close thread"
+msgid "Close Thread"
 msgstr "Đóng chủ đề"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Close to tray"
 msgstr "Gần thanh hệ thống"
 
-#: crates/icebreak-rune-kit/src/sheet.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Close {}"
 msgstr "Đóng {}"
 
@@ -2089,7 +2089,7 @@ msgstr "Hoàn thành"
 msgid "Confirm"
 msgstr "Xác nhận"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Confirm on your phone"
 msgstr "Xác nhận trên điện thoại của bạn"
 
@@ -2121,7 +2121,7 @@ msgstr "Đã kết nối trên một thiết bị khác"
 msgid "Connecting to {}'s stream..."
 msgstr "Đang kết nối vào dòng truyền của {}..."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "Đang kết nối..."
 
@@ -2157,6 +2157,14 @@ msgstr "Đã sao chép chủ đề vào bộ nhớ tạm."
 msgid "Copy"
 msgstr "Sao chép"
 
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Category ID"
+msgstr "Sao chép ID Danh Mục"
+
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Channel ID"
+msgstr "Sao chép ID Kênh"
+
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "Copy code"
 msgstr "Sao chép mã"
@@ -2165,21 +2173,17 @@ msgstr "Sao chép mã"
 msgid "Copy diagnostics"
 msgstr "Sao chép thông tin chẩn đoán"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Copy ID"
-msgstr "Sao chép ID"
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Folder ID"
+msgstr "Sao chép ID Thư Mục"
 
 #: crates/icebreak-rune-timeline/src/media_menu.rs
 msgid "Copy Image"
 msgstr "Sao Chép Hình Ảnh"
 
-#: crates/icebreak-rune-timeline/src/forum/post_bar.rs crates/icebreak-rune-timeline/src/media_menu.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/forum/post_bar.rs crates/icebreak-rune-timeline/src/media_menu.rs
 msgid "Copy Link"
 msgstr "Sao Chép Link"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Copy link"
-msgstr "Sao chép liên kết"
 
 #: crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Copy Message ID"
@@ -2190,18 +2194,22 @@ msgid "Copy Message Link"
 msgstr "Sao Chép Đường Dẫn Tin Nhắn"
 
 #: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Copy selection"
+msgid "Copy Selection"
 msgstr "Sao chép phần đã chọn"
 
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Server ID"
+msgstr "Sao chép ID Máy Chủ"
+
 #: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Copy text"
+msgid "Copy Text"
 msgstr "Sao Chép Văn Bản"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Copy thread ID"
+msgid "Copy Thread ID"
 msgstr "Sao chép ID Chủ Đề"
 
-#: crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Copy User ID"
 msgstr "Sao chép ID Người Dùng"
 
@@ -2224,6 +2232,10 @@ msgstr "Không thể khởi động camera của bạn."
 #: crates/icebreak-rune-settings/src/settings/about.rs
 msgid "Couldn't check for updates: {}"
 msgstr "Không thể kiểm tra cập nhật: {}"
+
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Couldn't list saved messages: {}"
+msgstr "Không thể liệt kê tin nhắn đã lưu: {}"
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Couldn't load earlier messages. Retry"
@@ -2302,14 +2314,14 @@ msgid "Create AutoMod Rule"
 msgstr "Tạo Quy Tắc AutoMod"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Create category"
+msgid "Create Category"
 msgstr "Tạo Danh Mục"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/servers.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-people/src/menu/place.rs crates/icebreak-rune-server-admin/src/servers.rs
 msgid "Create Channel"
 msgstr "Tạo kênh"
 
-#: crates/icebreak-rune-people/src/menu/place.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Create channel"
 msgstr "Tạo kênh"
 
@@ -2349,7 +2361,7 @@ msgstr "Tạo Tích Hợp"
 msgid "Create Invite"
 msgstr "Tạo Lời Mời"
 
-#: crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune-nav/src/channels/category.rs
 msgid "Create invite"
 msgstr "Tạo Lời Mời"
 
@@ -2361,7 +2373,7 @@ msgstr "Tạo liên kết mời"
 msgid "Create Onboarding"
 msgstr "Tạo Hướng Dẫn Làm Quen"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs
+#: crates/icebreak-rune-composer/src/plus_menu.rs
 msgid "Create Poll"
 msgstr "Tạo khảo sát"
 
@@ -2376,6 +2388,10 @@ msgstr "Tạo Các Chủ Đề Riêng Tư"
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Public Threads"
 msgstr "Tạo Chủ Đề Công Khai"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Create Reminder"
+msgstr "Tạo Lời Nhắc"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "Create Role"
@@ -2394,15 +2410,19 @@ msgid "Create Sticker"
 msgstr "Tạo Sticker"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Create Text Channel"
+msgstr "Tạo Kênh Chat"
+
+#: crates/icebreak-rune-nav/src/channels/category.rs
 msgid "Create text channel"
 msgstr "Tạo Kênh Chat"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-composer/src/plus_menu.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Create Thread"
 msgstr "Tạo Chủ Đề"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Create voice channel"
+msgid "Create Voice Channel"
 msgstr "Tạo kênh đàm thoại"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
@@ -2489,10 +2509,6 @@ msgstr "Tùy chỉnh"
 msgid "Customize how your server appears in invite links and, if enabled, in Server Discovery and Announcement Channel messages."
 msgstr "Tùy chỉnh cách máy chủ của bạn xuất hiện trong liên kết mời và, nếu được bật, trong Khám Phá Máy Chủ và tin nhắn Kênh Thông Báo"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs
-msgid "Customize your profile for every server, from avatar decorations to bios. Only with Nitro."
-msgstr "Tùy chỉnh hồ sơ của bạn cho mọi máy chủ, từ trang trí ảnh đại diện đến tiểu sử. Chỉ có khi đăng ký Nitro."
-
 #: crates/icebreak-rune-server-admin/src/server_dialogs/create.rs
 msgid "Customize Your Server"
 msgstr "Tùy chỉnh máy chủ của bạn"
@@ -2525,7 +2541,7 @@ msgstr "ngày, loại tác giả, và nhiều thông tin khác"
 msgid "Day/Month/Year"
 msgstr "Ngày/Tháng/Năm"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Tắt tiếng"
 
@@ -2597,20 +2613,12 @@ msgstr "Xóa"
 msgid "Delete '{}'"
 msgstr "Xóa '{}'"
 
-#: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-rune-people/src/menu/place.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Delete Category"
 msgstr "Xóa mục"
 
-#: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Delete category"
-msgstr "Xóa mục"
-
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Delete Channel"
-msgstr "Xóa kênh"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Delete channel"
 msgstr "Xóa kênh"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
@@ -2637,12 +2645,8 @@ msgstr "Xóa Lời Mời"
 msgid "Delete it for good"
 msgstr "Xóa vĩnh viễn"
 
-#: crates/icebreak-rune-timeline/src/actions.rs
+#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/report/elements.rs
 msgid "Delete Message"
-msgstr "Xoá tin nhắn"
-
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Delete message"
 msgstr "Xoá tin nhắn"
 
 #: crates/icebreak-rune-kit/src/chrome/dialogs.rs
@@ -2658,7 +2662,7 @@ msgid "Delete Permission Settings"
 msgstr "Xóa Cài Đặt Quyền"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Delete post"
+msgid "Delete Post"
 msgstr "Xóa bài đăng"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs
@@ -2693,12 +2697,8 @@ msgstr "XÓA TIN NHẮN CỦA HỌ TỪ"
 msgid "Delete theme"
 msgstr "Xóa chủ đề"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-people/src/menu/place.rs
 msgid "Delete Thread"
-msgstr "Xóa Chủ Đề"
-
-#: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Delete thread"
 msgstr "Xóa Chủ Đề"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
@@ -2712,6 +2712,10 @@ msgstr "Xóa Webhook"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Delete {}"
 msgstr "Xóa {}"
+
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Deleted message"
+msgstr "Tin nhắn đã xóa"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/ownership.rs
 msgid "Deleting..."
@@ -2745,6 +2749,10 @@ msgstr "Thông báo trên máy tính"
 msgid "Desktop notifications are off."
 msgstr "Thông báo trên máy tính đã tắt."
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Details"
+msgstr "Chi tiết"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Developer"
 msgstr "Nhà phát triển"
@@ -2769,7 +2777,7 @@ msgstr "Không nhận được mã hoặc mã đã hết hạn? Nhấn gửi l�
 msgid "Direct message"
 msgstr "Tin nhắn trực tiếp"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Direct Messages"
 msgstr "Tin nhắn trực tiếp"
 
@@ -2829,7 +2837,7 @@ msgstr "Discord yêu cầu một khóa truy cập hoặc thiết bị bảo mậ
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord không cho phép dùng các ứng dụng như Icebreak với tài khoản cá nhân. Nếu liên kết, tài khoản của bạn có thể bị đình chỉ."
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/app_launcher.rs crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Discord is disconnected. Icebreak is reconnecting."
 msgstr "Discord đã bị ngắt kết nối. Icebreak đang nối lại."
 
@@ -2840,6 +2848,10 @@ msgstr "Discord đang gửi mã đến điện thoại của bạn."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord keeps it for all your devices."
 msgstr "Discord lưu nó trên tất cả các thiết bị của bạn."
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Discord may treat a password sign-in from another app as suspicious and ask you to confirm by email or reset your password."
+msgstr "Discord có thể coi việc đăng nhập bằng mật khẩu từ ứng dụng khác là đáng ngờ và yêu cầu bạn xác nhận qua email hoặc đặt lại mật khẩu."
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Discord no longer trusts this link. Remove it and link the account again."
@@ -2937,7 +2949,7 @@ msgstr "Đừng Xóa Bất Cứ Thứ Gì Cả"
 msgid "Don't show again"
 msgstr "Không hiển thị lại nội dung này"
 
-#: crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/account.rs
+#: crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Done"
 msgstr "Xong"
 
@@ -2965,7 +2977,15 @@ msgstr "Vẽ hiệu ứng phát sáng văn bản"
 msgid "Drop-down lists and scroll bars draw dark to match."
 msgstr "Danh sách thả xuống và thanh cuộn sẽ có màu tối để phù hợp."
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Due: {}"
+msgstr "Đến hạn: {}"
+
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Duplicate Channel"
+msgstr "Trùng lặp Kênh"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Duplicate channel"
 msgstr "Trùng lặp Kênh"
 
@@ -3014,19 +3034,19 @@ msgid "Edit"
 msgstr "Chỉnh sửa"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Edit category"
+msgid "Edit Category"
 msgstr "Chỉnh Sửa Danh Mục"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Edit Channel"
+msgstr "Sửa kênh"
+
+#: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Edit channel"
 msgstr "Sửa kênh"
 
-#: crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-timeline/src/header.rs
 msgid "Edit Group"
-msgstr "Chỉnh Sửa Nhóm"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Edit group"
 msgstr "Chỉnh Sửa Nhóm"
 
 #: crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs
@@ -3037,12 +3057,12 @@ msgstr "Chỉnh sửa biểu tượng nhóm"
 msgid "Edit keybind"
 msgstr "Sửa phím tắt"
 
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Edit message"
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs
+msgid "Edit Message"
 msgstr "Chỉnh sửa tin nhắn"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Edit post"
+msgid "Edit Post"
 msgstr "Chỉnh sửa bài đăng"
 
 #: crates/icebreak-rune-people/src/status/mod.rs
@@ -3053,12 +3073,16 @@ msgstr "Sửa Hồ Sơ"
 msgid "Edit profile"
 msgstr "Sửa Hồ Sơ"
 
+#: crates/icebreak-rune-settings/src/settings/mod.rs
+msgid "Edit Profiles"
+msgstr "Sửa Hồ Sơ"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Edit Role — {}"
 msgstr "Sửa đổi Vai trò – {}"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Edit server profile"
+msgid "Edit Server Profile"
 msgstr "Sửa thông tin server"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs
@@ -3069,12 +3093,16 @@ msgstr "Chỉnh sửa âm thanh"
 msgid "Edit Sticker"
 msgstr "Sửa Sticker"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Edit Tags"
+msgstr "Chỉnh sửa thẻ"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Edit tags"
 msgstr "Chỉnh sửa thẻ"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Edit thread"
+msgid "Edit Thread"
 msgstr "Sửa Chủ Đề"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
@@ -3097,11 +3125,19 @@ msgstr "Ảnh hưởng đến"
 msgid "Either way, your phone gets notifications while you're away."
 msgstr "Dù sao đi nữa, điện thoại bạn sẽ nhận được thông báo khi bạn đang vắng mặt."
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "EMAIL OR PHONE NUMBER"
+msgstr "EMAIL HOẶC SỐ ĐIỆN THOẠI"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Email or username"
+msgstr "Email hoặc tên người dùng"
+
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Embed Links"
 msgstr "Nhúng liên kết"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
+#: crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Emoji"
 msgstr "Emoji"
 
@@ -3201,7 +3237,7 @@ msgstr "Nhập một file thực thi và tên tối đa 128 ký tự, không đ�
 msgid "Enter an executable or a name, without line breaks."
 msgstr "Nhập một file thực thi hoặc tên, không được có ký tự xuống dòng."
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter one of your 8-digit backup codes. Each works only once."
 msgstr "Nhập một trong các mã dự phòng 8 chữ số của bạn. Mỗi mã chỉ được sử dụng một lần."
 
@@ -3209,13 +3245,21 @@ msgstr "Nhập một trong các mã dự phòng 8 chữ số của bạn. Mỗi 
 msgid "ENTER SERVER NAME"
 msgstr "Nhập tên máy chủ"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter the 6-digit code Discord sent to {}."
 msgstr "Nhập mã 6 chữ số Discord đã gửi đến {}."
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Enter the 6-digit code from your authenticator app."
 msgstr "Nhập mã 6 chữ số từ ứng dụng xác thực của bạn."
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Enter the code from your authenticator app or a backup code."
+msgstr "Nhập mã từ ứng dụng xác thực của bạn hoặc mã dự phòng."
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Enter the code from your phone."
+msgstr "Nhập mã trên điện thoại của bạn."
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Enter your password."
@@ -3232,10 +3276,6 @@ msgstr "Âm thanh chào đón"
 #: crates/icebreak-rune-settings/src/settings/sounds/board.rs
 msgid "Entrance sounds play to everyone as you join a voice channel. They need Nitro."
 msgstr "Âm thanh khi vào kênh nói sẽ phát cho tất cả người dùng khi bạn tham gia kênh nói. Cần Nitro."
-
-#: crates/icebreak-rune-kit/src/sheet.rs
-msgid "ESC"
-msgstr "Esc"
 
 #: crates/icebreak-rune-timeline/src/actions.rs
 msgid "escape to"
@@ -3368,8 +3408,8 @@ msgid "Exported to {}."
 msgstr "Đã xuất ra {}."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "EXPRESSION"
-msgstr "Biểu Cảm"
+msgid "Expression"
+msgstr "Biểu đạt"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Extra formatting"
@@ -3451,6 +3491,10 @@ msgstr "Tìm trong thị trường, thêm từ kho lưu trữ GitHub của nó, 
 msgid "Find or start a conversation"
 msgstr "Tìm hoặc bắt đầu cuộc trò chuyện"
 
+#: crates/icebreak-rune-composer/src/picker/emoji.rs
+msgid "Find the perfect emoji"
+msgstr "Tìm emoji hoàn hảo"
+
 #: crates/icebreak-rune-composer/src/picker/stickers.rs
 msgid "Find the perfect sticker"
 msgstr "Tìm sticker phù hợp nhất"
@@ -3471,7 +3515,7 @@ msgstr "Hoàn thành việc liên kết {} trong trình duyệt, đăng nhập v
 msgid "Finish this server's onboarding questions to customize your channels and roles."
 msgstr "Hoàn thành các câu hỏi chào mừng của server để tùy chỉnh các kênh và vai trò của bạn."
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Flags"
 msgstr "Đánh dấu"
 
@@ -3496,7 +3540,7 @@ msgid "Follow category"
 msgstr "Theo dõi Danh mục"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Follow post"
+msgid "Follow Post"
 msgstr "Theo dõi bài đăng"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
@@ -3519,9 +3563,9 @@ msgstr "Làm mịn chữ"
 msgid "Fonts"
 msgstr "Font"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Food & drink"
-msgstr "Thức ăn & Đồ uống"
+#: crates/icebreak-model/src/emoji/picker.rs
+msgid "Food"
+msgstr "Đồ ăn"
 
 #: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs
 msgid "For 1 hour"
@@ -3545,7 +3589,11 @@ msgstr "Với loa bạn sử dụng cùng Equalizer APO và các công cụ tư�
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
-msgstr ""
+msgstr "Dành cho tin nhắn, hình ảnh, captcha của Discord và các kết nối khởi đầu cuộc gọi: http://, socks5:// hoặc socks5h://, kèm thông tin đăng nhập nếu cần. Âm thanh và video của cuộc gọi không đi qua đó. Chỉ dùng máy chủ trung gian mà bạn tin tưởng. socks5h:// để máy chủ trung gian tra cứu địa chỉ của Discord, khi mạng của bạn chặn việc tra cứu. Để trống thì kết nối trực tiếp."
+
+#: crates/icebreak-rune-nav/src/inbox.rs
+msgid "For Later"
+msgstr "Để Sau"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -3571,7 +3619,11 @@ msgstr "trong {} phút"
 msgid "For {} minutes"
 msgstr "Trong {} phút"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Forgot your password?"
+msgstr "Quên mật khẩu?"
+
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Forward"
 msgstr "Chuyển tiếp"
 
@@ -3603,7 +3655,7 @@ msgstr "Đã Gửi Yêu Cầu Kết Bạn"
 msgid "Friend requests and messages from people you don't know show up here."
 msgstr "Yêu cầu bạn bè và tin nhắn từ những người bạn không biết xuất hiện ở đây."
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-nav/src/channels.rs crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/friends/header.rs
 msgid "Friends"
 msgstr "Bạn bè"
 
@@ -3618,6 +3670,10 @@ msgstr "Từ bộ nhớ đệm"
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "From file"
 msgstr "Từ file"
+
+#: crates/icebreak-rune-composer/src/picker/grid.rs
+msgid "from {}"
+msgstr "từ {}"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Frost"
@@ -3695,7 +3751,7 @@ msgstr "Hãy bắt đầu bằng cách tải lên một âm thanh"
 msgid "Get the party started by uploading an emoji"
 msgstr "Hãy bắt đầu bằng cách tải lên một emoji"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Getting a code..."
 msgstr "Đang nhận mã..."
 
@@ -3703,7 +3759,11 @@ msgstr "Đang nhận mã..."
 msgid "Gg"
 msgstr "Gg"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/picker/mod.rs
+#: crates/icebreak-rune-timeline/src/attachment.rs
+msgid "GIF"
+msgstr "GIF"
+
+#: crates/icebreak-rune-composer/src/picker/mod.rs
 msgid "GIFs"
 msgstr "GIFs"
 
@@ -3832,7 +3892,7 @@ msgid "Hide messages from people you blocked"
 msgstr "Ẩn tin nhắn từ những người bạn đã chặn"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Hide muted channels"
+msgid "Hide Muted Channels"
 msgstr "Ẩn Các Kênh Bị Tắt Âm"
 
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
@@ -3869,7 +3929,7 @@ msgstr "Cao nhất"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
-msgstr ""
+msgstr "Báo cho bộ định tuyến rằng gói tin thoại có độ ưu tiên cao. Một số bộ định tuyến hoặc nhà mạng có thể hoạt động sai khi bật mục này. Có hiệu lực khi bạn tham gia lại cuộc gọi."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -3967,6 +4027,10 @@ msgstr "Icebreak không thể đọc micro này. Kiểm tra việc kết nối h
 msgid "Icebreak can't show this part of the message yet."
 msgstr "Icebreak chưa thể hiển thị phần này của tin nhắn."
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Icebreak can't use security keys or passkeys. Confirm another way, or sign in with the QR code."
+msgstr "Icebreak không thể dùng khóa bảo mật hoặc khóa truy cập. Hãy xác nhận bằng cách khác hoặc đăng nhập bằng mã QR."
+
 #: src/keybinds/watcher.rs
 msgid "Icebreak can't watch keys in other apps on this system yet"
 msgstr "Icebreak hiện chưa thể theo dõi các phím trong các ứng dụng khác trên hệ thống này"
@@ -4001,7 +4065,7 @@ msgstr "Icebreak vẽ bằng GPU, và bằng CPU nếu không có GPU nào khở
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr ""
+msgstr "Icebreak đã quên thông tin đăng nhập của bạn trên máy tính này. Nếu bạn đã dán mã token, ứng dụng hoặc trình duyệt mà bạn sao chép mã từ đó vẫn đang đăng nhập."
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4019,7 +4083,7 @@ msgstr "Icebreak đang không online"
 msgid "Icebreak isn't detecting any input from your mic."
 msgstr "Icebreak không phát hiện được đầu vào từ micro của bạn."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
 msgstr "Icebreak lưu đăng nhập vào kho chìa khóa hệ thống, và không có phiên nào đang chạy. Nó có thể lưu trữ trong một tệp chỉ người dùng của bạn mới có thể đọc."
 
@@ -4054,6 +4118,10 @@ msgstr "Icebreak chuyển sang bộ xử lý khi khởi động lại. Khởi đ
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Icebreak theme"
 msgstr "Chủ đề Icebreak"
+
+#: crates/icebreak-rune-settings/src/signin.rs
+msgid "Icebreak will keep your login in a file that only your user can read. Enter your password again."
+msgstr "Icebreak sẽ lưu thông tin đăng nhập của bạn trong một tệp mà chỉ người dùng của bạn đọc được. Hãy nhập lại mật khẩu."
 
 #: crates/icebreak-rune-settings/src/updates.rs
 msgid "Icebreak {} is available"
@@ -4135,21 +4203,33 @@ msgstr "Nhập chủ đề"
 msgid "Imported {}."
 msgstr "Đã nhập {}"
 
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "In 1 Hour"
+msgstr "Sau 1 Giờ"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "In 30 Minutes"
+msgstr "Sau 30 Phút"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "In 4 Hours"
+msgstr "Sau 4 Giờ"
+
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "Trên Kênh Thoại"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
-msgstr ""
+msgstr "Dạng thập lục phân, cách nhau bằng dấu phẩy. Để trống sẽ gửi 00, 01, như Drover."
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In hex, sent before the packets above."
-msgstr ""
+msgstr "Dạng thập lục phân, gửi trước các gói tin ở trên."
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In milliseconds, at most 500. Empty waits 50, as Drover does."
-msgstr ""
+msgstr "Tính bằng mili giây, tối đa 500. Để trống sẽ chờ 50, như Drover."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "In order to change this setting, you must have 2FA enabled on your account."
@@ -4203,7 +4283,7 @@ msgstr "Cuộc gọi đến"
 msgid "Indexing"
 msgstr "Đang lập chỉ mục"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Input"
 msgstr "Đầu vào"
 
@@ -4251,6 +4331,10 @@ msgstr "Chủ đề đã cài đặt"
 msgid "Installers are for Windows."
 msgstr "Các bộ cài đặt dành cho Windows."
 
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Instance"
+msgstr "Phiên bản máy chủ"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "INTEGRATION"
 msgstr "Tích hợp"
@@ -4296,11 +4380,11 @@ msgid "Invite people"
 msgstr "Mời Mọi Người"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Invite to channel"
+msgid "Invite to Channel"
 msgstr "Mời vào kênh"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/menu/place.rs
-msgid "Invite to server"
+msgid "Invite to Server"
 msgstr "Mời Vào Máy Chủ"
 
 #: crates/icebreak-rune-calls/src/call/popups/mod.rs
@@ -4351,7 +4435,11 @@ msgstr "Tham gia máy chủ"
 msgid "Join and hang out."
 msgstr "Tham gia và trò chuyện"
 
-#: crates/icebreak-rune-people/src/menu/person.rs crates/icebreak-rune-people/src/menu/place.rs
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Join Call"
+msgstr "Tham Gia Cuộc Gọi"
+
+#: crates/icebreak-rune-people/src/menu/person.rs
 msgid "Join call"
 msgstr "Tham Gia Cuộc Gọi"
 
@@ -4388,14 +4476,14 @@ msgid "Join the call"
 msgstr "Tham gia cuộc gọi"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Join thread"
+msgid "Join Thread"
 msgstr "Tham Gia Chủ Đề"
 
-#: crates/icebreak-rune-people/src/profile_tabs.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Join Voice"
 msgstr "Tham Gia Thoại"
 
-#: crates/icebreak-rune-calls/src/call/stage_view.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_view.rs
 msgid "Join voice"
 msgstr "Tham Gia Thoại"
 
@@ -4471,7 +4559,7 @@ msgstr "Giữ Các Quyền Hiện Tại"
 msgid "Keep Editing"
 msgstr "Tiếp tục chỉnh sửa"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Keep it in a file"
 msgstr "Lưu vào file"
 
@@ -4547,12 +4635,12 @@ msgstr "{weekday} tuần trước lúc {time}"
 msgid "Leave '{}'"
 msgstr "Rời '{}'"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Leave group"
+#: crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Leave Group"
 msgstr "Rời Nhóm"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Leave server"
+msgid "Leave Server"
 msgstr "Rời khỏi máy chủ"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/catalog/mod.rs
@@ -4560,7 +4648,7 @@ msgid "Leave this account on this device."
 msgstr "Giữ tài khoản này trên thiết bị này"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Leave thread"
+msgid "Leave Thread"
 msgstr "Thoát Khỏi Chủ Đề"
 
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
@@ -4655,6 +4743,10 @@ msgstr "Liên kết tài khoản Discord trước."
 msgid "Link again"
 msgstr "Liên kết lại"
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Link your Discord account to Icebreak."
+msgstr "Liên kết tài khoản Discord của bạn với Icebreak."
+
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
 msgstr "Liên kết tài khoản Discord để xem các server và tin nhắn riêng của nó trên Icebreak, và tham gia các cuộc gọi. Đăng nhập sẽ được giữ lại trên máy tính này."
@@ -4706,6 +4798,10 @@ msgstr "Tải thêm"
 #: crates/icebreak-rune-nav/src/discover.rs
 msgid "Load more servers"
 msgstr "Tải thêm các máy chủ"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Loading commands…"
+msgstr "Đang tải lệnh…"
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Loading conversation..."
@@ -4791,7 +4887,7 @@ msgstr "Đang tải hồ sơ của bạn..."
 msgid "Loading..."
 msgstr "Đang tải…"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-nav/src/chrome/unreads.rs
+#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-nav/src/chrome/unreads.rs crates/icebreak-rune-nav/src/for_later.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Loading…"
 msgstr "Đang tải…"
 
@@ -4870,10 +4966,6 @@ msgstr "Tạo chủ đề riêng từ một màu sắc hoặc một hình ảnh.
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Make Group Owner"
 msgstr "Trao chủ nhóm"
-
-#: crates/icebreak-rune-people/src/profile_editor/card.rs
-msgid "Make unique profiles for each server"
-msgstr "Tạo hồ sơ riêng cho từng máy chủ"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs
 msgid "Making a link..."
@@ -4964,11 +5056,11 @@ msgid "Mark As Read"
 msgstr "Đánh Dấu Đã Đọc"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
-msgid "Mark as read"
+msgid "Mark as Read"
 msgstr "Đánh Dấu Đã Đọc"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Mark folder as read"
+msgid "Mark Folder as Read"
 msgstr "Đánh Dấu Thư Mục Là Đã Đọc"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -5131,6 +5223,10 @@ msgstr "Tin nhắn #{}"
 msgid "Message @{}"
 msgstr "Tin nhắn @{}"
 
+#: crates/icebreak-rune-nav/src/channels/direct.rs
+msgid "Message Requests"
+msgstr "Tin Nhắn Chờ"
+
 #: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Message requests"
 msgstr "Yêu cầu tin nhắn"
@@ -5180,8 +5276,8 @@ msgid "Microphone volume"
 msgstr "Âm Lượng Microphone"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "MODERATION"
-msgstr "Điều chỉnh"
+msgid "Moderation"
+msgstr "Kiểm duyệt"
 
 #: crates/icebreak-rune-kit/src/ui/members.rs
 msgid "MODERATORS"
@@ -5203,7 +5299,7 @@ msgstr "Monkey Bars"
 msgid "Month/Day/Year"
 msgstr "Tháng/Ngày/Năm"
 
-#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions.rs
+#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "More"
 msgstr "Những Mục Khác"
 
@@ -5287,32 +5383,40 @@ msgstr "Bạn cần xác nhận email đăng kí Discord."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Phải có số điện thoại đã được xác nhận trên tài khoản Discord."
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Tắt âm"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Mute category"
+msgid "Mute Category"
 msgstr "Tắt Âm Danh Mục"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs crates/icebreak-rune-nav/src/chrome/bell.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Mute Channel"
+msgstr "Tắt Âm Kênh"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-nav/src/chrome/bell.rs
 msgid "Mute channel"
 msgstr "Tắt Âm Kênh"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Mute folder"
+msgid "Mute Folder"
 msgstr "Tắt thư mục"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Mute Members"
 msgstr "Tắt âm thành viên"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Mute Post"
+msgstr "Tắt âm bài đăng"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "Mute post"
 msgstr "Tắt âm bài đăng"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Mute server"
+msgid "Mute Server"
 msgstr "Tắt âm máy chủ"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
@@ -5324,8 +5428,12 @@ msgid "Mute Stream"
 msgstr "Tắt dòng phát sóng"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Mute thread"
+msgid "Mute Thread"
 msgstr "Tắt tiếng Chủ đề"
+
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Mute {}"
+msgstr "Tắt âm {}"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Mute, deafen or talk from any app."
@@ -5383,13 +5491,21 @@ msgstr "Tên một trò chơi bằng tên file, tên tệp hoặc đường dẫ
 msgid "Nameplate"
 msgstr "Bảng Tên"
 
+#: crates/icebreak-model/src/emoji/picker.rs
+msgid "Nature"
+msgstr "Thiên nhiên"
+
+#: crates/icebreak-rune-people/src/profile_editor/card.rs
+msgid "Needs Nitro."
+msgstr "Cần có Nitro."
+
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Neon"
 msgstr "Neon"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Networks"
-msgstr ""
+msgstr "Mạng"
 
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
@@ -5419,7 +5535,7 @@ msgstr "Mới"
 msgid "New Category"
 msgstr "Danh Mục Mới"
 
-#: crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune-people/src/friends/header.rs
 msgid "New Group DM"
 msgstr "Nhóm DM Mới"
 
@@ -5455,9 +5571,13 @@ msgstr "Webhook mới"
 msgid "Newer messages"
 msgstr "Tin nhắn mới"
 
-#: crates/icebreak-rune-kit/src/form.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-kit/src/form.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Next"
 msgstr "Tiếp theo"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Next Week"
+msgstr "Tuần Sau"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Nickname"
@@ -5474,6 +5594,10 @@ msgstr "Đêm hôm đó"
 #: crates/icebreak-rune-server-admin/src/server_settings/invites.rs
 msgid "NO ACTIVE INVITE LINKS"
 msgstr "Không có liên kết mời đang hoạt động"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "No apps here have commands you can use."
+msgstr "Không có ứng dụng nào ở đây có lệnh bạn dùng được."
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "No apps match your search."
@@ -5510,6 +5634,10 @@ msgstr "Không có tên kênh nào khớp."
 #: crates/icebreak-rune-kit/src/sidebar_rows.rs
 msgid "No channels in this server that you can see."
 msgstr "Không có kênh nào trong server này mà bạn có thể thấy."
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "No commands match"
+msgstr "Không có lệnh nào khớp"
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "No Connections"
@@ -5579,7 +5707,7 @@ msgstr "Không Có Bộ Phím Nóng Nào Cả"
 msgid "No keybind set"
 msgstr "Không Có Bộ Phím Nóng Nào Cả"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "No keyring is running"
 msgstr "Không có khóa đang chạy"
 
@@ -5674,6 +5802,10 @@ msgstr "Không có tin nhắn nào gần đây"
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "No regions available"
 msgstr "Không có khu vực nào sẵn sàng"
+
+#: crates/icebreak-rune-people/src/requests.rs
+msgid "No request's name matches that."
+msgstr "Không có yêu cầu nào có tên khớp."
 
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "No requests"
@@ -5863,6 +5995,10 @@ msgstr "Chưa có gì trên bảng của bạn."
 msgid "Nothing on your wishlist yet."
 msgstr "Chưa có gì trên danh sách ước muốn của bạn."
 
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Nothing saved for later"
+msgstr "Chưa lưu gì để xem sau"
+
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "Không có gì cần hoàn thành lúc này."
@@ -5875,11 +6011,11 @@ msgstr "Không có gì để hiển thị."
 msgid "Nothing you may do here."
 msgstr "Bạn không thể làm gì ở đây."
 
-#: crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/chrome/unreads.rs
+#: crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/chrome/unreads.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Notification Settings"
 msgstr "Cài đặt thông báo"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-timeline/src/header.rs
 msgid "Notification settings"
 msgstr "Cài đặt thông báo"
 
@@ -5907,7 +6043,7 @@ msgstr "Phím số để phản ứng nhanh"
 msgid "Number the lines of code"
 msgstr "Đánh số các dòng mã"
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Objects"
 msgstr "Các đối tượng"
 
@@ -6031,7 +6167,7 @@ msgstr "Trên điện thoại, mở Discord, vào Cài đặt, chạm Vào mã Q
 msgid "Once moderators begin moderating, you can moderate the moderation here."
 msgstr "Một khi quản trị viên bắt đầu công việc, bạn có thể tùy chỉnh việc quản trị tại đây."
 
-#: crates/icebreak-rune-kit/src/chrome/tag_card.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-kit/src/chrome/tag_card.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Online"
 msgstr "Trực tuyến"
 
@@ -6083,7 +6219,11 @@ msgstr "Mở"
 msgid "Open beside"
 msgstr "Mở bên cạnh"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Open Chat"
+msgstr "Mở Trò Chuyện"
+
+#: crates/icebreak-rune-nav/src/channels/category.rs crates/icebreak-rune-timeline/src/header.rs
 msgid "Open chat"
 msgstr "Mở Trò Chuyện"
 
@@ -6104,14 +6244,14 @@ msgid "Open in Discord"
 msgstr "Mở trong Discord"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Open in full view"
+msgid "Open in Full View"
 msgstr "Mở ở chế độ Toàn Màn Hình"
 
 #: crates/icebreak-rune-plugins-ui/src/row_drag.rs
 msgid "Open in split view"
 msgstr "Mở trong chế độ xem chia đôi"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Open it again"
 msgstr "Mở lại"
 
@@ -6191,7 +6331,7 @@ msgstr "Tỷ lệ mất gói đầu ra:"
 msgid "Outgoing call"
 msgstr "Gọi đi"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/device.rs
+#: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "Output"
 msgstr "Đầu ra"
 
@@ -6199,13 +6339,17 @@ msgstr "Đầu ra"
 msgid "Output options"
 msgstr "Tùy Chọn Đầu Ra"
 
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Overdue: {}"
+msgstr "Quá hạn: {}"
+
 #: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs
 msgid "Overview"
 msgstr "Tổng quan"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Packets"
-msgstr ""
+msgstr "Gói tin"
 
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
@@ -6215,11 +6359,11 @@ msgstr "Trang {0}/{1}"
 msgid "Partnered or Verified servers must reach out to the Community team for ownership transfer requests. However, our Partner and Verified Server Programs are currently paused and not able to handle any requests."
 msgstr "Các máy chủ Đối Tác hoặc máy chủ Đã Xác Thực cần phải liên hệ với đội ngũ Cộng Đồng để gửi yêu cầu chuyển quyền sở hữu. Tuy nhiên, Chương Trình Máy Chủ Đối Tác và Máy Chủ Đã Xác Thực của chúng tôi hiện đang tạm ngưng và không thể xử lý yêu cầu."
 
-#: crates/icebreak-matrix/src/chat/network.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-matrix/src/chat/network.rs
 msgid "PASSWORD"
 msgstr "Mật khẩu"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-fluxer/src/network.rs crates/icebreak-rune-settings/src/mfa.rs
 msgid "Password"
 msgstr "Mật khẩu"
 
@@ -6241,7 +6385,7 @@ msgstr "Dán token hoặc URL chuyển hướng"
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Pasting a token from another app can make Discord sign that app out. The QR code is the safe way to link."
-msgstr ""
+msgstr "Dán mã token từ ứng dụng khác có thể khiến Discord đăng xuất ứng dụng đó. Mã QR là cách liên kết an toàn."
 
 #: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs
 msgid "Pause"
@@ -6263,17 +6407,13 @@ msgstr "Nhìn vào các kênh"
 msgid "Peeking doesn't mark it read."
 msgstr "Việc xem trước không đánh dấu đã đọc."
 
-#: crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune-people/src/friends/header.rs
 msgid "Pending"
 msgstr "Đang chờ xử lý"
 
-#: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "PEOPLE"
-msgstr "Mọi người"
-
-#: crates/icebreak-model/src/emoji.rs
-msgid "People & body"
-msgstr "Người & cơ thể"
+#: crates/icebreak-model/src/emoji/picker.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+msgid "People"
+msgstr "Con người"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs
 msgid "Per-server Profiles"
@@ -6337,15 +6477,11 @@ msgid "Pin"
 msgstr "Ghim"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Pin channel to top"
+msgid "Pin Channel to Top"
 msgstr "Ghim kênh lên đầu"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Pin Message"
-msgstr "Ghim tin nhắn"
-
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Pin message"
 msgstr "Ghim tin nhắn"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
@@ -6492,11 +6628,7 @@ msgstr "Nhấn các phím để giữ khi bạn nói, cùng nhau. Phím Escape d
 msgid "Pretty sure you don't want to do this"
 msgstr "Chắc chắn bạn không muốn làm điều này"
 
-#: crates/icebreak-rune-people/src/profile_editor/form.rs
-msgid "PREVIEW"
-msgstr "Xem trước"
-
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/account.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/profile_editor/form.rs crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/mod.rs
 msgid "Preview"
 msgstr "Xem trước"
 
@@ -6548,7 +6680,11 @@ msgstr "Bảo mật và đồng bộ"
 msgid "Privacy Policy"
 msgstr "Chính Sách Bảo Mật"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Privacy Settings"
+msgstr "Cài Đặt Bảo Mật"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Privacy settings"
 msgstr "Cài Đặt Bảo Mật"
 
@@ -6576,7 +6712,7 @@ msgstr "Chủ Đề Riêng Tư"
 msgid "Processing..."
 msgstr "Đang xử lý..."
 
-#: crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs
+#: crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Profile"
 msgstr "Hồ sơ"
 
@@ -6756,8 +6892,8 @@ msgstr "Ghi lại"
 msgid "Record keybind"
 msgstr "Phím Nóng Lưu Lại"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
-msgid "Record voice message"
+#: crates/icebreak-rune-composer/src/plus_menu.rs
+msgid "Record Voice Message"
 msgstr "Lưu lại Tin Nhắn Thoại"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -6808,7 +6944,19 @@ msgstr "Emoji Liên Quan"
 msgid "Related Emoji"
 msgstr "Emoji liên quan"
 
-#: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/interaction_modals.rs
+#: crates/icebreak-core/src/application/discord_account/saved.rs
+msgid "Reminder"
+msgstr "Lời nhắc"
+
+#: crates/icebreak-core/src/application/discord_account/saved.rs
+msgid "Reminder for a message that was deleted"
+msgstr "Lời nhắc cho một tin nhắn đã bị xóa"
+
+#: crates/icebreak-core/src/application/discord_account/saved.rs
+msgid "Reminder: {}"
+msgstr "Lời nhắc: {}"
+
+#: crates/icebreak-rune-nav/src/for_later.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "Remove"
 msgstr "Gỡ bỏ"
 
@@ -6840,19 +6988,23 @@ msgstr "Gỡ bỏ nền"
 msgid "Remove Banner"
 msgstr "Xóa Biểu Ngữ"
 
-#: crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Remove Bookmark"
+msgstr "Bỏ Đánh Dấu"
+
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Remove Friend"
 msgstr "Xóa Bạn"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
+#: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Remove friend"
 msgstr "Xóa Bạn"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Remove from channel list"
+msgid "Remove from Channel List"
 msgstr "Gỡ khỏi Danh sách kênh"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Remove from Favorites"
 msgstr "Xóa khỏi Ưa thích"
 
@@ -6884,12 +7036,12 @@ msgstr "Xóa thành viên"
 msgid "Remove Reaction"
 msgstr "Loại Bỏ Phản Ứng"
 
-#: crates/icebreak-rune-people/src/person_dialog.rs
-msgid "Remove Timeout"
-msgstr "Bỏ hạn chế"
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Remove Reminder"
+msgstr "Xóa Lời Nhắc"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Remove timeout"
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
+msgid "Remove Timeout"
 msgstr "Bỏ hạn chế"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -6921,11 +7073,11 @@ msgid "Render with the GPU"
 msgstr "Hiển thị bằng card đồ họa"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Reopen post"
+msgid "Reopen Post"
 msgstr "Mở lại bài viết"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Reopen thread"
+msgid "Reopen Thread"
 msgstr "Mở lại cuộc thảo luận"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
@@ -6940,7 +7092,7 @@ msgstr "Thay thế"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Thay thế các bản xem trước của server trong các thư mục đóng bằng một biểu tượng màu sắc."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Reply"
 msgstr "Trả lời"
 
@@ -6948,17 +7100,21 @@ msgstr "Trả lời"
 msgid "Replying to {0}: {1}"
 msgstr "Trả lời {0}: {1}"
 
+#: crates/icebreak-rune-timeline/src/message_menu/read_report.rs crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Report Message"
+msgstr "Báo cáo tin nhắn"
+
+#: crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Report sent"
+msgstr "Đã gửi báo cáo"
+
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Request to Speak"
 msgstr "Yêu cầu để Nói"
 
-#: crates/icebreak-rune-nav/src/channels.rs crates/icebreak-rune-people/src/requests.rs
+#: crates/icebreak-rune-people/src/requests.rs
 msgid "Requests"
 msgstr "Yêu cầu"
-
-#: crates/icebreak-rune-people/src/requests.rs
-msgid "REQUESTS — {}"
-msgstr "YÊU CẦU — {}"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Require 2FA for moderator actions"
@@ -6972,7 +7128,7 @@ msgstr "Bắt buộc. Chọn ít nhất một."
 msgid "Required. Choose one."
 msgstr "Bắt buộc. Chọn một."
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Resend Code"
 msgstr "Gửi Lại Mã"
 
@@ -7012,7 +7168,7 @@ msgstr "Khởi động lại Icebreak"
 msgid "Restarting…"
 msgstr "Đang khởi động lại…"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Retry"
 msgstr "Thử lại"
 
@@ -7152,7 +7308,7 @@ msgstr "Đang lưu..."
 msgid "Scan it with the Discord app"
 msgstr "Quét bằng ứng dụng Discord"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Scanned"
 msgstr "Đã quét"
 
@@ -7168,6 +7324,10 @@ msgstr "Màn hình"
 msgid "Screen or window"
 msgstr "Màn hình hoặc cửa sổ"
 
+#: crates/icebreak-model/src/voice.rs
+msgid "Screen sharing needs hardware video encoding, which isn't available on this computer."
+msgstr "Chia sẻ màn hình cần mã hóa video bằng phần cứng, mà máy tính này không có."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Screen sharing uses the graphics card's video encoder."
 msgstr "Chia sẻ màn hình sử dụng bộ mã hóa video của card đồ họa."
@@ -7180,7 +7340,7 @@ msgstr "Màn Hình"
 msgid "Scroll speed"
 msgstr "Tốc độ cuộn"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/search.rs
 msgid "Search"
 msgstr "Tìm kiếm"
 
@@ -7203,6 +7363,10 @@ msgstr "Tìm tin nhắn riêng nhanh bằng nút chuyển đổi"
 #: crates/icebreak-rune-composer/src/picker/gifs.rs
 msgid "Search Favorites"
 msgstr "Tìm kiếm Ưa thích"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Search for commands"
+msgstr "Tìm lệnh"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs
 msgid "Search for members to add to this role."
@@ -7340,6 +7504,10 @@ msgstr "Chọn tối đa 5 thẻ"
 msgid "Select where you want to share this message."
 msgstr "Chọn nơi bạn muốn chia sẻ tin nhắn này."
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Select…"
+msgstr "Chọn…"
+
 #: crates/icebreak-rune-composer/src/forward.rs
 msgid "Send"
 msgstr "Gửi"
@@ -7416,6 +7584,10 @@ msgstr "Việc gửi bị khóa cho đến khi thiết bị này được xác m
 msgid "Sending..."
 msgstr "Đang gửi..."
 
+#: crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Sending…"
+msgstr "Đang gửi…"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Sends your microphone as it comes, for a mic you already process yourself."
 msgstr "Gửi loa theo đúng như nó nhận được, nếu bạn đã xử lý âm thanh trước đó."
@@ -7423,6 +7595,10 @@ msgstr "Gửi loa theo đúng như nó nhận được, nếu bạn đã xử l�
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "SENSITIVE CONTENT FILTERS"
 msgstr "Bộ lọc nội dung nhạy cảm"
+
+#: crates/icebreak-rune-people/src/requests.rs
+msgid "Sent"
+msgstr "Đã gửi"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Sent excessive DMs to non-friend server members in last 24 hrs"
@@ -7440,15 +7616,7 @@ msgstr "Đã gửi yêu cầu bạn bè và tin nhắn cho bạn"
 msgid "Sent {} a friend request."
 msgstr "Đã gửi yêu cầu bạn bè cho {}."
 
-#: crates/icebreak-rune-people/src/requests.rs
-msgid "SENT — {}"
-msgstr "Đã gửi - {}"
-
-#: crates/icebreak-rune-people/src/profile_editor/servers.rs
-msgid "SERVER"
-msgstr "Máy Chủ"
-
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/profile_editor/servers.rs
 msgid "Server"
 msgstr "Máy Chủ"
 
@@ -7485,7 +7653,7 @@ msgid "Server Boosts"
 msgstr "Nâng Cấp Máy Chủ"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Server deafen"
+msgid "Server Deafen"
 msgstr "Tắt âm từ phòng này"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
@@ -7501,7 +7669,7 @@ msgid "Server Members"
 msgstr "Thành Viên Máy Chủ"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Server mute"
+msgid "Server Mute"
 msgstr "Tắt âm Máy chủ"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/create.rs
@@ -7520,11 +7688,11 @@ msgstr "Biệt danh máy chủ"
 msgid "Server Profile"
 msgstr "Hồ Sơ Máy Chủ"
 
-#: crates/icebreak-rune-server-admin/src/servers.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/servers.rs
 msgid "Server Settings"
 msgstr "Cài đặt máy chủ"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+#: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Server settings"
 msgstr "Cài đặt máy chủ"
 
@@ -7552,7 +7720,7 @@ msgstr "Đặt trạng thái tùy chỉnh"
 msgid "Set how loud each one is, as a share of the event volume. 0% turns a sound off."
 msgstr "Điều chỉnh mức âm lượng của từng âm thanh, theo tỷ lệ với âm lượng sự kiện. 0% sẽ tắt âm thanh."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Set up a keyring"
 msgstr "Cấu hình khóa đựng"
 
@@ -7584,6 +7752,10 @@ msgstr "Chia sẻ"
 msgid "Sharper, at twice the CPU"
 msgstr "Rõ hơn, tiêu tốn 2 lần CPU"
 
+#: crates/icebreak-rune-people/src/profile_editor/card.rs
+msgid "Shop"
+msgstr "Cửa hàng"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Phím tắt"
@@ -7609,7 +7781,7 @@ msgid "Show All"
 msgstr "Hiển thị tất cả"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Show all channels"
+msgid "Show All Channels"
 msgstr "Hiện tất cả kênh"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -7784,13 +7956,17 @@ msgstr "Hiển thị trước mắt dòng stream của bạn ở độ phân gi�
 msgid "Sidebar and member list"
 msgstr "Danh sách bên cạnh và thành viên"
 
-#: crates/icebreak-matrix/src/chat/network.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-fluxer/src/network.rs crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in"
 msgstr "Đăng Nhập"
 
 #: crates/icebreak-rune-settings/src/signin.rs
 msgid "Sign in to Icebreak"
 msgstr "Đăng nhập vào Icebreak"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Sign in to your Fluxer instance."
+msgstr "Đăng nhập vào máy chủ Fluxer của bạn."
 
 #: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
@@ -7811,6 +7987,10 @@ msgstr "Tín hiệu"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this computer."
 msgstr "Đăng xuất Icebreak khỏi Discord trên máy tính này."
+
+#: crates/icebreak-rune-composer/src/picker/tools.rs
+msgid "Skin Tone"
+msgstr "Màu da"
 
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Skip"
@@ -7836,10 +8016,6 @@ msgstr "Chế độ chậm"
 msgid "Small avatars before names in the Compact message display."
 msgstr "Hình đại diện nhỏ trước tên trong chế độ hiển thị tin nhắn rút gọn"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Smileys & emotion"
-msgstr "Biểu tượng & cảm xúc"
-
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "So you can see them from anywhere in the app."
 msgstr "Để bạn có thể thấy họ mọi nơi trong ứng dụng"
@@ -7852,13 +8028,13 @@ msgstr "Marimba nhẹ"
 msgid "Solid"
 msgstr "Ổn định"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Solve the captcha in your browser"
 msgstr "Giải mã captcha trong trình duyệt của bạn"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Some networks that block calls let them through after a few small packets. Before a call connects, sends the packets below to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
-msgstr ""
+msgstr "Một số mạng chặn cuộc gọi sẽ cho qua sau vài gói tin nhỏ. Trước khi cuộc gọi kết nối, gửi các gói tin bên dưới đến máy chủ thoại rồi chờ, như Discord Drover. Việc tham gia cuộc gọi sẽ lâu hơn đúng bằng thời gian chờ."
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Some programs Icebreak takes for games aren't. Name one by its executable, a file name or a full path (Browse finds one), or by the name shown after Playing, and it isn't shown as the game you play."
@@ -7953,12 +8129,24 @@ msgid "Space between message groups"
 msgstr "Khoảng Cách Giữa Các Nhóm Tin Nhắn"
 
 #: crates/icebreak-rune-people/src/requests.rs
-msgid "SPAM — {}"
-msgstr "TIN NHẮN RÁC — {}"
+msgid "Spam"
+msgstr "Spam"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
 msgstr "Nói"
+
+#: crates/icebreak-rune-timeline/src/message_menu/read_report.rs
+msgid "Speak Message"
+msgstr "Đọc tin nhắn"
+
+#: crates/icebreak-app-conversation/src/speech.rs
+msgid "Speak Message isn't available on this computer."
+msgstr "Máy tính này không dùng được Đọc tin nhắn."
+
+#: crates/icebreak-app-conversation/src/speech.rs
+msgid "Speak Message needs Speech Dispatcher, which isn't installed or couldn't start."
+msgstr "Đọc tin nhắn cần Speech Dispatcher, nhưng nó chưa được cài hoặc không khởi động được."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Speaker volume"
@@ -8012,12 +8200,8 @@ msgstr "Bắt đầu"
 msgid "Start a search with @ for people, # for text channels, ! for voice channels or * for servers."
 msgstr "Bắt đầu tìm kiếm bằng @ để tìm người, # để tìm kênh văn bản, ! để tìm kênh thoại hoặc * để tìm server."
 
-#: crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Start Call"
-msgstr "Bắt Đầu Cuộc Gọi"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Start call"
 msgstr "Bắt Đầu Cuộc Gọi"
 
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
@@ -8100,7 +8284,7 @@ msgstr "Tên sticker"
 msgid "Sticker: {}"
 msgstr "Sticker: {}"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
+#: crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Stickers"
 msgstr "Sticker"
 
@@ -8121,7 +8305,7 @@ msgid "Stop covering {}"
 msgstr "Dừng ẩn {}"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Stop ignoring"
+msgid "Stop Ignoring"
 msgstr "Dừng bỏ qua"
 
 #: crates/icebreak-rune-settings/src/settings/keybinds.rs
@@ -8131,6 +8315,10 @@ msgstr "Dừng Lưu"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout.rs
 msgid "Stop sharing"
 msgstr "Ngừng chia sẻ"
+
+#: crates/icebreak-rune-timeline/src/message_menu/read_report.rs
+msgid "Stop Speaking"
+msgstr "Dừng đọc"
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Stop testing"
@@ -8184,6 +8372,10 @@ msgstr "Các mục phụ"
 msgid "Submit"
 msgstr "Gửi"
 
+#: crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Submit Report"
+msgstr "Gửi Báo Cáo"
+
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Submitting..."
 msgstr "Đang gửi..."
@@ -8236,7 +8428,7 @@ msgstr "Đổi kênh nói"
 msgid "Switch voice channel?"
 msgstr "Chuyển kênh nói chuyện?"
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Symbols"
 msgstr "Biểu tượng"
 
@@ -8367,6 +8559,14 @@ msgstr "Kênh Chat"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Text size in chat"
 msgstr "Kích thước văn bản trong trò chuyện"
+
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Text {}"
+msgstr "Nhắn SMS tới {}"
+
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Text {} to {}"
+msgstr "Nhắn {} qua SMS tới {}"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Text, menus and popouts stay solid."
@@ -8564,6 +8764,10 @@ msgstr "Thanh tiến trình nâng cấp của server trên các kênh của nó.
 msgid "The soft edge a theme puts round text."
 msgstr "Viền mờ mà chủ đề áp dụng cho văn bản."
 
+#: crates/icebreak-app-conversation/src/speech.rs
+msgid "The system's speech service couldn't read the message."
+msgstr "Dịch vụ giọng nói của hệ thống không đọc được tin nhắn."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The tag and its badge beside people's names."
 msgstr "Biểu tượng và huy hiệu bên cạnh tên người dùng."
@@ -8713,16 +8917,16 @@ msgid "This address mixes alphabets, as sites imitating another do."
 msgstr "Địa chỉ này trộn lẫn các bảng chữ cái, giống như các trang web giả mạo trang khác."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
-msgid "This channel doesn't have any pinned messages yet."
-msgstr "Kênh này chưa có tin nhắn được cố định."
+msgid "This channel doesn't have any pinned messages... yet."
+msgstr "Kênh này không có tin nhắn nào được ghim... tính đến giờ."
 
 #: crates/icebreak-rune-calls/src/call/stage_view.rs
 msgid "This channel is unencrypted. Icebreak only joins encrypted voice channels."
 msgstr "Kênh này không được mã hóa. Icebreak chỉ tham gia các kênh nói được mã hóa."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
-msgid "This conversation doesn't have any pinned messages yet."
-msgstr "Cuộc trò chuyện này chưa có tin nhắn được cố định."
+msgid "This conversation doesn't have any pinned messages... yet."
+msgstr "Cuộc trò chuyện này không có tin nhắn nào được ghim... tính đến giờ."
 
 #: src/update/install.rs
 msgid "This copy can't update itself. Get the new version from the release page."
@@ -8735,6 +8939,22 @@ msgstr "Thiết bị này"
 #: crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "This form has a part Icebreak can't fill yet. Use it in Discord."
 msgstr "Form này có phần Icebreak chưa thể điền. Sử dụng trong Discord."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't decode video in hardware, so video can't play."
+msgstr "GPU này không giải mã được video bằng phần cứng, nên không phát được video."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't decode {} video in hardware."
+msgstr "GPU này không giải mã được video {} bằng phần cứng."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't encode video in hardware, so video can't be sent."
+msgstr "GPU này không mã hóa được video bằng phần cứng, nên không gửi được video."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't encode {} video in hardware."
+msgstr "GPU này không mã hóa được video {} bằng phần cứng."
 
 #: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "This group has no room for more."
@@ -8800,6 +9020,10 @@ msgstr "Chỉ hiển thị trên Discord hiện tại."
 msgid "This option is not available for Community Servers."
 msgstr "Tùy chọn này không có trên Máy Chủ Cộng Đồng."
 
+#: crates/icebreak-app-state/src/state/report.rs
+msgid "This part of the report menu is broken."
+msgstr "Phần này của menu báo cáo bị lỗi."
+
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
 msgstr "Thanh tiến trình này sẽ hiển thị trong danh sách kênh của bạn, gắn liền với tên máy chủ của bạn (hoặc biểu ngữ máy chủ nếu bạn có một bộ)."
@@ -8828,13 +9052,21 @@ msgstr "Máy chủ này không có ô emoji trống nào!"
 msgid "This server has every boost perk."
 msgstr "Máy chủ này có tất cả các lợi ích nâng cấp."
 
+#: crates/icebreak-fluxer/src/network.rs
+msgid "This session lasts until you close Icebreak."
+msgstr "Phiên này kéo dài đến khi bạn đóng Icebreak."
+
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Cài đặt này đã được tắt tự động do cài đặt Giảm chuyển động của bạn."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't be decoded on this computer."
+msgstr "Máy tính này không giải mã được video của buổi phát trực tiếp này."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
-msgstr ""
+msgstr "Thay đổi có hiệu lực khi Icebreak khởi động lại."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "This theme doesn't set a window look, so yours shows."
@@ -8888,17 +9120,29 @@ msgstr "Chủ Đề"
 msgid "Time format"
 msgstr "Định dạng giờ"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Time Out"
+msgstr "Hạn chế thời gian"
+
+#: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Time out"
 msgstr "Hạn chế thời gian"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Time Out {}"
+msgstr "Hạn chế thời gian {}"
+
+#: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Time out {}"
 msgstr "Hạn chế thời gian {}"
 
 #: crates/icebreak-rune-people/src/profile_full.rs
 msgid "Time to impress them with your taste...drop an invite link to your favorite server"
 msgstr "Đã đến lúc để gu của bạn gây ấn tượng với mọi người... thả một liên kết mời đến máy chủ ưa thích của bạn thôi"
+
+#: crates/icebreak-rune-people/src/members/art.rs
+msgid "Timed out"
+msgstr "Đang bị hạn chế"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Timed out for {}"
@@ -8948,6 +9192,10 @@ msgstr "TOKEN"
 msgid "Token or redirect URL"
 msgstr "Token hoặc URL chuyển hướng"
 
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Tomorrow"
+msgstr "Ngày Mai"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "Tomorrow at {time}"
 msgstr "Ngày mai lúc {time}"
@@ -8959,6 +9207,10 @@ msgstr "Quá dài {}"
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Toon"
 msgstr "Toon"
+
+#: crates/icebreak-rune-composer/src/picker/emoji.rs
+msgid "Top Emojis in {}"
+msgstr "Emoji hàng đầu trong {}"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Transfer Group Ownership"
@@ -8984,9 +9236,9 @@ msgstr "Chuyển đổi giữa các kênh"
 msgid "Transparency"
 msgstr "Tính minh bạch"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Travel & places"
-msgstr "Du lịch & địa điểm"
+#: crates/icebreak-model/src/emoji/picker.rs
+msgid "Travel"
+msgstr "Du lịch"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Tray icon"
@@ -8996,7 +9248,7 @@ msgstr "Biểu tượng thanh hệ thống"
 msgid "Trending GIFs"
 msgstr "Các ảnh GIF đang là xu hướng"
 
-#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-composer/src/app_launcher.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "Thử lại"
 
@@ -9024,6 +9276,10 @@ msgstr "Tắt Máy Ảnh"
 msgid "Turn off noise suppression"
 msgstr "Tắt xử lý tiếng ồn"
 
+#: crates/icebreak-rune-calls/src/call/dock.rs
+msgid "Turn off streamer mode"
+msgstr "Tắt chế độ streamer"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Turn off theme"
 msgstr "Tắt chủ đề"
@@ -9039,6 +9295,10 @@ msgstr "Bật Máy Ảnh"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Turn on noise suppression"
 msgstr "Bật giảm tiếng ồn"
+
+#: crates/icebreak-rune-calls/src/call/dock.rs
+msgid "Turn on streamer mode"
+msgstr "Bật chế độ streamer"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Turn on your microphone when you join a call"
@@ -9100,7 +9360,7 @@ msgstr "Bỏ Cấm Thành Viên"
 msgid "Unblock"
 msgstr "Bỏ chặn"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Bỏ tắt tiếng"
 
@@ -9113,11 +9373,11 @@ msgid "Unencrypted room. Reading only in this build."
 msgstr "Phòng không được mã hóa. Chỉ đọc trong bản này."
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Unfollow channel category"
+msgid "Unfollow Channel Category"
 msgstr "Danh Mục Kênh Đã Bỏ Theo Dõi"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Unfollow post"
+msgid "Unfollow Post"
 msgstr "Bỏ theo dõi bài đăng"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
@@ -9152,10 +9412,6 @@ msgstr "Tách rời Discord"
 msgid "Unlink {}"
 msgstr "Gỡ liên kết với {}"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_editor/form.rs
-msgid "Unlock with Nitro"
-msgstr "Mở khóa với Nitro"
-
 #: crates/icebreak-rune-server-admin/src/boosts.rs
 msgid "Unlocked"
 msgstr "Đã mở khóa"
@@ -9168,32 +9424,40 @@ msgstr "Mở khóa ở cấp độ 2"
 msgid "Unlocks at Level {}"
 msgstr "Mở khóa ở cấp độ {}"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Bỏ tắt âm"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Unmute category"
+msgid "Unmute Category"
 msgstr "Bỏ tắt âm Danh mục"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs crates/icebreak-rune-nav/src/chrome/bell.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Unmute Channel"
+msgstr "Bỏ tắt âm Kênh"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-nav/src/chrome/bell.rs
 msgid "Unmute channel"
 msgstr "Bỏ tắt âm Kênh"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Unmute folder"
+msgid "Unmute Folder"
 msgstr "Bật thư mục"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Unmute Post"
+msgstr "Bỏ tắt âm bài đăng"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "Unmute post"
 msgstr "Bỏ tắt âm bài đăng"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/menu/notify.rs
-msgid "Unmute server"
+msgid "Unmute Server"
 msgstr "Bỏ tắt âm Máy chủ"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Unmute thread"
+msgid "Unmute Thread"
 msgstr "Bật tiếng chủ đề"
 
 #: crates/icebreak-rune-settings/src/settings/sounds/mod.rs
@@ -9205,15 +9469,11 @@ msgid "Unpin"
 msgstr "Bỏ ghim"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Unpin channel"
+msgid "Unpin Channel"
 msgstr "Bỏ ghim Kênh"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Unpin Message"
-msgstr "Bỏ ghim tin nhắn"
-
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Unpin message"
 msgstr "Bỏ ghim tin nhắn"
 
 #: crates/icebreak-rune/src/tray.rs
@@ -9344,15 +9604,11 @@ msgstr "CẬP NHẬT"
 msgid "Updates"
 msgstr "Cập nhật"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_editor/form.rs
-msgid "Upgrade Nitro"
-msgstr "Nâng cấp Nitro"
-
 #: crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Upload"
 msgstr "Tải lên"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/plus_menu.rs
 msgid "Upload a File"
 msgstr "Tải Lên Tệp"
 
@@ -9416,11 +9672,11 @@ msgstr "Đang tải lên…"
 msgid "Uploading... {}%"
 msgstr "Đang tải lên... {}%"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use a backup code"
 msgstr "Dùng mã dự phòng"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use a code sent to your phone"
 msgstr "Sử dụng mã được gửi qua điện thoại"
 
@@ -9504,7 +9760,7 @@ msgstr "Sử dụng thanh tiêu đề hệ thống"
 msgid "Use Voice Activity"
 msgstr "Sử dụng chế độ tự động nhận diện giọng nói"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use your authenticator app"
 msgstr "Sử dụng ứng dụng xác thực của bạn"
 
@@ -9576,6 +9832,10 @@ msgstr "Vampire"
 msgid "VERIFICATION CODE"
 msgstr "Mã Xác Minh"
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Verification code"
+msgstr "Mã xác minh"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/ownership.rs
 msgid "Verification code sent."
 msgstr "Mã xác minh đã được gửi."
@@ -9583,6 +9843,10 @@ msgstr "Mã xác minh đã được gửi."
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "VERIFICATION LEVEL"
 msgstr "Mức xác minh"
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Verify"
+msgstr "Xác minh"
 
 #: crates/icebreak-rune-settings/src/verify.rs
 msgid "Verify this device to send messages"
@@ -9599,6 +9863,10 @@ msgstr "Video"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Video and streams"
 msgstr "Video và stream"
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
+msgstr "Video cần trình kết xuất GPU. Bật Hiển thị bằng card đồ họa trong Cài đặt → Nâng cao."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"
@@ -9754,7 +10022,7 @@ msgstr "Bỏ phiếu"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Wait before the call finds its address"
-msgstr ""
+msgstr "Thời gian chờ trước khi cuộc gọi tìm địa chỉ của nó"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Waiting for stream..."
@@ -10141,6 +10409,10 @@ msgstr "Bạn đang ở chế độ xem trước"
 msgid "You're running a build from source, so there's nothing to update."
 msgstr "Bạn đang sử dụng bản xây dựng từ nguồn, nên không có gì cần cập nhật."
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "You're signing in from a new place. Enter the code Discord texted to {}."
+msgstr "Bạn đang đăng nhập từ một nơi mới. Nhập mã mà Discord đã nhắn tin đến {}."
+
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "You're timed out in this server until {}."
 msgstr "Bạn bị tạm ngưng trong server này đến {}."
@@ -10165,6 +10437,14 @@ msgstr "Bạn đã được mời tham gia máy chủ"
 msgid "YOU'VE BEEN INVITED, BUT"
 msgstr "Bạn đã được mời, nhưng"
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "you@example.com or +15551234567"
+msgstr "you@example.com hoặc +15551234567"
+
+#: crates/icebreak-model/src/voice.rs
+msgid "Your camera needs hardware video encoding, which isn't available on this computer."
+msgstr "Camera của bạn cần mã hóa video bằng phần cứng, mà máy tính này không có."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Your desktop draws the window's title bar and buttons. Off, Icebreak draws its own."
 msgstr "Giao diện bàn phím của bạn sẽ hiển thị thanh tiêu đề và nút. Tắt, Icebreak sẽ tự vẽ riêng."
@@ -10184,6 +10464,10 @@ msgstr "Tên hiển thị, từ ngữ xưng hô, ảnh đại diện, banner và
 #: crates/icebreak-rune-settings/src/settings/desktop.rs
 msgid "Your Matrix notification rules decide"
 msgstr "Quy tắc thông báo của bạn trên Matrix quyết định"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Your message comes back once the command is sent or cancelled."
+msgstr "Tin nhắn của bạn sẽ trở lại sau khi lệnh được gửi hoặc hủy."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Your microphone's volume still applies after. A boost goes past what the microphone can reach, so loud sounds clip."
@@ -10375,7 +10659,7 @@ msgid "{n} Member"
 msgid_plural "{n} Members"
 msgstr[0] "{n} thành viên"
 
-#: crates/icebreak-rune-kit/src/info_cards.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "{n} member"
 msgid_plural "{n} members"
 msgstr[0] "{n} thành viên"
@@ -10548,6 +10832,10 @@ msgstr "{} đang ở đây."
 msgid "{} is in the call."
 msgstr "{} đang trong cuộc gọi."
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "{} is muted"
+msgstr "{} đã bị tắt âm"
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "{} is thinking…"
 msgstr "{} đang suy nghĩ…"
@@ -10568,7 +10856,7 @@ msgstr "{} thành viên"
 msgid "{} Members"
 msgstr "{} thành viên"
 
-#: crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune-nav/src/channels/direct.rs
 msgid "{} members"
 msgstr "{} thành viên"
 
@@ -10620,9 +10908,9 @@ msgstr "{} cập nhật bản sao này."
 msgid "{} Volume"
 msgstr "Thể tích {}"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."
-msgstr ""
+msgstr "{} muốn kiểm tra bạn là người thật trước khi đăng nhập cho bạn. Icebreak đã mở phần kiểm tra trong trình duyệt của bạn; việc đăng nhập hoàn tất khi bạn giải xong."
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "{} wants to message you"

@@ -214,6 +214,7 @@ fn changes(earlier: Option<&Snapshot>, now: &Snapshot) -> ViewChanges {
 
 fn friend(friend: &icebreak_discord_proto::snapshot::Friend) -> Friend {
     Friend {
+        tag: super::server_tag(friend.tag.clone()),
         id: friend.user_id.clone(),
         name: friend.name.clone(),
         nickname: friend.nickname.clone(),
