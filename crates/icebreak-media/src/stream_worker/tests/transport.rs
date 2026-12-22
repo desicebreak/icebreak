@@ -42,11 +42,13 @@ fn program() -> PathBuf {
         .to_path_buf()
 }
 
+/// Each transport with its name, made anew for every worker.
+pub(super) type Transports = Vec<(&'static str, fn() -> Transport)>;
+
 /// Both transports, by name. Where there's no shell to name the test binary
 /// with, only the thread.
-pub(super) fn transports() -> Vec<(&'static str, fn() -> Transport)> {
-    let mut transports: Vec<(&'static str, fn() -> Transport)> =
-        vec![("thread", || Transport::Thread)];
+pub(super) fn transports() -> Transports {
+    let mut transports: Transports = vec![("thread", || Transport::Thread)];
     #[cfg(unix)]
     transports.push(("process", || Transport::Process(program())));
     transports

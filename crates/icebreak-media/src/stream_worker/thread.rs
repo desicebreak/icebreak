@@ -68,7 +68,7 @@ fn words(panic: &(dyn std::any::Any + Send)) -> &str {
 }
 
 impl Thread {
-    pub(super) fn tell(&mut self, control: &Control) -> Result<()> {
+    pub(super) fn tell(&self, control: &Control) -> Result<()> {
         self.controls
             .as_ref()
             .and_then(|controls| controls.send(control.clone()).ok())

@@ -195,7 +195,7 @@ pub fn play(
     })?;
     if let Some(output) = speaker {
         threads.start("icebreak-video-sound", move |shared| {
-            play_sound(output, shared)
+            play_sound(output, shared);
         })?;
     }
     show(

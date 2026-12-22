@@ -56,7 +56,7 @@ impl Relay {
 
     /// The worker has finished, `how` it went for the log: unless it said
     /// why itself, the UI hears that it stopped unexpectedly.
-    pub(super) fn gone(&mut self, how: impl FnOnce() -> String) {
+    pub(super) fn gone(&self, how: impl FnOnce() -> String) {
         if self.ended {
             return;
         }
