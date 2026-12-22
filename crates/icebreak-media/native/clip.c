@@ -1,5 +1,5 @@
-/* Favourite GIFs' thumbnails as VP9, through the libvpx inside Icebreak's
- * libwebrtc archive: a file encoder at a constant quality, unlike vp8.c's
+/* Favourite GIFs' thumbnails as VP9, through libvpx:
+ * a file encoder at a constant quality, unlike vp8.c's
  * realtime one. Rust wraps the frames in WebM. */
 #include <stdlib.h>
 #include <string.h>

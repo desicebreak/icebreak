@@ -1,5 +1,5 @@
 //! Encoding for Go Live and the camera on the CPU, through native/vp8.c with
-//! the libvpx inside libwebrtc, and off Linux native/h264.c with x264
+//! libvpx, and off Linux native/h264.c with x264
 //! (vendor/x264-src) and native/hwenc.c with FFmpeg's hardware encoders
 //! (vendor/ffmpeg-src) where the GPU has one. Linux encodes H264 on a GPU
 //! only, through icebreak-media-hw. Frames arrive as RGBA or I420 and leave
@@ -16,10 +16,8 @@ use icebreak_discord_voice_net::{
     pool::{Encoded, Pool},
     rtp::Codec,
 };
-use livekit::webrtc::{
-    native::yuv_helper,
-    video_frame::{I420Buffer, VideoBuffer},
-};
+#[cfg(not(target_os = "linux"))]
+use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
 // FFmpeg's and x264's libraries, which native/hwenc.c and native/h264.c
 // call: linked only while named.
 #[cfg(hwenc)]
@@ -295,22 +293,9 @@ impl Encoder {
         }
         let mut planes = std::mem::take(&mut self.planes);
         planes.resize(pixels + pixels / 2, 0);
-        let (y, chroma) = planes.split_at_mut(pixels);
-        let (u, v) = chroma.split_at_mut(pixels / 4);
-        // libyuv names formats by their order in a little-endian word: its
-        // ABGR is R, G, B, A in memory.
-        yuv_helper::abgr_to_i420(
-            rgba,
-            width * 4,
-            y,
-            width,
-            u,
-            width / 2,
-            v,
-            width / 2,
-            width as i32,
-            height as i32,
-        );
+        crate::packed::convert(rgba, width * 4, &mut planes, width, height, false)?;
+        let (y, chroma) = planes.split_at(pixels);
+        let (u, v) = chroma.split_at(pixels / 4);
         let encoded =
             self.encode_planes([(y, width), (u, width / 2), (v, width / 2)], pts, keyframe);
         self.planes = planes;
@@ -318,6 +303,7 @@ impl Encoder {
     }
 
     /// Encodes an I420 picture of the encoder's size, like [`Self::encode`].
+    #[cfg(not(target_os = "linux"))]
     pub fn encode_i420(
         &mut self,
         picture: &I420Buffer,

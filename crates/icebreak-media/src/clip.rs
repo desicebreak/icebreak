@@ -1,11 +1,9 @@
 //! Favourite GIFs' thumbnails: an animation encoded as VP9 at a constant
-//! quality, through native/clip.c and the libvpx inside libwebrtc, in a WebM
+//! quality, through native/clip.c and libvpx, in a WebM
 //! file of its own. Icebreak plays it as any video, at a fraction of a GIF's size
 //! and decoding work: a tenth of a WebP's size, measured on Tenor's GIFs.
 
 use std::ffi::{c_int, c_longlong, c_uchar, c_uint, c_ulong, c_void};
-
-use livekit::webrtc::native::yuv_helper;
 
 use icebreak_model::chat::Picture;
 
@@ -132,21 +130,7 @@ pub fn thumbnail(picture: &Picture) -> Option<Vec<u8>> {
     let (mut time, mut count) = (0, 0);
     for (mut rgba, &delay) in picture.frames().zip(&animation.delays) {
         flatten(&mut rgba);
-        let (y, chroma_planes) = planes.split_at_mut(pixels);
-        let (u, v) = chroma_planes.split_at_mut(chroma);
-        // libyuv's ABGR is R, G, B, A in memory.
-        yuv_helper::abgr_to_i420(
-            &rgba,
-            width * 4,
-            y,
-            width,
-            u,
-            chroma_width,
-            v,
-            chroma_width,
-            width as i32,
-            height as i32,
-        );
+        crate::packed::convert(&rgba, width * 4, &mut planes, width, height, false).ok()?;
         encode(Some(&planes), time, delay, &mut frames)?;
         time += u64::from(delay);
         count += 1;

@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(not(target_os = "linux"))]
 pub(super) fn i420(picture: &I420Buffer) -> I420<'_> {
     let (y, u, v) = picture.data();
     let (y_stride, u_stride, v_stride) = picture.strides();
@@ -34,10 +35,14 @@ pub(super) fn glance(
         }
         match desktop_capture::glance_at(id, window, stop) {
             Ok(Some(picture)) => {
-                let (source_width, source_height) = (picture.width(), picture.height());
+                #[cfg(target_os = "linux")]
+                let view = picture.view();
+                #[cfg(not(target_os = "linux"))]
+                let view = i420(&picture);
+                let (source_width, source_height) = (view.width, view.height);
                 let (width, height) = fit(source_width, source_height, (max_width, max_height));
                 let mut rgba = vec![0; (width * height * 4) as usize];
-                i420(&picture).to_rgba(&mut scratch, &mut rgba, width, height);
+                view.to_rgba(&mut scratch, &mut rgba, width, height);
                 report(Report::Screen {
                     id,
                     source_width,

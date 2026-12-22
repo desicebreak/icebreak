@@ -5,20 +5,11 @@
 
 use std::sync::atomic::AtomicBool;
 
+use crate::packed::Planes;
 use anyhow::Result;
 use icebreak_media_hw::linux::x11::{self, Target, X11Capture};
-use livekit::webrtc::{native::yuv_helper, video_frame::I420Buffer};
 
 use super::{Shareable, Source, portal_picks};
-
-// libwebrtc's desktop capturer, which webrtc-sys builds on Linux too though
-// Icebreak doesn't use it there, brings a screen sharing portal client that
-// asks over D-Bus through GIO: webrtc-sys compiles against GIO's headers
-// only, so it's linked here.
-#[link(name = "gio-2.0")]
-#[link(name = "gobject-2.0")]
-#[link(name = "glib-2.0")]
-unsafe extern "C" {}
 
 fn display_title(index: usize, count: usize) -> String {
     if count == 1 {
@@ -87,7 +78,7 @@ pub(super) fn title(source: &Source) -> Option<String> {
 
 /// A picture of the display or window listed by `id`, at its own size;
 /// none while a window isn't shown.
-pub(super) fn glance_at(id: u64, window: bool, _stop: &AtomicBool) -> Result<Option<I420Buffer>> {
+pub(super) fn glance_at(id: u64, window: bool, _stop: &AtomicBool) -> Result<Option<Planes>> {
     let target = if window {
         Target::Window(id)
     } else {
@@ -96,21 +87,11 @@ pub(super) fn glance_at(id: u64, window: bool, _stop: &AtomicBool) -> Result<Opt
     let Some(taken) = X11Capture::open(None, target, false)?.take()? else {
         return Ok(None);
     };
-    let mut picture = I420Buffer::new(taken.width, taken.height);
-    let (y_stride, u_stride, v_stride) = picture.strides();
-    let (y, u, v) = picture.data_mut();
-    // libyuv's ARGB is B, G, R, A in memory, as X11's pictures are.
-    yuv_helper::argb_to_i420(
-        &taken.bytes.as_ref().as_ref()[..(taken.stride * taken.height) as usize],
+    let picture = Planes::from_bgra(
+        taken.bytes.as_ref().as_ref(),
         taken.stride,
-        y,
-        y_stride,
-        u,
-        u_stride,
-        v,
-        v_stride,
-        taken.width as i32,
-        taken.height as i32,
-    );
+        taken.width,
+        taken.height,
+    )?;
     Ok(Some(picture))
 }

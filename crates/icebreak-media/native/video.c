@@ -1,9 +1,7 @@
 /* Video files: demuxed by FFmpeg's libavformat; pictures decoded by
  * libavcodec (H264), the separate HEVC shim, libvpx (VP8, VP9) or dav1d
  * (AV1), and scaled and converted to RGBA by libyuv; sound decoded by
- * libavcodec (AAC, Opus, MP3, Vorbis, FLAC, PCM). Except HEVC, these are
- * in Icebreak's libwebrtc archive. The
- * caller supplies the file through two functions, so it can arrive while it
+ * libavcodec (AAC, Opus, MP3, Vorbis, FLAC, PCM). The caller supplies the file through two functions, so it can arrive while it
  * plays. Pictures show in 4:2:0, 4:2:2 or 4:4:4 at 8 or 10 bits, or in
  * 4:2:0 at 12, as far as libyuv goes. */
 #include <stddef.h>

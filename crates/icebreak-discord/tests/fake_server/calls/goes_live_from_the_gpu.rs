@@ -24,22 +24,6 @@ use icebreak_media_hw::{
 };
 
 use super::*;
-// Linked for the symbol below, as the app links it.
-use webrtc_sys as _;
-
-unsafe extern "C" {
-    /// libwebrtc's `webrtc::InitializePipeWire()`: this binary links
-    /// libwebrtc, whose `pw_*` stubs stand in for libpipewire's until it
-    /// has loaded it.
-    #[link_name = "_ZN6webrtc18InitializePipeWireEv"]
-    fn webrtc_initialize_pipewire() -> bool;
-}
-
-fn load_pipewire() -> bool {
-    // SAFETY: takes nothing, and loads the library once.
-    unsafe { webrtc_initialize_pipewire() }
-}
-
 /// The modifiers `engine` imports XRGB8888 in: any, from its own GPU;
 /// rows, from another.
 fn modifiers(engine: &Engine, same: bool) -> Vec<u64> {
@@ -178,7 +162,6 @@ pub(super) async fn goes_live_from_the_gpu() {
         eprintln!("no GPU encodes a share: Go Live from the GPU not tested");
         return;
     }
-    icebreak_media_hw::linux::screencast::set_loader(load_pipewire);
     let Fixture {
         _fake,
         discord,

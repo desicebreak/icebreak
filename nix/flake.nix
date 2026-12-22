@@ -153,7 +153,7 @@
           # Reads and converts a fake environment's pictures and videos
           # (testing/fake_discord_env.ts). A host's own ffprobe can fail under
           # this shell's LD_LIBRARY_PATH, as Ubuntu's does.
-          ffmpeg-headless
+          (lib.getBin ffmpeg-headless)
           # Commits, and fetches back, the repositories the plugin tests
           # install from: those tests run it, they don't link it.
           git

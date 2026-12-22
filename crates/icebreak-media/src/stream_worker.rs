@@ -32,12 +32,15 @@ use icebreak_discord_voice_net::{
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
+#[cfg(not(target_os = "linux"))]
+use icebreak_model::picture::I420;
+#[cfg(not(target_os = "linux"))]
 use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
 
 use icebreak_audio::stream_audio;
 use icebreak_model::{
     frames::{Frames, Writer},
-    picture::{I420, fit},
+    picture::fit,
     voice::{Resolution, StreamAudio, StreamQuality, StreamStats, WatchStats},
 };
 

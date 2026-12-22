@@ -4,14 +4,17 @@
 #
 # The binary runs on the host's dynamic loader and glibc rather than Nix's, as
 # an AppImage built on a distribution would, so the host's own GPU driver,
-# Mesa or NVIDIA's, loads into it. Nothing else is bundled: it links only
-# libraries every desktop has, and loads the GPU, display, audio and screen
-# capture ones at runtime. The glibc it was built against sets the oldest
-# distribution it runs on.
+# Mesa or NVIDIA's, loads into it. The AppDir carries the codec libraries.
 { pkgs, icebreak }:
 let
   id = "io.github.desicebreak.Icebreak";
-  native = import ./native.nix { inherit pkgs; };
+  codecs = with pkgs; { inherit libyuv libvpx dav1d libjpeg_turbo; ffmpeg = ffmpeg-headless; };
+  notices = pkgs.lib.mapAttrs (name: package: pkgs.runCommand "${name}-notices" {} ''
+    unpackFile ${package.src}
+    mkdir -p "$out"
+    find . -maxdepth 2 -type f \( -iname 'license*' -o -iname 'copying*' -o -iname 'patents*' -o -iname 'notice*' -o -iname 'README.ijg' \) -exec cp {} "$out/" \;
+    test -n "$(ls "$out")"
+  '') codecs;
   arch = pkgs.stdenv.hostPlatform.parsed.cpu.name;
   interpreter = {
     x86_64 = "/lib64/ld-linux-x86-64.so.2";
@@ -26,6 +29,7 @@ let
   hostLibraries = [
     (builtins.baseNameOf interpreter) "libc.so.6" "libm.so.6" "libgcc_s.so.1" "libstdc++.so.6"
     "libglib-2.0.so.0" "libgobject-2.0.so.0" "libgio-2.0.so.0"
+    "libpipewire-0.3.so.0" "libva.so.2" "libva-drm.so.2" "libpthread.so.0"
     "libpulse.so.0" "libpulse-simple.so.0" "libasound.so.2"
   ];
   # The official runtime, statically linked: it needs FUSE 3's fusermount3
@@ -44,8 +48,7 @@ let
     glibc_floor = glibcFloor;
     libstdcxx_floor = libstdcxxFloor;
     appimage_runtime = runtime.url;
-    webrtc_archive = native.webrtcArchive.url;
-    webrtc_archive_hash = native.webrtcArchive.outputHash;
+    codecs = pkgs.lib.mapAttrs (_: package: package.version) codecs;
     update_information = updateInformation;
   };
 in
@@ -66,15 +69,25 @@ pkgs.runCommand "icebreak-appdir-${icebreak.version}" {
   chmod u+w "$appdir/usr/bin/icebreak" "$appdir/usr/bin/icebreak-plugins"
   patchelf --set-interpreter ${interpreter} --remove-rpath "$appdir/usr/bin/icebreak" "$appdir/usr/bin/icebreak-plugins"
 
-  needed=$(readelf -d "$appdir/usr/bin/icebreak" | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+  mkdir -p "$appdir/usr/lib/icebreak"
+  for file in ${pkgs.lib.getLib pkgs.libvpx}/lib/libvpx.so ${pkgs.lib.getLib pkgs.libyuv}/lib/libyuv.so \
+              ${pkgs.lib.getLib pkgs.dav1d}/lib/libdav1d.so ${pkgs.lib.getLib pkgs.libjpeg_turbo}/lib/libjpeg.so; do
+    soname=$(patchelf --print-soname "$file")
+    test -n "$soname" || soname=$(basename "$file")
+    install -m755 "$file" "$appdir/usr/lib/icebreak/$soname"
+    patchelf --set-rpath '$ORIGIN' "$appdir/usr/lib/icebreak/$soname"
+  done
+  patchelf --set-rpath '$ORIGIN/../lib/icebreak' "$appdir/usr/bin/icebreak"
+  needed=$(readelf -d "$appdir/usr/bin/icebreak" "$appdir/usr/lib/icebreak/"* | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
   for library in $needed; do
+    if [ -f "$appdir/usr/lib/icebreak/$library" ]; then continue; fi
     case " ${toString hostLibraries} " in
       *" $library "*) ;;
       *) echo "icebreak links $library, which not every distribution has; bundle it or load it at runtime" >&2; exit 1 ;;
     esac
   done
   newest() {
-    readelf -V "$appdir/usr/bin/icebreak" | grep -o "Name: $1_[0-9.]*" | sed "s/Name: $1_//" | sort -uV | tail -1
+    readelf -V "$appdir/usr/bin/icebreak" "$appdir/usr/lib/icebreak/"* | grep -o "Name: $1_[0-9.]*" | sed "s/Name: $1_//" | sort -uV | tail -1
   }
   for pair in GLIBC:${glibcFloor} GLIBCXX:${libstdcxxFloor}; do
     name=''${pair%%:*} floor=''${pair#*:} asked=$(newest "''${pair%%:*}")
@@ -85,6 +98,8 @@ pkgs.runCommand "icebreak-appdir-${icebreak.version}" {
     fi
   done
 
+  mkdir -p "$out/notices"
+  ${pkgs.lib.concatStringsSep "\n" (pkgs.lib.mapAttrsToList (name: dir: "cp -r ${dir} $out/notices/${name}") notices)}
   share=${icebreak}/share
   cp -r "$share" "$appdir/usr/share"
   chmod -R u+w "$appdir/usr/share"
