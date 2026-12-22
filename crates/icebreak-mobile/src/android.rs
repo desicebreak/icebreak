@@ -131,6 +131,7 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
     {
         let _ = BRIDGE.set(Bridge { vm, class });
     }
+    crate::share::init(&mut env);
     // Once a process: Android can make a new activity in a running one, and
     // `ndk-context` takes the context only the first time.
     static AUDIO: Once = Once::new();

@@ -19,12 +19,14 @@ use crate::window::Window;
 /// Icebreak's schemes (`on_open_url`), a start with its arguments
 /// (`on_open_args`, which also takes the web links the schemes leave out
 /// and keeps `--background` from raising a window), and the system asking
-/// to reopen (`on_reopen`: D-Bus's `Activate`, the Dock). Files the system
+/// to reopen (`on_reopen`: D-Bus's `Activate`, the Dock), and what another
+/// app shares from a phone's share sheet (`on_share`). Files the system
 /// opens aren't Icebreak's to open, so `on_open_files` is left unset.
 pub fn hear_links(app: App<Window>) -> App<Window> {
     app.on_open_url(Window::link_opened)
         .on_open_args(Window::started_again)
         .on_reopen(Window::reopened)
+        .on_share(Window::shared_in)
 }
 
 /// A link Icebreak can open from outside: one of a network's, written as

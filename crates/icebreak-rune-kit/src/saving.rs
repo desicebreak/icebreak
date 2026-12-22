@@ -2,7 +2,8 @@
 //! Android's Storage Access Framework gives. The core and the settings pages
 //! write to a path, so they write into [`Staging`]'s folder, and the file is
 //! then streamed into the chosen handle off the window's thread. A handle
-//! with a path is written where it is, and never comes here.
+//! with a path is written where it is, and never comes here. An attachment
+//! on its way to the share sheet is saved into the folder the same way.
 
 use std::{
     fs::File,
@@ -11,17 +12,28 @@ use std::{
 };
 
 use icebreak_app_state::Action;
-use icebreak_protocol::chat::{Event, MediaEvent};
+use icebreak_protocol::{
+    chat::{Event, MediaEvent},
+    share::Sharing,
+};
 use icebreak_text::i18n::tr;
 use rune::{FileHandle, FileHandleResult};
 
 use crate::{pump::Inbound, ui::settings::Purpose, window::Window};
 
-/// An attachment the backend is writing for a handle with no path.
+/// An attachment the backend is writing into the folder.
 pub struct Saving {
     /// Where the backend writes it, under a name no other save has.
     held: PathBuf,
-    handle: FileHandle,
+    to: To,
+}
+
+/// Where a saved attachment goes from the folder.
+enum To {
+    /// A handle with no path.
+    Handle(FileHandle),
+    /// The share sheet, under this name (`outgoing.rs`).
+    Sheet(String),
 }
 
 /// Writes the file at `held` into `handle`, then removes it.
@@ -55,7 +67,8 @@ impl Window {
         match self.dialogs.staging.hold(&name) {
             Ok(held) => {
                 let path = held.clone();
-                self.dialogs.saving.push(Saving { held, handle });
+                let to = To::Handle(handle);
+                self.dialogs.saving.push(Saving { held, to });
                 self.dispatch(Action::SaveAttachment { item, index, path });
             }
             Err(error) => {
@@ -65,7 +78,37 @@ impl Window {
         }
     }
 
-    /// Where the backend is writing the saves whose handle has no path.
+    /// The backend's next save at `held` goes to the share sheet, as `name`.
+    pub(crate) fn saves_for_the_sheet(&mut self, held: PathBuf, name: String) {
+        let to = To::Sheet(name);
+        self.dialogs.saving.push(Saving { held, to });
+    }
+
+    /// A save for the share sheet ended: it takes the attachment's own name,
+    /// in the folder of its own that `held` is in.
+    fn saved_for_the_sheet(&mut self, held: &Path, name: &str, result: Result<(), &str>) {
+        let named = held.with_file_name(crate::staging::safe_name(name));
+        let result = result.and_then(|()| {
+            std::fs::rename(held, &named).map_err(|error| {
+                tracing::warn!(%error, "could not name the file to share");
+                tr("Couldn't share the file.")
+            })
+        });
+        match result {
+            Ok(()) => {
+                self.outgoing.ready = Some(Sharing {
+                    text: None,
+                    files: vec![named],
+                });
+            }
+            Err(why) => {
+                let _ = std::fs::remove_file(held);
+                self.client.app.state.notice = Some(why.to_owned());
+            }
+        }
+    }
+
+    /// Where the backend is writing the saves that don't stay where they are.
     pub fn saves_waiting(&self) -> impl Iterator<Item = &Path> {
         self.dialogs
             .saving
@@ -89,9 +132,16 @@ impl Window {
         let Some(at) = ours else {
             return Some(event);
         };
-        let Saving { held, handle } = self.dialogs.saving.swap_remove(at);
+        let Saving { held, to } = self.dialogs.saving.swap_remove(at);
         let Event::Media(MediaEvent::Saved { room, result, .. }) = event else {
             return None;
+        };
+        let handle = match to {
+            To::Handle(handle) => handle,
+            To::Sheet(name) => {
+                self.saved_for_the_sheet(&held, &name, result);
+                return None;
+            }
         };
         let send = self.pump.sender()?;
         self.client.runtime().handle().spawn_blocking(move || {

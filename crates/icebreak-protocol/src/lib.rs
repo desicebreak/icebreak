@@ -9,3 +9,4 @@ pub mod chat;
 pub mod desktop;
 pub mod keybinds;
 pub mod runtime;
+pub mod share;
