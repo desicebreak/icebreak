@@ -14,7 +14,12 @@ pub(super) async fn send(
     let offered = lock(&shared.offers).clone();
     let mut connection = open(server, user, channel, send_codecs(&offered, &[])).await?;
     let mut size = *lock(&shared.size);
-    let mut pacing = Controller::new(max_bitrate(size.1).into());
+    let cap = |(width, height): (u32, u32), fps| {
+        u64::from(max_bitrate(width, height, fps, shared.bits_per_pixel))
+    };
+    let mut pacing = Controller::new(cap(size, fps));
+    #[cfg(test)]
+    pacing.start_at(shared.start_at.load(Ordering::Relaxed));
     shared.target.store(pacing.target(), Ordering::Relaxed);
     let mut withdrawn = &offered[..0];
     let mut codec_deadline = None;
@@ -27,7 +32,7 @@ pub(super) async fn send(
         send_json(
             &mut connection.ws,
             12,
-            video_attributes(ssrc, video, rtx, size, fps),
+            video_attributes(ssrc, video, rtx, size, fps, cap(size, fps)),
         )
         .await?;
         send_json(
@@ -91,8 +96,8 @@ pub(super) async fn send(
                             if (wanted, wanted_fps) != (size, fps) {
                                 size = wanted;
                                 fps = wanted_fps;
-                                send_json(&mut connection.ws, 12, video_attributes(ssrc, video, rtx, size, fps)).await?;
-                                if let Some(reason) = pacing.set_cap(max_bitrate(size.1).into(), std::time::Instant::now()) {
+                                send_json(&mut connection.ws, 12, video_attributes(ssrc, video, rtx, size, fps, cap(size, fps))).await?;
+                                if let Some(reason) = pacing.set_cap(cap(size, fps), std::time::Instant::now()) {
                                     retarget(&pacing, reason, None);
                                 }
                             }
@@ -122,7 +127,7 @@ pub(super) async fn send(
                             sent.keyframes += u32::from(frame.keyframe);
                             let packets_of_frame = packetizer.packets(&payload, frame.timestamp, frame.keyframe);
                             let bytes: usize = packets_of_frame.iter().map(Vec::len).sum();
-                            let rate = pacing_rate(pacing.target(), bytes, fps);
+                            let rate = pacing_rate(pacing.target(), pacing.burst(now), bytes, fps);
                             pending.extend(schedule(Instant::now(), packets_of_frame, rate));
                             pending_timestamp = frame.timestamp;
                         }
@@ -220,7 +225,7 @@ pub(super) async fn send(
                                 // Tell whoever connected about the video again, in case
                                 // the server doesn't pass it on to late viewers.
                                 if op == 11 {
-                                    send_json(&mut connection.ws, 12, video_attributes(ssrc, video, rtx, size, fps)).await?;
+                                    send_json(&mut connection.ws, 12, video_attributes(ssrc, video, rtx, size, fps, cap(size, fps))).await?;
                                     send_json(&mut connection.ws, 5, json!({"speaking": SOUNDSHARE, "delay": 0, "ssrc": ssrc})).await?;
                                 }
                             }
@@ -305,7 +310,14 @@ pub(super) async fn send(
                             // lost packet, not another.
                             let now = std::time::Instant::now();
                             let in_flight = pacing.in_flight();
-                            for lost in rtp::nacked(rtcp, video).into_iter().take(RESENDS) {
+                            let asked = rtp::nacked(rtcp, video);
+                            if !asked.is_empty() {
+                                // The path dropped these, and no receiver report
+                                // counts a packet a resend repairs as lost: the
+                                // pacer is the only thing that hears of it.
+                                pacing.repaired(now);
+                            }
+                            for lost in asked.into_iter().take(RESENDS) {
                                 if again.ask(lost, now, in_flight) {
                                     sent.asked += 1;
                                 } else {
@@ -317,7 +329,7 @@ pub(super) async fn send(
                         // loop's other arms like one of its own.
                         _ = tokio::time::sleep_until(again.due(std::time::Instant::now()).into()), if again.waiting() => {
                             let now = std::time::Instant::now();
-                            for _ in 0..again.batch(pacing.target(), congestion::PACE, now) {
+                            for _ in 0..again.batch(pacing.target(), pacing.burst(now), now) {
                                 let Some(lost) = again.next(now) else {
                                     break;
                                 };

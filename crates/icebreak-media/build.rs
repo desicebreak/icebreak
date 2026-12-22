@@ -18,6 +18,8 @@ fn main() {
         "video.c",
         "camera.cc",
         "hwenc.c",
+        "hwenc.h",
+        "hwenc_d3d11.c",
         "hevc.c",
         "video_hevc.c",
         "video_hevc.h",
@@ -61,6 +63,7 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(hevcdec)");
     println!("cargo::rustc-check-cfg=cfg(x264)");
     println!("cargo::rustc-check-cfg=cfg(dav1d)");
+    println!("cargo::rustc-check-cfg=cfg(d3d11enc)");
     if std::env::var_os("CARGO_FEATURE_DISCORD").is_none() {
         return;
     }
@@ -76,6 +79,12 @@ fn main() {
             .file("native/hevc.c")
             .file("native/video_hevc.c")
             .warnings(true);
+        // A Windows share that stays on the card: NVENC on Direct3D's
+        // textures.
+        if target_os == "windows" {
+            ffmpeg.file("native/hwenc_d3d11.c");
+            println!("cargo:rustc-cfg=d3d11enc");
+        }
         let folders = std::env::var_os("DEP_FFMPEG_INCLUDE").expect("ffmpeg-src's headers");
         ffmpeg.includes(std::env::split_paths(&folders));
         let rename = std::env::var("DEP_FFMPEG_RENAME").expect("ffmpeg-src's renames");

@@ -9,6 +9,8 @@
 # (scripts/build-windows) fetches the first time.
 # Usage: vendor/ffmpeg-src/update.sh (needs the network and Nix).
 set -euo pipefail
+# The lists under gen/ come out in one order on every machine.
+export LC_ALL=C
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
@@ -135,7 +137,8 @@ chmod +x "$work/bin/lib"
   # executable has to run on the generation host.
   mkdir "$work/x264"
   cp -r "$root/vendor/x264-src"/{Cargo.toml,build.rs,src,x264} "$work/x264/"
-  printf '\n[profile.fast]\ninherits = "dev"\n' >> "$work/x264/Cargo.toml"
+  # A workspace of its own, so that a TMPDIR inside another one doesn't claim it.
+  printf '\n[workspace]\n[profile.fast]\ninherits = "dev"\n' >> "$work/x264/Cargo.toml"
   cd "$root"
   nix develop "path:$root/nix#windows" --command env RUSTFLAGS=-Ctarget-feature=+crt-static cargo xwin build --profile fast \
     --target x86_64-pc-windows-msvc --target-dir "$work/target" --manifest-path "$work/x264/Cargo.toml"
@@ -155,7 +158,7 @@ PC
   windows="clang-cl --target=x86_64-pc-windows-msvc"
   build windows-x86_64 llvm-nm --toolchain=msvc --cc="$windows" --cxx="$windows" --ld=lld-link \
     --ar=lib --nm=llvm-nm --target-os=win64 --arch=x86_64 --enable-cross-compile \
-    --enable-ffnvcodec --enable-nvenc --enable-amf --enable-gpl --enable-libx264 --enable-encoder="$WINDOWS_ENCODERS" \
+    --enable-ffnvcodec --enable-nvenc --enable-amf --enable-d3d11va --enable-gpl --enable-libx264 --enable-encoder="$WINDOWS_ENCODERS" \
     --enable-decoder=hevc
 )
 
@@ -201,10 +204,12 @@ cp -r "$work/gen" "$here/gen"
 # FFmpeg's own symbols get a prefix, and so do the libva functions it calls,
 # which src/va.c forwards to libva once it's loaded.
 # Not FFmpeg's: clang-cl's constants for Windows (string literals, vector
-# and floating point constants), which the linker merges, and the UCRT's
-# stdio functions, which its headers define inline.
+# and floating point constants), which the linker merges; the UCRT's stdio
+# functions, which its headers define inline; and the GUIDs the Windows SDK's
+# headers define where Direct3D 11's code includes initguid.h. Those are
+# `selectany` ones, which the linker merges, under names the SDK chose.
 sort -u "$work/defined.txt" | grep -vxE 'av_log2(_16bit)?' |
-  grep -vE '^(\?\?_C@|__(xmm|ymm|real)@|__local_stdio_)|^_?v?[sf]?n?w?(printf|scanf)(_s)?$' > "$work/defined.sorted"
+  grep -vE '^(\?\?_C@|__(xmm|ymm|real)@|__local_stdio_)|^_?v?[sf]?n?w?(printf|scanf)(_s)?$|_GUID$|^(GUID|IID|CLSID|LIBID|FMTID|WKPDID|D3D|D3D11|D3D12|DXGI|DXVA|DXVA2)_' > "$work/defined.sorted"
 mv "$work/defined.sorted" "$work/defined.txt"
 # Renamed too, though named otherwise: the GUIDs the AMF headers define in
 # each file that includes them, and a table hwcontext_amf.c leaves global.

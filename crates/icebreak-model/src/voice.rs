@@ -156,13 +156,41 @@ pub struct StreamQuality {
     pub resolution: Resolution,
     /// Frames a second. Plugins can choose rates outside the menu presets.
     pub fps: u32,
-    /// A sharper picture from more of the encoder's work, at about twice
-    /// the CPU.
+    /// A sharper picture from more of the CPU encoder's work, at about twice
+    /// the CPU. A GPU's encoder has one setting.
     #[serde(default)]
     pub high_quality: bool,
-    /// A quality-oriented preset on the hardware encoder when available.
+    /// The most the share may take from the uplink, for Discord's streams.
     #[serde(default)]
-    pub gpu_high_quality: bool,
+    pub ceiling: Ceiling,
+}
+
+/// The most a share may take from the uplink, in bits per pixel a frame: its
+/// cap follows its size and frame rate. The stream still slows down when the
+/// network carries less.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ceiling {
+    Lean,
+    #[default]
+    Balanced,
+    Sharp,
+}
+
+impl Ceiling {
+    /// In the order the share menu lists them.
+    pub const ALL: [Self; 3] = [Self::Lean, Self::Balanced, Self::Sharp];
+
+    /// Measured at 3440x1440 and 60 fps: 0.03 is transparent on a still
+    /// desktop (57.2 dB of PSNR-Y) and 40.4 dB on motion, 0.07 is 59.0 and
+    /// 43.5, and 0.12 is 48.2 dB on motion.
+    pub const fn bits_per_pixel(self) -> f64 {
+        match self {
+            Self::Lean => 0.03,
+            Self::Balanced => 0.07,
+            Self::Sharp => 0.12,
+        }
+    }
 }
 
 impl StreamQuality {
@@ -176,7 +204,7 @@ impl Default for StreamQuality {
             resolution: Resolution::P1080,
             fps: 30,
             high_quality: false,
-            gpu_high_quality: false,
+            ceiling: Ceiling::Balanced,
         }
     }
 }

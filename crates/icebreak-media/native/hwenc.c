@@ -25,32 +25,7 @@
 #include "libavutil/opt.h"
 #include "libavutil/time.h"
 
-/* The codecs, as Rust numbers them. */
-enum { CODEC_H264, CODEC_HEVC, CODEC_AV1 };
-
-struct icebreak_hwenc {
-    AVCodecContext* codec;
-    /* VA-API's device, and the frame its encoder reads, on the GPU. */
-    AVBufferRef* device;
-    AVFrame* surface;
-    /* The frame handed over, in memory: I420 for NVENC, NV12 for VA-API. */
-    AVFrame* frame;
-    AVPacket* packet;
-    int64_t index;
-    /* AMF hands a frame back a little after taking it, and is polled for it. */
-    int poll;
-    /* The access unit the last frame produced, kept until Rust copies it into
-     * the buffer it holds: encoding the picture again to get it into a larger
-     * buffer would send a frame referencing one the receiver never got. A frame
-     * is one packet, which is held by its own reference, so the unit is copied
-     * once, straight into what is sent; only a frame that came out as several
-     * packets is gathered into `staged`, which then holds one frame's worth. */
-    AVPacket* held;
-    int holding;
-    unsigned char* staged;
-    size_t staged_capacity;
-    size_t staged_size;
-};
+#include "hwenc.h"
 
 /* Keeps `size` bytes of `bytes`, at `at` into the staged access unit, for Rust
  * to copy out. The buffer grows to the largest frame seen and no further, so a
@@ -82,6 +57,23 @@ static void keep_error(void* context, int level, const char* format, va_list arg
         first_error[length - 1] = 0;
 }
 
+void icebreak_hwenc_keep_errors(void) {
+    first_error[0] = 0;
+    av_log_set_level(AV_LOG_ERROR);
+    av_log_set_callback(keep_error);
+}
+
+void icebreak_hwenc_why(int code, char* report, size_t size) {
+    if (!first_error[0])
+        av_strerror(code, first_error, sizeof first_error);
+    snprintf(report, size, "%s", first_error);
+}
+
+void icebreak_hwenc_stage(const char* stage) {
+    first_error[0] = 0;
+    encode_stage = stage;
+}
+
 /* Read immediately after a failed encode on the same thread. */
 void icebreak_hwenc_error(int code, char* report, size_t size) {
     if (!first_error[0])
@@ -93,6 +85,38 @@ static void set_rate(AVCodecContext* codec, unsigned kbps) {
     codec->bit_rate = (int64_t)kbps * 1000;
     codec->rc_max_rate = (int64_t)kbps * 1000;
     codec->rc_buffer_size = (int)(kbps * 500);
+}
+
+void icebreak_hwenc_settings(AVCodecContext* codec, unsigned codec_id, unsigned width, unsigned height, unsigned fps,
+                             unsigned kbps) {
+    codec->width = (int)width;
+    codec->height = (int)height;
+    codec->time_base = (AVRational){1, (int)fps};
+    codec->framerate = (AVRational){(int)fps, 1};
+    /* A new viewer waits at most this long for a picture. */
+    codec->gop_size = (int)fps * 3;
+    codec->max_b_frames = 0;
+    /* libyuv and the shaders convert captured pixels with BT.601's limited
+     * range. */
+    codec->color_primaries = AVCOL_PRI_SMPTE170M;
+    codec->color_trc = AVCOL_TRC_SMPTE170M;
+    codec->colorspace = AVCOL_SPC_SMPTE170M;
+    codec->color_range = AVCOL_RANGE_MPEG;
+    set_rate(codec, kbps);
+    if (codec_id == CODEC_H264)
+        codec->profile = AV_PROFILE_H264_MAIN;
+}
+
+void icebreak_hwenc_nvenc_options(AVCodecContext* codec, unsigned codec_id) {
+    void* options = codec->priv_data;
+    av_opt_set(options, "preset", "p4", 0);
+    av_opt_set(options, "tune", "ll", 0);
+    av_opt_set(options, "rc", "vbr", 0);
+    av_opt_set_int(options, "zerolatency", 1, 0);
+    av_opt_set_int(options, "delay", 0, 0);
+    av_opt_set_int(options, "forced-idr", 1, 0);
+    if (codec_id == CODEC_H264)
+        av_opt_set(options, "profile", "main", 0);
 }
 
 static void close_encoder(struct icebreak_hwenc* h) {
@@ -141,32 +165,16 @@ static int open_vaapi(struct icebreak_hwenc* h, AVCodecContext* codec, struct va
 }
 
 static int open_encoder(struct icebreak_hwenc* h, const AVCodec* found, struct va_device device, unsigned codec_id,
-                        unsigned width, unsigned height, unsigned fps, unsigned kbps, unsigned high_quality) {
+                        unsigned width, unsigned height, unsigned fps, unsigned kbps) {
     int vaapi = device.path != NULL, amf = strstr(found->name, "_amf") != NULL;
     AVCodecContext* codec = h->codec = avcodec_alloc_context3(found);
     if (!codec)
         return AVERROR(ENOMEM);
-    codec->width = (int)width;
-    codec->height = (int)height;
-    codec->time_base = (AVRational){1, (int)fps};
-    codec->framerate = (AVRational){(int)fps, 1};
-    /* A new viewer waits at most this long for a picture. */
-    codec->gop_size = (int)fps * 3;
-    codec->max_b_frames = 0;
+    icebreak_hwenc_settings(codec, codec_id, width, height, fps, kbps);
     codec->pix_fmt = vaapi ? AV_PIX_FMT_VAAPI : amf ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
-    /* libyuv converts captured pixels with BT.601's limited range. */
-    codec->color_primaries = AVCOL_PRI_SMPTE170M;
-    codec->color_trc = AVCOL_TRC_SMPTE170M;
-    codec->colorspace = AVCOL_SPC_SMPTE170M;
-    codec->color_range = AVCOL_RANGE_MPEG;
-    set_rate(codec, kbps);
-    if (codec_id == CODEC_H264)
-        codec->profile = AV_PROFILE_H264_MAIN;
     void* options = codec->priv_data;
     int ret = 0;
     if (vaapi) {
-        if (high_quality)
-            codec->compression_level = 1;
         av_opt_set(options, "rc_mode", "VBR", 0);
         av_opt_set_int(options, "async_depth", 1, 0);
         ret = open_vaapi(h, codec, device);
@@ -176,7 +184,7 @@ static int open_encoder(struct icebreak_hwenc* h, const AVCodec* found, struct v
         /* Or FFmpeg holds each frame's packet back until the next frame. */
         codec->flags |= AV_CODEC_FLAG_LOW_DELAY;
         av_opt_set(options, "usage", "lowlatency", 0);
-        av_opt_set(options, "quality", high_quality ? "quality" : "balanced", 0);
+        av_opt_set(options, "quality", "balanced", 0);
         av_opt_set(options, "rc", "vbr_peak", 0);
         av_opt_set_int(options, "enforce_hrd", 1, 0);
         av_opt_set_int(options, "filler_data", 0, 0);
@@ -199,27 +207,27 @@ static int open_encoder(struct icebreak_hwenc* h, const AVCodec* found, struct v
         }
         h->poll = 1;
     } else {
-        av_opt_set(options, "preset", high_quality ? "p5" : "p4", 0);
-        av_opt_set(options, "tune", "ll", 0);
-        av_opt_set(options, "rc", "vbr", 0);
-        av_opt_set_int(options, "zerolatency", 1, 0);
-        av_opt_set_int(options, "delay", 0, 0);
-        av_opt_set_int(options, "forced-idr", 1, 0);
-        if (codec_id == CODEC_H264)
-            av_opt_set(options, "profile", "main", 0);
+        icebreak_hwenc_nvenc_options(codec, codec_id);
     }
     ret = avcodec_open2(codec, found, NULL);
     if (ret < 0)
         return ret;
     h->frame = av_frame_alloc();
-    h->packet = av_packet_alloc();
-    h->held = av_packet_alloc();
-    if (!h->frame || !h->packet || !h->held)
+    if (!h->frame)
         return AVERROR(ENOMEM);
+    ret = icebreak_hwenc_packets(h);
+    if (ret < 0)
+        return ret;
     h->frame->format = vaapi || amf ? AV_PIX_FMT_NV12 : AV_PIX_FMT_YUV420P;
     h->frame->width = (int)width;
     h->frame->height = (int)height;
     return av_frame_get_buffer(h->frame, 0);
+}
+
+int icebreak_hwenc_packets(struct icebreak_hwenc* h) {
+    h->packet = av_packet_alloc();
+    h->held = av_packet_alloc();
+    return h->packet && h->held ? 0 : AVERROR(ENOMEM);
 }
 
 /* The encoders to try for each codec, best first; each system builds in
@@ -269,7 +277,7 @@ static void kernel_driver(int n, char* name, size_t size) {
 }
 
 struct opening {
-    unsigned codec_id, width, height, fps, kbps, high_quality;
+    unsigned codec_id, width, height, fps, kbps;
     char* report;
     size_t report_size, used;
 };
@@ -286,12 +294,7 @@ static struct icebreak_hwenc* try_open(struct opening* o, const AVCodec* found, 
     if (!h)
         return NULL;
     first_error[0] = 0;
-    int ret = open_encoder(h, found, device, o->codec_id, o->width, o->height, o->fps, o->kbps, o->high_quality);
-    if (ret < 0 && o->high_quality) {
-        close_encoder(h);
-        first_error[0] = 0;
-        ret = open_encoder(h, found, device, o->codec_id, o->width, o->height, o->fps, o->kbps, 0);
-    }
+    int ret = open_encoder(h, found, device, o->codec_id, o->width, o->height, o->fps, o->kbps);
     if (ret >= 0) {
         snprintf(o->report, o->report_size, "%s", label);
         return h;
@@ -310,14 +313,13 @@ static struct icebreak_hwenc* try_open(struct opening* o, const AVCodec* found, 
  * that has a driver for it, and writes its name to `report`, or each one's
  * failure when none does. */
 struct icebreak_hwenc* icebreak_hwenc_new(unsigned codec_id, unsigned width, unsigned height, unsigned fps, unsigned kbps,
-                                        unsigned high_quality, char* report, size_t report_size) {
+                                        char* report, size_t report_size) {
     if (report_size)
         report[0] = 0;
     if (codec_id > CODEC_AV1)
         return NULL;
-    av_log_set_level(AV_LOG_ERROR);
-    av_log_set_callback(keep_error);
-    struct opening o = {codec_id, width, height, fps, kbps, high_quality, report, report_size, 0};
+    icebreak_hwenc_keep_errors();
+    struct opening o = {codec_id, width, height, fps, kbps, report, report_size, 0};
     for (const char* const* name = ENCODERS[codec_id]; *name; name++) {
         const AVCodec* found = avcodec_find_encoder_by_name(*name);
         if (!found)
@@ -374,35 +376,8 @@ static int fill(struct icebreak_hwenc* h, const uint8_t* y, int y_stride, const 
     return 0;
 }
 
-/* Encodes one I420 frame, and keeps the access unit it produced for
- * `icebreak_hwenc_drain` to copy into the caller's buffer: the size it reports
- * may be larger than that buffer, which grows to hold it without the frame
- * being encoded a second time. Returns the size produced, 0 when the encoder
- * gave no frame, or a negative number on failure. `pts` and `duration` are
- * unused: frames are timed by the frame rate. */
-long icebreak_hwenc_encode(struct icebreak_hwenc* h, const unsigned char* y, int y_stride, const unsigned char* u,
-                          int u_stride, const unsigned char* v, int v_stride, long long pts, unsigned long duration,
-                          int keyframe, int* is_key) {
-    (void)pts;
-    (void)duration;
-    first_error[0] = 0;
-    encode_stage = "prepare software frame";
-    int ret = fill(h, y, y_stride, u, u_stride, v, v_stride);
-    if (ret < 0)
-        return ret;
-    AVFrame* frame = h->frame;
-    if (h->surface) {
-        av_frame_unref(h->surface);
-        encode_stage = "allocate VA-API input surface";
-        ret = av_hwframe_get_buffer(h->codec->hw_frames_ctx, h->surface, 0);
-        if (ret < 0)
-            return ret;
-        encode_stage = "upload frame to VA-API";
-        ret = av_hwframe_transfer_data(h->surface, h->frame, 0);
-        if (ret < 0)
-            return ret;
-        frame = h->surface;
-    }
+long icebreak_hwenc_submit(struct icebreak_hwenc* h, AVFrame* frame, int keyframe, int* is_key) {
+    int ret;
     frame->pts = h->index++;
     frame->pict_type = keyframe ? AV_PICTURE_TYPE_I : AV_PICTURE_TYPE_NONE;
     encode_stage = "submit frame to FFmpeg";
@@ -460,6 +435,38 @@ long icebreak_hwenc_encode(struct icebreak_hwenc* h, const unsigned char* y, int
         return ret;
     h->staged_size = h->holding ? 0 : size;
     return (long)size;
+}
+
+/* Encodes one I420 frame, and keeps the access unit it produced for
+ * `icebreak_hwenc_drain` to copy into the caller's buffer: the size it reports
+ * may be larger than that buffer, which grows to hold it without the frame
+ * being encoded a second time. Returns the size produced, 0 when the encoder
+ * gave no frame, or a negative number on failure. `pts` and `duration` are
+ * unused: frames are timed by the frame rate. */
+long icebreak_hwenc_encode(struct icebreak_hwenc* h, const unsigned char* y, int y_stride, const unsigned char* u,
+                          int u_stride, const unsigned char* v, int v_stride, long long pts, unsigned long duration,
+                          int keyframe, int* is_key) {
+    (void)pts;
+    (void)duration;
+    first_error[0] = 0;
+    encode_stage = "prepare software frame";
+    int ret = fill(h, y, y_stride, u, u_stride, v, v_stride);
+    if (ret < 0)
+        return ret;
+    AVFrame* frame = h->frame;
+    if (h->surface) {
+        av_frame_unref(h->surface);
+        encode_stage = "allocate VA-API input surface";
+        ret = av_hwframe_get_buffer(h->codec->hw_frames_ctx, h->surface, 0);
+        if (ret < 0)
+            return ret;
+        encode_stage = "upload frame to VA-API";
+        ret = av_hwframe_transfer_data(h->surface, h->frame, 0);
+        if (ret < 0)
+            return ret;
+        frame = h->surface;
+    }
+    return icebreak_hwenc_submit(h, frame, keyframe, is_key);
 }
 
 /* Copies the access unit the last encode produced into `out`, which holds it,

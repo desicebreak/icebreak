@@ -34,12 +34,14 @@ use crate::{
 
 use icebreak_discord_proto::stream::{self, StreamServer};
 
+mod bitrate;
 mod frames;
 mod receive_stream;
 mod sent;
 mod stream_receiver;
 mod streamer;
 
+pub use bitrate::*;
 use receive_stream::*;
 use sent::*;
 pub(crate) use stream_receiver::*;
@@ -82,13 +84,20 @@ const BURST: usize = 8;
 /// time in them a receiver report echoes.
 const ECHOED: usize = 4;
 
+/// The fastest a frame is hurried out to fit in two frames' time. A large
+/// picture's keyframe at 60 fps would otherwise go out at hundreds of
+/// megabits a second, past what buffers on the way hold. Over 2.5 times the
+/// highest cap, so it never slows a frame of ordinary size.
+const MOST_HURRIED: u64 = 100_000_000;
+
 /// The bit/s to pace a frame of `bytes` at, sending `fps` frames a second
-/// at `target` bit/s: 2.5 times the target, as libwebrtc's pacer, but fast
-/// enough to send the frame within two frames' time, so a keyframe doesn't
-/// hold the frames after it until the queue before the encoder drops them.
-fn pacing_rate(target: u64, bytes: usize, fps: u32) -> u64 {
+/// at `target` bit/s: `burst` hundredths of the target, which
+/// [`Controller::burst`] says, but fast enough to send the frame within two
+/// frames' time, up to [`MOST_HURRIED`], so a keyframe doesn't hold the frames
+/// after it until the queue before the encoder is full.
+fn pacing_rate(target: u64, burst: u64, bytes: usize, fps: u32) -> u64 {
     let within = bytes as u64 * 8 * u64::from(fps.max(1)) / 2;
-    (target * 5 / 2).max(within).max(1)
+    (target * burst / 100).max(within.min(MOST_HURRIED)).max(1)
 }
 
 /// The most of the target that resends take from the encoder, in hundredths:
@@ -123,12 +132,6 @@ fn schedule(
         paced += packet.len() as u64;
         (due, packet)
     })
-}
-
-/// The most bit/s a stream of `height` lines may take, as Discord's client
-/// decides it: 3.5 Mbit/s up to 720p, 9 Mbit/s above. Op 12 announces it.
-pub fn max_bitrate(height: u32) -> u32 {
-    if height > 720 { 9_000_000 } else { 3_500_000 }
 }
 
 /// Op 5's speaking flags for a stream's sound: shared sound, not a
@@ -208,6 +211,9 @@ struct Shared {
     /// streamer for one.
     keyframe: AtomicBool,
     size: Mutex<(u32, u32)>,
+    /// Sending: the bits a pixel a frame the share may take, which its cap
+    /// follows as the size and rate change; see [`max_bitrate`].
+    bits_per_pixel: f64,
     /// Sending: the bit/s to encode at, as [`Controller`] decides.
     target: AtomicU64,
     /// Sending: the codecs offered, most wanted first, and whether that
@@ -231,15 +237,20 @@ struct Shared {
     /// Receiving, in tests: no transport-wide feedback, as before it was sent.
     #[cfg(test)]
     no_feedback: AtomicBool,
+    /// Sending, in tests: the bit/s the stream starts at, past the usual
+    /// start, so a test needn't wait for the ramp. 0 for the usual.
+    #[cfg(test)]
+    start_at: AtomicU64,
 }
 
 impl Shared {
-    fn new(size: (u32, u32)) -> Arc<Self> {
+    fn new(size: (u32, u32), bits_per_pixel: f64) -> Arc<Self> {
         Arc::new(Self {
             link: Mutex::new(Link::Connecting),
             keyframe: AtomicBool::new(true),
             size: Mutex::new(size),
-            target: AtomicU64::new(congestion::start(max_bitrate(size.1).into())),
+            bits_per_pixel,
+            target: AtomicU64::new(congestion::start(MOST_BITRATE.into())),
             offers: Mutex::new(vec![SEND_CODEC]),
             offers_changed: Notify::new(),
             chosen: Mutex::new(None),
@@ -251,6 +262,8 @@ impl Shared {
             clocks: Arc::default(),
             #[cfg(test)]
             no_feedback: AtomicBool::new(false),
+            #[cfg(test)]
+            start_at: AtomicU64::new(0),
         })
     }
 }
@@ -304,18 +317,33 @@ pub struct StreamSender {
 
 impl StreamSender {
     /// Connects to `server` and announces `width` by `height` video,
-    /// offering to send in `offers`, most wanted first. Discord picks the
-    /// first every viewer can decode; see [`Self::codec`].
+    /// offering to send in `offers`, most wanted first, and to take at most
+    /// [`max_bitrate`] of `bits_per_pixel`. Discord picks the first codec
+    /// every viewer can decode; see [`Self::codec`].
     pub fn start(
         server: StreamServer,
         width: u32,
         height: u32,
         fps: u32,
         offers: Vec<Codec>,
+        bits_per_pixel: f64,
+    ) -> Result<Self> {
+        let shared = Shared::new((width, height), bits_per_pixel);
+        let cap = max_bitrate(width, height, fps, bits_per_pixel);
+        shared
+            .target
+            .store(congestion::start(cap.into()), Ordering::Relaxed);
+        *lock(&shared.offers) = offers;
+        Self::connect(server, (width, height), fps, shared)
+    }
+
+    fn connect(
+        server: StreamServer,
+        (width, height): (u32, u32),
+        fps: u32,
+        shared: Arc<Shared>,
     ) -> Result<Self> {
         let (user, channel, _) = ids(&server)?;
-        let shared = Shared::new((width, height));
-        *lock(&shared.offers) = offers;
         // A few frames of slack; beyond that the network can't keep up.
         let (frames, receiver) = mpsc::channel(4);
         // 160 ms of sound.
@@ -338,8 +366,17 @@ impl StreamSender {
         SoundSender(self.sounds.clone())
     }
 
-    /// Queues a frame. A full queue drops it and asks for a keyframe, so
-    /// viewers recover once the network catches up.
+    /// Whether a frame queued now would be dropped: the queue is full while
+    /// frames are made faster than they go out. An encoder asks before it
+    /// encodes and skips the picture, so what a viewer gets has nothing
+    /// missing from it and needs no keyframe.
+    pub fn backed_up(&self) -> bool {
+        self.frames.capacity() == 0
+    }
+
+    /// Queues a frame. A full queue drops it, which leaves the frames after
+    /// it referring to one nobody got, so it asks for a keyframe: ask
+    /// [`Self::backed_up`] before encoding rather than come to that.
     pub fn send(&self, frame: Frame) {
         let ((width, height), fps) = self.initial;
         self.send_at(frame, width, height, fps);

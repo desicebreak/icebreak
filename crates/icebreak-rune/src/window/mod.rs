@@ -70,7 +70,10 @@ impl WindowWindow for Window {
             match inbound {
                 Inbound::Events(events) => {
                     for event in events {
-                        self.client.apply(event);
+                        // A save with no path is handed over first.
+                        if let Some(event) = self.saved_event(event) {
+                            self.client.apply(event);
+                        }
                     }
                 }
                 Inbound::Stopped => self.client.stopped(),
@@ -117,6 +120,9 @@ impl WindowWindow for Window {
                 }
                 Inbound::SettingsFiles(purpose, paths) => {
                     icebreak_rune_settings::settings::picked(self, purpose, &paths);
+                }
+                Inbound::SettingsSaveFailed(purpose, error) => {
+                    icebreak_rune_settings::settings::save_failed(self, purpose, &error);
                 }
                 Inbound::CopyPicture(image) => {
                     tx.copy_rich(rune::ClipboardContent::default().with_image(image));

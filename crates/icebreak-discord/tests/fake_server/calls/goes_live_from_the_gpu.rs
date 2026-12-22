@@ -208,7 +208,8 @@ pub(super) async fn goes_live_from_the_gpu() {
                 let label = format!("{codec:?} on {label}");
                 // A stream of its own, whose first keyframe the fake decodes.
                 let sender =
-                    StreamSender::start(mine.clone(), WIDTH, HEIGHT, 30, vec![sent]).unwrap();
+                    StreamSender::start(mine.clone(), WIDTH, HEIGHT, 30, vec![sent], BALANCED)
+                        .unwrap();
                 timeout(WAIT, async {
                     while sender.codec() != Some(sent) {
                         tokio::time::sleep(Duration::from_millis(20)).await;
