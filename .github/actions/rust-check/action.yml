@@ -1,0 +1,70 @@
+name: Rust checks
+description: Run the requested project checks
+inputs:
+  task:
+    description: Verification task
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Validate task
+      shell: bash
+      env:
+        TASK: ${{ inputs.task }}
+      run: 'case "$TASK" in clippy|tests) ;; *) exit 2 ;; esac'
+    - name: Put nix on PATH
+      shell: bash
+      run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+    - name: cargo clippy
+      if: inputs.task == 'clippy'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: nix develop path:./nix --command cargo clippy --locked --profile fast --workspace --all-targets -- -D warnings
+    # The workspace unifies features from other crates and their test
+    # dependencies. Check the standalone core on the shorter Clippy job.
+    - name: Clippy for the standalone plugin core
+      if: inputs.task == 'clippy'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: nix develop path:./nix --command cargo clippy --locked --profile fast --all-targets -p icebreak-core --no-default-features --features plugins -- -D warnings
+    - name: Link standalone core tests
+      if: inputs.task == 'clippy'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-core --no-default-features --features plugins --no-run
+    - name: packaging font notices test
+      if: inputs.task == 'tests'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: nix develop path:./nix --command python3 -B testing/test_font_notices.py
+    - name: cargo tests
+      if: inputs.task == 'tests'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: nix develop path:./nix --command cargo nextest run --locked --cargo-profile fast --workspace --no-fail-fast
+    # The Discord tests against the fake Discord (testing/fake_discord.ts),
+    # on top of the build above.
+    - name: fake Discord tests
+      if: inputs.task == 'tests'
+      shell: bash
+      run: nix develop path:./nix --command scripts/test-fake-discord
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+        NEXTEST_PROFILE: ci
+    # Build after all tests so the default binaries replace the
+    # test-feature binaries only once. Reuse this runner's target directory.
+    - name: Build and smoke-test the desktop app
+      if: inputs.task == 'tests'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: |
+        nix develop path:./nix --command bash -euo pipefail -c '
+          cargo build --locked --profile fast --workspace
+          target/fast/icebreak --smoke-test
+        '

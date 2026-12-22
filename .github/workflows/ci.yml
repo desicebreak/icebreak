@@ -1,7 +1,7 @@
 # Pull requests and pushes to main, on the self-hosted runners alone: the
 # repository's Actions policy allows only actions from the repository itself,
-# so no job uses one, and the checkout is plain git. Each job is a fresh VM
-# with no cache, and only two Linux VMs run at once, so the small checks share
+# so checkout is plain git and reusable workflows live here. Each job gets
+# a fresh VM. To limit cold starts, the small checks share
 # one job, and Clippy and the tests, which compile, get one each. A job builds
 # in the Nix dev shell, which brings the toolchain's native libraries, Bun,
 # nextest and FFmpeg. A pull request from a fork waits for a maintainer's
@@ -35,15 +35,15 @@ env:
 
 jobs:
   # Documentation, translations, plugin fixtures, formatting and dependencies:
-  # each takes minutes, so they share one VM. The first three decide whether
-  # the build jobs run at all.
+  # each takes minutes, so they share one VM. PRs must pass all checks before either
+  # cold build starts. Main and manual runs still collect build diagnostics
+  # after formatting or dependency failures.
   lint:
     name: documentation, formatting and dependencies
     runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
     timeout-minutes: 30
     outputs:
-      skip-build: ${{ steps.changes.outputs.skip-build }}
-      sources-ok: ${{ steps.sources.outputs.ok }}
+      build: ${{ steps.sources.outputs.ok == 'true' && steps.changes.outputs.skip-build != 'true' && (github.event_name != 'pull_request' || job.status == 'success') }}
     steps:
       # The guest's job service PATH leaves out the system profile, where nix is.
       - name: Put nix on PATH
@@ -95,71 +95,15 @@ jobs:
 
   clippy:
     needs: lint
-    # The sources checks gate the build, as they always did; the other lint
-    # steps don't.
-    if: ${{ !cancelled() && needs.lint.outputs.sources-ok == 'true' && needs.lint.outputs.skip-build != 'true' }}
-    name: clippy
-    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
-    # A cold build, on 4 vCPUs.
-    timeout-minutes: 90
-    steps:
-      - name: Put nix on PATH
-        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
-
-      - name: Check out the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git init -q .
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
-          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
-          git checkout -q --detach FETCH_HEAD
-
-      - name: cargo clippy
-        run: nix develop path:./nix --command cargo clippy --locked --profile fast --workspace --all-targets -- -D warnings
-      # The workspace unifies features from other crates and their test
-      # dependencies. Check the standalone core on the shorter Clippy job.
-      - name: Clippy for the standalone plugin core
-        run: nix develop path:./nix --command cargo clippy --locked --profile fast --all-targets -p icebreak-core --no-default-features --features plugins -- -D warnings
-      - name: Link standalone core tests
-        run: nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-core --no-default-features --features plugins --no-run
-
+    if: ${{ !cancelled() && needs.lint.outputs.build == 'true' }}
+    uses: ./.github/workflows/rust-check.yml
+    with:
+      task: clippy
+      runner: '["self-hosted","Linux","X64","ci-icebreak-x64"]'
   tests:
     needs: lint
-    if: ${{ !cancelled() && needs.lint.outputs.sources-ok == 'true' && needs.lint.outputs.skip-build != 'true' }}
-    name: tests
-    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
-    timeout-minutes: 90
-    steps:
-      - name: Put nix on PATH
-        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
-
-      - name: Check out the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          git init -q .
-          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
-          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
-          git checkout -q --detach FETCH_HEAD
-
-      - name: packaging font notices test
-        run: nix develop path:./nix --command python3 -B testing/test_font_notices.py
-      - name: cargo tests
-        run: nix develop path:./nix --command cargo nextest run --locked --cargo-profile fast --workspace --no-fail-fast
-      # The Discord tests against the fake Discord (testing/fake_discord.ts),
-      # on top of the build above.
-      - name: fake Discord tests
-        run: nix develop path:./nix --command scripts/test-fake-discord
-        env:
-          NEXTEST_PROFILE: ci
-      # Build after all tests so the default binaries replace the
-      # test-feature binaries only once. Reuse this runner's target directory.
-      - name: Build and smoke-test the desktop app
-        run: |
-          nix develop path:./nix --command bash -euo pipefail -c '
-            cargo build --locked --profile fast --workspace
-            target/fast/icebreak --smoke-test
-          '
+    if: ${{ !cancelled() && needs.lint.outputs.build == 'true' }}
+    uses: ./.github/workflows/rust-check.yml
+    with:
+      task: tests
+      runner: '["self-hosted","Linux","X64","ci-icebreak-x64"]'
