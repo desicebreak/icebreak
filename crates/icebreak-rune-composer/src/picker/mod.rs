@@ -63,6 +63,8 @@ impl WindowPicker for Window {
         self.picker.near_emoji.clear();
         self.picker.hovered = None;
         self.picker.tones_open = false;
+        self.picker.seen_sections.clear();
+        self.picker.row_section = None;
         self.picker.tab = tab;
         match tab {
             PickerTab::Emoji => {
@@ -227,7 +229,7 @@ pub fn modal(w: &Window) -> El {
     let state = w.client.state();
     let tab = w.picker.tab;
     let composer = w.picker.target == PickerTarget::Composer;
-    let mut tabs = row().gap(4.0).items_center().grow(1.0);
+    let mut tabs = row().gap(8.0).items_center().grow(1.0);
     if composer && (state.can_pick_gifs() || state.gifs.open) {
         tabs = tabs.child(tab_button(
             w,
@@ -258,6 +260,7 @@ pub fn modal(w: &Window) -> El {
     let mut header = row()
         .w_full()
         .h(if anchored { 59. } else { 56. })
+        .pt(if anchored { 5. } else { 0. })
         .px(16.0)
         .gap(8.0)
         .items_center()
@@ -296,14 +299,15 @@ pub fn modal(w: &Window) -> El {
         .w(width)
         .h(height)
         .border(1.0, look.line)
-        .radius(12.0)
+        .radius(8.0)
+        .clip_rounded(8.0)
         .fill(look.raised)
         .child(header)
         .child(
             row()
                 .w_full()
                 .px(if anchored { 17. } else { 12. })
-                .pb(12.)
+                .pb(if anchored { 14. } else { 12. })
                 .child(body.0),
         )
         .child(if tab == PickerTab::Gifs {
@@ -313,6 +317,8 @@ pub fn modal(w: &Window) -> El {
                 .min_h(0.)
                 .w_full()
                 .px(12.)
+                .pt(11.)
+                .fill(look.chat)
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
@@ -347,15 +353,11 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
         .label(label)
         .focusable(true)
         .h(32.)
-        .px(match tab {
-            PickerTab::Gifs => 14.,
-            PickerTab::Stickers => 10.,
-            PickerTab::Emoji => 12.,
-        })
+        .px(11.)
         .center()
         .radius(8.)
         .fill(if active { look.active } else { look.raised })
-        .hover(look.hover)
+        .hover(look.active)
         .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
             w.switch_picker_tab(tab);
             if !w.compact() && w.picker.target == PickerTarget::Composer {
@@ -369,11 +371,7 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
                 );
             }
         })
-        .child(
-            text(label)
-                .font(type_::MENU)
-                .color(if active { look.text } else { look.secondary }),
-        )
+        .child(text(label).font(type_::MENU).color(look.text))
 }
 
 fn search(w: &Window, field: El) -> El {
@@ -395,7 +393,7 @@ fn search(w: &Window, field: El) -> El {
         .items_center()
         .gap(8.)
         .px(10.)
-        .child(icons::draw(&icons::SEARCH, 20., look.secondary))
+        .child(icons::draw(&icons::SEARCH, 18., look.secondary))
         .child(field.grow(1.).min_w(0.).h(38.))
 }
 

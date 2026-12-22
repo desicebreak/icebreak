@@ -56,6 +56,8 @@ pub fn view(w: &Window) -> (El, El) {
     }
     let favorites = Arc::new(favorites);
     let mut grid = Grid::new(w);
+    // What the footer shows until a tile is pointed at.
+    let mut first = None::<String>;
     if query.is_empty() {
         let used = match w.picker.target {
             PickerTarget::React(_) => &account.reactions,
@@ -82,8 +84,10 @@ pub fn view(w: &Window) -> (El, El) {
             let mut shown = false;
             for key in &keys {
                 let tile = if let Some(glyph) = names::unicode_glyph(key) {
+                    first.get_or_insert_with(|| describe(names::with_tone(glyph, tone), None));
                     unicode_tile(look, glyph, glyph, &favorites, prefix, tone)
                 } else if let Some(e) = key.rsplit_once(':').and_then(|(_, id)| by_id.get(id)) {
+                    first.get_or_insert_with(|| format!("custom/{}", e.id));
                     custom_tile(w, e, &favorites, prefix)
                 } else {
                     continue;
@@ -95,7 +99,7 @@ pub fn view(w: &Window) -> (El, El) {
                 grid = grid.add(
                     w,
                     title,
-                    |size| icons::draw(icon, size.min(20.), look.secondary),
+                    |size, ink| icons::draw(icon, size.min(grid::ICON), ink),
                     cells,
                 );
             }
@@ -110,6 +114,7 @@ pub fn view(w: &Window) -> (El, El) {
             if !query.is_empty() && !emoji.text.to_ascii_lowercase().contains(&query) {
                 continue;
             }
+            first.get_or_insert_with(|| format!("custom/{}", emoji.id));
             cells = cells.child(custom_tile(w, emoji, &favorites, "custom"));
             shown = true;
         }
@@ -118,7 +123,7 @@ pub fn view(w: &Window) -> (El, El) {
             grid = grid.add(
                 w,
                 &set.server,
-                |size| {
+                |size, _| {
                     w.icon(set.icon.as_deref(), size, size / 2.)
                         .unwrap_or_else(|| initials(look, &set.server, size))
                 },
@@ -130,27 +135,30 @@ pub fn view(w: &Window) -> (El, El) {
     let columns = ((width - 2. - 48. - 16.) / 48.).floor().max(1.) as usize;
     let mut sections = Vec::new();
     let mut count = 0;
-    for group in names::picker::groups() {
+    let before = grid.sections();
+    for (at, group) in names::picker::groups().iter().enumerate() {
         let entries = group.matching(&query);
         if entries.is_empty() {
             continue;
         }
-        grid = grid.shortcut(
-            w,
-            tr(group.title),
-            text(group.icon).font(type_::TITLE),
-            format!("picker/unicode/{count}"),
-        );
+        if let Some(entry) = entries.first() {
+            first.get_or_insert_with(|| {
+                describe(names::with_tone(entry.glyph, tone), Some(entry.name))
+            });
+        }
+        let icon = icons::draw(grid::category_icon(at), grid::ICON, grid.ink(w));
+        grid = grid.shortcut(w, tr(group.title), icon, format!("picker/unicode/{count}"));
         let start = count;
         count += 1;
         if !grid::folded(w, tr(group.title)) {
             count += entries.len().div_ceil(columns);
         }
-        sections.push((start, group, entries));
+        sections.push((start, at, group, entries));
     }
     if count > 0 {
         matched = true;
         // A single virtual list shares the viewport budget across categories.
+        let starts: Vec<usize> = sections.iter().map(|section| section.0).collect();
         let body = col()
             .key("picker/unicode")
             .w_full()
@@ -160,14 +168,14 @@ pub fn view(w: &Window) -> (El, El) {
                 48.,
                 |_: &Window, index| format!("picker/unicode/{index}").into(),
                 move |w: &Window, index| {
-                    let at = sections.partition_point(|(start, _, _)| *start <= index) - 1;
-                    let (start, group, entries) = &sections[at];
+                    let nth = sections.partition_point(|section| section.0 <= index) - 1;
+                    let (start, at, group, entries) = &sections[nth];
                     if *start == index {
                         // The list keys its rows itself, so the head sits in one.
                         return row().w_full().child(grid::heading(
                             w,
                             tr(group.title),
-                            text(group.icon).font(type_::MENU),
+                            icons::draw(grid::category_icon(*at), 14.0, w.look.text),
                         ));
                     }
                     let mut line = row().w_full().h(48.);
@@ -179,7 +187,14 @@ pub fn view(w: &Window) -> (El, El) {
                     }
                     line
                 },
-            );
+            )
+            .on_visible_rows(move |w: &mut Window, range| {
+                let nth = starts.partition_point(|start| *start <= range.start);
+                let section = (!range.is_empty()).then(|| before + nth.saturating_sub(1));
+                let changed = w.picker.row_section != section;
+                w.picker.row_section = section;
+                changed
+            });
         grid = grid.append(body);
     }
     if !query.is_empty() && !matched {
@@ -201,7 +216,11 @@ pub fn view(w: &Window) -> (El, El) {
         PickerTarget::React(_) => tr("Pick an emoji to react with."),
         PickerTarget::Status => tr("Pick an emoji for your status."),
     };
-    let preview = w.picker.hovered.as_deref().map(|hovered| {
+    // A reaction's or status's picker says what the pick is for until then.
+    let shown = w.picker.hovered.as_deref().or(first
+        .as_deref()
+        .filter(|_| w.picker.target == PickerTarget::Composer));
+    let preview = shown.map(|hovered| {
         if let Some(id) = hovered.strip_prefix("custom/") {
             if let Some(emoji) = by_id.get(id) {
                 let origin = sets
@@ -212,11 +231,20 @@ pub fn view(w: &Window) -> (El, El) {
                     .pictures
                     .get(&emoji.picture)
                     .and_then(|pic| pictures::image_as(pic, pictures::Kind::Emoji));
-                return grid::preview(w, image, &emoji.text, origin);
+                return grid::preview(w, image, &emoji.text, origin, None);
             }
-            return grid::preview(w, None, foot, None);
+            return grid::preview(w, None, foot, None, None);
         }
-        grid::preview(w, None, hovered, None)
+        // A Unicode emoji's description is its glyph and its name.
+        match hovered.split_once("  ") {
+            Some((glyph, name)) => {
+                let image = text(glyph)
+                    .font(rune::TextStyle::new(24., 400.))
+                    .color(look.text);
+                grid::preview(w, Some(image), name, None, None)
+            }
+            None => grid::preview(w, None, hovered, None, None),
+        }
     });
     (search, grid.finish(w, foot, preview))
 }
@@ -252,7 +280,7 @@ fn unicode_tile(
         .on_press(move |w: &mut Window, tx: &mut Tx| w.pick_emoji(glyph, tx))
         .child(
             text(glyph)
-                .font(rune::TextStyle::new(30., 400.))
+                .font(rune::TextStyle::new(38., 400.))
                 .color(look.text),
         );
     let star = grid::favorite(
@@ -269,12 +297,21 @@ fn unicode_tile(
             }
         },
     );
-    let description = if unnamed {
-        format!("{glyph}  {}", names::shortcode(glyph))
-    } else {
-        format!("{glyph}  :{name}:")
-    };
-    tile(look, button, star, description)
+    tile(
+        look,
+        button,
+        star,
+        describe(glyph, (!unnamed).then_some(name)),
+    )
+}
+
+/// What the footer says of a Unicode emoji: its glyph, then its name, which
+/// is looked up where the tile has none.
+fn describe(glyph: &str, name: Option<&str>) -> String {
+    match name {
+        Some(name) => format!("{glyph}  :{name}:"),
+        None => format!("{glyph}  {}", names::shortcode(glyph)),
+    }
 }
 
 fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str) -> El {

@@ -34,6 +34,10 @@ pub struct PickerUi {
     pub status_emoji: Option<String>,
     pub tab: PickerTab,
     pub hovered: Option<String>,
+    /// The sections with half of them on screen, by their place on the rail.
+    pub seen_sections: std::collections::BTreeSet<usize>,
+    /// The section of the first row on screen of the long list of emoji.
+    pub row_section: Option<usize>,
     /// The titles of the sections folded away.
     pub folded: std::collections::HashSet<String>,
     pub tones_open: bool,
@@ -59,6 +63,8 @@ impl Default for PickerUi {
             status_emoji: None,
             tab: PickerTab::Emoji,
             hovered: None,
+            seen_sections: Default::default(),
+            row_section: None,
             folded: Default::default(),
             tones_open: false,
             emoji_query: TextEdit::new(""),
@@ -70,6 +76,26 @@ impl Default for PickerUi {
             loaded_emoji: 0,
             shown_gifs: Vec::new(),
             shown_stickers: Vec::new(),
+        }
+    }
+}
+
+impl PickerUi {
+    /// The section the rail marks: the first of them on screen.
+    pub fn current_section(&self) -> usize {
+        self.seen_sections
+            .first()
+            .copied()
+            .or(self.row_section)
+            .unwrap_or(0)
+    }
+
+    /// A section came on screen or left it.
+    pub fn see_section(&mut self, at: usize, shown: bool) {
+        if shown {
+            self.seen_sections.insert(at);
+        } else {
+            self.seen_sections.remove(&at);
         }
     }
 }

@@ -298,3 +298,70 @@ fn a_custom_emoji_asks_for_its_picture_once_it_shows() {
     rt.state.emoji_seen(url, false);
     assert!(rt.state.picker.near_emoji.is_empty());
 }
+
+/// Whether the footer or anything in it says `words`.
+fn says(rt: &Runtime<Window>, words: &str) -> bool {
+    rt.elements()
+        .iter()
+        .any(|e| e.label.as_deref() == Some(words))
+}
+
+#[test]
+fn the_rail_marks_the_section_on_screen_and_follows_a_shortcut() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    let (_, mark) = super::settled(&mut rt, "picker/rail/current");
+    let (_, first) = rt.find("picker/category/0").unwrap();
+    assert_eq!(mark, first);
+
+    let animals = rt
+        .elements()
+        .iter()
+        .find(|e| {
+            e.label.as_deref() == Some("Animals & nature")
+                && e.key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("picker/category/"))
+        })
+        .unwrap()
+        .key
+        .clone()
+        .unwrap();
+    press(&mut rt, &animals);
+    super::settled(&mut rt, "picker/emoji/uni/monkey_face");
+    let (_, mark) = super::settled(&mut rt, "picker/rail/current");
+    let (_, pressed) = rt.find(&animals).unwrap();
+    assert_eq!(mark, pressed);
+}
+
+#[test]
+fn the_footer_shows_the_first_emoji_until_one_is_pointed_at() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    super::settled(&mut rt, "picker/preview");
+    assert!(rt.state.picker.hovered.is_none());
+}
+
+#[test]
+fn the_sticker_footer_names_the_first_stickers_server() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tab/stickers");
+    let stickers = &mut rt.state.client.app.state.stickers;
+    stickers.server_for = Some("g1".to_owned());
+    stickers.servers = vec![ServerStickers {
+        id: "g1".to_owned(),
+        name: "Guild One".to_owned(),
+        stickers: vec![Sticker {
+            id: "s1".to_owned(),
+            name: "Wave".to_owned(),
+            format: 1,
+            picture: "https://example.invalid/s1.png".to_owned(),
+            usable: true,
+            tags: "hello".to_owned(),
+        }],
+    }];
+    rt.invalidate();
+    super::settled(&mut rt, "picker/preview");
+    assert!(says(&rt, "from Guild One"));
+}

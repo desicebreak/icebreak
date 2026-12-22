@@ -42,6 +42,7 @@ kit_icons! {
     BOOKMARK_FILLED => "bookmark-filled",
     BOT => "bot",
     BRUSH => "brush",
+    BULB => "bulb",
     CALENDAR_FILLED => "calendar-filled",
     CALENDAR => "calendar",
     CAPTION_CLOSE => "caption-close",
@@ -65,6 +66,7 @@ kit_icons! {
     COPY_PLUS => "copy-plus",
     COPY => "copy",
     CROWN => "crown",
+    CUP => "cup",
     DISCORD => "discord",
     DOWNLOAD => "download",
     ELLIPSIS => "ellipsis",
@@ -93,6 +95,7 @@ kit_icons! {
     HASH_WARNING => "hash-warning",
     HEADPHONE_OFF => "headphone-off",
     HEADPHONES => "headphones",
+    HEART => "heart",
     HELP => "help-circle",
     HISTORY => "history",
     ID => "id-filled",
@@ -103,6 +106,7 @@ kit_icons! {
     MAIL => "mail",
     ITALIC => "italic",
     KEYBOARD => "keyboard",
+    LEAF => "leaf",
     CHAIN => "link",
     LOCK => "lock",
     LOGO => "logo",
@@ -127,6 +131,7 @@ kit_icons! {
     NOISE_BARS => "noise-bars",
     NOTICE_NOTCH => "notice-notch",
     PALETTE => "palette",
+    PAPERCLIP => "paperclip",
     PAUSE => "pause",
     PENCIL_OFF => "pencil-off",
     PENCIL => "pencil",
@@ -135,6 +140,7 @@ kit_icons! {
     PHONE => "phone",
     PIN_OFF => "pin-off",
     PIN => "pin",
+    PLANE => "plane",
     PLATFORM_CONSOLE => "platform-console",
     PLATFORM_DESKTOP => "platform-desktop",
     PLATFORM_MOBILE => "platform-mobile",
@@ -319,7 +325,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 185, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 191, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);

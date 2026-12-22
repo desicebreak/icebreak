@@ -6,8 +6,9 @@ use super::grid::{self, Grid};
 use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, AppState, PickerAction, StickerPicture};
+use icebreak_model::chat::Sticker;
 use icebreak_text::i18n::tr;
-use rune::{Align, El, col, row, text, text_input};
+use rune::{Align, Color, El, col, row, text, text_input};
 
 use super::placeholder_box;
 use icebreak_rune_kit::{
@@ -75,9 +76,9 @@ pub fn view(w: &Window) -> (El, El) {
     let mut groups = Grid::new(w);
     let mut preview = None;
     for collection in collections {
-        let face = |size: f32| match collection.id {
-            "favorites" => icons::draw(&icons::STAR_FILLED, size.min(20.), look.secondary),
-            "frequent" => icons::draw(&icons::CLOCK, size.min(20.), look.secondary),
+        let face = |size: f32, ink: Color| match collection.id {
+            "favorites" => icons::draw(&icons::STAR_FILLED, size.min(grid::ICON), ink),
+            "frequent" => icons::draw(&icons::CLOCK, size.min(grid::ICON), ink),
             _ => state
                 .servers
                 .iter()
@@ -94,29 +95,23 @@ pub fn view(w: &Window) -> (El, El) {
                 })
                 .unwrap_or_else(|| initials(look, collection.name, size)),
         };
-        let mut grid = row().w_full().gap(16.).flex_wrap();
+        let mut grid = row().w_full().gap(12.).flex_wrap();
         for (sticker, usable) in &collection.stickers {
             let usable = *usable;
             let pic = sticker_picture(state, &sticker.picture);
-            if w.picker.hovered.as_deref() == Some(sticker.id.as_str()) {
-                let origin =
-                    (!matches!(collection.id, "favorites" | "frequent")).then_some(collection.name);
-                preview = Some(grid::preview(
-                    w,
-                    sticker_picture(state, &sticker.picture),
-                    &sticker.name,
-                    origin,
-                ));
+            // The one pointed at, or the first until one is.
+            let shows = match w.picker.hovered.as_deref() {
+                Some(hovered) => hovered == sticker.id,
+                None => preview.is_none(),
+            };
+            if shows {
+                preview = Some(sticker_preview(w, sticker, collection.name, collection.id));
             }
             let is_fav = state.stickers.is_favorite_sticker(&sticker.id);
-            grid = grid.child(sticker_tile(
-                look,
-                &sticker.id,
-                &sticker.name,
-                usable,
-                is_fav,
-                pic,
-            ));
+            // A little to spare beside each, so that columns are 111 apart
+            // and rows 108.
+            let tile = sticker_tile(look, &sticker.id, &sticker.name, usable, is_fav, pic);
+            grid = grid.child(col().mr(3.).child(tile));
         }
         groups = groups.add(w, collection.name, face, grid);
     }
@@ -124,6 +119,26 @@ pub fn view(w: &Window) -> (El, El) {
         search,
         sections.child(groups.finish(w, tr("Click a sticker to send it."), preview)),
     )
+}
+
+/// The footer for `sticker`: a server's says which, with its picture, under
+/// Favorites and Frequently Used too.
+fn sticker_preview(w: &Window, sticker: &Sticker, collection: &str, id: &str) -> El {
+    let state = w.client.state();
+    let server = state
+        .stickers
+        .servers
+        .iter()
+        .find(|server| server.stickers.iter().any(|own| own.id == sticker.id));
+    let origin = match server {
+        Some(server) => Some(server.name.as_str()),
+        None => (!matches!(id, "favorites" | "frequent")).then_some(collection),
+    };
+    let badge = server
+        .and_then(|server| state.servers.iter().find(|known| known.id == server.id))
+        .and_then(|known| w.icon(known.icon.as_deref(), 32., 8.));
+    let image = sticker_picture(state, &sticker.picture);
+    grid::preview(w, image, &sticker.name, origin, badge)
 }
 
 fn sticker_picture(state: &AppState, url: &str) -> Option<El> {

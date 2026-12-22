@@ -113,16 +113,18 @@ only Emoji in a 408 by 432 px panel. Both sizes shrink to fit the window.
 
 The emoji tab starts with account Favorites and Frequently Used, then
 server emoji and the nine Unicode groups. For reactions it uses the
-account's reaction history. The 48 px rail jumps to each group. Symbols
-ends with the standalone regional indicators from Z to A. The Unicode
+account's reaction history. The 48 px rail jumps to each group, and marks
+the section at the top of the view; the Unicode groups have icons there.
+Symbols ends with the standalone regional indicators from Z to A. The Unicode
 rows share one virtual list, so scrolling into a group builds just the
 nearby rows. A section's head folds it until the window closes; a search looks
 in folded ones too. A custom emoji asks for its picture as its tile comes on
 screen, and past 120 loaded the ones out of sight are let go. Search accepts glyphs, names and shortcodes. Unavailable
 server emoji have a lock and cannot be picked.
 
-Hovering over a tile shows its name in the footer and reveals a star.
-A star changes Favorites without picking the item. Icebreak keeps the
+Hovering over a tile shows it in the footer and reveals a star. Until one
+is pointed at, the composer's picker shows the first there; a sticker's
+footer names its server, with its picture at the end. A star changes Favorites without picking the item. Icebreak keeps the
 account's original name or custom emoji ID when removing a favorite.
 Picking an emoji inserts it, reacts or sets the status emoji, then closes
 the picker. Shift-click keeps the picker open for another insertion or

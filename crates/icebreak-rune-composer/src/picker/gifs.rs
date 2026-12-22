@@ -239,14 +239,14 @@ fn category_card(
         .focusable(true)
         .size(WIDTH, HEIGHT)
         .center()
-        .radius(8.0)
+        .radius(4.0)
         .fill(look.raised)
         .hover(look.hover)
         .on_press(on_press);
     if let Some(img) = pic {
-        tile = tile.child(img.size(WIDTH, HEIGHT).radius(8.0).absolute(0.0, 0.0));
+        tile = tile.child(img.size(WIDTH, HEIGHT).radius(4.0).absolute(0.0, 0.0));
     }
-    let mut overlay = row().w_full().h_full().radius(8.).center().gap(6.).px(8.);
+    let mut overlay = row().w_full().h_full().radius(4.).center().gap(6.).px(8.);
     let white = rgb(0xffffff);
     overlay = match key {
         "picker/gif/favorites" => overlay.fill(look.accent.alpha(0.86)),
@@ -257,7 +257,8 @@ fn category_card(
         }
         _ => overlay.fill(rgb(0).alpha(0.45)),
     };
-    tile.child(overlay.child(text(label).font(type_::TITLE).color(white).truncate()))
+    let font = rune::TextStyle::new(15.0, 600.0);
+    tile.child(overlay.child(text(label).font(font).color(white).truncate()))
 }
 
 fn gif_tile(look: &Look, idx: usize, url: &str, is_fav: bool, pic: Option<El>) -> El {
