@@ -40,6 +40,7 @@ mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
 mod mobile_signin;
+mod name_fonts;
 mod peek;
 mod people;
 mod permissions;

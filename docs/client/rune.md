@@ -315,7 +315,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   the boost
   goal (`boost_goal`), the
   other people's profile cosmetics (`profile_effects`,
-  `decorations`, `nameplates`, `moving_cosmetics`, `name_styles`,
+  `decorations`, `nameplates`, `moving_cosmetics`,
   `name_colours`, `server_tags`, `profile_frames`, `badges`,
   `profile_backgrounds`, `card_connections`) : each belongs to a feature the Rune view
   doesn't have yet, and its row on Settings only keeps the choice.

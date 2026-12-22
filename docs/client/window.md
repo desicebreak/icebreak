@@ -133,10 +133,11 @@ flags of this run.
   `AppSpec::fonts`: Rune reads them in place from the binary, and with fonts
   given it doesn't load its built-in Inter. Emoji are drawn with Twemoji
   (`App::emoji_family`), so the system's emoji font is read only for an emoji
-  Twemoji lacks. Discord's eleven display name fonts are registered once, when
-  the name style editor opens, and its tiles draw each name in its own (Journal
-  takes no-break spaces). Everything else the fonts lack, Rune finds on the
-  system.
+  Twemoji lacks. Each of Discord's eleven display name fonts is registered
+  once, when a name in it is first on screen, so a font nobody on screen uses
+  is never read; opening the name style editor registers all of them, as its
+  tiles draw each name in its own (Journal takes no-break spaces). Everything
+  else the fonts lack, Rune finds on the system.
 - **Theme flags.** `--default-theme` starts in the default look and keeps the
   chosen theme, which Revert returns to. `--theme-dev FOLDER` shows the theme
   in `FOLDER` over the chosen one if it passes the install checks and shows it

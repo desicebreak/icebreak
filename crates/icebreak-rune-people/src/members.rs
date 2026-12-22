@@ -21,6 +21,7 @@ pub use icebreak_rune_kit::ui::members::Line;
 pub use icebreak_rune_kit::ui::members::people;
 use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
 use icebreak_rune_kit::{
+    fonts,
     look::{rgb, type_},
     window::Window,
 };
@@ -271,8 +272,15 @@ fn person(w: &Window, member: &ChatMember) -> El {
     } else {
         member.color.map_or(look.secondary, rgb)
     };
-    let mut label = text(&member.name)
-        .font(rune::TextStyle::new(16., 500.))
+    // A role gradient wins over the person's own style, and someone offline
+    // is drawn plain.
+    let style = member.style.as_ref().filter(|_| {
+        member.presence != Some(Presence::Offline)
+            && member.color_end.is_none()
+            && w.prefs.flag("name_styles", true)
+    });
+    let font = style.map_or(11, |style| style.font);
+    let mut label = fonts::name_text(font, &member.name, rune::TextStyle::new(16., 500.))
         .color(ink)
         .shrink()
         .truncate();
@@ -287,11 +295,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
             None => rune::Gradient::horizontal(ink, rgb(end)),
         });
     }
-    if member.presence != Some(Presence::Offline)
-        && member.color_end.is_none()
-        && w.prefs.flag("name_styles", true)
-        && let Some(style) = &member.style
-    {
+    if let Some(style) = style {
         label = art::styled(label, style.colors());
     }
     let mut name = art::badges(

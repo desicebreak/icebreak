@@ -6,13 +6,14 @@
 //! `AppSpec::fonts`: Rune wraps the bytes in place, so the binary's own pages
 //! back them and only what text draws is read, and with fonts given Rune
 //! doesn't load its built-in Inter.
-//! The eleven display name fonts are only registered when a name is drawn in
-//! one (`name_fonts`). Everything else, the scripts DM Sans lacks and the
+//! Each of the eleven display name fonts is registered when a name in it is
+//! first on screen (`name_text`), and all of them when the chooser opens
+//! (`name_fonts`). Everything else, the scripts DM Sans lacks and the
 //! monospace face, Rune finds on the system when text first needs it.
 
 use std::{borrow::Cow, sync::OnceLock};
 
-use rune::{Family, Tx};
+use rune::{El, Family, TextStyle, Tx, text};
 
 /// The family text draws in, `AppSpec::families`' sans.
 pub const SANS: &str = "DM Sans";
@@ -64,33 +65,62 @@ const NAME_FONTS: [(u8, &[u8]); 11] = [
     (16, name_font!("DisplayName-Journal.ttf")),
 ];
 
-/// The families the name fonts registered as, by `font_id`.
-static NAMES: OnceLock<[(u8, Family); 11]> = OnceLock::new();
+/// The family each of `NAME_FONTS` registered as, in its order.
+static NAMES: [OnceLock<Family>; 11] = [const { OnceLock::new() }; 11];
 
-/// Registers the display name fonts with Rune, once: the first call reads
-/// each file's family name from its font, and later calls do nothing. Rune
-/// draws a name in one only after this, from the next frame.
-pub fn name_fonts(tx: &mut Tx) {
-    NAMES.get_or_init(|| {
-        NAME_FONTS.map(|(id, bytes)| {
-            let family = tx
-                .add_static_font(bytes)
-                .first()
-                .and_then(|name| Family::try_intern(name))
-                .unwrap_or(Family::Sans);
-            (id, family)
-        })
+/// Where `font_id` is in `NAME_FONTS`: not for Discord's default (11) or an
+/// id it doesn't have.
+fn slot(font_id: u8) -> Option<usize> {
+    NAME_FONTS.iter().position(|(id, _)| *id == font_id)
+}
+
+/// Registers one display name font with Rune, once: the first call reads the
+/// file's family name from the font, and later calls do nothing. Rune draws a
+/// name in it only after this, from the next frame.
+fn name_font(font_id: u8, tx: &mut Tx) {
+    let Some(at) = slot(font_id) else { return };
+    NAMES[at].get_or_init(|| {
+        tx.add_static_font(NAME_FONTS[at].1)
+            .first()
+            .and_then(|name| Family::try_intern(name))
+            .unwrap_or(Family::Sans)
     });
 }
 
+/// Registers every display name font, for the chooser that shows them all.
+pub fn name_fonts(tx: &mut Tx) {
+    for (id, _) in NAME_FONTS {
+        name_font(id, tx);
+    }
+}
+
 /// The family to draw a name in the display name font `font_id` in: DM
-/// Sans for Discord's default (11), an unknown id, or while the fonts aren't
-/// registered (`name_fonts`).
+/// Sans for Discord's default (11), an unknown id, or while the font isn't
+/// registered.
 pub fn name_family(font_id: u8) -> Family {
-    NAMES
-        .get()
-        .and_then(|names| names.iter().find(|(id, _)| *id == font_id))
-        .map_or(Family::Sans, |(_, family)| *family)
+    slot(font_id)
+        .and_then(|at| NAMES[at].get())
+        .copied()
+        .unwrap_or(Family::Sans)
+}
+
+/// A person's `name` in their display name font, at `style`'s size and
+/// weight. A font not yet registered is registered when the name first comes
+/// on screen, so names nobody scrolls to cost nothing.
+pub fn name_text(font_id: u8, name: &str, style: TextStyle) -> El {
+    let shown = shown_name(font_id, name);
+    let label = text(&*shown).font(style.family(name_family(font_id)));
+    if slot(font_id).is_none_or(|at| NAMES[at].get().is_some()) {
+        return label;
+    }
+    // Keyed by the font, so a name that changes fonts is seen anew.
+    label
+        .key(format!("name-font/{font_id}"))
+        .on_visible_any(move |on, tx| {
+            if on {
+                name_font(font_id, tx);
+            }
+        })
 }
 
 /// A name as it's given to Rune in font `font_id`. Journal has no space,

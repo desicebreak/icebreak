@@ -14,7 +14,7 @@ use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text, text_input
 pub use icebreak_rune_kit::ui::friends::FriendTab;
 use icebreak_rune_kit::widgets::{Kind, avatar, line, small_button};
 use icebreak_rune_kit::{
-    icons,
+    fonts, icons,
     look::{Look, type_},
     window::Window,
 };
@@ -308,17 +308,17 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
     }
     let face =
         icebreak_rune_kit::widgets::with_presence(face, look, 32., friend.presence, look.chat);
-    let mut name = text(&friend.name)
-        .font(type_::NAME)
+    let style = friend
+        .style
+        .as_ref()
+        .filter(|_| w.prefs.flag("name_styles", true));
+    let font = style.map_or(11, |style| style.font);
+    let mut name = fonts::name_text(font, &friend.name, type_::NAME)
         .color(look.text)
         .truncate()
         .shrink()
         .min_w(0.);
-    if let Some(style) = friend
-        .style
-        .as_ref()
-        .filter(|_| w.prefs.flag("name_styles", true))
-    {
+    if let Some(style) = style {
         name = crate::members::art::styled(name, style.colors());
     }
     let mut title = row().w_full().items_center().gap(6.).child(name);

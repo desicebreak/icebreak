@@ -14,6 +14,7 @@ use super::{
 };
 use crate::name_style;
 use icebreak_rune_kit::{
+    fonts,
     look::{Look, rgb, type_},
     widgets::line,
     window::Window,
@@ -139,20 +140,23 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
         None,
         shop(),
     );
-    let ink = core
-        .name_style()
+    let styled = core.name_style();
+    let font = styled.map_or(11, |style| style.font);
+    let ink = styled
         .and_then(|style| style.colors().first().copied())
         .map_or(look.text, rgb);
     let style = cell(
         look,
         "profile-editor/tile-style",
         tr("Display Name Style"),
-        text(name.clone()).font(type_::NAME).color(ink).truncate(),
+        fonts::name_text(font, &name, type_::NAME)
+            .color(ink)
+            .truncate(),
         42.0,
         None,
         look_enabled.then(|| {
             Box::new(|w: &mut Window, tx: &mut rune::Tx| {
-                icebreak_rune_kit::fonts::name_fonts(tx);
+                fonts::name_fonts(tx);
                 name_style::open(w);
             }) as Press
         }),
