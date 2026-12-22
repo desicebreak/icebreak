@@ -26,5 +26,5 @@ pub mod voice;
 pub mod voice_roster;
 
 // libwebrtc's archive, where libyuv is, for the tests of the converter.
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "linux")))]
 use webrtc_sys as _;
