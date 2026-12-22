@@ -18,6 +18,8 @@ pub mod frame;
 pub mod linux;
 #[cfg(any(all(target_os = "linux", feature = "vaapi"), test))]
 mod signal;
+#[cfg(any(windows, test))]
+pub mod slots;
 mod traits;
 
 pub use codec::{Capabilities, Direction, Support, VideoCodec};
