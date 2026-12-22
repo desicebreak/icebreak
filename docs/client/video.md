@@ -444,10 +444,24 @@ whole file at a time, so a sound file starts once it has downloaded. One over
 44.1 kHz), doesn't play. Its controls leave the volume steps to the phone's
 volume keys.
 
-Video files don't play on phones: a click says "Videos can't play on phones
-yet." and downloads nothing (`video_player::PLAYS_VIDEOS`).
+On Android, video files play with the phone's decoders too
+(`video_player/android.rs`):
 
-iOS has no hardware decoding yet: a watched stream plays its sound, and VP8's
+- `re_mp4` reads MP4 and MOV, and `matroska-demuxer` WebM, as they download:
+  the `ndk` crate has no `MediaExtractor`. `mp4-atom` reads the header of an
+  MP4's Opus track, which `re_mp4` doesn't.
+- Pictures stay in AHardwareBuffers as a watched stream's do; the sound
+  decodes through `MediaCodec` into the player's queue.
+- While nothing shows the video (scrolled out of the conversation, another
+  page, settings or the image viewer over it, or the app behind another),
+  nothing decodes: the codecs are let go of and playing waits, then goes on
+  from where it was. Paused, decoding stops once a few pictures are queued.
+- A video the phone has no decoder for says "This phone can't play this
+  video."
+
+iOS has no hardware decoding yet: video files don't play there (a click says
+"Videos can't play on phones yet." and downloads nothing,
+`video_player::PLAYS_VIDEOS`), a watched stream plays its sound, and VP8's
 pictures decode on the CPU.
 
 ## Still on the CPU
@@ -460,7 +474,7 @@ pictures decode on the CPU.
   (`stream_worker/windows_share`).
 - Everyone else's camera in a Discord call, on Linux too: FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video.rs`).
-- Video files (`native/video.c`).
+- Video files (`native/video.c`), but on Android.
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
 - Windows, macOS and iOS, which have no GPU decoding yet. iOS decodes VP8

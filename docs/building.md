@@ -739,8 +739,7 @@ in it at all.
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
-What isn't there yet: video files don't play
-([on a phone](client/video.md#on-a-phone)), and the app does nothing in the
+What isn't there yet: the app does nothing in the
 background. Logins are kept in the Android Keystore through Rune's credential
 store (`docs/sessions.md`), which is part of Rune's `desktop-shell` feature, so
 a phone's build keeps that on; the lean feature set leaves out the rest.
