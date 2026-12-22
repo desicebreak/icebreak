@@ -20,7 +20,10 @@ use icebreak_media_hw::{
 };
 use icebreak_model::voice::NO_HARDWARE_ENCODING;
 
-use super::{sink::Video, *};
+use super::{
+    sink::{Encoding, Video},
+    *,
+};
 
 mod camera;
 mod casting;
@@ -338,6 +341,7 @@ impl GpuShare {
         match sender.send(frame) {
             Ok(true) => {
                 self.shown.insert(id);
+                self.sink.delivery = Some(Delivery::Buffers);
                 icebreak_model::frames::tell();
             }
             Ok(false) => {}
@@ -361,10 +365,12 @@ impl GpuShare {
         }
         let size = self.sink.preview_size(buffer.width, buffer.height);
         match encoder.snapshot(buffer, size) {
-            Ok(rgba) => self
-                .sink
-                .writer
-                .write(size.0, size.1, |pixels| pixels.copy_from_slice(&rgba)),
+            Ok(rgba) => {
+                self.sink
+                    .writer
+                    .write(size.0, size.1, |pixels| pixels.copy_from_slice(&rgba));
+                self.sink.delivery = Some(Delivery::Copies);
+            }
             Err(error) => tracing::warn!(error = format!("{error:#}"), "no preview read back"),
         }
     }
@@ -434,7 +440,16 @@ impl GpuShare {
         let Some(&(codec, _)) = CODECS.iter().find(|(_, codec)| *codec == encoder.codec()) else {
             return;
         };
-        let running = (encoder.engine().to_owned(), codec, (*width, *height), *kbps);
-        report(Report::Sending(video.stats(fps, captured, running)));
+        let running = Encoding {
+            engine: encoder.engine().to_owned(),
+            // Linux encodes on a GPU only.
+            hardware: true,
+            codec,
+            size: (*width, *height),
+            kbps: *kbps,
+        };
+        let mut stats = video.stats(fps, captured, running);
+        self.sink.describe(&mut stats);
+        report(Report::Sending(stats));
     }
 }

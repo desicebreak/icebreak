@@ -200,7 +200,8 @@ next frame is taken once the queue is empty.
 
 Four encoded frames wait for their turn at most. While they do, the stream
 isn't taking frames as fast as they're made, and the worker skips the next
-picture before encoding it, counting it (`StreamStats::skipped`). Nothing a
+picture before encoding it, counting it (the Stream tab's "Frames skipped
+(backed up)" row). Nothing a
 viewer gets is missing from it then, so no keyframe is made: one is bigger
 than the frames around it, and would back the queue up further. On Linux,
 where a still screen sends no new pictures, the newest one is encoded once
@@ -408,7 +409,10 @@ rather than clipping. The worker mixes them every 20 ms, waiting until an
 application has 40 ms queued and keeping the newest 200 ms of each, and
 encodes Opus at 64 kbit/s, what Discord's client gives a stream's sound. Frames go out
 as plain Opus RTP on the stream's audio SSRC, DAVE-encrypted, with sender
-reports, and op 5 marks them as shared sound (speaking flag 2). Nothing is
+reports, and op 5 marks them as shared sound (speaking flag 2). The Stream
+tab gives the longest any application's sound waits to be mixed now and the
+sound dropped since capture started, over the 200 ms or because the
+connection couldn't take it. Nothing is
 sent while no application plays. On Windows, WASAPI's process loopback hears
 everything but Icebreak's own process tree as one stream, from Windows 10's 2004
 update on; it can't leave other Discord clients out. Other systems share
@@ -594,8 +598,9 @@ reports the timestamp of the frame it sent last as the time of the report, so
 its picture reads as ahead by that frame's encoding and pacing time: the error
 shows a late picture rather than skips one. With `ICEBREAK_LOG=debug` the
 worker logs the skew and the pictures skipped (`the stream's picture against
-its sound`). How this looks on a real stream, and whether the lips match,
-hasn't been checked.
+its sound`), and the [call's Stream tab](../client/calls.md) shows the last
+picture's skew and the pictures skipped. How this looks on a real stream,
+and whether the lips match, hasn't been checked.
 
 The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
 DAVE, and streams its recordings to viewers, with sender reports for their
@@ -647,8 +652,11 @@ screen no picture within 3 s, an HDR screen gives no SDR white, the shaders or
 textures fail, the card goes away, or NVENC doesn't open on the capture's
 device for H264 (AMD and Intel cards, or a laptop whose capture runs on the
 integrated GPU) or fails while encoding it. A switch to a camera also goes to
-the CPU's path, and the share stays on it. The Stream tab's "Captured" row
-says "on the GPU", and "HDR" for an HDR source, while this path runs; the log
+the CPU's path, and the share stays on it. The Stream tab's "Left the
+GPU's path" row says which step failed (capture, no picture, converting or
+the encoder), with no error text. Its "Captured" row
+says "on the GPU", and "HDR" for an HDR source, while this path runs, and its
+"GPU" row names the card; the log
 names the card captured on ("capturing on the graphics card", `adapter`).
 
 The vendored FFmpeg has D3D11VA turned on for it (`vendor/ffmpeg-src/update.sh`).

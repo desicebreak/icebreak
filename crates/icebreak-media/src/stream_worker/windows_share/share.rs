@@ -3,7 +3,13 @@
 //! goes on by the CPU's path (`cpu_share::capture_screen`), and the log says
 //! why.
 
-use super::{capture::Capture, capture::Item, convert::Converter, curve, frame::OnCard, screen};
+use super::{
+    capture::{Capture, Item, adapter},
+    convert::Converter,
+    curve,
+    frame::OnCard,
+    screen,
+};
 use crate::stream_worker::{cpu_share::capture_screen, desktop_capture, outgoing::SendError, *};
 use anyhow::Context as _;
 use windows_capture::window::Window;
@@ -21,8 +27,8 @@ enum Left {
     /// To a camera or another source this path doesn't capture, which
     /// `capture_screen` does.
     Switched(Source),
-    /// A step on the card failed.
-    Failed(anyhow::Error),
+    /// A step on the card failed: which, for the Stream tab, and why.
+    Failed(LeftCard, anyhow::Error),
 }
 
 /// Shares `source` as `capture_screen` does, on the card where it can.
@@ -41,13 +47,18 @@ pub(in crate::stream_worker) fn share_screen(
         if let Some(video) = sink.video.as_mut() {
             video.encoder = None;
         }
+        // The CPU's encoders don't say which card they're on.
+        sink.adapter = None;
         match left? {
             Left::Stopped => return Ok(()),
             Left::Switched(to) => source = to,
-            Left::Failed(error) => tracing::warn!(
-                error = format!("{error:#}"),
-                "sharing off the graphics card's path, with the pictures in memory"
-            ),
+            Left::Failed(why, error) => {
+                sink.left_card = Some(why);
+                tracing::warn!(
+                    error = format!("{error:#}"),
+                    "sharing off the graphics card's path, with the pictures in memory"
+                );
+            }
         }
     }
     capture_screen(source, sink, hide_cursor, stop, report)
@@ -165,7 +176,7 @@ fn on_card(
     let mut fps = sink.fps;
     let mut running = match Running::start(source.clone(), !hide_cursor, fps) {
         Ok(running) => running,
-        Err(error) => return Ok(Left::Failed(error)),
+        Err(error) => return Ok(Left::Failed(LeftCard::Capture, error)),
     };
     // A screen or window to share in its place, until it gives a picture.
     let mut switching: Option<Running> = None;
@@ -182,7 +193,7 @@ fn on_card(
                 tracing::info!("the screen's HDR changed; capturing again");
                 match Running::start(running.source.clone(), !hide_cursor, fps) {
                     Ok(next) => switching = Some(next),
-                    Err(error) => return Ok(Left::Failed(error)),
+                    Err(error) => return Ok(Left::Failed(LeftCard::Capture, error)),
                 }
             }
         }
@@ -228,7 +239,8 @@ fn on_card(
         }
         let latest = running.capture.latest();
         if let Some(failed) = &latest.failed {
-            return Ok(Left::Failed(anyhow!("the capture failed: {failed}")));
+            let failed = anyhow!("the capture failed: {failed}");
+            return Ok(Left::Failed(LeftCard::CaptureStopped, failed));
         }
         if latest.closed {
             bail!("Screen sharing stopped.");
@@ -237,12 +249,14 @@ fn on_card(
             drop(latest);
             let screen = matches!(running.item, Item::Screen(_));
             if running.capture.ended() || (screen && running.started.elapsed() >= FIRST_PICTURE) {
-                return Ok(Left::Failed(anyhow!("the capture gave no picture")));
+                let gave_none = anyhow!("the capture gave no picture");
+                return Ok(Left::Failed(LeftCard::NoPicture, gave_none));
             }
             continue;
         };
         if running.capture.ended() {
-            return Ok(Left::Failed(anyhow!("the capture stopped")));
+            let stopped = anyhow!("the capture stopped");
+            return Ok(Left::Failed(LeftCard::CaptureStopped, stopped));
         }
         let (device, context) = latest.device.clone().context("a picture but no device")?;
         let source_size = latest.size;
@@ -250,14 +264,17 @@ fn on_card(
         if converter.as_ref().is_none_or(|made| made.size() != size) {
             release(sink, &mut converter);
             match Converter::new(&device, &context, size) {
-                Ok(made) => converter = Some(made),
-                Err(error) => return Ok(Left::Failed(error)),
+                Ok(made) => {
+                    converter = Some(made);
+                    sink.adapter = Some(adapter(&device));
+                }
+                Err(error) => return Ok(Left::Failed(LeftCard::Convert, error)),
             }
         }
         let converting = converter.as_mut().expect("made above");
         let planes = match converting.convert(&picture, source_size, running.hdr, latest.serial) {
             Ok(planes) => planes.clone(),
-            Err(error) => return Ok(Left::Failed(error)),
+            Err(error) => return Ok(Left::Failed(LeftCard::Convert, error)),
         };
         drop(latest);
         sink.captured = Some((running.what(), source_size.0, source_size.1));
@@ -273,7 +290,9 @@ fn on_card(
             });
         match sent {
             Ok(()) => {}
-            Err(SendError::Path(error)) => return Ok(Left::Failed(error)),
+            Err(SendError::Path(error)) => {
+                return Ok(Left::Failed(LeftCard::Encoder, error));
+            }
             Err(SendError::Stream(error)) => return Err(error),
         }
         if reported != Some(size) {

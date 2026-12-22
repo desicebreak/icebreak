@@ -130,8 +130,8 @@ fn keep(latest: &mut Latest, frame: &Frame<'_>) -> Result<()> {
     Ok(())
 }
 
-/// The graphics card `device` draws on, for the log.
-fn adapter(device: &ID3D11Device) -> String {
+/// The graphics card `device` draws on, for the log and the Stream tab.
+pub(super) fn adapter(device: &ID3D11Device) -> String {
     let name = || -> windows::core::Result<String> {
         let device: IDXGIDevice = device.cast()?;
         // SAFETY: COM calls on interfaces they return.
