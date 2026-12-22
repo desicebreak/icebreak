@@ -702,9 +702,8 @@ lacks for each:
   and `icebreak-audio`'s `livekit` feature, optional and turned on only by
   `matrix-libwebrtc`; the voice tests keep `livekit`, `webrtc-sys` and the
   vendored crate's `livekit` as dev-dependencies. `livekit-api` and
-  `livekit-protocol` stay: the engine signals with them. With the default
-  features, `cargo tree -e normal -i webrtc-sys` reaches the app only
-  through `icebreak-media`.
+  `livekit-protocol` stay: the engine signals with them. The default Linux executable has no dependency on
+  `webrtc-sys`. Other targets still reach it through the media crate.
 - **The audio processing (APM)**: none at run time. Discord's calls and
   the engine run sonora's port of WebRTC's processing (`icebreak-audio`'s
   `processing`). `icebreak-audio`'s `livekit` feature serves only Matrix's
@@ -713,15 +712,9 @@ lacks for each:
   (`leveling.rs`) and libwebrtc's Java classes on Android. Its tests A/B
   sonora against libwebrtc's APM (`apm/tests.rs`), and `icebreak-opus`'s
   ropus against the archive's libopus (`libopus_ab.rs`): dev-dependencies.
-- **Discord's media** (`icebreak-media` and `icebreak-model`, in every
-  build, #16 and #17's crates): the C shims build against the archive's
-  headers and link its code: libvpx (VP8 for Go Live and cameras, VP9 for
-  GIF thumbnails), its FFmpeg (H264 decoding, the video file reader),
-  dav1d (AV1 decoding) and libyuv (`yuv_helper`, the picture converter);
-  libwebrtc's capture module for cameras (`native/camera.cc`, V4L2 and
-  DirectShow) and its desktop capturer for Go Live (PipeWire's portal, X11,
-  Windows). These need their own builds or Rust crates; nothing in the
-  engine replaces them.
+- **Media outside Linux** still uses the archive's video codecs, libyuv,
+  the Windows camera module and desktop capture on Windows and macOS.
+  Linux uses standalone libraries, PipeWire and X11.
 - **Interop tests**: `icebreak-livekit`'s live tests and the voice tests'
   helper processes (Bob in `voice/tests/`) use the LiveKit SDK as the other
   side, as dev-dependencies.

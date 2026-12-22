@@ -77,15 +77,13 @@ rustPlatform.buildRustPackage {
     CC = "clang";
     CXX = "clang++";
     PROTOC = "${pkgs.protobuf}/bin/protoc";
-    LK_CUSTOM_WEBRTC = "${native.webrtc}";
     # cros-libva binds libva's headers and links it; see nix/flake.nix.
     CROS_LIBVA_H_PATH = "${pkgs.libva.dev}/include";
     CROS_LIBVA_LIB_PATH = "${pkgs.libva.out}/lib";
     LIBRARY_PATH = "${pkgs.libva.out}/lib";
   }
   // lib.optionalAttrs isAarch64 {
-    # The Cargo build hook selects GCC's cc. Ask it to use lld for the
-    # ARM64 libwebrtc archive, as .cargo/config.toml does outside Nix.
+    # Match the ARM64 linker in .cargo/config.toml.
     CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C link-arg=-fuse-ld=lld";
   }
   // lib.optionalAttrs (commit != "") { ICEBREAK_COMMIT = commit; }
