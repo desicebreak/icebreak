@@ -1,13 +1,11 @@
-# The iOS app on the self-hosted macOS runner, on pushes to feat/ios-app and by
-# hand: scripts/build-ios for a device and for the simulator. It builds and
+# The iOS app on the self-hosted macOS runner, by hand:
+# scripts/build-ios for a device and for the simulator. It builds and
 # doesn't run the app: the runner is an Intel VM without a GPU, and libwebrtc
 # has no x86_64 simulator build. As in nightly.yml there are no actions: the
 # repository's policy allows only its own.
 name: iOS
 
 on:
-  push:
-    branches: [feat/ios-app]
   workflow_dispatch:
 
 # Its own group, so it never cancels or holds back a nightly; a newer push

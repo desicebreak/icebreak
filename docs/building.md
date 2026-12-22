@@ -766,7 +766,7 @@ What isn't there yet: watched streams and video files, which run in a worker
 process iOS doesn't allow; the `AVAudioSession` a microphone needs; and
 anything in the background.
 
-`.github/workflows/ios.yml` runs on pushes to `feat/ios-app` and by hand.
+`.github/workflows/ios.yml` runs by hand.
 
 ## macOS
 
