@@ -49,10 +49,10 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                         .w_full()
                         .h(228.0)
                         .center()
-                        .gap(22.0)
+                        .gap(30.0)
                         .child(icons::draw(&icons::PIN, 96.0, look.secondary))
                         .child(
-                            icebreak_rune_kit::widgets::centered(empty, type_::ROW, look.secondary)
+                            icebreak_rune_kit::widgets::centered(empty, type_::MENU, look.text)
                                 .max_w(220.0),
                         ),
                 )
@@ -75,12 +75,12 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                 .h(56.0)
                 .px(12.0)
                 .items_center()
-                .gap(10.0)
+                .gap(8.0)
                 .children(w.back_lead())
                 .child(icons::draw(&icons::PIN, 24.0, look.secondary))
                 .child(
                     text(tr("Pinned Messages"))
-                        .font(type_::TITLE)
+                        .font(rune::TextStyle::new(18.0, 600.0))
                         .color(look.text)
                         .grow(1.0)
                         .truncate(),
@@ -103,7 +103,11 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
     }
     let layout = w.mobile.layout();
     let height = (layout.height - w.areas.titlebar.height.get() - 64.0).clamp(0.0, 386.0);
-    let card = card.h(height).radius(12.0).border(1.0, look.line);
+    let card = card
+        .h(height)
+        .radius(8.0)
+        .clip_rounded(8.0)
+        .border(1.0, look.line);
     let card = if state
         .selected_room()
         .is_some_and(super::header::offers_pins)

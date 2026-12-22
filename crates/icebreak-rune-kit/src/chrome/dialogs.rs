@@ -108,9 +108,10 @@ pub fn pin_tip(w: &Window) -> El {
         .w_full()
         .min_h(100.0)
         .padding(12.0)
+        .pt(20.0)
         .center()
-        .fill(look.field)
+        .fill(look.line)
         .gap(2.0)
         .child(text(tr("Protip:")).font(type_::HEADING).color(rgb(0x23a55a)))
-        .child(crate::widgets::centered(tr("Users with the \"Pin Messages\" permission can pin a message from its context menu."), type_::SMALL, look.secondary))
+        .child(crate::widgets::centered(tr("Users with the \"Pin Messages\" permission can pin a message from its context menu."), type_::SMALL, look.muted).max_w(390.0))
 }

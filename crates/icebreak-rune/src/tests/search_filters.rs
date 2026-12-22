@@ -89,9 +89,9 @@ fn the_box_opens_a_popout_of_filters_and_escape_closes_it() {
     };
     let [x, y, width, _] = bounds("search/popout");
     let [left, top, w, h] = bounds("search/input");
-    assert_eq!(width, 352.0);
-    assert_eq!(x + width, left + w);
-    assert_eq!(y, top + h + 10.0);
+    assert_eq!(width, 356.0);
+    assert_eq!(x + width, left + w - 4.0);
+    assert_eq!(y, top + h + 8.0);
     key(&mut runtime, Key::Escape);
     assert!(runtime.find("search/popout").is_none());
 }

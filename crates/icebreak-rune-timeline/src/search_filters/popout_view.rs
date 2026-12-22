@@ -14,7 +14,9 @@ use super::{
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// The popout's width, and a row's height.
-const WIDTH: f32 = 352.0;
+const WIDTH: f32 = 356.0;
+/// How far inside the box's right edge the popout ends.
+const INSET: f32 = 4.0;
 const ROW: f32 = 46.0;
 
 /// Opens the Filters dialog (More filters, Add search filters).
@@ -32,23 +34,29 @@ fn row_face(w: &Window, found: &Row) -> El {
             .truncate()
     };
     let aside = |words: String| text(words).font(type_::SMALL).color(look.muted).truncate();
-    let filter = |icon: &'static rune::Icon, name: &str, hint: String| {
+    let hint = |words: String| {
+        text(words)
+            .font(rune::TextStyle::new(13.0, 500.0))
+            .color(look.muted)
+            .truncate()
+    };
+    let filter = |icon: &'static rune::Icon, name: &str, hint: El| {
         row()
             .w_full()
             .items_center()
-            .gap(12.0)
-            .child(icons::draw(icon, 20.0, look.secondary))
+            .gap(8.0)
+            .child(icons::draw(icon, 18.0, look.secondary))
             .child(
                 col()
                     .grow(1.0)
                     .min_w(0.0)
                     .child(
                         text(name)
-                            .font(rune::TextStyle::new(14.0, 500.0))
+                            .font(rune::TextStyle::new(13.0, 600.0))
                             .color(look.text)
                             .truncate(),
                     )
-                    .child(aside(hint)),
+                    .child(hint),
             )
     };
     match found {
@@ -59,16 +67,24 @@ fn row_face(w: &Window, found: &Row) -> El {
         Row::Key {
             key,
             label: name,
-            hint,
+            hint: value,
         } => filter(
             match *key {
                 "from:" => &icons::USER,
                 "in:" => &icons::HASH,
                 "mentions:" => &icons::AT_SIGN,
-                _ => &icons::FILE,
+                _ => &icons::PAPERCLIP,
             },
             name,
-            format!("{key} {hint}"),
+            row()
+                .w_full()
+                .gap(4.0)
+                .child(
+                    text(*key)
+                        .font(rune::TextStyle::new(13.0, 600.0))
+                        .color(look.secondary),
+                )
+                .child(hint((*value).to_owned()).min_w(0.0)),
         ),
         Row::Turn { face, filter, .. } => face_view(w, face, Some(filter.key())),
         Row::Answer { face, value, .. } => match face {
@@ -78,7 +94,7 @@ fn row_face(w: &Window, found: &Row) -> El {
         Row::MoreFilters => filter(
             &icons::FILTERS_HORIZONTAL,
             "More filters",
-            tr("dates, author type, and more").to_owned(),
+            hint(tr("dates, author type, and more").to_owned()),
         ),
         Row::AddFilters => row_of([
             text("+").font(type_::ROW).color(look.secondary),
@@ -237,15 +253,20 @@ pub fn overlay(w: &Window) -> Option<El> {
             },
         ),
     };
+    let card = col()
+        .key("search/popout")
+        .w_full()
+        .padding(8.0)
+        .pb(12.0)
+        .radius(8.0)
+        .fill(look.raised)
+        .border(1.0, look.line)
+        .child(body);
     Some(
         col()
-            .key("search/popout")
-            .w(w.card_width(WIDTH))
-            .padding(8.0)
-            .radius(8.0)
-            .fill(look.raised)
-            .border(1.0, look.line)
-            .child(body)
-            .anchored_fit("search/input", Side::Bottom, Align::End, 10.0),
+            .w(w.card_width(WIDTH) + INSET)
+            .pr(INSET)
+            .child(card)
+            .anchored_fit("search/input", Side::Bottom, Align::End, 8.0),
     )
 }

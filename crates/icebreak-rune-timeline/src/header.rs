@@ -385,14 +385,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             .pl(10.)
             .pr(32.)
             .radius(8.0)
-            .border(
-                1.,
-                if w.search_input.focused {
-                    look.secondary
-                } else {
-                    look.line
-                },
-            )
+            .border(1., look.line)
             .fill(look.chat)
             .on_edit(|w: &mut Window| &mut w.search_input)
             .on_input_key(|w: &mut Window, event, tx| w.search_key(event, tx))

@@ -43,8 +43,9 @@ sidebar's.
 
 The search box is 244 by 32 px when space permits. The magnifier focuses
 the field. Typing replaces it with Clear inside the same outline, keeping
-the header buttons and filter anchor in place. The 352 px filter
-popover aligns with its right edge and lists each filter above an example.
+the header buttons and filter anchor in place. The 356 px filter
+popover ends 4 px inside its right edge and lists each filter above an
+example.
 Enter searches the DM or the channel's server. Results replace the member
 list below the header in a column up to 420 px wide. The box stays in
 place. The results show how many messages matched, the newest
