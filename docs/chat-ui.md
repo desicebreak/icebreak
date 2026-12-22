@@ -252,9 +252,12 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   Trending GIFs too, where the search is out of sight under the title. The
   pointer on a section of the emoji or sticker rail names it at the foot. A
   favourite's small thumbnail is kept on disk for as long as the GIF is
-  favourited, up to 200 MiB. A start fetches ahead the ones that cost little,
-  videos and small files; a larger GIF's is made when its tile first shows. Each of the home's trending terms shows one GIF, and those are fetched
-  ahead into a cache of their own, so the home paints at once. Its left
+  favourited, within the cache's limit. A start fetches ahead the ones that
+  cost little, videos and small files, on an unmetered connection; a larger
+  GIF's is made when its tile first shows
+  ([Media downloads](discord/messages.md#media-downloads)). Each of the home's
+  trending terms shows one GIF, and those are fetched ahead into a cache of
+  their own, so the home paints at once. Its left
   edge drags it wider, as Discord's does: the right edge and the height stay,
   and the edge stops 8px past the server list. The GIFs and the Emoji share
   that window and its width: the GIFs' grid fits another column for every
@@ -281,12 +284,13 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   the disk cache, even when avatars or some emoji were cached already. Later
   snapshots queue newly added emoji too; opening the picker shares that URL
   tracking rather than repeating startup's requests. Background downloads run
-  behind visible pictures and decode nothing. Up to eight background workers
-  drain a deduplicated URL queue; a visible request promotes an active background
+  behind visible pictures and decode nothing. Up to twelve background workers,
+  three on a phone and none on a metered connection, drain a deduplicated URL queue; a visible request promotes an active background
   job instead of downloading the same picture twice. Cancelling a foreground
-  request returns its URL to background warming instead of abandoning it. At most twelve encoded
-  pictures read from the disk or downloaded are held waiting for the four
-  decode turns, and eight downloads run at once; a picture the disk doesn't
+  request returns its URL to background warming instead of abandoning it. At most eighteen encoded
+  pictures, ten on a phone, read from the disk or downloaded are held waiting
+  for the four decode turns, and fourteen downloads, six on a phone, run at
+  once; a picture the disk doesn't
   hold lets its turn go while it downloads, so one the disk holds never waits
   behind downloads waiting out a backoff. Cancelling a queued request
   releases its turn waiter, and a blocking decode keeps its permits until it
