@@ -118,7 +118,8 @@ flags of this run.
   moment. The level is Rune's `Cx::zoom`, set on every run of the view
   (`display::view` wraps the whole view for it), and zooming in stops where the
   window has no room for the layout's least size; a level kept from a larger
-  screen comes down to what fits, once, without being kept. It is kept in
+  screen comes down to what fits but never below 100%, once, without being
+  kept, so a phone is drawn at 100%. It is kept in
   `layout.toml` as `zoom`. Rune sends a Ctrl chord as the character of the US
   key in its place, so the keys are the same on every layout. There is no
   Settings control for it.
