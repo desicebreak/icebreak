@@ -185,20 +185,25 @@ pub(crate) struct Playout {
     pub(crate) dropped: Option<(u16, u16)>,
     /// Frames taken a little faster than they play.
     pub(crate) surplus: Surplus,
+    /// Where to say which sound is audible, so pictures can be placed
+    /// against it.
+    pub(crate) clocks: Option<Arc<StreamClocks>>,
     pub(crate) counts: Counts,
 }
 
 impl Player {
     /// Plays `sounds` on `speakers`, or the default output, at `volume`, while
-    /// `hearing` is set: being deafened silences streams too.
+    /// `hearing` is set: being deafened silences streams too. It tells
+    /// `clocks` which sound is audible.
     pub fn start(
         sounds: mpsc::Receiver<ReceivedSound>,
         speakers: Option<String>,
         hearing: Arc<AtomicBool>,
         volume: Arc<Volume>,
+        clocks: Arc<StreamClocks>,
     ) -> Result<Self> {
         let stop = Arc::new(AtomicBool::new(false));
-        let thread = play(sounds, speakers, hearing, volume, stop.clone())?;
+        let thread = play(sounds, speakers, hearing, volume, clocks, stop.clone())?;
         Ok(Self {
             stop,
             thread: Some(thread),
@@ -221,11 +226,21 @@ pub(crate) trait Speakers {
     /// Takes one turn of interleaved samples, and takes as long to play it as
     /// a device would.
     fn write(&mut self, samples: &[i16]);
+
+    /// How long until the last sample written is heard; `None` when nothing
+    /// is.
+    fn latency(&self) -> Option<Duration> {
+        None
+    }
 }
 
 impl Speakers for LastingOutput<i16> {
     fn write(&mut self, samples: &[i16]) {
         LastingOutput::write(self, samples);
+    }
+
+    fn latency(&self) -> Option<Duration> {
+        LastingOutput::latency(self)
     }
 }
 
@@ -234,6 +249,7 @@ fn play(
     speakers: Option<String>,
     hearing: Arc<AtomicBool>,
     volume: Arc<Volume>,
+    clocks: Arc<StreamClocks>,
     stop: Arc<AtomicBool>,
 ) -> Result<JoinHandle<()>> {
     let (ready, started) = mpsc::sync_channel(1);
@@ -266,6 +282,7 @@ fn play(
                     return;
                 }
             };
+            playout.clocks = Some(clocks);
             turns(&sounds, &mut playout, &mut output, &hearing, &volume, &stop);
         })
         .context("could not start playing the stream's sound")?;
@@ -315,6 +332,9 @@ pub(crate) fn turns(
                 // queued, or, with no device, as long as that sound would
                 // have played.
                 output.write(out);
+                if of != Played::Silence && volume.get() > 0.0 {
+                    playout.tell(|| output.latency());
+                }
             }
             // At most a turn, so a stop or a deafen is seen soon.
             Turn::Wait(wait) => match sounds.recv_timeout(wait.min(TURN)) {

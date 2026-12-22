@@ -5,11 +5,17 @@
 //! come in shared memory. See docs/client/video.md.
 
 mod cameras;
+mod colour;
+#[cfg(all(test, feature = "vulkan", feature = "vaapi"))]
+mod hdr_tests;
+mod output;
 mod pod;
 mod portal;
 mod stream;
+mod wayland;
 
 pub use cameras::{Camera, cameras};
+pub use output::{Kind, Source};
 pub use pod::Offer;
 pub use portal::{Picked, Portal};
 pub use stream::{MemoryFrame, Picture, Stream};

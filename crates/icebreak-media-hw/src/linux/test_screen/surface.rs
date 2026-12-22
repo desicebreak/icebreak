@@ -5,7 +5,7 @@ use std::{rc::Rc, sync::Arc};
 use libva::{self, Display, Image, UsageHint};
 
 use super::{HEIGHT, QUARTERS, WIDTH, quarter};
-use crate::frame::{DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane};
+use crate::frame::{Color, DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane};
 
 /// A BGRx picture in four colours, in a surface VA-API made and exported as
 /// a DMA-BUF of one plane.
@@ -51,6 +51,7 @@ pub fn picture(display: &Rc<Display>) -> (libva::Surface<()>, Arc<DmabufBuffer>)
         fourcc: layer.drm_format,
         width: WIDTH,
         height: HEIGHT,
+        color: Color::SRGB,
         planes: vec![DmabufPlane {
             fd: object.fd.try_clone().unwrap(),
             offset: layer.offset[0],

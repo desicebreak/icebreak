@@ -79,7 +79,7 @@ pub(in crate::stream_worker) struct Casting {
 impl Casting {
     /// The screen or window the portal's dialog picked.
     pub(super) fn connect((portal, picked): (Portal, Picked), offer: Offer) -> Result<Self> {
-        let capture = Stream::connect(Some(picked.remote), picked.node, offer)?;
+        let capture = Stream::picked(picked, offer)?;
         Ok(Self {
             capture: Capture::PipeWire(capture),
             _portal: Some(portal),

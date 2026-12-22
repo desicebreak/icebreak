@@ -13,6 +13,7 @@ use libva::{
 };
 
 use super::prime::{self, Prime};
+use crate::color::Transfer;
 use crate::frame::{DRM_FORMAT_NV12, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV, DmabufBuffer, Shared};
 
 /// What a screen is in: sRGB of the full range.
@@ -78,6 +79,14 @@ impl Converter {
 
     /// `buffer` as a surface, imported the first time it's seen.
     fn source(&mut self, buffer: &Arc<DmabufBuffer>) -> Result<usize> {
+        // VA-API's video processing tone maps only HDR10 video (P010), not
+        // an RGB screen: better to fail than to send a washed-out picture.
+        if matches!(buffer.color.transfer, Transfer::Pq | Transfer::Hlg) {
+            anyhow::bail!(
+                "This screen is in HDR, which VA-API can't tone map: an HDR screen is \
+                 shared only through Vulkan Video"
+            );
+        }
         self.imported.retain(|(kept, _)| kept.strong_count() > 0);
         if let Some(index) = self
             .imported

@@ -11,7 +11,7 @@ license = "GPL-3.0-or-later"
 # Every crate under crates/ is a member, so a new crate needs no line here.
 members = ["crates/*", "testing/hosts"]
 default-members = [".", "crates/icebreak-plugin-host"]
-exclude = ["vendor/matrix-rtc-livekit", "vendor/cros-libva", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "vendor/rune-gpu", "vendor/rune-media-surface", "vendor/ssip-client", "plugin-kit"]
+exclude = ["vendor/matrix-rtc-livekit", "vendor/cros-libva", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "vendor/rune-gpu", "vendor/rune-media-surface", "vendor/ssip-client", "plugin-kit", ".local"]
 # icebreak-plugin-host links QuickJS (rquickjs) and gix for a helper that only runs
 # while a plugin does. It is a default member because the plugin system is on
 # by default: a build without the helper has the feature and can't run a plugin

@@ -24,7 +24,7 @@ use rustix::net::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::frame::{DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientation};
+use crate::frame::{Color, DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientation};
 
 /// The variable that names the worker's end of the socket, by its number.
 pub const VARIABLE: &str = "ICEBREAK_GPU_FRAMES";
@@ -47,6 +47,7 @@ enum ToWindow {
         fourcc: u32,
         width: u32,
         height: u32,
+        color: Color,
         /// Each plane's offset, stride and modifier.
         planes: Vec<(u32, u32, u64)>,
     },
@@ -201,6 +202,7 @@ impl FrameSender {
                 fourcc: buffer.fourcc,
                 width: buffer.width,
                 height: buffer.height,
+                color: buffer.color,
                 planes: buffer
                     .planes
                     .iter()
@@ -283,6 +285,7 @@ impl FrameReceiver {
                     fourcc,
                     width,
                     height,
+                    color,
                     planes,
                 } => {
                     if fds.len() != planes.len() {
@@ -307,6 +310,7 @@ impl FrameReceiver {
                         fourcc,
                         width,
                         height,
+                        color,
                         planes,
                     };
                     buffers.insert(id, Arc::new(buffer));

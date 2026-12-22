@@ -20,7 +20,14 @@ doctest = false
 vaapi = ["dep:libva", "dep:libloading", "dep:tracing"]
 # Screen capture on Linux: the screen cast portal picks a screen or window,
 # and PipeWire hands its pictures over as DMA-BUFs.
-screencast = ["dep:pipewire", "dep:ashpd", "dep:async-io", "dep:tracing"]
+screencast = [
+  "dep:pipewire",
+  "dep:ashpd",
+  "dep:async-io",
+  "dep:tracing",
+  "dep:wayland-client",
+  "dep:wayland-protocols",
+]
 # Hardware encoding through Vulkan Video on Linux, from a capture's DMA-BUFs.
 # A binary with it loads libvulkan when a share starts.
 vulkan = ["dep:vulkanalia", "dep:rune-wgsl"]
@@ -57,6 +64,10 @@ pipewire = { version = "0.10.1", features = ["v0_3_34"], optional = true }
 # The screen cast portal, over D-Bus without C, and a way to wait on it.
 ashpd = { version = "0.13.13", default-features = false, features = ["async-io", "screencast"], optional = true }
 async-io = { version = "2.6", optional = true }
+# Asks the Wayland compositor whether the shared output is in HDR, through
+# colour management, which compositors and no portal say.
+wayland-client = { version = "0.31.15", optional = true }
+wayland-protocols = { version = "0.32.13", features = ["client", "staging", "unstable"], optional = true }
 # Vulkan's API, generated from its registry, for Vulkan Video's encoders
 # (ash's last release has no AV1 encode). Loads libvulkan with libloading.
 vulkanalia = { version = "0.35", features = ["libloading"], optional = true }
@@ -64,6 +75,11 @@ vulkanalia = { version = "0.35", features = ["libloading"], optional = true }
 # pictures, RandR for the screens, Composite for a covered window and XFixes
 # for the cursor.
 x11rb = { version = "0.14.0", default-features = false, features = ["shm", "randr", "composite", "xfixes"], optional = true }
+
+# A compositor for the tests of what's asked of one.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+wayland-server = "0.31"
+wayland-protocols = { version = "0.32.13", features = ["server", "staging", "unstable"] }
 
 [build-dependencies]
 cc = "1"

@@ -1,6 +1,7 @@
 //! The commands of one frame: on the compute queue, the convert pass and
 //! the copy into the encoder's input; on the encode queue, the encode.
 
+use anyhow::Result;
 use vulkanalia::{
     prelude::v1_3::*,
     vk::{self, KhrVideoQueueExtensionDeviceCommands as _},
@@ -89,7 +90,7 @@ pub(super) unsafe fn convert(
     command: vk::CommandBuffer,
     source: (vk::Image, Sampled),
     imported: bool,
-) {
+) -> Result<()> {
     // SAFETY: the caller keeps this function's contract: the handles it
     // passes were made on this device and live; the commands are
     // called as the Vulkan spec gives them.
@@ -113,7 +114,7 @@ pub(super) unsafe fn convert(
             Output::Nv12,
             session.visible,
             session.coded,
-        );
+        )?;
         let written = vk::BufferMemoryBarrier2::builder()
             .src_stage_mask(vk::PipelineStageFlags2::COMPUTE_SHADER)
             .src_access_mask(vk::AccessFlags2::SHADER_STORAGE_WRITE)
@@ -196,6 +197,7 @@ pub(super) unsafe fn convert(
         }
         barriers(context, command, &images, &[]);
     }
+    Ok(())
 }
 
 /// The rate control a stream asks for: constant, at `kbps`, `fps` frames a
