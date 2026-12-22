@@ -18,7 +18,7 @@ use rune::{FileHandle, Key, KeyEvent, Mods, Runtime};
 
 use super::{conversation, inside, past_the_sides, phone, press, reach, room, settle};
 use crate::{
-    desktop::Around,
+    desktop::{Around, WindowDesktop},
     tests::{permissions::Phone, preview, settings_catalog::tap},
     window::Window,
 };
@@ -105,14 +105,18 @@ fn a_theme_is_exported_to_a_place_with_no_path() {
     tap(&mut runtime, "settings/nav/appearance");
     tap(&mut runtime, "settings/theme/new");
     tap(&mut runtime, "settings/theme-editor/export");
-    let chosen = FileHandle::from_bytes("mine.json", Vec::new());
+    let chosen = FileHandle::from_bytes("mine.icebreak-theme.toml", Vec::new());
     runtime
         .resolve_file_dialog_handles(Some(vec![chosen.clone()]))
         .expect("the save dialog shows");
     until(&mut runtime, |_| !chosen.read_bytes().unwrap().is_empty());
-    assert!(chosen.read_bytes().unwrap().starts_with(b"{"));
+    let file = String::from_utf8(chosen.read_bytes().unwrap()).expect("a theme is text");
+    assert!(file.contains("version = "), "{file}");
     let note = runtime.state.areas.themes.note.clone();
-    assert_eq!(note, Some(("Exported to mine.json.".to_owned(), false)));
+    assert_eq!(
+        note,
+        Some(("Exported to mine.icebreak-theme.toml.".to_owned(), false))
+    );
 }
 
 /// A phone that hasn't allowed the microphone.
@@ -191,7 +195,9 @@ fn a_links_question_shows_over_a_panel_with_its_whole_address() {
                     .is_some_and(|text| text.starts_with("https://evil.example.org"))
             })
             .expect("the address shows");
-        assert!(address.rect[3] > 30.0, "wrapped over lines: {address:?}");
+        let [width, height] = address.text_size.expect("the address is text");
+        assert!(width <= address.rect[2] + 0.5, "cut off: {address:?}");
+        assert!(height > 20.0, "wrapped over lines: {address:?}");
         reach(&mut runtime, "leaving/open").unwrap();
         if close == "Escape" {
             runtime.key(KeyEvent {

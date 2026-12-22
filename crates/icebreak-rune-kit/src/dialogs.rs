@@ -10,7 +10,6 @@
 
 use std::{collections::VecDeque, path::PathBuf, sync::Arc};
 
-use icebreak_app_state::Action;
 use icebreak_protocol::chat::ServerPicture;
 use icebreak_text::i18n::{fill, tr};
 use icebreak_themes::themes::media::{SOUND_EXTENSIONS, SoundSlot};

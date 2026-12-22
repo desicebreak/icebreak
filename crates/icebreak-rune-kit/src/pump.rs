@@ -280,6 +280,7 @@ impl Pump {
                 | Inbound::Attached(..)
                 | Inbound::ModalFiles(..)
                 | Inbound::SettingsFiles(..)
+                | Inbound::SettingsSaveFailed(..)
                 | Inbound::UploadPreview(..)
                 | Inbound::CopyPicture(_)
                 | Inbound::CommandFile { .. }

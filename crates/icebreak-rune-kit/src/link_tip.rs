@@ -144,7 +144,7 @@ pub fn leaving(w: &Window, id: &str) -> El {
         .selectable(true);
     // With no pointer to hover, a phone shows all of the address.
     parts.push(if compact {
-        shown.w_full().wrap()
+        shown.w_full().wrap().wrap_anywhere()
     } else {
         shown.truncate().help(address)
     });

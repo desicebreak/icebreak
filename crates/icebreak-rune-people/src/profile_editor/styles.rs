@@ -223,7 +223,15 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
         None,
         shop(),
     );
-    let tiles = |a: El, b: El| row().w_full().gap(8.0).child(a).child(b);
+    // Across a phone, each tile is held to its half of the row.
+    let half = |tile: El| {
+        if w.compact() {
+            el().grow(1.0).min_w(0.0).child(tile)
+        } else {
+            tile
+        }
+    };
+    let tiles = |a: El, b: El| row().w_full().gap(8.0).child(half(a)).child(half(b));
     let list = col()
         .w_full()
         .padding(16.0)

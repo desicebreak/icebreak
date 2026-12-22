@@ -64,6 +64,15 @@ pub fn active_dialog(w: &Window) -> Option<El> {
 fn confirm_open_dialog(w: &Window, url: &str, plugin: &str) -> El {
     let look = &w.look;
     let url_open = url.to_owned();
+    let mut address = text(url)
+        .font(type_::SMALL)
+        .color(look.secondary)
+        .w_full()
+        .wrap();
+    // An address has few places to break, and a phone's card is narrow.
+    if w.compact() {
+        address = address.wrap_anywhere();
+    }
     let body = col()
         .w_full()
         .gap(12.0)
@@ -74,13 +83,7 @@ fn confirm_open_dialog(w: &Window, url: &str, plugin: &str) -> El {
                 .w_full()
                 .wrap(),
         )
-        .child(
-            text(url)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .w_full()
-                .wrap(),
-        )
+        .child(address)
         .child(
             row()
                 .w_full()

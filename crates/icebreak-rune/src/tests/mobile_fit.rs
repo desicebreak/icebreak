@@ -10,6 +10,7 @@ use super::{mobile_nav::phone, press, settled};
 use crate::window::Window;
 
 mod cards;
+mod more;
 mod pages;
 mod saves;
 
