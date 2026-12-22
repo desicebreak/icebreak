@@ -64,7 +64,12 @@ pub fn show(frame: DmabufFrame, stream: &mut GpuStream) -> bool {
 
 fn push(frame: DmabufFrame, stream: &mut GpuStream) -> Result<(), String> {
     let source = &frame.buffer;
-    let imported = match stream.buffers.get(&source.id) {
+    // A worker started anew numbers its buffers from the start again.
+    let known = stream
+        .buffers
+        .get(&source.id)
+        .filter(|buffer| std::ptr::eq(buffer.source.as_ptr(), Arc::as_ptr(source)));
+    let imported = match known {
         Some(buffer) => buffer.imported.clone(),
         None => {
             let planes = source

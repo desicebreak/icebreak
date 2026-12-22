@@ -136,10 +136,10 @@ pub(crate) enum Order {
     Leave,
 }
 
-/// Starts a call on a thread of its own. The receiver says whether the
-/// first connection succeeded.
+/// Starts a call on a thread of its own, offering to decode `decodes`'s
+/// cameras. The receiver says whether the first connection succeeded.
 pub(crate) fn start(
-    identity: Identity,
+    identity: (Identity, Vec<rtp::Codec>),
     listener: Arc<dyn Listener>,
     sending: Arc<Mutex<Option<Sending>>>,
     video: channel::SyncSender<VideoFrame>,
@@ -181,7 +181,7 @@ enum Ended {
     reason = "the call's parts, each its own, as it starts"
 )]
 async fn run(
-    mut identity: Identity,
+    (mut identity, decodes): (Identity, Vec<rtp::Codec>),
     listener: Arc<dyn Listener>,
     sending: Arc<Mutex<Option<Sending>>>,
     video: channel::SyncSender<VideoFrame>,
@@ -190,7 +190,9 @@ async fn run(
     mut orders: mpsc::UnboundedReceiver<Order>,
     ready: oneshot::Sender<Result<()>>,
 ) {
-    let mut connection = match Connection::open(&identity, codecs(), &[], true).await {
+    // Every connection of the call, moved or reconnected, offers the same.
+    let offer = codecs(&decodes);
+    let mut connection = match Connection::open(&identity, offer.clone(), &[], true).await {
         Ok(connection) => {
             let _ = ready.send(Ok(()));
             connection
@@ -242,7 +244,7 @@ async fn run(
             }
             Ended::Moved(to, reply) => {
                 let _ = connection.ws.close(None).await;
-                match Connection::open(&to, codecs(), &[], true).await {
+                match Connection::open(&to, offer.clone(), &[], true).await {
                     Ok(moved) => {
                         connection = moved;
                         identity = to;
@@ -287,10 +289,11 @@ async fn run(
                         "couldn't resume the call; connecting again"
                     );
                     loop {
-                        let again = match Connection::open(&identity, codecs(), &[], true).await {
-                            Ok(again) => return Ok(Some(again)),
-                            Err(again) => again,
-                        };
+                        let again =
+                            match Connection::open(&identity, offer.clone(), &[], true).await {
+                                Ok(again) => return Ok(Some(again)),
+                                Err(again) => again,
+                            };
                         if attempts >= RETRIES || !retryable_open(&again) {
                             return Err(again);
                         }

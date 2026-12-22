@@ -30,6 +30,8 @@ mod prime;
 pub use decoder::{Unshowable, Unsupported, VaapiDecoder};
 pub use encoder::VaapiEncoder;
 pub use layers::VaapiLayers;
+/// A GPU's VA-API display, as [`open`] gives it.
+pub use libva::Display as VaDisplay;
 pub use prime::{CAPTURED_FORMATS, capture_formats};
 
 /// The 8-bit 4:2:0 profiles each codec decodes and encodes in: what

@@ -37,6 +37,7 @@ use icebreak_rune_plugins_ui::look::Part;
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     // Set again where this view draws the account's own stream.
     w.call_video.own_drawn.set(false);
+    w.call_video.cameras_drawn.borrow_mut().clear();
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     title_bar::wrap(w, cx, bar, page)

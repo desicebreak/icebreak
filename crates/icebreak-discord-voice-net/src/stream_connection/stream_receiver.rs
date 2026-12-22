@@ -123,7 +123,7 @@ pub(super) fn receive_codecs(decodes: &[Codec]) -> Value {
 
 /// Opus, then each video codec with whether it's encoded and decoded, most
 /// wanted first.
-pub(super) fn codecs(video: impl Iterator<Item = (Codec, bool, bool)>) -> Value {
+pub(crate) fn codecs(video: impl Iterator<Item = (Codec, bool, bool)>) -> Value {
     let mut codecs =
         vec![json!({"name": "opus", "type": "audio", "priority": 1000, "payload_type": rtp::OPUS})];
     for (index, (codec, encode, decode)) in video.enumerate() {

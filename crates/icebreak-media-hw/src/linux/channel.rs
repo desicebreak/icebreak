@@ -6,6 +6,10 @@
 //!
 //! The window makes the pair with [`pair`] and hands one end to the worker
 //! with [`hand_to_child`]; the worker takes it with [`FrameSender::from_env`].
+//!
+//! One socket can carry several streams, such as the cameras of a call:
+//! each picture names its stream, and the window takes a stream's newest
+//! through [`FrameReceiver::stream`].
 
 use std::{
     collections::{HashMap, HashSet},
@@ -28,8 +32,9 @@ use crate::frame::{Color, DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientat
 
 /// The variable that names the worker's end of the socket, by its number.
 pub const VARIABLE: &str = "ICEBREAK_GPU_FRAMES";
-/// The most pictures the window may hold before the worker stops sending:
-/// one shown, one waiting, one in flight. More means it isn't taking them.
+/// The most pictures of one stream the window may hold before the worker
+/// stops sending it: one shown, one waiting, one in flight. More means it
+/// isn't taking them.
 pub const MOST_HELD: usize = 3;
 /// How long the window may leave a picture untaken before the worker counts
 /// the stream as unseen, as the shared frames file does.
@@ -51,8 +56,9 @@ enum ToWindow {
         /// Each plane's offset, stride and modifier.
         planes: Vec<(u32, u32, u64)>,
     },
-    /// A finished picture in buffer `buffer`.
+    /// A finished picture of `stream` in buffer `buffer`.
     Frame {
+        stream: u64,
         buffer: u64,
         frame: u64,
         orientation: Orientation,
@@ -152,8 +158,9 @@ pub struct FrameSender {
     socket: OwnedFd,
     /// The buffers the window has.
     sent: HashSet<u64>,
-    /// Pictures the window holds, with what keeps each buffer and since when.
-    held: HashMap<u64, (Hold, Instant)>,
+    /// Pictures the window holds, with their stream, what keeps each buffer
+    /// and since when.
+    held: HashMap<u64, (u64, Hold, Instant)>,
     next: u64,
 }
 
@@ -186,12 +193,17 @@ impl FrameSender {
         Ok(())
     }
 
-    /// Sends `frame`, and its buffer first if the window hasn't it. False,
-    /// dropping the frame, while the window holds [`MOST_HELD`] it hasn't
-    /// let go: it isn't taking them.
+    /// Sends `frame` of the socket's one stream, as [`Self::send_in`].
     pub fn send(&mut self, frame: DmabufFrame) -> Result<bool> {
+        self.send_in(0, frame)
+    }
+
+    /// Sends `frame` of `stream`, and its buffer first if the window hasn't
+    /// it. False, dropping the frame, while the window holds [`MOST_HELD`]
+    /// of the stream's it hasn't let go: it isn't taking them.
+    pub fn send_in(&mut self, stream: u64, frame: DmabufFrame) -> Result<bool> {
         self.poll()?;
-        if self.held.len() >= MOST_HELD {
+        if self.held_in(stream) >= MOST_HELD {
             return Ok(false);
         }
         let buffer = &frame.buffer;
@@ -214,12 +226,14 @@ impl FrameSender {
         }
         self.next += 1;
         let message = ToWindow::Frame {
+            stream,
             buffer: buffer.id,
             frame: self.next,
             orientation: frame.orientation,
         };
         send(self.socket.as_fd(), &message, &[])?;
-        self.held.insert(self.next, (frame.hold, Instant::now()));
+        self.held
+            .insert(self.next, (stream, frame.hold, Instant::now()));
         Ok(true)
     }
 
@@ -231,18 +245,29 @@ impl FrameSender {
         Ok(())
     }
 
-    /// Whether the window has left a picture untaken for a while: nothing
-    /// shows the stream, so decoding may rest until it takes one again. It
-    /// hears which pictures the window let go first: a stream that sends
-    /// none while it rests would never learn the window took them.
+    /// [`Self::unseen_in`] of the socket's one stream.
     pub fn unseen(&mut self) -> bool {
+        self.unseen_in(0)
+    }
+
+    /// Whether the window has left `stream`'s pictures untaken for a while:
+    /// nothing shows the stream, so decoding may rest until it takes one
+    /// again. It hears which pictures the window let go first: a stream that
+    /// sends none while it rests would never learn the window took them.
+    pub fn unseen_in(&mut self, stream: u64) -> bool {
         // A closed socket shows at the next send.
         let _ = self.poll();
-        self.held.len() >= MOST_HELD
+        self.held_in(stream) >= MOST_HELD
             && self
                 .held
                 .values()
-                .all(|(_, since)| since.elapsed() >= UNSEEN_AFTER)
+                .filter(|(of, ..)| *of == stream)
+                .all(|(.., since)| since.elapsed() >= UNSEEN_AFTER)
+    }
+
+    /// How many of `stream`'s pictures the window holds.
+    pub fn held_in(&self, stream: u64) -> usize {
+        self.held.values().filter(|(of, ..)| *of == stream).count()
     }
 
     /// How many pictures the window holds.
@@ -251,17 +276,36 @@ impl FrameSender {
     }
 }
 
-/// The window's side: the newest picture, in buffers it imports once.
+/// The window's side of one stream on the socket: its newest picture, in
+/// buffers the window imports once.
 pub struct FrameReceiver {
     socket: Arc<OwnedFd>,
-    buffers: Mutex<HashMap<u64, Arc<DmabufBuffer>>>,
+    received: Arc<Mutex<Received>>,
+    stream: u64,
+}
+
+/// What came over the socket, for every stream on it.
+#[derive(Default)]
+struct Received {
+    buffers: HashMap<u64, Arc<DmabufBuffer>>,
+    /// Each stream's newest picture not yet taken.
+    waiting: HashMap<u64, DmabufFrame>,
 }
 
 impl std::fmt::Debug for FrameReceiver {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("FrameReceiver")
+            .field("stream", &self.stream)
             .finish_non_exhaustive()
+    }
+}
+
+impl Drop for FrameReceiver {
+    /// Lets go of a picture nothing will take now.
+    fn drop(&mut self) {
+        let waiting = self.lock().waiting.remove(&self.stream);
+        drop(waiting);
     }
 }
 
@@ -269,15 +313,29 @@ impl FrameReceiver {
     fn new(socket: OwnedFd) -> Self {
         Self {
             socket: Arc::new(socket),
-            buffers: Mutex::new(HashMap::new()),
+            received: Arc::default(),
+            stream: 0,
         }
+    }
+
+    /// The receiver of `stream`'s pictures on the same socket. This one is
+    /// of stream 0, which [`FrameSender::send`] sends.
+    pub fn stream(&self, stream: u64) -> Self {
+        Self {
+            socket: self.socket.clone(),
+            received: self.received.clone(),
+            stream,
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Received> {
+        self.received.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The newest picture since the last call, if one came; older ones are
     /// let go unshown. Errors when the worker has gone.
     pub fn take(&self) -> Result<Option<DmabufFrame>> {
-        let mut buffers = self.buffers.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut newest = None;
+        let mut received = self.lock();
         while let Some((message, fds)) = receive::<ToWindow>(self.socket.as_fd())? {
             match message {
                 ToWindow::Buffer {
@@ -313,32 +371,34 @@ impl FrameReceiver {
                         color,
                         planes,
                     };
-                    buffers.insert(id, Arc::new(buffer));
+                    received.buffers.insert(id, Arc::new(buffer));
                 }
                 ToWindow::Frame {
+                    stream,
                     buffer,
                     frame,
                     orientation,
                 } => {
-                    let Some(buffer) = buffers.get(&buffer).cloned() else {
+                    let Some(buffer) = received.buffers.get(&buffer).cloned() else {
                         bail!("a picture came in a GPU buffer never sent");
                     };
                     let socket = self.socket.clone();
-                    // Dropping the one before lets it go.
-                    newest = Some(DmabufFrame {
+                    let picture = DmabufFrame {
                         buffer,
                         orientation,
                         hold: Hold::new(move || {
                             let _ = send(socket.as_fd(), &ToWorker::Released { frame }, &[]);
                         }),
-                    });
+                    };
+                    // Dropping the one before lets it go.
+                    received.waiting.insert(stream, picture);
                 }
                 ToWindow::Forget { id } => {
-                    buffers.remove(&id);
+                    received.buffers.remove(&id);
                 }
             }
         }
-        Ok(newest)
+        Ok(received.waiting.remove(&self.stream))
     }
 }
 

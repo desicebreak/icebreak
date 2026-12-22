@@ -53,6 +53,12 @@ use icebreak_model::{
 
 use crate::encode::{self, Effort, Encoder};
 
+#[cfg(target_os = "linux")]
+mod camera_wire;
+#[cfg(target_os = "linux")]
+mod camera_worker;
+#[cfg(target_os = "linux")]
+mod cameras;
 mod capture;
 #[cfg(not(target_os = "linux"))]
 mod cpu_share;
@@ -73,6 +79,8 @@ mod watch;
 mod windows_share;
 mod worker;
 
+#[cfg(target_os = "linux")]
+pub use camera_worker::{CameraWorker, camera_decodes, known_gpu_decodes};
 use capture::glance;
 #[cfg(not(target_os = "linux"))]
 use cpu_share::{Captured, test_pattern};

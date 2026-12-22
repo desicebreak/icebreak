@@ -1,22 +1,18 @@
 use super::*;
 
-/// What a call offers: Opus, H264 for the camera both ways, and VP8 to
-/// receive. An iOS build has no H264 codec, so it offers VP8 alone, to receive.
-pub(super) fn codecs() -> Value {
-    if cfg!(target_os = "ios") {
-        return json!([
-            {"name": "opus", "type": "audio", "priority": 1000, "payload_type": rtp::OPUS},
-            {"name": "VP8", "type": "video", "priority": 1000, "payload_type": rtp::VP8,
-             "rtx_payload_type": rtp::VP8_RTX, "encode": false, "decode": true},
-        ]);
-    }
-    json!([
-        {"name": "opus", "type": "audio", "priority": 1000, "payload_type": rtp::OPUS},
-        {"name": "H264", "type": "video", "priority": 1000, "payload_type": rtp::H264,
-         "rtx_payload_type": rtp::H264_RTX, "encode": true, "decode": true},
-        {"name": "VP8", "type": "video", "priority": 2000, "payload_type": rtp::VP8,
-         "rtx_payload_type": rtp::VP8_RTX, "encode": false, "decode": true},
-    ])
+/// What a call offers: Opus; each of `decodes` to receive cameras in, most
+/// wanted first; and H264, which this account's camera goes out in. Discord
+/// sends each camera in a codec every viewer decodes, so a camera comes only
+/// in one of `decodes` unless its sender encodes nothing else. An iOS build
+/// has no H264 codec, so it offers none to send.
+pub(super) fn codecs(decodes: &[rtp::Codec]) -> Value {
+    use rtp::Codec::H264;
+    let sends = !cfg!(target_os = "ios");
+    let receive = decodes
+        .iter()
+        .map(|&codec| (codec, sends && codec == H264, true));
+    let send = (sends && !decodes.contains(&H264)).then_some((H264, true, false));
+    crate::stream_connection::codecs(receive.chain(send))
 }
 
 /// The call's audio and video, kept across moves and reconnections.

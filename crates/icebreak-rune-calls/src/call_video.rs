@@ -62,6 +62,17 @@ pub trait WindowCallVideo {
     fn sync_call_video(&mut self) -> bool;
 }
 
+/// Whether a page covers the whole window, as Settings, a server's or a
+/// channel's settings, or a video in full screen do: the call under it
+/// stays drawn, but nobody sees it.
+fn window_covered(w: &Window) -> bool {
+    let state = w.client.state();
+    w.settings.open
+        || state.server_settings.is_some()
+        || state.channel_settings.is_some()
+        || w.playback.fullscreen
+}
+
 impl WindowCallVideo for Window {
     fn sync_call_video(&mut self) -> bool {
         if self.client.take_list_devices() {
@@ -79,6 +90,7 @@ impl WindowCallVideo for Window {
         }
 
         note_display(&mut self.call_video.display_noted);
+        let covered = window_covered(self);
         let mut changed = false;
         if let Some(feed) = self.call_video.preview_feed.as_ref()
             && let Some(pixels) = take_feed_frame(feed)
@@ -101,6 +113,17 @@ impl WindowCallVideo for Window {
             return changed;
         }
 
+        // Others' cameras are asked for, and decoded, only while someone
+        // sees them: drawn and on screen with no page over them, or popped
+        // out. A camera no longer drawn doesn't report leaving.
+        let drawn = self.call_video.cameras_drawn.borrow();
+        self.call_video
+            .cameras_visible
+            .retain(|id| drawn.contains(id));
+        drop(drawn);
+        let in_sight = self.around.shown && !covered;
+        let popped = &self.areas.calls.popped;
+        let visible = &self.call_video.cameras_visible;
         let filmed = &mut self.call_video.participant_frames;
         let before = filmed.len();
         filmed.retain(|id, _| {
@@ -112,9 +135,14 @@ impl WindowCallVideo for Window {
         changed |= filmed.len() != before;
         for person in &voice.participants {
             if let Some(feed) = &person.video {
-                feed.show_at(Some((480, 270)));
+                let shown = person.local
+                    || (in_sight && visible.contains(&person.id))
+                    || popped
+                        .iter()
+                        .any(|tile| matches!(tile, Focus::Person(id) if *id == person.id));
+                feed.show_at(shown.then_some((480, 270)));
                 if let Some(frames) = feed.gpu_frames() {
-                    changed |= take_remote(filmed, &person.id, frames);
+                    changed |= take_remote(filmed, &person.id, &frames);
                 }
                 if let Some(pixels) = take_feed_frame(feed) {
                     let picture = StreamPicture::Pixels(pixels);
@@ -130,11 +158,11 @@ impl WindowCallVideo for Window {
 
         if let Some(sharing) = &voice.sharing {
             // The worker makes the preview only while it shows: drawn and on
-            // screen in a window with the focus, or popped out, which shows
-            // whichever window has it.
+            // screen in a window with the focus and no page over it, or
+            // popped out, which shows whichever window has it.
             let popped = self.areas.calls.popped.contains(&Focus::OwnScreen);
             let seen = self.call_video.own_drawn.get() && self.call_video.own_visible;
-            let shown = popped || (seen && self.around.focused);
+            let shown = popped || (seen && self.around.focused && !covered);
             sharing.frames.set_preview_paused(!shown);
             sharing.frames.want(640, 360);
             let preview = &mut self.call_video.share_frame;

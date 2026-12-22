@@ -81,6 +81,12 @@ pub enum Job {
         #[serde(default)]
         audio: bool,
     },
+    /// Decodes a call's cameras on the GPU `gpu` names, each picture sent
+    /// to the window over the socket it handed the worker, as the stream of
+    /// its sender's user id. Says what it decodes with [`Report::Decodes`],
+    /// then takes the cameras' frames on its standard input as
+    /// `camera_wire` lays them out; see `CameraWorker`. Linux only.
+    Cameras { gpu: GpuTarget },
     /// Takes a picture of each screen and window, by the ids [`shareable`]
     /// listed them with, scaled down to fit `width` by `height`, for the
     /// share menu to show. Each comes as a [`Report::Screen`].
@@ -101,6 +107,7 @@ impl Job {
             Self::Watch { .. } => "watch",
             Self::Play { .. } => "play",
             Self::Glance { .. } => "glance",
+            Self::Cameras { .. } => "cameras",
         }
     }
 
@@ -111,6 +118,8 @@ impl Job {
             | Self::Watch { width, height, .. }
             | Self::Play { width, height, .. }
             | Self::Glance { width, height, .. } => (width, height),
+            // Each camera at its own size.
+            Self::Cameras { .. } => (0, 0),
         }
     }
 }
@@ -332,6 +341,9 @@ pub enum Report {
     /// Sharing: what encodes a share here, as the worker found it, for the
     /// next share to start without asking each GPU again.
     Engines(Engines),
+    /// Cameras: the codecs the GPU decodes, most wanted first, which may be
+    /// none.
+    Decodes(Vec<Codec>),
     /// The job ended: without an error when it was told to stop.
     Ended { error: Option<String> },
 }
