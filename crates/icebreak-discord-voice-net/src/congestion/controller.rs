@@ -272,6 +272,12 @@ impl Controller {
         if let Some(reason) = drop {
             self.reporters[index].queuing = 0;
             self.held = Some(now + HOLD);
+            // Loss with the round trip still short is a burst that ran over a
+            // buffer on the way, not an uplink that's full: what arrived says
+            // little about what it carries. Cut by half the share lost, as
+            // libwebrtc does, once more for each report that still says so, and
+            // climb back to where it was.
+            let burst = reason == Reason::Loss && over.is_some_and(|over| over <= NEAR);
             // Below what the uplink carried, which is what the server got
             // while the queue built, however much more went out: a picture
             // that turned busy at once sends far past it.
@@ -279,8 +285,15 @@ impl Controller {
                 .received()
                 .or_else(|| self.sending(now))
                 .map_or(self.target, |carried| carried.min(self.target));
-            self.capacity = Some(carried);
-            let lower = (carried * BACK_OFF / 100).max(FLOOR);
+            let backed_off = carried * BACK_OFF / 100;
+            let (capacity, lower) = if burst {
+                let kept = self.target * (512 - u64::from(fraction_lost)) / 512;
+                (self.target, kept.max(backed_off))
+            } else {
+                (carried, backed_off)
+            };
+            self.capacity = Some(capacity);
+            let lower = lower.max(FLOOR);
             return (lower < self.target).then(|| {
                 self.target = lower;
                 reason

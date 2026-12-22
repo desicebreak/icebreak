@@ -56,6 +56,7 @@ mod gpu_share;
 mod outgoing;
 mod serve;
 mod sink;
+mod thumbnail;
 mod types;
 mod watch;
 #[cfg(any(d3d11enc, test))]

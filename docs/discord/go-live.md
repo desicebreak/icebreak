@@ -320,7 +320,12 @@ be tried on the uplink only once the picture gets busy, all at once. A
 round trip more than 60 ms over the lowest in two reports in a row, not one
 alone as after a keyframe, or more than 10% of packets lost in one, lowers
 it to 85% of what Discord's server received, or of the target when that's
-lower, and it doesn't rise again for 3 s. What the server received comes
+lower, and it doesn't rise again for 3 s. Packets lost in a report whose round
+trip is still within 25 ms of the lowest are a burst that ran over a buffer
+on the way, not an uplink that's full, and what arrived of it says little about
+what the path carries: those cut the target by half the share lost instead, as
+libwebrtc's loss-based control does, again with each report that still says so,
+and the rate before the cut counts as the one it backed off from. What the server received comes
 from its receiver reports at least 0.4 s apart: how far the highest
 sequence number it got went, less the packets it counted lost meanwhile, at
 the size of the packets sent lately. The server passes on viewers' reports
@@ -350,7 +355,8 @@ Discord shows a still of each stream, in the call and to people outside it.
 Like Discord's client, Icebreak makes one once the stream connects and the
 picture isn't black any more (a screen is black until what's shared draws),
 then every 5 minutes: the picture scaled down to fit 512 by 288, a JPEG at
-quality 92. The worker reports it as a data URI, and Icebreak uploads it with
+quality 92, or lower for a picture so busy that it would pass the 200 kB
+Discord takes. The worker reports it as a data URI, and Icebreak uploads it with
 `POST /streams/{stream key}/preview`. A failed upload is tried again a minute
 later, up to three times; a newer still replaces an upload not done yet, and
 stopping the share cancels it.
