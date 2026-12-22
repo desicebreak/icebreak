@@ -1,5 +1,5 @@
 // Go Live streams, watchers and sealing RTP.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createCipheriv } from "node:crypto";
 import { fixtures } from "../base/config.ts";
 import type { Socket } from "../gateway/gateway.ts";
@@ -24,6 +24,30 @@ export let streamCodec: "vp8" | "vp9" | "h264" | "h265" | "av1" = "vp8";
 export function setStreamCodec<T extends typeof streamCodec>(value: T): T {
   streamCodec = value;
   return value;
+}
+
+/** Another of testing/fixtures' recordings for Bob's stream, in its codec,
+ *  such as a 10-bit one, after POST /_control/stream-recording. */
+let other: {
+  h264?: typeof recordings.h264; h265?: typeof h265Recording;
+  av1?: typeof av1Recording; vp9?: typeof vp9Recording;
+} = {};
+/** Takes the recording named, or the usual ones for an empty name; false if
+ *  there is none of that name. */
+export function setStreamRecording(name: string) {
+  if (!name) {
+    other = {};
+    return true;
+  }
+  const kind = /^stream-[a-z0-9-]+\.(h264|h265|obu|ivf)$/.exec(name)?.[1];
+  const url = new URL(name, fixtures);
+  if (!kind || !existsSync(url)) return false;
+  const file = readFileSync(url);
+  other = kind === "h264" ? { h264: annexB(file) }
+    : kind === "h265" ? { h265: annexB(file, true) }
+    : kind === "obu" ? { av1: obus(file) }
+    : { vp9: ivf(file, true) };
+  return true;
 }
 
 export let dropStreamCodecUpdate = false;
@@ -194,7 +218,8 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
       // RFC 9628, non-flexible with one layer: I with a 15-bit picture ID,
       // P on a frame that predicts from earlier ones, B and E on its first
       // and last packets.
-      const { data, keyframe } = vp9Recording[frame % vp9Recording.length]!;
+      const vp9 = other.vp9 ?? vp9Recording;
+      const { data, keyframe } = vp9[frame % vp9.length]!;
       for (let at = 0; at < data.length; at += 1100) {
         const end = at + 1100 >= data.length;
         const flags = 0x80 | (keyframe ? 0 : 0x40) | (at === 0 ? 0x08 : 0) | (end ? 0x04 : 0);
@@ -206,7 +231,8 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
       // AOM's RTP payload format, an OBU element to a packet, or a large
       // one in fragments: W of 1, Z and Y marking fragments, and N on a
       // keyframe's first packet, which starts with its sequence header.
-      const { elements, keyframe } = av1Recording[frame % av1Recording.length]!;
+      const av1 = other.av1 ?? av1Recording;
+      const { elements, keyframe } = av1[frame % av1.length]!;
       elements.forEach((element, index) => {
         const last = index === elements.length - 1;
         for (let at = 0; at < element.length; at += 1100) {
@@ -218,7 +244,8 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
     } else if (watcher.codec === "h265") {
       // RFC 7798: whole NAL units, or fragmentation units (type 49) with
       // the unit's type in their header.
-      const { units } = h265Recording[frame % h265Recording.length]!;
+      const h265 = other.h265 ?? h265Recording;
+      const { units } = h265[frame % h265.length]!;
       units.forEach((unit, index) => {
         const last = index === units.length - 1;
         if (unit.length <= 1100) return send(unit, last, timestamp, 103);
@@ -230,7 +257,7 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
         }
       });
     } else {
-      const h264 = camera ?? recorded.h264;
+      const h264 = camera ?? other.h264 ?? recorded.h264;
       const { units } = h264[frame % h264.length]!;
       units.forEach((unit, index) => {
         const last = index === units.length - 1;

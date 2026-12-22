@@ -37,7 +37,7 @@ fn surface_spv_archive_and_table_are_valid_and_sorted() {
     spv::register_builtin_library();
     rune_gpu::register_builtin_spv_library(spv::LIBRARY, spv::table::ENTRIES);
     for (label, wgsl) in [
-        ("video.wgsl", include_str!("video.wgsl")),
+        ("video.wgsl", super::pipeline::WGSL),
         ("dmabuf ALPHA_FILL_WGSL", dmabuf_format::ALPHA_FILL_WGSL),
         ("dmabuf SWAP_RB_WGSL", dmabuf_format::SWAP_RB_WGSL),
     ] {

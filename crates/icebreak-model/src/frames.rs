@@ -1,8 +1,12 @@
-//! Video frames from the stream worker to the UI, through a memory-mapped
-//! file both processes open. Three slots make a triple buffer: the worker
-//! fills its back slot and swaps it into the middle; the UI swaps the middle
-//! out when it's newer than what it shows. Neither waits for the other, and
-//! neither reads a slot the other is writing.
+//! Video frames from the stream worker to the UI, through memory both sides
+//! see. Three slots make a triple buffer: the worker fills its back slot and
+//! swaps it into the middle; the UI swaps the middle out when it's newer than
+//! what it shows. Neither waits for the other, and neither reads a slot the
+//! other is writing.
+//!
+//! A worker in a process of its own shares a memory-mapped file the two
+//! processes open; a worker on a thread ([`Frames::shared`]) holds the same
+//! mapping as the UI, with no file.
 //!
 //! The file lives in the runtime directory, which is memory on Linux, and is
 //! removed once the worker has it open, so the memory returns when both
@@ -14,7 +18,7 @@ use std::{
     fs::{File, OpenOptions},
     path::{Path, PathBuf},
     sync::{
-        Mutex, OnceLock,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicU32, AtomicU64, Ordering},
     },
     time::{Duration, Instant},
@@ -22,6 +26,9 @@ use std::{
 
 use anyhow::{Context, Result, ensure};
 use memmap2::MmapMut;
+
+#[cfg(any(target_os = "linux", windows))]
+mod gpu;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"TKF2");
 const HEADER: usize = 128;
@@ -84,6 +91,20 @@ fn capacity(width: u32, height: u32) -> usize {
     width as usize * height as usize * 4
 }
 
+/// The bytes the header and its slots take, each slot of `capacity` bytes.
+fn length(capacity: usize) -> usize {
+    HEADER + SLOTS as usize * capacity
+}
+
+/// Writes the header of a new mapping of [`length`]`(capacity)` bytes.
+fn initialize(map: &mut MmapMut, capacity: usize) -> Result<()> {
+    map[..4].copy_from_slice(&MAGIC.to_ne_bytes());
+    map[4..8].copy_from_slice(&u32::try_from(capacity)?.to_ne_bytes());
+    // The worker starts with slot 0 and the UI with slot 2.
+    map[8..12].copy_from_slice(&1u32.to_ne_bytes());
+    Ok(())
+}
+
 struct Mapping {
     map: MmapMut,
     capacity: usize,
@@ -94,6 +115,10 @@ impl Mapping {
         // SAFETY: only Icebreak's own processes open the file, and they touch the
         // slots through the triple buffer, never the same slot at once.
         let map = unsafe { MmapMut::map_mut(file) }.context("could not map the video frames")?;
+        Self::check(map)
+    }
+
+    fn check(map: MmapMut) -> Result<Self> {
         ensure!(map.len() >= HEADER, "the video frames file is too short");
         let mapping = Self { capacity: 0, map };
         ensure!(mapping.header().magic == MAGIC, "not a video frames file");
@@ -125,9 +150,9 @@ impl Mapping {
     }
 }
 
-/// The UI's side: it creates the file and shows the newest frame.
+/// The UI's side: it creates the memory and shows the newest frame.
 pub struct Frames {
-    mapping: Mapping,
+    mapping: Arc<Mapping>,
     /// The slot the UI reads, while it reads it.
     front: Mutex<u32>,
     name: Mutex<Option<Name>>,
@@ -136,8 +161,8 @@ pub struct Frames {
     /// Pictures that stay on the GPU, from a worker that decodes in
     /// hardware. Pictures it decodes on the CPU still come through the
     /// slots.
-    #[cfg(target_os = "linux")]
-    gpu: OnceLock<icebreak_media_hw::linux::FrameReceiver>,
+    #[cfg(any(target_os = "linux", windows))]
+    gpu: OnceLock<gpu::Receiver>,
 }
 
 /// What keeps the file's name until [`Frames::unlink`].
@@ -220,28 +245,45 @@ impl Frames {
         let (file, name) =
             create_file(directory).context("could not create the video frames file")?;
         let capacity = capacity(width, height);
-        file.set_len((HEADER + SLOTS as usize * capacity) as u64)
+        file.set_len(length(capacity) as u64)
             .context("could not size the video frames file")?;
         {
             // SAFETY: the file was just created and no one else has it yet.
             let mut map =
                 unsafe { MmapMut::map_mut(&file) }.context("could not map the video frames")?;
-            map[..4].copy_from_slice(&MAGIC.to_ne_bytes());
-            map[4..8].copy_from_slice(&u32::try_from(capacity)?.to_ne_bytes());
-            // The worker starts with slot 0 and the UI with slot 2.
-            map[8..12].copy_from_slice(&1u32.to_ne_bytes());
+            initialize(&mut map, capacity)?;
         }
-        Ok(Self {
-            mapping: Mapping::open(&file)?,
-            front: Mutex::new(2),
-            name: Mutex::new(Some(name)),
-            wish: Mutex::new(None),
-            #[cfg(target_os = "linux")]
-            gpu: OnceLock::new(),
-        })
+        Ok(Self::new(Arc::new(Mapping::open(&file)?), Some(name)))
     }
 
-    /// Where the worker opens the file, until [`Self::unlink`].
+    /// Frames up to `width` by `height` pixels for a worker on a thread of
+    /// this process: the UI and the returned [`Writer`] hold the same
+    /// memory, so no pixel is copied between them and no file is made.
+    /// `tell` is called after each frame the writer shows, from its thread.
+    pub fn shared(width: u32, height: u32, tell: Option<fn()>) -> Result<(Self, Writer)> {
+        let capacity = capacity(width, height);
+        // Untouched anonymous pages take no memory, as a file in memory's
+        // don't.
+        let mut map = MmapMut::map_anon(length(capacity)).context("could not make video frames")?;
+        initialize(&mut map, capacity)?;
+        let mapping = Arc::new(Mapping::check(map)?);
+        let writer = Writer::new(mapping.clone(), tell);
+        Ok((Self::new(mapping, None), writer))
+    }
+
+    fn new(mapping: Arc<Mapping>, name: Option<Name>) -> Self {
+        Self {
+            mapping,
+            front: Mutex::new(2),
+            name: Mutex::new(name),
+            wish: Mutex::new(None),
+            #[cfg(any(target_os = "linux", windows))]
+            gpu: OnceLock::new(),
+        }
+    }
+
+    /// Where the worker opens the file, until [`Self::unlink`]; none for
+    /// [`Self::shared`] frames.
     pub fn path(&self) -> Option<PathBuf> {
         self.name
             .lock()
@@ -293,31 +335,12 @@ impl Frames {
             .store(size.0 << 16 | size.1, Ordering::Relaxed);
     }
 
-    /// Takes GPU pictures from `receiver` as well as the slots'.
-    #[cfg(target_os = "linux")]
-    pub fn set_gpu(&self, receiver: icebreak_media_hw::linux::FrameReceiver) {
-        let _ = self.gpu.set(receiver);
-    }
-
     /// Whether the pictures stay on the GPU: [`Self::take_gpu`] has them.
     pub fn on_gpu(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         return self.gpu.get().is_some();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", windows)))]
         false
-    }
-
-    /// The newest GPU picture, if one arrived since the last call. A
-    /// worker gone or a broken message gives none; the worker's end says
-    /// why.
-    #[cfg(target_os = "linux")]
-    pub fn take_gpu(&self) -> Option<icebreak_media_hw::linux::DmabufFrame> {
-        let receiver = self.gpu.get()?;
-        receiver
-            .take()
-            .inspect_err(|error| tracing::debug!(error = format!("{error:#}"), "no GPU picture"))
-            .ok()
-            .flatten()
     }
 
     /// Calls `show` with the newest frame's width, height and RGBA pixels,
@@ -353,11 +376,14 @@ impl Frames {
 
 /// The worker's side: it fills frames.
 pub struct Writer {
-    mapping: Mapping,
+    mapping: Arc<Mapping>,
     back: u32,
     /// When it showed the first frame the UI hasn't taken since, or the
     /// last one it did.
     written: Option<Instant>,
+    /// Called after each frame where the worker shares its process with the
+    /// UI; elsewhere [`tell_each_frame`]'s is.
+    tell: Option<fn()>,
 }
 
 impl Writer {
@@ -367,11 +393,16 @@ impl Writer {
             .write(true)
             .open(path)
             .context("could not open the video frames file")?;
-        Ok(Self {
-            mapping: Mapping::open(&file)?,
+        Ok(Self::new(Arc::new(Mapping::open(&file)?), None))
+    }
+
+    fn new(mapping: Arc<Mapping>, tell: Option<fn()>) -> Self {
+        Self {
+            mapping,
             back: 0,
             written: None,
-        })
+            tell,
+        }
     }
 
     /// The largest frame, in pixels, that fits.
@@ -438,7 +469,7 @@ impl Writer {
         if before & FRESH == 0 || self.written.is_none() {
             self.written = Some(Instant::now());
         }
-        if let Some(tell) = TELL.get() {
+        if let Some(tell) = self.tell.or_else(|| TELL.get().copied()) {
             tell();
         }
     }
@@ -485,6 +516,28 @@ mod tests {
 
         drop((writer, frames));
         assert!(!path.exists(), "gone once both let go");
+    }
+
+    #[test]
+    fn a_threads_frames_share_the_memory_without_a_file() {
+        static TOLD: AtomicU32 = AtomicU32::new(0);
+        let told = || {
+            TOLD.fetch_add(1, Ordering::Relaxed);
+        };
+        let (frames, mut writer) = Frames::shared(4, 2, Some(told)).unwrap();
+        assert!(frames.path().is_none(), "no file to open");
+        frames.unlink();
+        let mut wrote = 0;
+        writer.write(4, 2, |pixels| {
+            pixels.fill(7);
+            wrote = pixels.as_ptr().addr();
+        });
+        assert_eq!(TOLD.load(Ordering::Relaxed), 1, "the UI is woken");
+        let read = frames.take(|_, _, pixels| (pixels.as_ptr().addr(), pixels.to_vec()));
+        assert_eq!(read, Some((wrote, vec![7; 32])), "the very pixels written");
+        // The writer outliving the window keeps the memory.
+        drop(frames);
+        writer.write(4, 2, |pixels| pixels.fill(1));
     }
 
     /// The UI's size for the frames: the largest a draw asked for lately,

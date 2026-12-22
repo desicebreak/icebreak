@@ -481,7 +481,7 @@ msgstr "Дадаць тэму па URL-адрасе"
 msgid "Add an account"
 msgstr "Дадаць рахунак"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Add an emoji"
 msgstr "Дадаць эмодзі"
 
@@ -1333,7 +1333,7 @@ msgstr "Выкарыстоўвайце фільтры"
 msgid "Apply, update or remove the themes you have."
 msgstr "Ужывайце, абнаўляйце або выдаляйце тэмы, якія ў вас ёсць."
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Apps"
 msgstr "Прыкладанні"
 
@@ -3967,7 +3967,7 @@ msgstr "Схаваць заглушаныя каналы"
 msgid "Hide post guidelines"
 msgstr "Схаваць правілы допісаў"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Hide preview"
 msgstr "Схаваць папярэдні прагляд"
 
@@ -6319,7 +6319,7 @@ msgstr "Адкрыты чат"
 msgid "Open Discord links in Icebreak"
 msgstr "Адкрыць Discord спасылкі ў Icebreak"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open GIF picker"
 msgstr "Адкрыць GIF-выбарчык"
 
@@ -6359,7 +6359,7 @@ msgstr "Адкрыты сервер"
 msgid "Open Soundboard"
 msgstr "Адкрыты гукавы табліца"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open sticker picker"
 msgstr "Адкрыты налепчык"
 
@@ -6750,7 +6750,7 @@ msgstr "Досыць упэўнены, што вы не хочаце зрабі�
 msgid "Preview"
 msgstr "Папярэдні прагляд"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Preview formatting"
 msgstr "Папярэдні прагляд фарматавання"
 
@@ -7386,7 +7386,7 @@ msgstr "Устаноўка бяспекі"
 msgid "Sakura"
 msgstr "Сакура"
 
-#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Save"
 msgstr "Захаваць"
 
@@ -7642,7 +7642,7 @@ msgstr "Абярыце, куды адправіць гэта паведамле�
 msgid "Select…"
 msgstr "Выбраць…"
 
-#: crates/icebreak-rune-composer/src/forward.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-kit/src/window_mobile.rs
 msgid "Send"
 msgstr "Адправіць"
 
@@ -9226,6 +9226,10 @@ msgstr "Гэтая ўстаноўка была аўтаматычна адклю
 msgid "This stream's video can't be decoded on this computer."
 msgstr "Відэа гэтай трансляцыі не ўдаецца дэкадаваць на гэтым камп'ютары."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "Відэа гэтай трансляцыі пакуль не прайграецца на тэлефонах."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Змена пачне дзейнічаць пасля перазапуску Icebreak."
@@ -10029,6 +10033,10 @@ msgstr "Відэа і трансляцыі"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "Для відэа патрэбна адмалёўка на GPU. Уключыце «Рэндэр з GPU» ў раздзеле «Налады → Пашыраныя налады»."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Відэа пакуль не прайграецца на тэлефонах."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

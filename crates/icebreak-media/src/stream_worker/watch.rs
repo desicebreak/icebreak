@@ -12,11 +12,11 @@ pub(super) struct Shows {
     pub(super) sound_only: bool,
 }
 
-/// Shows someone's stream: whole frames from the connection, decoded on
-/// the GPU the window draws on and sent there as they are, or off Linux
-/// decoded on the CPU and scaled down if they don't fit; and plays its
-/// sound. A stream nothing here decodes plays only its sound, and the
-/// window says so.
+/// Shows someone's stream: whole frames from the connection, decoded on the
+/// GPU the window draws on and sent there as they are, or off Linux, where
+/// no GPU takes their codec, decoded on the CPU and scaled down if they
+/// don't fit; and plays its sound. A stream nothing here decodes plays only
+/// its sound, and the window says so.
 pub(super) fn watch(
     server: StreamServer,
     mut writer: Writer,
@@ -30,21 +30,28 @@ pub(super) fn watch(
         _ => None,
     };
     let mut cpu = CpuWatch::open();
-    let decodes = match (&gpu, &cpu) {
-        _ if shows.sound_only => {
-            tracing::info!(
-                "the window draws on the CPU, which shows no video: only the sound plays"
-            );
-            vec![]
+    let decodes = if shows.sound_only {
+        tracing::info!("the window draws on the CPU, which shows no video: only the sound plays");
+        vec![]
+    } else {
+        // The GPU's codecs first, then any only the CPU decodes, such as VP8
+        // on Windows.
+        let mut decodes = gpu.as_ref().map_or_else(Vec::new, GpuWatch::decodes);
+        for codec in cpu.as_ref().map_or_else(Vec::new, CpuWatch::decodes) {
+            if !decodes.contains(&codec) {
+                decodes.push(codec);
+            }
         }
-        (Some(gpu), _) => gpu.decodes(),
-        (None, Some(cpu)) => cpu.decodes(),
-        (None, None) => vec![],
+        decodes
     };
     // Whether the window was told no decoder here takes the video.
     let mut undecodable = false;
+    // The codec the GPU last refused this kind of video in, such as 10-bit
+    // H264: only its keyframes are tried again, and nothing rests meanwhile,
+    // though the window takes no pictures.
+    let mut refused: Option<Codec> = None;
     if decodes.is_empty() && !shows.sound_only {
-        tracing::warn!("no GPU here decodes video: only the sound plays");
+        tracing::warn!("nothing here decodes video: only the sound plays");
         report(Report::Undecodable);
         undecodable = true;
     }
@@ -132,10 +139,13 @@ pub(super) fn watch(
         let Some(frame) = receiver.next(Duration::from_millis(100)) else {
             continue;
         };
+        if refused == Some(frame.codec) && !frame.keyframe {
+            continue;
+        }
         // Once nothing has shown the stream for a while, its frames aren't
         // decoded either. When the window takes its last picture again, the
         // decoder starts again at a keyframe, which it asks for.
-        if waiting.is_none() && unseen(&writer, gpu.as_mut()) {
+        if waiting.is_none() && refused.is_none() && unseen(&writer, gpu.as_mut()) {
             let since = *unseen_since.get_or_insert_with(Instant::now);
             if !resting && since.elapsed() >= REST_AFTER {
                 tracing::info!("nothing shows the stream; decoding stops until something does");
@@ -157,13 +167,13 @@ pub(super) fn watch(
         }
         // Decoded all the same until the decoder rests, since the frames
         // after it build on it, but not shown while nothing shows them.
-        let mut show = waiting.is_some() || !unseen(&writer, gpu.as_mut());
+        let mut show = waiting.is_some() || refused.is_some() || !unseen(&writer, gpu.as_mut());
         // Nor the ones the sound has passed, once a first one shows, when a
         // newer one is there to show instead: the last before a still screen
         // must not be left out.
         let at = Instant::now();
         skew = clocks.skew(frame.ssrc, frame.timestamp, at);
-        if waiting.is_none() && late.drops(skew, at) && receiver.more() {
+        if waiting.is_none() && refused.is_none() && late.drops(skew, at) && receiver.more() {
             skipped += u64::from(show);
             show = false;
         }
@@ -190,8 +200,27 @@ pub(super) fn watch(
                 decoded += 1;
                 size = made;
                 last = Some((frame.codec, on_gpu));
+                // The stream is of a kind that decodes again.
+                if refused.take().is_some() {
+                    undecodable = false;
+                    waiting = Some(at);
+                }
             }
             Ok(None) => continue,
+            Err(error) if GpuWatch::unsupported(&error) => {
+                failures += 1;
+                if refused.replace(frame.codec).is_none() {
+                    tracing::warn!(
+                        error = format!("{error:#}"),
+                        codec = ?frame.codec,
+                        "the stream's video doesn't decode here"
+                    );
+                    report(Report::Undecodable);
+                    undecodable = true;
+                    waiting = None;
+                }
+                continue;
+            }
             Err(error) => {
                 failures += 1;
                 // The first of a run, and then now and again.

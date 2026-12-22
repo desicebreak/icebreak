@@ -151,17 +151,19 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
         )
         .child(line(look))
         .child(
-            text_input(&w.forward_note, type_::ROW)
-                .key("forward/note")
-                .label(tr("Add an optional message..."))
-                .placeholder(tr("Add an optional message..."), look.faint)
-                .w_full()
-                .padding(8.0)
-                .fill(look.field)
-                .radius(6.0)
-                .color(look.text)
-                .on_edit(|w: &mut Window| &mut w.forward_note)
-                .on_submit(|w: &mut Window, _| send(w)),
+            w.message_input(
+                text_input(&w.forward_note, type_::ROW)
+                    .key("forward/note")
+                    .label(tr("Add an optional message..."))
+                    .placeholder(tr("Add an optional message..."), look.faint)
+                    .w_full()
+                    .padding(8.0)
+                    .fill(look.field)
+                    .radius(6.0)
+                    .color(look.text)
+                    .on_edit(|w: &mut Window| &mut w.forward_note)
+                    .on_submit(|w: &mut Window, _| send(w)),
+            ),
         )
         .child(
             row()

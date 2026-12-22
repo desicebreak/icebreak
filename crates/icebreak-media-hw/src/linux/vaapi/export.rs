@@ -1,46 +1,69 @@
-//! A VA surface as the DMA-BUF the window imports. Drivers export NV12 with
-//! each plane in a layer of its own (luma, then chroma), the one way every
-//! driver here exports, or in one layer of two planes.
+//! A VA surface as the DMA-BUF the window imports. Drivers export NV12 and
+//! P010 with each plane in a layer of its own (luma, then chroma), the one
+//! way every driver here exports, or in one layer of two planes.
 
 use anyhow::{Context, Result, bail};
 use libva::Surface;
 
-use crate::frame::{Color, DRM_FORMAT_MOD_INVALID, DRM_FORMAT_NV12, DmabufBuffer, DmabufPlane};
+use crate::frame::{
+    Color, DRM_FORMAT_MOD_INVALID, DRM_FORMAT_NV12, DRM_FORMAT_P010, DmabufBuffer, DmabufPlane,
+};
 
-/// DRM's one-channel and two-channel 8-bit formats: NV12's planes when a
-/// driver exports them as layers of their own. Intel's driver names the
-/// chroma plane GR88 and NVIDIA's RG88; both lay it out as NV12's, U then V,
-/// and the window reads the whole picture as NV12.
+/// DRM's one-channel and two-channel formats: the planes of NV12, and of
+/// P010 at 16 bits a sample, when a driver exports them as layers of their
+/// own. Intel's driver names the chroma plane GR and NVIDIA's RG; both lay
+/// it out as the whole format's, U then V, and the window reads the picture
+/// as that format.
 const DRM_FORMAT_R8: u32 = u32::from_le_bytes(*b"R8  ");
 const DRM_FORMAT_GR88: u32 = u32::from_le_bytes(*b"GR88");
 const DRM_FORMAT_RG88: u32 = u32::from_le_bytes(*b"RG88");
+const DRM_FORMAT_R16: u32 = u32::from_le_bytes(*b"R16 ");
+const DRM_FORMAT_GR1616: u32 = u32::from_le_bytes(*b"GR32");
+const DRM_FORMAT_RG1616: u32 = u32::from_le_bytes(*b"RG32");
+
+/// The format two one-plane layers make, luma then chroma.
+fn joined(luma: u32, chroma: u32) -> Option<u32> {
+    match (luma, chroma) {
+        (DRM_FORMAT_R8, DRM_FORMAT_GR88 | DRM_FORMAT_RG88) => Some(DRM_FORMAT_NV12),
+        (DRM_FORMAT_R16, DRM_FORMAT_GR1616 | DRM_FORMAT_RG1616) => Some(DRM_FORMAT_P010),
+        _ => None,
+    }
+}
 
 /// Exports `surface`, whose memory the driver must have by now, as the
-/// buffer `id` shown at `shown`.
-pub(super) fn export(surface: &Surface<()>, shown: (u32, u32), id: u64) -> Result<DmabufBuffer> {
+/// buffer `id` shown at `shown`, in `color`.
+pub(super) fn export(
+    surface: &Surface<()>,
+    shown: (u32, u32),
+    id: u64,
+    color: Color,
+) -> Result<DmabufBuffer> {
     let prime = surface
         .export_prime_separate()
         .context("VA-API didn't export its surface as a DMA-BUF")?;
-    // Each plane: its layer's plane index and the layer.
-    let planes: Vec<_> = match prime.layers.as_slice() {
-        [nv12] if nv12.drm_format == DRM_FORMAT_NV12 && nv12.num_planes == 2 => {
-            vec![(0, nv12), (1, nv12)]
-        }
-        [luma, chroma]
-            if luma.drm_format == DRM_FORMAT_R8
-                && [DRM_FORMAT_GR88, DRM_FORMAT_RG88].contains(&chroma.drm_format)
-                && luma.num_planes == 1
-                && chroma.num_planes == 1 =>
+    // The format, and each plane: its layer's plane index and the layer.
+    let exported = match prime.layers.as_slice() {
+        [both]
+            if [DRM_FORMAT_NV12, DRM_FORMAT_P010].contains(&both.drm_format)
+                && both.num_planes == 2 =>
         {
-            vec![(0, luma), (0, chroma)]
+            Some((both.drm_format, [(0, both), (1, both)]))
         }
-        layers => bail!(
-            "VA-API exported NV12 as {:?}",
-            layers
+        [luma, chroma] if luma.num_planes == 1 && chroma.num_planes == 1 => {
+            joined(luma.drm_format, chroma.drm_format)
+                .map(|fourcc| (fourcc, [(0, luma), (0, chroma)]))
+        }
+        _ => None,
+    };
+    let Some((fourcc, planes)) = exported else {
+        bail!(
+            "VA-API exported its picture as {:?}",
+            prime
+                .layers
                 .iter()
                 .map(|layer| (layer.drm_format, layer.num_planes))
                 .collect::<Vec<_>>()
-        ),
+        );
     };
     let object = |index: u8| {
         prime
@@ -68,10 +91,10 @@ pub(super) fn export(surface: &Surface<()>, shown: (u32, u32), id: u64) -> Resul
         .collect::<Result<Vec<_>>>()?;
     Ok(DmabufBuffer {
         id,
-        fourcc: DRM_FORMAT_NV12,
+        fourcc,
         width: shown.0,
         height: shown.1,
-        color: Color::BT601,
+        color,
         planes,
     })
 }

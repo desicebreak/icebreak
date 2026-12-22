@@ -141,6 +141,7 @@ pub fn page(w: &Window, key: &str, content: El) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         })
+        .scroll_margin(w.field_margin())
         .items_center()
         .child(
             col()

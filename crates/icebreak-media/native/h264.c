@@ -54,8 +54,8 @@ struct icebreak_h264 *icebreak_h264_new(unsigned width, unsigned height, unsigne
    * each one back until the next came, to learn how long it shows. */
   param->b_vfr_input = 0;
   param->i_threads = (int)threads;
-  /* A new viewer waits at most this long for a picture. */
-  param->i_keyint_max = (int)fps * 3;
+  /* A new viewer asks for a keyframe; this is for a request that got lost. */
+  param->i_keyint_max = (int)fps * 30;
   param->b_repeat_headers = 1;
   param->b_annexb = 1;
   param->rc.i_rc_method = X264_RC_ABR;

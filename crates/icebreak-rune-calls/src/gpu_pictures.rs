@@ -1,18 +1,20 @@
 //! Watched streams' pictures that stay on the GPU: the stream worker's
 //! DMA-BUFs, each buffer imported once, pushed to a surface Rune samples
-//! and converts from NV12 on the GPU. See docs/client/video.md.
+//! and converts from NV12 or P010 on the GPU, tone mapping HDR ones. See
+//! docs/client/video.md.
 
 use std::sync::Arc;
 
 use icebreak_media_hw::{
+    color::Range,
     display::{self, Display},
     linux::DmabufFrame,
 };
+use icebreak_model::frames::Frames;
 use icebreak_rune_kit::ui::call_video::{GpuBuffer, GpuStream};
-use rune::native_surface::{
-    Orient,
-    linux::{self as rune_linux, Dmabuf, DmabufBuffer, DmabufPlane},
-};
+use rune::native_surface::linux::{self as rune_linux, Dmabuf, DmabufBuffer, DmabufPlane};
+
+use crate::{colours::said, orient::orient};
 
 /// Tells the stream workers the GPU the window draws on, once Rune has
 /// made its device. True once it has.
@@ -32,6 +34,11 @@ pub fn note_display() -> bool {
         formats: rune_linux::import_formats(),
     });
     true
+}
+
+/// The newest picture of `frames`' worker, if one arrived.
+pub fn take(frames: &Frames) -> Option<DmabufFrame> {
+    frames.take_gpu()
 }
 
 /// Shows `frame` on `stream`; false if it couldn't.
@@ -90,41 +97,20 @@ fn push(frame: DmabufFrame, stream: &mut GpuStream) -> Result<(), String> {
     let hold = frame.hold;
     // The worker gets the buffer back once Rune has read it, or dropped
     // the picture unread for a newer one.
-    let picture = Dmabuf::new(imported).on_read(move |_| drop(hold));
+    let mut picture = Dmabuf::new(imported)
+        .with_color(said(source.color))
+        .with_full_range(source.color.range == Range::Full)
+        .on_read(move |_| drop(hold));
+    if let Some(peak) = source.color.peak_nits {
+        picture = picture.with_hdr_peak_nits(f32::from(peak));
+    }
     stream.pushed += 1;
     stream
         .surface
         .push_dmabuf_oriented(picture, stream.pushed, orient)
 }
 
-/// Rune's orientation for a picture turned `turns` quarter turns clockwise
-/// to stand upright, then mirrored left to right if `flip`.
-fn orient(turns: u8, flip: bool) -> Orient {
-    let turned = match turns % 4 {
-        1 => Orient::ROTATE_90_CW,
-        2 => Orient::ROTATE_180,
-        3 => Orient::ROTATE_270_CW,
-        _ => Orient::UP,
-    };
-    let [a, b, c, d] = turned.0;
-    // Mirrored in upright space: buffer = turned · flip.
-    if flip { Orient([-a, b, -c, d]) } else { turned }
-}
-
 #[cfg(test)]
 mod colour_tests;
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn turns_and_mirrors_as_the_sender_says() {
-        assert_eq!(orient(0, false), Orient::UP);
-        assert_eq!(orient(1, false), Orient::ROTATE_90_CW);
-        assert_eq!(orient(0, true), Orient::FLIP_H);
-        assert_eq!(orient(1, true), Orient::TRANSPOSE);
-        assert_eq!(orient(2, true), Orient::FLIP_V);
-        assert_eq!(orient(3, true), Orient::TRANSVERSE);
-    }
-}
+mod hdr_tests;

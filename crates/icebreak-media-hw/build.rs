@@ -1,7 +1,21 @@
-//! Compiles the Vulkan encoder's convert pass from WGSL to SPIR-V, with
-//! Rune's compiler, when the `vulkan` feature builds it.
+//! Compiles the C shim over FFmpeg's hardware decoders (VA-API's on Linux,
+//! Direct3D 11's on Windows), and the Vulkan encoder's convert pass from
+//! WGSL to SPIR-V with Rune's compiler, as the features ask.
+
+#[path = "../icebreak-model/build/clang_cl.rs"]
+mod clang_cl;
 
 fn main() {
+    // Windows decodes where the vendored FFmpeg is built: on x86-64.
+    println!("cargo::rustc-check-cfg=cfg(d3d11va)");
+    let windows = std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
+    if cfg!(feature = "d3d11va")
+        && windows
+        && std::env::var("DEP_FFMPEG_ENCODERS").as_deref() == Ok("1")
+    {
+        compile_d3d11va();
+        println!("cargo::rustc-cfg=d3d11va");
+    }
     if cfg!(feature = "vaapi") && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         let file = "src/linux/vaapi/codec.c";
         println!("cargo::rerun-if-changed={file}");
@@ -23,6 +37,24 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         compile_convert();
     }
+}
+
+/// `decode.c` against the vendored FFmpeg's headers, its symbols renamed as
+/// that build's are.
+fn compile_d3d11va() {
+    let file = "src/win/decode.c";
+    println!("cargo::rerun-if-changed={file}");
+    let folders = std::env::var_os("DEP_FFMPEG_INCLUDE").expect("ffmpeg-src's headers");
+    let rename = std::env::var("DEP_FFMPEG_RENAME").expect("ffmpeg-src's renames");
+    let mut build = cc::Build::new();
+    clang_cl::use_clang_cl(&mut build);
+    build.file(file).includes(std::env::split_paths(&folders));
+    if build.get_compiler().is_like_msvc() {
+        build.flag("/std:c17").flag(format!("/FI{rename}"));
+    } else {
+        build.flag("-std=c17").flag("-include").flag(&rename);
+    }
+    build.compile("icebreak_d3d11va");
 }
 
 /// Writes `convert.wgsl`, compiled with `sdr.wgsl` and with `tonemap.wgsl`,

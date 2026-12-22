@@ -64,6 +64,8 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(x264)");
     println!("cargo::rustc-check-cfg=cfg(dav1d)");
     println!("cargo::rustc-check-cfg=cfg(d3d11enc)");
+    // Watched streams decode on the GPU through Direct3D 11 there too.
+    println!("cargo::rustc-check-cfg=cfg(d3d11va)");
     if std::env::var_os("CARGO_FEATURE_DISCORD").is_none() {
         return;
     }
@@ -84,6 +86,7 @@ fn main() {
         if target_os == "windows" {
             ffmpeg.file("native/hwenc_d3d11.c");
             println!("cargo:rustc-cfg=d3d11enc");
+            println!("cargo:rustc-cfg=d3d11va");
         }
         let folders = std::env::var_os("DEP_FFMPEG_INCLUDE").expect("ffmpeg-src's headers");
         ffmpeg.includes(std::env::split_paths(&folders));

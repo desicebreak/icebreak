@@ -5,7 +5,7 @@
 use icebreak_protocol::backend::{FieldKind, IN_FILE, QR, SignInField, SignInLink, SignInStep};
 use icebreak_rune_kit::widgets::{Kind, button_with};
 use icebreak_text::i18n::tr;
-use rune::{Autocapitalize, Autofill, El};
+use rune::{Autocapitalize, Autofill, El, EnterKeyHint};
 
 use super::*;
 
@@ -50,8 +50,19 @@ pub(crate) fn form_fields(
             FieldKind::Password => input.autofill(Autofill::CurrentPassword),
             FieldKind::Text | FieldKind::Url => input,
         };
-        if at + 1 == fields.len() {
-            input = input.on_submit(move |w: &mut Window, _| submit_form(w, network));
+        match fields.get(at + 1) {
+            None => input = input.on_submit(move |w: &mut Window, _| submit_form(w, network)),
+            // A phone's keyboard says Next, which goes to the next field.
+            Some(next) if w.compact() => {
+                let next = next.key;
+                input = input.on_submit(move |_: &mut Window, tx| {
+                    tx.focus(format!("signin/{next}"), false);
+                });
+            }
+            Some(_) => {}
+        }
+        if w.compact() {
+            input = keyboard_key(input, at + 1 == fields.len());
         }
         form = form
             .child(
@@ -104,7 +115,7 @@ pub(crate) fn token_field(
     let Some(edit) = w.areas.servers.sign_in.get(network, key) else {
         return el();
     };
-    text_input(edit, type_::BODY)
+    let input = text_input(edit, type_::BODY)
         .key("signin/token")
         .label(tr(label))
         .placeholder(tr(label), look.faint)
@@ -114,7 +125,22 @@ pub(crate) fn token_field(
         .radius(8.0)
         .fill(look.field)
         .on_edit(move |w: &mut Window| w.areas.servers.sign_in.edit(network, key))
-        .on_submit(move |w: &mut Window, _| send_token(w, network, key))
+        .on_submit(move |w: &mut Window, _| send_token(w, network, key));
+    if w.compact() {
+        keyboard_key(input, true)
+    } else {
+        input
+    }
+}
+
+/// On a phone a sign-in field is one line, so the keyboard's key moves on to
+/// the next field or sends the form rather than adding a line.
+fn keyboard_key(input: El, last: bool) -> El {
+    input.single_line().enter_key_hint(if last {
+        EnterKeyHint::Go
+    } else {
+        EnterKeyHint::Next
+    })
 }
 
 /// The token's button, which sends it once something is pasted.

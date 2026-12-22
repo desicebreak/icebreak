@@ -1,0 +1,39 @@
+--- a/crates/rune-media-surface/src/native_surface/video.wgsl
++++ b/crates/rune-media-surface/src/native_surface/video_vulkan.wgsl
+@@ -83,9 +83,25 @@
+     if ys <= 0.0 { return vec3<f32>(0.0); }
+     return scene * (safe_pow(ys, 0.2) * HLG_PEAK_SCALE);
+ }
++// Icebreak: on an SDR target, HDR is tone mapped as Icebreak's screen share tone maps an HDR
++// screen (icebreak-media-hw's `tonemap.wgsl`), so a watched and a shared picture look alike: in
++// BT.709's primaries, light up to 0.9 of SDR white (1.0) is shown as it is, and what is
++// brighter rolls off along a shoulder that reaches white at the content's peak, all three
++// channels together so the hue stays.
++const KNEE: f32 = 0.9;
++fn shoulder(c: vec3<f32>) -> vec3<f32> {
++    let brightest = max(c.r, max(c.g, c.b));
++    if brightest <= KNEE { return c; }
++    let above = (brightest - KNEE) / (1.0 - KNEE);
++    let top = max((u.hdr.x - KNEE) / (1.0 - KNEE), 1.0);
++    let mapped = KNEE + (1.0 - KNEE) * above * (1.0 + above / (top * top)) / (1.0 + above);
++    return c * (min(mapped, 1.0) / brightest);
++}
+ // ITU-R BT.2390-10 §5.4.1 Hermite spline EETF on max(r, g, b) in source linear gamut.
+ fn tone_map_bt2390(rgb: vec3<f32>) -> vec3<f32> {
+     let c = max(rgb, vec3<f32>(0.0));
++    // Icebreak: an SDR target's HDR is rolled off by `shoulder`, after the gamut.
++    if u.hdr.y <= 1.0 { return c; }
+     let peak = max(c.r, max(c.g, c.b));
+     if peak <= 0.0 { return vec3<f32>(0.0); }
+     let content_edr = u.hdr.x;
+@@ -157,6 +173,10 @@
+         }
+     }
+     lin = apply_gamut(lin, color_flags);
++    // Icebreak: see `shoulder`.
++    if mode >= 6u && u.hdr.y <= 1.0 {
++        lin = shoulder(max(lin, vec3<f32>(0.0)));
++    }
+     if mode == 2u || mode == 3u || mode == 5u || mode == 7u || mode == 9u {
+         return srgb_encode(lin);
+     }

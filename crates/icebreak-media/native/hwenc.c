@@ -93,8 +93,8 @@ void icebreak_hwenc_settings(AVCodecContext* codec, unsigned codec_id, unsigned 
     codec->height = (int)height;
     codec->time_base = (AVRational){1, (int)fps};
     codec->framerate = (AVRational){(int)fps, 1};
-    /* A new viewer waits at most this long for a picture. */
-    codec->gop_size = (int)fps * 3;
+    /* A new viewer asks for a keyframe; this is for a request that got lost. */
+    codec->gop_size = (int)fps * 30;
     codec->max_b_frames = 0;
     /* libyuv and the shaders convert captured pixels with BT.601's limited
      * range. */
@@ -203,7 +203,8 @@ static int open_encoder(struct icebreak_hwenc* h, const AVCodec* found, struct v
         if (codec_id == CODEC_H264) {
             av_opt_set(options, "profile", "main", 0);
             av_opt_set_int(options, "bf", 0, 0);
-            av_opt_set_int(options, "header_spacing", codec->gop_size, 0);
+            /* At most 1000 frames. */
+            av_opt_set_int(options, "header_spacing", codec->framerate.num * 3, 0);
         }
         h->poll = 1;
     } else {

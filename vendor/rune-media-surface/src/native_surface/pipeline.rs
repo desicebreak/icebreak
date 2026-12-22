@@ -36,8 +36,15 @@ use importer::Imported;
 use rune_core::Blend;
 
 /// The video pass's shader; on Windows its DX12 bytecode ships precompiled (`dxbc.rs`).
-#[cfg(any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface"))]
+#[cfg(all(
+    not(any(target_os = "linux", target_os = "android")),
+    any(not(all(target_arch = "wasm32", target_os = "unknown")), feature = "web-surface")
+))]
 pub(super) const WGSL: &str = include_str!("video.wgsl");
+// Icebreak: Linux and Android tone map HDR as Icebreak's screen share does. The SPIR-V archive
+// is built from this file, so the other platforms' bytecode still matches `video.wgsl`.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+pub(super) const WGSL: &str = include_str!("video_vulkan.wgsl");
 
 #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(feature = "web-surface")))]
 #[doc(hidden)]

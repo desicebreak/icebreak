@@ -122,7 +122,10 @@ Windows too.
 
 Sharing, watching and playing a video run in the stream worker, as on Linux:
 Icebreak starts its own executable with `--stream-worker`, which writes its logs
-where Icebreak does: Icebreak's console, or Icebreak's log file. The video frames reach
+where Icebreak does: Icebreak's console, or Icebreak's log file. On x64 a watched
+stream decodes on the graphics card, and its pictures reach the window in
+shared textures ([how](client/video.md#watching-a-stream-on-windows)). Other
+video frames reach
 the window through a temporary file both processes map. Windows won't delete
 a mapped file, so there Icebreak creates it with `FILE_FLAG_DELETE_ON_CLOSE` and
 `FILE_ATTRIBUTE_TEMPORARY`, which keeps it in memory while it fits, and
@@ -193,6 +196,34 @@ there:
 
 If anything is wrong, send `icebreak.log`: the share says which path it took,
 and why it left the card's.
+
+### Watching on the graphics card
+
+A watched stream decodes on the card the window draws on
+([how](client/video.md#watching-a-stream-on-windows)). Wine has no Direct3D
+video device, so only a real Windows PC tests it. Check there, on each of an
+NVIDIA, AMD and Intel card there is to hand:
+
+1. Watch a stream from Discord's own client. It should show, and the Stream
+   tab should say "D3D11VA on the GPU", name the card, and say "GPU buffers".
+   Compare the worker's and Icebreak's processor use with the released
+   build.
+2. Colours should match the sharer's screen: greys neutral, black black,
+   white white, and no green or purple edges.
+3. Watch H.265 and AV1 streams, and a 10-bit or HDR one if a sharer can make
+   one (another Icebreak on an HDR screen).
+4. Resize the window, move it between screens and, with two cards, between a
+   screen on each; minimize it for a minute and restore it. The picture should
+   come back within a second or two.
+5. Watch two streams at once, then stop and start watching several times: the
+   worker's and Icebreak's memory, system and graphics, should settle.
+6. Reset the graphics driver (Win+Ctrl+Shift+B) while watching: the picture
+   should come back.
+7. With "Render with the GPU" off, a stream should say that video needs the
+   GPU renderer, unless it comes as VP8.
+
+If anything is wrong, send `icebreak.log`: it names the GPU's decoders and
+why a picture didn't decode or show.
 
 ## Cameras on Windows
 

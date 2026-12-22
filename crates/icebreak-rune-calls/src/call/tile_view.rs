@@ -109,21 +109,32 @@ pub fn watch_status(watching: &Watching) -> String {
         return tr("Waiting for stream...").to_owned();
     }
     if watching.undecodable {
-        return tr("This stream's video can't be decoded on this computer.").to_owned();
+        return if cfg!(any(target_os = "android", target_os = "ios")) {
+            tr("This stream's video can't play on phones yet.").to_owned()
+        } else {
+            // Windows' CPU renderer shows only what the CPU decodes: say
+            // what turns the rest on.
+            video_unavailable()
+                .filter(|_| cfg!(all(windows, target_arch = "x86_64")))
+                .unwrap_or_else(|| {
+                    tr("This stream's video can't be decoded on this computer.").to_owned()
+                })
+        };
     }
     if watching.opening {
         i18n::fill(tr("Connecting to {}'s stream..."), &[&watching.name])
-    } else if let Some(why) = video_unavailable() {
+    } else if let Some(why) = video_unavailable().filter(|_| cfg!(target_os = "linux")) {
         why
     } else {
         i18n::fill(tr("Waiting for {}'s picture..."), &[&watching.name])
     }
 }
 
-/// Why no stream's video shows in this window, if none can: on Linux,
-/// where video decodes on the GPU, the CPU renderer shows none.
+/// Why no stream's video shows in this window, if none can: where video
+/// decodes on the GPU (Linux, and Windows but for VP8), the CPU renderer
+/// shows none.
 fn video_unavailable() -> Option<String> {
-    if !cfg!(target_os = "linux") {
+    if !cfg!(any(target_os = "linux", windows)) {
         return None;
     }
     let shown = display::get()?;
@@ -249,7 +260,7 @@ pub fn tile(
             menu = Some(person.id.clone());
             let content = if let Some(watching) = watched(&person.id) {
                 stop = Some(person.id.clone());
-                match w.call_video.watching_frames.get(&person.id) {
+                match w.call_video.watched_picture(watching) {
                     Some(picture) => {
                         zooms = true;
                         stream_frame(picture)
@@ -281,7 +292,7 @@ pub fn tile(
                 stream_frame(picture)
             } else if let Some(watching) = streaming {
                 stop = Some(person.id.clone());
-                match w.call_video.watching_frames.get(&person.id) {
+                match w.call_video.watched_picture(watching) {
                     Some(picture) => {
                         zooms = true;
                         stream_frame(picture)

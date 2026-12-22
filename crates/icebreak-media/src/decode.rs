@@ -2,7 +2,7 @@
 //! through native/decode.c; AV1 with
 //! dav1d, through native/av1.c; and H265 with the HEVC decoder of
 //! vendor/ffmpeg-src's FFmpeg, through native/hevc.c, where it's built.
-//! iOS decodes VP8 alone here.
+//! For streams, iOS decodes VP8 alone here, and Android nothing yet.
 
 use std::ffi::{c_int, c_uchar, c_uint};
 
@@ -67,12 +67,12 @@ type FreeFn = unsafe extern "C" fn(*mut Raw);
 /// The codecs a viewer tells Discord it decodes, most wanted first: AV1
 /// everywhere, H265 only where FFmpeg's HEVC decoder is built in with its
 /// assembly, on Windows and Linux x86-64. aarch64's is built without, which
-/// makes H265 cost several times H264, so it plays only files there. Android
-/// has only AV1: its libwebrtc has no FFmpeg for the others. iOS has only VP8:
-/// its libwebrtc has no FFmpeg either, and no codec but VP8 runs in software
-/// on a phone.
+/// makes H265 cost several times H264, so it plays only files there. A phone
+/// runs no codec but VP8 in software: iOS has only that, and Android, whose
+/// libwebrtc has no FFmpeg to decode it with, has none until hardware
+/// decoding comes.
 pub const DECODES: &[Codec] = if cfg!(target_os = "android") {
-    &[Codec::Av1]
+    &[]
 } else if cfg!(target_os = "ios") {
     &[Codec::Vp8]
 } else if cfg!(all(hevcdec, not(target_arch = "aarch64"))) {

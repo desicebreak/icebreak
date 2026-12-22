@@ -82,9 +82,39 @@ pub struct Capabilities {
     /// VP8 is receive-only. Older capability records predate the probe.
     #[serde(default)]
     pub vp8: Support,
+    /// The codecs whose 10-bit streams decode into pictures the window
+    /// shows, most wanted first. Services don't declare it: Discord's codec
+    /// lists say nothing of depth.
+    #[serde(default)]
+    pub ten_bit: Vec<VideoCodec>,
 }
 
 impl Capabilities {
+    /// A GPU that decodes those of `codecs` it says it does: `decodes` is
+    /// asked of each at 8 bits, and at 10. A codec counts at 8 bits, which
+    /// every stream starts in; its 10-bit streams only beside them.
+    pub fn decoding(
+        gpu: String,
+        codecs: &[VideoCodec],
+        mut decodes: impl FnMut(VideoCodec, bool) -> bool,
+    ) -> Self {
+        let mut capabilities = Self {
+            gpu,
+            ..Self::default()
+        };
+        let wanted = VideoCodec::ALL.into_iter();
+        for codec in wanted.filter(|codec| codecs.contains(codec)) {
+            if !decodes(codec, false) {
+                continue;
+            }
+            capabilities.support_mut(codec).decode = true;
+            if decodes(codec, true) {
+                capabilities.ten_bit.push(codec);
+            }
+        }
+        capabilities
+    }
+
     pub fn support(&self, codec: VideoCodec) -> Support {
         match codec {
             VideoCodec::H264 => self.h264,
@@ -161,6 +191,7 @@ mod tests {
                 encode: false,
             },
             vp8: Support::default(),
+            ten_bit: vec![VideoCodec::Av1, VideoCodec::H265],
         }
     }
 
@@ -194,6 +225,28 @@ mod tests {
         assert!(none.declared().is_empty());
         assert!(!none.video(Direction::Decode));
         assert!(VideoCodec::Av1.hardware_only() && !VideoCodec::Vp9.hardware_only());
+    }
+
+    #[test]
+    fn a_probe_offers_what_decodes_and_10_bit_only_beside_8() {
+        use VideoCodec::{Av1, H264, H265};
+        // As an older GPU: no AV1, no 10-bit H264, HEVC to 10 bits; and one
+        // that claims AV1 at 10 bits only.
+        let gpu =
+            Capabilities::decoding(
+                "GPU".into(),
+                &[H264, H265, Av1],
+                |codec, ten_bit| match codec {
+                    Av1 => ten_bit,
+                    H265 => true,
+                    _ => !ten_bit,
+                },
+            );
+        assert_eq!(gpu.codecs(Direction::Decode), [H265, H264]);
+        assert_eq!(gpu.ten_bit, [H265]);
+        assert!(gpu.codecs(Direction::Encode).is_empty());
+        let none = Capabilities::decoding("GPU".into(), &[H264], |_, _| false);
+        assert!(none.declared().is_empty());
     }
 
     #[test]

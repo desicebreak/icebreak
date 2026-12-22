@@ -41,6 +41,7 @@ mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
 mod mobile_signin;
+mod mobile_typing;
 mod name_fonts;
 mod peek;
 mod people;
@@ -89,6 +90,7 @@ mod viewer_zoom;
 mod voice;
 
 use crate::window::Window;
+use crate::window::keys::WindowKeys;
 use icebreak_rune_kit::client::Client;
 
 fn preview() -> Runtime<Window> {
@@ -129,6 +131,8 @@ fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     let spec = crate::app_spec();
     let mut runtime = crate::keybinds_heard::hear_keys(App::new(spec))
         .on_modifiers(Window::on_modifiers)
+        // As Android hands Back to the window.
+        .on_back_gesture(Window::on_back_gesture)
         .init(move || Window::new(client))
         .headless_runtime(
             crate::SIZE,

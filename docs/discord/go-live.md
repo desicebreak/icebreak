@@ -64,8 +64,23 @@ names a deleted file once a rebuild or update replaces it. Frames reach the UI t
 file in the runtime directory. The file is unlinked once the worker opens it.
 Windows won't delete a mapped file, so there it's a temporary file that
 Windows deletes once both processes close it.
-The worker's standard error goes to Icebreak's log file. If its output ends
-without an `ended` report, as when it crashes, the popup says "Screen sharing
+
+Android and iOS don't let an app start its own program again, so there the
+same job (`serve::work`) runs on a thread (`stream_worker::thread`): the job,
+the controls and the reports cross channels, and the frames are an anonymous
+mapping both sides hold, with nothing copied or written to disk. A thread
+can't be killed. A dropped `Worker` tells it to stop and closes its controls,
+and the job looks between frames; after 2 s (`STOP_WAIT`) the thread is left
+to finish by itself, with a warning. A job that panics fails as a process
+that dies does: the same message shows, the warning says `panicked: …`, and
+Icebreak goes on. Memory a job frees stays with Icebreak's allocator rather
+than going back to the system at once, as a process's does.
+`ICEBREAK_STREAM_WORKER=thread` runs a desktop this way, which the tests in
+`stream_worker/tests/transport.rs` do. What a phone plays is in
+[video](../client/video.md#on-a-phone).
+
+A worker process's standard error goes to Icebreak's log file. If its output
+ends without an `ended` report, as when it crashes, the popup says "Screen sharing
 stopped unexpectedly." and Icebreak logs a warning, "the stream worker ended
 without saying why", with how it exited (`exit="signal=11 (SIGSEGV)"` on Unix,
 the exit code on Windows), the job (`share`, `watch`, `play` or `glance`), the
@@ -160,7 +175,7 @@ encryption. Icebreak offers H264, and AV1 then H265 before it where the GPU
 encodes them ([Encoding on the GPU](#encoding-on-the-gpu)), and announces its
 size with op 12, again whenever someone connects. Off Linux, H264 frames come from x264 (`vendor/x264-src`,
 built from source) through FFmpeg on Windows x64 and through `native/h264.c`
-on other platforms where no GPU encodes, with a keyframe at least every 3 s
+on other platforms where no GPU encodes, with a keyframe at least every 30 s
 and whenever RTCP asks for one, at most one a half second: every viewer who
 lost the same packet asks at once, and a keyframe is many times a frame, so a
 run of them at a rate that just dropped would be lost in its turn; [Choosing the H264
@@ -475,9 +490,15 @@ connects as a viewer, offers the codecs it decodes, and asks for video with
 op 15. On Linux these are the AV1, H265, H264 and VP9 of the GPU the window
 draws on, decoded in hardware; a worker with none, or whose window draws on
 the CPU, offers no video and plays only the sound, and the tile says why
-([video on the GPU](../client/video.md)). Off Linux it offers AV1, H265,
-H264 and VP8, decoded on the CPU (H265 only where it's built with its
-assembly, on Windows x86-64; an iOS build offers VP8 alone). It
+([video on the GPU](../client/video.md)). A 10-bit, PQ or HLG stream in
+those decodes the same way and is [tone mapped to
+SDR](../client/video.md#hdr-and-10-bit-streams); one of a kind the GPU
+doesn't decode, such as 10-bit H264, plays only its sound and the tile says
+so. On Windows x86-64 it offers what the window's GPU decodes of AV1, H265
+and H264, then VP8, decoded on the CPU ([watching on
+Windows](../client/video.md#watching-a-stream-on-windows)). Elsewhere it
+offers AV1, H265, H264 and VP8, decoded on the CPU (H265 only where it's
+built with its assembly; an iOS build offers VP8 alone). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
 The first media packet starts the sequence. Padding can't start it, and
@@ -541,7 +562,9 @@ connect, at the default level, the experiments the server's ready message
 offered and the bandwidth estimation experiment its session description
 picked, if any. On Linux, the GPU the window draws on decodes the codecs it
 has and the window draws its pictures as they are
-([video on the GPU](../client/video.md)). Off Linux the worker decodes with libvpx or with the FFmpeg H264 decoder in
+([video on the GPU](../client/video.md)), and on Windows x86-64 the GPU
+decodes AV1, H265 and H264 through Direct3D 11. What the CPU decodes (VP8
+there; every codec on other systems) it does with libvpx or with the FFmpeg H264 decoder in
 libwebrtc's archive (`native/decode.c`), AV1 with the dav1d in the same
 archive (`native/av1.c`), a picture out for each frame in, or H265 with the
 HEVC decoder of `vendor/ffmpeg-src`'s FFmpeg (`native/hevc.c`), which
@@ -638,7 +661,8 @@ and whether the lips match, hasn't been checked.
 The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
 DAVE, and streams its recordings to viewers, with sender reports for their
 picture and sound; its header lists the controls that add a viewer, change a
-stream's codec or make its picture lag its sound.
+stream's codec or recording (such as a 10-bit HDR one) or make its picture
+lag its sound.
 
 ## Sharing on the graphics card on Windows
 
@@ -763,7 +787,7 @@ and the Arch package lists it as optional.
 
 The settings match x264's where they can: low-latency tuning (NVENC's p4
 preset, `ll`; AMF's `lowlatency` usage and balanced preset), no B-frames, a
-frame out for each frame in, Main profile, keyframes every 3 seconds and when
+frame out for each frame in, Main profile, keyframes every 30 seconds and when
 asked, and variable bitrate capped at the target over half a second, which
 leaves a calm screen below the cap rather than padding it. NVENC and AMF
 change their bitrate as they run, without the IDR frame FFmpeg would

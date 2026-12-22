@@ -132,3 +132,7 @@ livekit.workspace = true
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 serde_json.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+# The files the captured sound is written to.
+tempfile.workspace = true

@@ -477,7 +477,7 @@ msgstr "Tambahkan tema dari URL"
 msgid "Add an account"
 msgstr "Tambahkan akun"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Add an emoji"
 msgstr "Tambahkan emoji"
 
@@ -1329,7 +1329,7 @@ msgstr "Terapkan Filter"
 msgid "Apply, update or remove the themes you have."
 msgstr "Terapkan, perbarui atau hapus tema yang Anda miliki"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Apps"
 msgstr "Aplikasi"
 
@@ -3959,7 +3959,7 @@ msgstr "Sembunyikan saluran yang dihentikan"
 msgid "Hide post guidelines"
 msgstr "Sembunyikan pedoman posting"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Hide preview"
 msgstr "Sembunyikan pratinjau"
 
@@ -6311,7 +6311,7 @@ msgstr "Buka obrolan"
 msgid "Open Discord links in Icebreak"
 msgstr "Buka tautan Discord di Icebreak"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open GIF picker"
 msgstr "Buka picker GIF"
 
@@ -6351,7 +6351,7 @@ msgstr "Buka Server"
 msgid "Open Soundboard"
 msgstr "Buka Soundboard"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open sticker picker"
 msgstr "Buka picker stiker"
 
@@ -6740,7 +6740,7 @@ msgstr "Saya yakin Anda tidak ingin melakukannya"
 msgid "Preview"
 msgstr "Pratinjau"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Preview formatting"
 msgstr "Tampilkan format"
 
@@ -7376,7 +7376,7 @@ msgstr "Pengaturan Keamanan"
 msgid "Sakura"
 msgstr "Sakura"
 
-#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Save"
 msgstr "Simpan"
 
@@ -7632,7 +7632,7 @@ msgstr "Pilih tempat Anda ingin membagikan pesan ini."
 msgid "Select…"
 msgstr "Pilih…"
 
-#: crates/icebreak-rune-composer/src/forward.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-kit/src/window_mobile.rs
 msgid "Send"
 msgstr "Kirim"
 
@@ -9216,6 +9216,10 @@ msgstr "Pengaturan ini secara otomatis dinonaktifkan karena pengaturan Reduced M
 msgid "This stream's video can't be decoded on this computer."
 msgstr "Video siaran ini tidak bisa didekode di komputer ini."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "Video siaran ini belum bisa diputar di ponsel."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Ini berlaku saat Icebreak dijalankan lagi."
@@ -10019,6 +10023,10 @@ msgstr "Video dan stream"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "Video memerlukan perender GPU. Aktifkan Tampilkan dengan GPU di Pengaturan → Lanjutan."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Video belum bisa diputar di ponsel."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

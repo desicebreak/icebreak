@@ -224,14 +224,21 @@ fn request_bar(w: &Window, title: &str) -> El {
 }
 
 /// A square icon button of the composer, its words in a tooltip.
-fn tool(w: &Window, key: &str, label: &str, icon: &'static Icon, lit: bool, on: bool) -> El {
+pub(super) fn tool(
+    w: &Window,
+    key: &str,
+    label: &str,
+    icon: &'static Icon,
+    lit: bool,
+    on: bool,
+) -> El {
     let look = &w.look;
     let mut button = row()
         .key(key.to_owned())
         .role("button")
         .label(label)
         .help(label)
-        .size(32.0, 32.0)
+        .size(w.tap(32.0), w.tap(32.0))
         .center()
         .radius(8.0)
         .fill(if lit { look.active } else { look.field })
@@ -273,7 +280,8 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         .radius(8.0)
         .fill(look.field);
     if !inert {
-        field = field
+        field = w
+            .message_input(field)
             .on_edit(|w: &mut Window| &mut w.composer)
             .on_input_key(|w: &mut Window, event, tx| {
                 w.emoji_key(event, tx) || w.composer_steps_in(event, tx)
@@ -314,14 +322,18 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
             .on_press(crate::plus_menu::press)
         } else {
             el().key("composer/tools-disabled")
-                .size(32., 32.)
+                .size(w.tap(32.), w.tap(32.))
                 .center()
                 .child(icons::draw(&icons::ADD, 22., look.faint))
         });
     }
     input_row = input_row.child(field);
     if !inert {
-        input_row = buttons(w, room, input_row, &chrome);
+        input_row = if w.compact() {
+            super::phone::buttons(w, input_row, chrome.enabled)
+        } else {
+            buttons(w, room, input_row, &chrome)
+        };
     }
     let mut frame = col().key("composer/frame").w_full();
     if let Some(strip) = strip(w, &chrome) {

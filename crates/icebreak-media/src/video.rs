@@ -12,6 +12,8 @@ use std::{
 use anyhow::{Context, Result, bail};
 
 pub use crate::decoders::fit;
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+mod phone;
 use icebreak_model::chat::{AnimationReader, Picture, Pixels};
 
 #[repr(C)]
@@ -152,8 +154,12 @@ pub enum Next {
 /// A video file being decoded.
 pub struct Video<'a> {
     raw: *mut Raw,
+    /// A sound file on a phone, which rune-audio reads in FFmpeg's place;
+    /// `raw` is null then.
+    #[cfg(any(target_os = "android", target_os = "ios", test))]
+    phone: Option<Box<phone::Sound>>,
     /// Boxed twice so FFmpeg holds a thin pointer that stays put.
-    _source: Box<Box<dyn Source + 'a>>,
+    _source: Option<Box<Box<dyn Source + 'a>>>,
     pub width: u32,
     pub height: u32,
     /// How long it plays, when the file says.
@@ -188,6 +194,11 @@ impl<'a> Video<'a> {
 
     /// Opens what `sound` asks for, as video.c's `icebreak_video_open` takes it.
     fn open_as(source: impl Source + 'a, sound: c_int, threads: usize) -> Option<Self> {
+        // Android's and iOS's libraries have no FFmpeg to read a sound with.
+        #[cfg(any(target_os = "android", target_os = "ios"))]
+        if sound == SOUND_ONLY {
+            return Self::open_phone_sound(source);
+        }
         let mut source: Box<Box<dyn Source + 'a>> = Box::new(Box::new(source));
         let mut info = Info::default();
         // SAFETY: the source stays boxed in the video for as long as FFmpeg reads it.
@@ -206,12 +217,31 @@ impl<'a> Video<'a> {
         }
         Some(Self {
             raw,
-            _source: source,
+            _source: Some(source),
+            #[cfg(any(target_os = "android", target_os = "ios", test))]
+            phone: None,
             width: info.width as u32,
             height: info.height as u32,
             duration_ms: u64::try_from(info.duration_ms).ok(),
             sound: (info.sample_rate > 0 && info.channels > 0)
                 .then_some((info.sample_rate as u32, info.channels as usize)),
+        })
+    }
+
+    /// [`Self::open_sound`] as a phone does it.
+    #[cfg(any(target_os = "android", target_os = "ios", test))]
+    fn open_phone_sound(mut source: impl Source + 'a) -> Option<Self> {
+        let phone = phone::Sound::open(&mut source)
+            .inspect_err(|error| tracing::debug!(error = format!("{error:#}"), "no sound"))
+            .ok()?;
+        Some(Self {
+            raw: std::ptr::null_mut(),
+            _source: None,
+            width: 0,
+            height: 0,
+            duration_ms: Some(phone.duration_ms()),
+            sound: Some((phone.rate, phone.channels)),
+            phone: Some(Box::new(phone)),
         })
     }
 
@@ -236,6 +266,13 @@ impl<'a> Video<'a> {
     }
 
     fn next(&mut self, pictures: bool) -> Result<Option<Next>> {
+        #[cfg(any(target_os = "android", target_os = "ios", test))]
+        if let Some(phone) = &mut self.phone {
+            return Ok(Some(match phone.next() {
+                Some(time) => Next::Sound(Some(time)),
+                None => Next::End,
+            }));
+        }
         let mut time_ms = -1;
         // SAFETY: the native decoder owns the live handle in `raw`. It
         // writes the timestamp through `time_ms` only during this call.
@@ -278,6 +315,14 @@ impl<'a> Video<'a> {
     /// The sound [`Self::decode`] gave last. Its rate and channels can
     /// differ from what the file said when it opened.
     pub fn sound(&self) -> Sound<'_> {
+        #[cfg(any(target_os = "android", target_os = "ios", test))]
+        if let Some(phone) = &self.phone {
+            return Sound {
+                rate: phone.rate,
+                channels: phone.channels,
+                samples: phone.chunk(),
+            };
+        }
         let (mut frames, mut rate, mut channels) = (0, 0, 0);
         // SAFETY: the samples stay in the video until the next call on it,
         // which borrowing self forbids meanwhile, and hold `frames` of
@@ -302,6 +347,11 @@ impl<'a> Video<'a> {
     /// Moves to the last keyframe at or before `time_ms`; what comes before
     /// that time is for the caller to skip.
     pub fn seek(&mut self, time_ms: u64) -> Result<()> {
+        #[cfg(any(target_os = "android", target_os = "ios", test))]
+        if let Some(phone) = &mut self.phone {
+            phone.seek(time_ms);
+            return Ok(());
+        }
         // SAFETY: raw is a live video.
         if unsafe { icebreak_video_seek(self.raw, time_ms as i64) } < 0 {
             bail!("could not move to {time_ms} ms in the video");
@@ -312,8 +362,12 @@ impl<'a> Video<'a> {
 
 impl Drop for Video<'_> {
     fn drop(&mut self) {
-        // SAFETY: raw came from icebreak_video_open and is freed once, before its source.
-        unsafe { icebreak_video_free(self.raw) };
+        // A sound file on a phone holds no FFmpeg video.
+        if !self.raw.is_null() {
+            // SAFETY: raw came from icebreak_video_open and is freed once,
+            // before its source.
+            unsafe { icebreak_video_free(self.raw) };
+        }
     }
 }
 

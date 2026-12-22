@@ -1,23 +1,39 @@
-//! Icebreak: `NV12` in NVIDIA's block-linear layout, imported one plane per image.
+//! Icebreak: `NV12` and `P010` in NVIDIA's block-linear layout, imported one plane per image.
 //!
 //! NVIDIA's driver reads the chroma of a `G8_B8R8_2PLANE_420_UNORM` image imported from a
 //! dmabuf as zeros when the planes come in two dmabufs, and mis-detiles it when they share one.
 //! mpv and GStreamer import such buffers one plane per image instead: luma as `R8`, chroma as
-//! `RG8`, each from its plane's file, offset, pitch and modifier. This does the same, and the
-//! YUV pass samples the two images directly, as it samples the copy fallback's two textures.
+//! `RG8` (`R16` and `RG16` for `P010`, which fails the same way), each from its plane's file,
+//! offset, pitch and modifier. This does the same, and the YUV pass samples the two images
+//! directly, as it samples the copy fallback's two textures.
 
 use super::DmabufBuffer;
 use super::vulkan;
 use crate::native_surface::dmabuf_format::{
-    BarrierAspects, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12,
+    BarrierAspects, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12, DRM_FORMAT_P010,
 };
 use crate::native_surface::pipeline;
 use rune_gpu::vk;
 
-/// The modifiers this device imports and samples as single-plane `R8` and `RG8` images.
+/// The two images a biplanar buffer's planes are imported as: luma, then chroma.
+fn plane_formats(fourcc: u32) -> Option<[(vk::Format, rune_gpu::TextureFormat); 2]> {
+    use rune_gpu::TextureFormat as Texture;
+    match fourcc {
+        DRM_FORMAT_NV12 => {
+            Some([(vk::Format::R8_UNORM, Texture::R8Unorm), (vk::Format::R8G8_UNORM, Texture::Rg8Unorm)])
+        }
+        DRM_FORMAT_P010 => Some([
+            (vk::Format::R16_UNORM, Texture::R16Unorm),
+            (vk::Format::R16G16_UNORM, Texture::Rg16Unorm),
+        ]),
+        _ => None,
+    }
+}
+
+/// The modifiers this device imports and samples as single-plane images, `[luma, chroma]`, of each
+/// format it takes per plane.
 pub(super) struct PlaneModifiers {
-    luma: Vec<u64>,
-    chroma: Vec<u64>,
+    formats: Vec<(u32, [Vec<u64>; 2])>,
 }
 
 impl PlaneModifiers {
@@ -25,26 +41,32 @@ impl PlaneModifiers {
         let (Some(instance), Some(physical)) =
             (device.try_raw_vk_instance(), device.try_raw_physical_device())
         else {
-            return Self { luma: Vec::new(), chroma: Vec::new() };
+            return Self { formats: Vec::new() };
         };
-        Self {
-            luma: sampled_modifiers(instance, physical, vk::Format::R8_UNORM),
-            chroma: sampled_modifiers(instance, physical, vk::Format::R8G8_UNORM),
-        }
+        let sixteen_bit = device.features().contains(rune_gpu::Features::TEXTURE_FORMAT_16BIT_NORM);
+        let formats = [(DRM_FORMAT_NV12, true), (DRM_FORMAT_P010, sixteen_bit)]
+            .into_iter()
+            .filter(|&(_, usable)| usable)
+            .filter_map(|(fourcc, _)| {
+                let planes = plane_formats(fourcc)?;
+                Some((fourcc, planes.map(|(format, _)| sampled_modifiers(instance, physical, format))))
+            })
+            .collect();
+        Self { formats }
     }
 
-    /// Whether `buffer` is two-plane `NV12` in NVIDIA's layout that this device imports per plane.
-    /// A short picture's chroma may be tiled in shorter blocks than its luma: each plane is
-    /// checked at its own modifier.
+    /// Whether `buffer` is two-plane `NV12` or `P010` in NVIDIA's layout that this device imports
+    /// per plane. A short picture's chroma may be tiled in shorter blocks than its luma: each plane
+    /// is checked at its own modifier.
     pub(super) fn applies(&self, buffer: &DmabufBuffer) -> bool {
         let [luma, chroma] = match buffer.planes.as_slice() {
             [luma, chroma] => [luma.modifier, chroma.modifier],
             _ => return false,
         };
-        buffer.spec.fourcc == DRM_FORMAT_NV12
-            && [luma, chroma].iter().all(|modifier| modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA)
-            && self.luma.contains(&luma)
-            && self.chroma.contains(&chroma)
+        [luma, chroma].iter().all(|modifier| modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA)
+            && self.formats.iter().any(|(fourcc, [lumas, chromas])| {
+                *fourcc == buffer.spec.fourcc && lumas.contains(&luma) && chromas.contains(&chroma)
+            })
     }
 }
 
@@ -97,7 +119,7 @@ fn sampled_modifiers(
         .collect()
 }
 
-/// Imports `buffer`'s luma and chroma planes as two sampled images, `R8` and `RG8`.
+/// Imports `buffer`'s luma and chroma planes as two sampled images.
 pub(super) fn import(
     device: &rune_gpu::Device,
     buffer: &DmabufBuffer,
@@ -126,10 +148,10 @@ fn import_plane(
         return Err("dmabufs need Rune's Vulkan backend".to_string());
     };
     let plane = &buffer.planes[index];
-    let (format, texture_format) = match index {
-        0 => (vk::Format::R8_UNORM, rune_gpu::TextureFormat::R8Unorm),
-        _ => (vk::Format::R8G8_UNORM, rune_gpu::TextureFormat::Rg8Unorm),
+    let Some(formats) = plane_formats(buffer.spec.fourcc) else {
+        return Err("only NV12 and P010 are imported one plane per image".to_string());
     };
+    let (format, texture_format) = formats[index];
     let layout = vk::SubresourceLayout {
         offset: u64::from(plane.offset),
         row_pitch: u64::from(plane.stride),
