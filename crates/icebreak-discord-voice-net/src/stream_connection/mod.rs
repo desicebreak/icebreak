@@ -6,6 +6,7 @@
 
 use std::{
     collections::{HashMap, VecDeque},
+    panic::AssertUnwindSafe,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -14,7 +15,7 @@ use std::{
     time::Duration,
 };
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
 
 use serde_json::{Value, json};
 
@@ -279,11 +280,16 @@ fn spawn(
     std::thread::Builder::new()
         .name(name.into())
         .spawn(move || {
-            let result = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(anyhow::Error::from)
-                .and_then(|runtime| runtime.block_on(run(shared.clone())));
+            // A panic ends the connection, as an error does: a worker on a
+            // thread of the app must hear of it.
+            let result = std::panic::catch_unwind(AssertUnwindSafe(|| {
+                tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .map_err(anyhow::Error::from)
+                    .and_then(|runtime| runtime.block_on(run(shared.clone())))
+            }))
+            .unwrap_or_else(|_| Err(anyhow!("the stream connection stopped unexpectedly")));
             let reason = match result {
                 Ok(()) => "stopped".to_owned(),
                 Err(error) => {

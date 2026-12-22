@@ -109,7 +109,12 @@ pub fn watch_status(watching: &Watching) -> String {
         return tr("Waiting for stream...").to_owned();
     }
     if watching.undecodable {
-        return tr("This stream's video can't be decoded on this computer.").to_owned();
+        return if cfg!(any(target_os = "android", target_os = "ios")) {
+            tr("This stream's video can't play on phones yet.")
+        } else {
+            tr("This stream's video can't be decoded on this computer.")
+        }
+        .to_owned();
     }
     if watching.opening {
         i18n::fill(tr("Connecting to {}'s stream..."), &[&watching.name])

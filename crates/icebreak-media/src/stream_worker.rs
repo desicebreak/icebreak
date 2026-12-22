@@ -1,20 +1,24 @@
-//! Go Live runs in a worker process, `icebreak --stream-worker`, so screen
-//! capture, video codecs and stream connections take memory only while
-//! sharing or watching: the process exits when that stops and the memory
-//! goes with it. Each worker shares this account's screen or shows one
-//! other person's stream.
+//! Go Live and video playback run in a worker, so screen capture, video
+//! codecs and stream connections take memory only while in use. Each worker
+//! does one job: shares this account's screen, shows one other person's
+//! stream, or plays one video or sound file.
 //!
-//! Icebreak starts the worker with one [`Job`] as a JSON line on its standard
-//! input, and reads [`Report`]s back from its standard output. Once Discord
-//! has started the stream, a [`Control::Send`] line hands the worker the
-//! stream's server, and it sends the video there; a [`Control::Switch`] line
-//! shares another screen, window or camera on the same stream. A `stop` line, or
-//! closing its input, ends the job. Frames go to the UI through [`icebreak_model::frames`].
+//! On desktop the worker is a process of its own, `icebreak --stream-worker`
+//! ([`process`]): a crash ends only it, and its memory goes as it exits. On
+//! Android and iOS, which don't let an app start its program again, the same
+//! job loop runs on a thread ([`thread`]).
+//!
+//! A job is one [`Job`]; [`Report`]s come back, and [`Control`]s go in while
+//! it runs. A process takes them as JSON lines on its standard input and
+//! output, where a `stop` line, or closing its input, ends the job; a thread
+//! takes them over channels. Once Discord has started a stream, a
+//! [`Control::Send`] hands the worker the stream's server, and it sends the
+//! video there; a [`Control::Switch`] shares another screen, window or camera
+//! on the same stream. Frames go to the UI through [`icebreak_model::frames`].
 
 use std::{
     io::{BufRead, BufReader, Write},
     path::PathBuf,
-    process::{Child, ChildStdin, Command, ExitStatus, Stdio},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -54,8 +58,11 @@ mod engines;
 mod gpu_share;
 #[cfg(not(target_os = "linux"))]
 mod outgoing;
+mod process;
+mod relay;
 mod serve;
 mod sink;
+mod thread;
 mod thumbnail;
 mod types;
 mod watch;
@@ -70,7 +77,7 @@ use cpu_share::{Captured, test_pattern};
 // the CPU's path, `capture_screen`, elsewhere.
 #[cfg(all(not(target_os = "linux"), not(d3d11enc)))]
 use cpu_share::capture_screen as share_screen;
-use serve::HOST;
+use relay::Relay;
 pub use serve::{Host, run, set_host};
 use sink::{REST_AFTER, Sink, Sound, retry_first_picture};
 use types::picked;

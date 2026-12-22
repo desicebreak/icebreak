@@ -9088,6 +9088,10 @@ msgstr "Cài đặt này đã được tắt tự động do cài đặt Giảm 
 msgid "This stream's video can't be decoded on this computer."
 msgstr "Máy tính này không giải mã được video của buổi phát trực tiếp này."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "Điện thoại chưa phát được video của buổi phát trực tiếp này."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Thay đổi có hiệu lực khi Icebreak khởi động lại."
@@ -9891,6 +9895,10 @@ msgstr "Video và stream"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "Video cần trình kết xuất GPU. Bật Hiển thị bằng card đồ họa trong Cài đặt → Nâng cao."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Điện thoại chưa phát được video."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

@@ -1,4 +1,6 @@
+use super::transport::{next, started, transports};
 use super::*;
+use crate::stream_worker::worker::Pictures;
 
 /// The test pattern, on a GPU on Linux and on the CPU elsewhere, is sent
 /// smaller or larger as the stream's quality says. On the CPU the window
@@ -6,88 +8,87 @@ use super::*;
 /// stream to encode for, which this has none of.
 #[test]
 fn live_stream_quality_changes_the_size_of_a_running_test_pattern() {
-    let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
-    let job = Job::Share {
-        audio: StreamAudio::All,
-        source: Source::TestPattern,
-        hide_cursor: false,
-        frames: frames.path().unwrap(),
-        width: 320,
-        height: 180,
-        fps: 60,
-        ceiling: Default::default(),
-        effort: Effort::Light,
-        hardware: false,
-        enhanced_preview: false,
-        gpu: None,
-        engines: None,
-    };
-    let (input, mut feed) = std::io::pipe().unwrap();
-    writeln!(feed, "{}", serde_json::to_string(&job).unwrap()).unwrap();
-    let (sender, reports) = std::sync::mpsc::channel();
-    let serving = std::thread::spawn(move || {
-        serve(Box::new(BufReader::new(input)), &mut |report| {
-            sender.send(report).unwrap();
-        });
-    });
-    assert_eq!(reports.recv().unwrap(), Report::Ready);
-    // On Linux a GPU share says what it found to encode with, or ends
-    // where nothing does.
-    let mut first = reports.recv().unwrap();
-    let on_gpu = cfg!(target_os = "linux");
-    if on_gpu {
-        if let Report::Ended { error } = &first {
-            eprintln!("no GPU encodes a share here: {error:?}");
-            writeln!(feed, "stop").unwrap();
-            serving.join().unwrap();
-            return;
-        }
-        assert!(matches!(first, Report::Engines(_)), "{first:?}");
-        first = reports.recv().unwrap();
-    }
-    assert_eq!(
-        first,
-        Report::Sharing {
+    for (name, transport) in transports() {
+        let transport_here = transport();
+        let Pictures {
+            frames,
+            path,
+            writer,
+        } = transport_here
+            .pictures(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+            .unwrap();
+        let job = Job::Share {
+            audio: StreamAudio::All,
+            source: Source::TestPattern,
+            hide_cursor: false,
+            frames: path,
             width: 320,
-            height: 180
+            height: 180,
+            fps: 60,
+            ceiling: Default::default(),
+            effort: Effort::Light,
+            hardware: false,
+            enhanced_preview: false,
+            gpu: None,
+            engines: None,
+        };
+        let mut writer = writer;
+        let (mut worker, mut reports) =
+            started(|| Worker::launch(transport(), job.clone(), writer.take(), None));
+        assert_eq!(next(&mut reports), Some(Report::Ready), "{name}");
+        // On Linux a GPU share ends where nothing encodes it.
+        let first = next(&mut reports);
+        let on_gpu = cfg!(target_os = "linux");
+        if on_gpu && let Some(Report::Ended { error }) = &first {
+            eprintln!("no GPU encodes a share here: {error:?}");
+            continue;
         }
-    );
-    assert_eq!(
-        reports.recv().unwrap(),
-        Report::SourceSize {
-            width: 640,
-            height: 360
+        assert_eq!(
+            first,
+            Some(Report::Sharing {
+                width: 320,
+                height: 180
+            }),
+            "{name}"
+        );
+        assert_eq!(
+            next(&mut reports),
+            Some(Report::SourceSize {
+                width: 640,
+                height: 360
+            }),
+            "{name}"
+        );
+        worker
+            .tell(&Control::Quality {
+                resolution: Resolution::Source,
+                fps: 5,
+            })
+            .unwrap();
+        assert_eq!(
+            next(&mut reports),
+            Some(Report::Sharing {
+                width: 640,
+                height: 360
+            }),
+            "{name}"
+        );
+        let deadline = Instant::now() + Duration::from_secs(5);
+        // On the CPU only; see above.
+        let previewed = || {
+            frames
+                .take(|width, height, pixels| (width, height, pixels.len()))
+                .filter(|size| size.0 == 640)
+        };
+        while !on_gpu && previewed().is_none_or(|size| size != (640, 360, 640 * 360 * 4)) {
+            assert!(Instant::now() < deadline, "no resized frame arrived");
+            std::thread::sleep(Duration::from_millis(5));
         }
-    );
-    let quality = Control::Quality {
-        resolution: Resolution::Source,
-        fps: 5,
-    };
-    writeln!(feed, "{}", serde_json::to_string(&quality).unwrap()).unwrap();
-    assert_eq!(
-        reports.recv_timeout(Duration::from_secs(5)).unwrap(),
-        Report::Sharing {
-            width: 640,
-            height: 360
-        }
-    );
-    let deadline = Instant::now() + Duration::from_secs(5);
-    // On the CPU only; see above.
-    let previewed = || {
-        frames
-            .take(|width, height, pixels| (width, height, pixels.len()))
-            .filter(|size| size.0 == 640)
-    };
-    while !on_gpu && previewed().is_none_or(|size| size != (640, 360, 640 * 360 * 4)) {
-        assert!(Instant::now() < deadline, "no resized frame arrived");
-        std::thread::sleep(Duration::from_millis(5));
+        drop(worker);
+        let ended = std::iter::from_fn(|| next(&mut reports))
+            .find(|report| matches!(report, Report::Ended { .. }));
+        assert_eq!(ended, Some(Report::Ended { error: None }), "{name}");
     }
-    writeln!(feed, "stop").unwrap();
-    serving.join().unwrap();
-    let ended = reports
-        .iter()
-        .find(|report| matches!(report, Report::Ended { .. }));
-    assert_eq!(ended, Some(Report::Ended { error: None }));
 }
 
 /// The test pattern camera, captured on the CPU: off Linux, where a share

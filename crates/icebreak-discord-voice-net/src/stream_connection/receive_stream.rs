@@ -15,7 +15,10 @@ pub(super) async fn receive_stream(
 ) -> Result<()> {
     let identity = identity(server, user, channel);
     let codecs = receive_codecs(&lock(&shared.offers));
-    let mut connection = open(server, user, channel, codecs.clone()).await?;
+    let mut connection = tokio::select! {
+        _ = &mut stopped => return Ok(()),
+        opened = open(server, user, channel, codecs.clone()) => opened?,
+    };
     let mut received = Received::default();
     // Frames handed to the decoder when the log last looked.
     let mut flowing = 0;

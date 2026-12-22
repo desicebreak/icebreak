@@ -1,3 +1,5 @@
+use std::panic::AssertUnwindSafe;
+
 use super::*;
 
 /// The time in the video, which runs while it plays.
@@ -183,27 +185,20 @@ pub fn play(
     if audio && speaker.is_none() {
         anyhow::bail!("Icebreak couldn't open the speakers.");
     }
-    let decoder = {
-        let shared = shared.clone();
-        let sound = speaker.is_some();
-        std::thread::Builder::new()
-            .name("icebreak-video-decoder".into())
-            .spawn(move || decode(download, sound, audio, &shared))
-            .context("could not start decoding the video")?
+    let mut threads = Threads {
+        shared: shared.clone(),
+        running: Vec::new(),
     };
-    let speaker = match speaker {
-        Some(output) => {
-            let shared = shared.clone();
-            Some(
-                std::thread::Builder::new()
-                    .name("icebreak-video-sound".into())
-                    .spawn(move || play_sound(output, &shared))
-                    .context("could not start the video's sound")?,
-            )
-        }
-        None => None,
-    };
-    let result = show(
+    let sound = speaker.is_some();
+    threads.start("icebreak-video-decoder", move |shared| {
+        decode(download, sound, audio, shared);
+    })?;
+    if let Some(output) = speaker {
+        threads.start("icebreak-video-sound", move |shared| {
+            play_sound(output, shared)
+        })?;
+    }
+    show(
         &shared,
         &mut writer,
         &controls,
@@ -211,15 +206,47 @@ pub fn play(
         audio,
         stop,
         report,
-    );
-    shared.lock().stop = true;
-    shared.interrupt.store(true, Ordering::Relaxed);
-    shared.changed.notify_all();
-    let _ = decoder.join();
-    if let Some(speaker) = speaker {
-        let _ = speaker.join();
+    )
+}
+
+/// The decoder's and the sound's threads, stopped and joined however the job
+/// ends, a panic included: they'd wait for it forever.
+pub(super) struct Threads {
+    pub(super) shared: Arc<Shared>,
+    pub(super) running: Vec<std::thread::JoinHandle<()>>,
+}
+
+impl Threads {
+    /// Starts a thread of the job's. One that panics fails the job.
+    pub(super) fn start(
+        &mut self,
+        name: &str,
+        run: impl FnOnce(&Shared) + Send + 'static,
+    ) -> Result<()> {
+        let shared = self.shared.clone();
+        let thread = std::thread::Builder::new()
+            .name(name.into())
+            .spawn(move || {
+                if std::panic::catch_unwind(AssertUnwindSafe(|| run(&shared))).is_err() {
+                    shared.lock().failed = Some("The video stopped unexpectedly.".into());
+                    shared.changed.notify_all();
+                }
+            })
+            .context("could not start playing the video")?;
+        self.running.push(thread);
+        Ok(())
     }
-    result
+}
+
+impl Drop for Threads {
+    fn drop(&mut self) {
+        self.shared.lock().stop = true;
+        self.shared.interrupt.store(true, Ordering::Relaxed);
+        self.shared.changed.notify_all();
+        for thread in self.running.drain(..) {
+            let _ = thread.join();
+        }
+    }
 }
 
 /// The job's own thread: shows pictures as the clock reaches them, or for
@@ -383,5 +410,9 @@ pub(super) fn move_to(shared: &Shared, state: &mut State, time_ms: u64) {
     state.ended = false;
     state.show_next = true;
     state.clock.set(time_ms);
-    shared.interrupt.store(true, Ordering::Relaxed);
+    // A read while the file opens goes on: the open needs those bytes
+    // whatever time plays first.
+    if state.opened.is_some() {
+        shared.interrupt.store(true, Ordering::Relaxed);
+    }
 }

@@ -9088,6 +9088,10 @@ msgstr "由于您的“减少运动”设置，此设置已自动关闭。"
 msgid "This stream's video can't be decoded on this computer."
 msgstr "此电脑无法解码该直播的视频。"
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "手机上暂时无法播放该直播的视频。"
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "将在 Icebreak 下次启动时生效。"
@@ -9891,6 +9895,10 @@ msgstr "视频和直播"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "视频需要 GPU 渲染器。请在“设置 → 高级设置”中开启“使用GPU渲染”。"
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "手机上暂时无法播放视频。"
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

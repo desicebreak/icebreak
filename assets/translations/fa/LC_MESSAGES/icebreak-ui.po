@@ -9093,6 +9093,10 @@ msgstr "این تنظیم به دلیل تنظیم کاهش حرکت شما، خ
 msgid "This stream's video can't be decoded on this computer."
 msgstr "ویدیوی این پخش زنده در این کامپیوتر قابل رمزگشایی نیست."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "ویدیوی این پخش زنده هنوز روی تلفن پخش نمی‌شود."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "با اجرای دوبارهٔ Icebreak اعمال می‌شود."
@@ -9896,6 +9900,10 @@ msgstr "ویدیو و سیم‌های آنلاین"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "ویدیو به رندر با GPU نیاز دارد. گزینهٔ «با گرافیک‌بندی گرافیکی (GPU)» را در تنظیمات ← پیشرفته روشن کنید."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "ویدیوها هنوز روی تلفن پخش نمی‌شوند."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

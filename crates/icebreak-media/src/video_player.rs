@@ -37,6 +37,10 @@ use crate::{
     video::{Next, Source, Video, fit},
 };
 
+/// Whether video files play here: Android and iOS have no video decoder yet,
+/// so only sound files do.
+pub const PLAYS_VIDEOS: bool = cfg!(not(any(target_os = "android", target_os = "ios")));
+
 mod decode;
 mod download;
 mod player;

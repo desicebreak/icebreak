@@ -9088,6 +9088,10 @@ msgstr "Reduced Motion設定のため、この設定は自動的に無効にな�
 msgid "This stream's video can't be decoded on this computer."
 msgstr "この配信の動画は、このコンピュータではデコードできません。"
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "この配信の動画は、スマートフォンではまだ再生できません。"
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Icebreak の次回起動時に反映されます。"
@@ -9891,6 +9895,10 @@ msgstr "ビデオとストリーミング"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "動画にはGPUレンダラーが必要です。「設定 → 詳細設定」で「GPUでレンダリング」をオンにしてください。"
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "動画は、スマートフォンではまだ再生できません。"
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"
