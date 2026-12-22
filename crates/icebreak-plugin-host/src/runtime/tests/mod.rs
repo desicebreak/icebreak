@@ -16,6 +16,7 @@ use crate::backend::{Backend, Events, LoadSpec, answers};
 
 use super::JsBackend;
 
+mod heap_full;
 mod hostile;
 
 fn write_script(dir: &TempDir, name: &str, source: &str) -> std::path::PathBuf {
