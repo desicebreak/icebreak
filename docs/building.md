@@ -196,7 +196,7 @@ dependency in Cargo.toml:
   with handles on surfaces it doesn't own, exports one layer per plane, and
   video processing, which converts a screen capture for the encoder.
 - `rune`: Rune's main crate at the window's rev, whose Android host has a
-  Return that adds a line and commits a composed word before a key (its
+  Return that adds a line and commits a composed word before a key or a press (its
   [README](../vendor/rune/README.icebreak.md)). `scripts/build-android` takes
   the Kotlin host from it too.
 - `rune-text-fonts`: Rune's fonts crate at the window's rev, mapping system

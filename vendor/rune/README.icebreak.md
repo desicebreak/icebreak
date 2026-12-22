@@ -9,7 +9,8 @@ host from this folder too.
 
 Android's on-screen keyboard could not send a message: its Return reached Rune
 as an action, which a field with a word still in composition dropped, and no
-field could ask for a Return that adds a line.
+field could ask for a Return that adds a line. A button pressed with a word
+still composing read the text without it.
 
 Changes, marked `Icebreak:` in the source:
 
@@ -20,6 +21,8 @@ Changes, marked `Icebreak:` in the source:
 - `src/platform/android/input.rs`: a composition is committed before a key
   event or the keyboard's action key is routed. Rune drops Return while a
   composition is open, and typed keys would land in the middle of one.
+- `src/platform/android/host/jni.rs`: a composition is committed as a touch or
+  a mouse button goes down, so what a button reads holds the last word.
 - `android/src/main/java/dev/rune/RuneView.kt`: a keyboard that sends Return as
   a key event (`FLAG_SOFT_KEYBOARD`) to such a field adds a line.
 

@@ -20,6 +20,7 @@ use crate::platform::android::ime_window::{ImeEdit, ImeWindow};
 use crate::platform::android::input::{self, MappedKey, TextInputAction};
 use crate::platform::android::machine::Event;
 use crate::platform::android::picker::PickAnswer;
+use crate::platform::android::touch::{ACTION_DOWN, ACTION_MASK};
 use crate::platform::android::selection::{self, Presentation};
 use crate::platform::android::{
     a11y, document, incoming_share, links, logcat, presence_jni, selection_jni, spell_jni,
@@ -155,6 +156,13 @@ pub(crate) fn deliver_ime_edit(env: *mut JNIEnv, edit: ImeEdit) -> bool {
     });
     if accepted { dispatch(env, ptr::null_mut(), Event::Wake, ptr::null_mut()); }
     accepted
+}
+
+/// Icebreak: a press acts on the text as it stands. Android's own fields hold the word
+/// still composing in their text, where a Send button reads it; Rune holds it apart, so it
+/// is committed as the press begins.
+fn finish_composition_for_press(env: *mut JNIEnv) {
+    let _ = deliver_ime_edit(env, ImeEdit::FinishComposingText);
 }
 
 pub(crate) fn query_ime_window<R>(f: impl FnOnce(&ImeWindow) -> R) -> Option<R> {
@@ -513,6 +521,9 @@ unsafe extern "system" fn native_touch(
             touch_major_px,
             touch_minor_px,
         };
+        if action & ACTION_MASK == ACTION_DOWN {
+            finish_composition_for_press(env);
+        }
         let _ = dispatch(
             env,
             this,
@@ -555,6 +566,9 @@ unsafe extern "system" fn native_mouse_button(
         let raw = crate::platform::android::touch::RawAndroidMouseButton {
             pressed: pressed != JNI_FALSE, pointer_id, button_bit, x_px, y_px,
         };
+        if pressed != JNI_FALSE {
+            finish_composition_for_press(env);
+        }
         dispatch(env, this, Event::MouseButton(raw), ptr::null_mut());
     })
 }
