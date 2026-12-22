@@ -3,7 +3,10 @@
 
 use icebreak_app_state::{Action, SavedAction};
 use icebreak_model::{capability::Capability, chat::ChatMessage, chat::Delivery};
-use icebreak_text::{clock::now_ms, i18n::tr};
+use icebreak_text::{
+    clock::now_ms,
+    i18n::{later, tr},
+};
 use rune::{El, col, row, text};
 
 use super::{Act, Row, row_of};
@@ -12,11 +15,11 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How far off each reminder offered is, in minutes.
 const TIMES: [(&str, &str, u64); 5] = [
-    ("30m", "In 30 Minutes", 30),
-    ("1h", "In 1 Hour", 60),
-    ("4h", "In 4 Hours", 4 * 60),
-    ("tomorrow", "Tomorrow", 24 * 60),
-    ("week", "Next Week", 7 * 24 * 60),
+    ("30m", later("In 30 Minutes"), 30),
+    ("1h", later("In 1 Hour"), 60),
+    ("4h", later("In 4 Hours"), 4 * 60),
+    ("tomorrow", later("Tomorrow"), 24 * 60),
+    ("week", later("Next Week"), 7 * 24 * 60),
 ];
 
 /// Whether the message can be saved: one its network has, that stays.

@@ -847,7 +847,8 @@ press jumps to the message and the button removes it. A deleted message
 A due reminder notifies while Icebreak runs, as a message does: Do Not
 Disturb holds it back, and no notification shows while the window is in
 front, only its sound. Each is told of once; one that came due while
-Icebreak was closed is told of when it next starts. The window arms one
+Icebreak was closed is told of when it next starts, except
+those already due the first time it lists any. The window arms one
 timer for the nearest, and remembers the last 500 told of (`reminded` in
 `layout.toml`).
 

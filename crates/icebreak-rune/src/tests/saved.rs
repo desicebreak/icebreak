@@ -112,10 +112,18 @@ fn a_due_reminder_notifies_once() {
     let (mut runtime, fake) = with_fake();
     let room = runtime.state.client.state().selected.clone().unwrap();
     runtime.state.around.focused = false;
+    // One long overdue when Icebreak first lists them isn't told of.
+    saved(&mut runtime, vec![entry(&room, "d:4", Some(1))]);
+    for _ in 0..3 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert!(fake.seen().notified.is_empty());
+
     let later = icebreak_text::clock::now_ms() + 3_600_000;
     saved(
         &mut runtime,
         vec![
+            entry(&room, "d:4", Some(1)),
             entry(&room, "d:5", Some(1)),
             entry(&room, "d:6", Some(later)),
         ],

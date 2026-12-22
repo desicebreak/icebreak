@@ -1,6 +1,8 @@
 //! For Later's reminders: one timer for the nearest due, which tells of each
 //! once while Icebreak runs, or when it next starts for one due while it was
-//! closed.
+//! closed. Those already due the first time Icebreak lists any are only noted
+//! as told: Discord keeps a reminder until it's removed, so there may be years
+//! of them.
 
 use std::sync::Arc;
 
@@ -65,7 +67,9 @@ impl WindowReminders for Window {
             return false;
         }
         let list = saved.list.clone();
-        let mut told: Vec<String> = self.prefs.get(TOLD).unwrap_or_default();
+        let kept: Option<Vec<String>> = self.prefs.get(TOLD);
+        let first = kept.is_none();
+        let mut told = kept.unwrap_or_default();
         let (due, next) = split(&list, &told, now_ms);
         self.reminders.next = next;
         match next {
@@ -74,10 +78,12 @@ impl WindowReminders for Window {
         }
         for &(item, at) in &due {
             told.push(key(item, at));
-            self.client
-                .dispatch(Action::Saved(SavedAction::Remind(item.to_owned())));
+            if !first {
+                self.client
+                    .dispatch(Action::Saved(SavedAction::Remind(item.to_owned())));
+            }
         }
-        if !due.is_empty() {
+        if first || !due.is_empty() {
             told.drain(..told.len().saturating_sub(KEPT));
             self.prefs.put(TOLD, &told);
         }
