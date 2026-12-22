@@ -96,3 +96,9 @@ serde_json.workspace = true
 [[example]]
 name = "test_screen_source"
 required-features = ["vaapi", "vulkan", "screencast", "fixtures"]
+
+# A file of pictures encoded through Vulkan Video with any setting changed,
+# for testing/measure_vulkan_encode.py.
+[[example]]
+name = "vulkan_encode"
+required-features = ["vaapi", "vulkan", "fixtures"]

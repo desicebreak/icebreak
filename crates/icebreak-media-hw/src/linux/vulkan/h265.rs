@@ -49,7 +49,7 @@ fn reference(frame: &Frame) -> vk::video::StdVideoEncodeH265ReferenceInfo {
 /// in size, coded at `coded`, as a session's parameters.
 pub(super) unsafe fn parameters(
     context: &Context,
-    session: vk::VideoSessionKHR,
+    info: vk::VideoSessionParametersCreateInfoKHRBuilder<'_>,
     capabilities: &vk::VideoEncodeH265CapabilitiesKHR,
     visible: (u32, u32),
     coded: (u32, u32),
@@ -145,9 +145,7 @@ pub(super) unsafe fn parameters(
             .max_std_sps_count(1)
             .max_std_pps_count(1)
             .parameters_add_info(&add);
-        let info = vk::VideoSessionParametersCreateInfoKHR::builder()
-            .video_session(session)
-            .push_next(&mut h265);
+        let info = info.push_next(&mut h265);
         context
             .device
             .create_video_session_parameters_khr(&info, None)

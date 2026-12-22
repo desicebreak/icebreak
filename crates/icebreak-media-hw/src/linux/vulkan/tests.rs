@@ -30,40 +30,37 @@ fn modifiers(encodes: &Encodes, same: bool) -> Vec<u64> {
         .collect()
 }
 
-/// ffmpeg's first picture of a `codec` `stream`, as RGB rows, if ffmpeg is
-/// installed.
-fn decode(codec: VideoCodec, stream: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
+/// ffmpeg's first picture of a `codec` `stream` of `frames`, as RGB rows, if
+/// ffmpeg is installed; every one of them has to decode, those from the
+/// keyframe in the middle too.
+fn decode(codec: VideoCodec, stream: &[u8], frames: usize) -> Option<(u32, u32, Vec<u8>)> {
     let format = match codec {
         VideoCodec::H265 => "hevc",
         VideoCodec::Av1 => "obu",
         _ => "h264",
     };
     let mut ffmpeg = std::process::Command::new("ffmpeg")
-        .args([
-            "-v",
-            "error",
-            "-f",
-            format,
-            "-i",
-            "pipe:0",
-            "-frames:v",
-            "1",
-        ])
+        .args(["-v", "error", "-f", format, "-i", "pipe:0"])
+        .args(["-fps_mode", "passthrough"])
         .args(["-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()
         .ok()?;
-    ffmpeg.stdin.take()?.write_all(stream).ok()?;
+    // Written from a thread of its own, as ffmpeg's pictures fill the pipe
+    // back before it has read the whole stream.
+    let mut input = ffmpeg.stdin.take()?;
+    let stream = stream.to_vec();
+    let written = std::thread::spawn(move || input.write_all(&stream));
     let output = ffmpeg.wait_with_output().ok()?;
+    written.join().ok()?.ok()?;
     assert!(output.status.success(), "ffmpeg didn't decode the stream");
-    // One picture of the stream's size, not the size it was coded at.
-    assert_eq!(
-        output.stdout.len(),
-        (WIDTH * HEIGHT * 3) as usize,
-        "{codec:?}"
-    );
-    Some((WIDTH, HEIGHT, output.stdout))
+    // Pictures of the stream's size, not the size it was coded at.
+    let picture = (WIDTH * HEIGHT * 3) as usize;
+    assert_eq!(output.stdout.len(), frames * picture, "{codec:?}");
+    let mut first = output.stdout;
+    first.truncate(picture);
+    Some((WIDTH, HEIGHT, first))
 }
 
 /// The types of the units `codec`'s `stream` starts with: NAL unit types
@@ -147,7 +144,7 @@ fn encode_each(
         }
         _ => assert_eq!(units[..3], [7, 8, 5], "{label}"),
     }
-    let Some((width, height, rgb)) = decode(codec, &stream) else {
+    let Some((width, height, rgb)) = decode(codec, &stream, 10) else {
         eprintln!("no ffmpeg: {label} not decoded");
         return;
     };

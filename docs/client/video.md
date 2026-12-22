@@ -253,9 +253,25 @@ vulkanalia's bindings (ash's last release predates AV1 encode), on the
 Vulkan device whose render node is the GPU's (`VK_EXT_physical_device_drm`).
 `codec.rs` holds what the codecs share; `h264.rs`, `h265.rs` and `av1.rs`
 each fill in its profile, parameters, rate control and picture information.
-Rate control keeps a 500 ms buffer, as x264's VBV does, so a keyframe takes
-at most half a second of the bitrate: one asked for as a link narrows must
-fit the queue in front of it.
+
+`settings.rs` holds what a share asks of the driver, the same for every GPU,
+with a level or a mode only ever one the driver says it has:
+
+- the first quality level. NVIDIA counts five to seven; the higher ones take
+  up to three times as long for a gain too small to see;
+- low latency tuning, not ultra low, which NVIDIA takes about twice as long
+  over, with bigger keyframes; and the desktop content hint;
+- variable bitrate capped at the target, or constant where the driver has no
+  variable one, or else the driver's own rate control;
+- a 250 ms buffer, half full at the start. A keyframe asked for as a link
+  narrows must fit the queue in front of it, and NVIDIA's bursts at 250 ms
+  are about the size NVENC's are at 500;
+- for AV1, no quantizer index under 8. NVIDIA (620.85.02) can write a key
+  frame at index 1 that no decoder reads, and the lowest indices add bits to
+  what already looks the same.
+
+`testing/measure_vulkan_encode.py` compares other settings with these
+([measuring](../measurements/README.md#the-vulkan-video-encoder)).
 
 1. Each captured buffer is imported once as an image of its DRM modifier
    (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
@@ -272,9 +288,8 @@ fit the queue in front of it.
    planes in the encoder's input picture. A semaphore hands that to the
    encode queue.
 3. The encode queue encodes it: Main profile, each picture after a
-   keyframe predicting from the one before, at a constant bitrate
-   (variable where the driver has no constant one), changed on the next
-   frame without a keyframe; a keyframe every 360 frames and whenever
+   keyframe predicting from the one before, at the bitrate asked, changed on
+   the next frame without a keyframe; a keyframe every 360 frames and whenever
    Discord asks, each after the parameters the driver writes: H264's SPS
    and PPS (CABAC, one slice), H265's VPS, SPS and PPS (one slice segment,
    the largest coding and transform blocks the driver offers, the previous
