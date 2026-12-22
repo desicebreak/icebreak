@@ -1,0 +1,64 @@
+//! What the window gives back while memory is short: the decoded pictures
+//! nothing shows and the spare previews. See docs/memory.md.
+
+use icebreak_app_state::Action;
+use icebreak_memory::{Given, Source};
+use rune::{App, AppHandle};
+
+use crate::window::Window;
+
+/// Starts listening to the system, and gives `app`'s window back what it can
+/// each time memory turns short. The warnings Rune receives count too: they
+/// are all Android, iOS and macOS send.
+pub(crate) fn listen(app: App<Window>) -> App<Window> {
+    let window: AppHandle<Window> = app.handle();
+    icebreak_memory::on_short(move || window.update(|w, _| w.give_memory_back()));
+    icebreak_memory::watch();
+    app.on_memory_warning(|_, _| {
+        icebreak_memory::warn(Source::System);
+        false
+    })
+}
+
+pub(crate) trait WindowMemory {
+    fn give_memory_back(&mut self);
+    /// Lets go of the decoded pictures nothing shows.
+    fn let_go_of_pictures(&mut self);
+}
+
+impl WindowMemory for Window {
+    fn give_memory_back(&mut self) {
+        self.let_go_of_pictures();
+        self.dispatch(Action::ReleasePreviews);
+    }
+
+    fn let_go_of_pictures(&mut self) {
+        let held = self.held_pictures();
+        let (count, bytes) = decoded(self);
+        ask_again(self);
+        self.dispatch(Action::TrimPictures(held));
+        let (left, left_bytes) = decoded(self);
+        icebreak_memory::gave(Given {
+            pictures: count.saturating_sub(left),
+            picture_bytes: bytes.saturating_sub(left_bytes),
+            ..Given::default()
+        });
+    }
+}
+
+/// Most rows ask for their pictures each time they show. These views ask
+/// once, when what they list changes: they forget that they did, so that a
+/// row scrolled back to isn't left without its picture.
+fn ask_again(window: &mut Window) {
+    window.forum_ui.pictures_for = usize::MAX;
+    window.profile_pictures = std::sync::Weak::new();
+    window.areas.server_admin.peek.made_for = None;
+    window.areas.profile.editor.asked = (0, false);
+}
+
+/// How many decoded pictures the state holds, and their bytes.
+fn decoded(window: &Window) -> (u64, u64) {
+    let pictures = &window.client.state().pictures;
+    let bytes = pictures.values().map(|picture| picture.rgba.len() as u64);
+    (pictures.len() as u64, bytes.sum())
+}

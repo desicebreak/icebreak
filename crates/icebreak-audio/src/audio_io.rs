@@ -41,7 +41,7 @@ use unsupported as platform;
 
 mod silent;
 mod streams;
-use streams::{InputStream, OutputStream};
+use streams::{InputStream, OutputStream, Queue};
 
 mod portable;
 
@@ -331,12 +331,50 @@ impl<S: Sample> Output<S> {
         channels: u16,
         queue: Option<Duration>,
     ) -> Result<Self> {
+        Self::open_as(speaker, name, rate, channels, Queue::Fixed(queue))
+    }
+
+    /// As [`Output::open`] keeping `queue`, which [`Output::resize`] changes
+    /// while it plays, up to `most`.
+    #[cfg_attr(
+        not(feature = "discord"),
+        allow(dead_code, reason = "only Discord uses it")
+    )]
+    pub fn open_adjustable(
+        speaker: Option<&str>,
+        name: &'static str,
+        rate: u32,
+        channels: u16,
+        queue: Duration,
+        most: Duration,
+    ) -> Result<Self> {
+        let queue = Queue::Adjustable { first: queue, most };
+        Self::open_as(speaker, name, rate, channels, queue)
+    }
+
+    fn open_as(
+        speaker: Option<&str>,
+        name: &'static str,
+        rate: u32,
+        channels: u16,
+        queue: Queue,
+    ) -> Result<Self> {
         let format = Format::of::<S>(rate, channels);
         let stream = OutputStream::open(speaker, name, format, queue)?;
         Ok(Self {
             stream,
             _samples: PhantomData,
         })
+    }
+
+    /// Changes what speakers opened as adjustable keep queued, dropping
+    /// nothing.
+    #[cfg_attr(
+        not(feature = "discord"),
+        allow(dead_code, reason = "only Discord uses it")
+    )]
+    pub fn resize(&mut self, queue: Duration) -> Result<()> {
+        self.stream.resize(queue)
     }
 
     /// As [`Output::open`], but speakers that are gone or won't open give way

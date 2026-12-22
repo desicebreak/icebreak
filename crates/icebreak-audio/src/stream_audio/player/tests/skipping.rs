@@ -131,9 +131,9 @@ fn a_slow_sender_starves_the_playhead_rather_than_losing_packets() {
         );
     }
     assert!(playout.counts.starved > 0, "the playhead ran dry");
-    assert!(
-        playout.counts.late > 0,
-        "and the sound it outran came after its slot"
+    assert_eq!(
+        playout.counts.late, 0,
+        "and waited where it was, so the sound it outran still played"
     );
     assert_eq!(
         playout.counts.lost, 0,

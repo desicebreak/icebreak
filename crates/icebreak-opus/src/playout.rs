@@ -31,7 +31,7 @@ const QUIET: f32 = 1e-5;
 
 /// A frame skipped fades into the next over this many samples per channel,
 /// 5 ms, so the skip doesn't click.
-pub(crate) const SPLICE: usize = FRAME / 4;
+pub const SPLICE: usize = FRAME / 4;
 
 /// One sender's audio on its way to the mix: packets in order, waiting a
 /// little for those that come late, and decoded one 20 ms frame a tick.
@@ -70,7 +70,7 @@ const LONGEST: usize = FRAME * 6;
 
 /// Fades the start of a skipped frame, which carries on from what played
 /// before it, into the start of the frame that plays instead.
-pub(crate) fn splice(skipped: &[i16], into: &mut [i16], channels: usize) {
+pub fn splice(skipped: &[i16], into: &mut [i16], channels: usize) {
     for (at, (sample, old)) in into.iter_mut().zip(skipped).enumerate() {
         let weight = (at / channels) as f32 / SPLICE as f32;
         *sample = (f32::from(*old) * (1.0 - weight) + f32::from(*sample) * weight).round() as i16;

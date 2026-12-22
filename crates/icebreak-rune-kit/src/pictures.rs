@@ -246,7 +246,33 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
     Some(el().pixels_fit(pixels, fit))
 }
 
+/// Whether the window's view holds `picture`: an element draws it, on screen
+/// or in the rows kept around the screen's, or it's animating. Rune clones a
+/// picture's handle into the element that draws it.
+fn held(picture: &Picture) -> bool {
+    let Some(shared) = picture.rgba.buffer::<Shared>() else {
+        return false;
+    };
+    ANIMS.with(|map| map.borrow().contains_key(&shared.id))
+        || shared
+            .handle
+            .get()
+            .is_some_and(|pixels| Arc::strong_count(&pixels.source) > 1)
+}
+
 impl Window {
+    /// The addresses of the pictures the view holds, which stay whatever
+    /// else is let go.
+    pub fn held_pictures(&self) -> Vec<String> {
+        self.client
+            .state()
+            .pictures
+            .iter()
+            .filter(|(_, picture)| held(picture))
+            .map(|(url, _)| url.clone())
+            .collect()
+    }
+
     pub fn icon(&self, address: Option<&str>, side: f32, radius: f32) -> Option<El> {
         let picture = self.client.state().pictures.get(address?)?;
         Some(
@@ -441,5 +467,23 @@ mod tests {
             Some(shared.bytes.as_ptr())
         );
         assert_eq!(Arc::strong_count(&shared.bytes), 2);
+    }
+
+    /// What is let go while memory is short turns on this: an element that
+    /// draws a picture holds a clone of its handle.
+    #[test]
+    fn a_picture_is_held_while_an_element_draws_it() {
+        install();
+        let picture = Picture {
+            width: 1,
+            height: 1,
+            rgba: icebreak_model::chat::Pixels::new(1, 1, vec![1, 2, 3, 255]),
+            animation: None,
+        };
+        assert!(!held(&picture));
+        let element = image(&picture).unwrap();
+        assert!(held(&picture));
+        drop(element);
+        assert!(!held(&picture));
     }
 }

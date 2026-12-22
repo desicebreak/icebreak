@@ -48,11 +48,17 @@ fn everything() -> LinkStats {
     }
 }
 
-/// The report in full: what the details show, under the build, and nothing
-/// else; not the privacy code, and no name, id, address or token.
+/// The report in full: what the details show, under the build, then what
+/// memory did, and nothing else; not the privacy code, and no name, id,
+/// address or token.
 #[test]
 fn diagnostics_say_everything_the_details_show_and_nothing_else() {
-    let text = diagnostics("Icebreak 0.5.0 (abc1234)", &everything(), Some("rotterdam"));
+    let text = diagnostics(
+        "Icebreak 0.5.0 (abc1234)",
+        &everything(),
+        Some("rotterdam"),
+        &[("Memory:", "Not short".to_owned())],
+    );
     let expected = format!(
         "Icebreak 0.5.0 (abc1234)
 {}
@@ -94,6 +100,9 @@ Frames dropped: 2
 Picture against sound: 42 ms behind
 Late pictures skipped: 5
 Pictures to the window: GPU buffers
+
+This computer
+Memory: Not short
 ",
         std::env::consts::OS
     );

@@ -3667,6 +3667,10 @@ msgstr "{} min için"
 msgid "For {} minutes"
 msgstr "{} dakika için"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "bir test zorladı"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "Şifrenizi mi unuttunuz?"
@@ -3694,6 +3698,10 @@ msgstr "Atılan kareler:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "Atlanan kareler (gönderim tıkalı):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "Geri verilen boş yığın:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5263,6 +5271,10 @@ msgstr "Bu izine sahip üyeler, her izni alacak ve kanal özel izinlerini veya k
 msgid "Membership Permissions"
 msgstr "Üyelik İzinleri"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "Bellek:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "Bahset"
@@ -6035,6 +6047,10 @@ msgstr "Gönderilmedi. Sunucu bu mesajı reddetti."
 msgid "Not set"
 msgstr "Belirlenmedi"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "Yeterli"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "Not"
@@ -6581,6 +6597,10 @@ msgstr "Sese göre görüntü:"
 msgid "Pictures"
 msgstr "Resimler"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "Bırakılan resimler:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "Pencereye giden görüntüler:"
@@ -6840,6 +6860,10 @@ msgstr "Profil Teması"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "Profiller"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "programlar bellek bekliyor"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7901,6 +7925,10 @@ msgstr "Daha net, CPU'nun iki katı"
 msgid "Shop"
 msgstr "Mağaza"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "{0} sn'dir yetersiz: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Kısayollar"
@@ -8276,6 +8304,10 @@ msgstr "Mesaj Grupları Arasındaki Boşluk"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "Spam"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "Bırakılan yedek önizlemeler:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8805,6 +8837,10 @@ msgstr "GPU görüntüyü dönüştüremedi"
 msgid "The GPU's encoder failed"
 msgstr "GPU kodlayıcısı başarısız oldu"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "ekran kartının belleği dolu"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Icebreak'ın seslerini çalacağı alet."
@@ -8920,6 +8956,14 @@ msgstr "Sunucunun kanallarında bulunan yükseltme ilerleme çubuğu."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "Bir tema ile metin etrafına verilen yumuşak kenar."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "sistemin belleği az"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "sistem uyardı"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9324,6 +9368,10 @@ msgstr "Zaman Aşımı"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "Üyelere Zaman Aşımı Uygula"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "Yetersiz kalma sayısı:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

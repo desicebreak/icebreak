@@ -3667,6 +3667,10 @@ msgstr "da {} min"
 msgid "For {} minutes"
 msgstr "Per {} minuti"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "forzato da un test"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "Hai dimenticato la password?"
@@ -3694,6 +3698,10 @@ msgstr "Fotogrammi scartati:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "Fotogrammi saltati (invio intasato):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "Heap libero restituito:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5263,6 +5271,10 @@ msgstr "I membri con questo permesso avranno tutti i permessi e supereranno tutt
 msgid "Membership Permissions"
 msgstr "Permessi dell'iscrizione"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "Memoria:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "Menzione"
@@ -6035,6 +6047,10 @@ msgstr "Non inviato. Il server ha rifiutato questo messaggio."
 msgid "Not set"
 msgstr "Ancora da impostare"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "Non scarseggia"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "Nota"
@@ -6581,6 +6597,10 @@ msgstr "Immagine rispetto all'audio:"
 msgid "Pictures"
 msgstr "Foto"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "Immagini liberate:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "Immagini alla finestra:"
@@ -6840,6 +6860,10 @@ msgstr "Tema del profilo"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "Profili"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "ci sono programmi in attesa di memoria"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7901,6 +7925,10 @@ msgstr "Più acuto, a doppia velocità CPU"
 msgid "Shop"
 msgstr "Negozio"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "Scarsa da {0} s: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Shortcut"
@@ -8276,6 +8304,10 @@ msgstr "Spazio tra i gruppi di messaggi"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "Spam"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "Anteprime di scorta liberate:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8805,6 +8837,10 @@ msgstr "La GPU non è riuscita a convertire l'immagine"
 msgid "The GPU's encoder failed"
 msgstr "Il codificatore della GPU ha smesso di funzionare"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "la memoria della scheda grafica è piena"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "L'istrumento su cui riproducono i suoni di Icebreak."
@@ -8920,6 +8956,14 @@ msgstr "La barra di progresso del boost del server sui canali."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "L'angolo morbido che un tema applica al testo."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "il sistema ha poca memoria"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "il sistema ha avvisato"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9324,6 +9368,10 @@ msgstr "Time out"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "Metti i membri in Time out"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "Volte in cui è scarseggiata:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

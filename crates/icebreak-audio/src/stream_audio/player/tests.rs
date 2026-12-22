@@ -2,7 +2,10 @@
 
 use super::*;
 
+mod adapting;
 mod clocks;
+#[cfg(target_os = "linux")]
+mod device;
 mod ordering;
 mod skipping;
 mod timing;

@@ -72,7 +72,7 @@ export const GENERIC_CONTROLS = new Set([
   "voice-identifies", "voice-primes", "voice-changes", "call-audio", "call-video", "voice-link", "voice-drop", "voice-move", "voice-kick",
   "stream-move", "sessions", "other-session", "cookies", "list-requests", "audit-log", "slow", "gateway-reconnect", "qr-scan",
   "qr-confirm", "qr-captcha", "qr-cancel", "qr-expire",
-  "password-login", "password-login-email", "password-logins", "voice-audio", "video", "stream-codec",
+  "password-login", "password-login-email", "password-logins", "voice-audio", "video", "stream-codec", "stream-jitter",
   "drop-stream-codec-update", "reactor-pages",
   "reactor-removals", "thread-searches", "thread-creates", "thread-members", "typed", "acks", "invites",
   "invite-joins", "invite-captcha", "invite-form", "event-interest", "gift-redeems", "oauth-authorizations", "mfa", "soundboard-sends", "custom-call-sounds",

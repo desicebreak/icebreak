@@ -3663,6 +3663,10 @@ msgstr "trong {} phút"
 msgid "For {} minutes"
 msgstr "Trong {} phút"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "do kiểm thử ép buộc"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "Quên mật khẩu?"
@@ -3690,6 +3694,10 @@ msgstr "Khung hình bị bỏ:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "Khung hình bị bỏ qua (gửi bị ùn):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "Heap trống đã trả lại:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5259,6 +5267,10 @@ msgstr "Các thành viên có quyền này sẽ có tất cả các quyền và 
 msgid "Membership Permissions"
 msgstr "Quyền Thành Viên"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "Bộ nhớ:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "Đề cập"
@@ -6031,6 +6043,10 @@ msgstr "Chưa gửi. Server từ chối tin nhắn này."
 msgid "Not set"
 msgstr "Chưa thiết lập"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "Không thiếu"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "Ghi chú"
@@ -6576,6 +6592,10 @@ msgstr "Hình so với tiếng:"
 msgid "Pictures"
 msgstr "Ảnh"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "Ảnh đã giải phóng:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "Hình đến cửa sổ:"
@@ -6835,6 +6855,10 @@ msgstr "Chủ Đề Hồ Sơ"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "Hồ sơ"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "có chương trình đang chờ bộ nhớ"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7896,6 +7920,10 @@ msgstr "Rõ hơn, tiêu tốn 2 lần CPU"
 msgid "Shop"
 msgstr "Cửa hàng"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "Thiếu trong {0} giây: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Phím tắt"
@@ -8271,6 +8299,10 @@ msgstr "Khoảng Cách Giữa Các Nhóm Tin Nhắn"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "Spam"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "Bản xem trước dự phòng đã giải phóng:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8800,6 +8832,10 @@ msgstr "GPU không chuyển đổi được hình"
 msgid "The GPU's encoder failed"
 msgstr "Bộ mã hóa của GPU bị lỗi"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "bộ nhớ card đồ họa đã đầy"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Thiết bị mà âm thanh của Icebreak phát ra."
@@ -8915,6 +8951,14 @@ msgstr "Thanh tiến trình nâng cấp của server trên các kênh của nó.
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "Viền mờ mà chủ đề áp dụng cho văn bản."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "hệ thống sắp hết bộ nhớ"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "hệ thống đã cảnh báo"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9319,6 +9363,10 @@ msgstr "Hạn chế"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "Hạn chế thành viên"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "Số lần thiếu:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

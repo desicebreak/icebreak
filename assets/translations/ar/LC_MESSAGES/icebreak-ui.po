@@ -3683,6 +3683,10 @@ msgstr "لـ {} دقيقة"
 msgid "For {} minutes"
 msgstr "لمدة {} دقائق"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "فرضه اختبار"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "هل نسيت كلمة المرور؟"
@@ -3710,6 +3714,10 @@ msgstr "الإطارات المُسقطة:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "الإطارات المتخطاة (ازدحام الإرسال):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "ذاكرة حرة أُعيدت:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5279,6 +5287,10 @@ msgstr "سيحصل الأعضاء الذين يمتلكون هذه الصلاح�
 msgid "Membership Permissions"
 msgstr "صلاحيات الاعضاء"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "الذاكرة:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "ذكر"
@@ -6051,6 +6063,10 @@ msgstr "لم يُرسل. رفض الخادم هذا الرسالة."
 msgid "Not set"
 msgstr "غير محدد"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "لا يوجد نقص"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "ملاحظة"
@@ -6601,6 +6617,10 @@ msgstr "الصورة مقارنة بالصوت:"
 msgid "Pictures"
 msgstr "الصور"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "صور أُفرج عنها:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "الصور إلى النافذة:"
@@ -6860,6 +6880,10 @@ msgstr "نمط البروّفيل"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "الملفات الشخصية"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "برامج تنتظر الذاكرة"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7921,6 +7945,10 @@ msgstr "أدق، بعوامل 2 من المعالج"
 msgid "Shop"
 msgstr "المتجر"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "نقص منذ {0} ثانية: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "المفاتيح السريعة"
@@ -8296,6 +8324,10 @@ msgstr "المسافة بين مجموعات الرسائل"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "رسائل مزعجة"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "معاينات احتياطية أُفرج عنها:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8825,6 +8857,10 @@ msgstr "تعذر على GPU تحويل الصورة"
 msgid "The GPU's encoder failed"
 msgstr "فشل مُرمِّز GPU"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "ذاكرة بطاقة الرسوميات ممتلئة"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "الجهاز الذي تُستخدم فيه أصوات Icebreak."
@@ -8940,6 +8976,14 @@ msgstr "شريط تقدم ترقية الخادم فوق قنوات الخادم
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "الحافة المُلساء التي تُستخدمها الواجهة لملء النصوص."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "ذاكرة النظام منخفضة"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "حذّر النظام"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9344,6 +9388,10 @@ msgstr "توقف مؤقت"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "إيقاف عضوين"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "مرات النقص:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

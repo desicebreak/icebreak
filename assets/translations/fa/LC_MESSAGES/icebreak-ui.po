@@ -3667,6 +3667,10 @@ msgstr "برای {} دقیقه"
 msgid "For {} minutes"
 msgstr "برای {} دقیقه"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "با آزمون تحمیل شد"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "رمز عبورتان را فراموش کرده‌اید؟"
@@ -3694,6 +3698,10 @@ msgstr "فریم‌های دورریخته:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "فریم‌های ردشده (ترافیک ارسال):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "هیپ آزاد بازگردانده‌شده:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5263,6 +5271,10 @@ msgstr "اعضایی که این دسترسی را دارند، تمام دست�
 msgid "Membership Permissions"
 msgstr "اجازه‌های اعضا"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "حافظه:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "ذکر"
@@ -6035,6 +6047,10 @@ msgstr "ارسال نشده. سرور این پیام را رد کرد."
 msgid "Not set"
 msgstr "تنظیم نشده"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "کمبودی نیست"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "نوت"
@@ -6581,6 +6597,10 @@ msgstr "تصویر نسبت به صدا:"
 msgid "Pictures"
 msgstr "عکس‌ها"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "تصویرهای آزادشده:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "تصویرها به پنجره:"
@@ -6840,6 +6860,10 @@ msgstr "تیم پروفایل"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "پروفایل‌ها"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "برنامه‌ها منتظر حافظه‌اند"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7901,6 +7925,10 @@ msgstr "واضح‌تر، با نیمی از مصرف CPU"
 msgid "Shop"
 msgstr "فروشگاه"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "{0} ثانیه است که کم است: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "سرعت‌های سریع"
@@ -8276,6 +8304,10 @@ msgstr "فاصله بین گروه‌های پیام"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "هرزنامه"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "پیش‌نمایش‌های یدکی آزادشده:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8805,6 +8837,10 @@ msgstr "GPU نتوانست تصویر را تبدیل کند"
 msgid "The GPU's encoder failed"
 msgstr "رمزگذار GPU شکست خورد"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "حافظهٔ کارت گرافیک پر است"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "ابزاری که صداهای Icebreak در آن اجرا می‌شود."
@@ -8920,6 +8956,14 @@ msgstr "پیش‌بینی ارتقای سرور در کانال‌های آن."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "کناره نرمی که یک تیم به متن می‌دهد."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "حافظهٔ سیستم کم است"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "سیستم هشدار داد"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9324,6 +9368,10 @@ msgstr "محدودیت"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "محدود کردن عضو‌ها"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "دفعات کمبود:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

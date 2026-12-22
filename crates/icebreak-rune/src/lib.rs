@@ -24,6 +24,7 @@ mod fold_off;
 #[cfg(desktop)]
 mod instance;
 mod keybinds_heard;
+mod memory;
 mod reminders;
 mod shell;
 mod shortcuts;
@@ -216,6 +217,7 @@ pub fn run(
         options.background,
     );
     around.backdrop = backdrop;
+    app = memory::listen(app);
     let build = options.build;
     let theme = theme_run::Run::new(options.default_theme, options.theme_dev);
     app.init(move || {

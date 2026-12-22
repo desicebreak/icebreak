@@ -3671,6 +3671,10 @@ msgstr "za {} min"
 msgid "For {} minutes"
 msgstr "{} minut"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "vynuceno testem"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "Zapomněl(a) jsi heslo?"
@@ -3698,6 +3702,10 @@ msgstr "Zahozené snímky:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "Přeskočené snímky (zahlcené odesílání):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "Vrácená volná halda:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5267,6 +5275,10 @@ msgstr "Členy s touto oprávněním budou mít všechna oprávnění a přejdou
 msgid "Membership Permissions"
 msgstr "Oprávnění členství"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "Paměť:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "Zmínka"
@@ -6039,6 +6051,10 @@ msgstr "Nebylo odesláno. Server tento zprávu odmítl."
 msgid "Not set"
 msgstr "Nenastaveno"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "Není jí málo"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "Poznámka"
@@ -6586,6 +6602,10 @@ msgstr "Obraz vůči zvuku:"
 msgid "Pictures"
 msgstr "Obrázky"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "Uvolněné obrázky:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "Obrazy do okna:"
@@ -6845,6 +6865,10 @@ msgstr "Motiv profilu"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "Profily"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "programy čekají na paměť"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7906,6 +7930,10 @@ msgstr "Štěstí, dvakrát výkonejší na CPU"
 msgid "Shop"
 msgstr "Obchod"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "Málo už {0} s: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Zkratky"
@@ -8281,6 +8309,10 @@ msgstr "Rozmezí mezi skupinami zpráv"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "Spam"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "Uvolněné záložní náhledy:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8810,6 +8842,10 @@ msgstr "GPU nedokázalo převést obraz"
 msgid "The GPU's encoder failed"
 msgstr "Kodér GPU selhal"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "paměť grafické karty je plná"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Nástroj, na kterém se zvuky Icebreaku hrají."
@@ -8925,6 +8961,14 @@ msgstr "Pokročilý pruh serveru nad jeho kanály."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "Měkké okraje, které téma přidává textům."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "systému dochází paměť"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "systém varoval"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9329,6 +9373,10 @@ msgstr "Pauza"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "Dát členům pauzu"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "Kolikrát jí bylo málo:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

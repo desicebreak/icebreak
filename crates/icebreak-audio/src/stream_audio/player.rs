@@ -4,12 +4,22 @@
 use std::sync::mpsc;
 
 use super::*;
+use pacing::{LONG, Pacing, SHORT};
 
 /// Samples per channel in one 20 ms turn.
 pub(crate) const SAMPLES: usize = FRAME / CHANNELS;
 /// A decoded frame quieter than this, in mean square of full scale, can be
 /// skipped unheard to keep the delay from growing: -40 dBFS.
 pub(crate) const QUIET: f32 = 1e-4;
+
+/// A turn's mean square, of full scale.
+pub(crate) fn power(samples: &[i16]) -> f32 {
+    samples
+        .iter()
+        .map(|sample| (f32::from(*sample) / 32768.0).powi(2))
+        .sum::<f32>()
+        / samples.len().max(1) as f32
+}
 
 /// Whether sequence number `a` comes before `b`, across wrapping.
 pub(crate) fn before(a: u16, b: u16) -> bool {
@@ -22,8 +32,10 @@ pub(crate) const TURN: Duration = Duration::from_millis(20);
 // How long a watched stream's sound waits and how long it gives a packet
 // that hasn't come. Starting points to tune on a real link, not guarantees:
 // nothing has measured them against Discord's delivery yet.
-/// A stream's sound starts once this many frames wait: 60 ms.
-pub(crate) const START: usize = 3;
+/// A stream's sound starts once this many frames wait: 40 ms, as much as
+/// the speakers' queue starts with. A link that needs more stretches it; see
+/// `adapt`.
+pub(crate) const START: usize = 2;
 /// With a single frame, playing starts this long after it came.
 pub(crate) const PRIME: Duration = Duration::from_millis(100);
 /// Frames wait at most. Each takes the room of one Opus frame, so this is
@@ -107,6 +119,9 @@ pub(crate) enum Missing {
     /// Nothing waited at all: the playhead outran the sender, which stalled
     /// or whose clock runs slow. Sound comes next, just after its slot.
     Starved,
+    /// Something came too late, so this turn holds the playhead where it
+    /// is, which gives what follows longer to come.
+    Behind,
     /// It came, and Opus couldn't read it.
     Broken,
     /// The queue's bound dropped it before its turn: too much sound came for
@@ -129,6 +144,9 @@ pub(crate) struct Counts {
     /// these at intervals instead of skipping numbers, so for one this grows
     /// and `lost` doesn't.
     pub(crate) starved: u64,
+    /// Turns held over because a frame came after its slot, to give the
+    /// ones after it longer.
+    pub(crate) stretched: u64,
     /// Turns made up for a packet that came and Opus couldn't read, which is
     /// a codec fault rather than the link's.
     pub(crate) broken: u64,
@@ -152,8 +170,8 @@ pub(crate) struct Counts {
 /// concealed while a packet is missing. It's given its clock, so a test drives
 /// it without waiting.
 ///
-/// The frames it holds are network jitter buffering, separate from the ~100 ms
-/// of device buffer [`LastingOutput`] keeps.
+/// The frames it holds are network jitter buffering, separate from the
+/// speakers' own queue, which [`Pacing`] sizes.
 pub(crate) struct Playout {
     pub(crate) decoder: opus::Decoder,
     /// Frames in sequence order, oldest first, at most [`MOST`].
@@ -183,8 +201,23 @@ pub(crate) struct Playout {
     /// sound it knows is gone, and can tell that trimming from the sender's
     /// loss.
     pub(crate) dropped: Option<(u16, u16)>,
-    /// Frames taken a little faster than they play.
+    /// Frames that keep coming early, or a little faster than they play.
     pub(crate) surplus: Surplus,
+    /// When the speakers need the next turn; `None` for at once.
+    pub(crate) deadline: Option<Instant>,
+    /// How much more than the least is kept ahead of the speakers, after they
+    /// ran dry.
+    pub(crate) keep: Duration,
+    /// The last sequence number made up for want of its packet.
+    pub(crate) missed: Option<u16>,
+    /// Whether the next turn is stretched: that packet came after all.
+    pub(crate) behind: bool,
+    /// Turns since the playout last had to wait longer.
+    pub(crate) steady: u32,
+    /// Turns a frame has been to spare, for cutting a loud one.
+    pub(crate) loud: u32,
+    /// What the next frame fades in from, after a skip.
+    pub(crate) fade: Option<adapt::Fade>,
     /// Where to say which sound is audible, so pictures can be placed
     /// against it.
     pub(crate) clocks: Option<Arc<StreamClocks>>,
@@ -232,6 +265,14 @@ pub(crate) trait Speakers {
     fn latency(&self) -> Option<Duration> {
         None
     }
+
+    /// Keeps `queue` of sound queued from here on, dropping nothing.
+    fn resize(&mut self, _queue: Duration) {}
+
+    /// The time, which a test keeps itself.
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
 }
 
 impl Speakers for LastingOutput<i16> {
@@ -241,6 +282,10 @@ impl Speakers for LastingOutput<i16> {
 
     fn latency(&self) -> Option<Duration> {
         LastingOutput::latency(self)
+    }
+
+    fn resize(&mut self, queue: Duration) {
+        LastingOutput::resize(self, queue);
     }
 }
 
@@ -256,14 +301,16 @@ fn play(
     let thread = std::thread::Builder::new()
         .name("icebreak-stream-player".into())
         .spawn(move || {
-            // About 100 ms queued: the device's own buffer, which the
-            // playout's priming and holding are separate from.
-            let output = LastingOutput::<i16>::open(
+            // A busy machine, such as one running a game, mustn't hold up
+            // what the short queue needs next.
+            crate::audio_io::raise_thread_priority("stream");
+            let output = LastingOutput::<i16>::open_adjustable(
                 speakers.as_deref(),
                 "Stream sound",
                 RATE,
                 CHANNELS as u16,
-                Some(Duration::from_millis(100)),
+                SHORT,
+                LONG,
             );
             let mut output = match output {
                 Ok(output) => {
@@ -305,76 +352,146 @@ pub(crate) fn turns(
     volume: &Volume,
     stop: &AtomicBool,
 ) {
-    let mut logged = Instant::now();
+    let mut turns = Turns::new(output.now());
     while !stop.load(Ordering::Relaxed) {
         // What came since the last turn, without waiting for more.
         for frame in sounds.try_iter() {
-            playout.push(frame, Instant::now());
+            playout.push(frame, output.now());
         }
         if !hearing.load(Ordering::Relaxed) {
             // Deafened: nothing is decoded or written, and nothing waits to
             // play late once that ends. What comes is dropped, which is the
             // point of being deafened.
             playout.reset();
+            turns.pacing.idle();
             if let Err(mpsc::RecvTimeoutError::Disconnected) = sounds.recv_timeout(TURN) {
                 break;
             }
             continue;
         }
-        match playout.next(Instant::now()) {
-            Turn::Play { at, samples, of } => {
-                // `turn` keeps the range inside `pcm`.
-                let out = &mut playout.pcm[at..at + samples * CHANNELS];
-                if of != Played::Silence {
-                    scale(out, volume.get());
-                }
-                // The device paces the turn: this waits out the sound it
-                // queued, or, with no device, as long as that sound would
-                // have played.
-                output.write(out);
-                if of != Played::Silence && volume.get() > 0.0 {
-                    playout.tell(|| output.latency());
-                }
-            }
+        if let Some(wait) = turns.take(playout, output, volume) {
             // At most a turn, so a stop or a deafen is seen soon.
-            Turn::Wait(wait) => match sounds.recv_timeout(wait.min(TURN)) {
+            match sounds.recv_timeout(wait.min(TURN)) {
                 // It was waited for, so it is sound that came: the queue was
                 // empty because it was needed, and dropping it here would be
                 // this player losing audio the network delivered on time.
                 Ok(frame) => {
-                    playout.push(frame, Instant::now());
+                    playout.push(frame, output.now());
                 }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
-            },
+            }
         }
-        if logged.elapsed() >= LOG_EVERY {
-            logged = Instant::now();
-            // The queue's delay in milliseconds is against the 200
-            // [`MOST_SAMPLES`] allows: a queue near it is a sender the playout
-            // can't keep up with. Which counter grew says why: `lost` is the
-            // link dropping packets, `trimmed` and `skipped` a sender running
-            // fast, and `starved` one running slow, so a gap in a sender's
-            // numbering is never read as a clock that disagrees.
-            tracing::debug!(
-                waiting = playout.waiting.len(),
-                held_ms = u64::from(playout.held()) * 1_000 / u64::from(RATE),
-                came = playout.counts.came,
-                played = playout.counts.played,
-                lost = playout.counts.lost,
-                starved = playout.counts.starved,
-                broken = playout.counts.broken,
-                trimmed = playout.counts.trimmed,
-                late = playout.counts.late,
-                duplicate = playout.counts.duplicate,
-                skipped = playout.counts.skipped,
-                restarts = playout.counts.restarts,
-                "stream sound played"
-            );
-        }
+        turns.log(playout, output.now());
     }
 }
 
+/// What the player keeps from one turn to the next, beside its playout.
+pub(crate) struct Turns {
+    /// The speakers' queue, and when they need the next turn.
+    pub(crate) pacing: Pacing,
+    /// When the log last said how the sound goes, and what the turns since
+    /// held in the playout and had queued for the speakers, summed.
+    logged: Instant,
+    held: u64,
+    queued: Duration,
+    written: u32,
+}
+
+impl Turns {
+    pub(crate) fn new(now: Instant) -> Self {
+        Self {
+            pacing: Pacing::new(now),
+            logged: now,
+            held: 0,
+            queued: Duration::ZERO,
+            written: 0,
+        }
+    }
+
+    /// Takes the playout's next turn and writes it to `output`, or says how
+    /// long to wait for sound first.
+    pub(crate) fn take(
+        &mut self,
+        playout: &mut Playout,
+        output: &mut impl Speakers,
+        volume: &Volume,
+    ) -> Option<Duration> {
+        playout.deadline = self.pacing.deadline();
+        playout.keep = self.pacing.queue() - SHORT;
+        let (at, samples, of) = match playout.next(output.now()) {
+            Turn::Play { at, samples, of } => (at, samples, of),
+            Turn::Wait(wait) => {
+                // Not started, or stopped: the speakers are meant to run out.
+                if playout.next.is_none() {
+                    self.pacing.idle();
+                }
+                return Some(wait);
+            }
+        };
+        // `turn` keeps the range inside `pcm`.
+        let out = &mut playout.pcm[at..at + samples * CHANNELS];
+        if of != Played::Silence {
+            scale(out, volume.get());
+        }
+        let now = output.now();
+        let queue = self.pacing.writing(now);
+        if let Some(queue) = queue.or_else(|| self.pacing.shrinks(now)) {
+            output.resize(queue);
+        }
+        // The device paces the turn: this waits out the sound it queued, or,
+        // with no device, as long as that sound would have played.
+        output.write(out);
+        let latency = output.latency();
+        self.pacing.wrote(output.now(), latency);
+        self.held += u64::from(playout.held()) * 1_000 / u64::from(RATE);
+        self.queued += latency.unwrap_or_default();
+        self.written += 1;
+        if of != Played::Silence && volume.get() > 0.0 {
+            playout.tell(|| output.latency());
+        }
+        None
+    }
+
+    /// Says how the sound goes, every [`LOG_EVERY`].
+    fn log(&mut self, playout: &Playout, now: Instant) {
+        if now.saturating_duration_since(self.logged) < LOG_EVERY {
+            return;
+        }
+        let turns = self.written.max(1);
+        // `held_ms` waits in the playout and `queued_ms` for the speakers,
+        // on the mean over these turns: together they're how far the sound
+        // is behind what came. `queue_ms` is what the speakers were asked to
+        // hold, and `underruns` how often they ran dry. Which counter grew
+        // says why: `lost` is the link dropping packets, `starved` and
+        // `stretched` waiting longer for late ones, `trimmed` and `skipped`
+        // shedding what's to spare.
+        tracing::debug!(
+            held_ms = self.held / u64::from(turns),
+            queued_ms = (self.queued / turns).as_millis() as u64,
+            queue_ms = self.pacing.queue().as_millis() as u64,
+            underruns = self.pacing.underruns,
+            waiting = playout.waiting.len(),
+            came = playout.counts.came,
+            played = playout.counts.played,
+            lost = playout.counts.lost,
+            starved = playout.counts.starved,
+            stretched = playout.counts.stretched,
+            broken = playout.counts.broken,
+            trimmed = playout.counts.trimmed,
+            late = playout.counts.late,
+            duplicate = playout.counts.duplicate,
+            skipped = playout.counts.skipped,
+            restarts = playout.counts.restarts,
+            "stream sound played"
+        );
+        (self.logged, self.held, self.queued, self.written) = (now, 0, Duration::ZERO, 0);
+    }
+}
+
+mod adapt;
+mod missing;
+mod pacing;
 mod playout;
 #[cfg(test)]
 mod tests;

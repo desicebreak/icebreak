@@ -26,6 +26,7 @@ icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
 # What the share picker lists, from the stream worker.
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+icebreak-memory = { path = "../icebreak-memory" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on

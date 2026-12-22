@@ -49,6 +49,7 @@ import {
   repairs,
   setDropStreamCodecUpdate,
   setStreamCodec,
+  setStreamJitter,
   setStreamLag,
   setStreamRecording,
   streamCodec,
@@ -212,6 +213,10 @@ export async function serverControls(req: Request, path: string, origin: string,
   if (req.method === "POST" && path === "/_control/stream-lag") {
     setStreamLag(Number(url.searchParams.get("ms") ?? 0));
     return new Response("stream pictures lag their sound\n");
+  }
+  if (req.method === "POST" && path === "/_control/stream-jitter") {
+    setStreamJitter(Number(url.searchParams.get("ms") ?? 0));
+    return new Response("stream sound jitters\n");
   }
   if (req.method === "POST" && path === "/_control/chat-start") {
     clearInterval(chat);

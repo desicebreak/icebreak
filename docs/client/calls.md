@@ -209,6 +209,9 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   began, and how the pictures reach the window. An encoder's optional
   settings aren't listed: none is retried without one, so a refused one
   fails the encoder, and another takes over.
+  The copied text ends with this computer's memory: whether it's short,
+  and once it has been, how often and what was given back the last time.
+  The tab lists the same rows from then on ([memory](../memory.md)).
 - A DM's call (`dm.rs`) shows above its messages, taking more room
   while a tile is large: the stage and controls while in it, else who is
   in it with Join the call, or Accept and Decline while it rings. A call

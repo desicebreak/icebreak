@@ -230,6 +230,12 @@ To compare two builds, use glibc's heap in use, which reclaim doesn't move:
 append `stats` to `.local/ui-session/window-control`, and Icebreak writes
 glibc's `malloc_stats` to `.local/ui-session/icebreak.log`.
 
+A machine that's short of memory makes Icebreak
+[give some back](../memory.md) in the middle of a measurement, and swaps its
+idle pages out. Start the session with `ICEBREAK_TEST_MEMORY_SHORT=never`,
+and to keep its pages in memory give `--bin` a script that runs the binary in
+`systemd-run --user --scope -p MemorySwapMax=0`.
+
 Build the commit before a change in a worktree of its own, with its own target
 directory, and save each binary under its own name. Two checkouts that share a
 target directory share the build script's run: it watches the Git files of the

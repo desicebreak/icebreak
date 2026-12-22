@@ -9,6 +9,16 @@ use anyhow::Result;
 
 use super::{Format, NATIVE, devices, platform, portable, silent};
 
+/// How much a stream keeps queued to play.
+#[derive(Clone, Copy)]
+pub enum Queue {
+    /// Set as it opens, to what's asked or else what the system chooses.
+    Fixed(Option<Duration>),
+    /// What [`OutputStream::resize`] changes while it plays, from `first` up
+    /// to `most`.
+    Adjustable { first: Duration, most: Duration },
+}
+
 pub enum OutputStream {
     Portable(portable::Output),
     Native(platform::Output),
@@ -20,13 +30,23 @@ impl OutputStream {
         speaker: Option<&str>,
         name: &'static str,
         format: Format,
-        queue: Option<Duration>,
+        queue: Queue,
     ) -> Result<Self> {
         if !devices() {
+            let queue = match queue {
+                Queue::Fixed(queue) => queue,
+                Queue::Adjustable { first, .. } => Some(first),
+            };
             return Ok(Self::Silent(silent::Output::open(format, queue)));
         }
         if portable::preferred() {
-            match portable::Output::open(speaker, name, format, queue) {
+            let opened = match queue {
+                Queue::Fixed(queue) => portable::Output::open(speaker, name, format, queue),
+                Queue::Adjustable { first, most } => {
+                    portable::Output::open_adjustable(speaker, name, format, first, most)
+                }
+            };
+            match opened {
                 Ok(output) => return Ok(Self::Portable(output)),
                 Err(error) if NATIVE && !portable::only() => tracing::info!(
                     error = format!("{error:#}"),
@@ -36,7 +56,26 @@ impl OutputStream {
                 Err(error) => return Err(error),
             }
         }
-        platform::Output::open(speaker, name, format, queue).map(Self::Native)
+        match queue {
+            Queue::Fixed(queue) => platform::Output::open(speaker, name, format, queue),
+            Queue::Adjustable { first, most } => {
+                platform::Output::open_adjustable(speaker, name, format, first, most)
+            }
+        }
+        .map(Self::Native)
+    }
+
+    /// Changes what an adjustable stream keeps queued, dropping nothing; a
+    /// fixed one stays as it is.
+    pub fn resize(&mut self, queue: Duration) -> Result<()> {
+        match self {
+            Self::Portable(stream) => stream.resize(queue),
+            Self::Native(stream) => stream.resize(queue),
+            Self::Silent(stream) => {
+                stream.resize(queue);
+                Ok(())
+            }
+        }
     }
 
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {

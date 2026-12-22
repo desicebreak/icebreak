@@ -3663,6 +3663,10 @@ msgstr "{} 分で"
 msgid "For {} minutes"
 msgstr "{}分"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "テストによる強制"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "パスワードをお忘れですか？"
@@ -3690,6 +3694,10 @@ msgstr "ドロップしたフレーム："
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "スキップしたフレーム（送信の詰まり）："
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "返却した空きヒープ:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5259,6 +5267,10 @@ msgstr "この権限を持つメンバーはすべての権限を持ち、チャ
 msgid "Membership Permissions"
 msgstr "メンバーシップ権限"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "メモリ:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "メンション"
@@ -6031,6 +6043,10 @@ msgstr "送信できませんでした。サーバーがこのメッセージを
 msgid "Not set"
 msgstr "未設定"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "不足していません"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "メモ"
@@ -6576,6 +6592,10 @@ msgstr "音声に対する映像："
 msgid "Pictures"
 msgstr "写真"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "解放した画像:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "ウィンドウへの画像："
@@ -6835,6 +6855,10 @@ msgstr "プロフィールテーマ"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "プロフィール"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "プログラムがメモリを待っています"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7896,6 +7920,10 @@ msgstr "より鋭く、CPU使用量の2倍"
 msgid "Shop"
 msgstr "ショップ"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "{0} 秒間不足: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "ショートカット"
@@ -8271,6 +8299,10 @@ msgstr "メッセージグループ間のスペース"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "スパム"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "解放した予備のプレビュー:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8800,6 +8832,10 @@ msgstr "GPU が画像を変換できませんでした"
 msgid "The GPU's encoder failed"
 msgstr "GPU のエンコーダーが失敗しました"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "グラフィックカードのメモリがいっぱいです"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Icebreakの音が鳴るインストゥルメント"
@@ -8915,6 +8951,14 @@ msgstr "サーバーのチャンネル上のブースト進行バー"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "テーマがテキストの周りに施すソフトなエッジ"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "システムのメモリが少なくなっています"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "システムから警告がありました"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9319,6 +9363,10 @@ msgstr "タイムアウト"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "メンバーをタイムアウト"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "不足した回数:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

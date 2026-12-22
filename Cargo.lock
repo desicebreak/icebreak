@@ -4759,6 +4759,7 @@ dependencies = [
  "icebreak-discord-voice",
  "icebreak-discord-voice-net",
  "icebreak-media",
+ "icebreak-memory",
  "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugin-types",
@@ -4991,6 +4992,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-memory"
+version = "0.1.0"
+dependencies = [
+ "icebreak-text",
+ "libc",
+ "sysinfo",
+ "tracing",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
@@ -5195,6 +5207,7 @@ dependencies = [
  "icebreak-discord-api",
  "icebreak-discord-proto",
  "icebreak-media",
+ "icebreak-memory",
  "icebreak-model",
  "icebreak-plugin-api",
  "icebreak-plugins-store",
@@ -5231,6 +5244,7 @@ dependencies = [
  "icebreak-audio",
  "icebreak-media",
  "icebreak-media-hw",
+ "icebreak-memory",
  "icebreak-model",
  "icebreak-rune-kit",
  "icebreak-rune-plugins-ui",

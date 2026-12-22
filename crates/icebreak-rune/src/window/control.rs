@@ -1,7 +1,8 @@
 //! Runs a line of the test control file (`ICEBREAK_UI_TEST_CONTROL`,
 //! `icebreak_rune_kit::control_file`) on the window.
 
-use crate::desktop::WindowDesktop;
+use crate::{desktop::WindowDesktop, memory::WindowMemory};
+use icebreak_app_state::Action;
 use rune::Tx;
 
 use crate::window::Window;
@@ -31,6 +32,18 @@ impl WindowControl for Window {
             Command::Open | Command::Show => self.around.open_window(),
             Command::Hide => self.around.close_window(),
             Command::Act(action) => self.dispatch(action),
+            Command::Memory(what) => match what.as_str() {
+                "short" => icebreak_memory::warn(icebreak_memory::Source::Test),
+                "pictures" => self.let_go_of_pictures(),
+                "previews" => self.dispatch(Action::ReleasePreviews),
+                "status" => {
+                    let status = icebreak_memory::status();
+                    let pictures = &self.client.state().pictures;
+                    let bytes: usize = pictures.values().map(|p| p.rgba.len()).sum();
+                    tracing::info!(?status, pictures = pictures.len(), bytes, "memory");
+                }
+                _ => tracing::warn!(command, "unknown window control"),
+            },
             Command::Theme(id) => {
                 let (resolved, look) = Look::from_id(Some(&id));
                 if resolved == id {
