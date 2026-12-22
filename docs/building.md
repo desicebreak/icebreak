@@ -704,10 +704,12 @@ only.
 `scripts/test-android [--apk PATH] [--out DIR]` runs the app on a headless
 emulator against `testing/fake_discord.ts`. It builds the test APK (unless
 `--apk` names one), enters `nix develop path:./nix#android-emulator` (the
-emulator, an x86_64 Android 35 system image and Bun), makes an AVD under
+emulator, an x86_64 Android 35 AOSP system image and Bun), makes an AVD under
 `target/android-avd` with a phone's screen (1080x2400 at 420 dpi), installs the
 APK and walks it through signing in with the fake's token, opening a server,
-sending a message and pressing Back. It checks that the window is at 100% zoom
+sending a message, pressing Back and reopening the app as a new activity in the
+same process. It sends with a hardware keyboard's Enter: the on-screen
+keyboard's doesn't send yet. It checks that the window is at 100% zoom
 and that the log holds no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
 `target/android-test/` (on a failure also `failure-tree.json`, what was on

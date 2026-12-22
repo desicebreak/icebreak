@@ -69,7 +69,9 @@
             includeNDK = true;
             includeEmulator = emulator;
             includeSystemImages = emulator;
-            systemImageTypes = [ "google_apis" ];
+            # The plain AOSP image: Google's services alone outgrow the little memory
+            # scripts/test-android gives the guest.
+            systemImageTypes = [ "default" ];
             abiVersions = [ "x86_64" ];
           };
           sdkRoot = "${sdk.androidsdk}/libexec/android-sdk";

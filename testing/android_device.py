@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = 'dev.icebreak.mobile'
 ACTIVITY = f'{PACKAGE}/dev.icebreak.IcebreakActivity'
-IMAGE = 'system-images;android-35;google_apis;x86_64'
+IMAGE = 'system-images;android-35;default;x86_64'
 AVD = 'icebreak-test'
 CONSOLE_PORT = 5580
 SERIAL = f'emulator-{CONSOLE_PORT}'
@@ -125,7 +125,7 @@ class Device:
 
     def __enter__(self):
         self.out.mkdir(parents=True, exist_ok=True)
-        for old in self.out.glob('*.png'):
+        for old in [*self.out.glob('*.png'), *self.out.glob('*.json')]:
             old.unlink()
         try:
             self.boot()
@@ -275,12 +275,20 @@ class Device:
         return next((element for element in self.elements() if match(element)), None)
 
     def wait(self, what, match, seconds=60):
-        def present():
+        """The element, once it holds still: a list still loading moves its rows
+        from under a tap."""
+        last = None
+
+        def still():
+            nonlocal last
             if not self.app_pid():
                 raise Failure(f'{what}: the app is no longer running; see {self.out / "logcat.txt"}')
-            return self.find(match)
+            element = self.find(match)
+            rect = element and element['rect']
+            held, last = rect == last, rect
+            return element if held else None
 
-        return until(what, present, seconds, 1)
+        return until(what, still, seconds, 1)
 
     def gone(self, what, match, seconds=20):
         until(what, lambda: self.elements() and not self.find(match), seconds, 1)

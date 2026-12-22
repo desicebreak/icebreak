@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The Android smoke run of scripts/test-android: install the test APK on a
 headless emulator, sign in to testing/fake_discord.ts with its token, open a
-server, send a message and press Back, with a screenshot of each step.
+server, send a message, press Back and reopen the app, with a screenshot of each
+step.
 """
 import argparse
 import json
@@ -11,7 +12,8 @@ import time
 import urllib.request
 from pathlib import Path
 
-from android_device import KEY_BACK, KEY_ENTER, ROOT, SCALE, WIDTH, Device, Failure, until
+from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, ROOT, SCALE, WIDTH, Device, Failure,
+                            until)
 
 # The fake's test token, and #general of its server called "Server".
 TOKEN = 'icebreak-test-token'
@@ -51,9 +53,10 @@ def sign_in(device):
 
 def open_server(device):
     device.tap(device.wait('the server called Server', server_tile))
-    row = device.wait('its #general', channel_row('general'))
+    device.wait('its #general', channel_row('general'))
     device.shot('server', settle=3)
-    device.tap(row)
+    # Found again: the server's events and voice states arrive after its channels.
+    device.tap(device.wait('its #general', channel_row('general')))
     device.wait('the conversation', 'composer')
     device.shot('channel', settle=3)
 
@@ -72,6 +75,8 @@ def send_message(device):
     keyboard(device)
     device.type_text(words)
     device.shot('message-typed', settle=3)
+    # A hardware keyboard's Enter. The on-screen keyboard's does nothing yet and
+    # the composer has no send button, so this doesn't show a phone can send.
     device.key(KEY_ENTER)
     until('the message reaching the fake', lambda: fake_holds(device, words), 30, 1)
     device.wait('the message in the conversation',
@@ -81,13 +86,28 @@ def send_message(device):
 
 def press_back(device):
     """Presses Back until the conversation closes, and says how often it took."""
-    for presses in range(1, 5):
+    for presses in range(1, 7):
         device.key(KEY_BACK)
         time.sleep(3)
         if device.find('rail/list') and not device.find('composer'):
             device.shot('back')
             return presses
-    raise Failure('four presses of Back did not leave the conversation')
+    raise Failure('six presses of Back did not leave the conversation')
+
+
+def reopen(device):
+    """Makes the app a new activity in the same process, as after Back on
+    Android 11 and older, or when Android reclaims only the screen."""
+    pid = device.app_pid()
+    # FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK: the old one is destroyed.
+    device.shell('am', 'start', '-W', '-f', '0x10008000', '-n', ACTIVITY,
+                 # The new activity reads its own intent for the inspect socket.
+                 '--es', 'dev.rune.INSPECT_SOCKET', f'localabstract:{INSPECT}')
+    time.sleep(5)
+    device.wait('the servers after reopening', 'rail/list', 90)
+    if device.app_pid() != pid:
+        raise Failure('reopening the app started a new process')
+    device.shot('reopened', settle=3)
 
 
 def zoom(device):
@@ -103,6 +123,7 @@ def walk(device, report):
     open_server(device)
     send_message(device)
     report['back_presses'] = press_back(device)
+    reopen(device)
 
 
 def crashes(device):
