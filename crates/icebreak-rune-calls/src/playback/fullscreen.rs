@@ -52,7 +52,7 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
         .and_then(|(_, _, _, time)| *time)
         .or(video.played_ms)
         .unwrap_or(0);
-    let bar = controls_bar(look, &video.item, video.index, file, video, pos_ms);
+    let bar = controls_bar(w, &video.item, video.index, file, video, pos_ms);
     let mut header = row().w_full().items_center().gap(8.0).child(
         text(file.name.clone())
             .font(type_::BODY)

@@ -5,7 +5,7 @@ use icebreak_model::chat::{Attachment, Placement};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, row, text};
 
-use icebreak_rune_kit::widgets::{Kind, small_button};
+use icebreak_rune_kit::widgets::{Kind, media_box, small_button};
 use icebreak_rune_kit::{
     look::{Look, type_},
     pictures,
@@ -49,9 +49,7 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
             _ => (400.0, 300.0),
         };
         let scale = (max_w / width).min(max_h / height).min(1.0);
-        let mut el = image
-            .size(width * scale, height * scale)
-            .max_w_full()
+        let mut el = media_box(w, image, width * scale, height * scale)
             .radius(8.0)
             .label(file.description.as_deref().unwrap_or(&file.name));
         if file.image {

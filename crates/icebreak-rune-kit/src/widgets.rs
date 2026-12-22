@@ -9,6 +9,18 @@ use crate::{
     window::Window,
 };
 
+/// A picture's box, `width` by `height` where there is room. In the compact
+/// layout it is as wide as its column, up to that, and keeps its shape.
+pub fn media_box(w: &Window, el: El, width: f32, height: f32) -> El {
+    if w.compact() {
+        el.w_full()
+            .max_w(width)
+            .aspect_ratio(width / height.max(1.0))
+    } else {
+        el.size(width, height).max_w_full()
+    }
+}
+
 /// Rune sizes the outer menu to the room beside its anchor. Only the
 /// viewport shrinks, leaving every action at its natural height.
 pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {

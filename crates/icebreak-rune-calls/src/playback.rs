@@ -14,7 +14,7 @@ use crate::call_video::WindowCallVideo;
 mod fullscreen;
 pub use fullscreen::fullscreen_overlay;
 
-use icebreak_rune_kit::widgets::{Kind, small_button};
+use icebreak_rune_kit::widgets::{Kind, media_box, small_button};
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
     pictures,
@@ -125,9 +125,9 @@ pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
         .preview
         .as_ref()
         .and_then(|p| pictures::image_fit(p, SurfaceFit::Fit))
-        .map(|img| img.size(width, height).radius(8.0))
+        .map(|img| media_box(w, img, width, height).radius(8.0))
         .unwrap_or_else(|| {
-            el().size(width, height)
+            media_box(w, el(), width, height)
                 .radius(8.0)
                 .fill(rgb(0x111214))
                 .center()
@@ -159,13 +159,11 @@ pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
     )
     .label(tr("Play"));
 
-    el().key(format!("video/{item}/{index}"))
-        .size(width, height)
-        .max_w_full()
+    media_box(w, el(), width, height)
+        .key(format!("video/{item}/{index}"))
         .child(poster)
         .child(
-            el().absolute(0.0, 0.0)
-                .size(width, height)
+            media_box(w, el().absolute(0.0, 0.0), width, height)
                 .center()
                 .child(play_btn),
         )
@@ -193,18 +191,15 @@ fn active_video(
         .as_ref()
         .filter(|(it, idx, _, _)| it == item && *idx == index);
     let surface = if let Some((_, _, picture, _)) = frame_pixels {
-        picture
-            .fill(el(), SurfaceFit::Fit)
-            .size(width, height)
-            .radius(8.0)
+        media_box(w, picture.fill(el(), SurfaceFit::Fit), width, height).radius(8.0)
     } else if let Some(poster) = file
         .preview
         .as_ref()
         .and_then(|p| pictures::image_fit(p, SurfaceFit::Fit))
     {
-        poster.size(width, height).radius(8.0)
+        media_box(w, poster, width, height).radius(8.0)
     } else {
-        el().size(width, height)
+        media_box(w, el(), width, height)
             .radius(8.0)
             .fill(rgb(0x111214))
             .center()
@@ -226,8 +221,14 @@ fn active_video(
         .key(format!("video/active/{item}/{index}"))
         .max_w(MAX_VIDEO_W)
         .gap(4.0)
-        .child(watched(w, surface))
-        .child(controls_bar(look, item, index, file, video, pos_ms));
+        .child(watched(
+            w,
+            surface.key(format!("video/picture/{item}/{index}")),
+        ))
+        .child(controls_bar(w, item, index, file, video, pos_ms));
+    if w.compact() {
+        card = card.w_full();
+    }
     if let Some(err) = &video.error {
         card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
     }
@@ -318,7 +319,7 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
 
     if let Some(video) = active {
         let pos_ms = video.played_ms.unwrap_or(0);
-        card = card.child(controls_bar(look, item, index, file, video, pos_ms));
+        card = card.child(controls_bar(w, item, index, file, video, pos_ms));
         if let Some(err) = &video.error {
             card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
         }
@@ -327,13 +328,17 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
 }
 
 fn controls_bar(
-    look: &Look,
+    w: &Window,
     item: &str,
     index: usize,
     file: &Attachment,
     video: &Video,
     pos_ms: u64,
 ) -> El {
+    let look = &w.look;
+    // In the compact layout the track has a line of its own, and the buttons
+    // wrap under it.
+    let compact = w.compact();
     let playing = video.playing;
     let muted = video.muted;
     let duration_ms = video.duration_ms.unwrap_or(0);
@@ -384,31 +389,36 @@ fn controls_bar(
         .gap(6.0)
         .items_center()
         .radius(6.0)
-        .fill(look.rail)
-        .child(
-            icons::icon_button(
-                look,
-                format!("media/toggle/{item}/{index}"),
-                if video.loading {
-                    &icons::ELLIPSIS
-                } else if playing {
-                    &icons::PAUSE
+        .fill(look.rail);
+    let mut track = Some(track);
+    if compact {
+        bar = bar.flex_wrap().children(track.take().map(El::w_full));
+    }
+    bar = bar.child(
+        icons::icon_button(
+            look,
+            format!("media/toggle/{item}/{index}"),
+            if video.loading {
+                &icons::ELLIPSIS
+            } else if playing {
+                &icons::PAUSE
+            } else {
+                &icons::PLAY
+            },
+            if playing { tr("Pause") } else { tr("Play") },
+            Kind::Plain,
+            move |w| {
+                w.dispatch(Action::Video(if playing {
+                    VideoCommand::Pause
                 } else {
-                    &icons::PLAY
-                },
-                if playing { tr("Pause") } else { tr("Play") },
-                Kind::Plain,
-                move |w| {
-                    w.dispatch(Action::Video(if playing {
-                        VideoCommand::Pause
-                    } else {
-                        VideoCommand::Play
-                    }));
-                },
-            )
-            .label(if playing { tr("Pause") } else { tr("Play") }),
+                    VideoCommand::Play
+                }));
+            },
         )
-        .child(track)
+        .label(if playing { tr("Pause") } else { tr("Play") }),
+    );
+    bar = bar
+        .children(track)
         .child(text(time).font(type_::SMALL).color(look.secondary))
         .child(
             icons::icon_button(
