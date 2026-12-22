@@ -74,6 +74,14 @@ pub(super) fn screens_and_windows() -> Vec<Shareable> {
     screens.chain(windows).collect()
 }
 
+/// The title the list gives the screen libwebrtc lists as `id`.
+#[cfg(d3d11enc)]
+pub(super) fn screen_title(id: u64) -> Option<String> {
+    let screens = sources(DesktopCaptureSourceType::Screen);
+    let index = screens.iter().position(|screen| screen.id() == id)?;
+    Some(display_title(index, screens.len()))
+}
+
 fn sources(kind: DesktopCaptureSourceType) -> Vec<CaptureSource> {
     DesktopCapturer::new(DesktopCapturerOptions::new(kind))
         .map(|capturer| capturer.get_source_list())

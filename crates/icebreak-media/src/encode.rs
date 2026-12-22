@@ -25,6 +25,10 @@ use ffmpeg_src as _;
 #[cfg(all(x264, not(hwenc)))]
 use x264_src as _;
 
+/// NVENC on textures that stay on the GPU, for Windows shares.
+#[cfg(d3d11enc)]
+mod d3d11;
+
 #[repr(C)]
 struct Raw {
     _private: [u8; 0],

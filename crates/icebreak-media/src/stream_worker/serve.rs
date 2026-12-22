@@ -171,7 +171,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             #[cfg(not(target_os = "linux"))]
             let shared = match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
-                source => capture_screen(source, sink, hide_cursor, &stop, report),
+                source => share_screen(source, sink, hide_cursor, &stop, report),
             };
             shared
         }

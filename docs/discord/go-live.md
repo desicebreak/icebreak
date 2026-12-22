@@ -246,8 +246,9 @@ Larger screens, and those of another shape, are scaled down to fit. Icebreak
 caps them at the bitrates Discord's client uses: at most 3.5 Mbit/s up to 720p
 and 9 Mbit/s above, the cap op 12 announces, with the frame rate as its
 `max_framerate`. Discord's client allows accounts without Nitro 720p30, but
-trials 1080p30 at 3.5 or 5 Mbit/s for them. The worker converts captured
-frames to I420 with libyuv, scales them with libyuv's filtering scaler, and
+trials 1080p30 at 3.5 or 5 Mbit/s for them. Off the graphics card's path
+([on Windows](#sharing-on-the-graphics-card-on-windows)), the worker converts
+captured frames to I420 with libyuv, scales them with libyuv's filtering scaler, and
 encodes those; the preview is the same picture scaled down to the size the
 window draws it, at most 720p and 30 fps, or up to the stream's size and frame
 rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
@@ -562,6 +563,51 @@ The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
 DAVE, and streams its recordings to viewers, with sender reports for their
 picture and sound; its header lists the controls that add a viewer, change a
 stream's codec or make its picture lag its sound.
+
+## Sharing on the graphics card on Windows
+
+On Windows x64 with "Encode streams with the GPU" on, a shared screen or
+window stays on the graphics card (`stream_worker::windows_share`). Cameras,
+the test pattern, ARM64 and macOS go by the CPU's path above.
+
+Windows Graphics Capture, through the `windows-capture` crate, hands each
+picture over as a texture, copied on the card into one the share loop reads
+when its next frame is due. It takes BGRA8, or 16-bit float (scRGB) from a
+screen whose output is in HDR (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`),
+Auto HDR included. The pointer follows Settings; Windows 11's yellow border
+is turned off where Windows allows it. Where Windows takes a shortest update
+interval, it's half the frame's time.
+
+Shaders (`shaders.hlsl`, constants from `curve.rs`) scale the picture to the
+stream's size, averaging enough bilinear taps to cover every source pixel,
+up to eight a side. An HDR picture is also tone mapped: the light is divided
+by the screen's SDR white, what's above 0.9 of it rolls off towards white
+instead of clipping, and the result is encoded in sRGB. So SDR white comes out
+a little under full white (251 of 255), and a highlight at full white. SDR
+white is `DISPLAYCONFIG_SDR_WHITE_LEVEL`, asked of the monitor's target path,
+found by matching its GDI name against each path's source. The screen is asked
+again every second: a moved SDR brightness slider applies from the next frame,
+and HDR turned on or off, or a window moved between an HDR and an SDR screen,
+starts the capture again in the other format. The shaders then write BT.601
+limited-range luma and chroma into the two planes of an NV12 texture, which
+`native/hwenc_d3d11.c` hands to NVENC on the same Direct3D 11 device, with no
+copy to the processor's memory. The settings, rate control and offers of AV1,
+H265 and H264 are those of [Encoding on the GPU](#encoding-on-the-gpu). The
+processor reads back only small copies: the window's preview when it shows,
+and Discord's still every 5 minutes.
+
+The share leaves this path for the CPU's (libwebrtc's capturer, then NVENC or
+AMF from memory, or x264) and logs "sharing off the graphics card's path" with
+why, when a step fails: Windows Graphics Capture doesn't start or gives a
+screen no picture within 3 s, an HDR screen gives no SDR white, the shaders or
+textures fail, the card goes away, or NVENC doesn't open on the capture's
+device for H264 (AMD and Intel cards, or a laptop whose capture runs on the
+integrated GPU) or fails while encoding it. A switch to a camera also goes to
+the CPU's path, and the share stays on it. The Stream tab's "Captured" row
+says "on the GPU", and "HDR" for an HDR source, while this path runs; the log
+names the card captured on ("capturing on the graphics card", `adapter`).
+
+The vendored FFmpeg has D3D11VA turned on for it (`vendor/ffmpeg-src/update.sh`).
 
 ## Choosing the H264 encoder
 

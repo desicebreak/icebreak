@@ -56,11 +56,17 @@ mod serve;
 mod sink;
 mod types;
 mod watch;
+#[cfg(any(d3d11enc, test))]
+mod windows_share;
 mod worker;
 
 use capture::glance;
 #[cfg(not(target_os = "linux"))]
-use cpu_share::{Captured, capture_screen, test_pattern};
+use cpu_share::{Captured, test_pattern};
+// A Windows x64 share stays on the graphics card where it can, and goes by
+// the CPU's path, `capture_screen`, elsewhere.
+#[cfg(all(not(target_os = "linux"), not(d3d11enc)))]
+use cpu_share::capture_screen as share_screen;
 use serve::HOST;
 pub use serve::{Host, run, set_host};
 use sink::{REST_AFTER, Sink, Sound, retry_first_picture};
@@ -69,6 +75,8 @@ pub use types::{
     Control, Engines, GpuTarget, Job, Report, Shareable, Source, pick, portal_picks, shareable,
 };
 use watch::{Shows, next_frame, watch};
+#[cfg(d3d11enc)]
+use windows_share::share_screen;
 pub use worker::{
     Worker, hides_cursor, set_enhanced_preview, set_hardware_encoding, set_hide_cursor,
 };
