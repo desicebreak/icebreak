@@ -1,6 +1,7 @@
 //! Go Live's menu: what to share and how, listed on a thread of its own and
 //! pictured by a worker that stops with the menu. Its settings are one row
-//! each (Audio, Resolution, Frame rate), their choices beside the menu.
+//! each (Audio, Resolution, Frame rate, Bitrate), their choices beside the
+//! menu.
 //! The menu itself is `share_view.rs`.
 
 use std::{
@@ -14,7 +15,7 @@ use std::{
 
 use icebreak_app_state::Action;
 use icebreak_media::stream_worker::{Shareable, Source};
-use icebreak_model::voice::{Command, PlaybackApp, Resolution, StreamAudio};
+use icebreak_model::voice::{Ceiling, Command, PlaybackApp, Resolution, StreamAudio};
 use icebreak_text::i18n::tr;
 use rune::{Pixels, Tx, WakeKey};
 
@@ -265,6 +266,7 @@ pub enum Event {
     Audio(StreamAudio),
     Resolution(Resolution),
     Fps(u32),
+    Bitrate(Ceiling),
     HighQuality,
     Go,
 }
@@ -297,6 +299,10 @@ pub fn event(w: &mut Window, event: Event) {
         }
         Event::Fps(fps) => {
             share.quality.fps = fps;
+            share.side = None;
+        }
+        Event::Bitrate(ceiling) => {
+            share.quality.ceiling = ceiling;
             share.side = None;
         }
         Event::HighQuality => {

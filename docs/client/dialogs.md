@@ -4,7 +4,9 @@ Over the dimmed window, in the dialog frame; Escape or a
 click outside closes
 each, and what each lists or makes is the core's. The frame stays 24 px
 inside the window each way, and a dialog built of parts
-scrolls them when the window is shorter than they are.
+scrolls them when the window is shorter than they are. On a phone they are
+narrowed to the window or take the page
+([Compact layout](rune.md#compact-layout)).
 
 - The account's popover, from the account card's picture
   or name: the account

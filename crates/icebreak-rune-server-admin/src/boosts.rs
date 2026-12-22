@@ -104,7 +104,7 @@ pub fn dialog(w: &Window) -> Option<El> {
     let level = server.premium_tier.unwrap_or(0).min(3).max(reached(boosts));
     let mut card = col()
         .key("boosts/dialog")
-        .w(WIDTH)
+        .w(w.card_width(WIDTH))
         .padding(20.0)
         .gap(12.0)
         .radius(10.0)
@@ -155,9 +155,10 @@ pub fn dialog(w: &Window) -> Option<El> {
                 .w_full()
                 .wrap(),
         );
-    for (index, tier) in LEVELS.iter().enumerate() {
-        card = card.child(level_card(look, tier, usize::from(level) > index));
-    }
+    // The levels scroll on a phone, between the progress and Close.
+    let levels = LEVELS.iter().enumerate();
+    let levels = levels.map(|(index, tier)| level_card(look, tier, usize::from(level) > index));
+    card = w.scrolling(card, "boosts", levels.collect());
     card = card.child(row().w_full().child(el().grow(1.0)).child(button(
         look,
         "boosts/close",
@@ -173,7 +174,7 @@ pub fn dialog(w: &Window) -> Option<El> {
             .h_full()
             .fill(look.rail.alpha(0.75))
             .center()
-            .child(card),
+            .child(w.clear(card)),
     )
 }
 

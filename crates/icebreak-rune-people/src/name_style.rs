@@ -358,7 +358,7 @@ pub fn window(w: &Window) -> Option<El> {
                         )
                 }),
         );
-    Some(modal("name-style", WIDTH, body, |w| {
+    Some(modal(w, "name-style", WIDTH, body, |w| {
         w.areas.profile.editor.style = None;
     }))
 }

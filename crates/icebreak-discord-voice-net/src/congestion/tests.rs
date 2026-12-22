@@ -469,3 +469,34 @@ fn a_viewers_slower_round_trip_is_not_a_queue() {
         controller.target()
     );
 }
+
+#[test]
+fn a_share_at_the_cap_still_backs_off_what_the_uplink_cant_carry() {
+    let cap = u64::from(crate::stream_connection::MOST_BITRATE);
+    let mut uplink = Uplink::new(cap);
+    uplink.busy(40, Some(ms(40)), 0);
+    assert_eq!(uplink.target(), cap);
+    // The uplink carries 12 Mbit/s of it, and its queue grows.
+    for _ in 0..3 {
+        uplink.send(Duration::from_secs(1), cap, 12_000_000);
+        uplink.report(Some(ms(200)), 40);
+    }
+    assert!(uplink.target() <= 12_000_000, "{}", uplink.target());
+}
+
+#[test]
+fn bursts_half_as_far_past_the_target_after_a_packet_asked_for_again() {
+    let mut controller = Controller::new(CAP);
+    let at = Instant::now();
+    assert_eq!(controller.burst(at), PACE);
+    controller.repaired(at);
+    assert_eq!(controller.burst(at), SLOW_PACE);
+    assert_eq!(controller.burst(at + SETTLED - ms(1)), SLOW_PACE);
+    assert_eq!(
+        controller.burst(at + SETTLED),
+        PACE,
+        "a clean stretch gets the burst back"
+    );
+    controller.repaired(at + SETTLED);
+    assert_eq!(controller.burst(at + SETTLED + ms(1)), SLOW_PACE);
+}

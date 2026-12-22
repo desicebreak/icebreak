@@ -41,7 +41,7 @@ use icebreak_audio::stream_audio;
 use icebreak_model::{
     frames::{Frames, Writer},
     picture::fit,
-    voice::{Resolution, StreamAudio, StreamQuality, StreamStats, WatchStats},
+    voice::{Ceiling, Resolution, StreamAudio, StreamQuality, StreamStats, WatchStats},
 };
 
 use crate::encode::{self, Effort, Encoder};

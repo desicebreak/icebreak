@@ -169,6 +169,7 @@ fn switches_to_the_last_source_asked_for() {
         video: None,
         bounds: Resolution::Source.bounds(),
         fps: 30,
+        ceiling: Default::default(),
         #[cfg(not(target_os = "linux"))]
         effort: Effort::Light,
         #[cfg(not(target_os = "linux"))]
@@ -207,6 +208,7 @@ fn offers_the_gpus_codecs_first() {
         video: None,
         bounds: Resolution::Source.bounds(),
         fps: 30,
+        ceiling: Default::default(),
         effort: Effort::Light,
         hardware: Some(Effort::Light),
         enhanced_preview: false,

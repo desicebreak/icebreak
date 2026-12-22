@@ -2,6 +2,7 @@
 
 use crate::window::Window;
 use icebreak_media::stream_worker::{Shareable, Source};
+use icebreak_model::voice::Ceiling;
 use icebreak_model::voice::Command;
 use icebreak_model::voice::LinkStats;
 use icebreak_model::voice::PlaybackApp;
@@ -90,6 +91,7 @@ pub enum Setting {
     Audio,
     Resolution,
     FrameRate,
+    Bitrate,
 }
 
 /// A source's picture, once taken, and the size of the source.
@@ -223,7 +225,12 @@ impl Share {
         if self.switching {
             &[Setting::Audio]
         } else {
-            &[Setting::Audio, Setting::Resolution, Setting::FrameRate]
+            &[
+                Setting::Audio,
+                Setting::Resolution,
+                Setting::FrameRate,
+                Setting::Bitrate,
+            ]
         }
     }
 
@@ -237,7 +244,20 @@ impl Share {
                 .map_or_else(String::new, |(_, title)| title.clone()),
             Setting::Resolution => self.resolution_label(self.resolution()),
             Setting::FrameRate => i18n::fill(tr("{} fps"), &[&self.quality.fps]),
+            Setting::Bitrate => tr(ceiling(self.quality.ceiling).0).to_owned(),
         }
+    }
+}
+
+/// How the share menu names a choice of bitrate, and what it says under it.
+pub fn ceiling(ceiling: Ceiling) -> (&'static str, &'static str) {
+    match ceiling {
+        Ceiling::Lean => (i18n::later("Lean"), i18n::later("For a slow connection")),
+        Ceiling::Balanced => (i18n::later("Balanced"), i18n::later("For most sharing")),
+        Ceiling::Sharp => (
+            i18n::later("Sharp"),
+            i18n::later("For motion, using more of the connection"),
+        ),
     }
 }
 

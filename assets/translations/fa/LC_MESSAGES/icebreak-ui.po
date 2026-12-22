@@ -1479,6 +1479,10 @@ msgstr "کد پشتیبان"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "کدهای پشتیبان فقط می‌توانند یک بار استفاده شوند و برای دسترسی اضطراری به حساب شما استفاده می‌شوند!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "متعادل"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "محروم کردن"
@@ -1531,7 +1535,7 @@ msgstr "قبل از اینکه بتوانید در اینجا بگویید..."
 msgid "Bio"
 msgstr "بیو"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "داده‌دهی (بیت‌ریت)"
 
@@ -2270,6 +2274,10 @@ msgstr "نمی‌توان فایل انتخاب‌شده را خواند. {}"
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
 msgstr "نمی‌توان صدا را حذف کرد. {}"
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr "فایل ذخیره نشد."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
@@ -3591,6 +3599,10 @@ msgstr "برای یک میکروفون که با EasyEffects و سایر برن�
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "برای میکروفونی که با Equalizer APO و سایری پردازش میشود. گوش دهی را خاموش میکند، فیلتر نویز، تنظیم سطح صدا و درب صدا را غیرفعال میکند، به طوری که همیشه صدا فعال باشد. فعال کردن پیشنهاد دادن همچنان کار میکند. فعال کردن آن هم امکان استفاده از اثرات ویندوز را فعال میکند که Equalizer APO نیاز دارد."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "برای اتصال کند"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "برای پیام‌ها، تصاویر و کپچاهای دیسکورد و اتصال‌هایی که تماس‌ها با آن‌ها آغاز می‌شوند: http://‎، socks5://‎ یا socks5h://‎، در صورت نیاز همراه با اطلاعات ورود. صدا و تصویر تماس از آن عبور نمی‌کند. فقط از پروکسی مورد اعتماد استفاده کنید. با socks5h://‎ پروکسی نشانی‌های دیسکورد را پیدا می‌کند، اگر شبکهٔ شما این جستجو را مسدود کرده باشد. خالی یعنی اتصال مستقیم."
@@ -3598,6 +3610,14 @@ msgstr "برای پیام‌ها، تصاویر و کپچاهای دیسکورد
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "برای بعد"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "برای بیشتر اشتراک‌گذاری‌ها"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "برای تصاویر متحرک، با مصرف بیشتر از اتصال"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4634,6 +4654,10 @@ msgstr "پیگیری آخر:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} گذشته ساعت {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "کم‌مصرف"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7752,6 +7776,10 @@ msgstr "به اشتراک گذاشتن صفحه نمایش"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "به اشتراک گذاشتن"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "واضح"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

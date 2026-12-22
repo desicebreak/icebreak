@@ -394,9 +394,13 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
             }),
         ));
     }
+    // Three buttons take two lines across a phone.
+    if w.compact() {
+        footer = footer.flex_wrap();
+    }
     card = card.child(footer);
 
-    icebreak_rune_kit::chrome::modal::backdrop("mfa", card, |w| {
+    icebreak_rune_kit::chrome::modal::backdrop("mfa", w.clear(card), |w| {
         w.dispatch(Action::Settings(SettingsAction::CancelMfa));
     })
 }

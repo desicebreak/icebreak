@@ -42,7 +42,7 @@ use windows::{
             Threading::{CreateEventW, WaitForSingleObject},
         },
     },
-    core::{HSTRING, w},
+    core::HSTRING,
 };
 
 use super::Format;

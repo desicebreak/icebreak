@@ -1479,6 +1479,10 @@ msgstr "Código de respaldo"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Los códigos de respaldo solo se pueden usar una vez y sirven para acceso de emergencia a tu cuenta!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Equilibrada"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Banear"
@@ -1531,7 +1535,7 @@ msgstr "Para poder hablar aquí..."
 msgid "Bio"
 msgstr "Biografía"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Tasa de bits"
 
@@ -2270,6 +2274,10 @@ msgstr "No se pudo leer el archivo seleccionado. {}"
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
 msgstr "No se pudo eliminar el sonido. {}"
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr "No se pudo guardar el archivo."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
@@ -3591,6 +3599,10 @@ msgstr "Para un micrófono que proceses con EasyEffects y similares. Desactiva l
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Para un micrófono que proceses con Equalizer APO y similares. Desactiva la eliminación de eco, la supresión de ruido, el ganancia automática, iguala tu voz y la puerta de voz, así que la actividad vocal se envía todo el tiempo. El modo \"empujar para hablar\" sigue funcionando. Activarlo también permite que los efectos de Windows funcionen, que necesita Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Para una conexión lenta"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Para los mensajes, imágenes y captchas de Discord y las conexiones con las que empiezan las llamadas: http://, socks5:// o socks5h://, con usuario y contraseña si los necesita. El sonido y el vídeo de una llamada no pasan por él. Usa solo un proxy de confianza. socks5h:// deja que el proxy resuelva las direcciones de Discord cuando tu red bloquea esas consultas. Vacío conecta directamente."
@@ -3598,6 +3610,14 @@ msgstr "Para los mensajes, imágenes y captchas de Discord y las conexiones con 
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "Para más tarde"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Para compartir casi cualquier cosa"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Para movimiento, usa más de la conexión"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4634,6 +4654,10 @@ msgstr "Última latencia:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "El {weekday} pasado a las {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Ligera"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7752,6 +7776,10 @@ msgstr "Compartir la pantalla"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Compartir"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Nítida"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

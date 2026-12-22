@@ -223,7 +223,7 @@ fn export(w: &mut Window) {
         w,
         Purpose::ThemeExport,
         tr("Export theme"),
-        vec![(tr("Icebreak theme"), &["json"])],
+        vec![(tr("Icebreak theme"), &["toml"])],
         name,
     );
 }
@@ -237,16 +237,16 @@ pub(super) fn write(w: &mut Window, path: &Path) {
     let name = path
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    w.areas.themes.note = Some(match std::fs::write(path, text) {
-        Ok(()) => (fill(tr("Exported to {}."), &[&name]), false),
-        Err(error) => (
-            fill(
-                tr("Couldn't save the theme file: {}"),
-                &[&error.to_string()],
-            ),
-            true,
-        ),
-    });
+    match std::fs::write(path, text) {
+        Ok(()) => w.areas.themes.note = Some((fill(tr("Exported to {}."), &[&name]), false)),
+        Err(error) => failed(w, &error.to_string()),
+    }
+}
+
+/// Says the theme couldn't be written, and why.
+pub(super) fn failed(w: &mut Window, error: &str) {
+    let note = fill(tr("Couldn't save the theme file: {}"), &[&error]);
+    w.areas.themes.note = Some((note, true));
 }
 
 fn copy(w: &mut Window, tx: &mut rune::Tx) {

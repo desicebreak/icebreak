@@ -49,7 +49,7 @@ pub(super) fn frame(
     let look = &w.look;
     let mut modal = col()
         .key(format!("{prefix}modal"))
-        .w(width)
+        .w(w.card_width(width))
         .padding(16.0)
         .gap(12.0)
         .radius(12.0)
@@ -74,20 +74,20 @@ pub(super) fn frame(
                     close,
                 )),
         );
-    for part in body {
-        modal = modal.child(part);
-    }
+    modal = w.scrolling(modal, prefix.trim_end_matches('/'), body);
     if !buttons.is_empty() {
-        modal = modal.child(
-            row()
-                .w_full()
-                .justify_end()
-                .items_center()
-                .gap(8.0)
-                .children(buttons),
-        );
+        let mut foot = row()
+            .w_full()
+            .justify_end()
+            .items_center()
+            .gap(8.0)
+            .children(buttons);
+        if w.compact() {
+            foot = foot.flex_wrap();
+        }
+        modal = modal.child(foot);
     }
-    backdrop(prefix.trim_end_matches('/'), modal, close)
+    backdrop(prefix.trim_end_matches('/'), w.clear(modal), close)
 }
 
 /// Choices side by side, the chosen one filled; each press runs `pick`

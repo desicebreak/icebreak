@@ -8,6 +8,7 @@ impl Controller {
             estimate: None,
             held: None,
             capacity: None,
+            repaired: None,
             slices: VecDeque::new(),
             first: None,
             reporters: Vec::new(),
@@ -78,6 +79,34 @@ impl Controller {
     /// The bit/s to send at.
     pub fn target(&self) -> u64 {
         self.target
+    }
+
+    /// Starts at `target` bit/s, or at the usual start for 0.
+    #[cfg(test)]
+    pub(crate) fn start_at(&mut self, target: u64) {
+        if target > 0 {
+            self.target = target.min(self.cap);
+        }
+    }
+
+    /// Notes that the path dropped packets: a viewer asked for one again at
+    /// `now`.
+    pub fn repaired(&mut self, now: Instant) {
+        self.repaired = Some(now);
+    }
+
+    /// How many hundredths of the target a run of packets may go out at:
+    /// [`PACE`], or [`SLOW_PACE`] for [`SETTLED`] after a packet was asked
+    /// for again.
+    pub fn burst(&self, now: Instant) -> u64 {
+        if self
+            .repaired
+            .is_some_and(|at| now.duration_since(at) < SETTLED)
+        {
+            SLOW_PACE
+        } else {
+            PACE
+        }
     }
 
     /// How long a copy of a packet put on the wire is assumed to be on its

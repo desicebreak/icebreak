@@ -191,13 +191,27 @@ it so, since DAVE's decryptor reads the frame as it was sealed. Past a
 frame's first 8 packets, the rest are paced at 2.5 times the stream's
 target bitrate, as libwebrtc's pacer sends, or faster when that wouldn't
 send the frame within two frames' time, so a keyframe doesn't hold back the
-frames after it until they're dropped: a 1080p keyframe of 200 packets sent
+frames after it: a 1080p keyframe of 200 packets sent
 at once can overflow buffers on the way, and fills the sender's uplink. A
 frame's packets wait in a queue with when each is due, and go out from a
 branch of their own, so the stream's sound, NACKs and receiver reports are
 handled while a frame goes out, and a report is timed when it comes; the
 next frame is taken once the queue is empty.
-Icebreak keeps the last 2048 video packets, none older than two seconds, and
+
+Four encoded frames wait for their turn at most. While they do, the stream
+isn't taking frames as fast as they're made, and the worker skips the next
+picture before encoding it, counting it (`StreamStats::skipped`). Nothing a
+viewer gets is missing from it then, so no keyframe is made: one is bigger
+than the frames around it, and would back the queue up further. On Linux,
+where a still screen sends no new pictures, the newest one is encoded once
+there's room.
+
+On Windows the worker holds `audio_io::FullSpeed` while it runs, as a call
+does ([voice](voice.md)), so the pacing's 1 ms sleeps take 1 ms rather than
+15.6.
+
+Icebreak keeps the last 4096 video packets, about 1.1 s of a 35 Mbit/s
+stream, none older than two seconds, and
 when a viewer reports some lost with a generic NACK (RTCP 205), resends up to
 128 of them as Discord's client does: on the RTX SSRC with RTX's payload type
 and numbering, the original sequence number before the payload (RFC 4588), and
@@ -215,7 +229,11 @@ viewer still missing it asks again. And as libwebrtc's FEC controller gives its
 encoder the estimate less the share NACK resends took, the encoder gets the
 target less the share of what went out over the last half second that was
 resent, half of it at most, set with each frame. The
-camera in a call still resends at once. An RTCP sender report goes out every
+camera in a call still resends at once. For 10 s after a viewer last asked
+for a packet again, frames and resends go out at 1.25 times the target
+rather than 2.5: no receiver report counts a packet a resend repairs as lost,
+so this is how the pacer hears that a burst was too much for the path. A
+frame still goes out within two frames' time. An RTCP sender report goes out every
 second.
 
 The share button's menu picks a resolution and a frame rate before sharing.
@@ -241,15 +259,28 @@ the window: where they don't all fit, as with many windows open or the window
 short or zoomed, they scroll above the settings and Go Live, which stay in
 view. Each setting is one row naming what's chosen, whose choices open beside
 it: Audio, then Resolution and Frame rate in the order of the settings menu of
-Discord's Go Live dialog (`id:"resolution"`, `id:"frame-rate"`).
-Larger screens, and those of another shape, are scaled down to fit. Icebreak
-caps them at the bitrates Discord's client uses: at most 3.5 Mbit/s up to 720p
-and 9 Mbit/s above, the cap op 12 announces, with the frame rate as its
-`max_framerate`. Discord's client allows accounts without Nitro 720p30, but
-trials 1080p30 at 3.5 or 5 Mbit/s for them. Off the graphics card's path
+Discord's Go Live dialog (`id:"resolution"`, `id:"frame-rate"`), then Bitrate,
+which Discord's client doesn't have.
+Larger screens, and those of another shape, are scaled down to fit.
+
+Bitrate is the most the stream may take, in bits per pixel a frame: Lean
+0.03, Balanced 0.07 (unless chosen otherwise) or Sharp 0.12, times the
+stream's pixels and frame rate, at most 35 Mbit/s. Balanced and Sharp take no
+less than Discord's client does, 3.5 Mbit/s up to 720p and 9 above, and Lean no
+less than 3.5. Balanced is 9 Mbit/s at 1080p, 15.5 at 1440p60 and 34.8 at 4K60;
+Sharp is 14.9 at 1080p60 and reaches 35 at 4K60. It's chosen before going
+live and kept for the stream, remembered in `devices.toml`; the cap follows a
+change of resolution or frame rate. Op 12 announces it as `max_bitrate`, with
+the frame rate as `max_framerate`. Discord documents no maximum for it
+(docs.discord.food, Voice Connections, Stream Structure). Its own client
+allows accounts without Nitro 720p30, and trials 1080p30 at 3.5 or 5 Mbit/s
+for them. The camera in a call keeps to the client's 3.5 Mbit/s up to 720p
+and 9 above.
+Off the graphics card's path
 ([on Windows](#sharing-on-the-graphics-card-on-windows)), the worker converts
-captured frames to I420 with libyuv, scales them with libyuv's filtering scaler, and
-encodes those; the preview is the same picture scaled down to the size the
+captured frames to I420 with libyuv, scales them with libyuv's filtering
+scaler, and encodes those; the preview is the same
+picture scaled down to the size the
 window draws it, at most 720p and 30 fps, or up to the stream's size and frame
 rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
 starts with the preview paused (`Frames::set_preview_paused`), and the window
@@ -282,7 +313,7 @@ much as the delay it adds.
 A stream starts at 2.5 Mbit/s, or its cap when that's lower. Each report
 whose round trip is within 25 ms of the lowest of the last minute, with at
 most 2% of packets lost, raises the target by 8%, up to the cap: about 17 s
-from the start to 1080p's 9 Mbit/s, with a report a second. It doesn't rise
+from the start to 9 Mbit/s and 35 s to 35, with a report a second. It doesn't rise
 past 1.5 times what went out over the last half second, video and resends,
 counted in slices of 50 ms, nor before the stream has sent for that long: a
 calm picture sends less than the target, and a target raised over it would
@@ -312,8 +343,9 @@ estimate (REMB) when that's lower than the cap, while the estimate is less
 than 5 s old (one that stops coming no longer holds it down), and never goes
 below 500 kbit/s. Without a measured round trip, as when reports don't echo a
 sender report, the target doesn't rise from where it started. The encoder
-changes its bitrate only when it differs from the target by more than a
-tenth, so a rise reaches it every second step and a fall at once.
+follows a fall once the target is a tenth under its bitrate, and a rise once
+it's a quarter over it, or a tenth where the target reached the cap, so a
+target that wanders doesn't keep changing the rate control.
 
 Discord shows a still of each stream, in the call and to people outside it.
 Like Discord's client, Icebreak makes one once the stream connects and the
@@ -455,8 +487,9 @@ missing packet at once with a generic NACK, then again every 100 ms (its
 default round trip, a viewer's own being unknown) up to ten times, and takes
 the resend from the streamer's RTX SSRC (RFC 4588); padding there, which
 probes the path, is dropped. Packets after a gap wait for it at most 1.1 s,
-the last ask and a round trip for its answer, and at most 2048 of them, as
-libwebrtc's packet buffer holds. A frame still missing a packet is dropped,
+the last ask and a round trip for its answer, and at most 4096 of them, about
+that long at 35 Mbit/s and twice what libwebrtc's packet buffer holds. A
+frame still missing a packet is dropped,
 and so is everything after it until the next keyframe. So are frames while
 none has come yet, and after one the decoder was too far behind to take: up
 to 144 whole frames wait for the decoder, since a repaired gap hands on every
@@ -488,7 +521,7 @@ that interval until the worker shows its first picture, even when the
 decoder accepts frames without producing a picture. It sends a receiver report every second
 (packets lost, the highest received, and the streamer's last sender report
 echoed). A packet that comes after the frames went on without it, or a second
-time, is counted received once (the 2048 sequence numbers below the highest
+time, is counted received once (the 4096 sequence numbers below the highest
 are remembered), so reordering isn't reported as loss the streamer would back
 off for. With `ICEBREAK_LOG=debug` it logs what it received every 5 s (`stream
 received`): packets out of order, resent, recovered, given up on, keyframes

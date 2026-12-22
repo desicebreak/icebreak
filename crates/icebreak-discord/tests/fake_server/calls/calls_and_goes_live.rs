@@ -254,7 +254,8 @@ pub(super) async fn calls_and_goes_live() {
     // The stream's video: the recording's first frames in the codec Icebreak
     // sends, a 320x180 keyframe and then deltas, arrive decrypted and whole
     // at the fake.
-    let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![SEND_CODEC]).unwrap();
+    let sender =
+        StreamSender::start(mine.clone(), 320, 180, 30, vec![SEND_CODEC], BALANCED).unwrap();
     timeout(WAIT, async {
         while sender.link() == Link::Connecting {
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -409,8 +410,15 @@ pub(super) async fn calls_and_goes_live() {
     streams_av1_with_viewer_fallback_and_encoder_withdrawal(&discord, server, &mine).await;
 
     post_control(server, "/_control/drop-stream-codec-update", "");
-    let sender =
-        StreamSender::start(mine.clone(), 320, 180, 30, vec![Codec::H265, SEND_CODEC]).unwrap();
+    let sender = StreamSender::start(
+        mine.clone(),
+        320,
+        180,
+        30,
+        vec![Codec::H265, SEND_CODEC],
+        BALANCED,
+    )
+    .unwrap();
     timeout(WAIT, async {
         while sender.codec() != Some(Codec::H265) {
             tokio::time::sleep(Duration::from_millis(20)).await;

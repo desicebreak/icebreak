@@ -70,6 +70,7 @@ impl Worker {
             width,
             height,
             fps: quality.fps,
+            ceiling: quality.ceiling,
             effort: if high_quality {
                 Effort::High
             } else {

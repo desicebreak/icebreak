@@ -11,11 +11,11 @@ pub(crate) const RESEND_WINDOW: Duration = Duration::from_secs(2);
 
 /// How many packets a history keeps: its slots, and so the most it can hold
 /// whatever the stream does.
-pub(crate) const SLOTS: usize = 2048;
+pub(crate) const SLOTS: usize = 4096;
 
 /// The video packets sent lately, unencrypted, to resend when a viewer
-/// reports one lost: about two seconds at 9 Mbit/s, and never older than
-/// `RESEND_WINDOW` however slowly they went.
+/// reports one lost: about 1.1 s at 35 Mbit/s, which is as long as a viewer
+/// waits, and never older than `RESEND_WINDOW` however slowly they went.
 pub struct History {
     pub(crate) packets: Vec<Option<Sent>>,
     /// When the history was made, which a slot's time counts from.

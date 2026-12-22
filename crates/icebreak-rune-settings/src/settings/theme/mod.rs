@@ -190,6 +190,11 @@ pub(super) fn picked(
     }
 }
 
+/// The exported theme couldn't be written where it was asked.
+pub(super) fn export_failed(w: &mut Window, error: &str) {
+    editor::failed(w, error);
+}
+
 /// The theme pages' work each frame: the editor's colours as typed, and a
 /// theme on trial counting down.
 pub(super) fn sync(w: &mut Window, tx: &mut rune::Tx) -> bool {

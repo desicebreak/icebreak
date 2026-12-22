@@ -1477,6 +1477,10 @@ msgstr "备用验证码"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "备用验证码每次只能使用一次，用于紧急访问您的账户！"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "均衡"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "封锁"
@@ -1529,7 +1533,7 @@ msgstr "在您能开始发言之前……"
 msgid "Bio"
 msgstr "自我介绍"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "比特率"
 
@@ -2268,6 +2272,10 @@ msgstr "无法读取所选文件。{}"
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
 msgstr "无法移除音效。{}"
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr "无法保存文件。"
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
@@ -3587,6 +3595,10 @@ msgstr "用于EasyEffects等软件的麦克风。关闭回声消除、噪音抑�
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "用于通过 Equalizer APO 等进行音频处理的麦克风。关闭回声消除、噪音抑制、自动增益、平滑音量和语音门控，使语音活动持续发送。推流通话功能仍正常工作。开启后也会启用 Windows 的音频效果，Equalizer APO 需要这些效果。"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "适合较慢的网络"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "用于 Discord 的消息、图片、人机验证以及发起通话的连接：http://、socks5:// 或 socks5h://，如需要可附带登录信息。通话的声音和视频不经过它。请只使用你信任的代理。若你的网络屏蔽了地址解析，socks5h:// 可让代理解析 Discord 的地址。留空则直接连接。"
@@ -3594,6 +3606,14 @@ msgstr "用于 Discord 的消息、图片、人机验证以及发起通话的连
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "稍后处理"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "适合大多数共享"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "适合动态画面，占用更多带宽"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4630,6 +4650,10 @@ msgstr "最后延迟："
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "上{weekday} {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "节省"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7747,6 +7771,10 @@ msgstr "共享您的屏幕"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "分享"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "清晰"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

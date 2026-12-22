@@ -17,9 +17,10 @@ pub(super) const ASKS: u32 = 10;
 /// which on a lossy path is lost in its turn.
 pub const GIVE_UP: std::time::Duration =
     std::time::Duration::from_millis(ASK_AGAIN.as_millis() as u64 * (ASKS as u64 + 1));
-/// Packets held at most while one is missing: libwebrtc's packet buffer at
-/// its largest, about two seconds at 9 Mbit/s, more than `GIVE_UP` holds.
-pub(super) const HELD: usize = 2048;
+/// Packets held at most while one is missing: about 1.1 s at 35 Mbit/s, as
+/// much as `GIVE_UP` holds, and twice libwebrtc's packet buffer at its
+/// largest.
+pub(super) const HELD: usize = 4096;
 /// Missing packets waited for at most, and asked for at once: a sender
 /// skipping far ahead again and again would otherwise run up thousands, and
 /// a request too large to send.
@@ -42,7 +43,6 @@ pub(super) const ARRIVED_WORDS: usize = (ARRIVED / 64) as usize;
 /// order. Reading it from the delivery point instead — "the highest less the
 /// packets handed on" — called every reordered packet lost, which is a loss a
 /// streamer reads as its own uplink's.
-#[derive(Default)]
 pub(super) struct Arrived {
     /// The highest sequence number marked.
     newest: u64,
@@ -50,6 +50,17 @@ pub(super) struct Arrived {
     bits: [u64; ARRIVED_WORDS],
     /// The packets marked since the stream began.
     pub(super) count: u64,
+}
+
+// Arrays past 32 long have no `Default` of their own.
+impl Default for Arrived {
+    fn default() -> Self {
+        Self {
+            newest: 0,
+            bits: [0; ARRIVED_WORDS],
+            count: 0,
+        }
+    }
 }
 
 impl Arrived {
