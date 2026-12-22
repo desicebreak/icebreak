@@ -34,7 +34,7 @@ pub fn light(w: &Window, item: &str, row: El) -> El {
     if !keyed(w, item) {
         return row;
     }
-    row.fill(w.look.hover.alpha(0.5))
+    row.fill(w.look.hover)
         .child(
             rune::el()
                 .size(EDGE, 24.0)

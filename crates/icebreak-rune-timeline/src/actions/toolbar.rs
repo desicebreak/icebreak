@@ -32,7 +32,7 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
         .as_ref()
         .filter(|(active, _)| active == item)
     else {
-        return line.child(more.pin(None, Some(-7.), Some(31.), None));
+        return line.child(more.pin(None, Some(-14.), Some(19.), None));
     };
     let look = &w.look;
     let mut bar = row()
@@ -116,5 +116,5 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
             );
         }
     }
-    line.child(bar.child(more).pin(None, Some(-10.), Some(28.), None))
+    line.child(bar.child(more).pin(None, Some(-17.), Some(16.), None))
 }

@@ -268,6 +268,21 @@ impl Window {
             .iter()
             .filter_map(|s| s.icon.as_deref())
             .chain(state.discord().avatar.as_deref())
+            .chain(
+                state
+                    .discord()
+                    .decoration
+                    .as_deref()
+                    .filter(|_| self.prefs.flag("decorations", true)),
+            )
+            .chain(
+                state
+                    .discord()
+                    .nameplate
+                    .as_ref()
+                    .filter(|_| self.prefs.flag("nameplates", true))
+                    .map(|plate| plate.picture.as_ref()),
+            )
             .chain(self.areas.rail.model.items.iter().flat_map(|item| {
                 let faces = item
                     .group
@@ -370,6 +385,7 @@ impl Window {
             m.avatar
                 .as_deref()
                 .into_iter()
+                .chain(m.reply.as_ref().and_then(|reply| reply.avatar.as_deref()))
                 .chain(m.emoji.iter().map(|e| e.picture.as_str()))
         }));
         let report = Action::Overlay(OverlayAction::VisibleMessages {

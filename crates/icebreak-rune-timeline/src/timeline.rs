@@ -14,15 +14,17 @@ use std::sync::Arc;
 use icebreak_app_state::Action;
 use icebreak_model::chat::ChatMessage;
 use icebreak_text::i18n::tr;
-use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text};
 
-use super::{message_cards, message_extras, timeline_edges};
+use super::{message_cards, message_extras, reply_line, timeline_edges};
 use icebreak_rune_kit::widgets::initials;
 use icebreak_rune_kit::{look::rgb, window::Window};
 use icebreak_rune_plugins_ui::look::Sized;
 
-const AVATAR: f32 = 40.0;
+pub(super) const AVATAR: f32 = 40.0;
 pub(super) const GUTTER: f32 = 16.0;
+/// The room Discord keeps right of the messages for the scrollbar.
+pub(super) const SCROLLBAR: f32 = 16.0;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
@@ -88,6 +90,7 @@ pub fn view(w: &Window) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
+        .pr(if w.compact() { 0.0 } else { SCROLLBAR })
         .scroll(ScrollSpec { stick_bottom: true })
         .on_selection_change(
             |w: &mut Window, change: &rune::SelectionChange, _: &mut rune::Tx| {
@@ -106,7 +109,7 @@ pub fn view(w: &Window) -> El {
     if let Some(newer) = timeline_edges::newer_edge(w) {
         timeline = timeline.child(newer);
     }
-    super::message_keys::follow_press(w, timeline.child(el().h(12.0)))
+    super::message_keys::follow_press(w, timeline.child(el().h(8.0)))
 }
 
 /// Whether `message` sits under `before` without its sender's name again.
@@ -190,7 +193,8 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
     if message.forwarded {
         body = body.child(message_extras::forwarded(w));
     }
-    if let Some(reply) = &message.reply {
+    // Compact keeps the quote in the body; the cozy layout draws it above.
+    if let Some(reply) = message.reply.as_ref().filter(|_| compact) {
         body = body.child(
             text(format!("↪ {}: {}", reply.author, reply.body))
                 .font(w.look.size.small())
@@ -263,7 +267,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
         body = body.child(extra);
     }
     if !message.reactions.is_empty() {
-        let mut chips = row().w_full().flex_wrap().gap(4.0).pt(4.0);
+        let mut chips = row().w_full().flex_wrap().gap(6.0).py(4.0);
         for reaction in &message.reactions {
             let ground = if reaction.mine {
                 look.accent.alpha(0.2)
@@ -283,14 +287,14 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
             let mut chip = row()
                 .h(30.0)
                 .px(10.0)
-                .gap(6.0)
+                .gap(8.0)
                 .items_center()
                 .radius(8.0)
                 .fill(ground)
                 .child(face)
                 .child(
                     text(reaction.count.to_string())
-                        .font(w.look.size.small())
+                        .font(w.look.size.scaled(TextStyle::new(14.0, 600.0)))
                         .color(look.secondary),
                 );
             if message.can_react && !message.deleted {
@@ -333,7 +337,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
                         w.open_emoji_picker_for(PickerTarget::React(item.clone()));
                     }),
                 )
-                .w(34.)
+                .w(32.)
                 .fill(look.raised)
                 .hover(look.active),
             );
@@ -354,7 +358,8 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
     } else if joined {
         el().w(AVATAR)
     } else {
-        author_face(w, message, AVATAR)
+        // Discord sets the avatar a little under the name line's top.
+        author_face(w, message, AVATAR).mt(2.0)
     };
     // Space Between Message Groups: 16 px in Default, none in Compact until chosen.
     // A plugin sets the gap between two messages, and between groups.
@@ -369,18 +374,36 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
         w.plugin_size(Sized::GroupGap)
             .unwrap_or_else(|| f32::from(w.prefs.group_spacing()) + between + 1.0)
     };
-    let container = row()
+    let quoted = message.reply.as_ref().filter(|_| !compact);
+    let right = if w.compact() { GUTTER } else { 40.0 };
+    // The gap over a group stays outside the row, so the pointer's highlight
+    // starts just above the name, as Discord's does.
+    let mut container = row()
         .key("message")
         .w_full()
         .pl(GUTTER)
-        .pr(if w.compact() { GUTTER } else { 40.0 })
-        .pt(top_pad)
+        .pr(right)
+        .pt(between + quoted.map_or(0.0, |_| reply_line::SPACE))
         .pb(between)
         .gap(if compact { 0.0 } else { GUTTER })
-        .hover(look.hover.alpha(0.5))
+        .hover(look.hover)
         .child(lead);
+    if let Some(reply) = quoted {
+        container = container.child(reply_line::view(w, message, reply).pin(
+            Some(GUTTER),
+            Some(between),
+            Some(right),
+            None,
+        ));
+    }
     let container = super::message_keys::light(w, &message.item, container);
-    super::actions::message(w, message, body, container)
+    let row = super::actions::message(w, message, body, container);
+    let gap = top_pad - between;
+    if gap > 0.0 {
+        col().w_full().pt(gap).child(row)
+    } else {
+        row
+    }
 }
 
 /// The author's avatar, or their initial, `side` across; it opens their

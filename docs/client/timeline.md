@@ -90,8 +90,10 @@ top asks for earlier history, and near the end of a window of older
 messages for newer, until it reaches the present; after a failure, each
 waits for its retry.
 
-A message shows the line above it (the reply it quotes, or who used the
-command it answers), the author line, its text, `(edited)`, its pictures,
+A reply's line starts over the avatar: a spine from the avatar up to the
+answered author's face, "@name" in their role colour, their tag and the first
+line of what they wrote. A message shows the line above it (that quote, or who
+used the command it answers), the author line, its text, `(edited)`, its pictures,
 a file's card (its name and size), link previews and bots' cards (a bar of
 their colour, site, author, title, description, fields, pictures,
 thumbnail and footer), stickers, a poll, a voice message, an app's
@@ -107,7 +109,7 @@ one who left and came back, and not in a server itself under a week old, as
 Discord's client marks them), and, in a forum post, an "OP" tag for the
 post's author unless the APP tag is there; a reply's line quotes the
 author's tag a little smaller. If the quoted message has an image
-attachment, an image icon follows the author, before any caption.
+attachment, an image icon follows the quoted words.
 Before the name, a red clock marks an
 author who is timed out, only for an account that may time them out
 (`author_timed_out_until`, which the core sets; see
@@ -126,8 +128,8 @@ Messages' Show user avatars is on, the name and its tags, then the text,
 whose first line runs on after the name (em spaces lead its first line, which links, selection and copying
 skip) and whose wrapped lines, pictures, embeds and reactions keep to a
 column 5rem in. A first part that isn't a line of words (code, a quote)
-starts under the name. A reply's quote sits over the line from where the
-name starts, its spine reaching down over the time. Groups have no gap
+starts under the name. A reply's quote is a "↪" line above its text.
+Groups have no gap
 until Space between message groups gives one (which also sets Default's). A theme with its own message layout keeps it.
 
 The author's avatar and name open their card, and a right click on either
@@ -143,9 +145,8 @@ slash command, where one may write, is written in the composer
   then shows through transparent pixels and around smaller pictures.
   A picture's corners are 4 px round. A moving picture the star
   could favourite wears a "GIF" badge in its top left while it isn't
-  playing (Accessibility's animations off, or the window not in front) and isn't
-  pointed at, covered or loading, as Discord's does, the star taking its place
-  under the pointer. A spoiler's
+  playing (GIF animation or all animations off, motion reduced, or the window
+  not in front under "while Icebreak is focused"), as Discord's does. A spoiler's
   picture is blurred under a cover until clicked. Copies at a tile's size
   are made off the window's thread and dropped once
   no view shows them. On the message under the pointer each picture and

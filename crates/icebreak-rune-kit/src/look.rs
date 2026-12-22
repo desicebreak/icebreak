@@ -19,6 +19,8 @@ pub struct Look {
     pub hover: Color,
     pub active: Color,
     pub line: Color,
+    /// The spine from a reply to the message it answers.
+    pub spine: Color,
     pub text: Color,
     pub secondary: Color,
     pub muted: Color,
@@ -44,6 +46,7 @@ impl Look {
             hover: colour(theme.hover),
             active: colour(theme.active),
             line: colour(theme.line),
+            spine: colour(theme.reply_spine),
             text: colour(theme.text),
             secondary: colour(theme.secondary),
             muted: colour(theme.muted),

@@ -394,16 +394,23 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
                 w.run_search(text);
             });
         header = header.child(
-            row().w(244.).shrink().min_w(96.).h(32.).child(field).child(
-                row()
-                    .absolute(0., 0.)
-                    .w_full()
-                    .h_full()
-                    .items_center()
-                    .justify_end()
-                    .pr(3.)
-                    .child(action),
-            ),
+            row()
+                .w(244.)
+                .ml(4.0)
+                .shrink()
+                .min_w(96.)
+                .h(32.)
+                .child(field)
+                .child(
+                    row()
+                        .absolute(0., 0.)
+                        .w_full()
+                        .h_full()
+                        .items_center()
+                        .justify_end()
+                        .pr(3.)
+                        .child(action),
+                ),
         );
     }
     // The title bar holds them while it shows Discord's parts (`view/title_bar.rs`).

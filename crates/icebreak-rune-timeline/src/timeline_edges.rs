@@ -114,7 +114,13 @@ pub(super) fn divider(w: &Window, message: &ChatMessage, day: bool, unread: bool
             .h(1.)
             .fill(if unread { ink } else { look.line })
     };
-    let mut bar = row().w_full().h(24.).px(16.).items_center().child(rule());
+    let mut bar = row()
+        .w_full()
+        .h(24.)
+        .pl(16.)
+        .pr(14.)
+        .items_center()
+        .child(rule());
     if day {
         bar = bar
             .child(
@@ -279,9 +285,12 @@ fn welcome(w: &Window, name: &str) -> Option<El> {
         .gap(6.0);
     match server {
         Some(server) if first => {
-            let title = rune::TextStyle::new(30., 500.);
+            let title = rune::TextStyle {
+                line_height: 40.0,
+                ..rune::TextStyle::new(30., 500.)
+            };
             block = block
-                .gap(1.)
+                .gap(0.)
                 .child(
                     text(tr("Welcome to"))
                         .key("timeline/welcome-title")
@@ -297,7 +306,7 @@ fn welcome(w: &Window, name: &str) -> Option<El> {
                 )
                 .child(
                     text(tr("This is the beginning of this server."))
-                        .mt(8.)
+                        .mt(9.)
                         .font(rune::TextStyle::new(13., 400.))
                         .color(look.secondary)
                         .wrap(),
