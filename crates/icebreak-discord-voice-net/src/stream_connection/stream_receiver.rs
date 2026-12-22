@@ -27,7 +27,7 @@ impl StreamReceiver {
             })
         })?;
         Ok(Self {
-            frames: receiver,
+            frames: frames::Frames::new(receiver),
             sounds: Some(heard),
             shared,
             _stop: stop,
@@ -36,7 +36,12 @@ impl StreamReceiver {
 
     /// The next whole frame, waiting at most `wait`.
     pub fn next(&self, wait: Duration) -> Option<ReceivedFrame> {
-        self.frames.recv_timeout(wait).ok()
+        self.frames.next(wait)
+    }
+
+    /// Whether another frame already waits behind the last one taken.
+    pub fn more(&self) -> bool {
+        self.frames.more()
     }
 
     /// The stream's sound, decrypted Opus frames, for a player of its own.

@@ -34,6 +34,7 @@ use crate::{
 
 use icebreak_discord_proto::stream::{self, StreamServer};
 
+mod frames;
 mod receive_stream;
 mod sent;
 mod stream_receiver;
@@ -432,7 +433,7 @@ pub struct ReceivedSoFar {
 /// Receives someone's stream on a thread of its own; dropping it ends the
 /// connection.
 pub struct StreamReceiver {
-    frames: channel::Receiver<ReceivedFrame>,
+    frames: frames::Frames<ReceivedFrame>,
     sounds: Option<channel::Receiver<ReceivedSound>>,
     shared: Arc<Shared>,
     _stop: oneshot::Sender<()>,

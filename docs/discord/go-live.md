@@ -539,13 +539,13 @@ report says what its RTP clock read at a wall-clock (NTP) time, which puts the
 will be heard when, counting what's still queued for the speakers. For each
 picture the worker reads its skew against the sound audible then: positive is
 the picture ahead. One more than 80 ms behind is decoded, which the ones after
-it need, but not shown. No picture is held back for the sound. A run of late
+it need, but not shown when a newer one already waits. The last one always
+shows, so a screen that then stands still is never left at an older picture. No picture is held back for the sound. A run of late
 pictures is skipped for at most a second: skipping is for a clump that came
 through at once after a lost packet, and pictures still late after that are how
 the stream arrives (a sender whose picture trails its sound, say), so they're
-shown until one is in time again, rather than freezing the stream. A skipped
-picture isn't shown later: if the sender then sends none for a while, the one
-before stays up. The skew is unknown, and nothing is skipped, while either SSRC
+shown until one is in time again, rather than freezing the stream.
+The skew is unknown, and nothing is skipped, while either SSRC
 has sent no report in 5 s, while no sound has played for 250 ms (a silent
 stream, being deafened, the volume at zero) or while the two clocks are over 10
 s apart, as after one began again. Reports are kept by SSRC, so a new SSRC is

@@ -154,10 +154,12 @@ pub(super) fn watch(
         // Decoded all the same until the decoder rests, since the frames
         // after it build on it, but not shown while nothing shows them.
         let mut show = waiting.is_some() || !unseen(&writer, gpu.as_mut());
-        // Nor the ones the sound has passed, once a first one shows.
+        // Nor the ones the sound has passed, once a first one shows, when a
+        // newer one is there to show instead: the last before a still screen
+        // must not be left out.
         let at = Instant::now();
         skew = clocks.skew(frame.ssrc, frame.timestamp, at);
-        if waiting.is_none() && late.drops(skew, at) {
+        if waiting.is_none() && late.drops(skew, at) && receiver.more() {
             skipped += u64::from(show);
             show = false;
         }
