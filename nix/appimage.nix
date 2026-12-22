@@ -8,7 +8,7 @@
 { pkgs, icebreak }:
 let
   id = "io.github.desicebreak.Icebreak";
-  codecs = with pkgs; { inherit libyuv libvpx dav1d libjpeg_turbo; ffmpeg = ffmpeg-headless; };
+  codecs = with pkgs; { inherit libyuv libvpx dav1d libjpeg_turbo; ffmpeg = import ./media-ffmpeg.nix { inherit pkgs; }; };
   notices = pkgs.lib.mapAttrs (name: package: pkgs.runCommand "${name}-notices" {} ''
     unpackFile ${package.src}
     mkdir -p "$out"

@@ -8,7 +8,7 @@ use std::{
 };
 
 use anyhow::{Context, Result, bail};
-use cros_codecs::libva::{
+use libva::{
     self, Display, ExternalBufferDescriptor, MemoryType, Surface, UsageHint,
     VADRMPRIMESurfaceDescriptor, VADRMPRIMESurfaceDescriptorLayer,
     VADRMPRIMESurfaceDescriptorObject,

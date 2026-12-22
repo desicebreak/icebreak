@@ -6,7 +6,7 @@
 use std::{rc::Rc, sync::Arc, sync::Weak};
 
 use anyhow::{Context as _, Result};
-use cros_codecs::libva::{
+use libva::{
     self, BufferType, COLOUR_STANDARD_BT601, COLOUR_STANDARD_SRGB, Colour, Context, Display, Image,
     Picture, ProcPipelineParameterBuffer, Rectangle, Surface, UsageHint, VAEntrypoint, VAProfile,
     VASurfaceID,
