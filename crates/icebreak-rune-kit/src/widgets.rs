@@ -16,7 +16,7 @@ pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {
         .key(key)
         .w(width)
         .padding(8.0)
-        .radius(12.0)
+        .radius(8.0)
         .fill(look.panel)
         .border(1.0, look.line)
         .child(

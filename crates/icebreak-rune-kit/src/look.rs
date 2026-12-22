@@ -90,6 +90,8 @@ pub mod type_ {
     pub const NAME: TextStyle = TextStyle::new(15.0, 600.0);
     pub const MENU: TextStyle = TextStyle::new(14.0, 500.0);
     pub const ROW: TextStyle = TextStyle::new(15.0, 500.0);
+    /// A right-click menu's rows.
+    pub const CONTEXT: TextStyle = TextStyle::new(13.0, 500.0);
     pub const SMALL: TextStyle = TextStyle::new(12.0, 500.0);
     pub const HEADING: TextStyle = TextStyle::new(12.0, 600.0);
     pub const TITLE: TextStyle = TextStyle::new(16.0, 600.0);

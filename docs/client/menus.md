@@ -4,6 +4,8 @@ A right click opens a menu at the pointer (`crates/icebreak-rune-people/src/menu
 keeps the open one (`Ui::menu`), draws it over the window with a backdrop
 that closes it, and closes it on Escape.
 
+- Rows are lettered at 13 px with grey icons, except a destructive row's,
+  and light up under the pointer.
 - A row has its label, an optional subtitle, a tick (a level in force, or a
   checkbox for a switch), a line above it (`separated`) and a submenu that
   opens beside it (unless folded, below), on hover or a press. A row with `click` does that on a
@@ -42,7 +44,7 @@ as it opens).
 
 Plugin rows are in the place menus and a person's (see [Rune](rune.md)).
 
-Not ported: icons in the rows, plugin rows in the message, composer, picture
+Not ported: most of the rows' icons, plugin rows in the message, composer, picture
 and emoji menus, the boosts dialog behind Server Boost, and a menu staying open to tick several switches (a chosen row closes
 the menu).
 

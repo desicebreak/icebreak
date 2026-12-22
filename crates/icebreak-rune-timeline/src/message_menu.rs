@@ -300,7 +300,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
     }
     for (index, entry) in rows(w, message).into_iter().enumerate() {
         if index > 0 && entry.separated {
-            list = list.child(el().w_full().h(1.0).my(4.0).fill(look.line));
+            list = list.child(el().w_full().h(1.0).my(8.0).fill(look.line));
         }
         let (act, item) = (entry.act, menu.item.clone());
         let plugin = entry.plugin.clone();
@@ -318,17 +318,20 @@ pub fn view(w: &Window, menu: &Menu) -> El {
             .hover(if entry.danger {
                 look.danger.alpha(0.15)
             } else {
-                look.hover
+                look.active
             })
             .gap(8.0)
-            .children(entry.icon.map(|icon| rune::icon(icon, 20.0).color(ink)))
+            .children(entry.icon.map(|icon| {
+                let ink = if entry.danger { ink } else { look.secondary };
+                rune::icon(icon, 20.0).color(ink)
+            }))
             .child(
                 col()
                     .grow(1.0)
                     .min_w(0.0)
                     .child(
                         text(entry.label.to_string())
-                            .font(type_::MENU)
+                            .font(type_::CONTEXT)
                             .color(ink)
                             .truncate(),
                     )
@@ -398,7 +401,7 @@ fn app_rows(w: &Window, item: &str) -> El {
                 .gap(8.0)
                 .items_center()
                 .radius(4.0)
-                .hover(look.hover)
+                .hover(look.active)
                 .child(text(name).font(type_::ROW).color(look.text).truncate())
                 .child(text(app).font(type_::SMALL).color(look.muted).truncate())
                 .on_press(move |w: &mut Window| {

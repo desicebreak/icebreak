@@ -14,7 +14,7 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How many quick reactions the menu offers.
 pub(super) const QUICK: usize = 4;
-const SIDE: f32 = 40.0;
+const SIDE: f32 = 44.0;
 const FACE: f32 = 24.0;
 
 pub trait WindowMessageQuick {
@@ -81,7 +81,7 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
         .key("message-menu/quick")
         .w_full()
         .justify_center()
-        .gap(8.0)
+        .gap(4.0)
         .py(8.0);
     for (place, entry) in quick.iter().enumerate() {
         let face = entry
@@ -105,9 +105,9 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
             .focusable(true)
             .size(SIDE, SIDE)
             .center()
-            .radius(6.0)
-            .fill(look.hover)
-            .hover(look.active)
+            .radius(8.0)
+            .fill(look.active)
+            .hover(look.active.mix(look.text, 0.08))
             .child(face)
             .on_press(move |w: &mut Window, tx: &mut Tx| react(w, tx, &item, &key));
         if digits {

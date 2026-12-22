@@ -173,7 +173,7 @@ fn panel(
     }
     for (index, entry) in rows.iter().enumerate() {
         if entry.separated && index > 0 {
-            list = list.child(el().w_full().h(1.0).fill(look.line).my(4.0));
+            list = list.child(el().w_full().h(1.0).fill(look.line).my(8.0));
         }
         list = list.child(item(
             w,
@@ -220,13 +220,19 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
             }
             _ => None,
         })
-        .map(|icon| icons::draw(icon, 20.0, ink));
-    let mut words = col().grow(1.0).min_w(0.0).child(
-        text(entry.label.as_ref())
-            .font(type_::MENU)
-            .color(ink)
-            .truncate(),
-    );
+        .map(|icon| {
+            let plain = !entry.disabled && !entry.danger;
+            icons::draw(icon, 20.0, if plain { look.secondary } else { ink })
+        });
+    let font = if w.compact() {
+        type_::MENU
+    } else {
+        type_::CONTEXT
+    };
+    let mut words = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .child(text(entry.label.as_ref()).font(font).color(ink).truncate());
     if let Some(subtitle) = &entry.subtitle {
         words = words.child(
             text(subtitle.as_str())
@@ -243,7 +249,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         .w_full()
         .min_h(w.tap(34.0))
         .px(8.0)
-        .py(4.0)
+        .py(if entry.subtitle.is_some() { 10.0 } else { 4.0 })
         .gap(8.0)
         .items_center()
         .radius(8.0)
@@ -260,7 +266,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         line = line.child(icons::draw(chevron, 16.0, look.secondary));
     }
     if open {
-        line = line.fill(look.hover);
+        line = line.fill(look.active);
     }
     if entry.disabled {
         return line;
@@ -273,7 +279,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         clicked.submenu.clear();
     }
     let opens = sub && entry.click.is_none();
-    line = line.hover(look.hover).on_press(move |w: &mut Window| {
+    line = line.hover(look.active).on_press(move |w: &mut Window| {
         if opens {
             if let Some(menu) = w.areas.menus.menu.as_mut() {
                 // A folding row opens its list, and folds it up again.
