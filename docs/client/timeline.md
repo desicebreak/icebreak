@@ -65,11 +65,11 @@ the device isn't trusted, and the core's notice (`AppState::notice`) with
 Dismiss.
 
 The timeline (`timeline/`: its rows' looks, the view, scrolling and clocks each a file; one message's content in `message/`: its embeds, attachments, reaction chips and hover bar each a file) groups
-messages as Discord does: the same person within seven minutes, unless
-one replies, answers a command or is a notice. Each message's time is
+messages from the same person within seven minutes on the same local day, unless
+one starts the unread section, replies, answers a command or is a notice. Each message's time is
 worked out as its row is made, and again at midnight (a timer set for it
-while a timeline shows), so today's become yesterday's. A new day's date and the
-"New" divider above the first unread message sit on a line across; a
+while a timeline shows), so today's become yesterday's. The first message at the start of history and each new local day have a date divider.
+The first unread message shares that line when both fall together. A
 message that mentions this account (or replies to its message, while new)
 is tinted marigold with an edge. The first row holds the history's edge:
 "Earlier messages" (loading, or failed with a retry), the conversation's

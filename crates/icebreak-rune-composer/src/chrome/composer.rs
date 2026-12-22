@@ -341,6 +341,15 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
             );
         }
     }
+    if inert && !w.plugin_hides(Part::ComposerPlus) {
+        input_row = input_row.child(
+            el().key("composer/tools-disabled")
+                .size(32., 32.)
+                .mr(8.)
+                .center()
+                .child(icons::draw(&icons::ADD, 22., look.faint)),
+        );
+    }
     input_row = input_row.child(field);
     if !inert {
         input_row = buttons(w, input_row, &chrome);

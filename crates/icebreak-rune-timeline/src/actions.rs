@@ -116,7 +116,6 @@ pub(crate) fn delete_prompt(w: &Window, message: &ChatMessage) -> El {
 }
 
 pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> El {
-    let state = w.client.state();
     let item = &message.item;
     let look = &w.look;
     if message.deleted
@@ -178,13 +177,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         if message.can_edit {
             actions = actions.child(choice("edit", tr("Edit"), Action::Edit, Some("edit/field")));
         }
-        if message.can_react
-            && !w.plugin_hides(Part::MessageReact)
-            && state
-                .selected
-                .as_deref()
-                .is_some_and(|room| state.reacts_in(room) == icebreak_model::chat::Reacts::Any)
-        {
+        if can_add_reaction(w, message) {
             actions = actions.child(choice(
                 "like",
                 "👍",
@@ -375,4 +368,15 @@ impl WindowActions for Window {
             self.editor = TextEdit::new(edit.map_or("", |e| e.text.as_str()));
         }
     }
+}
+
+pub(super) fn can_add_reaction(w: &Window, message: &ChatMessage) -> bool {
+    use icebreak_model::chat::Reacts;
+    let state = w.client.state();
+    message.can_react
+        && !w.plugin_hides(Part::MessageReact)
+        && state
+            .selected
+            .as_deref()
+            .is_some_and(|room| state.reacts_in(room) == Reacts::Any)
 }

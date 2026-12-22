@@ -56,11 +56,27 @@ pub fn view(w: &Window) -> El {
                 let messages = &w.client.state().messages;
                 match messages.get(index) {
                     Some(message) => {
-                        let joined = index
-                            .checked_sub(1)
-                            .and_then(|before| messages.get(before))
-                            .is_some_and(|before| joins(before, message));
-                        message_row(w, message, joined)
+                        let state = w.client.state();
+                        let before = index.checked_sub(1).and_then(|i| messages.get(i));
+                        let day = message.timestamp != 0
+                            && before.map_or(state.history_start, |prev| {
+                                prev.timestamp != 0
+                                    && icebreak_text::clock::date(prev.timestamp)
+                                        != icebreak_text::clock::date(message.timestamp)
+                            });
+                        let unread = !state.caught_up
+                            && state.first_unread.as_deref() == Some(message.item.as_str());
+                        let joined =
+                            !day && !unread && before.is_some_and(|prev| joins(prev, message));
+                        let content = message_row(w, message, joined, day || unread);
+                        if day || unread {
+                            col()
+                                .w_full()
+                                .child(timeline_edges::divider(w, message, day, unread))
+                                .child(content)
+                        } else {
+                            content
+                        }
                     }
                     None => el(),
                 }
@@ -90,7 +106,7 @@ pub fn view(w: &Window) -> El {
     if let Some(newer) = timeline_edges::newer_edge(w) {
         timeline = timeline.child(newer);
     }
-    super::message_keys::follow_press(w, timeline.child(el().h(8.0)))
+    super::message_keys::follow_press(w, timeline.child(el().h(12.0)))
 }
 
 /// Whether `message` sits under `before` without its sender's name again.
@@ -101,7 +117,7 @@ fn joins(before: &ChatMessage, message: &ChatMessage) -> bool {
         && icebreak_model::chat::continues_group(before, message)
 }
 
-fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
+fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bool) -> El {
     let look = &w.look;
     if message.blocked || message.ignored {
         let key = format!("hidden/{}", message.item);
@@ -247,7 +263,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         body = body.child(extra);
     }
     if !message.reactions.is_empty() {
-        let mut chips = row().gap(4.0).pt(4.0);
+        let mut chips = row().w_full().flex_wrap().gap(4.0).pt(4.0);
         for reaction in &message.reactions {
             let ground = if reaction.mine {
                 look.accent.alpha(0.2)
@@ -258,16 +274,16 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
                 .emoji
                 .iter()
                 .find(|emoji| emoji.text == reaction.key)
-                .and_then(|emoji| w.icon(Some(&emoji.picture), 16.0, 2.0))
+                .and_then(|emoji| w.icon(Some(&emoji.picture), 20.0, 2.0))
                 .unwrap_or_else(|| {
                     text(reaction_label(&reaction.key))
-                        .font(w.look.size.small())
+                        .font(w.look.size.body())
                         .color(look.text)
                 });
             let mut chip = row()
-                .h(24.0)
-                .px(8.0)
-                .gap(4.0)
+                .h(30.0)
+                .px(10.0)
+                .gap(6.0)
                 .items_center()
                 .radius(8.0)
                 .fill(ground)
@@ -301,6 +317,27 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
                 &reaction.key,
             ));
         }
+        if !message.deleted && super::actions::can_add_reaction(w, message) {
+            use icebreak_rune_composer::picker::{PickerTarget, WindowPicker2};
+            use icebreak_rune_kit::icons;
+            let item = message.item.clone();
+            chips = chips.child(
+                icons::ghost_button(
+                    look,
+                    format!("reaction-add/{item}"),
+                    &icons::SMILE_PLUS,
+                    tr("Add reaction"),
+                    (30., 20.),
+                    look.secondary,
+                    Some(move |w: &mut Window| {
+                        w.open_emoji_picker_for(PickerTarget::React(item.clone()))
+                    }),
+                )
+                .w(34.)
+                .fill(look.raised)
+                .hover(look.active),
+            );
+        }
         body = body.child(chips);
     }
     if let Some(delivery) = message_extras::delivery(w, message) {
@@ -324,7 +361,9 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
     let between = w
         .plugin_size(Sized::MessageGap)
         .map_or(2.0, |gap| gap / 2.0);
-    let top_pad = if joined {
+    let top_pad = if divided {
+        w.plugin_size(Sized::GroupGap).unwrap_or(8.)
+    } else if joined {
         between
     } else {
         w.plugin_size(Sized::GroupGap)
@@ -341,15 +380,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool) -> El {
         .hover(look.hover.alpha(0.5))
         .child(lead);
     let container = super::message_keys::light(w, &message.item, container);
-    let row = super::actions::message(w, message, body, container);
-    let state = w.client.state();
-    if !state.caught_up && state.first_unread.as_deref() == Some(message.item.as_str()) {
-        return col()
-            .w_full()
-            .child(timeline_edges::new_marker(w))
-            .child(row);
-    }
-    row
+    super::actions::message(w, message, body, container)
 }
 
 /// The author's avatar, or their initial, `side` across; it opens their

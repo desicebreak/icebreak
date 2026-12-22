@@ -1,17 +1,10 @@
 //! Materialize the desktop toolbar only on the row under the pointer.
 use super::*;
 use crate::{message_menu::WindowMessageMenu2, message_quick::WindowMessageQuick};
-use icebreak_model::chat::Reacts;
 
 pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El) -> El {
     let item = message.item.as_str();
-    let state = w.client.state();
-    let reacts = message.can_react
-        && !w.plugin_hides(Part::MessageReact)
-        && state
-            .selected
-            .as_deref()
-            .is_some_and(|room| state.reacts_in(room) == Reacts::Any);
+    let reacts = super::can_add_reaction(w, message);
     let id = item.to_owned();
     let line = container.on_hover_change(move |w: &mut Window, inside, _| {
         if inside {

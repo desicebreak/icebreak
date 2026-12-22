@@ -361,3 +361,77 @@ fn desktop_hover_offers_reply_without_moving_the_row() {
     press(&mut rt, "message/toolbar/reply");
     assert!(rt.state.client.state().compose().is_some());
 }
+
+#[test]
+fn the_first_day_and_a_new_unread_day_each_get_one_rule() {
+    let mut rt = super::preview_on_discord();
+    let state = &mut rt.state.client.app.state;
+    let mut rows = Vec::new();
+    for (index, seconds) in [1700000000, 1700000001, 1700086400].into_iter().enumerate() {
+        let mut m = state.messages[0].as_ref().clone();
+        m.item = format!("test-day-{index}");
+        m.timestamp = seconds;
+        rows.push(Arc::new(m));
+    }
+    state.messages = rows.into();
+    state.history_start = true;
+    state.caught_up = false;
+    state.first_unread = Some("test-day-2".into());
+    settle(&mut rt);
+    let bounds = |key: &str| {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    assert!(bounds("timeline/day/test-day-0")[1] < bounds("timeline/day/test-day-2")[1]);
+    assert!(rt.find("timeline/day/test-day-1").is_none());
+    let center = |rect: [f32; 4]| rect[1] + rect[3] / 2.;
+    assert!(
+        (center(bounds("timeline/new")) - center(bounds("timeline/day/test-day-2"))).abs() < 1.
+    );
+    rt.state.client.app.state.history_start = false;
+    settle(&mut rt);
+    assert!(rt.find("timeline/day/test-day-0").is_none());
+    assert!(rt.find("timeline/day/test-day-2").is_some());
+}
+
+#[test]
+fn a_read_only_channel_can_allow_new_reactions_without_enabling_uploads() {
+    use icebreak_model::chat::{Reaction, Reacts};
+    let mut rt = super::preview_on_discord();
+    let state = &mut rt.state.client.app.state;
+    state.discord_mut().online = true;
+    state.room_ready = true;
+    state.busy = false;
+    let index = state
+        .rooms
+        .iter()
+        .position(|r| Some(&r.id) == state.selected.as_ref())
+        .unwrap();
+    let room = Arc::make_mut(&mut state.rooms[index]);
+    room.read_only = true;
+    room.reacts = Reacts::Existing;
+    let msg = last(&mut rt);
+    msg.can_react = true;
+    msg.reactions = vec![Reaction {
+        key: "🎉".into(),
+        count: 1,
+        mine: false,
+    }];
+    let item = msg.item.clone();
+    settle(&mut rt);
+    let add = format!("reaction-add/{item}");
+    assert!(rt.find("composer/tools-toggle").is_none());
+    assert!(rt.find("composer/tools-disabled").is_some());
+    assert!(rt.find(&add).is_none());
+    assert!(rt.find(&format!("reaction/{item}/🎉")).is_some());
+    Arc::make_mut(&mut rt.state.client.app.state.rooms[index]).reacts = Reacts::Any;
+    settle(&mut rt);
+    press(&mut rt, &add);
+    assert_eq!(
+        rt.state.picker.target,
+        icebreak_rune_composer::picker::PickerTarget::React(item)
+    );
+}
