@@ -3663,6 +3663,10 @@ msgstr "之前 {} 分钟"
 msgid "For {} minutes"
 msgstr "{} 分钟"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "由测试强制触发"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "忘记密码？"
@@ -3690,6 +3694,10 @@ msgstr "丢弃的帧："
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "跳过的帧（发送拥塞）："
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "已归还的空闲堆："
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5259,6 +5267,10 @@ msgstr "拥有此权限的成员将拥有所有权限，并且会绕过所有频
 msgid "Membership Permissions"
 msgstr "成员身份权限"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "内存："
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "提及"
@@ -6031,6 +6043,10 @@ msgstr "未发送。服务器拒绝了此消息。"
 msgid "Not set"
 msgstr "未设置"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "未紧张"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "备注"
@@ -6576,6 +6592,10 @@ msgstr "画面相对声音："
 msgid "Pictures"
 msgstr "图片"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "已释放的图片："
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "传给窗口的画面："
@@ -6835,6 +6855,10 @@ msgstr "个人资料主题"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "个人资料"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "有程序在等待内存"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7896,6 +7920,10 @@ msgstr "更清晰，CPU 使用量减半"
 msgid "Shop"
 msgstr "商店"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "已紧张 {0} 秒：{1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "快捷键"
@@ -8271,6 +8299,10 @@ msgstr "消息组间间距"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "垃圾信息"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "已释放的备用预览："
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8800,6 +8832,10 @@ msgstr "GPU 无法转换画面"
 msgid "The GPU's encoder failed"
 msgstr "GPU 编码器出错"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "显卡内存已满"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Icebreak 音效播放的乐器"
@@ -8915,6 +8951,14 @@ msgstr "服务器频道上方的提升进度条"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "主题为文本添加的柔和边缘"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "系统内存不足"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "系统发出了警告"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9311,6 +9355,10 @@ msgstr "超时"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "暂时禁言成员"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "紧张次数："
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

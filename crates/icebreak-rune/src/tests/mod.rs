@@ -30,6 +30,7 @@ mod keybinds;
 mod launcher;
 mod link_dialogs;
 mod media;
+mod memory;
 mod menus_place;
 mod message_day;
 mod message_keys;

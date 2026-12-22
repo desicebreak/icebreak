@@ -299,6 +299,13 @@ fn stream_page(w: &Window, stats: &LinkStats) -> El {
     if stats.stream.is_some() {
         list = list.child(note(look, tr(STREAM_NOTE).to_owned(), look.muted));
     }
+    // Only once memory has been short: until then it says nothing new.
+    let memory = icebreak_memory::status();
+    if memory.times > 0 {
+        for (label, value) in icebreak_memory::rows(&memory, tr) {
+            list = list.child(detail_row(look, label, value));
+        }
+    }
     let copied = w.areas.calls.details.copied.is_some();
     let page = col().w_full().gap(8.0).child(list);
     page.child(copy_button(
@@ -319,6 +326,7 @@ fn stream_page(w: &Window, stats: &LinkStats) -> El {
                 &w.updates.build.summary,
                 &stats,
                 region.as_deref(),
+                &icebreak_memory::rows(&icebreak_memory::status(), words::english),
             ));
             w.areas.calls.details.copied = Some(Instant::now());
         },

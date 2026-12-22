@@ -1,6 +1,6 @@
 # Application core and client UI
 
-Icebreak's Cargo workspace is the root `icebreak` package, 40 crates under
+Icebreak's Cargo workspace is the root `icebreak` package, 43 crates under
 `crates/`, and `testing/hosts`. The root package is the executable: the
 command-line entry point and what the desktop gives the window that Rune doesn't
 (links, starting at sign-in, keybinds, updates, the icons' artwork).
@@ -18,6 +18,7 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 | Layer | Crate | Holds |
 |---|---|---|
 | Data | [`text`](../crates/icebreak-text) | the text the app reads and writes: Discord's and Matrix's Markdown, links and mentions, the clock and the translated strings, with the build step that compiles the catalogues |
+| | [`memory`](../crates/icebreak-memory) | when the machine is short of memory: what the system says of it, and telling those who can give some back; over `text` alone ([memory](memory.md)) |
 | | [`plugin-api`](../crates/icebreak-plugin-api) | the wire types the app and the plugin helper both build: frames, manifest, capabilities, limits; no workspace crate below it |
 | | [`media-hw`](../crates/icebreak-media-hw) | video on the GPU: what each GPU decodes and encodes, frames as GPU buffers between processes, screen capture through the portal and PipeWire, and the hardware codecs that make them; no C of its own and no service knowledge ([video on the GPU](client/video.md)) |
 | | [`model`](../crates/icebreak-model) | what the window shows and the networks fill in: rooms, servers, members, messages, pictures, the people in a call, the ids that name a network's rooms, and the activities, feed entries and apps' commands every network's people can have. It builds `native/picture.c`, libyuv's scaling and conversion |
@@ -50,8 +51,8 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 The rules `scripts/crate-graph --check` enforces on every edge, `scripts/check`
 runs it, and each says what to do instead:
 
-- A data crate (`text`, `model`, `plugin-api`, `plugin-types`, `protocol`,
-  `discord-proto`) depends on no app, core or window crate. The only service
+- A data crate (`text`, `memory`, `model`, `plugin-api`, `plugin-types`,
+  `protocol`, `discord-proto`) depends on no app, core or window crate. The only service
   crates one names are the ones its features need: `plugin-types` re-exports
   from the plugin crates that define its types. `text`, `model`, `protocol`
   and `discord-proto` name no service.

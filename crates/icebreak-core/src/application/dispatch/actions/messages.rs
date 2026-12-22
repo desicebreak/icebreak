@@ -230,6 +230,10 @@ impl ActionsMessages for Application {
             Action::JumpToPresent => self.jump_to_present(),
             Action::LoadPictures(urls) => self.load_pictures(urls),
             Action::ReleasePictures(urls) => self.release_pictures(urls),
+            Action::TrimPictures(held) => {
+                self.release_unshown_pictures(held);
+                Vec::new()
+            }
             Action::ReleasePreviews => {
                 if self.state.discord().linked {
                     vec![Effect::Backend(Command::Media(
