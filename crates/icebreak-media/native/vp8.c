@@ -1,5 +1,5 @@
-/* VP8 encoding for Discord Go Live, through the libvpx inside Icebreak's
- * libwebrtc archive. Rust calls these few functions instead of libvpx's
+/* VP8 encoding for Discord Go Live, through libvpx.
+ * Rust calls these few functions instead of libvpx's
  * configuration structs, whose layout only the headers know. */
 #include <stdlib.h>
 #include <string.h>

@@ -1,5 +1,5 @@
 # The native parts of a Linux build, shared by the dev shell and the package:
-# LiveKit's libwebrtc and the system libraries.
+# Only tests and the optional legacy Matrix engine need the LiveKit archive.
 { pkgs }:
 let
   arch = if pkgs.stdenv.hostPlatform.isAarch64 then "arm64" else "x64";
@@ -20,9 +20,9 @@ rec {
   '';
   libraries = with pkgs; [
     alsa-lib libpulseaudio fontconfig freetype glib libxkbcommon openssl
-    wayland libGL
+    wayland libGL libyuv libvpx dav1d (import ./media-ffmpeg.nix { inherit pkgs; })
     libx11 libxcursor libxi libxrandr libxcb
-    # libwebrtc's screen capture loads these at runtime: PipeWire and GBM
+    # Screen capture uses PipeWire and GBM
     # for the screen sharing portal, the X extensions on X11.
     pipewire libdrm libgbm
     libxfixes libxdamage libxcomposite libxext

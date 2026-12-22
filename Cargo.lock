@@ -4675,7 +4675,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing-subscriber",
- "webrtc-sys",
 ]
 
 [[package]]
@@ -4927,6 +4926,7 @@ dependencies = [
  "libc",
  "livekit",
  "memmap2",
+ "pkg-config",
  "png",
  "resvg",
  "serde",
@@ -4938,7 +4938,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "webrtc-sys",
- "webrtc-sys-build",
  "windows 0.62.2",
  "x264-src",
 ]
@@ -4994,6 +4993,7 @@ dependencies = [
  "icebreak-media-hw",
  "icebreak-text",
  "memmap2",
+ "pkg-config",
  "pulldown-cmark",
  "serde",
  "serde_json",
