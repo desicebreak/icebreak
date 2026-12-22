@@ -17,11 +17,19 @@ pub mod logging;
 pub mod voice;
 pub mod zoom;
 
-/// Install the TLS provider before starting Matrix or calling services.
+/// Install the TLS provider before starting Matrix or calling services. A
+/// later call gives the first one's answer: a phone runs the app's start again
+/// in the same process when Android makes it a new activity.
 pub fn init_tls() -> anyhow::Result<()> {
-    rustls::crypto::aws_lc_rs::default_provider()
-        .install_default()
-        .map_err(|_| anyhow::anyhow!("could not initialize the TLS provider"))
+    static INSTALLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    INSTALLED
+        .get_or_init(|| {
+            rustls::crypto::aws_lc_rs::default_provider()
+                .install_default()
+                .is_ok()
+        })
+        .then_some(())
+        .ok_or_else(|| anyhow::anyhow!("could not initialize the TLS provider"))
 }
 
 /// Readies Icebreak's folder `root` for the networks the program

@@ -685,6 +685,13 @@ On Linux every share encodes on a GPU, through Vulkan Video or VA-API in
 `icebreak-media-hw`, whatever the setting says, as above; what follows is
 FFmpeg's encoders off Linux.
 
+Through Vulkan Video, a share encodes at the driver's first quality level, the
+one whose pictures are done soonest, tuned for low latency with the hint that
+they're a desktop's, with no B-frames and a frame out for each frame in. The
+bitrate is variable, capped at the target over a quarter of a second's buffer,
+so a calm screen stays below the cap and a burst stays small
+([video](../client/video.md#vulkan-video)).
+
 With "Encode streams with the GPU" in Settings, Voice & Video, on unless turned off,
 a stream's H264 goes to the graphics card's encoder where it has one:
 `native/hwenc.c` opens FFmpeg's NVENC encoder, then on Windows its AMF one

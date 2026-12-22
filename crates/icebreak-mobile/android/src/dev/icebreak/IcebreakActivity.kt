@@ -3,11 +3,13 @@ package dev.icebreak
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Bundle
+import android.system.Os
 import dev.rune.RuneActivity
 
 /**
@@ -28,7 +30,21 @@ class IcebreakActivity : RuneActivity() {
 
     private external fun networkCost(restricted: Boolean)
 
+    /**
+     * Points a test build at testing/fake_discord.ts (scripts/test-android):
+     * each extra named in [TEST_ENVIRONMENT] becomes that environment
+     * variable, which Rust reads as on the desktop. Only a debuggable APK,
+     * which `scripts/build-android --test` alone makes, takes them.
+     */
+    private fun applyTestEnvironment() {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        for (name in TEST_ENVIRONMENT) {
+            intent?.getStringExtra(name)?.let { Os.setenv(name, it, true) }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        applyTestEnvironment()
         // Loads the library, which Rune would do next; its start then finds
         // the folder set.
         System.loadLibrary(nativeLibraryName())
@@ -70,6 +86,11 @@ class IcebreakActivity : RuneActivity() {
     companion object {
         /** The request code of the microphone's prompt; the notifications' is Rune's. */
         const val MICROPHONE = 7101
+
+        private val TEST_ENVIRONMENT = arrayOf(
+            "ICEBREAK_DISCORD_TEST_SERVER",
+            "ICEBREAK_DISCORD_TEST_UNLINKED",
+        )
 
         @Volatile
         private var current: IcebreakActivity? = null
