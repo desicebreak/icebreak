@@ -44,12 +44,14 @@ fn decode(stream: &[u8], (width, height): (u32, u32)) -> Option<Vec<u8>> {
     Some(output.stdout)
 }
 
-/// NAL unit types after start codes.
+/// NAL unit types after start codes, but SEI messages (6), which FFmpeg's
+/// VA-API encoder puts before a keyframe's picture and decoders may skip.
 fn units(stream: &[u8]) -> Vec<u8> {
     stream
         .windows(4)
         .filter(|start| start[..3] == [0, 0, 1])
         .map(|start| start[3] & 0x1f)
+        .filter(|&unit| unit != 6)
         .collect()
 }
 
