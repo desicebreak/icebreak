@@ -52,9 +52,9 @@ semicolon_if_nothing_returned = "warn"
 workspace = true
 
 [features]
-# The release's features: the window, with Discord. Matrix is optional beside
-# it; scripts/check --matrix checks the builds with Matrix.
-default = ["desktop", "discord", "plugins"]
+# All three networks share the desktop window. The Rust Matrix call engine
+# stays selected unless the legacy backend is explicitly requested.
+default = ["desktop", "discord", "fluxer", "matrix", "plugins"]
 matrix = ["dep:icebreak-matrix"]
 fluxer = ["dep:icebreak-fluxer"]
 # Retain the optional libwebrtc engine until the Rust engine covers all calls.

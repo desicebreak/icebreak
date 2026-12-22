@@ -2,15 +2,16 @@
 
 ## Building and running
 
-A plain build makes the `icebreak` executable: the Rune window with Discord.
+A plain build makes the `icebreak` executable: the Rune window with Discord,
+Fluxer and Matrix.
 
 ```sh
 nix develop path:./nix --command cargo build --profile fast
 target/fast/icebreak --preview
 ```
 
-With `--features matrix` it carries Matrix too, and the sign-in screen
-offers Matrix's form beside Discord's way in. `--data-dir`, `--preview`, `--stream-worker`,
+With Matrix in the build, the sign-in screen offers Matrix's form beside
+Discord's way in. `--data-dir`, `--preview`, `--stream-worker`,
 `--background`, `--release-discord-links` and a `LINK` work in both.
 
 The window draws on the GPU and falls back to Rune's CPU painter by itself

@@ -253,10 +253,10 @@ Discord, so a Matrix-only window is not a supported comparison. Prepare
 the two binaries on Linux before starting the harness:
 
 ```sh
-nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --no-default-features --features desktop,discord,plugins
 mkdir -p target/networks
 cp target/measure/icebreak target/networks/icebreak-discord
-nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --features matrix
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --no-default-features --features desktop,discord,matrix,plugins
 cp target/measure/icebreak target/networks/icebreak-combined
 ```
 

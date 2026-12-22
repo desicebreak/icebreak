@@ -219,7 +219,7 @@ jobs:
         run: |
           # shellcheck disable=SC2016 # expanded by the inner bash, in the nix shell
           nix develop path:./nix#windows --command bash -euo pipefail -c '
-            python3 scripts/package-windows.py --installer-from-zip "target/dist/discord/Icebreak-$VERSION-windows-x64.zip"
+            python3 scripts/package-windows.py --flavour discord --installer-from-zip "target/dist/discord/Icebreak-$VERSION-windows-x64.zip"
             scripts/smoke-windows-wine "target/dist/discord/Icebreak-$VERSION-windows-x64.zip" \
               "target/dist/discord/Icebreak-$VERSION-windows-x64-setup.exe"
           '

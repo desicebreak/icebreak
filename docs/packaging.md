@@ -29,7 +29,7 @@ runtime's architecture-specific update information,
 The first build compiles every dependency in the Nix sandbox; packing takes
 about 10 seconds after that.
 
-`nix/package.nix` builds the Discord-only release binary.
+`nix/package.nix` builds the default three-network release binary.
 
 `nix/appimage.nix` puts the binary in an AppDir with the desktop file, the icons and
 the AppStream metainfo, `packaging/linux/io.github.desicebreak.Icebreak.metainfo.xml`.
@@ -77,16 +77,18 @@ On x86_64 Linux, the Windows Nix shells cross-build with MSVC's files: `#windows
 for x64 and `#windows-arm64` for ARM64, each with its own WebRTC archive.
 
 ```sh
-nix develop path:./nix#windows --command scripts/build-windows
-nix develop path:./nix#windows-arm64 --command scripts/build-windows
+nix develop path:./nix#windows --command scripts/build-windows discord
+nix develop path:./nix#windows-arm64 --command scripts/build-windows discord
 ```
 
 `target/dist/discord` then holds `Icebreak-VERSION-windows-x64.zip`, the
 per-user installer `Icebreak-VERSION-windows-x64-setup.exe`, and
 `Icebreak-VERSION-windows-arm64.zip`. There's no ARM64 installer: Inno Setup
-runs under Wine only in the x64 shell, and the ARM64 ZIP is portable only. For
-the Matrix preview, pass `full`, and the files land in `target/dist/full`. The
-[Windows guide](windows-beta.md) has the rest.
+runs under Wine only in the x64 shell, and the ARM64 ZIP is portable only.
+Without `discord` the script builds the full preview, the default build with
+Fluxer and Matrix too, whose files land in `target/dist/full` with
+`-full-preview` in their names. The [Windows guide](windows-beta.md) has the
+rest.
 
 `scripts/package-windows.py --installer-from-zip ZIP` makes the same installer
 from the x64 ZIP: under Wine on Linux, which is how the nightly makes it, or on
@@ -151,7 +153,7 @@ built separately. The Discord token goes in the macOS Keychain, through
 
 ## Arch Linux packages
 
-`packaging/arch/PKGBUILD` builds the Discord-only release from source with
+`packaging/arch/PKGBUILD` builds the default three-network release from source with
 Arch's toolchain, as `nix/package.nix` builds it: `cd packaging/arch && makepkg
 -si`. It clones the tag of its `pkgver`, which `scripts/set-version` sets to a
 stable version, so run `scripts/set-version 0.2.0` before committing and
@@ -181,8 +183,9 @@ A stable release is built on the maintainer's own machines, not on GitHub.
 After `scripts/set-version VERSION` and the release's commit, from that commit:
 
 - On x86_64 Linux with Nix: `scripts/build-appimage` and
-  `scripts/package-arch`, then `scripts/build-windows` in both Windows shells
-  ([above](#windows-zips-and-installer)). That makes the x86_64 AppImage and
+  `scripts/package-arch`, then `scripts/build-windows discord` in both Windows
+  shells ([above](#windows-zips-and-installer)), whose unsuffixed files are the
+  ones installed copies update to. That makes the x86_64 AppImage and
   its `.zsync` file, the Arch package, both Windows ZIPs and the x64
   installer. No Windows machine is needed.
 - On an aarch64 Linux machine with Nix: `scripts/build-appimage`, for the

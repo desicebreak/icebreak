@@ -31,8 +31,9 @@
   On Linux, run `scripts/check --fast` once, before the last commit of a piece
   of work, not before each commit. It enters the dev shell itself and checks
   formatting, doc links, the crate graph and the default build, the window with
-  Discord; `--matrix` adds the builds with Matrix, for changes to code Matrix
-  shares and before a release. It prints each step's time. Its steps run one after another: running compiles
+  Discord, Fluxer and Matrix; `--matrix` adds the Matrix tests and the
+  Discord-only and headless builds, for changes to code Matrix shares and
+  before a release. It prints each step's time. Its steps run one after another: running compiles
   together ran the machine out of memory.
   On Windows, run the Cargo checks directly as listed in `CONTRIBUTING.md`,
   and report any checks that need Linux and could not be run.
