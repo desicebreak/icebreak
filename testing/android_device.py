@@ -352,6 +352,14 @@ class Device:
                             r'[^\n]*?visible=true', state, re.IGNORECASE)
         return min(map(int, frames), default=None)
 
+    def dark_bar_icons(self):
+        """Whether Android draws the status and navigation bars' icons dark
+        over the app."""
+        package = ACTIVITY.split('/')[0]
+        windows = self.shell('dumpsys', 'window', 'windows').split('Window #')
+        ours = ''.join(window for window in windows if f'package={package}' in window)
+        return 'LIGHT_STATUS_BARS' in ours and 'LIGHT_NAVIGATION_BARS' in ours
+
     def shot(self, name, settle=1.5):
         """A screenshot, after what's moving has had `settle` seconds."""
         time.sleep(settle)

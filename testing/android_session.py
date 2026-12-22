@@ -158,16 +158,17 @@ def light_theme(device):
     device.tap(device.scroll_to('the Appearance section', 'settings/nav/appearance', above=.8))
     device.shot('settings-dark', settle=3)
 
-    def light(element):
-        return (element.get('key') or '').startswith('settings/theme/') and element.get('label') == 'Light'
-
-    device.tap(device.scroll_to('the light theme', light, above=.9))
+    if device.dark_bar_icons():
+        raise Failure('the bars have dark icons under the dark theme')
+    device.tap(device.scroll_to('a light theme', 'settings/theme/catppuccin-latte', above=.9))
+    until("dark icons in the light theme's bars", device.dark_bar_icons, 30, 1)
     device.shot('settings-light', settle=5)
-    # Back to the list of sections, then out of Settings.
-    for _ in range(2):
-        device.key(KEY_BACK)
-        time.sleep(3)
-    device.wait('the servers after Settings', 'rail/list')
+    # Back to the list of sections, then out of Settings, which lies over the
+    # servers and leaves them in the tree.
+    device.key(KEY_BACK)
+    device.wait('the list of sections', 'settings/nav/appearance')
+    device.key(KEY_BACK)
+    device.gone('Settings closing', 'settings/nav/appearance')
     device.shot('home-light', settle=3)
 
 
