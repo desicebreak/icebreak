@@ -1473,7 +1473,7 @@ msgid "Back"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
@@ -3808,10 +3808,6 @@ msgstr ""
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr ""
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr ""
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr ""
@@ -5945,7 +5941,7 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -5969,11 +5965,11 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
+msgid "Off, the Inbox goes to the channel's header."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs

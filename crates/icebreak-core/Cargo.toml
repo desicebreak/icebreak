@@ -15,13 +15,12 @@ workspace = true
 doctest = false
 
 [features]
-default = ["discord"]
-# Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-audio/discord", "icebreak-media/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
-# window's tests never read the one of whoever runs them.
-test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-plugins?/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
+# window's tests never read the one of whoever runs them. The sample server
+# is Discord's, and where no program registered a network, core asks
+# Discord's.
+test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-plugins?/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "icebreak-discord-text/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -34,11 +33,8 @@ test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-
 # The wire types the helper speaks, `icebreak-plugin-api`, are compiled in
 # either build: serde and serde_json over plain data, cheap, so code that names
 # a plugin id or a command declaration needn't hide behind `cfg`; the plugin
-# state is the only thing the feature leaves out. It requires `discord`: what a
-# plugin reaches — a message, a member, a sticker, a sound — is a Discord type,
-# so a build with plugins and without Discord is not a build this repository
-# checks or ships.
-plugins = ["discord", "dep:icebreak-app-plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-discord-text/plugins", "dep:icebreak-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui"]
+# state is the only thing the feature leaves out.
+plugins = ["dep:icebreak-app-plugins", "icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-expressions/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-discord-text?/plugins", "dep:icebreak-plugins", "dep:icebreak-plugins-store", "dep:icebreak-plugins-ui"]
 
 [dependencies]
 anyhow.workspace = true
@@ -68,8 +64,7 @@ icebreak-protocol = { path = "../icebreak-protocol" }
 # Icebreak's sound: the devices, the sounds and the microphone's processing; see
 # `crates/icebreak-audio`.
 icebreak-audio = { path = "../icebreak-audio" }
-# The video and picture decoders, the codecs and the stream worker, with the C
-# sources they build; see `crates/icebreak-media`.
+# The camera and the devices calls share; see `crates/icebreak-media`.
 icebreak-media = { path = "../icebreak-media" }
 # The wire types the plugin helper speaks, and the ones plugin code behind the
 # feature names: serde and serde_json over plain data, small enough to compile
@@ -83,13 +78,11 @@ icebreak-plugins-store = { path = "../icebreak-plugins-store", optional = true }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 serde_json.workspace = true
 toml.workspace = true
+# Discord's, for the sample states of `test-fixtures` alone: the program
+# registers the networks it carries, and core names none.
 icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
 icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
-icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
-# Discord's text chat and its voice, which the backend runner starts; see
-# `crates/icebreak-discord-text` and `crates/icebreak-discord-voice`.
 icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }
-icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
 tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -126,3 +119,7 @@ icebreak-audio = { path = "../icebreak-audio", features = ["test-fixtures"] }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Animated PNGs to read frame timings from, the version the image crate uses.
 png = "0.18"
+# The application's tests show Discord's snapshots, as its session would.
+icebreak-discord-api = { path = "../icebreak-discord-api" }
+icebreak-discord-proto = { path = "../icebreak-discord-proto" }
+icebreak-discord-text = { path = "../icebreak-discord-text" }

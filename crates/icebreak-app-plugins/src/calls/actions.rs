@@ -373,10 +373,9 @@ impl PluginsCallsActions for Application {
         if name.chars().count() < 2 {
             return Err("an emoji's name is at least two characters".to_owned());
         }
-        let read = icebreak_app_state::state::network_taps()
-            .plugins
-            .read_emoji
-            .ok_or("this build has no Discord, so it has no emoji to add")?;
+        let taps = icebreak_app_state::state::network_taps();
+        let read = (taps.plugins.emoji_reader)(Network::of(server))
+            .ok_or("this server's network has no emoji to add")?;
         let picture = with_brought_picture(image, read)?;
         Ok(vec![AppEffect::Backend(Command::Server(
             icebreak_protocol::chat::ServerCommand::Emoji {
@@ -399,10 +398,9 @@ impl PluginsCallsActions for Application {
         if name.is_empty() {
             return Err("a sticker needs a name".to_owned());
         }
-        let read = icebreak_app_state::state::network_taps()
-            .plugins
-            .read_sticker
-            .ok_or("this build has no Discord, so it has no stickers to add")?;
+        let taps = icebreak_app_state::state::network_taps();
+        let read = (taps.plugins.sticker_reader)(Network::of(server))
+            .ok_or("this server's network has no stickers to add")?;
         let file = with_brought_picture(image, read)?;
         Ok(vec![AppEffect::Backend(Command::Server(
             icebreak_protocol::chat::ServerCommand::Stickers {

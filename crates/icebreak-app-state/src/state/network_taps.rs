@@ -7,15 +7,12 @@
 //! and in a build without them, each answers as a build with no network
 //! would: no invite read, no site of its own, no codec.
 
-#[cfg(feature = "plugins")]
-use std::path::Path;
 use std::sync::OnceLock;
 
 use icebreak_model::network::{Network, NetworkInfo};
-use icebreak_protocol::backend::{SettingSpec, SettingValue, SignInFlow};
-
 #[cfg(feature = "plugins")]
-use icebreak_protocol::chat::PickedPicture;
+pub use icebreak_protocol::backend::ReadPicture;
+use icebreak_protocol::backend::{SettingSpec, SettingValue, SignInFlow};
 
 /// The table; see the module's documentation.
 pub struct NetworkTaps {
@@ -50,21 +47,18 @@ pub type DecodeSound = fn(&[u8]) -> anyhow::Result<Vec<i16>>;
 /// piece at a time, while `each` says to go on.
 #[cfg(feature = "plugins")]
 pub type StreamSound = fn(&[u8], &mut dyn FnMut(&[i16]) -> bool) -> anyhow::Result<()>;
-/// Reads a picture as an emoji, or as a sticker, the network takes.
-#[cfg(feature = "plugins")]
-pub type ReadPicture = fn(&Path) -> Result<PickedPicture, String>;
-
 /// What a plugin's recordings, sounds and feed use of the networks' crates.
 #[cfg(feature = "plugins")]
 pub struct PluginCodecs {
     pub opus_encoder: Option<MakeEncoder>,
     pub sound_decode: Option<DecodeSound>,
     pub sound_stream: Option<StreamSound>,
-    /// Tells the network whether a plugin watches its messages, and which
-    /// kinds.
+    /// Tells the networks whether a plugin watches their messages, and
+    /// which kinds.
     pub watch_messages: fn(bool, u64),
-    pub read_emoji: Option<ReadPicture>,
-    pub read_sticker: Option<ReadPicture>,
+    /// What reads a picture as an emoji, and as a sticker, a network takes.
+    pub emoji_reader: fn(Network) -> Option<ReadPicture>,
+    pub sticker_reader: fn(Network) -> Option<ReadPicture>,
 }
 
 /// An audio encoder a recording writes its frames with.
@@ -89,8 +83,8 @@ pub const NO_NETWORK_TAPS: NetworkTaps = NetworkTaps {
         sound_decode: None,
         sound_stream: None,
         watch_messages: |_, _| {},
-        read_emoji: None,
-        read_sticker: None,
+        emoji_reader: |_| None,
+        sticker_reader: |_| None,
     },
 };
 

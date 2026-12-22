@@ -230,7 +230,6 @@ fn a_stickers_card_says_where_it_is_from_as_discords_does() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn soundboard_settings_uploads_edits_and_deletes_respecting_permissions() {
     use icebreak_protocol::chat::{PickedSound, ServerSound, SoundAction, SoundForm};
 

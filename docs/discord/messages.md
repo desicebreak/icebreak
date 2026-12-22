@@ -64,15 +64,15 @@ edits, deletions and reactions while it's kept. Opening it again shows those
 without asking Discord, as long as it kept up: its latest page came, and no
 live event went by without it since, as when the connection drops for a new
 session (a resume replays what was missed) or Icebreak falls behind on
-events. Otherwise it loads the latest page in the background and fits it
-in: messages kept within the page's
-span that it lacks were deleted meanwhile, and when a full page starts after
-everything kept, more came than a page holds, so only the page stays. The UI
-keeps the same 40 channels' last timeline and member list, so going back shows
-them before the chat side answers, without "Loading messages...". Channels also
-go to disk, as the startup cache below describes, so a channel opened after a
-restart shows its saved messages while the latest page loads and fits in the
-same way.
+events. Otherwise it waits for a new page before showing messages; those
+still being sent, or that failed to send, stay with it. The UI remembers
+member lists but drops message rows when a room closes. After connecting,
+desktop clients fetch the newest page of up to six recent DMs and four
+readable, unmuted, unread text channels, including those it holds that missed
+events. Requests and spam are skipped. Opening a conversation shares its
+pending request. These background reads neither select the conversation nor
+acknowledge messages. A reply from a previous connection cannot replace a
+newer request.
 
 All channels share one 8 MiB cache for decoded preview pixels, with least
 recently used eviction. Only messages in or near the timeline viewport
@@ -80,7 +80,7 @@ request previews, and previews show as loading until then; evicted previews
 can be decoded again from the disk cache. The UI drops decoded preview
 handles when closing a channel, so remembered UI timelines do not pin pixels
 outside the shared cache. After two minutes without a cache hit or insertion,
-the next periodic save keeps previews on the open channel and thread rows
+the next check, every 20 seconds, keeps previews on the open channel and thread rows
 plus the most recent 2 MiB of other previews. The window drops unused
 handles on its next sync. A quick scroll back uses the full cache. Closing
 to the tray or keeping the window minimized for three seconds empties that
@@ -132,13 +132,9 @@ divider finds its place even when the last read message was deleted. When
 every loaded message is unread, the 50 around the last read one load in
 place of the newest, as a window of older messages that opens at the
 divider; when even those are all newer, the divider goes above the oldest.
-An unread channel that shows nothing yet, neither kept in memory nor on
-disk, asks for the 50 around the last read one together with the newest 50,
-so it opens at the divider after one round trip rather than two. When the
-messages kept on disk reach back to the last read one, they're what shows
-around it, at once, and only the newest page is asked for. The divider waits
-for that page, which may bring newer messages, and until then nothing reads
-the channel; offline, it goes in from what's kept. A page around it with
+An unread channel asks for the 50 around the last read message alongside
+the newest 50. A live channel that already reaches the marker can answer
+from memory. A page around it with
 fewer than half a page from it on reaches the newest message, as Discord's
 client takes it, so it shows as the newest rather than as a window.
 The open text channel lists its members on the right as Discord's sidebar
@@ -183,25 +179,23 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   learned most lately and forgets a quarter of them, those learned longest
   ago, once there are more. It's written at most every 20
   seconds while connected. Calls and who is in voice aren't saved. On the
-  next start Icebreak shows it all at once, identifies with the saved status, and
-  READY replaces it. A saved member list shows at once, even before Icebreak
+  next start Icebreak restores the account and identifies with the saved status.
+  The DM list waits for READY so its ordering and request previews are current.
+  A saved member list shows at once, even before Icebreak
   connects, and Discord's sync replaces it. The list on screen is kept with
   them when the connection drops, so it shows again at once after
   reconnecting.
-- `discord-messages/` holds, for each channel shown lately, its newest 100
-  messages, written within 20 seconds of a change, when the channel leaves
-  the 40 kept in memory, and when Icebreak closes. The 300 channels used last are
-  kept. Opening a channel shows its saved messages, and the latest page fits
-  in as it does for a channel kept in memory.
+- Message history isn't kept on disk: after a restart, a channel shows once
+  its latest page comes.
 - `discord-pictures/` holds public avatars, server icons, emoji and stickers.
   Discord gives each version its own address. The decoder maps public
   pictures of 64 KiB or more into memory when loading avatars and icons.
-  The folder is pruned past 64 MiB.
+  The folder is pruned past 384 MiB on desktop and 128 MiB on phones.
 - `discord-previews/` holds the media proxy's encrypted previews of
   attachments and links. The proxy's signature (`ex`, `is` and `hm`)
   isn't part of the key, so a picture signed again is found. Still images
   can be decoded through a reader that decrypts one chunk at a time.
-  The folder is pruned past 192 MiB. Both folders keep pictures up to
+  The folder is pruned past 768 MiB on desktop and 256 MiB on phones. Both folders keep pictures up to
   8 MiB each and drop the least recently shown first.
 - `discord-build-number` holds the web client's build number as its page
   last gave it, which Icebreak sends with every request and the gateway's
@@ -209,7 +203,7 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   and reads the page meanwhile, keeping what it finds for the next start;
   without it, the page is read before connecting.
 
-Icebreak encrypts the account, messages, profiles, favourite GIFs and
+Icebreak encrypts the account, profiles, favourite GIFs and
 previews with a key kept beside the token in the system credential store. The
 media folders (`discord-pictures/`, `discord-previews/`, `discord-gifs/`,
 `discord-gif-home/` and `discord-videos/`) are made readable only by their
@@ -218,8 +212,7 @@ The encrypted files identify their login by a hash of the token. Another
 linked account starts empty, and unlinking deletes the files. Each write
 creates a file beside the old one and swaps it in. If the folder has gone,
 the write creates it again. While Discord is
-unreachable, an open channel shows what was saved, waits, and loads once
-Icebreak is back, rather than showing an error.
+unreachable, a newly opened channel waits for a connection before loading history.
 
 - Discord servers appear in the server rail with a Discord badge, and Discord
   DMs appear in the DM list with the same badge. A build without Matrix leaves
@@ -1104,6 +1097,27 @@ wording for a user command's target, and whether its client writes a
 clicked command in the composer, aren't documented; Icebreak's follow the
 docs' fields and Discord's client as remembered.
 
+## Media downloads
+
+On unmetered desktop connections Icebreak warms emoji, stickers, avatars and
+server icons with twelve workers. Phones use three. At least two picture
+download slots stay available for foreground requests. The GIF home and
+favourites each warm up to eight files at once on desktop or two on a phone.
+Around a conversation, the next and previous 20 rows on desktop or four on
+a phone can warm their avatars, emoji and attachment previews on disk.
+This skips blocked and ignored authors, spoiler attachments and audio.
+Only the visible window asks for decoded previews.
+
+Metered connections pause queued media downloads. Visible media still loads
+on demand and transfers already in flight can finish. NetworkManager reports
+the connection cost on Linux, Windows uses the internet connection profile,
+Android follows the default network and Apple devices follow expensive and
+constrained paths. Linux desktops without NetworkManager assume unmetered
+access. Switching networks keeps the disk cache. Public and encrypted picture
+folders are checked at startup and after writing another eighth of their
+respective budgets. When over budget they drop the least recently used
+files down to three quarters of their limit.
+
 ## GIFs
 
 The GIF button left of the emoji button, or Ctrl+G, opens a picker with two
@@ -1126,25 +1140,25 @@ its desktop client does:
   being written, and a search's pick is reported with `POST /gifs/select`
   `{id, q}`. Discord unfurls the URL into a gifv embed, whose picture Icebreak
   plays. Shift and a click puts the URL in the message instead.
-- A favourite's thumbnail is kept in `discord-gifs/`: a video, or a file up to
-  256 KiB, as it came, and any other as a VP9 WebM at the tile's width, which
-  keeps its frames and timing. One whose GIF is no longer
-  favourited goes when Discord's list comes at a start, and past 200 MiB the
-  least lately shown go.
-- A start fetches ahead, in the background, four at a time, the favourites
-  missing that need no encoding, up to 150 MiB in all: videos up to 8 MiB,
-  named by their address, and other files up to 256 KiB. Most favourites are
-  Discord's media proxy of a file, so these downloads come from Discord, though
-  outside its API's rate limits. A larger GIF is left for its tile, which
-  downloads and encodes it when it first shows: encoding every favourite at a
-  start would take hundreds of MiB. One too large or gone gets a `.skip` file,
-  so later starts don't ask for it. A host answering 429 ends the fetching until
-  the next start, and the log counts what it came to.
+- Icebreak keeps favourite thumbnails in `discord-gifs/`. When Discord
+  returns the same list through the gateway and the settings request, only
+  the first answer starts a warmup. A saved list from disk cannot start one.
+  Removing a favourite removes its thumbnail on the next refresh. Above
+  768 MiB on desktop or 256 MiB on phones, the oldest unused files go first.
+- On an unmetered connection, startup fills up to three quarters of that
+  budget. Videos up to 8 MiB and other files up to 1 MiB on desktop or
+  256 KiB on phones can be kept directly. On a miss, the first visible tile
+  converts non-video files over 256 KiB to VP9 WebM at the tile's width.
+  This keeps startup free of thumbnail encoding.
+- A file too large or gone gets a `.skip` marker. On desktop up to 48 old
+  empty markers per batch can be tried under the new limit. A successful
+  download clears the marker. HTTP 429 stops further favourite downloads
+  for that batch.
 - The first GIF of each of the home's trending terms is kept in
   `discord-gif-home/`, fetched when the home's answer comes and pruned to what it
   then offers, so those tiles animate from the disk. Nothing else of the home is
   kept: the Favorites tile shows a favourite, which `discord-gifs/` holds, and
-  the Trending GIFs tile loads as it shows. The answer itself is kept beside
+  the Trending GIFs tile is cached with the terms. The answer itself is kept beside
   those pictures in `discord-gif-home.json` with the time it came, and a start
   within a day shows it without asking Discord at all, whose trending terms move
   daily. The favourites and the home are asked for once at a start, before the

@@ -3,5 +3,4 @@
 use super::*;
 
 mod server_notifications;
-#[cfg(feature = "discord")]
 mod server_search;

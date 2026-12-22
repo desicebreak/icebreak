@@ -2,6 +2,5 @@
 
 use super::*;
 
-#[cfg(feature = "discord")]
 mod editing;
 mod saving;

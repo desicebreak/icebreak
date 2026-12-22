@@ -78,8 +78,8 @@ else
   echo "=== smoke: skipped, as the build failed"
 fi
 
-# Check the core outside workspace feature unification. The plugins feature
-# includes Discord. The workspace tests above also build and run the real
+# Check the core outside workspace feature unification, with its own plugins
+# feature only. The workspace tests above also build and run the real
 # helper, so this configuration only needs to compile the tests. The Matrix
 # and headless combinations below cover builds with plugins switched off.
 run clippy-plugins "${clippy[@]}" -p icebreak-core --no-default-features --features plugins -- -D warnings

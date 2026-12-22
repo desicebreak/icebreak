@@ -334,12 +334,8 @@ impl RoomsHelpers for Application {
             && let Some(index) = self.shown.iter().position(|shown| shown.room == id)
         {
             let shown = self.shown.remove(index);
-            self.state.messages = shown.messages;
             self.state.members = shown.members;
             self.state.member_rows = shown.member_rows;
-            self.state.room_ready = true;
-            // Its commands' rows as they are now, not as they were.
-            self.show_sent_commands();
         }
         self.state.selection_version = self.state.selection_version.wrapping_add(1);
         // Typing is followed only in the open conversation, so what's known of others is stale.

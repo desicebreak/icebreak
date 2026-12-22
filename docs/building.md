@@ -140,11 +140,11 @@ A run of one crate with `-p` turns on only that crate's own default features,
 not the ones `--workspace` unifies from the others. So a crate whose code is
 behind `discord` or `plugins` and doesn't default to them (`icebreak-audio`
 behind both, `icebreak-media` behind `discord`; the `icebreak-app-*` crates
-other than `app-plugins` and `icebreak-protocol` behind `plugins`) is
-checked with the feature named, as `-p icebreak-app-admin --features plugins`,
-or through a crate that turns it on (`-p icebreak-core`, whose default feature
-is Discord). The area crates have no network feature: they build the same
-for every network. The window crates default to `plugins` and always have
+other than `app-plugins`, `icebreak-core` and `icebreak-protocol` behind
+`plugins`) is checked with the feature named, as
+`-p icebreak-app-admin --features plugins`, or through a crate that turns it
+on. Core and the area crates have no network feature: they build the same for
+every network. The window crates default to `plugins` and always have
 Discord. `scripts/check` builds the workspace, which has the features the
 release has, so run it once before the last commit; a single-crate run is for
 while you work.
@@ -154,10 +154,10 @@ The features:
 | Feature | Where | What it turns on |
 |---|---|---|
 | `desktop` | root | the window, the desktop around it and `discord` |
-| `discord` | root, core, audio, media, themes | Discord's code; the window shows it in every build |
+| `discord` | root, audio, media, themes | Discord's code; the window shows it in every build |
 | `matrix` | root, media | Matrix beside Discord (`icebreak-matrix`); the window and core ask the networks registered, and take no feature for it |
-| `plugins` | root, core, `icebreak-app-*`, audio, discord-text, plugin-types, protocol, themes, window crates | the plugin system; requires `discord` |
-| `test-fixtures` | core, `icebreak-app-*`, audio, discord-voice | sample states, and audio that opens no device; turn it on in `[dev-dependencies]` |
+| `plugins` | root, core, `icebreak-app-*`, audio, discord-text, plugin-types, protocol, themes, window crates | the plugin system |
+| `test-fixtures` | core, `icebreak-app-*`, audio, discord-text, discord-voice | sample states, and audio that opens no device; turn it on in `[dev-dependencies]` |
 | `testing` | window crates | the hooks and items the headless tests read; `icebreak-rune`'s dev-dependencies turn it on |
 | `tooling` | `icebreak-rune` | Rune's headless flags in a release build |
 
@@ -168,13 +168,12 @@ A plain `cargo build`, `cargo build --workspace` (`scripts/check`'s) and
 `scripts/ui-session`'s build give `icebreak-core`, the window and the binary
 the same features, so after an edit only the first of them compiles: Cargo
 compiles a crate once per set of features, and these three are the slowest.
-Two things keep them alike. The root's `discord` feature also turns on
-`icebreak-core/default`, which `--workspace` turns on as it selects the core.
-And the programs ui-session runs beside Icebreak, `testing/tray_host.rs` and
-`testing/record_host.rs`, are the package `testing/hosts`, not examples of
-the root: an example builds with the root's dev-dependencies, which turn on
-`icebreak-core/test-fixtures`. Tests do build with that feature, so `cargo
-test` compiles those crates once more, apart from these.
+What keeps them alike is that the programs ui-session runs beside Icebreak,
+`testing/tray_host.rs` and `testing/record_host.rs`, are the package
+`testing/hosts`, not examples of the root: an example builds with the root's
+dev-dependencies, which turn on `icebreak-core/test-fixtures`. Tests do build
+with that feature, so `cargo test` compiles those crates once more, apart from
+these.
 
 ### Dependency sources
 
@@ -185,12 +184,12 @@ dependency in Cargo.toml:
   audio tracks and cancellable joins.
 - `webrtc-sys`: webrtc-sys 0.3.35 with a Windows link fix, capture leveling,
   remote track volume and camera capture from pooled buffers.
-- `davey`: davey 0.1.4, keeping its key packages when a Go Live stream's group
-  id changes, and reading a frame's overlong nonce without panicking.
-- `tungstenite`: tungstenite 0.26.2, giving back the read buffer a large frame
+- `davey`: davey 0.2.1, keeping its key packages when a Go Live stream's group
+  id changes while the join is pending.
+- `tungstenite`: tungstenite 0.30.0, giving back the read buffer a large frame
   such as Discord's READY grew.
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
-  repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
+  repository at `7b14b89` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
 - `cros-libva`: cros-libva 0.0.13, the libva bindings used for surface sharing,
   building against libva 2.24, whose VP9 encoding parameters gained fields,

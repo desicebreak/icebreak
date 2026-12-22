@@ -1,20 +1,6 @@
 use super::*;
 
 impl OpenChannel {
-    /// Its newest messages to keep on disk, once they've changed. An answer
-    /// only this account sees is never kept: it lives as long as the app.
-    pub(in super::super) fn take_changes(&mut self) -> Option<(String, Vec<Message>)> {
-        if !std::mem::take(&mut self.dirty) {
-            return None;
-        }
-        let newest = &self.latest.as_ref().unwrap_or(&self.shown).messages;
-        let kept = || newest.values().filter(|message| !message.ephemeral);
-        let skip = kept()
-            .count()
-            .saturating_sub(icebreak_discord_api::cache::CHANNEL_MESSAGES);
-        Some((self.channel.clone(), kept().skip(skip).cloned().collect()))
-    }
-
     /// Hides the ephemeral message `item` for good, as Discord's "Dismiss
     /// message" does, asking Discord nothing: there's no endpoint for it.
     /// Returns whether it was here to hide.
@@ -43,7 +29,6 @@ impl OpenChannel {
         if self.deleted.contains(&message.order()) {
             return;
         }
-        self.dirty = true;
         if let Some(nonce) = &message.nonce {
             self.pending.retain(|pending| &pending.nonce != nonce);
         }
@@ -60,7 +45,6 @@ impl OpenChannel {
             self.pending.retain(|pending| &pending.nonce != nonce);
         }
         if let Some(latest) = &mut self.latest {
-            self.dirty = true;
             latest.messages.insert(message.order(), message);
         }
     }
@@ -87,23 +71,18 @@ impl OpenChannel {
             {
                 self.insert_latest(message.clone());
             } else if let Some(latest) = &mut self.latest {
-                self.dirty |= change(&mut latest.messages, &self.channel, event).is_some();
+                change(&mut latest.messages, &self.channel, event);
             }
             if let Some(latest) = &mut self.latest {
                 latest.keep_newest(KEPT_MESSAGES);
             }
         }
-        let changed = self.apply_live(event);
-        self.dirty |= changed;
-        changed
+        self.apply_live(event)
     }
 
-    /// Whether a name, avatar or role its messages show changed since they
-    /// were rendered, as a member list teaches them; it's dirty if so.
-    pub(in super::super) fn names_changed(&mut self, discord: &Discord) -> bool {
-        let changed = discord.names_version() != self.rendered_with.names;
-        self.dirty |= changed;
-        changed
+    /// Whether a name, avatar or role changed since the messages were rendered.
+    pub(in super::super) fn names_changed(&self, discord: &Discord) -> bool {
+        discord.names_version() != self.rendered_with.names
     }
 
     fn apply_live(&mut self, event: &Live) -> bool {

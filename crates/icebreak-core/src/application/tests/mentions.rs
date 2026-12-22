@@ -105,7 +105,6 @@ fn matrix_mentions_link_to_the_person() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn local_substrings_leave_room_for_server_prefixes() {
     let mut app = connected();
     let room = "discord:10:21".to_owned();
@@ -137,7 +136,6 @@ fn local_substrings_leave_room_for_server_prefixes() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_mentions_search_the_server_and_name_roles() {
     use icebreak_discord_api::service::{Account, Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Emoji, Server};

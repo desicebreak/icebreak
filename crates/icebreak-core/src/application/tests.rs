@@ -5,20 +5,17 @@ use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
 use icebreak_app_conversation::preview::preview_room;
-#[cfg(feature = "discord")]
 use icebreak_app_expressions::prelude::*;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
 use icebreak_app_state::view_builder::{ViewBuilder, matrix_index};
 use icebreak_audio::sounds::Sound;
-#[cfg(feature = "discord")]
 use icebreak_discord_proto::marked::{ChannelMarks, MarkedServer, ServerMarks};
 use icebreak_model::chat::RoomIndex;
 use icebreak_protocol::chat::{Direction, History};
 
 /// A Discord snapshot as the session publishes it: the view it makes.
-#[cfg(feature = "discord")]
 fn discord_event(snapshot: icebreak_discord_api::service::Snapshot) -> Event {
     crate::application::discord_view(snapshot)
 }
@@ -157,7 +154,6 @@ fn member(id: &str, name: &str) -> ChatMember {
 /// A Discord server where Alice, "1", is a Mod: a category holding
 /// #general and #news, where @everyone may not send, roles below and above
 /// hers, and her notification settings, which hide muted channels.
-#[cfg(feature = "discord")]
 fn discord_server() -> Application {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::{
@@ -246,7 +242,6 @@ fn discord_server() -> Application {
 }
 
 /// The Discord server fixture with Alice's Mods role holding these permissions.
-#[cfg(feature = "discord")]
 fn discord_server_granting(bits: u64) -> Application {
     let mut app = discord_server();
     change_server(&mut app, |server| {
@@ -259,7 +254,6 @@ fn discord_server_granting(bits: u64) -> Application {
 }
 
 /// `app`'s Discord snapshot again, with its first server changed by `change`.
-#[cfg(feature = "discord")]
 fn change_server(
     app: &mut Application,
     change: impl FnOnce(&mut icebreak_discord_proto::ready::Server),
@@ -284,7 +278,6 @@ fn change_server(
 
 /// `server` with `marks` for the channels they name by id, and the
 /// defaults for the rest.
-#[cfg(feature = "discord")]
 fn marked(
     server: icebreak_discord_proto::ready::Server,
     marks: &[(&str, ChannelMarks)],
@@ -298,7 +291,6 @@ fn marked(
 }
 
 /// Changes this account's marks in the first server, as a snapshot would.
-#[cfg(feature = "discord")]
 fn change_marks(
     app: &mut Application,
     change: impl FnOnce(&icebreak_discord_proto::ready::Server, &mut ServerMarks),
@@ -311,89 +303,68 @@ fn change_marks(
     app.apply(discord_event(snapshot));
 }
 
-#[cfg(feature = "discord")]
 mod activity_panel;
-#[cfg(feature = "discord")]
 mod arrange;
-#[cfg(feature = "discord")]
 mod audit_log;
 mod calls;
-#[cfg(feature = "discord")]
 mod channel_list;
-#[cfg(feature = "discord")]
 mod channel_settings;
-#[cfg(feature = "discord")]
 mod commands;
 mod composer;
-#[cfg(feature = "discord")]
 mod connected_apps;
 mod direct_messages;
 mod discord_account;
-#[cfg(feature = "discord")]
 mod expressions;
 mod forwarding;
-#[cfg(feature = "discord")]
 mod interactions;
 mod kept_pictures;
-#[cfg(feature = "discord")]
 mod links;
 mod media;
-#[cfg(feature = "discord")]
 mod member_menus;
 mod mentions;
 mod menus;
-#[cfg(feature = "discord")]
 mod moderation;
 mod navigation;
-#[cfg(feature = "discord")]
 mod onboarding;
-#[cfg(feature = "discord")]
 mod ownership;
-#[cfg(feature = "discord")]
 mod people;
-#[cfg(feature = "discord")]
 mod permission_sets;
 mod pickers;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_calls;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_flicker;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_keys;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_locked;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_more;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_more_calls;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_page;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_panes;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_privacy;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_r19;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_r20;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_r21;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_safe;
-#[cfg(all(feature = "plugins", feature = "discord"))]
+#[cfg(feature = "plugins")]
 mod plugins_sounds;
 mod polls;
-#[cfg(feature = "discord")]
 mod profile_editor;
 mod profiles;
-#[cfg(feature = "discord")]
 mod server_settings;
-#[cfg(feature = "discord")]
 mod servers;
 mod session;
-#[cfg(feature = "discord")]
 mod signing_out;
-#[cfg(feature = "discord")]
 mod slash_commands;
 mod threads;
 mod timeline;

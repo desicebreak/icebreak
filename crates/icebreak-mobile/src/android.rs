@@ -41,6 +41,16 @@ fn with_class<T>(
     }
 }
 
+/// Android reports cost on startup and whenever the default network changes.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_icebreak_IcebreakActivity_networkCost(
+    _env: JNIEnv<'_>,
+    _activity: JObject<'_>,
+    restricted: jni::sys::jboolean,
+) {
+    icebreak_discord_api::media_policy::set_restricted(restricted != 0);
+}
+
 /// Whether the microphone may be recorded from.
 pub fn microphone_granted() -> bool {
     with_class(|env, class| {

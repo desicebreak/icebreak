@@ -1472,8 +1472,8 @@ msgid "Back"
 msgstr "Zurück"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Zurück und Vorwärts, dein Standort, Posteingang und Hilfe, wie Discords App sie zeigt."
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Zurück und Vorwärts, dein Standort, Posteingang, wie Discords App sie zeigt."
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3807,10 +3807,6 @@ msgstr "Headbang"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Aufwendige Animationen bleiben statisch. Die übrigen laufen mit bis zu 30 Bildern pro Sekunde und pausieren, wenn Icebreak nicht aktiv ist."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Hilfe"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "hier ist ein Link "
@@ -5944,8 +5940,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Aus, öffnen und schließen sich die Listen eines Menüs sofort."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Aus, behält eine schmale Leiste nur die Fensterknöpfe, und Posteingang und Hilfe wandern in die Kopfzeile des Kanals."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Aus, behält eine schmale Leiste nur die Fensterknöpfe, und Posteingang wandert in die Kopfzeile des Kanals."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5968,12 +5964,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Aus behält Text Schatten und Umriss und braucht weniger Zeichenaufwand."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Aus, nur die Titelleiste des Desktops, und Posteingang und Hilfe in der Kopfzeile des Kanals."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Aus, nur die Titelleiste des Desktops, und Posteingang in der Kopfzeile des Kanals."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Aus wandern Posteingang und Hilfe in die Kopfzeile des Kanals."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Aus wandert Posteingang in die Kopfzeile des Kanals."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."

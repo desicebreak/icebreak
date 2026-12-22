@@ -1,7 +1,6 @@
 //! Which pictures stay in memory and which are let go.
 
 use super::*;
-use icebreak_app_conversation::shelved;
 
 fn icebreak_core_emoji(picture: &str) -> icebreak_model::chat::CustomEmoji {
     icebreak_model::chat::CustomEmoji {

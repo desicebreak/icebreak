@@ -35,7 +35,6 @@ fn a_cross_server_link_does_not_read_the_servers_remembered_forum() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_cross_server_link_still_offers_the_servers_onboarding() {
     let mut app = connected();
     app.state.discord_mut().online = true;
@@ -66,7 +65,6 @@ fn a_cross_server_link_still_offers_the_servers_onboarding() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_servers_say_what_this_account_may_do() {
     use icebreak_model::chat::Permission;
     let app = discord_server();
@@ -105,7 +103,6 @@ fn discord_servers_say_what_this_account_may_do() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_servers_and_channels_say_how_they_notify() {
     let app = discord_server();
     let server = app.server_notifications("discord:10").unwrap();
@@ -158,7 +155,6 @@ fn discord_servers_and_channels_say_how_they_notify() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_notification_changes_go_to_servers_and_channels() {
     use icebreak_model::chat::{Muting, NotificationChange};
     let mut app = discord_server();
@@ -206,7 +202,6 @@ fn discord_notification_changes_go_to_servers_and_channels() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_server_set_to_hide_muted_channels_lists_only_those_it_needs() {
     let mut app = discord_server();
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
@@ -227,7 +222,6 @@ fn a_server_set_to_hide_muted_channels_lists_only_those_it_needs() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn server_channels_list_their_pins_and_search_them() {
     let mut app = discord_server();
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
@@ -256,7 +250,6 @@ fn server_channels_list_their_pins_and_search_them() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
     use icebreak_model::chat::MentionsQuery;
     let mut app = discord_server();
@@ -332,7 +325,6 @@ fn recent_mentions_come_newest_first_for_their_filter_up_to_a_hundred() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn server_channels_and_categories_offer_their_notifications() {
     let app = discord_server();
     let notifying = [MenuChoice::ChannelMute, MenuChoice::ChannelNotifications];
@@ -366,7 +358,6 @@ fn server_channels_and_categories_offer_their_notifications() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn the_open_channel_keeps_its_topic_till_another_opens() {
     let mut app = discord_server();
     app.dispatch(Action::Overlay(OverlayAction::Navigate(

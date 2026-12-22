@@ -19,7 +19,6 @@ pub trait DiscordLinking {
     /// has connected, so a login linked before there could be several has
     /// no name or picture in it until now; the connection's own data fills
     /// them in, and keeps them current when they change.
-    #[cfg(feature = "discord")]
     fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str);
     /// Leaves what belonged to the Discord account before after another
     /// became the active one: everything it showed goes, and the new
@@ -66,7 +65,6 @@ impl DiscordLinking for Application {
         effects
     }
 
-    #[cfg(feature = "discord")]
     fn describe_active_account(&mut self, username: &str, name: &str, avatar: &str) {
         let discord = self.state.discord_mut();
         let Some(row) = discord
@@ -174,7 +172,6 @@ impl DiscordLinking for Application {
     fn forget_discord(&mut self) -> Vec<Effect> {
         let dropped = self.drop_voice_recording();
         self.forget_rooms_of(Network::Discord);
-        #[cfg(feature = "discord")]
         {
             self.emoji_prefetched.clear();
             self.emoji_cache_current = false;

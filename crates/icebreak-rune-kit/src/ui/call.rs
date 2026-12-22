@@ -1,7 +1,7 @@
 //! State the window keeps between frames for `view/call/details`, `view/call/popout`, `view/call/popups`, `view/call/popups/person`, `view/call/popups/share`, `view/call/stage_layout`.
 
 use crate::window::Window;
-use icebreak_core::stream_worker::{Shareable, Source};
+use icebreak_media::stream_worker::{Shareable, Source};
 use icebreak_model::voice::Command;
 use icebreak_model::voice::LinkStats;
 use icebreak_model::voice::PlaybackApp;
@@ -141,7 +141,7 @@ impl Share {
     pub fn open(w: &Window) -> Self {
         let (sender, receiver) = channel();
         std::thread::spawn(move || {
-            let sources = icebreak_core::stream_worker::shareable();
+            let sources = icebreak_media::stream_worker::shareable();
             let playback = icebreak_audio::stream_audio::playback_apps()
                 .into_iter()
                 .map(Arc::new)

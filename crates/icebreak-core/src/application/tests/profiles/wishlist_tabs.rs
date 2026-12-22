@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::{RecentActivity, Wishlist, WishlistItem, WishlistPlace};
 
 /// The account's card keeps its main profile: a card of the account opened
@@ -38,7 +37,6 @@ fn the_account_card_keeps_the_main_profile_not_a_servers() {
     assert_eq!(app.state.discord().profile.as_deref(), Some(&main));
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
     let mut app = discord_server();
@@ -81,7 +79,6 @@ fn the_wishlist_is_asked_for_only_when_its_tab_opens() {
     assert_eq!(wishlist_asked(&app.dispatch(Action::OpenWishlist)), None);
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn a_wishlist_that_failed_is_asked_for_again() {
     let mut app = discord_server();
@@ -108,7 +105,6 @@ fn a_wishlist_that_failed_is_asked_for_again() {
     );
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn a_wishlist_opened_early_waits_for_the_profile() {
     let mut app = discord_server();
@@ -139,7 +135,6 @@ fn a_wishlist_opened_early_waits_for_the_profile() {
     assert_eq!(wishlist(&app), Wishlist::Failed);
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn someone_elses_lists_are_asked_for_only_when_a_full_profiles_tab_opens() {
     // A card asks for nothing.
@@ -198,7 +193,6 @@ fn someone_elses_lists_are_asked_for_only_when_a_full_profiles_tab_opens() {
     assert_eq!(profile.widgets[0].games[0].name, "Made-up Racers");
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn a_profile_coming_after_a_tab_opened_keeps_what_it_asked_and_asks_what_it_didnt() {
     let mut app = full_profile_with_tabs(true);
@@ -227,7 +221,6 @@ fn a_profile_coming_after_a_tab_opened_keeps_what_it_asked_and_asks_what_it_didn
     assert_eq!(wishlist_asked(&asked), Some("90"));
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
     let mut app = full_profile_with_tabs(true);
@@ -257,7 +250,6 @@ fn recent_activity_is_asked_for_once_when_the_activity_tab_opens() {
     );
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn a_profile_without_a_wishlist_has_an_empty_one() {
     let mut app = discord_server();

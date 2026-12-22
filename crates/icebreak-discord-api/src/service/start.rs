@@ -4,13 +4,14 @@ impl Discord {
     /// Connects on the current Tokio runtime and keeps reconnecting until
     /// Discord rejects the token.
     pub fn start(token: String) -> Result<Self> {
+        crate::media_policy::monitor();
         let (live, _) = broadcast::channel(LIVE_BACKLOG);
         let captcha_live = live.clone();
         let api = Arc::new(Api::new(token.clone())?.with_captcha(move |page| {
             let _ = captcha_live.send(Live::Captcha(page.map(str::to_owned)));
         }));
         let (requests, receiver) = mpsc::unbounded_channel();
-        // The account as last seen shows while Icebreak connects.
+        // Restore account settings while Icebreak connects.
         let key = crate::token::cache_key()
             .inspect_err(|error| tracing::warn!(%error, "Discord's files won't be kept"))
             .ok();
@@ -33,6 +34,9 @@ impl Discord {
         );
         let names = Arc::new(RwLock::new(names));
         let mut cached = cached;
+        // READY determines DM order and request previews. Publishing yesterday's
+        // list first would move conversations under the pointer on startup.
+        cached.conversations = Vec::new();
         cached.names = SharedNames::new(names.clone());
         let (snapshots, watcher) = watch::channel(Arc::new(cached));
         let notes = Notes::default();

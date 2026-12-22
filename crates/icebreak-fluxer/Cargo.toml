@@ -30,7 +30,7 @@ futures-util.workspace = true
 rustls.workspace = true
 # The Gateway's socket, and its per-connection zstd stream; the same
 # WebSocket crate and certificate checks Discord's use.
-tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "__rustls-tls"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "__rustls-tls"] }
 rustls-platform-verifier = "0.7"
 zstd = "0.13"
 serde.workspace = true

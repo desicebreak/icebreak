@@ -2,13 +2,10 @@
 
 use super::*;
 use icebreak_model::chat::Profile;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::{ProfileGame, ProfileWidget, WishlistPlace};
-#[cfg(feature = "discord")]
 use icebreak_protocol::chat::OwnProfile;
 
 /// A profile whose wishlist is at `id`.
-#[cfg(feature = "discord")]
 fn profile_with_wishlist(id: Option<&str>) -> OwnProfile {
     OwnProfile {
         fallback: Profile {
@@ -22,7 +19,6 @@ fn profile_with_wishlist(id: Option<&str>) -> OwnProfile {
     }
 }
 
-#[cfg(feature = "discord")]
 fn wishlist_asked(effects: &[Effect]) -> Option<&str> {
     match effects {
         [Effect::Backend(Command::People(PeopleCommand::Wishlist { id }))] => Some(id),
@@ -30,7 +26,6 @@ fn wishlist_asked(effects: &[Effect]) -> Option<&str> {
     }
 }
 
-#[cfg(feature = "discord")]
 /// A full profile on screen with a public wishlist at 90, and a game on its board.
 fn full_profile_with_tabs(large: bool) -> Application {
     let mut app = new_application();
@@ -59,7 +54,6 @@ fn full_profile_with_tabs(large: bool) -> Application {
     app
 }
 
-#[cfg(feature = "discord")]
 mod cards;
 mod loading;
 mod wishlist_tabs;

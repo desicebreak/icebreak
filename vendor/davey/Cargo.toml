@@ -12,7 +12,7 @@
 [package]
 edition = "2024"
 name = "davey"
-version = "0.1.4"
+version = "0.2.1"
 authors = ["Snazzah <me@snazzah.com>"]
 build = false
 autolib = false
@@ -21,7 +21,6 @@ autoexamples = false
 autotests = false
 autobenches = false
 description = "A Rust implementation of Discord Audio & Video End-to-End Encryption (DAVE) Protocol"
-homepage = "https://github.com/Snazzah/davey"
 readme = "README.md"
 keywords = [
     "MLS",
@@ -34,11 +33,8 @@ license = "MIT"
 repository = "https://github.com/Snazzah/davey"
 resolver = "2"
 
-[package.metadata.cargo-machete]
-# The N-API macro expands to napi, and FromPrimitive uses num-traits.
-ignored = ["napi", "num-traits"]
-
 [features]
+aws-lc = ["dep:aws-lc-sys"]
 default = []
 napi = [
     "dep:napi",
@@ -56,6 +52,11 @@ default-features = false
 
 [dependencies.aes]
 version = "0.8"
+features = ["zeroize"]
+
+[dependencies.aws-lc-sys]
+version = "0.47"
+optional = true
 
 [dependencies.cipher]
 version = "0.4"
@@ -65,9 +66,14 @@ version = "0.9"
 
 [dependencies.ghash]
 version = "0.5"
+features = ["zeroize"]
+default-features = false
 
 [dependencies.hmac]
 version = "0.12"
+
+[dependencies.memchr]
+version = "2"
 
 [dependencies.napi]
 version = "3"
@@ -93,11 +99,14 @@ version = "0.5.0"
 [dependencies.openmls_rust_crypto]
 version = "0.5.1"
 
+[dependencies.openmls_traits]
+version = "0.5.0"
+
 [dependencies.p256]
 version = "0.13"
 
 [dependencies.pyo3]
-version = "0.25.0"
+version = "0.29.3"
 optional = true
 
 [dependencies.rand]
@@ -119,3 +128,9 @@ version = "2.0.12"
 
 [dependencies.tracing]
 version = "0.1.41"
+
+[dependencies.zeroize]
+version = "1.8"
+
+[package.metadata.cargo-machete]
+ignored = ["napi", "num-traits"]

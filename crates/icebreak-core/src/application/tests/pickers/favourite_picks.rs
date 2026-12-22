@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[cfg(feature = "discord")]
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 fn the_sticker_picker_lists_the_servers_own_stickers_from_discord() {
     use crate::backend::Backend;
@@ -139,7 +138,6 @@ fn discord_emoji_favourites_and_uses_rank_and_last_through_partial_updates() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn another_servers_emoji_and_stickers_need_the_channels_leave() {
     use icebreak_discord_api::service::{Account, Snapshot, Status};
     use icebreak_discord_proto::{
@@ -302,7 +300,6 @@ fn another_servers_emoji_and_stickers_need_the_channels_leave() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn an_emoji_star_keeps_the_discord_accounts_favourites() {
     let mut app = connected();
     app.apply(Event::Expressions(ExpressionEvent::DiscordEmojis(
@@ -376,7 +373,6 @@ fn only_as_many_frequent_emoji_as_discord_keeps_stay() {
     assert_eq!(frequent[0], "emoji000");
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn the_accounts_favourite_and_used_stickers_come_with_its_settings() {
     let mut app = discord_server();
@@ -404,7 +400,6 @@ fn the_accounts_favourite_and_used_stickers_come_with_its_settings() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_sticker_star_is_the_discord_accounts_and_stops_at_its_limit() {
     use icebreak_model::chat::{Sticker, StickerCollection};
     let mut app = discord_server();
