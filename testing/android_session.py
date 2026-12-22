@@ -154,7 +154,8 @@ def press_back(device):
 def light_theme(device):
     """Chooses the light theme, under which the system bars' icons must turn dark."""
     device.tap(device.wait('the way into Settings', 'account/settings'))
-    device.tap(device.wait('the Appearance section', 'settings/nav/appearance'))
+    # Below what the list of sections shows at first.
+    device.tap(device.scroll_to('the Appearance section', 'settings/nav/appearance', above=.8))
     device.shot('settings-dark', settle=3)
 
     def light(element):
