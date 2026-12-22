@@ -2,12 +2,13 @@
 //! dialog, New DM dialog.
 
 use icebreak_app_state::{Action, POLL_HOURS, PollDraft, PollEdit};
+use icebreak_rune_kit::chrome::modal::backdrop;
 use icebreak_rune_kit::icons;
 use icebreak_text::{
     i18n::tr,
     mention::{self, Candidate},
 };
-use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
 use icebreak_rune_kit::{
@@ -404,22 +405,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 )),
         );
 
-    backdrop("poll-draft/backdrop", modal, |w| {
+    backdrop("poll-draft", modal, |w| {
         w.dispatch(Action::ClosePollDraft);
     })
-}
-
-fn backdrop(key: &str, modal: El, dismiss: fn(&mut Window)) -> El {
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(key)
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(el().w_full().h_full().center().child(modal))
 }

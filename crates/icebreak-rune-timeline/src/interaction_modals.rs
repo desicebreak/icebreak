@@ -2,15 +2,13 @@
 //! (`AppState::interaction_modal`).
 
 use icebreak_app_state::{Action, InteractionModal, ModalField, OverlayAction, SelectMenu};
+use icebreak_rune_kit::chrome::modal::backdrop;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 
 const TEXT_INPUT: u64 = 4;
 const TEXT_DISPLAY: u64 = 10;
@@ -140,7 +138,7 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         .child(line(look))
         .child(footer);
 
-    backdrop("select/backdrop", modal, |w| {
+    backdrop("select", modal, |w| {
         w.dispatch(Action::Overlay(OverlayAction::CloseSelect));
     })
 }
@@ -226,7 +224,7 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                     }),
                 )),
         );
-    backdrop("bot-modal/backdrop", box_el, |w| {
+    backdrop("bot-modal", box_el, |w| {
         w.dispatch(Action::Overlay(OverlayAction::CloseModal));
     })
 }
@@ -397,21 +395,6 @@ fn modal_field(w: &Window, idx: usize, field: &ModalField) -> El {
         }
     }
     group
-}
-
-fn backdrop(key: &str, modal: El, dismiss: fn(&mut Window)) -> El {
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(key)
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(el().w_full().h_full().center().child(modal))
 }
 
 /// A file upload: the files chosen, each with Remove, and Choose files

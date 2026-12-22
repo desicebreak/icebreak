@@ -15,10 +15,7 @@ use icebreak_rune_kit::{
     form::gated,
     widgets::{Kind, button, line, small_button},
 };
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 
 pub trait WindowMfa {
     fn sync_mfa(&mut self);
@@ -399,18 +396,9 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
     }
     card = card.child(footer);
 
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("mfa/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::CancelMfa))),
-        )
-        .child(el().w_full().h_full().center().child(card))
+    icebreak_rune_kit::chrome::modal::backdrop("mfa", card, |w| {
+        w.dispatch(Action::Settings(SettingsAction::CancelMfa));
+    })
 }
 
 fn form_error(look: &icebreak_rune_kit::look::Look, words: &str) -> El {

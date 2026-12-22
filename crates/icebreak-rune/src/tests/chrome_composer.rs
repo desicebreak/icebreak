@@ -126,6 +126,18 @@ fn mark_all_as_read_asks_first_and_escape_declines() {
     assert!(runtime.find("inbox/confirm-all").is_none());
     assert!(runtime.state.inbox_ui.open, "the inbox stays");
     press(&mut runtime, "inbox/mark-all");
+    // A press on the dialog's own ground is not one beside it.
+    let [x, y, ..] = runtime
+        .elements()
+        .iter()
+        .find(|element| element.key.as_deref() == Some("inbox/confirm-all"))
+        .expect("the dialog")
+        .rect;
+    runtime.pointer_move(x + 5.0, y + 5.0);
+    runtime.pointer_down(x + 5.0, y + 5.0);
+    runtime.pointer_up(x + 5.0, y + 5.0);
+    settle(&mut runtime);
+    assert!(runtime.find("inbox/confirm-all").is_some());
     press(&mut runtime, "inbox/confirm-all/confirm");
     settle(&mut runtime);
     assert!(runtime.find("inbox/confirm-all").is_none());
