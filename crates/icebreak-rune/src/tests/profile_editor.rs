@@ -59,6 +59,24 @@ fn the_card_shows_its_parts_and_hides_the_styles() {
 }
 
 #[test]
+fn a_press_on_the_cards_own_ground_leaves_it_open() {
+    let mut runtime = preview();
+    open_card(&mut runtime);
+    let [x, y, w, _] = runtime
+        .elements()
+        .iter()
+        .find(|element| element.key.as_deref() == Some("profile-editor/scroll"))
+        .expect("the card")
+        .rect;
+    let (x, y) = (x + w - 4.0, y + 130.0);
+    runtime.pointer_move(x, y);
+    runtime.pointer_down(x, y);
+    runtime.pointer_up(x, y);
+    settle(&mut runtime);
+    assert!(runtime.state.client.app.state.profile_editor.is_some());
+}
+
+#[test]
 fn a_change_asks_to_save_and_undo_puts_it_back() {
     let mut runtime = preview();
     open_card(&mut runtime);
@@ -132,4 +150,59 @@ fn settings_profiles_opens_the_editor_and_switches_tabs() {
     press(&mut runtime, "profiles/tab/servers");
     assert!(runtime.find("profiles/server").is_some());
     assert!(runtime.state.client.app.state.profile_editor.is_none());
+}
+
+/// Without Nitro, what it sets is greyed with a line saying so, and
+/// pressing it sends nothing anywhere: no offer, no page to buy it.
+#[test]
+fn without_nitro_locked_controls_say_so_and_offer_nothing() {
+    let mut runtime = preview();
+    open_card(&mut runtime);
+    for premium in [0, 1] {
+        let editor = runtime
+            .state
+            .client
+            .app
+            .state
+            .profile_editor
+            .as_mut()
+            .unwrap();
+        editor.premium = premium;
+        editor.server = Some("discord:10".into());
+        settle(&mut runtime);
+        assert!(runtime.find("profile-editor/needs-nitro").is_some());
+        assert!(runtime.find("profile-editor/nitro-button").is_none());
+        press(&mut runtime, "profile-editor/avatar");
+        assert!(runtime.find("profile-editor").is_some(), "still open");
+        press(&mut runtime, "profile-editor/banner");
+        assert!(runtime.state.client.take_open_urls().is_empty());
+        assert!(runtime.find("profile-editor").is_some(), "still open");
+    }
+    let editor = runtime
+        .state
+        .client
+        .app
+        .state
+        .profile_editor
+        .as_mut()
+        .unwrap();
+    editor.server = None;
+    settle(&mut runtime);
+    assert!(runtime.find("profile-editor/style-nitro").is_some());
+    assert!(runtime.find("profile-editor/banner-nitro").is_some());
+    press(&mut runtime, "profile-editor/tile-style");
+    assert!(runtime.find("name-style").is_none(), "locked");
+}
+
+#[test]
+fn with_nitro_nothing_says_it_needs_it() {
+    let mut runtime = preview();
+    open_card(&mut runtime);
+    for key in [
+        "profile-editor/needs-nitro",
+        "profile-editor/style-nitro",
+        "profile-editor/banner-nitro",
+    ] {
+        assert!(runtime.find(key).is_none(), "{key}");
+    }
 }

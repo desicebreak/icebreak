@@ -8,7 +8,10 @@ use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, el, row, text};
 
-use super::{card::SHOP, parse_colour};
+use super::{
+    card::{LOCKED, SHOP, needs_nitro},
+    parse_colour,
+};
 use crate::name_style;
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
@@ -25,7 +28,8 @@ const TILE: f32 = (SIDE - 32.0 - 8.0) / 2.0;
 type Press = Box<dyn Fn(&mut Window, &mut rune::Tx)>;
 
 /// A tile of the column: raised, lit under the pointer while it does
-/// something, filled with a colour where it has one.
+/// something, filled with a colour where it has one. `locked` greys one this
+/// account can't use.
 fn cell(
     look: &Look,
     key: &str,
@@ -70,6 +74,15 @@ fn group(look: &Look, title: &str, body: El) -> El {
         .gap(8.0)
         .child(text(title.to_owned()).font(type_::NAME).color(look.text))
         .child(body)
+}
+
+/// A group whose controls Nitro sets: greyed with a line saying so where
+/// this account has none.
+fn nitro_group(look: &Look, title: &str, body: El, key: &str, locked: bool) -> El {
+    if !locked {
+        return group(look, title, body);
+    }
+    group(look, title, body.dim(LOCKED)).child(needs_nitro(look, key))
 }
 
 /// What the main profile wears, down the card's left, in the order
@@ -217,8 +230,20 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
             tr("Avatar & Decoration"),
             tiles(avatar, decoration),
         ))
-        .child(group(look, tr("Display Name Style"), style))
-        .child(group(look, tr("Theme & Banner"), tiles(theme, banner)))
+        .child(nitro_group(
+            look,
+            tr("Display Name Style"),
+            style,
+            "profile-editor/style-nitro",
+            !core.nitro(),
+        ))
+        .child(nitro_group(
+            look,
+            tr("Theme & Banner"),
+            tiles(theme, banner),
+            "profile-editor/banner-nitro",
+            !core.nitro(),
+        ))
         .child(group(
             look,
             tr("Profile Effect & Frame"),

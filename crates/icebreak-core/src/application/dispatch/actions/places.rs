@@ -198,7 +198,6 @@ impl ActionsPlaces for Application {
                 self.state.username_error = None;
                 vec![]
             }
-            PlaceAction::UnlockNitro => self.unlock_nitro(),
             PlaceAction::CloseProfileEditor => {
                 self.state.profile_editor_changed();
                 self.state.profile_editor = None;

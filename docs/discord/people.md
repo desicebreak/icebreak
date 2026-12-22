@@ -1197,12 +1197,10 @@ beside them in the same way.
 The nickname and pronouns are free. The avatar, banner and bio take
 Discord's full Nitro: the client checks `canUsePremiumProfileCustomization`,
 a feature of the Nitro SKU alone, so `premium_type` 2 and not Basic (3) or
-Classic (1). Without it Discord still shows them, greyed, under an offer:
-"Make unique profiles for each server", "Customize your profile for every
-server, from avatar decorations to bios. Only with Nitro.", and "Unlock
-with Nitro", or "Upgrade Nitro" with a lesser Nitro, which opens
-`https://discord.com/nitro`. Icebreak shows the offer under the name, and
-a lock in place of the pencil on each of them.
+Classic (1). Without it Discord still shows them, greyed, under an offer to
+buy Nitro. Icebreak greys them and says "Needs Nitro.", with no offer and no
+link to Discord's Nitro page. The main profile's theme, picture banner and
+display name style are greyed the same way.
 
 Change Avatar and Change Banner use the file chooser attachments use. Icebreak
 reads the picture off the UI thread, as Discord's cropper sends it: the
