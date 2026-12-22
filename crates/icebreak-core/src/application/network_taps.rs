@@ -156,25 +156,14 @@ pub(crate) fn network_taps() -> NetworkTaps {
 
 #[cfg(all(feature = "discord", feature = "plugins"))]
 mod plugins {
-    use icebreak_app_state::state::{PluginCodecs, VoiceEncoder};
-    use icebreak_discord_voice_net::opus;
-
-    struct Opus(opus::Encoder);
-
-    impl VoiceEncoder for Opus {
-        fn encode_float(&mut self, frame: &[f32], packet: &mut [u8]) -> anyhow::Result<usize> {
-            self.0.encode_float(frame, packet)
-        }
-    }
+    use icebreak_app_plugins::codecs::{decode_sound, opus_encoder, stream_sound};
+    use icebreak_app_state::state::PluginCodecs;
 
     pub(super) fn codecs() -> PluginCodecs {
         PluginCodecs {
-            opus_encoder: Some(|bitrate| {
-                let encoder = opus::Encoder::new(1, opus::Application::Voice, bitrate)?;
-                Ok(Box::new(Opus(encoder)))
-            }),
-            sound_decode: Some(icebreak_discord_voice::soundboard::decode),
-            sound_stream: Some(|data, each| icebreak_discord_voice::soundboard::stream(data, each)),
+            opus_encoder: Some(opus_encoder),
+            sound_decode: Some(decode_sound),
+            sound_stream: Some(stream_sound),
             watch_messages: icebreak_discord_text::discord_text::watch_messages,
             read_emoji: Some(icebreak_discord_text::discord_text::expressions::read_emoji),
             read_sticker: Some(icebreak_discord_text::discord_text::expressions::read_sticker),

@@ -40,6 +40,8 @@ icebreak-app-state = { path = "../icebreak-app-state", features = ["plugins"] }
 # Go Live's sources, which `voice.go_live` picks: media keeps its capture
 # worker behind the feature still named `discord` (to be renamed with #17).
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+# The encoder a plugin's recording is written with.
+icebreak-opus = { path = "../icebreak-opus" }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
 icebreak-plugin-types = { path = "../icebreak-plugin-types", features = ["plugins"] }
 anyhow.workspace = true

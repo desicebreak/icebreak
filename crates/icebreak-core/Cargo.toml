@@ -17,11 +17,11 @@ doctest = false
 [features]
 default = ["discord"]
 # Discord through the account linked on this device; see docs/discord/README.md.
-discord = ["icebreak-audio/discord", "icebreak-media/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text", "dep:icebreak-discord-voice", "dep:icebreak-discord-voice-net"]
+discord = ["icebreak-audio/discord", "icebreak-media/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-text"]
 # Sample states other crates' tests start from, such as a Discord server
 # whose member menu they check; and meters that open no microphone, so the
 # window's tests never read the one of whoever runs them.
-test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-plugins?/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-voice?/test-fixtures"]
+test-fixtures = ["icebreak-app-account/test-fixtures", "icebreak-app-admin/test-fixtures", "icebreak-app-conversation/test-fixtures", "icebreak-app-expressions/test-fixtures", "icebreak-app-plugins?/test-fixtures", "icebreak-app-state/test-fixtures", "icebreak-audio/test-fixtures", "icebreak-discord-text?/test-fixtures"]
 # The plugin system's state: manifests, the changes they make to the
 # interface and their settings (docs/plugins/interface.md), the registry of
 # what is enabled, the permissions and network gate in front of it, and the
@@ -85,11 +85,9 @@ serde_json.workspace = true
 toml.workspace = true
 icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
 icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
-icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
-# Discord's text chat and its voice, which the backend runner starts; see
-# `crates/icebreak-discord-text` and `crates/icebreak-discord-voice`.
+# Discord's text chat, which the backend runner starts; see
+# `crates/icebreak-discord-text`.
 icebreak-discord-text = { path = "../icebreak-discord-text", optional = true }
-icebreak-discord-voice = { path = "../icebreak-discord-voice", optional = true }
 tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true

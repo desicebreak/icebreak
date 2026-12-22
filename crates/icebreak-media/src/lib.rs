@@ -21,6 +21,8 @@ pub mod pipewire;
 #[cfg(feature = "discord")]
 pub mod playback;
 #[cfg(feature = "discord")]
+pub mod sound_file;
+#[cfg(feature = "discord")]
 pub mod stream_worker;
 #[cfg(feature = "discord")]
 pub mod video;
