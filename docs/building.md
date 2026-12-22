@@ -695,6 +695,12 @@ so `IcebreakActivity` passes `filesDir` to `icebreak_core::set_default_directory
 before anything asks for `default_directory`; `pictures_directory` is `None`
 there.
 
+Android can make the app a new activity in a process that is still running:
+after Back on Android 11 and older, or when it reclaims only the screen. Both
+`IcebreakActivity.initialize` and the app's start run again then, so what a
+process takes once (`ndk-context` and the TLS provider) is set the first time
+only.
+
 `scripts/test-android [--apk PATH] [--out DIR]` runs the app on a headless
 emulator against `testing/fake_discord.ts`. It builds the test APK (unless
 `--apk` names one), enters `nix develop path:./nix#android-emulator` (the
