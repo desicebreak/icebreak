@@ -176,7 +176,7 @@ impl Session {
     /// Answers a guest's host call.
     ///
     /// `call` is the guest's own number for it, which the runtime handed out
-    /// when `ib_call` answered `pending`: the answer goes back under it, and the
+    /// when `icebreak.call` answered `pending`: the answer goes back under it, and the
     /// runtime delivers it to the guest in its next event batch.
     ///
     /// `http.fetch` goes beside the conversation instead of inside it: a plugin
@@ -289,8 +289,18 @@ impl Session {
             self.watch_settings(&plugin, call);
             return;
         }
+        let writes = matches!(
+            request.method.as_str(),
+            call::method::STORAGE_SET | call::method::STORAGE_DELETE | call::method::STORAGE_CLEAR
+        );
         let answer = self.answer(shared, &plugin, request);
+        let refused = matches!(answer, HostReturn::Denied { .. } | HostReturn::Error { .. });
         self.reply(&plugin, call, answer);
+        // The helper already shows the plugin what it wrote, so a write that
+        // was refused is taken back by sending what is really kept.
+        if writes && refused {
+            self.send_kept(shared, &plugin);
+        }
     }
 }
 

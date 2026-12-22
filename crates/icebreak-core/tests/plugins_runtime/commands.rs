@@ -10,7 +10,7 @@ pub(super) fn install_named(store: &mut Store, id: &str, fixture: &str) {
 id = "{id}"
 name = "Trap"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [limits]
 memory_pages = 64
@@ -50,7 +50,7 @@ fn the_sample_ping_plugin_loads_and_declares_its_command() {
     let _environment = helper();
 
     let directory = tempfile::tempdir().expect("a temporary directory");
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.js");
     let fetched = installing::from_file(&sample).expect("the sample reads");
     assert_eq!(fetched.id.to_string(), "com.example.ping");
     assert_eq!(
@@ -132,7 +132,7 @@ fn an_enabled_plugin_answers_its_command_after_a_start() {
     let _environment = helper();
 
     let directory = tempfile::tempdir().expect("a temporary directory");
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.js");
     let fetched = installing::from_file(&sample).expect("the sample reads");
     let id = fetched.id.clone();
     let mut store = Store::open(directory.path()).expect("a store");
@@ -221,7 +221,7 @@ fn a_startup_plugin_runs_when_the_app_starts() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
     let id = PluginId::parse("dev.local.startup").expect("a plugin id");
-    install_named(&mut store, "dev.local.startup", "bad_answer.luau");
+    install_named(&mut store, "dev.local.startup", "bad_answer.js");
     // Its manifest asks to run at startup, which is the one trigger nothing has
     // to use by hand.
     let entry = {
@@ -242,7 +242,7 @@ fn a_startup_plugin_runs_when_the_app_starts() {
             reference: "main".to_owned(),
             rev: "0".repeat(40),
             manifest: text,
-            module: std::fs::read(fixture("bad_answer.luau")).expect("the fixture"),
+            module: std::fs::read(fixture("bad_answer.js")).expect("the fixture"),
             icon: None,
             assets: Vec::new(),
         })

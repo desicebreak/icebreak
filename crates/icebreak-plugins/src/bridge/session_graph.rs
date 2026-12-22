@@ -6,7 +6,7 @@ impl Session {
     /// The answer can't be built here: it is an export of the callee, and only
     /// the helper holds its instance. So this checks the edge, starts the callee
     /// if it isn't up, and sends the call; the answer comes back as `Invoked` and
-    /// is handed to the caller under the number its `ib_call` answered
+    /// is handed to the caller under the number its `icebreak.call` answered
     /// `pending` with.
     pub(super) fn call_plugin(
         &mut self,

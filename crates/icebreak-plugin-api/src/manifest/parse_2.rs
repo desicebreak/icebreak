@@ -80,6 +80,13 @@ impl PluginManifest {
             });
         }
         check_relative_path(self.entry.as_deref(), "entry")?;
+        if self
+            .entry
+            .as_ref()
+            .is_some_and(|entry| entry.extension().is_none_or(|extension| extension != "js"))
+        {
+            return Err(ManifestError::EntryNotJavaScript);
+        }
         check_relative_path(self.icon.as_deref(), "icon")?;
         if self.assets.len() > crate::assets::MAX_ASSETS {
             return Err(ManifestError::TooMany { field: "assets" });

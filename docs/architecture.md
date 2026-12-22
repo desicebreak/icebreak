@@ -437,9 +437,9 @@ contract: the frames, the payloads a guest's exports and imports carry, the
 manifest, the capabilities and the limits, with `serde` and no workspace
 crate below it, because both processes build it. [`icebreak-plugin-host`](../crates/icebreak-plugin-host)
 is the helper: `host.rs` is its main loop, `scheduler/` its mailboxes, lanes and
-deadlines, `runtime/` the Luau (`mlua`) side, `pipe.rs` the frames on
+deadlines, `runtime/` the QuickJS (`rquickjs`) side, `pipe.rs` the frames on
 stdin and stdout, `logging.rs` the rule that the helper's own lines go to stderr,
-and `fetch/` the git install. The helper links `mlua` (Luau) and `gix`
+and `fetch/` the git install. The helper links `rquickjs` (QuickJS-NG) and `gix`
 and runs only when needed.
 
 The parent's half is the four plugin crates, the application's plugin state
@@ -698,13 +698,13 @@ step `network-cfgs` and the lint job of CI both run: no `feature = "discord"` or
 
 `icebreak-plugins` is a second executable, built from
 [`crates/icebreak-plugin-host`](../crates/icebreak-plugin-host). Plugins run in it
-rather than in Icebreak's process, so Luau VMs and guest memory are not
+rather than in Icebreak's process, so script VMs and guest memory are not
 Icebreak's to carry; [plugins](plugins/README.md) has the lifecycle and the
 reasoning behind the split.
 
 Inside, the pipe owns the frames, the scheduler owns when and in what order a
-plugin runs, and `runtime/` is Luau (`mlua`) behind both. A module's file is
-checked for valid NUL-free UTF-8 and compiled to Luau bytecode without running
+plugin runs, and `runtime/` is QuickJS (`rquickjs`) behind both. A module's file is
+checked for valid NUL-free UTF-8 and parsed without running
 guest code at install time. The frames, envelopes and manifest are in
 [`crates/icebreak-plugin-api`](../crates/icebreak-plugin-api), which both
 processes build; [the ABI](plugins/abi.md) describes them.
@@ -742,10 +742,11 @@ implement their own drafts, send handling or voice lifecycle.
 ## Checks and packaging
 
 `scripts/check` checks the whole workspace, including the headless build
-(`--no-default-features --features matrix,discord`), checks the plugin fixtures,
+(`--no-default-features --features matrix,discord`), checks the plugin fixtures
+and that each bundled `plugin.js` is what its TypeScript builds,
 the crate graph (`scripts/crate-graph --check`; the rules are under
 [the crates](#the-crates)) and the network cfgs (`scripts/check-network-cfgs`;
-[guard rails](#guard-rails)), and builds and tests the plugin helper with Luau; see
+[guard rails](#guard-rails)), and builds and tests the plugin helper; see
 [building](building.md#checks). Ignored chat
 and voice tests belong to `icebreak-core`, so select them with
 `cargo test -p icebreak-core`.

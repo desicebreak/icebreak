@@ -18,7 +18,7 @@ fn package(id_text: &str, version: &str, module: &[u8]) -> Package {
         reference: "main".to_owned(),
         rev: version.to_owned(),
         manifest: format!(
-            "api = 1\nid = \"{id_text}\"\nname = \"M\"\nversion = \"{version}\"\nentry = \"plugin.luau\"\n"
+            "api = 1\nid = \"{id_text}\"\nname = \"M\"\nversion = \"{version}\"\nentry = \"plugin.js\"\n"
         ),
         module: module.to_vec(),
         icon: None,
@@ -125,46 +125,46 @@ fn perf_lock_file_with_two_hundred_plugins() {
 }
 
 /// A module is stored at the name its manifest uses, because that is the
-/// name the registry reads it back by: a plugin installed from `Ping.luau`
-/// declares `ping.luau`, and writing `plugin.luau` left it installed and
+/// name the registry reads it back by: a plugin installed from `Ping.js`
+/// declares `ping.js`, and writing `plugin.js` left it installed and
 /// unable to run.
 #[test]
 fn a_module_keeps_the_name_its_manifest_gives_it() {
     let (_directory, mut store) = store();
-    let mut package = package("local.ping", "0.1.0", b"return {}");
-    package.manifest = package.manifest.replace("\"plugin.luau\"", "\"ping.luau\"");
+    let mut package = package("local.ping", "0.1.0", b"icebreak.register({});");
+    package.manifest = package.manifest.replace("\"plugin.js\"", "\"ping.js\"");
     store.install(&package).expect("it installs");
 
     let entry = entry(&store, &package.id);
     let directory = store.root().join(STORE).join(&entry.store);
     assert!(
-        directory.join("ping.luau").is_file(),
+        directory.join("ping.js").is_file(),
         "{:?}",
         versions(&store)
     );
-    assert!(!directory.join("plugin.luau").exists());
+    assert!(!directory.join("plugin.js").exists());
     // And what the registry reads is there, which is what enabling needs.
     let module = store.module(&entry, &store.manifest(&entry).expect("its manifest"));
     assert!(module.is_ok(), "{module:?}");
 }
 
 /// A version a build wrote with the wrong file names is rewritten rather
-/// than kept: installing the same `.luau` again is how a person fixes the
+/// than kept: installing the same `.js` again is how a person fixes the
 /// plugin that kept crashing, and the bytes are the same either way.
 #[test]
 fn installing_again_repairs_a_version_missing_its_named_module() {
     let (_directory, mut store) = store();
-    let mut package = package("local.ping", "0.1.0", b"return {}");
-    package.manifest = package.manifest.replace("\"plugin.luau\"", "\"ping.luau\"");
+    let mut package = package("local.ping", "0.1.0", b"icebreak.register({});");
+    package.manifest = package.manifest.replace("\"plugin.js\"", "\"ping.js\"");
     store.install(&package).expect("it installs");
     let entry = entry(&store, &package.id);
     let directory = store.root().join(STORE).join(&entry.store);
-    // What the build that named every module `plugin.luau` left behind.
-    fs::remove_file(directory.join("ping.luau")).expect("its module");
-    fs::write(directory.join("plugin.luau"), b"return {}").expect("the old name");
+    // What the build that named every module `plugin.js` left behind.
+    fs::remove_file(directory.join("ping.js")).expect("its module");
+    fs::write(directory.join("plugin.js"), b"icebreak.register({});").expect("the old name");
 
     store.install(&package).expect("it installs again");
-    assert!(directory.join("ping.luau").is_file(), "named again");
+    assert!(directory.join("ping.js").is_file(), "named again");
     assert!(
         store
             .module(&entry, &store.manifest(&entry).expect("its manifest"))
@@ -176,7 +176,7 @@ fn installing_again_repairs_a_version_missing_its_named_module() {
 #[test]
 fn an_install_writes_its_files_under_one_content_addressed_name() {
     let (_directory, mut store) = store();
-    let mut package = package("com.example.install", "1.0.0", b"return {}");
+    let mut package = package("com.example.install", "1.0.0", b"icebreak.register({});");
     package.icon = Some(b"png".to_vec());
     store.install(&package).expect("it installs");
 
@@ -187,7 +187,7 @@ fn an_install_writes_its_files_under_one_content_addressed_name() {
     assert_ne!(address, digest, "the manifest is part of the name");
     let directory = store.root().join(STORE).join(&address);
     assert_eq!(
-        fs::read(directory.join("plugin.luau")).expect("the module"),
+        fs::read(directory.join("plugin.js")).expect("the module"),
         package.module
     );
     assert_eq!(
@@ -485,13 +485,13 @@ fn a_module_is_refused_when_its_digest_does_not_match() {
     let directory = directory.path().join("plugins").join(STORE).join("aa");
     fs::create_dir_all(&directory).expect("a store directory");
     fs::write(directory.join(MANIFEST_FILE), "").expect("a manifest");
-    fs::write(directory.join("plugin.luau"), b"not the module").expect("a module");
+    fs::write(directory.join("plugin.js"), b"not the module").expect("a module");
     let entry = LockEntry {
         module_sha256: "aa".to_owned(),
         ..LockEntry::default()
     };
     let manifest = PluginManifest::parse(
-        "api = 1\nid = \"com.example.module\"\nname = \"M\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\n",
+        "api = 1\nid = \"com.example.module\"\nname = \"M\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\n",
     )
     .expect("a manifest");
     let error = store.module(&entry, &manifest).expect_err("a mismatch");
@@ -504,8 +504,8 @@ fn a_module_is_refused_when_its_digest_does_not_match() {
 #[test]
 fn assets_are_stored_by_name_and_checked_again_when_read() {
     let (_directory, mut store) = store();
-    let mut with_assets = package("dev.local.sounds", "1.0.0", b"return {}");
-    with_assets.manifest = "api = 1\nid = \"dev.local.sounds\"\nname = \"Sounds\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\n\n[assets]\nbeep = \"sounds/beep.wav\"\nlogo = \"logo.png\"\n".to_owned();
+    let mut with_assets = package("dev.local.sounds", "1.0.0", b"icebreak.register({});");
+    with_assets.manifest = "api = 1\nid = \"dev.local.sounds\"\nname = \"Sounds\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\n\n[assets]\nbeep = \"sounds/beep.wav\"\nlogo = \"logo.png\"\n".to_owned();
     with_assets.assets = vec![
         ("beep".to_owned(), b"RIFF\0\0\0\0WAVEfmt ".to_vec()),
         ("logo".to_owned(), b"\x89PNG\r\n\x1a\nIHDR".to_vec()),
@@ -533,7 +533,7 @@ fn assets_are_stored_by_name_and_checked_again_when_read() {
     fs::write(directory.join(ASSETS).join("logo"), b"<svg/>").expect("a write");
     assert!(store.asset(entry, &manifest, "logo").is_err());
     // The same module and manifest with other assets is another version.
-    let mut changed = package("dev.local.sounds", "1.0.0", b"return {}");
+    let mut changed = package("dev.local.sounds", "1.0.0", b"icebreak.register({});");
     changed.manifest = with_assets.manifest.clone();
     changed.assets = vec![
         ("beep".to_owned(), b"OggS\0".to_vec()),

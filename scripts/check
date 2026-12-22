@@ -51,7 +51,7 @@ run() {
 }
 
 clippy=(cargo clippy --locked "${profile[@]}" --all-targets)
-steps=(fmt doc-links crate-graph network-cfgs i18n fixtures clippy test build smoke)
+steps=(fmt doc-links crate-graph network-cfgs i18n fixtures plugins clippy test build smoke)
 
 run fmt cargo fmt --all -- --check
 run doc-links scripts/check-doc-links
@@ -66,6 +66,8 @@ run i18n scripts/i18n check
 # they were built from, so a fixture that went stale fails here in a second
 # instead of passing tests that load yesterday's module.
 run fixtures scripts/check-plugin-fixtures
+# Type-checks the bundled plugins and compares each plugin.js with its source.
+run plugins scripts/build-plugins --check
 run clippy "${clippy[@]}" --workspace -- -D warnings
 run test cargo test --locked "${profile[@]}" --workspace
 run build cargo build --locked "${profile[@]}" --workspace

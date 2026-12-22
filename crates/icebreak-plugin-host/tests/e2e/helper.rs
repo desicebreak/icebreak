@@ -1,7 +1,7 @@
 use super::*;
 
 /// What JSON costs a hook round trip, for plan §10.2: the exchange through the
-/// pipe, the scheduler and Luau, against encoding and decoding the same two
+/// pipe, the scheduler and QuickJS, against encoding and decoding the same two
 /// messages. MessagePack is only worth adding if JSON is over a fifth of it.
 ///
 /// It is a test rather than a benchmark so that it runs where the rest do: the
@@ -143,15 +143,15 @@ pub(super) fn fixtures() -> PathBuf {
         .expect("the fixture folder is in the repository")
 }
 
-/// Writes a small Luau module whose `ib_event` sends `request` via `ib_call`.
+/// Writes a small script whose event handler makes the host call `request`.
 pub(super) fn asking_for(folder: &TempDir, request: &str) -> PathBuf {
     let source = format!(
-        "local M = {{}}\n\
-         function M.ib_activate() end\n\
-         function M.ib_event() ib_call([==[{request}]==]) end\n\
-         return M\n"
+        "const request = {request};\n\
+         icebreak.register({{\n\
+           event() {{ icebreak.call(request.method, request.payload); }},\n\
+         }});\n"
     );
-    let module = folder.path().join("request.luau");
+    let module = folder.path().join("request.js");
     std::fs::write(&module, source).expect("the rewritten module is written");
     module
 }
@@ -271,7 +271,7 @@ impl Helper {
             id,
             &ToHelper::Load {
                 plugin: plugin.clone(),
-                entry: fixtures().join(fixture).with_extension("luau"),
+                entry: fixtures().join(fixture).with_extension("js"),
                 memory_pages,
             },
         );
@@ -301,7 +301,7 @@ impl Helper {
 
     /// Activates one of the fixtures, giving it its module in the same request.
     pub(super) fn activate(&mut self, plugin: &PluginId, fixture: &str, memory_pages: u32) {
-        let entry = fixtures().join(fixture).with_extension("luau");
+        let entry = fixtures().join(fixture).with_extension("js");
         self.activate_module(plugin, &entry, memory_pages);
     }
 
@@ -536,7 +536,7 @@ pub(super) fn a_load_that_waits_a_moment_for_its_activation_is_not_the_end() {
 pub(super) fn the_split_sample_marks_a_row_and_answers_its_clicks() {
     let mut helper = Helper::start("split");
     let split = plugin("split");
-    let module = fixtures().join("split").join("plugin.luau");
+    let module = fixtures().join("split").join("plugin.js");
     helper.activate_module(&split, &module, PAGES);
     let FromHelper::Call { request, .. } = helper.wait_for(BUDGET, "ui.mark_row", |message| {
         matches!(message, FromHelper::Call { .. })

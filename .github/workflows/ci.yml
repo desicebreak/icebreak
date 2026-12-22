@@ -67,6 +67,7 @@ jobs:
       - run: nix develop path:./nix --command scripts/check-network-cfgs
       - run: nix develop path:./nix --command scripts/i18n check
       - run: nix develop path:./nix --command scripts/check-plugin-fixtures
+      - run: nix develop path:./nix --command scripts/build-plugins --check
       - id: sources
         run: echo "ok=true" >> "$GITHUB_OUTPUT"
       - id: changes

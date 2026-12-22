@@ -8,7 +8,7 @@ api = 1
 id = "com.example.fetcher"
 name = "Fetcher"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["network"], network = [] }
 "#;
 

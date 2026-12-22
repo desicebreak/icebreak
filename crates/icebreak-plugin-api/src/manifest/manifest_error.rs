@@ -91,7 +91,7 @@ impl PluginManifest {
         for component in path.components() {
             match component {
                 Component::Normal(part) => out.push(part),
-                // `./plugin.luau` reads the same file; anything else is refused.
+                // `./plugin.js` reads the same file; anything else is refused.
                 Component::CurDir => {}
                 Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
                     return None;
@@ -161,6 +161,8 @@ pub enum ManifestError {
     Path {
         field: &'static str,
     },
+    /// `entry` names something other than a `.js` file.
+    EntryNotJavaScript,
     /// No module and nothing it can do without one.
     DoesNothing,
     /// A memory limit outside the range a manifest may ask for.
@@ -226,6 +228,10 @@ impl fmt::Display for ManifestError {
             ManifestError::Path { field } => {
                 write!(f, "`{field}` must be a path inside the plugin's directory")
             }
+            ManifestError::EntryNotJavaScript => f.write_str(
+                "`entry` must name a `.js` file: plugins are written in TypeScript or JavaScript, \
+                 and this one needs a version built for that",
+            ),
             ManifestError::DoesNothing => f.write_str(
                 "this plugin has no `entry` and adds no command, menu row, button, setting, tweak \
                  or change to the interface",

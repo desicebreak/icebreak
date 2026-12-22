@@ -6,7 +6,7 @@ api = 1
 id = "com.example.rank"
 name = "Rank"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["switcher.rank"] }
 "#;
@@ -57,7 +57,7 @@ api = 1
 id = "com.example.title"
 name = "Title"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["window.title"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(manifest);
@@ -94,7 +94,7 @@ api = 1
 id = "com.example.quiet"
 name = "Quiet"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["storage"] }
 "#,
     );

@@ -126,7 +126,7 @@ api = 1
 id = "com.example.chips"
 name = "Chips"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["decorate"] }
 permissions = { capabilities = [] }
 "#;

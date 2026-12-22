@@ -1,4 +1,4 @@
-# Standalone Luau plugin starter for Icebreak.
+# Standalone plugin starter for Icebreak.
 [template]
 cargo_generate_version = ">=0.26.0"
 ignore = ["cargo-generate.toml"]

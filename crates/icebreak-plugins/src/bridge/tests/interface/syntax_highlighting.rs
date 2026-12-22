@@ -6,7 +6,7 @@ api = 1
 id = "com.example.colourer"
 name = "Colour"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["code"] }
 permissions = { capabilities = ["messages.read"] }
 "#;

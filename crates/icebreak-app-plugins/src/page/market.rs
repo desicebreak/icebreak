@@ -67,7 +67,7 @@ pub trait PluginsPageMarket {
     /// means. The page then lists it, and nothing is running until it is
     /// enabled.
     fn plugins_install(&mut self) -> Vec<AppEffect>;
-    /// Writes a `.luau` file the person picked into the store.
+    /// Writes a `.js` file the person picked into the store.
     ///
     /// The plugin it becomes is installed and off: nothing runs until they
     /// enable it, which is the choice the row offers next.

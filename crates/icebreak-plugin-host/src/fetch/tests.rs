@@ -19,7 +19,7 @@ fn a_plugin_report_names_its_fields() {
         reference: "main".into(),
         rev: "051b765b".into(),
         manifest: "{}".into(),
-        entry: Some("/tmp/x/plugin.luau".into()),
+        entry: Some("/tmp/x/plugin.js".into()),
         icon: None,
         assets: Vec::new(),
     };

@@ -6,7 +6,7 @@ api = 1
 id = "com.example.marker"
 name = "Marker"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 rail_items = [{ label = "Friends online", action = "online" }]
 "#;
 
@@ -98,7 +98,7 @@ api = 1
 id = "com.example.marker"
 name = "Marker"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 rail_items = [{ label = "Friends online", action = "online" }]
 "#;
@@ -170,7 +170,7 @@ api = 1
 id = "com.example.picky"
 name = "Picky"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
     let (_directory, picky, shared, notices) = setup(PICKY);
@@ -211,7 +211,7 @@ api = 1
 id = "com.example.viewer"
 name = "Viewer"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
     let (_directory, viewer, shared, notices) = setup(VIEWER);
@@ -266,7 +266,7 @@ api = 1
 id = "com.example.renamer"
 name = "Renamer"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
     const PICTURES: &str = r#"
@@ -274,7 +274,7 @@ api = 1
 id = "com.example.pictures"
 name = "Pictures"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify", "images.web"], network = ["i.example.com"] }
 "#;
     let mark = |icon: &str| {
@@ -336,7 +336,7 @@ api = 1
 id = "com.example.nitro"
 name = "Nitro"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept"] }
 "#;
     const PICKY: &str = r#"
@@ -344,7 +344,7 @@ api = 1
 id = "com.example.picky"
 name = "Picky"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
     let directory = tempfile::tempdir().expect("a temporary directory");

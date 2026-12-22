@@ -13,7 +13,7 @@
 //!
 //! ```json
 //! {"kind":"plugin","source":"…","path":"plugins/foo","reference":"main",
-//!  "rev":"051b765b…","manifest":"{…}","entry":"/tmp/.icebreak-plugin-1-0/plugin.luau",
+//!  "rev":"051b765b…","manifest":"{…}","entry":"/tmp/.icebreak-plugin-1-0/plugin.js",
 //!  "icon":null}
 //! {"kind":"index","source":"…","paths":["plugins/foo","plugins/quiet-hours"]}
 //! {"kind":"error","error":"That repository has no icebreak-plugin.toml at its root."}
@@ -123,7 +123,7 @@ pub enum Report {
         rev: String,
         /// `icebreak-plugin.toml`'s text, exactly as the repository holds it.
         manifest: String,
-        /// The Luau entry module, written under the temporary directory; `null`
+        /// The entry module, written under the temporary directory; `null`
         /// for a plugin that only sets tweaks, commands or settings.
         entry: Option<String>,
         /// The icon, when the manifest names one and it was read.

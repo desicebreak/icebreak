@@ -328,6 +328,42 @@ fn a_guest_held_past_its_deadline_by_a_host_call_is_not_faulted() {
     harness.finish();
 }
 
+/// A machine with every core taken runs a guest late, which isn't the guest
+/// being slow: kept off the processor past its hook's 10 ms, it is neither
+/// cancelled nor faulted.
+#[test]
+#[cfg(any(target_os = "linux", windows))]
+fn a_guest_the_machine_kept_waiting_is_not_faulted() {
+    let harness = Harness::new(config(1));
+    let a = plugin("a");
+    harness.load(&a, 256);
+    harness.live(&a, 1);
+    harness.starved(Duration::from_millis(60));
+    harness.send(Message::Hook {
+        blockers: vec![],
+        id: 2,
+        chain: vec![a],
+        request: HookRequest {
+            hook: HookKind::TypingPreSend,
+            subject: HookSubject::Draft(Draft::default()),
+        },
+    });
+    harness.wait_for_reply(2);
+    assert!(
+        !harness.saw_log("cancel:com.example.a"),
+        "{:?}",
+        harness.log()
+    );
+    let reports = harness.reports();
+    assert!(
+        !reports
+            .iter()
+            .any(|report| matches!(report, FromHelper::Fault { .. })),
+        "{reports:?}"
+    );
+    harness.finish();
+}
+
 /// What a guest does after a host call answered is its own time again: one
 /// held for a moment and then running three times its hook's 25 ms is still
 /// cancelled and faulted.

@@ -126,6 +126,53 @@ fn a_storage_call_is_answered_under_the_id_it_asked_with() {
     );
 }
 
+/// The helper shows a plugin its own write at once, so one that was refused is
+/// followed by what is really stored.
+#[test]
+fn a_refused_storage_write_is_followed_by_what_is_stored() {
+    let (_directory, plugin, shared, _notices) = setup(HOOK_MANIFEST);
+    let (mut session, written, _inbound) = session_stub();
+    let cap = shared
+        .registry()
+        .entry(&plugin)
+        .expect("it is installed")
+        .manifest
+        .limits
+        .storage_bytes;
+    let request = HostCall::new(
+        call::method::STORAGE_SET,
+        StorageSet {
+            key: "big".to_owned(),
+            value: serde_json::json!("x".repeat(cap as usize)),
+        },
+    )
+    .expect("a call");
+    let ask = FromHelper::Call {
+        plugin,
+        call: 12,
+        request,
+    };
+    let body = serde_json::to_vec(&ask).expect("it serializes");
+    let frame = Frame::new(FrameKind::Request, 0, body);
+    assert!(session.on_frame(&shared, frame).is_none());
+
+    assert!(matches!(
+        message(&next_frame(&written)),
+        ToHelper::Return {
+            answer: HostReturn::Error { .. } | HostReturn::Denied { .. },
+            ..
+        }
+    ));
+    let ToHelper::Kept {
+        storage: Some(storage),
+        ..
+    } = message(&kept_frame(&written))
+    else {
+        panic!("the stored values follow the refusal");
+    };
+    assert!(storage.is_empty(), "nothing was kept");
+}
+
 #[test]
 fn a_plugins_settings_go_to_the_helper_before_its_module() {
     let directory = tempfile::tempdir().expect("a temp dir");
@@ -167,7 +214,7 @@ api = 1
 id = "com.example.switched"
 name = "Switched"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 settings = [{ key = "bar", type = "bool", label = "Bar", default = true }]
 "#;
 

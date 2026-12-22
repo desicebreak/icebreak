@@ -158,13 +158,10 @@ impl<B: Backend + 'static> Shared<B> {
         // whoever answered last.
         let mut holder: Option<PluginId> = None;
         for (index, (slot, plugin)) in chain.iter().enumerate() {
-            // This plugin's own budget, and no more than what is left of the
-            // chain's: the last plugin of a chain that has nearly spent it gets
-            // the rest, and one that is out of time doesn't run at all.
-            let step = whole.map_or(per_plugin, |end| {
-                per_plugin.min(end.saturating_duration_since(Instant::now()))
-            });
-            if step.is_zero() {
+            // A plugin whose turn comes gets its whole budget, however little is
+            // left of the chain's: it isn't the slow one, and the parent stops
+            // waiting when the chain's time is up. Past that, none runs.
+            if whole.is_some_and(|end| end <= Instant::now()) {
                 debug!(%plugin, "a hook chain ran out of time before this plugin's turn");
                 // The plugins whose turn never came are reported too: one whose
                 // manifest says `on_failure: "block"` must not have the message
@@ -180,7 +177,8 @@ impl<B: Backend + 'static> Shared<B> {
                 }
                 break;
             }
-            let (answer, late) = self.call(&[*slot], step, |backend| backend.hook(plugin, &asked));
+            let (answer, late) =
+                self.call(&[*slot], per_plugin, |backend| backend.hook(plugin, &asked));
             if late {
                 // The instance stopped wherever the cancel found it, so it is
                 // thrown away; the chain goes on as if it had said nothing.

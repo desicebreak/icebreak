@@ -6,7 +6,7 @@ api = 1
 id = "com.example.block"
 name = "Block"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 on_failure = "block"
 permissions = { capabilities = ["messages.intercept"] }
 activation = { on = ["event:typing"] }

@@ -37,7 +37,7 @@ homepage = "https://example.com/word-filter"
 source = "https://codeberg.org/ada/word-filter"
 min_icebreak = "0.5.0"
 
-entry = "plugin.luau"
+entry = "plugin.js"
 icon = "icon.png"
 
 limits = { memory_pages = 128, storage_bytes = 262144 }
@@ -88,13 +88,13 @@ sets comes back as one this Icebreak doesn't have
 | `version` | `major.minor[.patch]`, so `1.4` reads as `1.4.0`. A pre-release or build suffix, as in `1.0.0-beta.2`, is compared by its numbers, since installs pin commits rather than tags. |
 | `description`, `authors`, `license`, `homepage`, `source` | Shown on the plugin's page and in the review dialog. `source` is where the code that was reviewed lives. |
 | `min_icebreak` | The oldest Icebreak the plugin runs on. The review shows it so a person can see what they are installing; what decides whether a plugin loads is `api`. |
-| `entry` | The Luau module, relative to the manifest. Absent for a plugin that only sets `tweaks` or only contributes commands, menus or settings. The file is at most 8 MiB, must be valid NUL-free UTF-8, and must compile as Luau syntax. |
+| `entry` | The plugin's built script, a `.js` file, relative to the manifest. Absent for a plugin that only sets `tweaks` or only contributes commands, menus or settings. The file is at most 8 MiB, must be valid NUL-free UTF-8, and must parse as JavaScript; it is parsed at install, and none of it runs. |
 | `icon` | A path relative to the manifest, like `entry`. |
 | `assets` | The pictures and sounds the plugin carries, by a name of its own and a path relative to the manifest: `{ "beep": "sounds/beep.wav", "logo": "logo.png" }`. See [assets](#assets). |
 
 `entry` and `icon` are resolved inside the plugin's own directory. An absolute
 path, or one that climbs out with `..`, is refused before anything is read, and
-so is an empty one; `./plugin.luau` is the same file as `plugin.luau` and is
+so is an empty one; `./plugin.js` is the same file as `plugin.js` and is
 allowed.
 
 ## Permissions' other fields
@@ -331,7 +331,7 @@ sounds = { message = "beep", mention = "beep" }
 `keybinds`, with the `keybinds` capability, names actions the person may bind
 keys to in Settings → Keybinds, where each is listed as *Plugin name: label*.
 An action is a plain name, one of a kind per manifest; the plugin is told the
-action ran, through `ib_input`, and never which keys
+action ran, through `input`, and never which keys
 ([the ABI](abi.md#the-accounts-own-calls)). `default` suggests its keys, such
 as `Ctrl+Shift+N`: the modifiers `Ctrl`, `Shift`, `Alt` and `Super`, then one
 key (`A` to `Z`, `0` to `9`, `F1` to `F24`, `Up`, `Down`, `Left`, `Right`,
@@ -374,7 +374,7 @@ row_clicks = ["ctrl", "middle"]
 channel and DM rows the plugin takes in place of the room opening: `ctrl`
 (Cmd on a Mac), `shift`, `alt`, `ctrl+shift` and `middle`. A plain click always
 opens the room, so no plugin can stop the list working. A click it takes
-arrives at `ib_input` as `{ "kind": "row_click", "room": …, "click": "ctrl" }`
+arrives at `input` as `{ "kind": "row_click", "room": …, "click": "ctrl" }`
 and is the person's gesture, so the plugin may answer it with
 `ui.open_beside`, `discord.open_room` or anything else a click allows. When two
 enabled plugins name the same click, the first in the plugin list takes it; a
@@ -390,7 +390,7 @@ conversation's right half. While it's enabled, a row's press arms a drag the
 window draws (a faint copy of the row under the pointer once it has moved
 8 px, and a drop zone over the right half, lit while the pointer is on it);
 let go there and the plugin hears `{ "kind": "row_drop", "room": …, "zone":
-"beside" }` at `ib_input`, the person's gesture, so it may answer with
+"beside" }` at `input`, the person's gesture, so it may answer with
 `ui.open_beside`. Let go anywhere else, or Escape, and nothing happens; a
 plain click still opens the room. A channel dragged to rearrange the list
 hands over to the zone once the pointer leaves the list. The first enabled

@@ -153,7 +153,7 @@ pub enum FromHelper {
     Call {
         plugin: PluginId,
         /// The guest's own number for this call, which it was told to expect
-        /// the answer under when `ib_call` answered `pending`.
+        /// the answer under when `icebreak.call` answered `pending`.
         call: u64,
         request: HostCall,
     },
@@ -310,12 +310,9 @@ pub enum FromHelper {
     Bye { reason: String },
 }
 
-/// The guest exports the helper requires, in the order a plugin kit generates them.
-///
-/// A guest that doesn't export one gets [`FaultKind::BadModule`] at activation,
-/// so a plugin kit that forgets `ib_event` fails early and clearly rather than on the
-/// first message. `ib_decorate` is not here: drawing beside a row is the
-/// interface half of the API, which doesn't exist yet.
+/// The handlers the parent drives itself, by the name the helper calls them
+/// under: `ib_event` is the handler a plugin registers as `event`. No plugin
+/// calls another's.
 pub const EXPORTS: [&str; 5] = [
     "ib_activate",
     "ib_deactivate",
@@ -323,12 +320,6 @@ pub const EXPORTS: [&str; 5] = [
     "ib_hook",
     "ib_command",
 ];
-
-/// The host functions a guest imports.
-///
-/// `ib_call` is a request with an answer; `ib_post` is fire and forget, so a
-/// plugin can log or publish without waiting.
-pub const IMPORTS: [&str; 2] = ["ib_call", "ib_post"];
 
 #[cfg(test)]
 pub(super) mod replace_tests {

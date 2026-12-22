@@ -1,5 +1,5 @@
 //! Settings → Plugins page: installed plugin list, search, safe-mode bulk
-//! toggle, local `.luau` install, update-all, powerful capabilities switch,
+//! toggle, local `.js` install, update-all, powerful capabilities switch,
 //! and drill-down into [`detail`].
 
 use icebreak_rune_plugins_ui::WindowPlugins;
@@ -48,7 +48,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     actions = actions.child(small_button(
         look,
         "settings/plugins/install-file",
-        tr("Install .luau…"),
+        tr("Install .js…"),
         Kind::Primary,
         |w| w.pick_plugin_file(),
     ));
@@ -153,7 +153,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     if view.advanced.sandbox_unavailable {
         out = out.child(
             text(tr(
-                "OS sandbox is unavailable here; plugins run under Luau isolation only.",
+                "OS sandbox is unavailable here; plugins run under QuickJS isolation only.",
             ))
             .font(type_::SMALL)
             .color(look.danger)
