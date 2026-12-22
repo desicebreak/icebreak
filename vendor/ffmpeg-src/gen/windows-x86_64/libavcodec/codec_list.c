@@ -1,4 +1,5 @@
 static const FFCodec * const codec_list[] = {
+    &ff_libx264_encoder,
     &ff_av1_nvenc_encoder,
     &ff_av1_amf_encoder,
     &ff_h264_amf_encoder,

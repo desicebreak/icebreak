@@ -72,8 +72,8 @@ const X264_CONFIG: &str = "#define X264_GPL           1
 #define X264_INTERLACED    1
 #define X264_BIT_DEPTH     8
 #define X264_CHROMA_FORMAT X264_CSP_I420
-#define X264_VERSION \" 373697b\"
-#define X264_POINTVER \"0.164.x 373697b\"
+#define X264_VERSION \" c24e06c\"
+#define X264_POINTVER \"0.164.x c24e06c\"
 ";
 
 fn main() {
