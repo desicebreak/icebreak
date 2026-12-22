@@ -1,8 +1,8 @@
 //! A decoded or captured picture that stays in GPU memory: what a hardware
 //! decoder hands the window and a capture hands a hardware encoder. Each
-//! platform's kind is its own variant: DMA-BUFs on Linux, and later D3D
-//! shared textures on Windows, IOSurfaces on macOS and AHardwareBuffers on
-//! Android. Nothing here maps the pixels to the CPU.
+//! platform's kind is its own variant: DMA-BUFs on Linux, D3D11 textures on
+//! Windows, and later IOSurfaces on macOS and AHardwareBuffers on Android.
+//! Nothing here maps the pixels to the CPU.
 
 #[cfg(target_os = "linux")]
 pub use linux::*;
@@ -14,6 +14,8 @@ pub use linux::*;
 pub enum GpuFrame {
     #[cfg(target_os = "linux")]
     Dmabuf(DmabufFrame),
+    #[cfg(d3d11va)]
+    D3d11(crate::win::D3d11Frame),
 }
 
 /// How a picture is turned to stand upright: quarter turns clockwise, then
@@ -25,10 +27,45 @@ pub struct Orientation {
     pub flip: bool,
 }
 
+/// Keeps a picture's buffer from being written while it's shown, and gives
+/// it back when dropped. A frame replaced before it's drawn is dropped
+/// unread, which gives it back too.
+pub struct Hold(Option<Box<dyn FnOnce() + Send>>);
+
+impl Hold {
+    pub fn new(release: impl FnOnce() + Send + 'static) -> Self {
+        Self(Some(Box::new(release)))
+    }
+
+    /// Holds nothing: for a buffer whose producer reuses it on its own.
+    pub fn none() -> Self {
+        Self(None)
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        if let Some(release) = self.0.take() {
+            release();
+        }
+    }
+}
+
+impl std::fmt::Debug for Hold {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(if self.0.is_some() {
+            "Hold"
+        } else {
+            "Hold(none)"
+        })
+    }
+}
+
 #[cfg(target_os = "linux")]
 mod linux {
     use std::{os::fd::OwnedFd, sync::Arc};
 
+    pub use super::Hold;
     use super::Orientation;
     pub use crate::color::Color;
 
@@ -105,40 +142,6 @@ mod linux {
         pub orientation: Orientation,
         /// Dropping it gives the buffer back to its producer.
         pub hold: Hold,
-    }
-
-    /// Keeps a picture's buffer from being written while it's shown, and
-    /// gives it back when dropped. A frame replaced before it's drawn is
-    /// dropped unread, which gives it back too.
-    pub struct Hold(Option<Box<dyn FnOnce() + Send>>);
-
-    impl Hold {
-        pub fn new(release: impl FnOnce() + Send + 'static) -> Self {
-            Self(Some(Box::new(release)))
-        }
-
-        /// Holds nothing: for a buffer whose producer reuses it on its own.
-        pub fn none() -> Self {
-            Self(None)
-        }
-    }
-
-    impl Drop for Hold {
-        fn drop(&mut self) {
-            if let Some(release) = self.0.take() {
-                release();
-            }
-        }
-    }
-
-    impl std::fmt::Debug for Hold {
-        fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            formatter.write_str(if self.0.is_some() {
-                "Hold"
-            } else {
-                "Hold(none)"
-            })
-        }
     }
 
     impl DmabufBuffer {

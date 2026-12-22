@@ -18,6 +18,9 @@ doctest = false
 # Hardware decoding through VA-API on Linux, with FFmpeg, for the stream
 # worker. A binary with it links libva and libva-drm.
 vaapi = ["dep:libva", "dep:libloading", "dep:tracing"]
+# Hardware decoding through Direct3D 11 on Windows, with the vendored FFmpeg,
+# for the stream worker.
+d3d11va = ["dep:ffmpeg-src"]
 # Screen capture on Linux: the screen cast portal picks a screen or window,
 # and PipeWire hands its pictures over as DMA-BUFs.
 screencast = [
@@ -38,7 +41,8 @@ x11 = ["dep:x11rb", "dep:tracing"]
 fixtures = []
 
 # Video on the GPU: what each GPU decodes and encodes in hardware, the frames
-# it hands between processes as GPU buffers (DMA-BUFs on Linux), and the
+# it hands between processes as GPU buffers (DMA-BUFs on Linux, shared
+# textures on Windows), and the
 # codecs that make them. No CPU codec and no service knowledge: services
 # build their codec lists from `Capabilities`. See
 # docs/client/video.md.
@@ -75,6 +79,22 @@ vulkanalia = { version = "0.35", features = ["libloading"], optional = true }
 # pictures, RandR for the screens, Composite for a covered window and XFixes
 # for the cursor.
 x11rb = { version = "0.14.0", default-features = false, features = ["shm", "randr", "composite", "xfixes"], optional = true }
+
+# Shared memory and textures between the stream worker and the window, and
+# Direct3D 11 video.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Security",
+  "Win32_System_Memory",
+  "Win32_System_Threading",
+] }
+# The decoders decode.c calls.
+ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
 
 # A compositor for the tests of what's asked of one.
 [target.'cfg(target_os = "linux")'.dev-dependencies]

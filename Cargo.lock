@@ -4966,6 +4966,7 @@ dependencies = [
  "async-io",
  "cc",
  "cros-libva",
+ "ffmpeg-src",
  "libloading",
  "pipewire",
  "pkg-config",
@@ -4978,6 +4979,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-server",
+ "windows 0.62.2",
  "x11rb",
 ]
 

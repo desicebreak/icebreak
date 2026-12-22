@@ -5,8 +5,9 @@
 //! declares, and video off when it can't do H264. Under Rune's CPU renderer
 //! no video runs at all. See docs/client/video.md.
 //!
-//! One backend per OS API: VA-API on Linux (FFmpeg) today; Vulkan
-//! Video, NVENC, Media Foundation / D3D12 and VideoToolbox are to come.
+//! One backend per OS API: VA-API on Linux and Direct3D 11 decoding on
+//! Windows (both FFmpeg), and Vulkan Video; Media Foundation, D3D12 and
+//! VideoToolbox are to come.
 
 mod codec;
 pub mod color;
@@ -16,11 +17,16 @@ pub mod fixtures;
 pub mod frame;
 #[cfg(target_os = "linux")]
 pub mod linux;
-#[cfg(any(all(target_os = "linux", feature = "vaapi"), test))]
+#[cfg(any(all(target_os = "linux", feature = "vaapi"), d3d11va, test))]
 mod signal;
 #[cfg(any(windows, test))]
 pub mod slots;
 mod traits;
+#[cfg(windows)]
+pub mod win;
+
+#[cfg(d3d11va)]
+use ffmpeg_src as _;
 
 pub use codec::{Capabilities, Direction, Support, VideoCodec};
 pub use frame::GpuFrame;
