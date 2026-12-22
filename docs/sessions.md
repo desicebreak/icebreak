@@ -60,7 +60,9 @@ metadata. The fallback password is protected by file permissions, so someone
 with access as the same Linux user can also read it.
 
 Discord's token lives in the same credential store, and so does the key of
-what Icebreak keeps to show while it connects. On a Linux desktop without
+what Icebreak keeps to show while it connects. A [password
+sign-in](discord/sign-in.md) keeps only the token: the password is sent to
+Discord and wiped. On a Linux desktop without
 Secret Service, linking says so and offers to keep both in
 `discord-logins.json` in the data folder instead, a file with mode 0600; the
 file being there is the choice, so it stays in use after a keyring is

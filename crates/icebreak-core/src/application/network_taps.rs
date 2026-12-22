@@ -124,6 +124,7 @@ mod stand_in {
             ],
             submit: "Sign in",
             note: None,
+            link: None,
         }],
         beside: false,
     };

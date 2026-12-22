@@ -139,6 +139,10 @@ pub async fn run(
         ));
         return;
     };
+    // The window's session alone gets it, and no copy stays here: what a
+    // sign-in was given, a password among it, is wiped once that session has
+    // used it.
+    let mut which = Some(which);
     let mut sessions = Vec::with_capacity(networks.len());
     for network in networks.iter() {
         let signs_in_window = network.info() == window;
@@ -150,11 +154,10 @@ pub async fn run(
             runtime: runtime.clone(),
             signs_in_window,
         };
-        let which = if signs_in_window {
-            which.clone()
-        } else {
-            Which::Saved
-        };
+        let which = signs_in_window
+            .then(|| which.take())
+            .flatten()
+            .unwrap_or(Which::Saved);
         match network.start(context, which) {
             Ok(session) => sessions.push(Running {
                 network: network.info(),

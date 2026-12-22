@@ -110,7 +110,7 @@ impl WindowAreaServers for Window {
                     network,
                     matches!(
                         state.account_on(network).sign_in,
-                        Some(icebreak_app_state::SignInPhase::Authenticator(_))
+                        Some(icebreak_app_state::SignInPhase::Challenge(_))
                     ),
                 );
             }

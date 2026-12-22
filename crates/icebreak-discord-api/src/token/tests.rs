@@ -317,13 +317,14 @@ fn the_active_account_is_the_first_when_the_one_set_is_gone() {
 #[test]
 fn only_icebreaks_own_login_ends_its_session() {
     assert!(Origin::Qr.ends_session());
+    assert!(Origin::Password.ends_session());
     assert!(!Origin::Pasted.ends_session());
     assert!(!Origin::Unknown.ends_session());
 }
 
 #[test]
 fn reads_how_a_login_was_linked() {
-    for origin in [Origin::Qr, Origin::Pasted] {
+    for origin in [Origin::Qr, Origin::Password, Origin::Pasted] {
         let kept = marker(origin, "abc.def.ghi");
         assert_eq!(origin_in(kept.as_deref(), "abc.def.ghi"), origin);
         assert_eq!(Origin::named(origin.name()), origin);

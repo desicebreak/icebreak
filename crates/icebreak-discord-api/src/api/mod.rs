@@ -39,9 +39,11 @@ mod incident_actions;
 mod new;
 mod profile;
 mod read_json;
+mod sign_in;
 
 pub(crate) use game_list::*;
 pub use read_json::*;
+pub use sign_in::Rejected;
 
 const API: &str = "https://discord.com/api/v9";
 

@@ -15,6 +15,7 @@ mod accounts;
 mod checks;
 mod linking;
 mod links;
+mod password;
 mod session;
 mod settings;
 
