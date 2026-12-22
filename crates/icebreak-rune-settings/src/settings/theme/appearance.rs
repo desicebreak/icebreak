@@ -42,7 +42,10 @@ pub(super) fn note(w: &Window) -> Option<El> {
 }
 
 pub(in crate::settings) fn page(w: &Window) -> El {
-    let mut page = col().w_full().gap(14.0);
+    let mut page = col()
+        .w_full()
+        .gap(14.0)
+        .pt(if w.compact() { 0. } else { 24. });
     if let Some(note) = note(w) {
         page = page.child(note);
     }
@@ -248,7 +251,7 @@ fn theme_card(w: &Window) -> El {
                     .strip_prefix(heading)
                     .and_then(|suffix| suffix.strip_prefix(' '))
                     .unwrap_or(built_in.name);
-                tile(w, built_in.id, label, &built_in.theme, false)
+                swatch(w, built_in.id, label, &built_in.theme)
             })
             .collect();
         rows.extend(group(w, heading, tiles));
@@ -282,12 +285,60 @@ fn theme_card(w: &Window) -> El {
     form::card_with(w, Card::Theme, Some(actions), rows)
 }
 
+/// The disc previews the chat and sidebar colours. Custom themes keep
+/// their larger, labelled tile with an edit button.
+fn swatch(w: &Window, id: &str, name: &str, colours: &palette::Theme) -> El {
+    let look = &w.look;
+    let sample = Look::of(colours);
+    let current = super::chosen_id(w) == id;
+    let chosen = id.to_owned();
+    let mut disc = el()
+        .size(42., 42.)
+        .radius(21.)
+        .gradient(sample.sidebar, sample.chat)
+        .border(1., look.line);
+    if current {
+        disc = disc.child(
+            row()
+                .size(18., 18.)
+                .radius(9.)
+                .absolute(26., -2.)
+                .center()
+                .fill(look.accent)
+                .child(icons::draw(&icons::CHECK, 12., look.on_accent)),
+        );
+    }
+    row()
+        .key(format!("settings/theme/{id}"))
+        .role("button")
+        .label(name)
+        .help(name)
+        .focusable(true)
+        .size(48., 48.)
+        .radius(24.)
+        .center()
+        .hover(look.hover)
+        .border(
+            2.,
+            if current {
+                look.accent
+            } else {
+                look.chat.alpha(0.)
+            },
+        )
+        .on_press(move |w: &mut Window| {
+            w.areas.themes.note = None;
+            super::choose(w, &chosen);
+        })
+        .child(disc)
+}
+
 /// A family's tiles under its name; nothing while the filter leaves none.
 fn group(w: &Window, heading: &str, tiles: Vec<El>) -> Option<El> {
     if tiles.is_empty() {
         return None;
     }
-    let mut grid = row().w_full().gap(10.0).flex_wrap();
+    let mut grid = row().w_full().gap(8.0).flex_wrap();
     for tile in tiles {
         grid = grid.child(tile);
     }

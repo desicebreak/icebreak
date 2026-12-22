@@ -44,7 +44,10 @@ pub use theme::Packaged;
 pub use theme::turn_off as turn_off_theme;
 
 pub use icebreak_rune_kit::ui::settings::Section;
-use icebreak_rune_kit::widgets::{Kind, button, line};
+use icebreak_rune_kit::{
+    icons,
+    widgets::{avatar, line},
+};
 use icebreak_rune_kit::{look::type_, window::Window};
 
 pub trait WindowSettings {
@@ -136,16 +139,19 @@ pub fn view(w: &Window) -> El {
     let look = &w.look;
     let mut rows = Vec::new();
     search::sections(w, &mut rows, |section, active| nav_row(w, section, active));
-    let mut list = col().w_full().gap(4.0);
+    let mut list = col().w_full().gap(2.0);
     for row in rows {
         list = list.child(row);
     }
     let mut nav = col()
         .w(w.side(253.0))
         .h_full()
-        .padding(16.0)
+        .px(16.)
+        .pt(20.)
+        .pb(12.)
         .gap(10.0)
         .fill(look.rail)
+        .child(identity(w))
         .child(search::field(w))
         .child(
             col()
@@ -197,8 +203,9 @@ pub fn view(w: &Window) -> El {
         .child(
             row()
                 .w_full()
-                .h(52.0)
-                .px(20.0)
+                .h(50.0)
+                .pl(20.0)
+                .pr(10.)
                 .items_center()
                 .child(
                     text(if searching {
@@ -210,16 +217,15 @@ pub fn view(w: &Window) -> El {
                     .color(look.text)
                     .grow(1.0),
                 )
-                .child(
-                    button(
-                        look,
-                        "settings/close",
-                        tr("Close"),
-                        Kind::Plain,
-                        Some(|w| w.settings.open = false),
-                    )
-                    .label(tr("Close Settings")),
-                ),
+                .child(icons::ghost_button(
+                    look,
+                    "settings/close",
+                    &icons::X,
+                    tr("Close Settings"),
+                    (36., 20.),
+                    look.secondary,
+                    Some(|w: &mut Window| w.settings.open = false),
+                )),
         )
         .child(line(look))
         .child(
@@ -236,7 +242,9 @@ pub fn view(w: &Window) -> El {
                     col()
                         .w_full()
                         .max_w(728.0)
-                        .padding(16.0)
+                        .px(16.)
+                        .pt(if w.compact() { 16. } else { 40. })
+                        .pb(24.)
                         .gap(14.0)
                         .child(page),
                 ),
@@ -261,6 +269,7 @@ pub fn view(w: &Window) -> El {
             .radius(12.0)
             .fill(look.chat)
             .child(nav)
+            .child(el().w(1.).h_full().fill(look.line))
             .child(right)
     };
 
@@ -275,6 +284,80 @@ pub fn view(w: &Window) -> El {
         .child(card)
 }
 
+fn identity(w: &Window) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let account = state.discord();
+    let name = account
+        .name
+        .as_deref()
+        .or(state.primary().signed_in.as_deref())
+        .unwrap_or_else(|| tr("Preview"));
+    let mut details = col()
+        .min_w(0.)
+        .grow(1.)
+        .child(text(name).font(type_::NAME).color(look.text).truncate());
+    if let Some(username) = account.username.as_deref() {
+        details = details.child(
+            text(username)
+                .font(type_::MENU)
+                .color(look.secondary)
+                .truncate(),
+        );
+    }
+    row()
+        .key("settings/identity")
+        .role("button")
+        .label(Section::Account.label())
+        .focusable(true)
+        .w_full()
+        .h(60.)
+        .px(10.)
+        .items_center()
+        .gap(12.)
+        .radius(8.)
+        .hover(look.hover)
+        .on_press(|w: &mut Window| {
+            w.areas.settings.query.replace_text("");
+            w.show_section(Section::Account);
+        })
+        .child(avatar(
+            w,
+            account.avatar.as_deref(),
+            name,
+            40.,
+            None,
+            look.rail,
+        ))
+        .child(details)
+}
+
+fn section_icon(section: Section) -> &'static rune::Icon {
+    match section {
+        Section::Account => &icons::USER_CIRCLE,
+        Section::Profiles => &icons::USER_PEN,
+        Section::Discord => &icons::DISCORD,
+        Section::ConnectedApps => &icons::LINK,
+        Section::Games => &icons::GAMEPAD,
+        Section::Voice => &icons::MIC,
+        Section::Messages => &icons::MESSAGE_CIRCLE,
+        Section::Notifications => &icons::BELL,
+        Section::Sounds => &icons::VOLUME,
+        Section::Keybinds => &icons::KEYBOARD,
+        Section::Accessibility => &icons::ACCESSIBILITY,
+        Section::LanguageTime => &icons::GLOBE,
+        Section::Appearance => &icons::BRUSH,
+        Section::Themes => &icons::PALETTE,
+        Section::Window => &icons::PLATFORM_DESKTOP,
+        Section::StreamerMode => &icons::VIDEO,
+        #[cfg(feature = "plugins")]
+        Section::Plugins => &icons::PLUGINS,
+        Section::Networks => &icons::SIGNAL_HIGH,
+        Section::Advanced => &icons::SETTINGS,
+        Section::About => &icons::CIRCLE_INFO_FILLED,
+    }
+}
+
 fn nav_row(w: &Window, section: Section, active: bool) -> El {
     let look = &w.look;
     row()
@@ -283,8 +366,9 @@ fn nav_row(w: &Window, section: Section, active: bool) -> El {
         .label(section.label())
         .focusable(true)
         .w_full()
-        .h(36.0)
+        .h(w.tap(34.0))
         .px(10.0)
+        .gap(10.)
         .items_center()
         .radius(6.0)
         .fill(if active { look.active } else { look.rail })
@@ -293,6 +377,11 @@ fn nav_row(w: &Window, section: Section, active: bool) -> El {
             w.areas.settings.query.replace_text("");
             w.show_section(section);
         })
+        .child(icons::draw(
+            section_icon(section),
+            18.,
+            if active { look.text } else { look.secondary },
+        ))
         .child(
             text(section.label())
                 .font(if active { type_::NAME } else { type_::ROW })

@@ -263,3 +263,36 @@ fn add_friend_is_a_dialog_off_the_friends_list_and_escape_closes_it() {
     assert!(runtime.state.client.state().add_friend.is_none());
     assert!(runtime.find("friends/dialog").is_none());
 }
+
+#[test]
+fn friends_header_spans_active_now_and_add_stays_inside_narrow_windows() {
+    let mut rt = super::title_bar::with_bar(false, true);
+    rt.state.client.app.state.discord_mut().user = Some("100".into());
+    rt.state.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    rt.invalidate();
+    super::press(&mut rt, "dm/friends");
+    for width in [1440., 1120., 900.] {
+        rt.set_viewport((width, 900.), 1.);
+        super::settled(&mut rt, "friends/header");
+        let elements = rt.elements();
+        let bounds = |key: &str| {
+            elements
+                .iter()
+                .find(|e| e.key.as_deref() == Some(key))
+                .unwrap()
+                .rect
+        };
+        assert_eq!(bounds("friends/header"), [376., 32., width - 376., 49.]);
+        assert_eq!(rt.find("active-now").is_some(), width > 1200.);
+        if width > 1200. {
+            assert_eq!(bounds("active-now"), [1081., 82., 359., 818.]);
+            assert_eq!(bounds("friends/search-box"), [400., 94., 662., 40.]);
+        }
+        let [x, _, w, _] = bounds("friends/add-open");
+        assert!(x + w <= width);
+    }
+    press(&mut rt, "friends/add-open");
+    assert!(rt.find("friends/add-input").is_some());
+}

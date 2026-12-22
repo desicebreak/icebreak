@@ -63,17 +63,28 @@ pub(super) fn query(w: &Window) -> &str {
 /// The search field over the sections.
 pub(super) fn field(w: &Window) -> El {
     let look = &w.look;
-    text_input(&w.areas.settings.query, type_::ROW)
-        .key("settings/search")
-        .h(40.0)
-        .label(tr("Search settings"))
-        .placeholder(tr("Search settings"), look.faint)
+    row()
+        .key("settings/search-box")
         .w_full()
-        .padding(8.0)
-        .radius(6.0)
-        .fill(look.field)
-        .color(look.text)
-        .on_edit(|w: &mut Window| &mut w.areas.settings.query)
+        .h(36.)
+        .px(10.)
+        .gap(8.)
+        .items_center()
+        .border(1., look.line)
+        .radius(8.)
+        .child(icons::draw(&icons::SEARCH, 16., look.secondary))
+        .child(
+            text_input(&w.areas.settings.query, type_::MENU)
+                .key("settings/search")
+                .h(34.)
+                .grow(1.)
+                .min_w(0.)
+                .align_y(rune::Align::Center)
+                .label(tr("Search settings"))
+                .placeholder(tr("Search settings"), look.faint)
+                .color(look.text)
+                .on_edit(|w: &mut Window| &mut w.areas.settings.query),
+        )
 }
 
 /// The sections the list shows: under each group's name, or while

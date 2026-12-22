@@ -1,20 +1,15 @@
 # Settings
 
-Settings (`crates/icebreak-rune-settings/src/settings/`) is a card over the window dimmed by 70%, 72 px in
-from its
-edges and at most 1400 px wide, centred; on its left, on the chat's ground, the account with Edit Profile,
-a search (see [Search](#search)), the sections under
-Account, Experience, Look and feel, and System (Profiles, Discord, Game
-Activity and Connected Apps only outside the preview, and Profiles only
-with Discord linked; Networks only while a network has settings), and which build this is, which a click copies; on
-the right the section's title and the close button over its page, a
-column at most 696 px wide that starts at its top for each section. The
-title is the page's only one: a page starts with its first card. The
-account card's gear opens it on the section it last showed (My Account at
-first), a device menu's Voice Settings on Voice & Video. Edit Profile
-closes it under the profile editor. Escape closes an open dropdown, then the
-username dialog, then stops recording a key, then Settings; so does a click
-outside or the close button.
+Settings opens over a dimmed workspace with a 40 px margin on desktop.
+The 253 px sidebar shows the account avatar and name above search.
+Selecting the account opens My Account and clears the search. Each section
+has an icon and label. The section list scrolls independently of the page.
+The title and Close Settings button stay above the page as it scrolls.
+On compact screens the section list and page open separately.
+
+The gear opens the last section used, initially My Account. Voice Settings
+in a device menu opens Voice & Video. Escape closes an open dropdown or
+dialog before closing Settings.
 
 Its state lives only while it's open, and closing it lets go of
 the theme being edited, the camera being tried, the gate's meter and the
@@ -292,11 +287,9 @@ place leads to the page and no further.
   Restart Icebreak. Developer has Developer Mode, Open Discord links in Icebreak (outside
   the preview) and the log's level; the Log card under it shows the log
   with Copy and Clear.
-- Appearance: each theme as a small window in its own
-  colours, as many 150 px or wider across as fit, grouped by family with
-  a separate group for custom themes. Each group is sorted by name, with
-  Yap pinned first.
-  Long names end in an ellipsis.
+- Appearance groups built-in themes by family in 48 px circular swatches.
+  Hovering shows the theme name. A check and accent ring mark the active
+  theme. Custom themes keep a larger preview with the name and Edit button.
   All, Dark and Light filter the tiles
   and hide empty groups. A click shows and keeps the theme, and its preview
   gains a check. Its full name stays beside the filter. New theme opens the

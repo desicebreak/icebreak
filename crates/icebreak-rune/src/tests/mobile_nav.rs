@@ -232,3 +232,31 @@ fn the_breakpoint_is_decided_in_one_place() {
     assert!(is_compact(BREAKPOINT - 1.0));
     assert!(!is_compact(BREAKPOINT));
 }
+
+#[test]
+fn phone_friends_actions_fit_and_back_returns_to_direct_messages() {
+    let mut rt = phone();
+    rt.state.client.app.state.discord_mut().user = Some("100".into());
+    rt.state.client.app.state.navigation = Navigation::DirectMessages;
+    rt.invalidate();
+    press(&mut rt, "dm/friends");
+    super::settled(&mut rt, "friends/header");
+    for key in [
+        "mobile/back",
+        "friends/tab-online",
+        "friends/tab-all",
+        "friends/add-open",
+        "friends/tab-blocked",
+        "friends/tab-pending",
+    ] {
+        let [x, _, width, _] = rt
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect;
+        assert!(x >= 0. && x + width <= 390., "{key} outside the window");
+    }
+    press(&mut rt, "mobile/back");
+    assert!(shows(&rt, "dm/friends"));
+}

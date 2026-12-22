@@ -179,21 +179,18 @@ member list and the DMs build on it.
 - The friends list (`crates/icebreak-rune-people/src/friends.rs`, the Requests screen in
   `crates/icebreak-rune-people/src/requests.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
-  header's Online, All and Pending tabs (Pending goes to Requests), Add Friend, which
-  takes the list's place with Discord's Add Friend page (below), and at its end a button for a
-  new group DM, which opens the same chooser as a new message; under it,
-  once some account is blocked or ignored, a note that they are in the
-  settings ("Go to Settings"). Dismissing the note hides it for this
-  Discord account on this device across restarts. Below it are a search
-  box with a magnifier, a heading
-  ("Online" or "All Friends", an em dash and the count), and each friend
-  with their presence, voice channel (a click goes to it) and status,
-  their avatar decoration (animated while pointed at), ruled apart from 6 px in to
-  20 px short of the right, with a message button and a kebab that opens
-  their menu; a click opens their DM, a right click their menu. Only
-  the rows in view are built. In a window wider than 1200 px,
-  Active Now stands beside it, in a column 30% of the
-  page wide, from 360 to 420 px: friends together in a
+  header spans the list and Active Now. Online and All filter the roster.
+  Add Friend replaces the list and hides Active Now. The buttons on the
+  right open Blocked, Pending requests and a new group DM. Narrow layouts
+  use an icon for Add Friend.
+
+  A search box and result count sit above the 62 px rows. Each row shows
+  a name, avatar, presence and status. Click the row or message button to
+  open a DM. Right-click or choose More for the person's menu. The list
+  filters once per view and shares the same matching indices for row keys,
+  visible rows and avatar requests. Windows wider than 1200 px show Active
+  Now in a column below the header, 30% of the page width bounded to
+  360–420 px. It groups friends together in a
   voice channel, in one game party, or each doing something Discord can
   name, a card each, made as Discord's `NowPlayingViewStore` makes them,
   only while the list shows and has that room (narrower, none are made,
@@ -201,7 +198,7 @@ member list and the DMs build on it.
   opens its person's menu, a voice channel's row the channel. Its column
   lies on the conversation's ground, as the member list does, and takes a
   theme's art or glass for the members surface rather than hiding it, each
-  card 16 px round with a lighter head, the person's status dot on their
+  card 12 px round with a lighter head, the person's status dot on their
   avatar, no rules between rows, rows at least 83 px tall and a game's
   icon 24 px.
 - Requests: friend requests and message requests, a person's on one row

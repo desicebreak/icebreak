@@ -36,7 +36,8 @@ pub fn beside(w: &Window, main: El, window_width: f32) -> El {
         .grow(1.0)
         .shrink()
         .min_w(0.0)
-        .h_full()
+        .min_h(0.)
+        .w_full()
         .child(main)
         .child(el().w(1.0).h_full().fill(w.look.line))
         .child(column(w, width - 1.0))
@@ -52,8 +53,12 @@ fn column(w: &Window, width: f32) -> El {
         .min_h(0.0)
         .fill(look.chat)
         .padding(16.0)
-        .gap(10.0)
-        .child(text(tr("Active Now")).font(type_::TITLE).color(look.text));
+        .gap(12.0)
+        .child(
+            text(tr("Active Now"))
+                .font(rune::TextStyle::new(20., 700.))
+                .color(look.text),
+        );
     if cards.is_empty() {
         return page.child(
             col()
@@ -135,7 +140,8 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
     let mut body = col()
         .key(format!("active-now/{index}"))
         .w_full()
-        .radius(16.0)
+        .radius(12.0)
+        .border(1., look.line)
         .fill(look.raised)
         .child(head);
     for (at, entry) in card.rows.iter().enumerate() {

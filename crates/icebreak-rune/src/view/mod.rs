@@ -19,7 +19,7 @@ use icebreak_rune_calls::{playback, voice};
 use icebreak_rune_composer::{composer_tools, forward, new_thread, picker};
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
-use icebreak_rune_people::{chrome::active_now, friends, new_dm, person_dialog, profile};
+use icebreak_rune_people::{friends, new_dm, person_dialog, profile};
 use icebreak_rune_server_admin::{
     channel_settings, onboarding, server_dialogs, server_settings, servers,
 };
@@ -126,12 +126,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if dm_screen == Some(DmScreen::Discover) {
         discover::discover_view(w, state.discover.as_ref())
     } else if let Some(screen) = dm_screen {
-        let page = friends::view(w, screen);
-        if screen == DmScreen::Friends {
-            active_now::beside(w, page, cx.window_size().0)
-        } else {
-            page
-        }
+        friends::view(w, screen)
     } else {
         conversation::view(w, members, roster)
     };
