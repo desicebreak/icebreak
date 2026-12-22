@@ -105,6 +105,19 @@ pub enum RoomCommand {
         room: String,
         item: String,
     },
+    /// Fetch Discord's menu for reporting a message of `room`;
+    /// [`RoomEvent::ReportMenu`] follows.
+    ReportMenu {
+        request: u64,
+        room: String,
+    },
+    /// Report a message of `room`, as its menu was walked;
+    /// [`RoomEvent::Reported`] follows.
+    Report {
+        request: u64,
+        room: String,
+        report: Box<icebreak_model::report::ReportSubmission>,
+    },
     Retry {
         room: String,
         item: String,
@@ -190,6 +203,8 @@ pub enum RoomCommand {
     /// from the server the query asks for: Discord's Mentions inbox;
     /// [`RoomEvent::RecentMentions`] follows.
     RecentMentions(MentionsQuery),
+    /// Discord's saved messages: its bookmarks and reminders.
+    Saved(SavedCommand),
     /// A page of a Discord server channel's threads, by its room id, as its
     /// list of threads or forum shows them: the archived ones from the
     /// `offset`th, or with a `query`, those of any kind whose name it finds;

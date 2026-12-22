@@ -43,6 +43,7 @@ fn a_discord_dms_menu_manages_its_person_and_notifications() {
         },
         friend_list: if friends {
             vec![Friend {
+                tag: None,
                 decoration: None,
                 user_id: "2".into(),
                 name: "Annie".into(),

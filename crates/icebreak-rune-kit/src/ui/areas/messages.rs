@@ -7,6 +7,8 @@ use rune::TextEdit;
 /// What this area keeps between frames.
 #[derive(Default)]
 pub struct Ui {
+    /// The desktop row under the pointer and its three quick reactions.
+    pub hovered: Option<(String, Vec<crate::ui::message_quick::Quick>)>,
     /// The message menu, while it's open.
     pub menu: Option<message_menu::Menu>,
     /// The menu of a picture or video, while it's open.
@@ -23,6 +25,8 @@ pub struct Ui {
     pub keys: crate::ui::message_keys::Keys,
     /// Messages whose body measured taller than fifteen lines, which fold.
     pub long: std::collections::HashSet<String>,
+    /// The report dialog's fields.
+    pub report: crate::ui::report::Ui,
     /// The friend filter of the add-people dialog.
     pub people: TextEdit,
 }

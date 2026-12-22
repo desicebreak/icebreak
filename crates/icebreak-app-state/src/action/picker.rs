@@ -52,6 +52,9 @@ pub enum PickerAction {
     /// the name Discord's settings keep it by: a custom emoji's id, or a
     /// Unicode emoji's Discord name.
     FavoriteEmoji(String),
+    /// The emoji picker opened on the open room: asks for its server's most
+    /// used emoji, unless that was asked.
+    AskTopEmojis,
     /// Keep a sticker among the favorites, or let it go, by its id.
     FavoriteSticker(String),
     /// Open a message's Reactions window, by item, on the reaction `key`,

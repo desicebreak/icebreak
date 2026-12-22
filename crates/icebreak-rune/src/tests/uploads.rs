@@ -50,7 +50,7 @@ fn dropping_a_file_stages_it_toggles_spoiler_and_removes_it() {
     let mut rt = attachable();
     let path = temp_file("notes.txt", b"hello rune");
 
-    assert!(rt.find("composer/attach").is_some());
+    assert!(rt.find("composer/tools-toggle").is_some());
     rt.drop_files(vec![path.clone()], Some((560.0, 400.0)));
     for _ in 0..4 {
         rt.frame(1.0 / 60.0);

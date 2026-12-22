@@ -68,6 +68,9 @@ pub enum ExpressionCommand {
     /// List every sound the account may join calls with;
     /// [`ExpressionEvent::SoundCatalog`] follows.
     SoundCatalog,
+    /// The custom emoji used most in the Discord server `server`, for the
+    /// picker's "Top Emojis"; [`ExpressionEvent::TopEmojis`] follows.
+    TopEmojis { server: String },
     /// Set the sound that plays as the account joins a voice channel of
     /// `server`, or of every server without one of its own, or take it
     /// away; `sound` is its id and its own server's, none for Discord's

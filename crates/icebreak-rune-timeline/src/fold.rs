@@ -10,23 +10,18 @@ use rune::{El, col, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
 
-/// What a line of a message body takes, near enough to count them by.
-const LINE: f32 = 21.0;
-/// A body this tall folds, to `CUT`.
-const TALL: f32 = 15.0 * LINE;
-const CUT: f32 = 12.0 * LINE;
-
 /// `content`, the body of message `item`, folded if it's long.
 pub fn body(w: &Window, item: &str, content: El) -> El {
     if !w.prefs.flag("collapse_long", false) {
         return content;
     }
+    let line = w.look.size.body().line_height;
     if !w.areas.messages.long.contains(item) {
         let noted = item.to_owned();
         return col()
             .w_full()
             .on_layout(move |w: &mut Window, [_, _, _, height]| {
-                if height > TALL {
+                if height > 15.0 * line {
                     w.areas.messages.long.insert(noted.clone());
                 }
             })
@@ -53,7 +48,11 @@ pub fn body(w: &Window, item: &str, content: El) -> El {
     let shown = if whole {
         content
     } else {
-        col().w_full().max_h(CUT).clip_rounded(0.0).child(content)
+        col()
+            .w_full()
+            .max_h(12.0 * line)
+            .clip_rounded(0.0)
+            .child(content)
     };
     col().w_full().gap(2.0).child(shown).child(toggle)
 }

@@ -13,6 +13,7 @@ mod notify;
 pub mod person;
 pub mod place;
 
+use icebreak_app_state::MenuChoice;
 use icebreak_rune_kit::icons;
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
@@ -25,7 +26,7 @@ pub use icebreak_rune_kit::ui::menu::Row;
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How wide a menu is.
-const WIDTH: f32 = 255.0;
+const WIDTH: f32 = 198.0;
 
 /// The menu over the window: a backdrop that closes it, the rows at the
 /// pointer, and the open submenu beside its row.
@@ -165,20 +166,14 @@ fn panel(
     key_of: impl Fn(usize) -> String,
 ) -> El {
     let look = &w.look;
-    let mut list = col()
-        .key(key)
-        .w(WIDTH)
-        .padding(6.0)
-        .radius(8.0)
-        .fill(look.raised)
-        .border(1.0, look.line);
+    let mut list = col().w_full();
     // A list that slides opens by growing the menu, which Rune glides.
     if folding == Some(true) {
         list = list.growth(rune::GrowthSpec::default());
     }
     for (index, entry) in rows.iter().enumerate() {
         if entry.separated && index > 0 {
-            list = list.child(el().w_full().h(1.0).fill(look.line).my(4.0));
+            list = list.child(el().w_full().h(1.0).fill(look.line).my(8.0));
         }
         list = list.child(item(
             w,
@@ -194,7 +189,11 @@ fn panel(
             list = list.child(fold::list(w, entry, index, open == Some(index), slides));
         }
     }
-    list
+    if w.compact() {
+        list.key(key).padding(8.0).fill(look.raised)
+    } else {
+        icebreak_rune_kit::widgets::menu_panel(look, key, WIDTH, list)
+    }
 }
 
 fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: String) -> El {
@@ -206,21 +205,34 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
     } else {
         look.text
     };
-    // The current choice's tick, or a checkbox, as the iced menus drew them.
+    // Only checked or checkable rows need space for a trailing mark.
     let mark = match entry.check {
-        Check::None => el().w(14.0),
-        Check::Current => el()
-            .w(14.0)
-            .child(icons::draw(&icons::CHECK, 14.0, look.accent)),
-        Check::Box(ticked) => icons::checkbox(look, ticked),
+        Check::None => None,
+        Check::Current => Some(icons::draw(&icons::CHECK, 16.0, look.accent)),
+        Check::Box(ticked) => Some(icons::checkbox(look, ticked)),
     };
-    let lead = entry.icon.map(|icon| rune::icon(icon, 16.0).color(ink));
-    let mut words = col().grow(1.0).min_w(0.0).child(
-        text(entry.label.as_ref())
-            .font(type_::ROW)
-            .color(ink)
-            .truncate(),
-    );
+    let lead = entry
+        .icon
+        .or(match entry.act {
+            Act::Place(MenuChoice::CopyId) => Some(&icons::ID),
+            Act::Place(MenuChoice::AddFavorite | MenuChoice::RemoveFavorite) => {
+                Some(&icons::STAR_FILLED)
+            }
+            _ => None,
+        })
+        .map(|icon| {
+            let plain = !entry.disabled && !entry.danger;
+            icons::draw(icon, 20.0, if plain { look.secondary } else { ink })
+        });
+    let font = if w.compact() {
+        type_::MENU
+    } else {
+        type_::CONTEXT
+    };
+    let mut words = col()
+        .grow(1.0)
+        .min_w(0.0)
+        .child(text(entry.label.as_ref()).font(font).color(ink).truncate());
     if let Some(subtitle) = &entry.subtitle {
         words = words.child(
             text(subtitle.as_str())
@@ -235,15 +247,15 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         .label(entry.label.as_ref())
         .focusable(!entry.disabled)
         .w_full()
-        .min_h(w.tap(32.0))
+        .min_h(w.tap(34.0))
         .px(8.0)
-        .py(4.0)
+        .py(if entry.subtitle.is_some() { 10.0 } else { 4.0 })
         .gap(8.0)
         .items_center()
-        .radius(5.0)
-        .child(mark)
+        .radius(8.0)
         .children(lead)
-        .child(words);
+        .child(words)
+        .children(mark);
     if !entry.submenu.is_empty() {
         // A folding list's chevron turns down as it opens.
         let chevron = if folds && open {
@@ -254,7 +266,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         line = line.child(icons::draw(chevron, 16.0, look.secondary));
     }
     if open {
-        line = line.fill(look.hover);
+        line = line.fill(look.active);
     }
     if entry.disabled {
         return line;
@@ -267,7 +279,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         clicked.submenu.clear();
     }
     let opens = sub && entry.click.is_none();
-    line = line.hover(look.hover).on_press(move |w: &mut Window| {
+    line = line.hover(look.active).on_press(move |w: &mut Window| {
         if opens {
             if let Some(menu) = w.areas.menus.menu.as_mut() {
                 // A folding row opens its list, and folds it up again.

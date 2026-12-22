@@ -10,7 +10,7 @@ use icebreak_rune_kit::titlebar;
 
 /// The preview with the bar chosen: `own` frame or the desktop's, and
 /// Discord's parts in it or not.
-fn with_bar(own: bool, discord: bool) -> Runtime<Window> {
+pub(super) fn with_bar(own: bool, discord: bool) -> Runtime<Window> {
     let mut runtime = preview();
     runtime.state.areas.titlebar.own = own;
     runtime.state.prefs.put("discord_bar", &discord);

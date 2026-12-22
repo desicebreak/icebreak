@@ -1,6 +1,7 @@
 // Controls that report what tests ask about, and those for forums, polls and servers.
 import { ALICE, CREW, DM_BOB, EMOJI_TALK, FORUM, GENERAL, GUILD, LOUNGE, MODS } from "../base/config.ts";
 import { users } from "../base/users.ts";
+import { savedRequests } from "../api/saved_messages.ts";
 import { wireUser } from "../base/looks.ts";
 import { member } from "../chat/members.ts";
 import { byId, messages, post, type Poll } from "../chat/messages.ts";
@@ -22,7 +23,7 @@ import {
 import { dispatch } from "../gateway/gateway.ts";
 import { SERVER_ROLES, serverRoles } from "../guild/permissions.ts";
 import { channelMoves, groupLeaves, leftServer, relationshipChanges } from "../guild/channels.ts";
-import { expressions, SERVER_EMOJIS } from "../guild/expressions.ts";
+import { expressions, SERVER_EMOJIS, topEmojiAsks } from "../guild/expressions.ts";
 import { mfa, resetGuild, serverSettings } from "../guild/guild.ts";
 import { inviteCaptcha, inviteForm, setInviteCaptcha, setInviteForm } from "../gateway/remote_auth.ts";
 import { interactionsSent } from "../app/interactions.ts";
@@ -36,6 +37,7 @@ import {
 } from "../app/invites_events.ts";
 import { acks, manualAcks, typed } from "./diagnostics.ts";
 import { dispatched } from "../chat/wire_message.ts";
+import { refuseReports, reports } from "../api/reporting.ts";
 import { searches } from "../chat/search.ts";
 import { rejoin } from "../guild/channel_list.ts";
 import { guild } from "../guild/guild_wire.ts";
@@ -43,11 +45,24 @@ import { changeMembers } from "../guild/member_list.ts";
 import { plans } from "../seed/threads.ts";
 
 export async function inspectControls(req: Request, path: string, origin: string, url: URL): Promise<Response | null> {
+  if (req.method === "GET" && path === "/_control/reports") {
+    return Response.json(reports);
+  }
+  if (req.method === "POST" && path === "/_control/report-refuse") {
+    refuseReports(Number(url.searchParams.get("count") ?? 1));
+    return Response.json({});
+  }
   if (req.method === "GET" && path === "/_control/reactor-pages") {
     return Response.json(reactorPages);
   }
   if (req.method === "GET" && path === "/_control/reactor-removals") {
     return Response.json(reactorRemovals);
+  }
+  if (req.method === "GET" && path === "/_control/saved-messages") {
+    return Response.json(savedRequests);
+  }
+  if (req.method === "GET" && path === "/_control/top-emoji-asks") {
+    return Response.json(topEmojiAsks);
   }
   if (req.method === "GET" && path === "/_control/searches") {
     return Response.json(searches);

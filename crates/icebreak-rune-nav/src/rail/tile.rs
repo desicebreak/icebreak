@@ -38,14 +38,22 @@ pub fn home(w: &Window, home: &Home) -> El {
             look,
             "rail/dms",
             tr("Direct messages"),
-            label(look, "DM", home.selected),
+            icons::draw(
+                &icons::LOGO,
+                24.0,
+                if home.selected {
+                    look.on_accent
+                } else {
+                    look.accent
+                },
+            ),
             Marks {
                 selected: home.selected,
                 unread: home.unread,
                 mentions: home.mentions,
                 ..Marks::default()
             },
-            ICON / 2.0,
+            12.0,
         )
         .on_press(|w: &mut Window| press_home(w)),
     )
@@ -68,7 +76,7 @@ fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) 
     let ground = match marks.tint {
         Some(tint) => tinted(tint, if marks.selected { 0.5 } else { 0.3 }),
         None if marks.selected => look.accent,
-        None => look.raised,
+        None => look.hover,
     };
     let mut icon = el()
         .key(key.to_owned())
@@ -77,7 +85,7 @@ fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) 
         .help(name.to_owned())
         .focusable(true)
         .size(ICON, ICON)
-        .radius(if marks.selected { 16.0 } else { rest })
+        .radius(rest)
         .fill(ground)
         .hover(marks.tint.map_or(look.accent, |tint| tinted(tint, 0.55)))
         .center()
@@ -113,7 +121,15 @@ fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) 
 
 fn label(look: &Look, short: &str, open: bool) -> El {
     text(short.to_owned())
-        .font(type_::ROW)
+        .font(rune::TextStyle::new(
+            match short.chars().count() {
+                0..=2 => 18.0,
+                3..=4 => 16.0,
+                5 => 14.0,
+                _ => 12.0,
+            },
+            500.0,
+        ))
         .color(if open { look.on_accent } else { look.text })
 }
 
@@ -136,16 +152,12 @@ fn face(w: &Window, item: &Item) -> El {
         }
         Kind::Favorites => glyph(&icons::STAR_FILLED, selected),
         Kind::Server | Kind::Nested { .. } => w
-            .icon(
-                item.icon.as_deref(),
-                ICON,
-                if selected { 16.0 } else { ICON / 2.0 },
-            )
+            .icon(item.icon.as_deref(), ICON, 12.0)
             .unwrap_or_else(|| label(look, &server_initials(&item.name), selected)),
         Kind::Folder { preview, .. } if preview.is_empty() => glyph(&icons::FOLDER, false),
         Kind::Folder { preview, .. } => preview_grid(w, preview),
         Kind::Add => glyph(&icons::PLUS, false),
-        Kind::Discover => glyph(&icons::COMMUNITY, selected),
+        Kind::Discover => glyph(&icons::COMPASS, selected),
         Kind::Divider => el(),
     }
 }
@@ -201,7 +213,11 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
             _ => None,
         },
     };
-    let rest = if folder { 16.0 } else { ICON / 2.0 };
+    let rest = if matches!(item.kind, Kind::Dm) {
+        ICON / 2.0
+    } else {
+        12.0
+    };
     // A server Discord reports down says so in its tooltip.
     let name = if item.unavailable {
         i18n::fill(tr("{} (unavailable in a Discord outage)"), &[&item.name])
@@ -247,7 +263,7 @@ fn pills(look: &Look, key: &str, marks: &Marks) -> Vec<El> {
             .h(height)
             .radius(2.0)
             .fill(look.text)
-            .absolute(-14.0, (ICON - height) / 2.0)
+            .absolute((ICON - super::WIDTH) / 2.0, (ICON - height) / 2.0)
     };
     if marks.selected {
         return vec![at(PILL_OPEN).key(format!("{key}/pill"))];

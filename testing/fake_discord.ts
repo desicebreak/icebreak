@@ -110,6 +110,9 @@
 // with op 15: VP8 or, after POST /_control/stream-codec with "h264", H264;
 // with "h265", "av1" or "vp9", that codec to viewers that decode it, and
 // H264 to the rest.
+// GET /reporting/menu/message is the menu a report of a message walks, and
+// POST /reporting/message files one, which GET /_control/reports lists;
+// POST /_control/report-refuse?count=N refuses the next N.
 // Alice has a DM with Bob, whose last two messages she hasn't read, and a
 // group DM, "Weekend plans", with Bob and Carol. POST /_control/dm makes Dave
 // write to her, opening a DM with her the first time, and POST
@@ -132,7 +135,11 @@
 // GET /users/@me/mentions lists the messages that mentioned her, newest
 // first: 1 to 100 with `limit`, before a message with `before`, in one server
 // with `guild_id`, and with role and @everyone mentions as `roles` and
-// `everyone` say.
+// `everyone` say. GET /users/@me/saved-messages lists her bookmarks and
+// reminders, and PUT and DELETE /users/@me/saved-messages/{channel}/{message}
+// save one, with or without `due_at`, and forget it, with
+// SAVED_MESSAGE_CREATE and SAVED_MESSAGE_DELETE; GET /_control/saved-messages
+// lists what was sent.
 // GET /channels/{id}/messages/search finds a DM's messages by their text, 25 at
 // a time, and GET /guilds/{id}/messages/search a server's, in the channels
 // channel_id names or in all of them; both take author_id, mentions, has
@@ -221,7 +228,10 @@
 // come from /stickers/ too, so the sticker picker has both. `--nitro` gives
 // Alice Nitro,
 // so every server's emoji are hers to use, and `--cdn-delay MS` makes each
-// emoji and sticker take that long, as a round trip to the real CDN does. POST /_control/showcase makes
+// emoji and sticker take that long, as a round trip to the real CDN does.
+// GET /guilds/{id}/top-emojis ranks "Server"'s custom emoji, the newest first,
+// and GET /_control/top-emoji-asks lists the servers asked about.
+// POST /_control/showcase makes
 // Bob post a spoiler, custom emoji, stickers, a GIF, a spoilered picture and a reply
 // to the start of #general's history, and Alice block Dave, who then posts.
 // GET /guilds/{id}/preview answers what the card of one of its emoji shows:

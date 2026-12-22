@@ -38,11 +38,10 @@ fn tool(
         .help(label)
         .focusable(true)
         .px(6.0)
-        .h(30.0)
+        .h(32.0)
         .gap(6.0)
         .center()
         .radius(6.0)
-        .fill(if lit { look.active } else { look.chat })
         .hover(look.hover)
         .child(icons::draw(
             icon,
@@ -116,6 +115,11 @@ pub fn close_side_panels(w: &mut Window) {
     }
 }
 
+/// The same condition places the button and anchors its popover.
+pub(super) fn offers_pins(room: &ChatRoom) -> bool {
+    room.capabilities.contains(Capability::Pins) && !room.forum
+}
+
 /// The pins panel opens or closes.
 pub fn toggle_pins(w: &mut Window) {
     let open = w.client.state().pins.is_some();
@@ -171,7 +175,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         .gap(8.0)
         .items_center()
         .min_w(0.0)
-        .child(icons::draw(glyph, 22.0, look.faint))
+        .child(icons::draw(glyph, 24.0, look.muted))
         .child(
             text(room.name.clone())
                 .font(type_::TITLE)
@@ -247,7 +251,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| w.areas.messages.bell = !w.areas.messages.bell,
         ));
     }
-    if room.capabilities.contains(Capability::Pins) && !room.forum {
+    if offers_pins(room) {
         let open = state.pins.is_some();
         tools.push(tool(
             w,
@@ -286,10 +290,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         ));
     }
     if state.lists_members() {
-        let active = members
-            && state.profile.is_none()
-            && state.pins.is_none()
-            && state.search_shown().is_none();
+        let active = members && state.profile.is_none() && state.search_shown().is_none();
         let label = if active {
             tr("Hide member list")
         } else {
@@ -345,8 +346,9 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         row()
             .key("conversation/header")
             .w_full()
-            .h(48.0)
-            .px(16.0)
+            .h(49.0)
+            .pl(12.0)
+            .pr(8.0)
             .gap(8.0)
             .items_center()
             .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Header))
@@ -358,28 +360,58 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     }
     if state.search_place().is_some() {
         let words = search_label(w, room);
-        header = header.child(
-            text_input(&w.search_input, type_::SMALL)
-                .key("search/input")
+        // A trailing action overlays the reserved padding. Replacing the
+        // magnifier with Clear must not move any tool or the filter anchor.
+        let action = if w.search_input.text.is_empty() {
+            row()
+                .key("search/magnifier")
+                .role("button")
                 .label(&words)
-                .placeholder(words, look.faint)
-                .align_y(Align::Center)
-                .color(look.text)
-                .w(180.0)
-                .h(30.0)
-                .px(10.0)
-                .radius(6.0)
-                .fill(look.field)
-                .on_edit(|w: &mut Window| &mut w.search_input)
-                .on_input_key(|w: &mut Window, event, tx| w.search_key(event, tx))
-                .on_submit(|w: &mut Window, _| {
-                    let text = w.search_input.text.clone();
-                    w.run_search(text);
-                }),
+                .size(26., 26.)
+                .center()
+                .child(icons::draw(&icons::SEARCH, 16., look.secondary))
+                .on_press(|_: &mut Window, tx: &mut Tx| tx.focus_when_shown("search/input", false))
+        } else {
+            super::chrome::search::clear(w)
+        };
+        let field = text_input(&w.search_input, type_::SMALL)
+            .key("search/input")
+            .label(&words)
+            .placeholder(words, look.muted)
+            .align_y(Align::Center)
+            .color(look.text)
+            .w_full()
+            .h_full()
+            .pl(10.)
+            .pr(32.)
+            .radius(8.0)
+            .border(1., look.line)
+            .fill(look.chat)
+            .on_edit(|w: &mut Window| &mut w.search_input)
+            .on_input_key(|w: &mut Window, event, tx| w.search_key(event, tx))
+            .on_submit(|w: &mut Window, _| {
+                let text = w.search_input.text.clone();
+                w.run_search(text);
+            });
+        header = header.child(
+            row()
+                .w(244.)
+                .ml(4.0)
+                .shrink()
+                .min_w(96.)
+                .h(32.)
+                .child(field)
+                .child(
+                    row()
+                        .absolute(0., 0.)
+                        .w_full()
+                        .h_full()
+                        .items_center()
+                        .justify_end()
+                        .pr(3.)
+                        .child(action),
+                ),
         );
-        if !w.search_input.text.is_empty() {
-            header = header.child(super::chrome::search::clear(w));
-        }
     }
     // The title bar holds them while it shows Discord's parts (`view/title_bar.rs`).
     let header = if w.areas.titlebar.parts.get() {

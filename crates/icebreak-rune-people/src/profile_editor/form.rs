@@ -1,7 +1,7 @@
 //! Settings' Profiles: the editor of this account's profile as a form, the
 //! main profile's or one server's, with the card it makes beside it. Each
-//! text and picture sits under its heading, a locked one with Nitro's
-//! offer, as Discord's own Profiles page has them.
+//! text and picture sits under its heading; one this account can't use is
+//! greyed, with a line saying it needs Nitro.
 
 use crate::profile_editor::WindowProfileEditor;
 use icebreak_app_state::{Action, BIO_LIMIT, PlaceAction, ProfileEditor, ProfileText};
@@ -11,7 +11,9 @@ use icebreak_text::i18n::tr;
 use rune::{El, col, row, text, text_input};
 
 use super::{
-    EditorUi, SWATCHES, Tab, core, page_editor, parse_colour, preview,
+    EditorUi, SWATCHES, Tab,
+    card::{LOCKED, needs_nitro},
+    core, page_editor, parse_colour, preview,
     servers::{server_choice, shown, tab_head},
     too_long,
 };
@@ -31,7 +33,7 @@ fn section(look: &Look, heading: &str, locked: bool, parts: Vec<El>) -> El {
     let mut head = row()
         .gap(6.0)
         .items_center()
-        .child(form::heading(look, &heading.to_uppercase()));
+        .child(text(heading.to_owned()).font(type_::ROW).color(look.text));
     if locked {
         head = head.child(rune::icon(&icons::LOCK, 14.0).color(look.muted));
     }
@@ -42,8 +44,8 @@ fn section(look: &Look, heading: &str, locked: bool, parts: Vec<El>) -> El {
         })
 }
 
-/// A picture's buttons: Change, which a locked one makes an offer of
-/// Nitro, and Reset where there is one to go back from.
+/// A picture's buttons: Change, greyed where this account can't use it, and
+/// Reset where there is one to go back from.
 pub(super) fn picture_buttons(
     w: &Window,
     core: &ProfileEditor,
@@ -65,11 +67,7 @@ pub(super) fn picture_buttons(
         (ProfilePicture::Banner, false) => tr("Reset Banner"),
     };
     let mut buttons = row().gap(8.0).items_center();
-    let enabled = if may {
-        ready && core.reading.is_none()
-    } else {
-        true
-    };
+    let enabled = may && ready && core.reading.is_none();
     let mut change = row()
         .key(format!("profile-editor/{name}-change"))
         .role("button")
@@ -80,23 +78,9 @@ pub(super) fn picture_buttons(
         .center()
         .radius(6.0)
         .fill(look.accent.alpha(if enabled { 1.0 } else { 0.5 }))
-        .child(
-            text(if may {
-                change.to_owned()
-            } else {
-                format!("🔒 {change}")
-            })
-            .font(type_::ROW)
-            .color(look.on_accent),
-        );
+        .child(text(change).font(type_::ROW).color(look.on_accent));
     if enabled {
-        change = change.on_press(move |w: &mut Window| {
-            if may {
-                w.pick_profile_picture(kind);
-            } else {
-                w.dispatch(Action::Place(PlaceAction::UnlockNitro));
-            }
-        });
+        change = change.on_press(move |w: &mut Window| w.pick_profile_picture(kind));
     }
     buttons = buttons.child(change);
     if may && core.resettable(kind) {
@@ -117,6 +101,9 @@ pub(super) fn picture_buttons(
         buttons = buttons.child(reset_button);
     }
     let mut parts = col().w_full().gap(6.0).child(buttons);
+    if !may && !core.loading() {
+        parts = parts.child(needs_nitro(look, &format!("profile-editor/{name}-nitro")));
+    }
     if reading {
         parts = parts.child(form::note(look, tr("Reading the picture...")));
     }
@@ -230,9 +217,6 @@ fn fields(w: &Window, core: &ProfileEditor) -> El {
             },
         ));
     }
-    if !main && !core.nitro() {
-        parts.push(super::card::nitro_offer(w, core));
-    }
     // The main profile's name is a display name, a server's a nickname that
     // goes by the display name while empty.
     let own = core.profile.as_ref().map(|profile| &profile.fallback);
@@ -311,11 +295,15 @@ fn fields(w: &Window, core: &ProfileEditor) -> El {
         parts.push(theme_section(w, core, ui));
     }
     let may_bio = core.may_write(ProfileText::Bio);
+    let mut bio = vec![bio_field(w, core, ready && may_bio)];
+    if !may_bio && !core.loading() {
+        bio.push(needs_nitro(look, "profile-editor/bio-nitro"));
+    }
     parts.push(section(
         look,
         tr("About me"),
         !may_bio && !core.loading(),
-        vec![bio_field(w, core, ready && may_bio)],
+        bio,
     ));
     if main {
         parts.push(form::note(
@@ -331,62 +319,58 @@ fn fields(w: &Window, core: &ProfileEditor) -> El {
         .fold(col().w_full().gap(16.0), |page, part| page.child(part))
 }
 
-/// The theme's two colours, as codes, or Nitro's offer where it's locked.
+/// The theme's two colours, as codes; greyed where this account can't set
+/// them.
 fn theme_section(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
     let look = &w.look;
-    let locked = !core.may_write(ProfileText::ThemeTop) && !core.loading();
-    let body = if locked {
-        let label = if core.upgrade() {
-            tr("Upgrade Nitro")
-        } else {
-            tr("Unlock with Nitro")
-        };
-        small_button(
-            look,
-            "profile-editor/theme-nitro",
-            label,
-            Kind::Primary,
-            |w| w.dispatch(Action::Place(PlaceAction::UnlockNitro)),
-        )
-    } else {
-        let handle = |edit: &rune::TextEdit,
-                      key: &'static str,
-                      label: &str,
-                      find: fn(&mut Window) -> &mut rune::TextEdit| {
-            let swatch = parse_colour(&edit.text).map_or(look.raised, rgb);
-            col()
-                .gap(6.0)
-                .child(text(label).font(type_::SMALL).color(look.muted))
-                .child(
-                    row()
-                        .gap(8.0)
-                        .items_center()
-                        .child(
-                            rune::el()
-                                .size(24.0, 24.0)
-                                .radius(7.0)
-                                .border(2.0, rgb(0xffffff))
-                                .fill(swatch),
-                        )
-                        .child(form::field(look, edit, key, label, "#rrggbb", find).w(120.0)),
-                )
-        };
-        row()
-            .gap(24.0)
-            .child(handle(
-                &ui.top.edit,
-                "profile-editor/theme-top",
-                tr("Primary"),
-                |w| &mut w.areas.profile.editor.top.edit,
-            ))
-            .child(handle(
-                &ui.bottom.edit,
-                "profile-editor/theme-bottom",
-                tr("Accent"),
-                |w| &mut w.areas.profile.editor.bottom.edit,
-            ))
+    let may = core.may_write(ProfileText::ThemeTop);
+    let locked = !may && !core.loading();
+    let handle = |edit: &rune::TextEdit,
+                  key: &'static str,
+                  label: &str,
+                  find: fn(&mut Window) -> &mut rune::TextEdit| {
+        let swatch = parse_colour(&edit.text).map_or(look.raised, rgb);
+        let field = text_field(look, edit, key, label, "#rrggbb", find, may);
+        col()
+            .gap(6.0)
+            .child(text(label).font(type_::SMALL).color(look.muted))
+            .child(
+                row()
+                    .gap(8.0)
+                    .items_center()
+                    .child(
+                        rune::el()
+                            .size(24.0, 24.0)
+                            .radius(7.0)
+                            .border(2.0, rgb(0xffffff))
+                            .fill(swatch),
+                    )
+                    .child(field.w(120.0)),
+            )
     };
-    section(look, tr("Profile theme"), locked, vec![body])
+    let mut handles = row()
+        .gap(24.0)
+        .child(handle(
+            &ui.top.edit,
+            "profile-editor/theme-top",
+            tr("Primary"),
+            |w| &mut w.areas.profile.editor.top.edit,
+        ))
+        .child(handle(
+            &ui.bottom.edit,
+            "profile-editor/theme-bottom",
+            tr("Accent"),
+            |w| &mut w.areas.profile.editor.bottom.edit,
+        ));
+    let mut body = Vec::new();
+    if locked {
+        handles = handles.dim(LOCKED);
+        body.push(handles);
+        body.push(needs_nitro(look, "profile-editor/theme-nitro"));
+    } else {
+        body.push(handles);
+    }
+    section(look, tr("Profile theme"), locked, body)
 }
 
 /// A single-line text field, locked while it can't be changed.
@@ -495,7 +479,7 @@ pub fn page(w: &Window) -> El {
         Some(core) => {
             let preview = col()
                 .gap(8.0)
-                .child(form::heading(look, tr("PREVIEW")))
+                .child(form::heading(look, tr("Preview")))
                 .child(preview(w, core, PREVIEW));
             page = page.child(
                 row()

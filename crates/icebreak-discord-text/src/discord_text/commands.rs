@@ -112,6 +112,9 @@ pub fn command(
     let Some(command) = own_profile::command(command, discord, events) else {
         return;
     };
+    let Some(command) = super::reporting::command(command, discord, events) else {
+        return;
+    };
     let Some(command) = super::connected_apps::command(command, discord, events) else {
         return;
     };
@@ -141,6 +144,9 @@ pub fn command(
         return;
     };
     let Some(command) = super::stickers::command(command, discord, events) else {
+        return;
+    };
+    let Some(command) = super::top_emojis::command(command, discord, events) else {
         return;
     };
     let Some(command) = super::interactions::command(command, discord, events) else {

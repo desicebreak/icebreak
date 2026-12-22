@@ -189,7 +189,7 @@ fn a_held_send_never_resolves_mentions_against_another_room() {
     original.sender = "@first:test".into();
     let mut app = with_message(original);
     app.state.drafts.insert("dm".into(), "hi @Bob".into());
-    let expected = app.outgoing_body("dm", "hi @Bob", vec![]);
+    let expected = app.outgoing_body("dm", "hi @Bob", vec![], &[]);
     assert!(expected.contains("@first:test"));
     app.state.aside = Some(icebreak_app_state::state::aside::Aside {
         room: "dm".into(),

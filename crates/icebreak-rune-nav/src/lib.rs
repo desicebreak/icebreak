@@ -7,6 +7,7 @@ pub mod browse;
 pub mod channels;
 pub mod chrome;
 pub mod discover;
+pub mod for_later;
 pub mod inbox;
 pub mod peek;
 pub mod plugins;

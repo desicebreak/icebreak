@@ -25,7 +25,8 @@ pub(super) fn add_friend_view(w: &Window, dialog: &AddFriend) -> rune::El {
     let mut panel = col()
         .key("friends/add")
         .w_full()
-        .padding(20.0)
+        .px(24.0)
+        .py(20.0)
         .gap(7.0)
         .child(text(tr("Add Friend")).font(type_::TITLE).color(look.text))
         .child(

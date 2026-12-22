@@ -39,7 +39,10 @@ mod incident_actions;
 mod new;
 mod profile;
 mod read_json;
+mod reporting;
+mod saved_messages;
 mod sign_in;
+mod top_emojis;
 
 pub(crate) use game_list::*;
 pub use read_json::*;

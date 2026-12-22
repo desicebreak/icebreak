@@ -154,6 +154,7 @@ impl WindowShortcuts for Window {
         let state = self.client.state();
         self.settings.open
             || self.picker.open
+            || self.composer_tools.apps_open
             || state.switcher.is_some()
             || state.viewer.is_some()
             || self.areas.menus.menu.is_some()

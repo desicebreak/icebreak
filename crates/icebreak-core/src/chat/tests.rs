@@ -128,10 +128,10 @@ fn sends_custom_emoji_in_discords_form() {
     ];
     assert_eq!(
         wire_emoji(
-            "gg :pog: :party::pog: `:pog:` <:pog:5> :nope: 10:30:45",
+            "gg :pog: :party::pog~1: `:pog:` <:pog:5> :pog~2: 10:30:45",
             &usable
         ),
-        "gg <:pog:5> <a:party:6><:pog:5> `:pog:` <:pog:5> :nope: 10:30:45"
+        "gg <:pog:5> <a:party:6><:pog:7> `:pog:` <:pog:5> :pog~2: 10:30:45"
     );
 }
 

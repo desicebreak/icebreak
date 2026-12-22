@@ -34,6 +34,7 @@ pub trait CommandsQueries {
 #[doc(hidden)]
 pub trait CommandsActions {
     /// [`OverlayAction::SlashQuery`], [`OverlayAction::PickCommand`],
+    /// [`OverlayAction::WriteCommand`],
     /// [`OverlayAction::SetCommandOption`], [`OverlayAction::FocusCommandOption`],
     /// [`OverlayAction::CloseCommand`], [`OverlayAction::RunAppCommand`] and
     /// [`OverlayAction::AskAppCommands`].
@@ -132,6 +133,9 @@ impl CommandsActions for Application {
         match action {
             OverlayAction::SlashQuery(query) => self.slash_query_action(query),
             OverlayAction::PickCommand(index) => self.pick_command(index),
+            OverlayAction::WriteCommand { command, path } => {
+                self.write_chosen_command(&command, &path)
+            }
             OverlayAction::SetCommandOption { index, value } => {
                 self.set_command_option(index, value)
             }

@@ -34,6 +34,14 @@ pub enum Effect {
     ListDevices,
     /// Stop the backend, which ran only for a sign-in that stopped.
     Stop,
+    /// Read this text aloud, in place of whatever is being read; its end
+    /// comes back through `speech_ended` with `id`.
+    Speak {
+        id: u64,
+        text: String,
+    },
+    /// Stop reading aloud.
+    StopSpeaking,
     /// Open this web page in the browser.
     OpenPage(String),
     /// Ask before opening this address outside Icebreak, as a masked link

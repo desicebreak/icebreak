@@ -74,7 +74,7 @@ impl PluginsCallsChat for Application {
             } => {
                 // Wired as a send is: `@Name` and `:emoji:` become Discord's
                 // `<@id>` and `<:name:id>`, and raw tags go as they are.
-                let body = self.outgoing_body(&room, &body, Vec::new());
+                let body = self.outgoing_body(&room, &body, Vec::new(), &[]);
                 (
                     vec![AppEffect::Backend(Command::Room(RoomCommand::Edit {
                         room,

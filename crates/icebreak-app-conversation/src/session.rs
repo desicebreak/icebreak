@@ -1,5 +1,6 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
+use crate::report::ReportActions;
 use crate::*;
 
 #[doc(hidden)]
@@ -69,6 +70,13 @@ impl SessionActions for Application {
             Command::Media(MediaCommand::Pictures(_) | MediaCommand::CancelPictures(_)) => {
                 return;
             }
+            // The report's dialog says so itself, with a way to try again.
+            Command::Room(RoomCommand::ReportMenu { request, .. }) => {
+                self.report_menu_arrived(*request, Err(STOPPED.into()));
+            }
+            Command::Room(RoomCommand::Report { request, .. }) => {
+                self.report_sent(*request, Err(STOPPED.into()));
+            }
             // The backend's start sends the preference again.
             Command::Account(AccountCommand::ShowHiddenChannels(_)) => return,
             Command::Voice(_) => {
@@ -128,9 +136,11 @@ impl SessionActions for Application {
         let reset_version = self.state.reset_version.wrapping_add(1);
         let people_changes = self.state.people_changes.wrapping_add(1);
         let reaction_uses = std::mem::take(&mut self.reaction_uses);
+        let emoji_drawn = self.emoji_drawn;
         let pinned = std::mem::take(&mut self.state.pinned);
         *self = Self::default();
         self.reaction_uses = reaction_uses;
+        self.emoji_drawn = emoji_drawn;
         self.state.pinned = pinned;
         self.state.selection_version = selection_version;
         self.state.reset_version = reset_version;

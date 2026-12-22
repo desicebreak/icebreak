@@ -26,6 +26,8 @@ use icebreak_rune_kit::{
 /// A theme tile's width and its small window's height.
 const TILE: f32 = 132.0;
 const SAMPLE: f32 = 64.0;
+/// The buttons beside the Theme card's title.
+const HEAD_BUTTON: f32 = 38.0;
 
 /// How the last import, export or copy went, in the danger's ink if it
 /// failed.
@@ -42,7 +44,7 @@ pub(super) fn note(w: &Window) -> Option<El> {
 }
 
 pub(in crate::settings) fn page(w: &Window) -> El {
-    let mut page = col().w_full().gap(14.0);
+    let mut page = col().w_full().gap(32.0);
     if let Some(note) = note(w) {
         page = page.child(note);
     }
@@ -143,31 +145,40 @@ fn theme_card(w: &Window) -> El {
     let look = &w.look;
     let ui = &w.areas.themes;
     let mut actions = row()
-        .gap(6.0)
-        .child(small_button(
+        .gap(8.0)
+        .child(
+            small_button(
+                look,
+                "settings/theme/browse",
+                tr("Browse themes"),
+                Kind::Plain,
+                |w| {
+                    w.areas.themes.tab = Tab::Installed;
+                    w.show_section(Section::Themes);
+                },
+            )
+            .h(HEAD_BUTTON),
+        )
+        .child(
+            small_button(
+                look,
+                "settings/theme/import",
+                tr("Import"),
+                Kind::Plain,
+                |w| w.areas.themes.import_open = !w.areas.themes.import_open,
+            )
+            .h(HEAD_BUTTON),
+        );
+    actions = actions.child(
+        small_button(
             look,
-            "settings/theme/browse",
-            tr("Browse themes"),
+            "settings/theme/new",
+            tr("New theme"),
             Kind::Plain,
-            |w| {
-                w.areas.themes.tab = Tab::Installed;
-                w.show_section(Section::Themes);
-            },
-        ))
-        .child(small_button(
-            look,
-            "settings/theme/import",
-            tr("Import"),
-            Kind::Plain,
-            |w| w.areas.themes.import_open = !w.areas.themes.import_open,
-        ));
-    actions = actions.child(small_button(
-        look,
-        "settings/theme/new",
-        tr("New theme"),
-        Kind::Plain,
-        super::editor::new_theme,
-    ));
+            super::editor::new_theme,
+        )
+        .h(HEAD_BUTTON),
+    );
     let mut rows = Vec::new();
     if ui.import_open {
         rows.push(
@@ -248,7 +259,7 @@ fn theme_card(w: &Window) -> El {
                     .strip_prefix(heading)
                     .and_then(|suffix| suffix.strip_prefix(' '))
                     .unwrap_or(built_in.name);
-                tile(w, built_in.id, label, &built_in.theme, false)
+                swatch(w, built_in.id, label, &built_in.theme)
             })
             .collect();
         rows.extend(group(w, heading, tiles));
@@ -282,12 +293,50 @@ fn theme_card(w: &Window) -> El {
     form::card_with(w, Card::Theme, Some(actions), rows)
 }
 
+/// The square previews the chat and sidebar colours. Custom themes keep
+/// their larger, labelled tile with an edit button.
+fn swatch(w: &Window, id: &str, name: &str, colours: &palette::Theme) -> El {
+    let look = &w.look;
+    let sample = Look::of(colours);
+    let current = super::chosen_id(w) == id;
+    let chosen = id.to_owned();
+    let mut tile = row()
+        .key(format!("settings/theme/{id}"))
+        .role("button")
+        .label(name)
+        .help(name)
+        .focusable(true)
+        .size(48., 48.)
+        .radius(8.)
+        .gradient(sample.sidebar, sample.chat)
+        .border(
+            if current { 2. } else { 1. },
+            if current { look.accent } else { look.line },
+        )
+        .on_press(move |w: &mut Window| {
+            w.areas.themes.note = None;
+            super::choose(w, &chosen);
+        });
+    if current {
+        tile = tile.child(
+            row()
+                .size(18., 18.)
+                .radius(9.)
+                .absolute(36., -8.)
+                .center()
+                .fill(look.accent)
+                .child(icons::draw(&icons::CHECK, 12., look.on_accent)),
+        );
+    }
+    tile
+}
+
 /// A family's tiles under its name; nothing while the filter leaves none.
 fn group(w: &Window, heading: &str, tiles: Vec<El>) -> Option<El> {
     if tiles.is_empty() {
         return None;
     }
-    let mut grid = row().w_full().gap(10.0).flex_wrap();
+    let mut grid = row().w_full().gap(8.0).flex_wrap();
     for tile in tiles {
         grid = grid.child(tile);
     }
@@ -296,11 +345,11 @@ fn group(w: &Window, heading: &str, tiles: Vec<El>) -> Option<El> {
             .w_full()
             .px(12.0)
             .py(6.0)
-            .gap(6.0)
+            .gap(10.0)
             .child(
                 text(heading.to_owned())
-                    .font(type_::SMALL)
-                    .color(w.look.muted),
+                    .font(type_::MENU)
+                    .color(w.look.text),
             )
             .child(grid),
     )

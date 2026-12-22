@@ -205,6 +205,9 @@ impl WindowDesktop for Window {
             if let Some(bytes) = asked.picture {
                 self.copy_picture(bytes);
             }
+            if let Some(order) = asked.speech {
+                crate::speech::read_aloud(self, order);
+            }
         }
         if let Some(tray) = &self.around.tray {
             let shown = (

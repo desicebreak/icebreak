@@ -54,8 +54,6 @@ pub trait ProfileEditorActions {
     fn undo_profile_edits(&mut self);
     fn save_profile(&mut self) -> Vec<Effect>;
     fn profile_saved(&mut self, server: Option<String>, result: Result<(), String>) -> Vec<Effect>;
-    /// Opens Discord's Nitro page, from the editor's offer.
-    fn unlock_nitro(&self) -> Vec<Effect>;
 }
 
 trait ProfileEditorHelpers {
@@ -63,8 +61,6 @@ trait ProfileEditorHelpers {
     fn premium_type(&self) -> u8;
 }
 
-/// Where Discord's client sends someone to get Nitro.
-const NITRO_PAGE: &str = "https://discord.com/nitro";
 impl ProfileEditorActions for Application {
     fn edit_profile(&mut self, page: bool) -> Vec<Effect> {
         if self.state.discord().user.is_none() {
@@ -442,13 +438,6 @@ impl ProfileEditorActions for Application {
         vec![Effect::Backend(Command::Account(
             AccountCommand::OwnProfile { server },
         ))]
-    }
-
-    fn unlock_nitro(&self) -> Vec<Effect> {
-        if self.state.profile_editor.is_none() {
-            return vec![];
-        }
-        vec![Effect::OpenPage(NITRO_PAGE.into())]
     }
 }
 

@@ -38,7 +38,6 @@ class FontNoticesTest(unittest.TestCase):
             package = root / "package"
             package.mkdir()
             (root / "LICENSE.md").write_text("libwebrtc license")
-            (asset_licenses / "LICENSE-emojibase.txt").write_text("emojibase license")
             attribution = root / "docs/third-party"
             attribution.mkdir(parents=True)
             (attribution / "fonts.md").write_text("font provenance")

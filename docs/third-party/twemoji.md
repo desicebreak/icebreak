@@ -7,7 +7,8 @@ The window draws emoji in `assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf`,
 sequences in it. The file is copied as published and the window carries it
 (`crates/icebreak-rune-kit/src/fonts.rs`; how it's registered and why only the
 emoji the text holds are read is there). An emoji newer than Unicode 14.0 isn't
-in it, so Rune draws it with the system's emoji font.
+in it, so Rune draws it with the system's emoji font, except a joined sequence
+whose parts Twemoji has, which it draws as those parts.
 
 ## Licence
 
@@ -34,6 +35,7 @@ other dependencies' in each package's `licenses/` folder and `THIRD-PARTY.json`.
 
 Replace `assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf` with the new
 release's `Twemoji.Mozilla.ttf` and `assets/licenses/twemoji/LICENSE-TWEMOJI-COLR.md`
-with its `LICENSE.md`. Update the release and Twemoji version on this page and
+with its `LICENSE.md`. Set `BUNDLED` in `scripts/discord-emoji-names` to the
+Unicode version the new font draws, and run it. Update the release and Twemoji version on this page and
 `version` in `scripts/release_package.py`. If the font's family name changes,
 `TWEMOJI` in `crates/icebreak-rune-kit/src/fonts.rs` follows it.

@@ -39,6 +39,7 @@ optdepends=(
   'libxfixes: screen sharing on X11'
   'libxrandr: screen sharing on X11'
   'intel-media-driver: encoding streams on Intel GPUs'
+  'speech-dispatcher: Speak Message'
 )
 makedepends=(cargo clang cmake git llvm21 nasm pkgconf protobuf)
 options=(!lto)

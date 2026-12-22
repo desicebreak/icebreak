@@ -4,7 +4,9 @@
 
 A person's row is built from their face (avatar, decoration,
 presence), their name in its style, and a line under it. The
-member list and the DMs build on it.
+member list and the DMs build on it. Presence sits above decorations.
+Online is a solid dot, idle a crescent, Do Not Disturb a minus sign,
+offline a ring, and mobile-only a phone.
 
 - In a channel or group DM, the member list opens beside the chat at
   1000 logical pixels or wider. Below that width it starts closed. The
@@ -12,17 +14,19 @@ member list and the DMs build on it.
   keeps the choice and moves an open list between those two positions.
 - The member list (`crates/icebreak-rune-people/src/members.rs`) shows role groups with
   their counts, the offline section, each member's decoration, nameplate,
-  name style, server tag, role icon, boosting gem, timeout clock and
-  activity line (one's own row shows what this account shares now, the
-  Spotify it follows or the game it found, since Discord's list doesn't
-  send that back, and is made again when that changes); the nameplate
-  and the decoration play under the pointer
-  or while their card is open. Over the list, a server's Activity panel
-  shows the first three cards of Discord's activity feed (what each person
-  plays, listens to or watches, and since when); its eye hides the cards,
-  kept in `layout.toml`, and its arrow opens the whole feed. Under it a
-  note and placeholder rows show while the list loads. The rows fade into
-  the roster when it arrives. The note also reports a failure or an empty
+  display name colours, server tag, role icon, boosting gem, timeout clock
+  and activity line. A custom status with words takes that line; otherwise a
+  game being played shows as a green controller and its name, an emoji-only
+  status after it. Role gradients take priority over display name colours.
+  Appearance controls decorations, nameplates, tags and colour treatments.
+  The window requests stills for visible members and asks for moving
+  collectibles on hover when animation is enabled.
+  Above the roster, Activity shows three cards with a member, title, time
+  and artwork. A live presence image takes priority over the feed thumbnail.
+  Select a card to open the profile. The eye saves card visibility across
+  restarts. The arrow expands the feed in a scrollable area that leaves
+  room for the member list. Placeholder rows reserve space while members
+  load. A note reports a failure or an empty
   roster. A Discord server channel's list is sized to everyone in it, a
   line for each row of Discord's list (`AppState::member_rows`), with a
   placeholder row (a face's circle and a name's bar; a circle in a grid or
@@ -48,7 +52,7 @@ member list and the DMs build on it.
   Profile, Mention, Message, Call, Add Note,
   the friend and block choices, Mute, Timeout, Kick and Ban by name, Pin,
   and Copy ID, each row with its icon (one icon for a
-  choice in every menu that offers it). Roles, Invite to server, Mute and Apps open submenus built
+  choice in every menu that offers it). Roles, Invite to Server, Mute and Apps open submenus built
   as the menu opens: the server's roles this account may give or take
   (ticked where held, each tick sent at once with the menu kept open), the
   servers to invite them to, how long to mute their DM, and the open
@@ -176,24 +180,26 @@ member list and the DMs build on it.
   unsaved-changes bar offers Reset and Save Changes, which waits while a text is
   too long or a picture is read. Escape ends the editing, closes what's
   open, then the editor.
-- The friends list (`crates/icebreak-rune-people/src/friends.rs`, the Requests screen in
+- The friends list (`crates/icebreak-rune-people/src/friends.rs`, Pending in
   `crates/icebreak-rune-people/src/requests.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
-  header's Online, All and Pending tabs (Pending goes to Requests), Add Friend, which
-  takes the list's place with Discord's Add Friend page (below), and at its end a button for a
-  new group DM, which opens the same chooser as a new message; under it,
-  once some account is blocked or ignored, a note that they are in the
-  settings ("Go to Settings"). Dismissing the note hides it for this
-  Discord account on this device across restarts. Below it are a search
-  box with a magnifier, a heading
-  ("Online" or "All Friends", an em dash and the count), and each friend
-  with their presence, voice channel (a click goes to it) and status,
-  their avatar decoration (animated while pointed at), ruled apart from 6 px in to
-  20 px short of the right, with a message button and a kebab that opens
-  their menu; a click opens their DM, a right click their menu. Only
-  the rows in view are built. In a window wider than 1200 px,
-  Active Now stands beside it, in a column 30% of the
-  page wide, from 360 to 420 px: friends together in a
+  header spans the list and Active Now. Online and All filter the roster.
+  Add Friend replaces the list and hides Active Now. While friend requests
+  wait, a Pending tab counts the incoming ones; without it, Pending is in
+  the menu on the Friends title, beside Blocked. Message Requests in the
+  sidebar opens the same Pending page: incoming requests and message
+  requests, sent ones, and spam folded away, in the friends' rows with
+  round Accept and Ignore or Cancel buttons, filtered by the same search.
+  A new group DM is on the right. Narrow layouts use an icon for Add
+  Friend, and icons on the right for Blocked and Pending.
+
+  A search box and result count sit above the 62 px rows. Each row shows
+  a name, avatar, presence and status. Click the row or message button to
+  open a DM. Right-click or choose More for the person's menu. The list
+  filters once per view and shares the same matching indices for row keys,
+  visible rows and avatar requests. Windows wider than 1200 px show Active
+  Now in a column below the header, 30% of the page width bounded to
+  360–420 px. It groups friends together in a
   voice channel, in one game party, or each doing something Discord can
   name, a card each, made as Discord's `NowPlayingViewStore` makes them,
   only while the list shows and has that room (narrower, none are made,
@@ -201,7 +207,7 @@ member list and the DMs build on it.
   opens its person's menu, a voice channel's row the channel. Its column
   lies on the conversation's ground, as the member list does, and takes a
   theme's art or glass for the members surface rather than hiding it, each
-  card 16 px round with a lighter head, the person's status dot on their
+  card 12 px round with a lighter head, the person's status dot on their
   avatar, no rules between rows, rows at least 83 px tall and a game's
   icon 24 px.
 - Requests: friend requests and message requests, a person's on one row
@@ -289,3 +295,6 @@ glyph cache. The card shows if the restore fails.
   something else".
 
 Pages the core asks to open (the captcha) open in the browser, never from tests or the private test display.
+
+The line under a name (`status_text.rs`: members, friends, DMs and the account's
+card) draws the custom emoji a status starts with as its picture.

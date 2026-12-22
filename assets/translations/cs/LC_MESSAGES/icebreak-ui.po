@@ -355,7 +355,7 @@ msgstr "Příjmení může mít maximálně {} znaků."
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "A packet of your own"
-msgstr ""
+msgstr "Vlastní paket"
 
 #: crates/icebreak-app-admin/src/server_settings/saving.rs
 msgid "A role icon can't be animated."
@@ -393,12 +393,8 @@ msgstr "Akcent"
 msgid "Accept"
 msgstr "Přijmout"
 
-#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/profile_actions.rs
+#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Accept Friend Request"
-msgstr "Přijmout žádost o přátelství"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Accept friend request"
 msgstr "Přijmout žádost o přátelství"
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
@@ -441,11 +437,11 @@ msgstr "Právě aktivní"
 msgid "Active Now"
 msgstr "Právě aktivní"
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Activities"
 msgstr "Aktivity"
 
-#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/profile_editor/pages.rs
+#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/activity.rs crates/icebreak-rune-people/src/profile_editor/pages.rs
 msgid "Activity"
 msgstr "Aktivita"
 
@@ -505,16 +501,16 @@ msgstr "Přidat bota"
 msgid "Add date"
 msgstr "Přidat datum"
 
-#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/friends_extra.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune-composer/src/picker/tools.rs
+msgid "Add Emoji"
+msgstr "Přidat smajlíka"
+
+#: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-people/src/friends_extra.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Add Friend"
 msgstr "Přidat přítele"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add friend"
-msgstr "Přidat přítele"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add friend nickname"
+msgid "Add Friend Nickname"
 msgstr "Přidat přezdívku kamaráda"
 
 #: crates/icebreak-rune-timeline/src/header.rs
@@ -542,15 +538,15 @@ msgid "Add members"
 msgstr "Přidat členy"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add note"
+msgid "Add Note"
 msgstr "Přidat poznámku"
 
 #: crates/icebreak-rune-people/src/profile_editor/card.rs
 msgid "Add pronouns"
 msgstr "Přidej zájmena"
 
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Add reaction"
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/timeline.rs
+msgid "Add Reaction"
 msgstr "Přidat reakci"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
@@ -566,10 +562,10 @@ msgid "Add tags"
 msgstr "Přidat štítky"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Add to channel list"
+msgid "Add to Channel List"
 msgstr "Přidat na seznam kanálů"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Add to Favorites"
 msgstr "Přidat do oblíbených"
 
@@ -645,7 +641,7 @@ msgstr "Po 10 minutách bez použití Icebreak, jako v Discordu"
 msgid "Age-Restricted Channel"
 msgstr "Kanál s věkovým omezením"
 
-#: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
+#: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "Vše"
 
@@ -1249,10 +1245,6 @@ msgstr "Animovaná ikona se otevře na úrovni zvýšení 1."
 msgid "and {} more"
 msgstr "a {} další"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Animals & nature"
-msgstr "Zvířata a příroda"
-
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "Animovat dekorace a názvy"
@@ -1297,7 +1289,7 @@ msgstr "Pokud teď odejdeš, všechny tebou provedené změny budou ztraceny."
 msgid "Anyone with your token can use your account. Paste it only here, and never share it."
 msgstr "Kdokoli má tvůj token, může používat tvůj účet. Vlož ho pouze sem a nikdy ho s nikým nesdílej."
 
-#: crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-timeline/src/timeline.rs
+#: crates/icebreak-rune-people/src/members/art.rs crates/icebreak-rune-timeline/src/timeline.rs
 msgid "APP"
 msgstr "APP"
 
@@ -1337,11 +1329,7 @@ msgstr "Použít filtry"
 msgid "Apply, update or remove the themes you have."
 msgstr "Přiřaď, aktualizuj nebo odstraň styl."
 
-#: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "APPS"
-msgstr "Aplikace"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Apps"
 msgstr "Aplikace"
 
@@ -1413,7 +1401,7 @@ msgstr "Požádej o novou pozvánku"
 msgid "Attach Files"
 msgstr "Přiložit soubory"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-timeline/src/aside.rs crates/icebreak-rune-timeline/src/forum/post_form.rs
+#: crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-timeline/src/aside.rs crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Attach files"
 msgstr "Přiložit soubory"
 
@@ -1469,7 +1457,7 @@ msgstr "Avatar a vzhled"
 msgid "Average ping:"
 msgstr "Průměrná zpoždění:"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/menu/mod.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Back"
 msgstr "Zpět"
 
@@ -1553,11 +1541,15 @@ msgstr "Přenosová rychlost"
 msgid "Block"
 msgstr "Zablokovat"
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Block {}"
+msgstr "Zablokovat uživatele {}"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Block {}?"
 msgstr "Zablokovat {}?"
 
-#: crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-people/src/friends.rs
 msgid "Blocked"
 msgstr "Blokováno"
 
@@ -1572,10 +1564,6 @@ msgstr "Zpráva byla zablokována"
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "Blocked user"
 msgstr "Zablokovaný uživatel"
-
-#: crates/icebreak-rune-people/src/friends.rs
-msgid "Blocked — {}"
-msgstr "Zablokováno – {}"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Blocking {} also removes them as a friend. Their messages show collapsed, and they can't message you."
@@ -1592,6 +1580,14 @@ msgstr "rozmazané"
 #: crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-people/src/profile_editor/pages.rs
 msgid "Board"
 msgstr "Nástěnka"
+
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Bookmark a message or set a reminder from its menu."
+msgstr "Uložte zprávu do záložek nebo nastavte připomínku z její nabídky."
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Bookmark Message"
+msgstr "Přidat zprávu do záložek"
 
 #: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "Boost Goal"
@@ -1625,7 +1621,7 @@ msgstr "Procházet"
 msgid "Browse Channels"
 msgstr "Procházet kanály"
 
-#: crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune-nav/src/sidebar_top.rs
 msgid "Browse channels"
 msgstr "Procházet kanály"
 
@@ -1689,7 +1685,7 @@ msgstr "Přehled kamerového záznamu"
 msgid "CAMERAS"
 msgstr "KAMERY"
 
-#: crates/icebreak-rune-calls/src/call/dm.rs crates/icebreak-rune-composer/src/commands.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/chrome/modal.rs crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/requests.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-plugins-ui/src/safe_mode.rs crates/icebreak-rune-server-admin/src/channel_settings/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/ownership.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/about.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+#: crates/icebreak-rune-calls/src/call/dm.rs crates/icebreak-rune-composer/src/commands.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/chrome/modal.rs crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/requests.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-plugins-ui/src/safe_mode.rs crates/icebreak-rune-server-admin/src/channel_settings/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/ownership.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/about.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Cancel"
 msgstr "Zrušit"
 
@@ -1706,7 +1702,7 @@ msgid "Cancel Event"
 msgstr "Zrušit událost"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Cancel friend request"
+msgid "Cancel Friend Request"
 msgstr "Zrušit žádost o přátelství"
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
@@ -1750,16 +1746,12 @@ msgid "Change Display Name Style"
 msgstr "Změnit styl zobrazovaného jména"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Change friend nickname"
+msgid "Change Friend Nickname"
 msgstr "Změnit přezdívku kamaráda"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Change Nickname"
 msgstr "Změna přezdívky"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Change nickname"
-msgstr "Měnit přezdívku"
 
 #: crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Change Server Icon"
@@ -1862,6 +1854,10 @@ msgid "Checking for updates…"
 msgstr "Kontrolování aktualizací…"
 
 #: crates/icebreak-rune-settings/src/signin.rs
+msgid "Checking the code..."
+msgstr "Kontroluji kód..."
+
+#: crates/icebreak-rune-settings/src/signin.rs
 msgid "Checking the token..."
 msgstr "Kontroluji token..."
 
@@ -1953,6 +1949,10 @@ msgstr "Vybrat ikonu role"
 msgid "Choose what to share"
 msgstr "Vybrat, co sdílet"
 
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Choosing another command drops what you've written for /{}."
+msgstr "Vybráním jiného příkazu se zahodí, co jste napsali pro /{}."
+
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "Chosen device"
 msgstr "Vybrané zařízení"
@@ -2013,7 +2013,7 @@ msgstr "Klikni, abys viděl, co je nového."
 msgid "Clicks, hovers, menus and send. Only while Icebreak is in front, never in Do Not Disturb."
 msgstr "Kliknutí, přesun, menu a odeslání. Pouze, když je Icebreak v předním plánu, nikdy v Režimu nezachytávání."
 
-#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/profile_kit.rs crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-plugins-ui/src/slots.rs crates/icebreak-rune-server-admin/src/boosts.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-settings/src/settings/mod.rs crates/icebreak-rune-timeline/src/forum/post_form.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/reactions.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-kit/src/profile_kit.rs crates/icebreak-rune-kit/src/uploads.rs crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-nav/src/inbox.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/name_style.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_full.rs crates/icebreak-rune-plugins-ui/src/slots.rs crates/icebreak-rune-plugins-ui/src/toasts.rs crates/icebreak-rune-server-admin/src/boosts.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/mod.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/sounds/mod.rs crates/icebreak-rune-timeline/src/aside.rs crates/icebreak-rune-timeline/src/forum/post_form.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/reactions.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Close"
 msgstr "Zavřít‏"
 
@@ -2021,12 +2021,12 @@ msgstr "Zavřít‏"
 msgid "Close all folders"
 msgstr "Zavřít všechny složky"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Close DM"
 msgstr "Zavřít PZ"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Close post"
+msgid "Close Post"
 msgstr "Zavřít příspěvek"
 
 #: crates/icebreak-rune-timeline/src/panels.rs
@@ -2038,14 +2038,14 @@ msgid "Close Settings"
 msgstr "Zavřít nastavení"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Close thread"
+msgid "Close Thread"
 msgstr "Zavřít vlákno"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Close to tray"
 msgstr "Blízko panelu"
 
-#: crates/icebreak-rune-kit/src/sheet.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Close {}"
 msgstr "Zavřít {}"
 
@@ -2093,7 +2093,7 @@ msgstr "Dokončeno"
 msgid "Confirm"
 msgstr "Potvrdit"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Confirm on your phone"
 msgstr "Potvrďte na svém telefonu"
 
@@ -2125,7 +2125,7 @@ msgstr "Připojeno přes jiného klienta"
 msgid "Connecting to {}'s stream..."
 msgstr "Připojuji se k streamu {}..."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "Připojování…"
 
@@ -2161,6 +2161,14 @@ msgstr "Téma bylo zkopírováno do schránky."
 msgid "Copy"
 msgstr "Kopírovat"
 
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Category ID"
+msgstr "Kopírovat ID kategorie"
+
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Channel ID"
+msgstr "Kopírovat ID kanálu"
+
 #: crates/icebreak-rune-kit/src/code/chrome.rs
 msgid "Copy code"
 msgstr "Kopírovat kód"
@@ -2169,20 +2177,16 @@ msgstr "Kopírovat kód"
 msgid "Copy diagnostics"
 msgstr "Zkopírovat diagnózy"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Copy ID"
-msgstr "Kopírovat ID"
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Folder ID"
+msgstr "Kopírovat ID složky"
 
 #: crates/icebreak-rune-timeline/src/media_menu.rs
 msgid "Copy Image"
 msgstr "Kopírovat obrázek"
 
-#: crates/icebreak-rune-timeline/src/forum/post_bar.rs crates/icebreak-rune-timeline/src/media_menu.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/forum/post_bar.rs crates/icebreak-rune-timeline/src/media_menu.rs
 msgid "Copy Link"
-msgstr "Kopírovat odkaz"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Copy link"
 msgstr "Kopírovat odkaz"
 
 #: crates/icebreak-rune-timeline/src/message_menu.rs
@@ -2194,18 +2198,22 @@ msgid "Copy Message Link"
 msgstr "Zkopírovat odkaz na zprávu"
 
 #: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Copy selection"
+msgid "Copy Selection"
 msgstr "Kopírovat výběr"
 
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Copy Server ID"
+msgstr "Kopírovat ID serveru"
+
 #: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Copy text"
+msgid "Copy Text"
 msgstr "Zkopírovat text"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Copy thread ID"
+msgid "Copy Thread ID"
 msgstr "Kopírovat ID vlákna"
 
-#: crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Copy User ID"
 msgstr "Kopírovat ID uživatele"
 
@@ -2228,6 +2236,10 @@ msgstr "Není možné spustit kameru."
 #: crates/icebreak-rune-settings/src/settings/about.rs
 msgid "Couldn't check for updates: {}"
 msgstr "Nelze zkontrolovat aktualizace: {}"
+
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Couldn't list saved messages: {}"
+msgstr "Nelze vypsat uložené zprávy: {}"
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Couldn't load earlier messages. Retry"
@@ -2306,14 +2318,14 @@ msgid "Create AutoMod Rule"
 msgstr "Vytvořit pravidlo AutoMod"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Create category"
+msgid "Create Category"
 msgstr "Vytvořit kategorii"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/servers.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-people/src/menu/place.rs crates/icebreak-rune-server-admin/src/servers.rs
 msgid "Create Channel"
 msgstr "Vytvořit kanál"
 
-#: crates/icebreak-rune-people/src/menu/place.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Create channel"
 msgstr "Vytvořit kanál"
 
@@ -2353,7 +2365,7 @@ msgstr "Vytvořit integraci"
 msgid "Create Invite"
 msgstr "Vytvořit pozvánku"
 
-#: crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune-nav/src/channels/category.rs
 msgid "Create invite"
 msgstr "Vytvořit pozvánku"
 
@@ -2365,7 +2377,7 @@ msgstr "Vytvořit zvací odkaz"
 msgid "Create Onboarding"
 msgstr "Vytvořit onboarding"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs
+#: crates/icebreak-rune-composer/src/plus_menu.rs
 msgid "Create Poll"
 msgstr "Vytvořit průzkum"
 
@@ -2380,6 +2392,10 @@ msgstr "Vytvářet soukromá vlákna"
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Create Public Threads"
 msgstr "Vytvářet veřejná vlákna"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Create Reminder"
+msgstr "Vytvořit připomínku"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "Create Role"
@@ -2398,15 +2414,19 @@ msgid "Create Sticker"
 msgstr "Vytvořit samolepku"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Create Text Channel"
+msgstr "Vytvořit textový kanál"
+
+#: crates/icebreak-rune-nav/src/channels/category.rs
 msgid "Create text channel"
 msgstr "Vytvořit textový kanál"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-composer/src/plus_menu.rs crates/icebreak-rune-nav/src/chrome/thread_list.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Create Thread"
 msgstr "Vytvořit vlákno"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Create voice channel"
+msgid "Create Voice Channel"
 msgstr "Vytvořit hlasový kanál"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
@@ -2493,10 +2513,6 @@ msgstr "Přizpůsobit"
 msgid "Customize how your server appears in invite links and, if enabled, in Server Discovery and Announcement Channel messages."
 msgstr "Přizpůsob si, jak se tvůj server zobrazuje v pozvánkách, a pokud je to povoleno, pak také ve Vyhledávání serverů a zprávách v kanálu oznámení"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs
-msgid "Customize your profile for every server, from avatar decorations to bios. Only with Nitro."
-msgstr "Přizpůsob si svůj profil pro každý server – od vzhledu avataru až po informace o tobě. Pouze s Nitrem."
-
 #: crates/icebreak-rune-server-admin/src/server_dialogs/create.rs
 msgid "Customize Your Server"
 msgstr "Přizpůsob si svůj server"
@@ -2529,7 +2545,7 @@ msgstr "data, typ autora a další"
 msgid "Day/Month/Year"
 msgstr "Den/Měsíc/Rok"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Vypnout zvuk"
 
@@ -2601,20 +2617,12 @@ msgstr "Smazat"
 msgid "Delete '{}'"
 msgstr "Smazat '{}'"
 
-#: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-rune-people/src/menu/place.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Delete Category"
 msgstr "Odstranit kategorii"
 
-#: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Delete category"
-msgstr "Odstranit kategorii"
-
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Delete Channel"
-msgstr "Odstranit kanál"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Delete channel"
 msgstr "Odstranit kanál"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
@@ -2641,12 +2649,8 @@ msgstr "Odstranit pozvánku"
 msgid "Delete it for good"
 msgstr "Smazat to definitivně"
 
-#: crates/icebreak-rune-timeline/src/actions.rs
+#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs crates/icebreak-rune-timeline/src/report/elements.rs
 msgid "Delete Message"
-msgstr "Odstranit zprávu"
-
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Delete message"
 msgstr "Odstranit zprávu"
 
 #: crates/icebreak-rune-kit/src/chrome/dialogs.rs
@@ -2662,7 +2666,7 @@ msgid "Delete Permission Settings"
 msgstr "Odstranit nastavení oprávnění"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Delete post"
+msgid "Delete Post"
 msgstr "Odstranit příspěvek"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs
@@ -2697,12 +2701,8 @@ msgstr "Smazat jejich zprávy z"
 msgid "Delete theme"
 msgstr "Smazat téma"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-people/src/menu/place.rs
 msgid "Delete Thread"
-msgstr "Odstranit vlákno"
-
-#: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Delete thread"
 msgstr "Odstranit vlákno"
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
@@ -2716,6 +2716,10 @@ msgstr "Odstranit webhook"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Delete {}"
 msgstr "Odstranit {}"
+
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Deleted message"
+msgstr "Smazaná zpráva"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/ownership.rs
 msgid "Deleting..."
@@ -2749,6 +2753,10 @@ msgstr "Desktopová upozornění"
 msgid "Desktop notifications are off."
 msgstr "Oznámení na desktopu jsou vypnuty."
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Details"
+msgstr "Podrobnosti"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Developer"
 msgstr "Vývojář"
@@ -2773,7 +2781,7 @@ msgstr "Nedostal/a jsi ověřovací kód nebo jeho platnost vypršela? Pošli si
 msgid "Direct message"
 msgstr "Přímá zpráva"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Direct Messages"
 msgstr "Přímé zprávy"
 
@@ -2833,7 +2841,7 @@ msgstr "Discord požaduje passkey nebo bezpečnostní klíč, který nemá Icebr
 msgid "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended."
 msgstr "Discord nepovoluje používání aplikací jako Icebreak s osobními účty. Propojením účtu riskuješ jeho pozastavení."
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/app_launcher.rs crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Discord is disconnected. Icebreak is reconnecting."
 msgstr "Discord je odpojen. Icebreak se připojuje znovu."
 
@@ -2844,6 +2852,10 @@ msgstr "Discord odesílá kód na váš telefon."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Discord keeps it for all your devices."
 msgstr "Discord udržuje toto pro všechny vaše zařízení."
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Discord may treat a password sign-in from another app as suspicious and ask you to confirm by email or reset your password."
+msgstr "Discord může přihlášení heslem z jiné aplikace považovat za podezřelé a požádat tě o potvrzení e-mailem nebo o změnu hesla."
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Discord no longer trusts this link. Remove it and link the account again."
@@ -2941,7 +2953,7 @@ msgstr "Neodstraňovat žádné"
 msgid "Don't show again"
 msgstr "Příště nezobrazovat"
 
-#: crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/account.rs
+#: crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Done"
 msgstr "Hotovo"
 
@@ -2969,7 +2981,15 @@ msgstr "Kreslit světlo textu"
 msgid "Drop-down lists and scroll bars draw dark to match."
 msgstr "Přepínání a posuvníky jsou tmavé, aby se shodovaly."
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Due: {}"
+msgstr "Termín: {}"
+
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Duplicate Channel"
+msgstr "Duplikovat kanál"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Duplicate channel"
 msgstr "Duplikovat kanál"
 
@@ -3018,19 +3038,19 @@ msgid "Edit"
 msgstr "Upravit"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Edit category"
+msgid "Edit Category"
 msgstr "Upravit kategorii"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Edit Channel"
+msgstr "Upravit kanál"
+
+#: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs
 msgid "Edit channel"
 msgstr "Upravit kanál"
 
-#: crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-timeline/src/header.rs
 msgid "Edit Group"
-msgstr "Upravit skupinu"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Edit group"
 msgstr "Upravit skupinu"
 
 #: crates/icebreak-rune-kit/src/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs
@@ -3041,12 +3061,12 @@ msgstr "Upravit ikonu skupiny"
 msgid "Edit keybind"
 msgstr "Upravit klávesovou zkratku"
 
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Edit message"
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/message_menu.rs
+msgid "Edit Message"
 msgstr "Upravit zprávu"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Edit post"
+msgid "Edit Post"
 msgstr "Upravit příspěvek"
 
 #: crates/icebreak-rune-people/src/status/mod.rs
@@ -3057,12 +3077,16 @@ msgstr "Upravit profil"
 msgid "Edit profile"
 msgstr "Upravit profil"
 
+#: crates/icebreak-rune-settings/src/settings/mod.rs
+msgid "Edit Profiles"
+msgstr "Upravit profily"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Edit Role — {}"
 msgstr "Upravit roli – {}"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Edit server profile"
+msgid "Edit Server Profile"
 msgstr "Upravit profil serveru"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs
@@ -3073,12 +3097,16 @@ msgstr "Upravit zvuk"
 msgid "Edit Sticker"
 msgstr "Upravit štítek"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Edit Tags"
+msgstr "Upravit tagy"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "Edit tags"
 msgstr "Upravit tagy"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Edit thread"
+msgid "Edit Thread"
 msgstr "Upravit vlákno"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
@@ -3101,11 +3129,19 @@ msgstr "Vliv na"
 msgid "Either way, your phone gets notifications while you're away."
 msgstr "V každém případě, vaše telefon dostane upozornění, když budete vzdáleni."
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "EMAIL OR PHONE NUMBER"
+msgstr "E-MAIL NEBO TELEFONNÍ ČÍSLO"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Email or username"
+msgstr "E-mail nebo uživatelské jméno"
+
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Embed Links"
 msgstr "Vkládat odkazy"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
+#: crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Emoji"
 msgstr "Smajlík"
 
@@ -3205,7 +3241,7 @@ msgstr "Zadej spustitelný soubor a název do 128 znaků, bez nových řádků."
 msgid "Enter an executable or a name, without line breaks."
 msgstr "Zadej spustitelný soubor nebo název, bez nových řádků."
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter one of your 8-digit backup codes. Each works only once."
 msgstr "Zadejte jeden z vašich 8-ciferných kódů zálohování. Každý funguje jen jednou."
 
@@ -3213,13 +3249,21 @@ msgstr "Zadejte jeden z vašich 8-ciferných kódů zálohování. Každý fungu
 msgid "ENTER SERVER NAME"
 msgstr "Zadej název serveru"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter the 6-digit code Discord sent to {}."
 msgstr "Zadejte 6-ciferný kód, který Discord odeslal do {}."
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Enter the 6-digit code from your authenticator app."
 msgstr "Zadejte 6-ciferný kód z vašeho aplikace pro ověření."
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Enter the code from your authenticator app or a backup code."
+msgstr "Zadejte kód z ověřovací aplikace nebo záložní kód."
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Enter the code from your phone."
+msgstr "Zadej kód z telefonu."
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Enter your password."
@@ -3236,10 +3280,6 @@ msgstr "Zvuk vstupu"
 #: crates/icebreak-rune-settings/src/settings/sounds/board.rs
 msgid "Entrance sounds play to everyone as you join a voice channel. They need Nitro."
 msgstr "Zvuky při vstupu se odehrávají všem, když se připojíte do hlasové kanálu. Potřebují Nitro."
-
-#: crates/icebreak-rune-kit/src/sheet.rs
-msgid "ESC"
-msgstr "Esc"
 
 #: crates/icebreak-rune-timeline/src/actions.rs
 msgid "escape to"
@@ -3376,8 +3416,8 @@ msgid "Exported to {}."
 msgstr "Exportováno do {}."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "EXPRESSION"
-msgstr "Výraz"
+msgid "Expression"
+msgstr "Vyjadřování"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Extra formatting"
@@ -3459,6 +3499,10 @@ msgstr "Najděte v trhu, přidejte z GitHubu nebo vytvořte vytvoření."
 msgid "Find or start a conversation"
 msgstr "Najít nebo začít konverzaci"
 
+#: crates/icebreak-rune-composer/src/picker/emoji.rs
+msgid "Find the perfect emoji"
+msgstr "Najděte dokonalého smajlíka"
+
 #: crates/icebreak-rune-composer/src/picker/stickers.rs
 msgid "Find the perfect sticker"
 msgstr "Najdi perfektní samolepku"
@@ -3479,7 +3523,7 @@ msgstr "Dokončete připojení {} v prohlížeči, přihlášeném do Discordu. 
 msgid "Finish this server's onboarding questions to customize your channels and roles."
 msgstr "Dokončete dotazy pro nastavení serveru, abyste personalizovali kanály a role."
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Flags"
 msgstr "Vlajky"
 
@@ -3504,7 +3548,7 @@ msgid "Follow category"
 msgstr "Sledovat kategorii"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Follow post"
+msgid "Follow Post"
 msgstr "Sledovat příspěvek"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
@@ -3527,9 +3571,9 @@ msgstr "Vylepšení písničky písničky"
 msgid "Fonts"
 msgstr "Fonty"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Food & drink"
-msgstr "Jídlo a nápoje"
+#: crates/icebreak-model/src/emoji/picker.rs
+msgid "Food"
+msgstr "Jídlo"
 
 #: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs
 msgid "For 1 hour"
@@ -3553,7 +3597,11 @@ msgstr "Pro mikrofon, který zpracováváte pomocí Equalizer APO a podobných n
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
-msgstr ""
+msgstr "Pro zprávy, obrázky a CAPTCHA Discordu a spojení, kterými začínají hovory: http://, socks5:// nebo socks5h://, případně s přihlašovacími údaji. Zvuk a obraz hovoru přes něj neprocházejí. Používejte jen proxy, které důvěřujete. Se socks5h:// vyhledá adresy Discordu proxy, pokud je vaše síť blokuje. Prázdné pole znamená přímé připojení."
+
+#: crates/icebreak-rune-nav/src/inbox.rs
+msgid "For Later"
+msgstr "Na později"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -3579,7 +3627,11 @@ msgstr "za {} min"
 msgid "For {} minutes"
 msgstr "{} minut"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Forgot your password?"
+msgstr "Zapomněl(a) jsi heslo?"
+
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Forward"
 msgstr "Přeposlat"
 
@@ -3611,7 +3663,7 @@ msgstr "Žádost o přátelství odeslána"
 msgid "Friend requests and messages from people you don't know show up here."
 msgstr "Požadavky a zprávy od lidí, se kterými nejsete známí, se zobrazují zde."
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-nav/src/channels.rs crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-kit/src/profile_look.rs crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/friends/header.rs
 msgid "Friends"
 msgstr "Přátelé"
 
@@ -3626,6 +3678,10 @@ msgstr "Z klipboardu"
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "From file"
 msgstr "Z souboru"
+
+#: crates/icebreak-rune-composer/src/picker/grid.rs
+msgid "from {}"
+msgstr "z {}"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Frost"
@@ -3703,7 +3759,7 @@ msgstr "Rozjeď párty nahráním zvuku"
 msgid "Get the party started by uploading an emoji"
 msgstr "Rozjeď párty nahráním smajlíka"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Getting a code..."
 msgstr "Získávám kód..."
 
@@ -3711,7 +3767,11 @@ msgstr "Získávám kód..."
 msgid "Gg"
 msgstr "Gg"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/picker/mod.rs
+#: crates/icebreak-rune-timeline/src/attachment.rs
+msgid "GIF"
+msgstr "GIF"
+
+#: crates/icebreak-rune-composer/src/picker/mod.rs
 msgid "GIFs"
 msgstr "GIFs"
 
@@ -3840,7 +3900,7 @@ msgid "Hide messages from people you blocked"
 msgstr "Skryj zprávy od lidí, kteří jsi blokoval"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Hide muted channels"
+msgid "Hide Muted Channels"
 msgstr "Skrýt ztlumené kanály"
 
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
@@ -3877,7 +3937,7 @@ msgstr "Nejvyšší"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Hints to your router that voice packets are high priority. Some routers or internet service providers may misbehave when this is set. Takes effect when you rejoin the call."
-msgstr ""
+msgstr "Sděluje routeru, že hlasové pakety mají vysokou prioritu. Některé routery nebo poskytovatelé internetu se pak mohou chovat chybně. Projeví se, až se k hovoru připojíte znovu."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Hold Alt over a channel or DM to see its newest messages without opening it."
@@ -3975,6 +4035,10 @@ msgstr "Icebreak nemůže číst tento mikrofon. Ujistěte se, že je připojen�
 msgid "Icebreak can't show this part of the message yet."
 msgstr "Icebreak nemůže zobrazení této části zprávy zatím zobrazit."
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Icebreak can't use security keys or passkeys. Confirm another way, or sign in with the QR code."
+msgstr "Icebreak neumí používat bezpečnostní ani přístupové klíče. Potvrď přihlášení jinak, nebo se přihlas QR kódem."
+
 #: src/keybinds/watcher.rs
 msgid "Icebreak can't watch keys in other apps on this system yet"
 msgstr "Icebreak ještě nemůže sledovat klávesy v jiných aplikacích na tomto systému"
@@ -4009,7 +4073,7 @@ msgstr "Icebreak kreslí pomocí GPU, a pokud se žádné GPU nespustí, pomocí
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr ""
+msgstr "Icebreak zapomněl vaše přihlášení v tomto počítači. Pokud jste vložili token, aplikace nebo prohlížeč, odkud jste ho zkopírovali, je stále přihlášený."
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4027,7 +4091,7 @@ msgstr "Icebreak je offline"
 msgid "Icebreak isn't detecting any input from your mic."
 msgstr "Icebreak nezaznamenává žádné vstupy z mikrofonu."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
 msgstr "Icebreak uchovává přihlášení v systémovém klíčovém záložníku a žádné není běžné. Může ho uchovávat v souboru, který může číst pouze uživatel."
 
@@ -4062,6 +4126,10 @@ msgstr "Icebreak přepne na procesor při restartu. Restart zanechá všechny vo
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Icebreak theme"
 msgstr "Témata Icebreak"
+
+#: crates/icebreak-rune-settings/src/signin.rs
+msgid "Icebreak will keep your login in a file that only your user can read. Enter your password again."
+msgstr "Icebreak uloží tvé přihlášení do souboru, který může číst jen tvůj uživatel. Zadej heslo znovu."
 
 #: crates/icebreak-rune-settings/src/updates.rs
 msgid "Icebreak {} is available"
@@ -4143,21 +4211,33 @@ msgstr "Import tématu"
 msgid "Imported {}."
 msgstr "Importováno {}"
 
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "In 1 Hour"
+msgstr "Za 1 hodinu"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "In 30 Minutes"
+msgstr "Za 30 minut"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "In 4 Hours"
+msgstr "Za 4 hodiny"
+
 #: crates/icebreak-rune-people/src/chrome/active_now/cards.rs
 msgid "In a Voice Channel"
 msgstr "V hlasovém kanálu"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In hex, each set apart by a comma. Empty sends 00, 01, as Drover does."
-msgstr ""
+msgstr "Šestnáctkově, oddělené čárkami. Prázdné pole pošle 00, 01, jako Drover."
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In hex, sent before the packets above."
-msgstr ""
+msgstr "Šestnáctkově, posílá se před pakety výše."
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "In milliseconds, at most 500. Empty waits 50, as Drover does."
-msgstr ""
+msgstr "V milisekundách, nejvýše 500. Prázdné pole čeká 50, jako Drover."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "In order to change this setting, you must have 2FA enabled on your account."
@@ -4211,7 +4291,7 @@ msgstr "Příchozí hovor"
 msgid "Indexing"
 msgstr "Indexování"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-kit/src/ui/settings.rs
+#: crates/icebreak-rune-calls/src/call/popups/device.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Input"
 msgstr "Vstup"
 
@@ -4259,6 +4339,10 @@ msgstr "Nainstalované téma"
 msgid "Installers are for Windows."
 msgstr "Instalátory jsou pro Windows."
 
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Instance"
+msgstr "Instance"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "INTEGRATION"
 msgstr "Integrace"
@@ -4304,11 +4388,11 @@ msgid "Invite people"
 msgstr "Pozvat lidi"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Invite to channel"
+msgid "Invite to Channel"
 msgstr "Pozvánka do kanálu"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/menu/place.rs
-msgid "Invite to server"
+msgid "Invite to Server"
 msgstr "Pozvat na server"
 
 #: crates/icebreak-rune-calls/src/call/popups/mod.rs
@@ -4359,7 +4443,11 @@ msgstr "Připojit se k serveru"
 msgid "Join and hang out."
 msgstr "Připojit se a zůstat"
 
-#: crates/icebreak-rune-people/src/menu/person.rs crates/icebreak-rune-people/src/menu/place.rs
+#: crates/icebreak-rune-people/src/menu/place.rs
+msgid "Join Call"
+msgstr "Přidat se k hovoru"
+
+#: crates/icebreak-rune-people/src/menu/person.rs
 msgid "Join call"
 msgstr "Přidat se k hovoru"
 
@@ -4396,14 +4484,14 @@ msgid "Join the call"
 msgstr "Přidat se k hovoru"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Join thread"
+msgid "Join Thread"
 msgstr "Připojit se ke vláknu"
 
-#: crates/icebreak-rune-people/src/profile_tabs.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Join Voice"
 msgstr "Přidat se k hlasovému hovoru"
 
-#: crates/icebreak-rune-calls/src/call/stage_view.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_view.rs
 msgid "Join voice"
 msgstr "Přidat se k hlasovému hovoru"
 
@@ -4479,7 +4567,7 @@ msgstr "Ponechat stávající oprávnění"
 msgid "Keep Editing"
 msgstr "Pokračovat ve změnách"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Keep it in a file"
 msgstr "Uložit do souboru"
 
@@ -4555,12 +4643,12 @@ msgstr "Minulý týden, {weekday} v {time}"
 msgid "Leave '{}'"
 msgstr "Opustit „{}“"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Leave group"
+#: crates/icebreak-rune-nav/src/channels/direct.rs crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Leave Group"
 msgstr "Opustit skupinu"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Leave server"
+msgid "Leave Server"
 msgstr "Opustit server"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/catalog/mod.rs
@@ -4568,7 +4656,7 @@ msgid "Leave this account on this device."
 msgstr "Zůstaňte v tomto účtu na tomto zařízení"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Leave thread"
+msgid "Leave Thread"
 msgstr "Opustit vlákno"
 
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
@@ -4663,6 +4751,10 @@ msgstr "Nejprve spoj Discord účet."
 msgid "Link again"
 msgstr "Odkaz znovu"
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Link your Discord account to Icebreak."
+msgstr "Propoj svůj účet Discord s Icebreakem."
+
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
 msgstr "Připojte svůj Discord účet, abyste viděli jeho servery a soukromé zprávy v Icebreak a mohli se připojit k jeho konferencím. Přihlášení zůstává na tomto počítači."
@@ -4714,6 +4806,10 @@ msgstr "Zobrazit více"
 #: crates/icebreak-rune-nav/src/discover.rs
 msgid "Load more servers"
 msgstr "Zobrazit více serverů"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Loading commands…"
+msgstr "Načítání příkazů…"
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Loading conversation..."
@@ -4799,7 +4895,7 @@ msgstr "Načítání vašeho profilu..."
 msgid "Loading..."
 msgstr "Načítání…"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-nav/src/chrome/unreads.rs
+#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-nav/src/chrome/unreads.rs crates/icebreak-rune-nav/src/for_later.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Loading…"
 msgstr "Načítání…"
 
@@ -4878,10 +4974,6 @@ msgstr "Vytvoř vlastní téma z barvy nebo obrázku."
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Make Group Owner"
 msgstr "Udělat vlastníkem skupiny"
-
-#: crates/icebreak-rune-people/src/profile_editor/card.rs
-msgid "Make unique profiles for each server"
-msgstr "Vytvoř si jedinečný profil pro každý server"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs
 msgid "Making a link..."
@@ -4972,11 +5064,11 @@ msgid "Mark As Read"
 msgstr "Označit jako přečtené"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
-msgid "Mark as read"
+msgid "Mark as Read"
 msgstr "Označit jako přečtené"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Mark folder as read"
+msgid "Mark Folder as Read"
 msgstr "Označit složku jako přečtenou"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -5139,6 +5231,10 @@ msgstr "Zpráva #{}"
 msgid "Message @{}"
 msgstr "Poslat zprávu @{}"
 
+#: crates/icebreak-rune-nav/src/channels/direct.rs
+msgid "Message Requests"
+msgstr "Žádosti o zprávu"
+
 #: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Message requests"
 msgstr "Žádosti o zprávy"
@@ -5188,8 +5284,8 @@ msgid "Microphone volume"
 msgstr "Hlasitost mikrofonu"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "MODERATION"
-msgstr "Možnosti správce"
+msgid "Moderation"
+msgstr "Moderování"
 
 #: crates/icebreak-rune-kit/src/ui/members.rs
 msgid "MODERATORS"
@@ -5211,7 +5307,7 @@ msgstr "Houpání"
 msgid "Month/Day/Year"
 msgstr "Měsíc/Den/Rok"
 
-#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions.rs
+#: crates/icebreak-rune-kit/src/mobile/bar.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/profile_tabs.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "More"
 msgstr "Více"
 
@@ -5295,32 +5391,40 @@ msgstr "Musí mít ověřený e-mail ke svému Discord účtu."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Musí mít ověřený telefon na svém Discord účtu."
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Vypnout mikrofon"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Mute category"
+msgid "Mute Category"
 msgstr "Ztlumit kategorii"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs crates/icebreak-rune-nav/src/chrome/bell.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Mute Channel"
+msgstr "Ztlumit kanál"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-nav/src/chrome/bell.rs
 msgid "Mute channel"
 msgstr "Ztlumit kanál"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Mute folder"
+msgid "Mute Folder"
 msgstr "Vypnout složku"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Mute Members"
 msgstr "Vypnout členům mikrofon"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Mute Post"
+msgstr "Ztlumit příspěvek"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "Mute post"
 msgstr "Ztlumit příspěvek"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Mute server"
+msgid "Mute Server"
 msgstr "Ztlumit server"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
@@ -5332,8 +5436,12 @@ msgid "Mute Stream"
 msgstr "Vypnout stream"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Mute thread"
+msgid "Mute Thread"
 msgstr "Ztlumit vlákno"
+
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Mute {}"
+msgstr "Ztlumit uživatele {}"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Mute, deafen or talk from any app."
@@ -5391,13 +5499,21 @@ msgstr "Název hry podle spustitelného souboru, jména souboru nebo plného ces
 msgid "Nameplate"
 msgstr "Jmenovka"
 
+#: crates/icebreak-model/src/emoji/picker.rs
+msgid "Nature"
+msgstr "Příroda"
+
+#: crates/icebreak-rune-people/src/profile_editor/card.rs
+msgid "Needs Nitro."
+msgstr "Vyžaduje Nitro."
+
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Neon"
 msgstr "Neon"
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Networks"
-msgstr ""
+msgstr "Sítě"
 
 #: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Never"
@@ -5427,7 +5543,7 @@ msgstr "Nové"
 msgid "New Category"
 msgstr "Nová kategorie"
 
-#: crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune-people/src/friends/header.rs
 msgid "New Group DM"
 msgstr "Nová skupinová přímá zpráva"
 
@@ -5463,9 +5579,13 @@ msgstr "Nový webhook"
 msgid "Newer messages"
 msgstr "Novější zprávy"
 
-#: crates/icebreak-rune-kit/src/form.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-kit/src/form.rs crates/icebreak-rune-server-admin/src/onboarding.rs crates/icebreak-rune-timeline/src/panels.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Next"
 msgstr "Další"
+
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Next Week"
+msgstr "Příští týden"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Nickname"
@@ -5482,6 +5602,10 @@ msgstr "Noční verze"
 #: crates/icebreak-rune-server-admin/src/server_settings/invites.rs
 msgid "NO ACTIVE INVITE LINKS"
 msgstr "Žádné aktivní zvací odkazy"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "No apps here have commands you can use."
+msgstr "Žádná aplikace tu nemá příkazy, které můžete použít."
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "No apps match your search."
@@ -5518,6 +5642,10 @@ msgstr "Název kanálu neodpovídá."
 #: crates/icebreak-rune-kit/src/sidebar_rows.rs
 msgid "No channels in this server that you can see."
 msgstr "V tomto serveru nemáte žádné kanály, které můžete vidět."
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "No commands match"
+msgstr "Žádný příkaz neodpovídá"
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "No Connections"
@@ -5587,7 +5715,7 @@ msgstr "Žádná klávesová zkratka"
 msgid "No keybind set"
 msgstr "Žádná klávesová zkratka"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "No keyring is running"
 msgstr "Žádný klíčový koš není spuštěn"
 
@@ -5682,6 +5810,10 @@ msgstr "Žádné nedávné zprávy"
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "No regions available"
 msgstr "Oblasti nejsou dostupné"
+
+#: crates/icebreak-rune-people/src/requests.rs
+msgid "No request's name matches that."
+msgstr "Žádné žádosti s odpovídajícím jménem."
 
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "No requests"
@@ -5871,6 +6003,10 @@ msgstr "Na vaší desce je ještě nic."
 msgid "Nothing on your wishlist yet."
 msgstr "Na vašem zájmovém seznamu je ještě nic."
 
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Nothing saved for later"
+msgstr "Nic není uloženo na později"
+
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Nothing to complete right now."
 msgstr "Nic k dokončení teď neexistuje."
@@ -5883,11 +6019,11 @@ msgstr "Není co zobrazit."
 msgid "Nothing you may do here."
 msgstr "Nemáte zde nic k provedení."
 
-#: crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/chrome/unreads.rs
+#: crates/icebreak-rune-nav/src/chrome/bell.rs crates/icebreak-rune-nav/src/chrome/unreads.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Notification Settings"
 msgstr "Nastavení upozornění"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-timeline/src/header.rs
 msgid "Notification settings"
 msgstr "Nastavení upozornění"
 
@@ -5915,7 +6051,7 @@ msgstr "Číselné klávesy pro rychlé reakce"
 msgid "Number the lines of code"
 msgstr "Číslovat řádky kódu"
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Objects"
 msgstr "Předměty"
 
@@ -6039,7 +6175,7 @@ msgstr "Na telefonu otevři Discord, přejdi do Nastavení, stiskni Skenovat QR 
 msgid "Once moderators begin moderating, you can moderate the moderation here."
 msgstr "Jakmile začnou správci správcovat, tady můžeš správcovat jejich správcování."
 
-#: crates/icebreak-rune-kit/src/chrome/tag_card.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-kit/src/chrome/tag_card.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Online"
 msgstr "Online"
 
@@ -6091,7 +6227,11 @@ msgstr "Otevřít"
 msgid "Open beside"
 msgstr "Otevřít vedle"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Open Chat"
+msgstr "Otevřít chat"
+
+#: crates/icebreak-rune-nav/src/channels/category.rs crates/icebreak-rune-timeline/src/header.rs
 msgid "Open chat"
 msgstr "Otevřít chat"
 
@@ -6112,14 +6252,14 @@ msgid "Open in Discord"
 msgstr "Otevřít v Discordu"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Open in full view"
+msgid "Open in Full View"
 msgstr "Otevřít v plném zobrazení"
 
 #: crates/icebreak-rune-plugins-ui/src/row_drag.rs
 msgid "Open in split view"
 msgstr "Otevřít v rozděleném zobrazení"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Open it again"
 msgstr "Otevři to znovu"
 
@@ -6199,7 +6339,7 @@ msgstr "Rychlost ztráty paketů při výstupním přenosu:"
 msgid "Outgoing call"
 msgstr "Výstupní hovor"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/device.rs
+#: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "Output"
 msgstr "Výstup"
 
@@ -6207,13 +6347,17 @@ msgstr "Výstup"
 msgid "Output options"
 msgstr "Možnosti výstupu"
 
+#: crates/icebreak-rune-nav/src/for_later.rs
+msgid "Overdue: {}"
+msgstr "Po termínu: {}"
+
 #: crates/icebreak-rune-server-admin/src/channel_settings/mod.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs
 msgid "Overview"
 msgstr "Přehled"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Packets"
-msgstr ""
+msgstr "Pakety"
 
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
@@ -6223,11 +6367,11 @@ msgstr "Strana {0} z {1}"
 msgid "Partnered or Verified servers must reach out to the Community team for ownership transfer requests. However, our Partner and Verified Server Programs are currently paused and not able to handle any requests."
 msgstr "Žádosti o převod vlastnictví partnerských a ověřených serverů musí projít přes náš tým pro komunitu. Naše programy partnerských a ověřených serverů jsou však aktuálně pozastavené a neumožňují zpracovávání žádných žádostí."
 
-#: crates/icebreak-matrix/src/chat/network.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-matrix/src/chat/network.rs
 msgid "PASSWORD"
 msgstr "Heslo"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-fluxer/src/network.rs crates/icebreak-rune-settings/src/mfa.rs
 msgid "Password"
 msgstr "Heslo"
 
@@ -6249,7 +6393,7 @@ msgstr "Vložte token nebo adresu URL přesměrování"
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Pasting a token from another app can make Discord sign that app out. The QR code is the safe way to link."
-msgstr ""
+msgstr "Vložení tokenu z jiné aplikace může způsobit, že vás Discord v té aplikaci odhlásí. Bezpečný způsob propojení je QR kód."
 
 #: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs
 msgid "Pause"
@@ -6271,17 +6415,13 @@ msgstr "Podívat se na kanály"
 msgid "Peeking doesn't mark it read."
 msgstr "Podívat se neznačí jako přečtené."
 
-#: crates/icebreak-rune-people/src/friends.rs
+#: crates/icebreak-rune-people/src/friends/header.rs
 msgid "Pending"
 msgstr "Nevyřízeno"
 
-#: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
-msgid "PEOPLE"
+#: crates/icebreak-model/src/emoji/picker.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+msgid "People"
 msgstr "Lidé"
-
-#: crates/icebreak-model/src/emoji.rs
-msgid "People & body"
-msgstr "Osoby a tělo"
 
 #: crates/icebreak-rune-people/src/profile_editor/form.rs
 msgid "Per-server Profiles"
@@ -6347,15 +6487,11 @@ msgid "Pin"
 msgstr "Připnout"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Pin channel to top"
+msgid "Pin Channel to Top"
 msgstr "Připnout kanál nahoru"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Pin Message"
-msgstr "Připnout zprávu"
-
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Pin message"
 msgstr "Připnout zprávu"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
@@ -6502,11 +6638,7 @@ msgstr "Stiskněte klávesy, aby jste je drželi během mluvení, společně. St
 msgid "Pretty sure you don't want to do this"
 msgstr "Toto určitě nechceš udělat"
 
-#: crates/icebreak-rune-people/src/profile_editor/form.rs
-msgid "PREVIEW"
-msgstr "Náhled"
-
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/account.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/profile_editor/form.rs crates/icebreak-rune-people/src/status/mod.rs crates/icebreak-rune-settings/src/settings/accessibility.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/mod.rs
 msgid "Preview"
 msgstr "Náhled"
 
@@ -6558,7 +6690,11 @@ msgstr "Soukromí a synchronizace"
 msgid "Privacy Policy"
 msgstr "Zásady ochrany osobních údajů"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Privacy Settings"
+msgstr "Nastavení soukromí"
+
+#: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Privacy settings"
 msgstr "Nastavení soukromí"
 
@@ -6586,7 +6722,7 @@ msgstr "Soukromé vlákno"
 msgid "Processing..."
 msgstr "Pracuje se na tom..."
 
-#: crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs
+#: crates/icebreak-rune-people/src/members.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Profile"
 msgstr "Profil"
 
@@ -6766,8 +6902,8 @@ msgstr "Zaznamenat"
 msgid "Record keybind"
 msgstr "Zaznamenat klávesovou zkratku"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
-msgid "Record voice message"
+#: crates/icebreak-rune-composer/src/plus_menu.rs
+msgid "Record Voice Message"
 msgstr "Nahrát hlasovou zprávu"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -6818,7 +6954,19 @@ msgstr "Související smajlík"
 msgid "Related Emoji"
 msgstr "Související smajlík"
 
-#: crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/interaction_modals.rs
+#: crates/icebreak-core/src/application/discord_account/saved.rs
+msgid "Reminder"
+msgstr "Připomínka"
+
+#: crates/icebreak-core/src/application/discord_account/saved.rs
+msgid "Reminder for a message that was deleted"
+msgstr "Připomínka smazané zprávy"
+
+#: crates/icebreak-core/src/application/discord_account/saved.rs
+msgid "Reminder: {}"
+msgstr "Připomínka: {}"
+
+#: crates/icebreak-rune-nav/src/for_later.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "Remove"
 msgstr "Odebrat"
 
@@ -6850,19 +6998,23 @@ msgstr "Odebrat pozadí"
 msgid "Remove Banner"
 msgstr "Odebrat banner"
 
-#: crates/icebreak-rune-timeline/src/timeline_edges.rs
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Remove Bookmark"
+msgstr "Odebrat ze záložek"
+
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Remove Friend"
 msgstr "Odebrat přítele"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
+#: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs
 msgid "Remove friend"
 msgstr "Odebrat přítele"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Remove from channel list"
+msgid "Remove from Channel List"
 msgstr "Odebrat ze seznamu kanálů"
 
-#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/stickers.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/soundboard.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-composer/src/picker/grid.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Remove from Favorites"
 msgstr "Odebrat z oblíbených"
 
@@ -6894,12 +7046,12 @@ msgstr "Odebrat člena"
 msgid "Remove Reaction"
 msgstr "Odebrat reakci"
 
-#: crates/icebreak-rune-people/src/person_dialog.rs
-msgid "Remove Timeout"
-msgstr "Ukončit pauzu"
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Remove Reminder"
+msgstr "Odebrat připomínku"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Remove timeout"
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
+msgid "Remove Timeout"
 msgstr "Ukončit pauzu"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -6931,11 +7083,11 @@ msgid "Render with the GPU"
 msgstr "Vykreslení pomocí GPU"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Reopen post"
+msgid "Reopen Post"
 msgstr "Otevřít zprávu znovu"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Reopen thread"
+msgid "Reopen Thread"
 msgstr "Otevřít vlákno znovu"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
@@ -6950,7 +7102,7 @@ msgstr "Nahradit"
 msgid "Replace server previews in closed folders with a single coloured icon."
 msgstr "Nahraďte přehledy serverů v uzavřených složkách jedním barvovým ikonou."
 
-#: crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Reply"
 msgstr "Odpovědět"
 
@@ -6958,17 +7110,21 @@ msgstr "Odpovědět"
 msgid "Replying to {0}: {1}"
 msgstr "Odpovídám na {0}: {1}"
 
+#: crates/icebreak-rune-timeline/src/message_menu/read_report.rs crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Report Message"
+msgstr "Nahlásit zprávu"
+
+#: crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Report sent"
+msgstr "Hlášení odesláno"
+
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Request to Speak"
 msgstr "Požádat o slovo"
 
-#: crates/icebreak-rune-nav/src/channels.rs crates/icebreak-rune-people/src/requests.rs
+#: crates/icebreak-rune-people/src/requests.rs
 msgid "Requests"
 msgstr "Žádosti"
-
-#: crates/icebreak-rune-people/src/requests.rs
-msgid "REQUESTS — {}"
-msgstr "POŽADAVKY — {}"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "Require 2FA for moderator actions"
@@ -6982,7 +7138,7 @@ msgstr "Vyžadováno. Vyberte alespoň jednu."
 msgid "Required. Choose one."
 msgstr "Vyžadováno. Vyberte jednu."
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Resend Code"
 msgstr "Poslat kód znovu"
 
@@ -7022,7 +7178,7 @@ msgstr "Restartovat Icebreak"
 msgid "Restarting…"
 msgstr "Restartuji…"
 
-#: crates/icebreak-rune-timeline/src/message_extras.rs
+#: crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Retry"
 msgstr "Zkusit znovu"
 
@@ -7162,7 +7318,7 @@ msgstr "Ukládám..."
 msgid "Scan it with the Discord app"
 msgstr "Skenovat pomocí aplikace Discord"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Scanned"
 msgstr "Skenováno"
 
@@ -7178,6 +7334,10 @@ msgstr "Obrazovka"
 msgid "Screen or window"
 msgstr "Obrazovka nebo okno"
 
+#: crates/icebreak-model/src/voice.rs
+msgid "Screen sharing needs hardware video encoding, which isn't available on this computer."
+msgstr "Sdílení obrazovky vyžaduje hardwarové kódování videa, které v tomto počítači není dostupné."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Screen sharing uses the graphics card's video encoder."
 msgstr "Sdílení obrazovky používá grafickou karty pro zakódování videa."
@@ -7190,7 +7350,7 @@ msgstr "Obrazovky"
 msgid "Scroll speed"
 msgstr "Rychlost posuvu"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/search.rs
 msgid "Search"
 msgstr "Hledat"
 
@@ -7213,6 +7373,10 @@ msgstr "Hledejte DMs pomocí rychlého přepínače"
 #: crates/icebreak-rune-composer/src/picker/gifs.rs
 msgid "Search Favorites"
 msgstr "Hledat v oblíbených"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Search for commands"
+msgstr "Hledat příkazy"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs
 msgid "Search for members to add to this role."
@@ -7350,6 +7514,10 @@ msgstr "Vyberte až 5 štítků"
 msgid "Select where you want to share this message."
 msgstr "Vyber, kde chceš sdílet tuto zprávu."
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Select…"
+msgstr "Vybrat…"
+
 #: crates/icebreak-rune-composer/src/forward.rs
 msgid "Send"
 msgstr "Odeslat"
@@ -7426,6 +7594,10 @@ msgstr "Odesílání je zablokováno, dokud se zařízení neověří."
 msgid "Sending..."
 msgstr "Odesílání…"
 
+#: crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Sending…"
+msgstr "Odesílání…"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Sends your microphone as it comes, for a mic you already process yourself."
 msgstr "Odesíláte mikrofon v původním stavu, pokud již samostatně zpracováváte."
@@ -7433,6 +7605,10 @@ msgstr "Odesíláte mikrofon v původním stavu, pokud již samostatně zpracov�
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "SENSITIVE CONTENT FILTERS"
 msgstr "Filtry citlivého obsahu"
+
+#: crates/icebreak-rune-people/src/requests.rs
+msgid "Sent"
+msgstr "Odeslané"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Sent excessive DMs to non-friend server members in last 24 hrs"
@@ -7450,15 +7626,7 @@ msgstr "Odeslal jsi přátelský požadavek a zprávu"
 msgid "Sent {} a friend request."
 msgstr "Odeslal {} požadavek na přátelství."
 
-#: crates/icebreak-rune-people/src/requests.rs
-msgid "SENT — {}"
-msgstr "Odesláno – {}"
-
-#: crates/icebreak-rune-people/src/profile_editor/servers.rs
-msgid "SERVER"
-msgstr "SERVER"
-
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-nav/src/switcher.rs crates/icebreak-rune-people/src/profile_editor/servers.rs
 msgid "Server"
 msgstr "Server"
 
@@ -7495,7 +7663,7 @@ msgid "Server Boosts"
 msgstr "Vylepšení serveru"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Server deafen"
+msgid "Server Deafen"
 msgstr "Ztlumit zvuk na serveru"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
@@ -7511,7 +7679,7 @@ msgid "Server Members"
 msgstr "Členové serveru"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Server mute"
+msgid "Server Mute"
 msgstr "Ztlumit mikrofon na serveru"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/create.rs
@@ -7530,11 +7698,11 @@ msgstr "Přezdívka serveru"
 msgid "Server Profile"
 msgstr "Profil serveru"
 
-#: crates/icebreak-rune-server-admin/src/servers.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/servers.rs
 msgid "Server Settings"
 msgstr "Nastavení serveru"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs
+#: crates/icebreak-rune-server-admin/src/server_settings/mod.rs
 msgid "Server settings"
 msgstr "Nastavení serveru"
 
@@ -7562,7 +7730,7 @@ msgstr "Nastavit vlastní status"
 msgid "Set how loud each one is, as a share of the event volume. 0% turns a sound off."
 msgstr "Nastavte hlasitost každého zvuku jako procento celkové hlasitosti události. 0% vypne zvuk."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Set up a keyring"
 msgstr "Nastavit klíčový řetězec"
 
@@ -7594,6 +7762,10 @@ msgstr "Sdílení"
 msgid "Sharper, at twice the CPU"
 msgstr "Štěstí, dvakrát výkonejší na CPU"
 
+#: crates/icebreak-rune-people/src/profile_editor/card.rs
+msgid "Shop"
+msgstr "Obchod"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Zkratky"
@@ -7619,7 +7791,7 @@ msgid "Show All"
 msgstr "Zobrazit vše"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Show all channels"
+msgid "Show All Channels"
 msgstr "Zobrazit všechny kanály"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -7794,13 +7966,17 @@ msgstr "Zobrazí přehled svého streamu v jeho rozlišení a rámci."
 msgid "Sidebar and member list"
 msgstr "Panel a seznam členů"
 
-#: crates/icebreak-matrix/src/chat/network.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-fluxer/src/network.rs crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in"
 msgstr "Přihlásit se"
 
 #: crates/icebreak-rune-settings/src/signin.rs
 msgid "Sign in to Icebreak"
 msgstr "Přihlásit se do Icebreak"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Sign in to your Fluxer instance."
+msgstr "Přihlaste se ke své instanci Fluxer."
 
 #: crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in with your Matrix password. Single sign-on isn't available yet."
@@ -7821,6 +7997,10 @@ msgstr "Signály"
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Signs Icebreak out of Discord on this computer."
 msgstr "Odhlásí Icebreak z Discordu na tomto počítači."
+
+#: crates/icebreak-rune-composer/src/picker/tools.rs
+msgid "Skin Tone"
+msgstr "Odstín pleti"
 
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Skip"
@@ -7846,10 +8026,6 @@ msgstr "Pomalý režim"
 msgid "Small avatars before names in the Compact message display."
 msgstr "Malé ikony před jmény v kompaktním zobrazení zpráv"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Smileys & emotion"
-msgstr "Emoce a ikonky"
-
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "So you can see them from anywhere in the app."
 msgstr "Abyste je mohli vidět všude v aplikaci"
@@ -7862,13 +8038,13 @@ msgstr "Měkká marimba"
 msgid "Solid"
 msgstr "Pevný"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Solve the captcha in your browser"
 msgstr "Vyřešte CAPTCHA v prohlížeči"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Some networks that block calls let them through after a few small packets. Before a call connects, sends the packets below to the voice server, then waits, as Discord Drover does. Joining a call takes the wait longer."
-msgstr ""
+msgstr "Některé sítě, které blokují hovory, je po několika malých paketech propustí. Před připojením hovoru pošle níže uvedené pakety na hlasový server a pak čeká, jako Discord Drover. Připojení k hovoru se o dobu čekání prodlouží."
 
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Some programs Icebreak takes for games aren't. Name one by its executable, a file name or a full path (Browse finds one), or by the name shown after Playing, and it isn't shown as the game you play."
@@ -7963,12 +8139,24 @@ msgid "Space between message groups"
 msgstr "Rozmezí mezi skupinami zpráv"
 
 #: crates/icebreak-rune-people/src/requests.rs
-msgid "SPAM — {}"
-msgstr "SPAM — {}"
+msgid "Spam"
+msgstr "Spam"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
 msgstr "Mluvit"
+
+#: crates/icebreak-rune-timeline/src/message_menu/read_report.rs
+msgid "Speak Message"
+msgstr "Přečíst zprávu nahlas"
+
+#: crates/icebreak-app-conversation/src/speech.rs
+msgid "Speak Message isn't available on this computer."
+msgstr "„Přečíst zprávu nahlas“ není v tomto počítači dostupné."
+
+#: crates/icebreak-app-conversation/src/speech.rs
+msgid "Speak Message needs Speech Dispatcher, which isn't installed or couldn't start."
+msgstr "„Přečíst zprávu nahlas“ vyžaduje Speech Dispatcher, který není nainstalovaný nebo se nepodařilo spustit."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Speaker volume"
@@ -8022,12 +8210,8 @@ msgstr "Začít"
 msgid "Start a search with @ for people, # for text channels, ! for voice channels or * for servers."
 msgstr "Začni hledání s @ pro lidí, # pro textové kanály, ! pro hlasové kanály nebo * pro servery."
 
-#: crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Start Call"
-msgstr "Zahájit hovor"
-
-#: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Start call"
 msgstr "Zahájit hovor"
 
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
@@ -8110,7 +8294,7 @@ msgstr "Název samolepky"
 msgid "Sticker: {}"
 msgstr "Sticker: {}"
 
-#: crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
+#: crates/icebreak-rune-composer/src/picker/mod.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Stickers"
 msgstr "Samolepky"
 
@@ -8131,7 +8315,7 @@ msgid "Stop covering {}"
 msgstr "Zastavit pokrytí {}"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Stop ignoring"
+msgid "Stop Ignoring"
 msgstr "Zastavit ignorování"
 
 #: crates/icebreak-rune-settings/src/settings/keybinds.rs
@@ -8141,6 +8325,10 @@ msgstr "Zastavit zaznamenání"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout.rs
 msgid "Stop sharing"
 msgstr "Zastavit sdílení"
+
+#: crates/icebreak-rune-timeline/src/message_menu/read_report.rs
+msgid "Stop Speaking"
+msgstr "Zastavit čtení"
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Stop testing"
@@ -8194,6 +8382,10 @@ msgstr "Podmenné nabídky"
 msgid "Submit"
 msgstr "Odeslat"
 
+#: crates/icebreak-rune-timeline/src/report/mod.rs
+msgid "Submit Report"
+msgstr "Odeslat hlášení"
+
 #: crates/icebreak-rune-server-admin/src/onboarding.rs
 msgid "Submitting..."
 msgstr "Odesílám..."
@@ -8246,7 +8438,7 @@ msgstr "Přepnout do hlasového kanálu"
 msgid "Switch voice channel?"
 msgstr "Přepnout hlasový kanál?"
 
-#: crates/icebreak-model/src/emoji.rs
+#: crates/icebreak-model/src/emoji/picker.rs
 msgid "Symbols"
 msgstr "Symboly"
 
@@ -8377,6 +8569,14 @@ msgstr "Textové kanály"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "Text size in chat"
 msgstr "Velikost textu v chatu"
+
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Text {}"
+msgstr "Pošlete SMS na číslo {}"
+
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "Text {} to {}"
+msgstr "Pošlete {} formou SMS na číslo {}"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Text, menus and popouts stay solid."
@@ -8574,6 +8774,10 @@ msgstr "Pokročilý pruh serveru nad jeho kanály."
 msgid "The soft edge a theme puts round text."
 msgstr "Měkké okraje, které téma přidává textům."
 
+#: crates/icebreak-app-conversation/src/speech.rs
+msgid "The system's speech service couldn't read the message."
+msgstr "Systémová hlasová služba nedokázala zprávu přečíst."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The tag and its badge beside people's names."
 msgstr "Značka a její ikonka vedle názvů lidí."
@@ -8723,16 +8927,16 @@ msgid "This address mixes alphabets, as sites imitating another do."
 msgstr "Tato adresa míchá abecedy, jako to dělají weby napodobující jiné."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
-msgid "This channel doesn't have any pinned messages yet."
-msgstr "Tento kanál nemá ještě žádné připevněné zprávy."
+msgid "This channel doesn't have any pinned messages... yet."
+msgstr "Tento kanál nemá žádné připnuté zprávy... zatím."
 
 #: crates/icebreak-rune-calls/src/call/stage_view.rs
 msgid "This channel is unencrypted. Icebreak only joins encrypted voice channels."
 msgstr "Tento kanál není zašifrovaný. Icebreak se připojuje pouze do zašifrovaných hlasových kanálů."
 
 #: crates/icebreak-rune-timeline/src/panels.rs
-msgid "This conversation doesn't have any pinned messages yet."
-msgstr "Tato diskuse je dosud bez pevně zavěšených zpráv."
+msgid "This conversation doesn't have any pinned messages... yet."
+msgstr "Tato konverzace nemá žádné připnuté zprávy... zatím."
 
 #: src/update/install.rs
 msgid "This copy can't update itself. Get the new version from the release page."
@@ -8745,6 +8949,22 @@ msgstr "Tento zařízení"
 #: crates/icebreak-rune-timeline/src/interaction_modals.rs
 msgid "This form has a part Icebreak can't fill yet. Use it in Discord."
 msgstr "Tento formulář obsahuje část, kterou ještě nemůže vyplnit Icebreak. Použijte jej v Discordu."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't decode video in hardware, so video can't play."
+msgstr "Tato grafická karta neumí hardwarově dekódovat video, takže video nelze přehrát."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't decode {} video in hardware."
+msgstr "Tato grafická karta neumí hardwarově dekódovat video {}."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't encode video in hardware, so video can't be sent."
+msgstr "Tato grafická karta neumí hardwarově kódovat video, takže video nelze odeslat."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This GPU can't encode {} video in hardware."
+msgstr "Tato grafická karta neumí hardwarově kódovat video {}."
 
 #: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "This group has no room for more."
@@ -8810,6 +9030,10 @@ msgstr "Toto se zobrazí jen v Discordu na nyní."
 msgid "This option is not available for Community Servers."
 msgstr "Tato možnost není pro komunitní servery k dispozici."
 
+#: crates/icebreak-app-state/src/state/report.rs
+msgid "This part of the report menu is broken."
+msgstr "Tato část nabídky nahlášení nefunguje."
+
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
 msgstr "Tato lišta průběhu se zobrazí v seznamu kanálů u názvu serveru (nebo banneru serveru, pokud ho máš nastavený)."
@@ -8838,13 +9062,21 @@ msgstr "Tento server nemá žádné volné pozice pro smajlíky!"
 msgid "This server has every boost perk."
 msgstr "Tento server má všechny výhody zvyšování."
 
+#: crates/icebreak-fluxer/src/network.rs
+msgid "This session lasts until you close Icebreak."
+msgstr "Tato relace trvá, dokud Icebreak nezavřete."
+
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Tato volba byla automaticky vypnuta díky nastavení Zmenšené pohybové aktivity."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't be decoded on this computer."
+msgstr "Video tohoto streamu nelze v tomto počítači dekódovat."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
-msgstr ""
+msgstr "Projeví se po dalším spuštění aplikace Icebreak."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "This theme doesn't set a window look, so yours shows."
@@ -8898,17 +9130,29 @@ msgstr "Vlákna"
 msgid "Time format"
 msgstr "Formát času"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Time Out"
+msgstr "Vypnout čas"
+
+#: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Time out"
 msgstr "Vypnout čas"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs
+msgid "Time Out {}"
+msgstr "Vypnout čas {}"
+
+#: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Time out {}"
 msgstr "Vypnout čas {}"
 
 #: crates/icebreak-rune-people/src/profile_full.rs
 msgid "Time to impress them with your taste...drop an invite link to your favorite server"
 msgstr "Je čas vytasit tvůj vytříbený vkus… sdílej zvací odkaz na svůj oblíbený server"
+
+#: crates/icebreak-rune-people/src/members/art.rs
+msgid "Timed out"
+msgstr "Má pauzu"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Timed out for {}"
@@ -8958,6 +9202,10 @@ msgstr "TOKEN"
 msgid "Token or redirect URL"
 msgstr "Token nebo adresa URL přesměrování"
 
+#: crates/icebreak-rune-timeline/src/message_menu/saved.rs
+msgid "Tomorrow"
+msgstr "Zítra"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "Tomorrow at {time}"
 msgstr "Zítra v {time}"
@@ -8969,6 +9217,10 @@ msgstr "Příliš dlouhé o {}"
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Toon"
 msgstr "Toon"
+
+#: crates/icebreak-rune-composer/src/picker/emoji.rs
+msgid "Top Emojis in {}"
+msgstr "Nejlepší smajlíky na {}"
 
 #: crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Transfer Group Ownership"
@@ -8994,9 +9246,9 @@ msgstr "Přechody mezi kanály"
 msgid "Transparency"
 msgstr "Průhlednost"
 
-#: crates/icebreak-model/src/emoji.rs
-msgid "Travel & places"
-msgstr "Cestování & místa"
+#: crates/icebreak-model/src/emoji/picker.rs
+msgid "Travel"
+msgstr "Cestování"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Tray icon"
@@ -9006,7 +9258,7 @@ msgstr "Ikona v pravém panelu"
 msgid "Trending GIFs"
 msgstr "Populární GIFy"
 
-#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-rune-composer/src/app_launcher.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Try again"
 msgstr "Zkusit znovu"
 
@@ -9034,6 +9286,10 @@ msgstr "Vypnout kameru"
 msgid "Turn off noise suppression"
 msgstr "Vypnout tlumení šumů"
 
+#: crates/icebreak-rune-calls/src/call/dock.rs
+msgid "Turn off streamer mode"
+msgstr "Vypnout streamovací režim"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Turn off theme"
 msgstr "Vypnout témata"
@@ -9049,6 +9305,10 @@ msgstr "Zapnout kameru"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Turn on noise suppression"
 msgstr "Zapnout tlumení šumů"
+
+#: crates/icebreak-rune-calls/src/call/dock.rs
+msgid "Turn on streamer mode"
+msgstr "Zapnout streamovací režim"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Turn on your microphone when you join a call"
@@ -9110,7 +9370,7 @@ msgstr "Odbanovat člena"
 msgid "Unblock"
 msgstr "Odblokovat"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Zapnout zvuk"
 
@@ -9123,11 +9383,11 @@ msgid "Unencrypted room. Reading only in this build."
 msgstr "Nezašifrovaná chatovací místnost. Přečtení pouze v tomto buildu."
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Unfollow channel category"
+msgid "Unfollow Channel Category"
 msgstr "Přestat sledovat kategorii kanálu"
 
 #: crates/icebreak-rune-people/src/menu/place.rs
-msgid "Unfollow post"
+msgid "Unfollow Post"
 msgstr "Přestat sledovat příspěvek"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
@@ -9162,10 +9422,6 @@ msgstr "Odpojit Discord"
 msgid "Unlink {}"
 msgstr "Odpojit {}"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_editor/form.rs
-msgid "Unlock with Nitro"
-msgstr "Odemknout s Nitrem"
-
 #: crates/icebreak-rune-server-admin/src/boosts.rs
 msgid "Unlocked"
 msgstr "Odemčeno"
@@ -9178,32 +9434,40 @@ msgstr "Otevře se na úrovni 2"
 msgid "Unlocks at Level {}"
 msgstr "Otevřeno na úrovni {}"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Zapnout mikrofon"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Unmute category"
+msgid "Unmute Category"
 msgstr "Zrušit ztlumení kategorie"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs crates/icebreak-rune-nav/src/chrome/bell.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Unmute Channel"
+msgstr "Zrušit ztlumení kanálu"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-nav/src/chrome/bell.rs
 msgid "Unmute channel"
 msgstr "Zrušit ztlumení kanálu"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Unmute folder"
+msgid "Unmute Folder"
 msgstr "Odpnout složku"
 
-#: crates/icebreak-rune-composer/src/header_popovers.rs crates/icebreak-rune-kit/src/ui/menu.rs
+#: crates/icebreak-rune-kit/src/ui/menu.rs
+msgid "Unmute Post"
+msgstr "Zrušit ztlumení příspěvku"
+
+#: crates/icebreak-rune-composer/src/header_popovers.rs
 msgid "Unmute post"
 msgstr "Zrušit ztlumení příspěvku"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/menu/notify.rs
-msgid "Unmute server"
+msgid "Unmute Server"
 msgstr "Zrušit ztlumení serveru"
 
 #: crates/icebreak-rune-kit/src/ui/menu.rs
-msgid "Unmute thread"
+msgid "Unmute Thread"
 msgstr "Zrušit ztlumení vlákna"
 
 #: crates/icebreak-rune-settings/src/settings/sounds/mod.rs
@@ -9215,15 +9479,11 @@ msgid "Unpin"
 msgstr "Odepnout"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs
-msgid "Unpin channel"
+msgid "Unpin Channel"
 msgstr "Odepnout kanál"
 
-#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs
+#: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Unpin Message"
-msgstr "Odepnout zprávu"
-
-#: crates/icebreak-rune-timeline/src/message_menu.rs
-msgid "Unpin message"
 msgstr "Odepnout zprávu"
 
 #: crates/icebreak-rune/src/tray.rs
@@ -9354,15 +9614,11 @@ msgstr "AKTUALIZACE"
 msgid "Updates"
 msgstr "Aktualizace"
 
-#: crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/profile_editor/form.rs
-msgid "Upgrade Nitro"
-msgstr "Upgradovat Nitro"
-
 #: crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Upload"
 msgstr "Nahrát"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/plus_menu.rs
 msgid "Upload a File"
 msgstr "Nahrát soubor"
 
@@ -9426,11 +9682,11 @@ msgstr "Nahrávání…"
 msgid "Uploading... {}%"
 msgstr "Nahrávám... {}%"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use a backup code"
 msgstr "Použít záložní kód"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use a code sent to your phone"
 msgstr "Použít kód odeslaný na telefon"
 
@@ -9514,7 +9770,7 @@ msgstr "Použít systémový název okna"
 msgid "Use Voice Activity"
 msgstr "Používat hlasovou aktivitu"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use your authenticator app"
 msgstr "Používej svou ověřovací aplikaci"
 
@@ -9586,6 +9842,10 @@ msgstr "Vampýr"
 msgid "VERIFICATION CODE"
 msgstr "Ověřovací kód"
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Verification code"
+msgstr "Ověřovací kód"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/ownership.rs
 msgid "Verification code sent."
 msgstr "Ověřovací kód byl odeslán."
@@ -9593,6 +9853,10 @@ msgstr "Ověřovací kód byl odeslán."
 #: crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
 msgid "VERIFICATION LEVEL"
 msgstr "Úroveň ověření"
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Verify"
+msgstr "Ověřit"
 
 #: crates/icebreak-rune-settings/src/verify.rs
 msgid "Verify this device to send messages"
@@ -9609,6 +9873,10 @@ msgstr "Video"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Video and streams"
 msgstr "Videí a streamy"
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
+msgstr "Video vyžaduje vykreslování na GPU. Zapněte „Vykreslení pomocí GPU“ v Nastavení → Pokročilé."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"
@@ -9764,7 +10032,7 @@ msgstr "Hlasy"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "Wait before the call finds its address"
-msgstr ""
+msgstr "Čekání, než hovor zjistí svou adresu"
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Waiting for stream..."
@@ -10153,6 +10421,10 @@ msgstr "Jste v zobrazení náhledu"
 msgid "You're running a build from source, so there's nothing to update."
 msgstr "Spouštíte verzi z zdrojového kódu, takže nic aktualizovat nemusíte."
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "You're signing in from a new place. Enter the code Discord texted to {}."
+msgstr "Přihlašuješ se z nového místa. Zadej kód, který Discord poslal v SMS na {}."
+
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "You're timed out in this server until {}."
 msgstr "Jsou jste zablokováni v tomto serveru do {}"
@@ -10177,6 +10449,14 @@ msgstr "Dostal/a jsi pozvánku na server"
 msgid "YOU'VE BEEN INVITED, BUT"
 msgstr "Máš pozvánku, ale"
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "you@example.com or +15551234567"
+msgstr "you@example.com nebo +15551234567"
+
+#: crates/icebreak-model/src/voice.rs
+msgid "Your camera needs hardware video encoding, which isn't available on this computer."
+msgstr "Vaše kamera vyžaduje hardwarové kódování videa, které v tomto počítači není dostupné."
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Your desktop draws the window's title bar and buttons. Off, Icebreak draws its own."
 msgstr "Na vašem počítači se zobrazí název okna a tlačítka. Vypnuto znamená, že Icebreak vykresluje vlastní název."
@@ -10196,6 +10476,10 @@ msgstr "Váš název, předpoklady, ikona, pozadí a bio."
 #: crates/icebreak-rune-settings/src/settings/desktop.rs
 msgid "Your Matrix notification rules decide"
 msgstr "Vaše pravidla pro oznámení v Matrixu určují"
+
+#: crates/icebreak-rune-composer/src/app_launcher.rs
+msgid "Your message comes back once the command is sent or cancelled."
+msgstr "Vaše zpráva se vrátí, až bude příkaz odeslán nebo zrušen."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Your microphone's volume still applies after. A boost goes past what the microphone can reach, so loud sounds clip."
@@ -10407,7 +10691,7 @@ msgstr[0] "{n} člen"
 msgstr[1] "{n} členové"
 msgstr[2] "{n} členů"
 
-#: crates/icebreak-rune-kit/src/info_cards.rs crates/icebreak-rune-timeline/src/header.rs
+#: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "{n} member"
 msgid_plural "{n} members"
 msgstr[0] "{n} člen"
@@ -10614,6 +10898,10 @@ msgstr "{} je tady."
 msgid "{} is in the call."
 msgstr "{} je v hovoru."
 
+#: crates/icebreak-rune-timeline/src/report/elements.rs
+msgid "{} is muted"
+msgstr "Uživatel {} je ztlumen"
+
 #: crates/icebreak-rune-timeline/src/message_extras.rs
 msgid "{} is thinking…"
 msgstr "{} přemýšlí…"
@@ -10634,7 +10922,7 @@ msgstr "{} člen"
 msgid "{} Members"
 msgstr "{} členů"
 
-#: crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune-nav/src/channels/direct.rs
 msgid "{} members"
 msgstr "{} členů"
 
@@ -10686,9 +10974,9 @@ msgstr "{} aktualizuje tento výběr."
 msgid "{} Volume"
 msgstr "{} hlasitost"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."
-msgstr ""
+msgstr "{} chce před přihlášením ověřit, že jste člověk. Icebreak otevřel ověření ve vašem prohlížeči; přihlášení se dokončí po jeho vyřešení."
 
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "{} wants to message you"

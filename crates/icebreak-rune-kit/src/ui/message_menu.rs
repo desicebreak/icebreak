@@ -8,6 +8,8 @@ pub struct Menu {
     pub item: String,
     pub at: (f32, f32),
     pub apps: bool,
+    /// Whether Create Reminder's times show.
+    pub remind: bool,
     /// What was selected in the timeline when it opened, for Copy selection.
     pub selected: Option<String>,
     /// The quick reactions at its head.
@@ -20,6 +22,7 @@ impl Menu {
             item,
             at,
             apps: false,
+            remind: false,
             selected,
             quick: Vec::new(),
         }

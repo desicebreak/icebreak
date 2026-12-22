@@ -3,7 +3,7 @@
 //! eye hides the cards; the first three show until the panel is opened.
 
 use icebreak_app_state::{Action, AppState, Navigation};
-use icebreak_discord_proto::activity_feed::Kind;
+use icebreak_model::activity_feed::Kind;
 use icebreak_model::chat::{ActivityKind, ChatMember, FeedEntry, Presence};
 use icebreak_model::ids::split_room;
 use icebreak_rune_kit::icons;
@@ -11,9 +11,10 @@ use icebreak_text::{
     clock,
     i18n::{fill, tr},
 };
-use rune::{El, col, el, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+use std::rc::Rc;
 
-use icebreak_rune_kit::widgets::{avatar, line};
+use icebreak_rune_kit::widgets::avatar;
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How many cards show before the panel is opened.
@@ -24,6 +25,7 @@ struct Card {
     id: String,
     name: String,
     avatar: Option<String>,
+    picture: Option<String>,
     game: String,
     since: String,
     glyph: &'static rune::Icon,
@@ -33,30 +35,35 @@ struct Card {
 /// What the room's Activity panel shows: Discord's feed, in its order, of
 /// those `state.activity_people` says it may show. Between two channels of
 /// a server the last answer shows until this one's comes.
-fn cards(state: &AppState, room: &str, members: &[ChatMember], now_ms: u64) -> Vec<Card> {
+fn cards(
+    state: &AppState,
+    room: &str,
+    members: &[ChatMember],
+    now_ms: u64,
+    limit: usize,
+) -> (usize, Vec<Card>) {
     let Some((asked, people)) = &state.activity_people else {
-        return Vec::new();
+        return (0, Vec::new());
     };
-    let server = |room: &str| split_room(room).map(|(server, _)| server.to_owned());
-    if server(asked) != server(room) {
-        return Vec::new();
+    if split_room(asked).map(|(id, _)| id) != split_room(room).map(|(id, _)| id) {
+        return (0, Vec::new());
     }
     // What their presence says of it, which is more than the feed does.
-    let doing = |member: &ChatMember, entry: &FeedEntry| {
-        member
-            .activities
-            .iter()
-            .find(|activity| match entry.kind {
-                Kind::Game | Kind::Launched => {
-                    activity.kind == ActivityKind::Playing && activity.name == entry.title
-                }
-                Kind::Listened => activity.kind == ActivityKind::Listening,
-                Kind::Watched => activity.kind == ActivityKind::Watching,
-                Kind::TopGame | Kind::TopArtist => false,
-            })
-            .cloned()
-    };
-    state
+    fn doing<'a>(
+        member: &'a ChatMember,
+        entry: &FeedEntry,
+    ) -> Option<&'a icebreak_model::activity::Activity> {
+        member.activities.iter().find(|activity| match entry.kind {
+            Kind::Game | Kind::Launched => {
+                activity.kind == ActivityKind::Playing && activity.name == entry.title
+            }
+            Kind::Listened => activity.kind == ActivityKind::Listening,
+            Kind::Watched => activity.kind == ActivityKind::Watching,
+            Kind::TopGame | Kind::TopArtist => false,
+        })
+    }
+    let mut total = 0;
+    let rows = state
         .activity_feed
         .iter()
         .filter_map(|entry| {
@@ -69,6 +76,12 @@ fn cards(state: &AppState, room: &str, members: &[ChatMember], now_ms: u64) -> V
             if member.is_some_and(|member| member.presence == Some(Presence::Offline)) {
                 return None;
             }
+            // The heading counts the full feed. Hidden cards need no
+            // formatted strings, artwork URLs or per-row handlers.
+            total += 1;
+            if total > limit {
+                return None;
+            }
             let activity = member.and_then(|member| doing(member, entry));
             let since = match (entry.hours, entry.tracks) {
                 (Some(hours), _) if entry.kind == Kind::TopGame => {
@@ -79,14 +92,19 @@ fn cards(state: &AppState, room: &str, members: &[ChatMember], now_ms: u64) -> V
                 }
                 _ if live => running_for(
                     activity
-                        .as_ref()
                         .and_then(|activity| activity.start)
                         .unwrap_or(entry.at_ms),
                     now_ms,
                 ),
                 _ => finished_ago(entry.at_ms, now_ms),
             };
+            let picture = activity
+                .and_then(|a| a.large_image.as_deref())
+                .or(entry.picture.as_deref())
+                .filter(|url| !url.is_empty())
+                .map(|url| icebreak_discord_proto::activity::small_picture(url).into_owned());
             Some(Card {
+                picture,
                 id: person.id.to_string(),
                 name: person.name.to_string(),
                 avatar: (!person.avatar.is_empty()).then(|| person.avatar.to_string()),
@@ -101,7 +119,8 @@ fn cards(state: &AppState, room: &str, members: &[ChatMember], now_ms: u64) -> V
                 since,
             })
         })
-        .collect()
+        .collect();
+    (total, rows)
 }
 
 /// A running time as the panel words it: "for 12 min".
@@ -141,21 +160,22 @@ pub fn panel(w: &Window) -> Option<El> {
     }
     let room = state.selected.as_deref()?;
     let members = state.members.as_ref()?.as_ref().ok()?;
-    let cards = cards(state, room, members, clock::now_ms());
-    if cards.is_empty() {
-        return None;
-    }
     let look = &w.look;
     let hidden = state.activity_cards_hidden;
     let open = w.areas.server_admin.activity_open;
-    let opens = cards.len() > FIRST_CARDS || hidden;
-    let shown = if hidden {
+    let limit = if hidden {
         0
     } else if open {
-        cards.len()
+        usize::MAX
     } else {
-        cards.len().min(FIRST_CARDS)
+        FIRST_CARDS
     };
+    let (total, cards) = cards(state, room, members, clock::now_ms(), limit);
+    if total == 0 {
+        return None;
+    }
+    let opens = total > FIRST_CARDS && !hidden;
+    let shown = cards.len();
     let eye = if hidden {
         tr("Show Activity Cards")
     } else {
@@ -166,14 +186,13 @@ pub fn panel(w: &Window) -> Option<El> {
         .w_full()
         .h(32.0)
         .px(8.0)
-        .gap(4.0)
         .items_center()
         .radius(4.0)
         .child(
-            text(fill(tr("Activity \u{2014} {}"), &[&cards.len()]))
-                .font(type_::NAME)
+            text(fill(tr("Activity \u{2014} {}"), &[&total]))
+                .font(rune::TextStyle::new(14., 600.))
                 .color(look.muted)
-                .grow(1.0)
+                .shrink()
                 .truncate(),
         )
         .child(
@@ -183,11 +202,12 @@ pub fn panel(w: &Window) -> Option<El> {
                 .label(eye)
                 .focusable(true)
                 .help(eye)
-                .size(24.0, 24.0)
+                .size(22.0, 24.0)
                 .center()
                 .radius(4.0)
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| {
+                    w.prefs.put("activity_cards_hidden", &!hidden);
                     w.dispatch(Action::ActivityCardsHidden(!hidden));
                 })
                 .child(
@@ -197,8 +217,9 @@ pub fn panel(w: &Window) -> Option<El> {
         );
     if opens {
         head = head
+            .child(el().grow(1.0))
             .role("button")
-            .label(eye)
+            .label(tr("Activity"))
             .focusable(true)
             .hover(look.hover)
             .on_press(|w: &mut Window| {
@@ -217,62 +238,140 @@ pub fn panel(w: &Window) -> Option<El> {
                 .color(look.muted),
             );
     }
-    let mut panel = col()
+    let panel = col()
         .key("activity")
         .w_full()
-        .px(8.0)
-        .pt(8.0)
-        .pb(8.0)
-        .gap(6.0)
+        .px(8.)
+        .pt(14.)
+        .gap(4.)
         .child(head);
-    for card in cards.iter().take(shown) {
-        panel = panel.child(card_row(w, card));
+    if shown == 0 {
+        return Some(panel);
     }
-    Some(col().w_full().child(panel).child(line(look)))
+    // Leave room for members even with a long feed or a short window.
+    const PITCH: f32 = 78.;
+    // Cards sit 8 apart; the last has nothing under it.
+    let height = (shown as f32 * PITCH - 8.).min((w.mobile.layout().height * 0.45).max(PITCH));
+    let cards = Rc::new(cards);
+    let keys = cards.clone();
+    let rows = cards.clone();
+    let list = col()
+        .key("activity/cards")
+        .w_full()
+        .growth(GrowthSpec::default())
+        .virtual_rows(
+            shown,
+            PITCH,
+            move |_: &Window, i| format!("activity/slot/{i}/{}", keys[i].id).into(),
+            move |w: &Window, i| {
+                let slot = if i + 1 == shown { PITCH - 8. } else { PITCH };
+                col().w_full().h(slot).child(card_row(w, &rows[i]))
+            },
+        )
+        .on_visible_rows(move |w: &mut Window, range| {
+            let urls = w.missing(
+                cards
+                    .get(range)
+                    .unwrap_or_default()
+                    .iter()
+                    .flat_map(|card| [card.avatar.as_deref(), card.picture.as_deref()])
+                    .flatten(),
+            );
+            w.load(urls);
+            false
+        });
+    Some(
+        panel.child(
+            col()
+                .key("activity/scroll")
+                .w_full()
+                .h(height)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(list),
+        ),
+    )
 }
 
 fn card_row(w: &Window, card: &Card) -> El {
     let look = &w.look;
-    let tone = if card.live { look.accent } else { look.muted };
-    row()
-        .key(format!("activity/card/{}", card.id))
+    let tone = if card.live {
+        icebreak_rune_kit::look::rgb(if look.raised.luminance() < 0.18 {
+            0x43b581
+        } else {
+            0x157347
+        })
+    } else {
+        look.muted
+    };
+    let user = card.id.clone();
+    let byline = row()
         .w_full()
-        .padding(8.0)
-        .gap(8.0)
+        .mb(4.)
+        .gap(5.)
         .items_center()
-        .radius(8.0)
-        .border(1.0, look.line)
         .child(avatar(
             w,
             card.avatar.as_deref(),
             &card.name,
-            32.0,
+            16.,
             None,
-            look.sidebar,
+            look.raised,
         ))
         .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(1.0)
-                .child(
-                    text(card.name.clone())
-                        .font(type_::SMALL)
-                        .color(look.secondary)
-                        .truncate(),
-                )
-                .child(
-                    text(card.game.clone())
-                        .font(type_::NAME)
-                        .color(look.text)
-                        .truncate(),
-                )
-                .child(
-                    row()
-                        .gap(4.0)
-                        .child(icons::draw(card.glyph, 14.0, tone))
-                        .child(text(card.since.clone()).font(type_::SMALL).color(tone)),
-                ),
+            text(&card.name)
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .truncate()
+                .shrink(),
+        );
+    let details = col()
+        .grow(1.)
+        .shrink()
+        .min_w(0.)
+        .child(byline)
+        .child(
+            text(&card.game)
+                .font(rune::TextStyle::new(14., 600.))
+                .color(look.text)
+                .truncate(),
         )
-        .child(el().w(0.0))
+        .child(
+            row()
+                .gap(4.)
+                .items_center()
+                .child(icons::draw(card.glyph, 14., tone))
+                .child(text(&card.since).font(type_::SMALL).color(tone).truncate()),
+        );
+    let art = w.icon(card.picture.as_deref(), 48., 8.).unwrap_or_else(|| {
+        row()
+            .size(48., 48.)
+            .center()
+            .radius(8.)
+            .fill(look.active)
+            .child(icons::draw(card.glyph, 24., look.secondary))
+    });
+    row()
+        .key(format!("activity/card/{}", card.id))
+        .role("button")
+        .label(&card.name)
+        .focusable(true)
+        .w_full()
+        .h(70.)
+        .px(8.)
+        .gap(8.)
+        .items_center()
+        .radius(8.)
+        .fill(look.raised)
+        .border(1., look.line)
+        .hover(look.hover)
+        .child(details)
+        .child(art.key("activity/art"))
+        .on_press(move |w: &mut Window| {
+            w.dispatch(Action::ShowProfile {
+                user: user.clone(),
+                large: false,
+            });
+        })
 }

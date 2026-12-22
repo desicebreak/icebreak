@@ -1,18 +1,24 @@
-//! Right-hand side panels for Pinned Messages (`AppState::pins`) and Search
+//! The pins popover (`AppState::pins`) and Search
 //! Results (`AppState::search`).
 
 use icebreak_app_state::{Action, Pins, PlaceAction, SEARCH_PAGE, SEARCH_PAGES, Search};
 use icebreak_model::chat::{ChatMessage, SearchSort};
+#[cfg(not(feature = "plugins"))]
+use icebreak_rune_plugins_ui::look::WindowPluginsLook;
+#[cfg(feature = "plugins")]
+use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_text::i18n::tr;
-use rune::{El, ScrollSpec, col, el, row, text};
+use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{icons, look::type_, times::WindowTimes, window::Window};
 use icebreak_rune_kit::{
     markdown,
     widgets::{Kind, button, line, small_button},
 };
 
-const WIDTH: f32 = 320.0;
+const WIDTH: f32 = 420.0;
+/// Leave room for the default navigation and at least 320 px of chat when possible.
+const NAV_AND_CHAT: f32 = 376.0 + 320.0;
 
 pub fn pins(w: &Window, pins: &Pins) -> El {
     let look = &w.look;
@@ -32,12 +38,25 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
         }
         Some(Ok(list)) if list.is_empty() => {
             let empty = if direct {
-                tr("This conversation doesn't have any pinned messages yet.")
+                tr("This conversation doesn't have any pinned messages... yet.")
             } else {
-                tr("This channel doesn't have any pinned messages yet.")
+                tr("This channel doesn't have any pinned messages... yet.")
             };
-            body = body.child(text(empty).font(type_::ROW).color(look.muted).wrap());
-            body = body.child(icebreak_rune_kit::chrome::dialogs::pin_tip(w));
+            body = col()
+                .w_full()
+                .child(
+                    col()
+                        .w_full()
+                        .h(228.0)
+                        .center()
+                        .gap(30.0)
+                        .child(icons::draw(&icons::PIN, 96.0, look.secondary))
+                        .child(
+                            icebreak_rune_kit::widgets::centered(empty, type_::MENU, look.text)
+                                .max_w(220.0),
+                        ),
+                )
+                .child(icebreak_rune_kit::chrome::dialogs::pin_tip(w));
         }
         Some(Ok(list)) => {
             for message in list {
@@ -45,33 +64,27 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
             }
         }
     }
-    col()
+    let card = col()
         .key("pins")
         .w(w.side(WIDTH))
-        .h_full()
         .min_h(0.0)
-        .fill(look.sidebar)
+        .fill(look.raised)
         .child(
             row()
                 .w_full()
-                .h(48.0)
+                .h(56.0)
                 .px(12.0)
                 .items_center()
+                .gap(8.0)
                 .children(w.back_lead())
+                .child(icons::draw(&icons::PIN, 24.0, look.secondary))
                 .child(
                     text(tr("Pinned Messages"))
-                        .font(type_::TITLE)
+                        .font(rune::TextStyle::new(18.0, 600.0))
                         .color(look.text)
                         .grow(1.0)
                         .truncate(),
-                )
-                .child(button(
-                    look,
-                    "pins/close",
-                    tr("Close"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::ShowPins(false))),
-                )),
+                ),
         )
         .child(line(look))
         .child(
@@ -84,7 +97,27 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                     stick_bottom: false,
                 })
                 .child(body),
-        )
+        );
+    if w.compact() {
+        return card.h_full();
+    }
+    let layout = w.mobile.layout();
+    let height = (layout.height - w.areas.titlebar.height.get() - 64.0).clamp(0.0, 386.0);
+    let card = card
+        .h(height)
+        .radius(8.0)
+        .clip_rounded(8.0)
+        .border(1.0, look.line);
+    let card = if state
+        .selected_room()
+        .is_some_and(super::header::offers_pins)
+        && !w.plugin_hides(icebreak_rune_plugins_ui::look::Part::Header)
+    {
+        card.anchored_fit("pins/toggle", Side::Bottom, Align::End, 8.0)
+    } else {
+        card.absolute((layout.width - WIDTH - 8.0).max(0.0), 8.0)
+    };
+    card.modal(true, |w: &mut Window| w.dispatch(Action::ShowPins(false)))
 }
 
 fn pin_card(w: &Window, message: &ChatMessage) -> El {
@@ -122,12 +155,25 @@ fn pin_card(w: &Window, message: &ChatMessage) -> El {
                 .w_full()
                 .items_center()
                 .gap(6.0)
+                .child(icebreak_rune_kit::widgets::avatar(
+                    w,
+                    message.avatar.as_deref(),
+                    &message.author,
+                    32.0,
+                    None,
+                    look.chat,
+                ))
                 .child(
                     text(&message.author)
                         .font(type_::NAME)
                         .color(look.text)
                         .grow(1.0)
                         .truncate(),
+                )
+                .child(
+                    text(w.sent_time(message))
+                        .font(type_::SMALL)
+                        .color(look.muted),
                 )
                 .child(controls),
         );
@@ -315,7 +361,7 @@ pub fn search(w: &Window, search: &Search) -> El {
 
     col()
         .key("search")
-        .w(w.side(WIDTH))
+        .w(w.side((w.mobile.layout().width - NAV_AND_CHAT).clamp(240.0, WIDTH)))
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)

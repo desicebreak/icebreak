@@ -10,7 +10,7 @@ use super::Prefs;
 
 /// Discord's text sizes in chat, from 12 px to 24 px.
 pub const TEXT_SIZES: [u8; 7] = [12, 14, 15, 16, 18, 20, 24];
-pub const DEFAULT_TEXT_SIZE: u8 = 15;
+pub const DEFAULT_TEXT_SIZE: u8 = 16;
 /// The scroll speeds offered, in percent.
 pub const SCROLL_SPEEDS: [u16; 7] = [25, 50, 100, 150, 200, 250, 300];
 /// Space Between Message Groups' marks, in pixels.
@@ -43,6 +43,7 @@ impl Prefs {
                 .min_by_key(|size| size.abs_diff(px))
                 .unwrap_or(DEFAULT_TEXT_SIZE),
             (None, Some(0)) => 14,
+            (None, Some(1)) => 15,
             (None, Some(2)) => 18,
             (None, _) => DEFAULT_TEXT_SIZE,
         }
@@ -115,8 +116,9 @@ mod tests {
 
     #[test]
     fn the_text_size_snaps_and_carries_over_from_older_versions() {
-        assert_eq!(with("").chat_text_px(), 15);
+        assert_eq!(with("").chat_text_px(), 16);
         assert_eq!(with("text_size = 0").chat_text_px(), 14);
+        assert_eq!(with("text_size = 1").chat_text_px(), 15);
         assert_eq!(with("text_size = 2").chat_text_px(), 18);
         assert_eq!(
             with("text_size = 2\nchat_text_size = 20").chat_text_px(),

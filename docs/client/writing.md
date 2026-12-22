@@ -33,7 +33,7 @@ or only blank space is replaced as in any paste; blank space around the words
 stays outside the brackets, and unpaired brackets in them are escaped. It is
 one edit, so one undo brings the plain selection back.
 
-The eye button (Preview formatting) by a composer shows its draft above
+The eye button (Preview formatting), by a composer with something written, shows its draft above
 it, laid out as the timeline will show the message, by Discord's rules; it follows the typing and closes when the
 draft empties. Enter sends the text as typed.
 
@@ -46,8 +46,8 @@ Rune, not the root crate: see [the Rune window](rune.md), `dialogs.rs` and
 
 Files go with the next message (`uploads.rs`) from the system's file
 dialog (the + where nothing else can start, or the + menu's "Upload a
-File", whose Create Thread shows greyed until threads come; its Create
-Poll opens Create a Poll, see [dialogs](dialogs.md)), from Ctrl+V in the
+File"; Create Thread, Create Poll and Record Voice Message follow it where the room takes them,
+then what plugins add, see [dialogs](dialogs.md)), from Ctrl+V in the
 channel's composer, the thread beside's, the New Thread form's or a new
 forum post's message (files
 copied in a file manager, or a picture, which
@@ -84,9 +84,16 @@ and `#` suggests channels. Typing any part of a name or username works,
 regardless of case. Within each group, matches at the start of a name,
 username or later word come first. For example, `@bo` finds Bob and
 Status Bot before Rainbow. A `:name` word of two letters or more suggests
-the emoji whose names hold it, a server's own first (`icebreak_core::emoji`). Up and Down
-light one, Tab, Enter or a click takes it, Escape closes them until the
-word is left.
+the emoji whose names hold it, a server's own first (`icebreak_core::emoji`),
+each by the name it is written by and with a blank place until its picture
+comes. Up and Down light one, Tab, Enter or a click takes it, Escape closes
+them until the word is left.
+
+Every name of a Unicode emoji is Discord's
+([emoji names](../discord/messages.md#emoji-names)). A suggestion matches any of
+an emoji's names, `:+1` or `:pinata` too, and is offered by the one Discord
+shows, `:thumbsup:` or `:piñata:`. A skin tone's name, such as
+`:thumbsup_tone2`, is suggested once it's typed in full.
 
 Apps' commands (`commands.rs`):
 `/` in a Discord channel opens the list of the commands that fit it over
@@ -103,41 +110,59 @@ and Backspace in the empty first option puts the
 command's name back. What they show and do is the core's: the draft carries the query and each option's
 text, and `Action::Send` runs the command.
 
-The expression picker (`picker/`): in a Discord
-room the composer's GIF, sticker and emoji buttons open one panel of three
-tabs over them (498 by 486; its left edge drags it wider, up to 8 px
-right of the server rail or the window's edge, its grids following, the
-width kept in `layout.toml` as `picker_width`, and a double click puts it
-back); elsewhere, and for the edit or a reaction,
-the emoji alone at the reaction popup's size (408 by 432). The emoji tab
-lists the Discord account's Favorites, its Frequently Used (for a
-reaction, the emoji it reacts with most), each server's custom emoji
-(those this account may not use here greyed with a lock), then Unicode's
-categories (Symbols ending as Discord's does with the 26 lone letters,
-`:regional_indicator_z:` to `:regional_indicator_a:`); the rail jumps
-between them, a search lists the matches, the foot names the emoji
-pointed at (or the rail's section, by its mark and name), and each
-emoji's star keeps it among the
-favourites as Discord's settings do. A click puts the emoji in and closes
-the picker; Shift and a click puts it in and keeps the picker open, as in
-Discord's client, for the composer, the edit and a reaction (a status or a
-poll answer takes one, so it closes). The GIFs tab is Discord's over Klipy:
-a home of Favorites, Trending GIFs and the trending terms, a search a
-quarter second after typing pauses, suggested terms under a search that
-found few, the GIFs in a masonry of columns about 200 px wide; a click
-sends one, Shift and a click puts it in the composer, its star ("Add to
-Favorites", "Remove from Favorites") keeps it, Back goes home,
-Escape goes home and then closes, and Ctrl+G closes: the one-line search
-passes Ctrl+G on, and the window's keys take it first. In Trending the search stays under the title, out of sight, so
-typing still searches, and a search, which changes the header, asks for
-the keys to stay in its field. The stickers tab lists Favorites,
-Frequently Used, every server's own (the open server's first) and
-Discord's packs in 96 px tiles; the foot names the sticker pointed at, or
-the collection on the rail. A click anywhere in the picker leaves the keys
-with its search, so typing goes on searching. Each tab holds
-its layout while it shows and lets go of it, and of the pictures it made,
-when another shows or the picker closes, and the GIFs' and stickers'
-pictures are asked of the core only for the tiles in sight. GIF preview
+Where the room has apps' commands, the composer's last button, Apps, opens
+a launcher (`app_launcher.rs`) sized and placed as the expression picker is:
+a search of the commands' names over each app's icon and name with its slash
+commands under it (only the rows near the view are built). Until the
+commands come it says they're loading, or why they didn't with Try again;
+it also says when there are none or none match. A click, or Enter in the
+search for the first row, has the composer write that command, by its id and
+subcommand, as two apps may share a name. Nothing written is lost: a message
+the composer held comes back once the command is sent or closed (or its
+name, put back with Backspace, is erased), which the launcher says. With a
+command being written, choosing the same one keeps it, and choosing another
+drops what its options hold, which the launcher says first. Escape, the
+button or a click outside closes it.
+
+Rune reserves a line for typing above the composer so the input stays put.
+Its desktop expression picker opens 8 px above the input with its right edge
+inset 24 px. Reactions, status and compact layouts use a centered picker.
+
+In a Discord room the desktop expression picker is 498 by 486 px. GIFs,
+Stickers and Emoji share a 44 px search field. Reactions and status open
+only Emoji in a 408 by 432 px panel. Both sizes shrink to fit the window.
+
+In a server's room the emoji tab starts with "Top Emojis in" and the
+server's name, the server's most used custom emoji, but for a status. Then
+come account Favorites and Frequently Used, then
+server emoji and Discord's eight categories of Unicode emoji, in its order:
+People, Nature, Food, Activities, Travel, Objects, Symbols and Flags. For reactions it uses the
+account's reaction history. The 48 px rail jumps to each group, and marks
+the section at the top of the view; the Unicode groups have icons there.
+The standalone regional indicators are among Symbols. The Unicode
+rows share one virtual list, so scrolling into a group builds just the
+nearby rows. A section's head folds it until the window closes; a search looks
+in folded ones too. A custom emoji asks for its picture as its tile comes on
+screen, and past 120 loaded the ones out of sight are let go. Search accepts glyphs and names. An emoji
+newer than the bundled Twemoji is listed only where the system's emoji font
+draws it (`crates/icebreak-rune-kit/src/emoji_fonts.rs`), so no tile is an
+empty box. Unavailable
+server emoji have a lock and cannot be picked.
+
+Hovering over a tile shows it in the footer and reveals a star. Until one
+is pointed at, the composer's picker shows the first there; a sticker's
+footer names its server, with its picture at the end. A star changes Favorites without picking the item. Icebreak keeps the
+account's original name or custom emoji ID when removing a favorite.
+Picking an emoji inserts it, reacts or sets the status emoji, then closes
+the picker. Shift-click keeps the picker open for another insertion or
+reaction. Closing clears the emoji search.
+
+The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
+230 by 110 px cards. Search results and favorites have separate grids.
+Back returns to the categories. Picking a GIF or an available sticker
+sends it and closes the picker. Shift-click inserts a GIF link into the
+draft. Stickers are grouped by collection in
+96 px tiles with the same rail and hover controls as emoji. GIF preview
 loads run four at a time. Scrolling past a tile or closing the picker cancels
 its waiting work, including a favourite waiting for a thumbnail encoder.
 Downloads already started may finish, and obsolete results are discarded.
@@ -196,7 +221,7 @@ answers). Escape, Cancel or a click outside closes it. What it holds is
 the core's; the window keeps only the paragraphs' editors and the text to
 read laid out, and lets go of them as it closes.
 
-A message's menu has Apps after Pin message where the room's apps have
+A message's menu has Apps after Pin Message where the room's apps have
 message commands: a submenu of them by name with their app's under it,
 the chosen one run on the message. The menu asks for the room's command
 index as it opens, and is built again with its Apps once the index comes.

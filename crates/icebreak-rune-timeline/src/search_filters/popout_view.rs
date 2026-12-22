@@ -14,8 +14,10 @@ use super::{
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// The popout's width, and a row's height.
-const WIDTH: f32 = 420.0;
-const ROW: f32 = 34.0;
+const WIDTH: f32 = 356.0;
+/// How far inside the box's right edge the popout ends.
+const INSET: f32 = 4.0;
+const ROW: f32 = 46.0;
 
 /// Opens the Filters dialog (More filters, Add search filters).
 pub fn open_dialog(w: &mut Window) {
@@ -32,6 +34,31 @@ fn row_face(w: &Window, found: &Row) -> El {
             .truncate()
     };
     let aside = |words: String| text(words).font(type_::SMALL).color(look.muted).truncate();
+    let hint = |words: String| {
+        text(words)
+            .font(rune::TextStyle::new(13.0, 500.0))
+            .color(look.muted)
+            .truncate()
+    };
+    let filter = |icon: &'static rune::Icon, name: &str, hint: El| {
+        row()
+            .w_full()
+            .items_center()
+            .gap(8.0)
+            .child(icons::draw(icon, 18.0, look.secondary))
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .child(
+                        text(name)
+                            .font(rune::TextStyle::new(13.0, 600.0))
+                            .color(look.text)
+                            .truncate(),
+                    )
+                    .child(hint),
+            )
+    };
     match found {
         Row::SearchFor(query) => row_of([
             text("Search for ").font(type_::ROW).color(look.text),
@@ -40,22 +67,35 @@ fn row_face(w: &Window, found: &Row) -> El {
         Row::Key {
             key,
             label: name,
-            hint,
-        } => row_of([
-            label(name).grow(1.0),
-            text(format!("{key} {hint}"))
-                .font(type_::SMALL)
-                .color(look.muted),
-        ]),
+            hint: value,
+        } => filter(
+            match *key {
+                "from:" => &icons::USER,
+                "in:" => &icons::HASH,
+                "mentions:" => &icons::AT_SIGN,
+                _ => &icons::PAPERCLIP,
+            },
+            name,
+            row()
+                .w_full()
+                .gap(4.0)
+                .child(
+                    text(*key)
+                        .font(rune::TextStyle::new(13.0, 600.0))
+                        .color(look.secondary),
+                )
+                .child(hint((*value).to_owned()).min_w(0.0)),
+        ),
         Row::Turn { face, filter, .. } => face_view(w, face, Some(filter.key())),
         Row::Answer { face, value, .. } => match face {
             Face::Word => label(value),
             face => face_view(w, face, None),
         },
-        Row::MoreFilters => row_of([
-            label("More filters").grow(1.0),
-            aside(tr("dates, author type, and more").to_owned()),
-        ]),
+        Row::MoreFilters => filter(
+            &icons::FILTERS_HORIZONTAL,
+            "More filters",
+            hint(tr("dates, author type, and more").to_owned()),
+        ),
         Row::AddFilters => row_of([
             text("+").font(type_::ROW).color(look.secondary),
             label("Add search filters"),
@@ -141,7 +181,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                     list = list.child(el().h(6.0));
                 }
                 if let Some(heading) = group.heading {
-                    let mut head = row().w_full().h(24.0).px(8.0).items_center().child(
+                    let mut head = row().w_full().h(36.0).px(8.0).items_center().child(
                         text(heading)
                             .font(type_::HEADING)
                             .color(look.secondary)
@@ -157,7 +197,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                                 .focusable(true)
                                 .size(20.0, 20.0)
                                 .center()
-                                .radius(4.0)
+                                .radius(8.0)
                                 .hover(look.hover)
                                 .child(rune::icon(&icons::TRASH, 14.0).color(look.muted))
                                 .on_press(|w: &mut Window| {
@@ -213,15 +253,20 @@ pub fn overlay(w: &Window) -> Option<El> {
             },
         ),
     };
+    let card = col()
+        .key("search/popout")
+        .w_full()
+        .padding(8.0)
+        .pb(12.0)
+        .radius(8.0)
+        .fill(look.raised)
+        .border(1.0, look.line)
+        .child(body);
     Some(
         col()
-            .key("search/popout")
-            .w(WIDTH)
-            .padding(8.0)
-            .radius(8.0)
-            .fill(look.raised)
-            .border(1.0, look.line)
-            .child(body)
-            .anchored_fit("search/input", Side::Bottom, Align::End, 6.0),
+            .w(w.card_width(WIDTH) + INSET)
+            .pr(INSET)
+            .child(card)
+            .anchored_fit("search/input", Side::Bottom, Align::End, 8.0),
     )
 }

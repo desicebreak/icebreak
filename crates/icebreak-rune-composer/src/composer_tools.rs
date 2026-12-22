@@ -1,31 +1,20 @@
 //! Composer tools and modals: mention/channel autocomplete bar, Create Poll
-//! dialog, New DM dialog, and the quick-insert composer tools strip.
+//! dialog, New DM dialog.
 
-use crate::picker::WindowPicker;
-use icebreak_app_account::prelude::*;
-use icebreak_app_expressions::prelude::*;
-use icebreak_app_state::{Action, POLL_HOURS, PickerAction, PollDraft, PollEdit, ThreadFrom};
+use icebreak_app_state::{Action, POLL_HOURS, PollDraft, PollEdit};
+use icebreak_rune_kit::chrome::modal::backdrop;
 use icebreak_rune_kit::icons;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces;
 use icebreak_text::{
     i18n::tr,
     mention::{self, Candidate},
 };
-use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
 use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
 };
-use icebreak_rune_plugins_ui::look::Surface;
-
-const QUICK_EMOJI: &[&str] = &["👍", "❤️", "😂", "🔥", "🎉", "👀", "🙏", "✅"];
 
 pub trait WindowComposerTools {
     fn sync_composer_tools(&mut self);
@@ -242,113 +231,6 @@ pub fn mentions_bar(w: &Window) -> Option<El> {
     )
 }
 
-/// Quick tools bar toggled by the composer's `+` button: Poll, Thread, Quick Emoji.
-pub fn tools_bar(w: &Window) -> Option<El> {
-    if !w.composer_tools.tools_open {
-        return None;
-    }
-    let look = &w.look;
-    let mut strip = row()
-        .key("composer/tools-bar")
-        .w_full()
-        .px(16.0)
-        .pb(6.0)
-        .gap(6.0)
-        .items_center()
-        .flex_wrap();
-    if w.client.app.can_create_polls() {
-        strip = strip.child(small_button(
-            look,
-            "composer/create-poll",
-            tr("Create Poll"),
-            Kind::Primary,
-            |w| {
-                w.composer_tools.tools_open = false;
-                w.dispatch(Action::OpenPollDraft);
-            },
-        ));
-    }
-    if w.client.app.can_start_threads() {
-        strip = strip.child(small_button(
-            look,
-            "composer/create-thread",
-            tr("Create Thread"),
-            Kind::Plain,
-            |w| {
-                w.composer_tools.tools_open = false;
-                w.dispatch(Action::Picker(PickerAction::NewThread {
-                    message: None,
-                    from: ThreadFrom::PlusButton,
-                }));
-            },
-        ));
-    }
-    strip = strip.child(small_button(
-        look,
-        "composer/open-emoji",
-        tr("Emoji"),
-        Kind::Plain,
-        |w| w.open_picker(super::picker::PickerTab::Emoji),
-    ));
-    if w.client.state().can_pick_gifs() {
-        strip = strip.child(small_button(
-            look,
-            "composer/open-gifs",
-            tr("GIFs"),
-            Kind::Plain,
-            |w| w.open_picker(super::picker::PickerTab::Gifs),
-        ));
-    }
-    if w.client.state().can_pick_stickers() {
-        strip = strip.child(small_button(
-            look,
-            "composer/open-stickers",
-            tr("Stickers"),
-            Kind::Plain,
-            |w| w.open_picker(super::picker::PickerTab::Stickers),
-        ));
-    }
-    // What plugins add to the attach menu, each named with its plugin.
-    if let Some(room) = w.client.state().selected.clone() {
-        for (at, added) in w
-            .plugin_surface_rows(Surface::Attach, &room)
-            .into_iter()
-            .enumerate()
-        {
-            let key = added.key;
-            let credit = added.subtitle.unwrap_or_default();
-            strip = strip.child(small_button(
-                look,
-                format!("composer/plugin/{at}"),
-                format!("{} \u{b7} {credit}", added.label),
-                Kind::Plain,
-                move |w| {
-                    w.composer_tools.tools_open = false;
-                    w.plugin_menu_row(&key);
-                },
-            ));
-        }
-    }
-    for &emoji in QUICK_EMOJI {
-        strip = strip.child(small_button(
-            look,
-            format!("composer/emoji/{emoji}"),
-            emoji,
-            Kind::Plain,
-            move |w| {
-                let mut next = w.composer.text.clone();
-                next.push_str(emoji);
-                let caret = next.len();
-                w.composer.replace_text(next);
-                w.composer.anchor = caret;
-                w.composer.focus = caret;
-                w.composer_tools.tools_open = false;
-            },
-        ));
-    }
-    Some(strip)
-}
-
 /// Modal dialog for creating a Discord poll (`AppState::poll_draft`).
 pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
     let look = &w.look;
@@ -523,22 +405,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 )),
         );
 
-    backdrop("poll-draft/backdrop", modal, |w| {
+    backdrop("poll-draft", modal, |w| {
         w.dispatch(Action::ClosePollDraft);
     })
-}
-
-fn backdrop(key: &str, modal: El, dismiss: fn(&mut Window)) -> El {
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key(key)
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(dismiss),
-        )
-        .child(el().w_full().h_full().center().child(modal))
 }

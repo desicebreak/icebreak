@@ -60,8 +60,9 @@ impl Zoom {
     /// Notes the window's size as the view was just laid out (`size` in
     /// its points, which the level shrinks), and brings a level the window
     /// has no room for, kept from a larger screen, down to what its room
-    /// allows, once. Not kept: the next start on the larger screen zooms as
-    /// before. Returns the level to draw at.
+    /// allows, once. Never below 100%: a phone is narrower than the smallest
+    /// desktop window and has a layout of its own. Not kept: the next start
+    /// on the larger screen zooms as before. Returns the level to draw at.
     pub fn settle(&self, size: (f32, f32)) -> f32 {
         let level = self.level.get();
         if size.0 <= 0.0 || size.1 <= 0.0 {
@@ -72,9 +73,7 @@ impl Zoom {
         if self.fitted.replace(true) {
             return level;
         }
-        let fitted = level
-            .min(zoom::most(room.0 as u32, room.1 as u32, 1.0))
-            .max(zoom::LEVELS[0]);
+        let fitted = level.min(zoom::most(room.0 as u32, room.1 as u32, 1.0).max(1.0));
         if fitted < level {
             tracing::info!(level, fitted, "the saved zoom doesn't fit the window");
             self.level.set(fitted);
@@ -213,6 +212,17 @@ mod tests {
         assert_eq!(zoom.level(), fits);
         // The window then grows and nothing brings the level back up.
         assert_eq!(zoom.settle((2000.0, 1500.0)), fits);
+    }
+
+    #[test]
+    fn a_phones_screen_is_drawn_at_100_percent_and_keeps_a_smaller_level() {
+        let mut zoom = Zoom::default();
+        assert_eq!(zoom.settle((390.0, 844.0)), 1.0);
+        assert_eq!(zoom.step(Step::In), None);
+        let larger = Zoom::new(Some(1.5));
+        assert_eq!(larger.settle((260.0, 562.0)), 1.0);
+        let smaller = Zoom::new(Some(0.8));
+        assert_eq!(smaller.settle((487.5, 1055.0)), 0.8);
     }
 
     #[test]
