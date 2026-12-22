@@ -23,7 +23,6 @@ unsafe extern "C" {
         height: c_uint,
         fps: c_uint,
         kbps: c_uint,
-        high_quality: c_uint,
         report: *mut c_char,
         report_size: usize,
     ) -> *mut Raw;
@@ -69,7 +68,6 @@ impl Encoder {
         height: u32,
         fps: u32,
         kbps: u32,
-        effort: Effort,
     ) -> Result<Self> {
         if width == 0 || height == 0 || !width.is_multiple_of(2) || !height.is_multiple_of(2) {
             bail!("{codec:?} textures need an even size, not {width}x{height}");
@@ -90,7 +88,6 @@ impl Encoder {
                 height,
                 fps,
                 kbps,
-                c_uint::from(effort == Effort::High),
                 report.as_mut_ptr(),
                 report.len(),
             )
@@ -104,7 +101,8 @@ impl Encoder {
         Ok(Self {
             raw,
             codec,
-            effort,
+            // Only the CPU's encoder has an effort.
+            effort: Effort::default(),
             engine: report.into_owned(),
             encode: no_planes,
             drain: icebreak_hwenc_drain,

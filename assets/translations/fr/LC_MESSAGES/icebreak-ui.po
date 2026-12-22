@@ -6813,10 +6813,6 @@ msgstr "Délai de relâchement d'appuyer pour parler"
 msgid "Quality of Service high packet priority"
 msgstr "Priorité élevée des paquets (Quality of Service)"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Préréglage de qualité pour l'encodeur GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "QUESTION"

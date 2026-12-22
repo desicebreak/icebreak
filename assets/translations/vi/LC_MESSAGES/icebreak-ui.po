@@ -6808,10 +6808,6 @@ msgstr "Độ trễ Nhấn để Nói"
 msgid "Quality of Service high packet priority"
 msgstr "Độ ưu tiên gói cao cho dịch vụ chất lượng"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Cài đặt chất lượng cho bộ mã hóa GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Câu hỏi"

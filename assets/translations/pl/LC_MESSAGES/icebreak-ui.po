@@ -6818,10 +6818,6 @@ msgstr "Opóźnienie zakończenia Naciśnij i Mów"
 msgid "Quality of Service high packet priority"
 msgstr "Wysoka priorytet pakietów w usłudze jakości"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Ustawienie jakości dla kodera GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Pytanie"

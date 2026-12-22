@@ -6814,10 +6814,6 @@ msgstr ""
 msgid "Quality of Service high packet priority"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr ""
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr ""

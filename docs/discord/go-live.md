@@ -248,12 +248,11 @@ client keeps for its mobile performance preset. A plugin's `voice.go_live` takes
 frame rate from 1 to 120, and the worker shares at the one asked. A resolution
 taller than the screen picked is disabled, as scaling never enlarges, and a remembered one that is
 shares at Source for that stream. Its "Higher quality" checkbox, which
-Discord's client doesn't have, has the encoder work harder on each frame off
-Linux: x264 with "Encode streams with the GPU" off, and with it on the GPU's
-encoder, or x264 where the GPU has none. On Linux the GPU's encoders run at
-one effort. Icebreak remembers the choice, the checkbox apart
-for each, beside the chosen audio devices (`devices.toml`), and starts at
-1080p30 with both off.
+Discord's client doesn't have, has x264 work harder on each frame. The menu
+shows it only where x264 is chosen: off Linux, with "Encode streams with the
+GPU" off. The GPU's encoders have one setting, and x264 standing in where the
+GPU has no encoder runs without it. Icebreak remembers the choice beside the
+chosen audio devices (`devices.toml`), and starts at 1080p30 with it off.
 The menu lists every screen, window and camera, and is never taller than
 the window: where they don't all fit, as with many windows open or the window
 short or zoomed, they scroll above the settings and Go Live, which stay in
@@ -715,10 +714,8 @@ asked, and variable bitrate capped at the target over half a second, which
 leaves a calm screen below the cap rather than padding it. NVENC and AMF
 change their bitrate as they run, without the IDR frame FFmpeg would
 insert, with a patch to FFmpeg for each (AMF's sets the target, peak and buffer
-on the running encoder). "Higher quality" asks NVENC for p5 and AMF for its
-quality preset, and opens the usual preset
-where that fails. NVENC's slowest preset looked no better than p4; p5 hasn't
-been compared.
+on the running encoder). That is the one setting a GPU's encoder has: NVENC's
+slowest preset looked no better than p4.
 
 Where the GPU's encoder encodes AV1 or H265, the stream offers them too,
 first, AV1 before H265, as Discord's client orders them: each looks better

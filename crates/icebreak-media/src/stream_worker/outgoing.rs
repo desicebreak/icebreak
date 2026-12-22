@@ -195,7 +195,7 @@ impl Sink {
         let mut offers: Vec<Codec> = GPU_CODECS
             .iter()
             .copied()
-            .filter(|&codec| self.hardware.is_some() && self.open(picture, codec).is_ok())
+            .filter(|&codec| self.hardware && self.open(picture, codec).is_ok())
             .collect();
         offers.push(stream_connection::SEND_CODEC);
         // A GPU codec that doesn't open a second time is no loss: H264 does.

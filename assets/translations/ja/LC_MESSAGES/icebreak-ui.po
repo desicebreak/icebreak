@@ -6808,10 +6808,6 @@ msgstr "プッシュトゥトークボタンを離した際の遅延"
 msgid "Quality of Service high packet priority"
 msgstr "サービス品質 高いパケット優先順位"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "GPUエンコーダー用の品質設定"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "質問"

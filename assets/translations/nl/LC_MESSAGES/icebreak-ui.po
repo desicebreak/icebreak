@@ -6813,10 +6813,6 @@ msgstr "Push to Talk Vertraging vrijgeven"
 msgid "Quality of Service high packet priority"
 msgstr "Hoog paketprioriteit voor dienstniveau"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Kwaliteitsvoorinstelling voor de GPU-encoder"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Vraag"

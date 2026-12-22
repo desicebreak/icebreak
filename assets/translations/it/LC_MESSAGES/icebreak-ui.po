@@ -6813,10 +6813,6 @@ msgstr "Ritardo per il rilascio del push-to-talk"
 msgid "Quality of Service high packet priority"
 msgstr "Alta priorità dei pacchetti per il servizio di qualità"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Preset di qualità per l'encoder GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Domanda"

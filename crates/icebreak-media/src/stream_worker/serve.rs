@@ -122,16 +122,15 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             ceiling,
             effort,
             hardware,
-            gpu_effort,
             enhanced_preview,
             gpu,
             engines: found,
         } => {
             #[cfg(not(target_os = "linux"))]
             let _ = (&gpu, found);
-            // Linux encodes on a GPU only, at its own effort.
+            // Linux encodes on a GPU only, which has one setting.
             #[cfg(target_os = "linux")]
-            let _ = (effort, hardware, gpu_effort);
+            let _ = (effort, hardware);
             let fps = share_fps(fps);
             let sink = Sink {
                 writer: Writer::open(&frames)?,
@@ -150,7 +149,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 #[cfg(not(target_os = "linux"))]
                 effort,
                 #[cfg(not(target_os = "linux"))]
-                hardware: hardware.then_some(gpu_effort),
+                hardware,
                 enhanced_preview,
                 next_local_preview: None,
                 preview_scratch: Vec::new(),

@@ -34,7 +34,7 @@ pub(in crate::stream_worker) fn share_screen(
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
     // "Encode streams with the GPU" off leaves x264 to encode.
-    if sink.hardware.is_some() && captured_here(&source) {
+    if sink.hardware && captured_here(&source) {
         let left = on_card(&mut source, &mut sink, hide_cursor, stop, report);
         // NVIDIA's driver wants an encoder closed before the next opens, and
         // its textures outlive it only as long as it's open.

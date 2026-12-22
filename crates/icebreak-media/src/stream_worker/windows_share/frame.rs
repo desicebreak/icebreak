@@ -28,20 +28,9 @@ impl Picture for OnCard<'_> {
 
     fn open(&self, sink: &Sink, codec: Codec, kbps: u32) -> Result<Encoder> {
         let (width, height) = self.size;
-        let effort = sink.hardware.unwrap_or_default();
         // SAFETY: `device` is the capture's, with multithread protection, and
         // the converter's textures are its own.
-        unsafe {
-            Encoder::on_device(
-                codec,
-                self.device.as_raw(),
-                width,
-                height,
-                sink.fps,
-                kbps,
-                effort,
-            )
-        }
+        unsafe { Encoder::on_device(codec, self.device.as_raw(), width, height, sink.fps, kbps) }
     }
 
     fn encode(

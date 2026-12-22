@@ -6808,10 +6808,6 @@ msgstr "“按键说话”放开按键延迟"
 msgid "Quality of Service high packet priority"
 msgstr "服务质量高，优先传输数据包"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "GPU 编码器的质量预设"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "问题"

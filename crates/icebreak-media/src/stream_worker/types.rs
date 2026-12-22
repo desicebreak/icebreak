@@ -18,14 +18,12 @@ pub enum Job {
         /// The most the share may take from the uplink.
         #[serde(default)]
         ceiling: Ceiling,
-        /// How hard the encoder works on each frame.
+        /// How hard the CPU's encoder works on each frame.
         #[serde(default)]
         effort: Effort,
         /// Encoding on the GPU's encoder, where it has one.
         #[serde(default)]
         hardware: bool,
-        #[serde(default)]
-        gpu_effort: Effort,
         #[serde(default)]
         enhanced_preview: bool,
         /// The GPU the window draws on, which captures and encodes a screen

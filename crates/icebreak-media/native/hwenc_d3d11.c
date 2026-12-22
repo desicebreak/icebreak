@@ -42,7 +42,7 @@ static int open_frames(struct icebreak_hwenc* h, ID3D11Device* device) {
 }
 
 static int open_d3d11(struct icebreak_hwenc* h, const AVCodec* found, ID3D11Device* device, unsigned codec_id,
-                      unsigned width, unsigned height, unsigned fps, unsigned kbps, unsigned high_quality) {
+                      unsigned width, unsigned height, unsigned fps, unsigned kbps) {
     AVCodecContext* codec = h->codec = avcodec_alloc_context3(found);
     if (!codec)
         return AVERROR(ENOMEM);
@@ -51,7 +51,7 @@ static int open_d3d11(struct icebreak_hwenc* h, const AVCodec* found, ID3D11Devi
     int ret = open_frames(h, device);
     if (ret < 0)
         return ret;
-    icebreak_hwenc_nvenc_options(codec, codec_id, high_quality);
+    icebreak_hwenc_nvenc_options(codec, codec_id);
     ret = avcodec_open2(codec, found, NULL);
     if (ret < 0)
         return ret;
@@ -64,8 +64,8 @@ static int open_d3d11(struct icebreak_hwenc* h, const AVCodec* found, ID3D11Devi
 /* Opens NVENC for `codec_id` on `device`, and writes its name to `report`, or
  * why it didn't open. */
 struct icebreak_hwenc* icebreak_hwenc_d3d11_new(unsigned codec_id, ID3D11Device* device, unsigned width,
-                                               unsigned height, unsigned fps, unsigned kbps, unsigned high_quality,
-                                               char* report, size_t report_size) {
+                                               unsigned height, unsigned fps, unsigned kbps, char* report,
+                                               size_t report_size) {
     static const char* const NAMES[] = {
         [CODEC_H264] = "h264_nvenc",
         [CODEC_HEVC] = "hevc_nvenc",
@@ -79,19 +79,15 @@ struct icebreak_hwenc* icebreak_hwenc_d3d11_new(unsigned codec_id, ID3D11Device*
     if (!found)
         return NULL;
     int ret = AVERROR(ENOMEM);
-    for (unsigned quality = high_quality ? 1 : 0;; quality = 0) {
-        struct icebreak_hwenc* h = av_mallocz(sizeof *h);
-        if (!h)
-            break;
+    struct icebreak_hwenc* h = av_mallocz(sizeof *h);
+    if (h) {
         icebreak_hwenc_keep_errors();
-        ret = open_d3d11(h, found, device, codec_id, width, height, fps, kbps, quality);
+        ret = open_d3d11(h, found, device, codec_id, width, height, fps, kbps);
         if (ret >= 0) {
             snprintf(report, report_size, "%s", NAMES[codec_id]);
             return h;
         }
         icebreak_hwenc_free(h);
-        if (!quality)
-            break;
     }
     icebreak_hwenc_why(ret, report, report_size);
     return NULL;

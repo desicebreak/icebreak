@@ -50,7 +50,7 @@ void icebreak_hwenc_settings(AVCodecContext* codec, unsigned codec_id, unsigned 
                              unsigned kbps);
 
 /* NVENC's options, as measured on screen recordings and games. */
-void icebreak_hwenc_nvenc_options(AVCodecContext* codec, unsigned codec_id, unsigned high_quality);
+void icebreak_hwenc_nvenc_options(AVCodecContext* codec, unsigned codec_id);
 
 /* The packets the encoder's output passes through; 0, or FFmpeg's error. */
 int icebreak_hwenc_packets(struct icebreak_hwenc* h);

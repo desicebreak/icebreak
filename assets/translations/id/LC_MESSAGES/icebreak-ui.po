@@ -6808,10 +6808,6 @@ msgstr "Waktu penundaan pelepasan push to talk"
 msgid "Quality of Service high packet priority"
 msgstr "Kualitas Layanan prioritas paket tinggi"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Preset kualitas untuk enkoder GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "PERTANYAAN"
