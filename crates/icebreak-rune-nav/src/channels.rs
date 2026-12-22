@@ -3,7 +3,7 @@
 //! (docs/client/navigation.md). Rows are virtualized, so a server with
 //! hundreds of channels builds only those in view.
 
-use icebreak_app_state::{Action, Navigation, OverlayAction};
+use icebreak_app_state::{Action, Navigation};
 use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
@@ -68,6 +68,7 @@ pub fn view(w: &Window) -> El {
             header
                 .px(12.)
                 .gap(8.)
+                .children(super::sidebar_top::badge(w, id))
                 .child(
                     row()
                         .key("server/menu-toggle")
@@ -107,7 +108,7 @@ pub fn view(w: &Window) -> El {
     let rows = col()
         .key("sidebar/rows")
         .w_full()
-        .px(if dms { 9. } else { 12. })
+        .px(if dms { 9. } else { 8. })
         .growth(GrowthSpec::default())
         .virtual_rows(
             count,
@@ -123,7 +124,7 @@ pub fn view(w: &Window) -> El {
             move |w: &Window, index| match w.lists.rows.get(index) {
                 Some(Row::Heading(heading)) => heading_row(&w.look, heading, row_h),
                 Some(Row::Category(heading, id)) => {
-                    super::arrange::arm(w, category::heading(w, heading, id, row_h), index)
+                    super::arrange::arm(w, category::heading(w, heading, id, row_h + 6.0), index)
                 }
                 Some(Row::Room(room)) => room_row(w, room, index),
                 Some(Row::Empty(words)) => empty_row(&w.look, words, row_h),
@@ -151,6 +152,13 @@ pub fn view(w: &Window) -> El {
         .children(w.art_under(icebreak_themes::themes::package::art::ArtSurface::Sidebar))
         .child(header)
         .child(line(look));
+    // Discord's frame: a line on top, one before the conversation and one
+    // after the rail, curving into the top left corner.
+    if !w.compact() {
+        sidebar = sidebar
+            .border_sides([1.0, 1.0, 0.0, 1.0], look.line)
+            .corners([8.0, 0.0, 0.0, 0.0]);
+    }
     if let Some(banner) = icebreak_rune_plugins_ui::plugin_sidebar_banner(w) {
         sidebar = sidebar.child(
             col()
@@ -159,40 +167,6 @@ pub fn view(w: &Window) -> El {
                 .px(8.0)
                 .pt(6.0)
                 .child(banner),
-        );
-    }
-    if let Navigation::Server(server_id) = &state.navigation
-        && state.discord().online
-        && state
-            .servers
-            .iter()
-            .any(|s| s.id == *server_id && s.community)
-    {
-        let active = state.browse.is_some();
-        sidebar = sidebar.child(
-            col().w_full().px(8.0).pt(6.0).child(
-                row()
-                    .key("sidebar/browse")
-                    .role("button")
-                    .label(tr("Browse channels"))
-                    .focusable(true)
-                    .w_full()
-                    .h(row_h - 2.0)
-                    .px(8.0)
-                    .items_center()
-                    .radius(6.0)
-                    .fill(if active { look.active } else { look.sidebar })
-                    .hover(look.hover)
-                    .on_press(|w: &mut Window| {
-                        w.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
-                    })
-                    .child(
-                        text(tr("Browse channels"))
-                            .font(if active { type_::NAME } else { type_::ROW })
-                            .color(if active { look.text } else { look.muted })
-                            .truncate(),
-                    ),
-            ),
         );
     }
     if let Some(top) = super::sidebar_top::server_top(w) {
@@ -270,7 +244,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
         .focusable(true)
         .w_full()
         .h(row_h - 2.0)
-        .px(if room.direct { 8. } else { 4. })
+        .px(8.)
         .gap(if room.direct { 12. } else { 8. })
         .items_center()
         .radius(6.0)
@@ -288,10 +262,9 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     // edge; its count is on the rail.
     let dm_list = room.direct && state.navigation == Navigation::DirectMessages;
     if !open && (unread && !room.direct || dm_list && (unread || mentions > 0)) {
-        let edge = if dm_list { -12. } else { -15. };
         item = item.child(
             el().key("row/unread")
-                .absolute(edge, (row_h - 10.) / 2.)
+                .absolute(-12., (row_h - 10.) / 2.)
                 .size(8., 8.)
                 .radius(4.)
                 .fill(look.text),
@@ -392,19 +365,20 @@ fn voice_toggle(w: &Window, open: bool) -> El {
     } else {
         tr("Show All")
     };
-    el().w_full().h(row_h).child(
+    el().w_full().h(row_h + 14.0).pt(4.0).px(8.0).child(
         row()
             .key("sidebar/voice-toggle")
             .role("button")
             .label(label)
             .focusable(true)
             .w_full()
-            .h(row_h - 2.0)
+            .h(40.0)
             .px(8.0)
             .gap(8.0)
-            .items_center()
-            .radius(6.0)
+            .center()
+            .radius(8.0)
             .fill(look.raised)
+            .border(1.0, look.line)
             .hover(look.hover)
             .on_press(|w: &mut Window| {
                 let Navigation::Server(id) = w.client.state().navigation.clone() else {

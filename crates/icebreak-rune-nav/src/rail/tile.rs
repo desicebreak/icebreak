@@ -76,7 +76,7 @@ fn shell(look: &Look, key: &str, name: &str, face: El, marks: Marks, rest: f32) 
     let ground = match marks.tint {
         Some(tint) => tinted(tint, if marks.selected { 0.5 } else { 0.3 }),
         None if marks.selected => look.accent,
-        None => look.raised,
+        None => look.hover,
     };
     let mut icon = el()
         .key(key.to_owned())
@@ -157,7 +157,7 @@ fn face(w: &Window, item: &Item) -> El {
         Kind::Folder { preview, .. } if preview.is_empty() => glyph(&icons::FOLDER, false),
         Kind::Folder { preview, .. } => preview_grid(w, preview),
         Kind::Add => glyph(&icons::PLUS, false),
-        Kind::Discover => glyph(&icons::COMMUNITY, selected),
+        Kind::Discover => glyph(&icons::COMPASS, selected),
         Kind::Divider => el(),
     }
 }

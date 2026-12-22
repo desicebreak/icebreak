@@ -8,7 +8,7 @@ The rail (`view/rail.rs`) holds, from the top: the DM home (the logo; its
 badge counts DM mentions and friend
 requests), the DMs with unread messages, a line, then the servers and
 folders, then the "Add a server" tile after the last of them, which opens Join a Server (a plus
-cut from a disc on a raised ground, a step toward the rail's at rest; it has no menu and is
+cut from a disc on the ground a tile has at rest; it has no menu and is
 there while Discord is connected or in the preview). A message in the DM
 being read (its newest message in view, the window in front) shows neither on
 the rail nor in the DM home's count while its read is on its way to Discord,
@@ -97,7 +97,9 @@ conversation is gone, it shows the friends list.
 Hovering or selecting a conversation reveals the same Close DM or Leave
 Group action as its menu. Leaving a group requires confirmation.
 
-The server sidebar (`crates/icebreak-rune-nav/src/channels.rs`) opens
+A line frames the sidebar, over it and on both sides, round at its top left
+corner; a phone's has none. The server sidebar
+(`crates/icebreak-rune-nav/src/channels.rs`) opens
 the server menu from the name or chevron. Pinned channels come before
 categories, including visible empty categories. Click a heading to
 collapse it or right-click for its menu. The list keeps the selected
@@ -155,8 +157,9 @@ those who may invite; under it, while the server shows its Boost progress
 bar, the Boost Goal pill (its boosts of 33, filled in pink; in a narrow
 sidebar its count drops "Boosts", then its chevron, before "Boost Goal" is
 cut); then, drawn as channel rows, the Events row on a
-server with events or one where this account may create them, and the
-Server Boosts row for an administrator. Events' menu lists
+server with events or one where this account may create them, the Browse
+Channels row on a Community server while Discord is connected, and the
+Server Boosts row for an administrator, with a line under the last. Events' menu lists
 each event with "Happening now" or when it starts and where, or "No
 upcoming events" greyed; an event's row does nothing. Server Boosts, and
 Server Boost first in the server's dropdown, open the boosts dialog
@@ -167,7 +170,9 @@ server's name has Discord's green badge before it
 Community badge, and another at Boost level 1 to 3 has the level, its
 number in a scallop, before the name.
 
-The account's card (`crates/icebreak-rune-nav/src/account.rs`) spans the foot of both: the avatar with
+The account's card (`crates/icebreak-rune-nav/src/account.rs`) spans the foot of both, the account's
+nameplate behind it unless Appearance turns nameplates off or a plugin hides
+the account's identity: the avatar with
 its decoration and presence, in a green ring while the microphone carries
 voice in a call (without a Discord presence, in the preview or a Matrix
 build, a dot instead: the accent in the preview, green online, grey
@@ -189,7 +194,7 @@ one they set whether the next call starts unmuted or deafened. The carets
 beside the mic and headphones, or a right click on either, open the input
 and output menus (in a call the call's, with the mic's level and the
 output's volume), and a muted
-or deafened one sits on a dark ground with a faint seam before its caret. Settings
+or deafened one and its caret are red on a red-tinted ground. Settings
 open on the section they last showed, My
 Account at first. While
 Icebreak is offline (not in the preview), Reconnect stands before Settings

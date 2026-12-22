@@ -41,10 +41,19 @@ pub fn view(w: &Window) -> El {
         .key("rail/list")
         .w_full()
         .gap(8.0)
-        .py(8.0)
+        .pb(8.0)
         .items_center()
-        .child(tile::home(w, &model.home))
-        .child(el().w(32.0).child(line(look)));
+        .child(tile::home(w, &model.home));
+    // The model's line sits under the unread DMs; with none, Home has it.
+    let dms = model
+        .items
+        .first()
+        .is_some_and(|item| item.kind != Kind::Divider);
+    let list = if dms {
+        list
+    } else {
+        list.child(el().w(32.0).child(line(look)))
+    };
     let mut list = tiles(w, list, &model.items, false);
     // The buttons plugins add, at the foot.
     for button in w.plugin_rail_buttons(ICON) {

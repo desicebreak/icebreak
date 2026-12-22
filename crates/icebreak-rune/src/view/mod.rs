@@ -12,6 +12,7 @@ use icebreak_rune_plugins_ui::WindowPlugins;
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
+mod frame;
 mod title_bar;
 
 use icebreak_app_state::{DmScreen, Navigation};
@@ -152,8 +153,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
             w.stage_dropped(uploads::Place::Channel, paths);
         })
         .child(mobile::home(w, navigation))
-        .child(main)
-        .children(panel);
+        .child(frame::top(w, main))
+        .children(panel.map(|panel| frame::top(w, panel)));
     let workspace = mobile::frame(w, workspace);
     let server_menu_id = w
         .servers_ui
