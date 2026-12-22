@@ -348,7 +348,8 @@ Discord shows a still of each stream, in the call and to people outside it.
 Like Discord's client, Icebreak makes one once the stream connects and the
 picture isn't black any more (a screen is black until what's shared draws),
 then every 5 minutes: the picture scaled down to fit 512 by 288, a JPEG at
-quality 92. The worker reports it as a data URI, and Icebreak uploads it with
+quality 92, or lower for a picture so busy that it would pass the 200 kB
+Discord takes. The worker reports it as a data URI, and Icebreak uploads it with
 `POST /streams/{stream key}/preview`. A failed upload is tried again a minute
 later, up to three times; a newer still replaces an upload not done yet, and
 stopping the share cancels it.

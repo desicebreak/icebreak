@@ -408,7 +408,11 @@ impl GpuShare {
         {
             return Ok(());
         }
-        match jpeg(rgba, size) {
+        let picture = image::RgbaImage::from_raw(size.0, size.1, rgba);
+        match picture
+            .context("a preview of its size")
+            .and_then(|picture| thumbnail::data_uri(&picture))
+        {
             Ok(thumbnail) => self.sink.thumbnail = Some(thumbnail),
             Err(error) => tracing::warn!(error = format!("{error:#}"), "could not make a preview"),
         }
@@ -433,16 +437,4 @@ impl GpuShare {
         let running = (encoder.engine().to_owned(), codec, (*width, *height), *kbps);
         report(Report::Sending(video.stats(fps, captured, running)));
     }
-}
-
-/// A JPEG of `rgba`, `size` large, as a data URI: Discord's preview.
-fn jpeg(rgba: Vec<u8>, (width, height): (u32, u32)) -> Result<String> {
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    use image::{RgbaImage, codecs::jpeg::JpegEncoder};
-    let picture = RgbaImage::from_raw(width, height, rgba).context("a preview of its size")?;
-    let mut jpeg = vec![];
-    JpegEncoder::new_with_quality(&mut jpeg, 92).encode_image(&picture)?;
-    let mut url = String::from("data:image/jpeg;base64,");
-    STANDARD.encode_string(jpeg, &mut url);
-    Ok(url)
 }

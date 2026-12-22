@@ -54,6 +54,7 @@ mod engines;
 mod gpu_share;
 mod serve;
 mod sink;
+mod thumbnail;
 mod types;
 mod watch;
 mod worker;

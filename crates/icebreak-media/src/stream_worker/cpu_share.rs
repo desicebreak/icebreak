@@ -502,18 +502,12 @@ pub(super) fn is_black(picture: &I420Buffer) -> bool {
 /// A preview of a picture as Discord's client makes one: scaled down to fit
 /// 512 by 288, a JPEG as a data URI.
 pub(super) fn thumbnail(picture: &I420Buffer) -> Result<String> {
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    use image::{RgbaImage, codecs::jpeg::JpegEncoder};
     let (width, height) = fit(
         picture.width(),
         picture.height(),
         (THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
     );
-    let mut rgba = RgbaImage::new(width, height);
+    let mut rgba = image::RgbaImage::new(width, height);
     i420(picture).to_rgba(&mut Vec::new(), rgba.as_mut(), width, height);
-    let mut jpeg = vec![];
-    JpegEncoder::new_with_quality(&mut jpeg, 92).encode_image(&rgba)?;
-    let mut url = String::from("data:image/jpeg;base64,");
-    STANDARD.encode_string(jpeg, &mut url);
-    Ok(url)
+    thumbnail::data_uri(&rgba)
 }
