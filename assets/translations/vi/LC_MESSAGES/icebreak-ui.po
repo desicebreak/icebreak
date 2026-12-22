@@ -1477,6 +1477,10 @@ msgstr "Mã dự phòng"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Các mã dự phòng chỉ được sử dụng một lần và dùng để truy cập tài khoản trong trường hợp khẩn cấp!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Cân bằng"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Cấm"
@@ -1529,7 +1533,7 @@ msgstr "Trước khi bạn bắt đầu trò chuyện ở đây…"
 msgid "Bio"
 msgstr "Tiểu sử"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Băng tầng"
 
@@ -2268,6 +2272,10 @@ msgstr "Không thể đọc tập tin đã chọn. {}"
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
 msgstr "Không thể xóa âm thanh. {}"
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr "Không thể lưu tệp."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
@@ -3587,6 +3595,10 @@ msgstr "Với loa bạn sử dụng cùng EasyEffects và các công cụ tươn
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Với loa bạn sử dụng cùng Equalizer APO và các công cụ tương tự. Tắt chức năng loại bỏ tiếng vang, ức chế tiếng ồn, điều chỉnh độ lớn tự động, làm đều giọng nói và cổng giọng, nên giọng nói sẽ được truyền liên tục. Chức năng nói một lần vẫn hoạt động. Khi bật tính năng này, các hiệu ứng của Windows cũng sẽ chạy, điều mà Equalizer APO cần."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Cho kết nối chậm"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Dành cho tin nhắn, hình ảnh, captcha của Discord và các kết nối khởi đầu cuộc gọi: http://, socks5:// hoặc socks5h://, kèm thông tin đăng nhập nếu cần. Âm thanh và video của cuộc gọi không đi qua đó. Chỉ dùng máy chủ trung gian mà bạn tin tưởng. socks5h:// để máy chủ trung gian tra cứu địa chỉ của Discord, khi mạng của bạn chặn việc tra cứu. Để trống thì kết nối trực tiếp."
@@ -3594,6 +3606,14 @@ msgstr "Dành cho tin nhắn, hình ảnh, captcha của Discord và các kết 
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "Để Sau"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Cho hầu hết nội dung chia sẻ"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Cho hình ảnh chuyển động, dùng nhiều băng thông hơn"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4630,6 +4650,10 @@ msgstr "Trễ lần cuối:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} tuần trước lúc {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Tiết kiệm"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -6784,10 +6808,6 @@ msgstr "Độ trễ Nhấn để Nói"
 msgid "Quality of Service high packet priority"
 msgstr "Độ ưu tiên gói cao cho dịch vụ chất lượng"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Cài đặt chất lượng cho bộ mã hóa GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Câu hỏi"
@@ -7747,6 +7767,10 @@ msgstr "Chia Sẻ Màn Hình"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Chia sẻ"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Sắc nét"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

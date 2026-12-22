@@ -1480,6 +1480,10 @@ msgstr ""
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr ""
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr ""
@@ -1532,7 +1536,7 @@ msgstr ""
 msgid "Bio"
 msgstr ""
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr ""
 
@@ -2270,6 +2274,10 @@ msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
@@ -3592,12 +3600,24 @@ msgstr ""
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr ""
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr ""
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr ""
 
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -4634,6 +4654,10 @@ msgstr ""
 
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
 msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
@@ -6790,10 +6814,6 @@ msgstr ""
 msgid "Quality of Service high packet priority"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr ""
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr ""
@@ -7752,6 +7772,10 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
 msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs

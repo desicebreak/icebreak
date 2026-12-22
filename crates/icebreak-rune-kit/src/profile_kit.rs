@@ -4,7 +4,7 @@
 
 use crate::icons;
 use icebreak_text::i18n::tr;
-use rune::{El, col, el, row, text};
+use rune::{El, ScrollSpec, col, el, row, text};
 
 use crate::{form, widgets::line};
 use crate::{
@@ -14,8 +14,21 @@ use crate::{
 
 /// `body` as a dialog `width` wide over the dimmed window; a press outside
 /// it, or Escape in the area's hook, ends it with `dismiss`. The dialog takes
-/// the presses on its own ground, which would otherwise reach the dim.
-pub fn modal(key: &str, width: f32, body: El, dismiss: fn(&mut Window)) -> El {
+/// the presses on its own ground, which would otherwise reach the dim. On a
+/// phone it is a [`page`], which scrolls.
+pub fn modal(w: &Window, key: &str, width: f32, body: El, dismiss: fn(&mut Window)) -> El {
+    if w.compact() {
+        let scrolled = col()
+            .key(format!("{key}/page"))
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(body.w_full());
+        return page(w, key, scrolled);
+    }
     el().w_full()
         .h_full()
         .absolute(0.0, 0.0)
@@ -36,6 +49,24 @@ pub fn modal(key: &str, width: f32, body: El, dismiss: fn(&mut Window)) -> El {
                     .on_press(|_: &mut Window| {}),
             ),
         )
+}
+
+/// `body` over the whole window, clear of the system's bars and keyboard:
+/// what a large dialog is on a phone.
+pub fn page(w: &Window, key: &str, body: El) -> El {
+    let [top, right, bottom, left] = w.mobile.layout().inset;
+    col()
+        .key(key.to_owned())
+        .w_full()
+        .h_full()
+        .absolute(0.0, 0.0)
+        .fill(w.look.sidebar)
+        .pt(top)
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
+        .on_press(|_: &mut Window| {})
+        .child(body)
 }
 
 /// The dialog's panel, with the head, then `parts`.

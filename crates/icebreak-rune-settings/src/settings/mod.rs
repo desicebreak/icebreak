@@ -133,6 +133,14 @@ pub fn picked(w: &mut Window, purpose: picking::Purpose, paths: &[std::path::Pat
     }
 }
 
+/// A file a page saved couldn't be written where it was asked.
+pub fn save_failed(w: &mut Window, purpose: picking::Purpose, error: &str) {
+    // Themes' Export is the only page that saves a file.
+    if purpose == picking::Purpose::ThemeExport {
+        theme::export_failed(w, error);
+    }
+}
+
 pub fn view(w: &Window) -> El {
     let look = &w.look;
     let mut rows = Vec::new();

@@ -119,6 +119,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         ));
     }
     Some(modal(
+        w,
         "accounts",
         480.0,
         panel(

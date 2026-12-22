@@ -286,7 +286,7 @@ pub(super) fn an_rtx_slot_ages_out_rather_than_lasting_through_a_stall() {
 #[test]
 pub(super) fn an_rtx_slot_costs_no_more_than_the_packet_alone() {
     // What a slot keeps for ageing it is the room the tuple had spare:
-    // the store is bounded by its 2048 slots whatever the stream does.
+    // the store is bounded by its 4096 slots whatever the stream does.
     assert_eq!(
         std::mem::size_of::<Option<Sent>>(),
         std::mem::size_of::<Option<(u16, Vec<u8>)>>(),

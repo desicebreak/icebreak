@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "gpu"]
+discord = ["icebreak-audio/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "dep:windows-capture", "gpu"]
 # Video on the GPU on Linux: cameras filmed through PipeWire and encoded,
 # one picture or simulcast layers, through Vulkan Video or VA-API
 # (`camera::gpu`), and a screen on X11. Discord's calls and Matrix's on the
@@ -66,13 +66,25 @@ cc = "1"
 pkg-config = "0.3"
 
 [target.'cfg(windows)'.dependencies]
-# The stream worker reads real pixels, and finds its console window.
+# The stream worker reads real pixels and finds its console window, and
+# converts a captured screen on the GPU.
 windows = { version = "0.62", features = [
+    "Win32_Devices_Display",
     "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Direct3D_Fxc",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
     "Win32_System_Console",
     "Win32_System_LibraryLoader",
     "Win32_UI_HiDpi",
 ] }
+
+# Windows Graphics Capture, which hands a share's pictures over as textures.
+[target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
+windows-capture = { version = "2.0.1", optional = true }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 livekit.workspace = true

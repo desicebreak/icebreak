@@ -70,7 +70,7 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
                     look,
                     &fill(tr("ROLES – {}"), &[&listed.len()]),
                 )))
-                .child(form::heading(look, tr("MEMBERS"))),
+                .child(members_heading(w)),
         )
         .child(line(look));
     if listed.is_empty() {
@@ -111,6 +111,18 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
         body = body.child(item);
     }
     body
+}
+
+/// The heading over the roles' member counts, which a phone's row keeps to
+/// its own words.
+fn members_heading(w: &Window) -> El {
+    let look = &w.look;
+    if !w.compact() {
+        return form::heading(look, tr("MEMBERS"));
+    }
+    text(tr("MEMBERS"))
+        .font(type_::HEADING)
+        .color(look.secondary)
 }
 
 /// @everyone's card, which opens its permissions.

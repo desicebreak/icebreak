@@ -138,7 +138,7 @@ fn caught_up(w: &Window) -> El {
             "Open the Inbox by pressing CTRL+I, and mark your top message as read with CTRL+Shift+E.",
         )
     };
-    col()
+    let said = col()
         .key("inbox/caught-up")
         .w_full()
         .items_center()
@@ -149,14 +149,18 @@ fn caught_up(w: &Window) -> El {
             text(tr("You're all caught up!"))
                 .font(type_::TITLE)
                 .color(look.text),
-        )
-        .child(
-            row()
-                .gap(4.0)
-                .flex_wrap()
-                .child(text(tr("Protip: ")).font(type_::HEADING).color(look.accent))
-                .child(text(tip).font(type_::SMALL).color(look.secondary).wrap()),
-        )
+        );
+    // A phone has no keys to tell of.
+    if w.compact() {
+        return said;
+    }
+    said.child(
+        row()
+            .gap(4.0)
+            .flex_wrap()
+            .child(text(tr("Protip: ")).font(type_::HEADING).color(look.accent))
+            .child(text(tip).font(type_::SMALL).color(look.secondary).wrap()),
+    )
 }
 
 fn divider(w: &Window, words: &str) -> El {

@@ -7,12 +7,20 @@ use icebreak_text::i18n::tr;
 use rune::{El, col, row, text, text_input};
 
 use icebreak_rune_kit::{
-    look::{Look, type_},
+    look::type_,
     widgets::{Kind, small_button},
     window::Window,
 };
 
-fn dialog_frame(look: &Look, key: &'static str, body: El) -> El {
+fn dialog_frame(w: &Window, key: &'static str, body: El) -> El {
+    let look = &w.look;
+    let card = col()
+        .w(w.card_width(440.0))
+        .padding(20.0)
+        .gap(12.0)
+        .radius(12.0)
+        .fill(look.raised)
+        .border(1.0, look.line);
     col()
         .key(key)
         .absolute(0.0, 0.0)
@@ -20,16 +28,7 @@ fn dialog_frame(look: &Look, key: &'static str, body: El) -> El {
         .h_full()
         .fill(look.rail.alpha(0.75))
         .center()
-        .child(
-            col()
-                .w(440.0)
-                .padding(20.0)
-                .gap(12.0)
-                .radius(12.0)
-                .fill(look.raised)
-                .border(1.0, look.line)
-                .child(body),
-        )
+        .child(w.clear(w.scrolling(card, key, vec![body])))
 }
 
 pub fn active_dialog(w: &Window) -> Option<El> {
@@ -65,6 +64,15 @@ pub fn active_dialog(w: &Window) -> Option<El> {
 fn confirm_open_dialog(w: &Window, url: &str, plugin: &str) -> El {
     let look = &w.look;
     let url_open = url.to_owned();
+    let mut address = text(url)
+        .font(type_::SMALL)
+        .color(look.secondary)
+        .w_full()
+        .wrap();
+    // An address has few places to break, and a phone's card is narrow.
+    if w.compact() {
+        address = address.wrap_anywhere();
+    }
     let body = col()
         .w_full()
         .gap(12.0)
@@ -75,13 +83,7 @@ fn confirm_open_dialog(w: &Window, url: &str, plugin: &str) -> El {
                 .w_full()
                 .wrap(),
         )
-        .child(
-            text(url)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .w_full()
-                .wrap(),
-        )
+        .child(address)
         .child(
             row()
                 .w_full()
@@ -107,7 +109,7 @@ fn confirm_open_dialog(w: &Window, url: &str, plugin: &str) -> El {
                     },
                 )),
         );
-    dialog_frame(look, "plugin-confirm-open", body)
+    dialog_frame(w, "plugin-confirm-open", body)
 }
 
 fn crash_dialog(w: &Window, crash: &icebreak_plugins_store::safe_mode::Crash) -> El {
@@ -172,7 +174,7 @@ fn crash_dialog(w: &Window, crash: &icebreak_plugins_store::safe_mode::Crash) ->
             Kind::Plain,
             |w| w.dispatch(Action::Plugin(PluginAction::Crash(CrashAnswer::Keep))),
         ));
-    dialog_frame(look, "plugin-crash", body.child(answers))
+    dialog_frame(w, "plugin-crash", body.child(answers))
 }
 
 fn consent_dialog(
@@ -248,7 +250,7 @@ fn consent_dialog(
                     },
                 )),
         );
-    dialog_frame(look, "plugin-consent", body)
+    dialog_frame(w, "plugin-consent", body)
 }
 
 fn powerful_dialog(
@@ -312,7 +314,7 @@ fn powerful_dialog(
                     },
                 )),
         );
-    dialog_frame(look, "plugin-powerful", body)
+    dialog_frame(w, "plugin-powerful", body)
 }
 
 fn sign_in_dialog(
@@ -377,5 +379,5 @@ fn sign_in_dialog(
                     },
                 )),
         );
-    dialog_frame(look, "plugin-sign-in", body)
+    dialog_frame(w, "plugin-sign-in", body)
 }

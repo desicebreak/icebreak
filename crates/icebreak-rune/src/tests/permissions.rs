@@ -14,13 +14,13 @@ use super::preview;
 use crate::desktop::Around;
 
 #[derive(Default)]
-struct Inner {
-    allowed: AtomicBool,
-    asked: AtomicU32,
+pub(super) struct Inner {
+    pub(super) allowed: AtomicBool,
+    pub(super) asked: AtomicU32,
 }
 
 #[derive(Clone, Default)]
-struct Phone(Arc<Inner>);
+pub(super) struct Phone(Arc<Inner>);
 
 impl std::ops::Deref for Phone {
     type Target = Inner;

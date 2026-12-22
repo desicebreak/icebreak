@@ -10,7 +10,7 @@ fn test_encoder(
     codec: Codec,
     effort: Effort,
     (width, height): (u32, u32),
-    hardware: Option<Effort>,
+    hardware: bool,
 ) -> Result<Encoder> {
     assert!(Encoder::new(codec, 63, 36, 30, 500, effort, hardware).is_err());
     Encoder::new(codec, width, height, 30, 500, effort, hardware)
@@ -41,7 +41,7 @@ fn encode_four(mut encoder: Encoder) -> (Vec<(bool, Vec<u8>)>, String) {
 
 #[test]
 fn encodes_vp8_keyframes_and_deltas() {
-    let encoder = test_encoder(Codec::Vp8, Effort::Light, (64, 36), None).unwrap();
+    let encoder = test_encoder(Codec::Vp8, Effort::Light, (64, 36), false).unwrap();
     let (frames, _) = encode_four(encoder);
     for (keyframe, data) in &frames {
         // A keyframe's tag has bit 0 clear, and its size follows the start code.
@@ -59,7 +59,7 @@ fn encodes_vp8_keyframes_and_deltas() {
 /// Main profile H264 at `size` that decodes: parameter sets and an IDR
 /// first, a forced IDR third. Returns the engine.
 #[cfg(x264)]
-fn check_h264(effort: Effort, size: (u32, u32), hardware: Option<Effort>) -> String {
+fn check_h264(effort: Effort, size: (u32, u32), hardware: bool) -> String {
     let encoder = test_encoder(Codec::H264, effort, size, hardware).unwrap();
     let (frames, engine) = encode_four(encoder);
     {
@@ -96,7 +96,7 @@ fn check_h264(effort: Effort, size: (u32, u32), hardware: Option<Effort>) -> Str
 #[cfg(x264)]
 fn encodes_main_profile_h264_that_decodes() {
     for effort in [Effort::Light, Effort::High] {
-        assert_eq!(check_h264(effort, (64, 36), None), "x264");
+        assert_eq!(check_h264(effort, (64, 36), false), "x264");
     }
 }
 
@@ -104,7 +104,7 @@ fn encodes_main_profile_h264_that_decodes() {
 #[test]
 #[cfg(not(x264))]
 fn h264_needs_a_gpu() {
-    let Err(error) = Encoder::new(Codec::H264, 64, 36, 30, 500, Effort::Light, None) else {
+    let Err(error) = Encoder::new(Codec::H264, 64, 36, 30, 500, Effort::Light, false) else {
         panic!("H264 encoded on the CPU");
     };
     assert!(format!("{error:#}").contains("GPU"), "{error:#}");
@@ -115,9 +115,8 @@ fn h264_needs_a_gpu() {
 /// so this reads the units' types.
 #[test]
 fn encodes_h265_on_the_gpu() {
-    assert!(Encoder::new(Codec::H265, 320, 180, 30, 500, Effort::Light, None).is_err());
-    let Ok(encoder) = test_encoder(Codec::H265, Effort::Light, (320, 180), Some(Effort::High))
-    else {
+    assert!(Encoder::new(Codec::H265, 320, 180, 30, 500, Effort::Light, false).is_err());
+    let Ok(encoder) = test_encoder(Codec::H265, Effort::Light, (320, 180), true) else {
         eprintln!("no GPU encoder for H265 here");
         return;
     };
@@ -146,9 +145,8 @@ fn encodes_h265_on_the_gpu() {
 /// OBUs that packetize whole.
 #[test]
 fn encodes_av1_on_the_gpu() {
-    assert!(Encoder::new(Codec::Av1, 320, 180, 30, 500, Effort::Light, None).is_err());
-    let Ok(encoder) = test_encoder(Codec::Av1, Effort::Light, (320, 180), Some(Effort::High))
-    else {
+    assert!(Encoder::new(Codec::Av1, 320, 180, 30, 500, Effort::Light, false).is_err());
+    let Ok(encoder) = test_encoder(Codec::Av1, Effort::Light, (320, 180), true) else {
         eprintln!("no GPU encoder for AV1 here");
         return;
     };
@@ -171,10 +169,8 @@ fn encodes_av1_on_the_gpu() {
 #[test]
 #[cfg(x264)]
 fn encodes_h264_on_the_gpu_or_falls_back() {
-    for preset in [Effort::Light, Effort::High] {
-        let engine = check_h264(Effort::Light, (320, 180), Some(preset));
-        eprintln!("encoded with {engine} at {preset:?} GPU effort");
-    }
+    let engine = check_h264(Effort::Light, (320, 180), true);
+    eprintln!("encoded with {engine}");
 }
 
 /// Three frames alive at once keep the bytes they were encoded with while
@@ -182,7 +178,7 @@ fn encodes_h264_on_the_gpu_or_falls_back() {
 /// the encoder overwrites.
 #[test]
 fn frames_keep_their_bytes_past_more_encodes() {
-    let mut encoder = Encoder::new(Codec::Vp8, 64, 36, 30, 500, Effort::Light, None).unwrap();
+    let mut encoder = Encoder::new(Codec::Vp8, 64, 36, 30, 500, Effort::Light, false).unwrap();
     let mut rgba = vec![0u8; 64 * 36 * 4];
     let paint = |rgba: &mut [u8], frame: u64| {
         for (index, pixel) in rgba.as_chunks_mut::<4>().0.iter_mut().enumerate() {
@@ -301,7 +297,7 @@ fn a_frame_too_big_for_the_lean_buffer_grows_the_pool() {
         BULKY as c_long
     }
 
-    let mut encoder = Encoder::new(Codec::Vp8, 1280, 720, 30, 500, Effort::Light, None).unwrap();
+    let mut encoder = Encoder::new(Codec::Vp8, 1280, 720, 30, 500, Effort::Light, false).unwrap();
     assert_eq!(encoder.out.capacity(), 512 * 1024);
     encoder.encode = produces_bulky;
     encoder.drain = drains_bulky;
@@ -333,7 +329,7 @@ fn a_frame_too_big_for_the_lean_buffer_grows_the_pool() {
 /// three.
 #[test]
 fn encoding_thirty_frames_reuses_three_buffers() {
-    let mut encoder = Encoder::new(Codec::Vp8, 64, 36, 30, 500, Effort::Light, None).unwrap();
+    let mut encoder = Encoder::new(Codec::Vp8, 64, 36, 30, 500, Effort::Light, false).unwrap();
     let mut rgba = vec![0u8; 64 * 36 * 4];
     let mut held = VecDeque::new();
     for frame in 0..30u64 {
@@ -371,7 +367,7 @@ fn encoded_frames_are_send() {
 #[test]
 fn software_h264_tracks_bitrate_without_extra_keyframes() {
     for effort in [Effort::Light, Effort::High] {
-        let mut encoder = test_encoder(Codec::H264, effort, (64, 36), None).unwrap();
+        let mut encoder = test_encoder(Codec::H264, effort, (64, 36), false).unwrap();
         let mut pixels = vec![0; 64 * 36 * 4];
         for index in 0..20u8 {
             pixels.fill(30 + index);

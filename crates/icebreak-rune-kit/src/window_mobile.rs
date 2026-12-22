@@ -13,7 +13,7 @@
 //! of all of them through the same chain.
 
 use icebreak_app_state::{Action, OverlayAction};
-use rune::{BackGestureEvent, El, Tx};
+use rune::{BackGestureEvent, El, ScrollSpec, Tx, col};
 
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Pane;
@@ -83,6 +83,39 @@ impl Window {
         } else {
             wide
         }
+    }
+
+    /// `card`, to be centred over the window: on a phone it's kept clear of
+    /// the system's bars and the keyboard.
+    pub fn clear(&self, card: El) -> El {
+        let layout = self.mobile.layout();
+        if !layout.compact {
+            return card;
+        }
+        col().pt(layout.inset[0]).pb(layout.inset[2]).child(card)
+    }
+
+    /// `parts` added to a dialog's `card`. On a phone the card is no taller
+    /// than what shows, and the parts scroll between what is in it already
+    /// and what is added after.
+    pub fn scrolling(&self, card: El, key: &str, parts: Vec<El>) -> El {
+        if !self.compact() {
+            return parts.into_iter().fold(card, |card, part| card.child(part));
+        }
+        let body = parts.into_iter().fold(
+            col()
+                .key(format!("{key}/body"))
+                .w_full()
+                .min_h(0.0)
+                .gap(12.0)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                }),
+            |body, part| body.child(part),
+        );
+        card.max_h(self.card_height(f32::MAX))
+            .min_h(0.0)
+            .child(body)
     }
 
     /// The same for the channel list, which shares the Home page with the

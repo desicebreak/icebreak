@@ -25,6 +25,10 @@ use ffmpeg_src as _;
 #[cfg(all(x264, not(hwenc)))]
 use x264_src as _;
 
+/// NVENC on textures that stay on the GPU, for Windows shares.
+#[cfg(d3d11enc)]
+mod d3d11;
+
 #[repr(C)]
 struct Raw {
     _private: [u8; 0],
@@ -113,7 +117,6 @@ unsafe extern "C" {
         height: c_uint,
         fps: c_uint,
         kbps: c_uint,
-        high_quality: c_uint,
         report: *mut std::ffi::c_char,
         report_size: usize,
     ) -> *mut Raw;
@@ -190,8 +193,9 @@ type Opened = (*mut Raw, Encode, Drain, SetBitrate, Free, String);
 
 impl Encoder {
     /// An encoder for `width` by `height` frames, which must be even. With
-    /// a hardware preset, H264 goes to the GPU's encoder where there is one, and to
-    /// x264 otherwise. H265 and AV1 have only the GPU's.
+    /// `hardware`, H264 goes to the GPU's encoder where there is one, and to
+    /// x264 otherwise. H265 and AV1 have only the GPU's. `effort` is the
+    /// CPU's encoder's: a GPU's has one setting.
     ///
     /// A GPU encoder is closed before the next opens. NVIDIA's driver, 595.104
     /// at least, keeps a thread that reads the process's first encoder every
@@ -204,16 +208,18 @@ impl Encoder {
         fps: u32,
         kbps: u32,
         effort: Effort,
-        hardware: Option<Effort>,
+        hardware: bool,
     ) -> Result<Self> {
         if width == 0 || height == 0 || !width.is_multiple_of(2) || !height.is_multiple_of(2) {
             bail!("{codec:?} frames need an even size, not {width}x{height}");
         }
-        let opened =
-            match hardware.and_then(|gpu| open_hardware(codec, width, height, fps, kbps, gpu)) {
-                Some(opened) => opened,
-                None => open_software(codec, width, height, fps, kbps, effort)?,
-            };
+        let gpu = hardware
+            .then(|| open_hardware(codec, width, height, fps, kbps))
+            .flatten();
+        let opened = match gpu {
+            Some(opened) => opened,
+            None => open_software(codec, width, height, fps, kbps, effort)?,
+        };
         let (raw, encode, drain, set_bitrate, free, engine) = opened;
         let pixels = (width * height) as usize;
         Ok(Self {
@@ -508,14 +514,7 @@ fn open_software(
 
 /// The GPU's encoder for `codec`, if it has one that opens.
 #[cfg(hwenc)]
-fn open_hardware(
-    codec: Codec,
-    width: u32,
-    height: u32,
-    fps: u32,
-    kbps: u32,
-    effort: Effort,
-) -> Option<Opened> {
+fn open_hardware(codec: Codec, width: u32, height: u32, fps: u32, kbps: u32) -> Option<Opened> {
     let number = match codec {
         Codec::H264 => 0,
         Codec::H265 => 1,
@@ -532,7 +531,6 @@ fn open_hardware(
             height,
             fps,
             kbps,
-            c_uint::from(effort == Effort::High),
             report.as_mut_ptr().cast(),
             report.len(),
         )
@@ -557,7 +555,7 @@ fn open_hardware(
 }
 
 #[cfg(not(hwenc))]
-fn open_hardware(_: Codec, _: u32, _: u32, _: u32, _: u32, _: Effort) -> Option<Opened> {
+fn open_hardware(_: Codec, _: u32, _: u32, _: u32, _: u32) -> Option<Opened> {
     None
 }
 

@@ -28,6 +28,7 @@ libavcodec/dirac.c
 libavcodec/dovi_rpu.c
 libavcodec/dovi_rpudec.c
 libavcodec/dv_profile.c
+libavcodec/dxva2.c
 libavcodec/dynamic_hdr_vivid.c
 libavcodec/encode.c
 libavcodec/exif.c
@@ -141,6 +142,7 @@ libavutil/hmac.c
 libavutil/hwcontext.c
 libavutil/hwcontext_amf.c
 libavutil/hwcontext_cuda.c
+libavutil/hwcontext_d3d11va.c
 libavutil/hwcontext_stub.c
 libavutil/iamf.c
 libavutil/imgutils.c

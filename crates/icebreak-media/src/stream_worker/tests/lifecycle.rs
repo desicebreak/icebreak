@@ -169,10 +169,11 @@ fn switches_to_the_last_source_asked_for() {
         video: None,
         bounds: Resolution::Source.bounds(),
         fps: 30,
+        ceiling: Default::default(),
         #[cfg(not(target_os = "linux"))]
         effort: Effort::Light,
         #[cfg(not(target_os = "linux"))]
-        hardware: None,
+        hardware: false,
         enhanced_preview: false,
         next_local_preview: None,
         preview_scratch: Vec::new(),
@@ -196,6 +197,7 @@ fn switches_to_the_last_source_asked_for() {
 #[cfg(not(target_os = "linux"))]
 #[test]
 fn offers_the_gpus_codecs_first() {
+    use super::super::cpu_share::InMemory;
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
     let (_controls, received) = channel::channel();
     let mut sink = Sink {
@@ -207,8 +209,9 @@ fn offers_the_gpus_codecs_first() {
         video: None,
         bounds: Resolution::Source.bounds(),
         fps: 30,
+        ceiling: Default::default(),
         effort: Effort::Light,
-        hardware: Some(Effort::Light),
+        hardware: true,
         enhanced_preview: false,
         next_local_preview: None,
         preview_scratch: Vec::new(),
@@ -219,7 +222,8 @@ fn offers_the_gpus_codecs_first() {
         lost: None,
         captured: None,
     };
-    let (offers, encoder) = sink.offers(320, 180).unwrap();
+    let black = I420Buffer::new(320, 180);
+    let (offers, encoder) = sink.offers(&InMemory(&black)).unwrap();
     eprintln!("offering {offers:?}, encoding with {}", encoder.engine());
     assert_eq!(offers.last(), Some(&Codec::H264));
     let mut order = [Codec::Av1, Codec::H265, Codec::H264].iter();
@@ -228,7 +232,7 @@ fn offers_the_gpus_codecs_first() {
         "in order"
     );
     assert_eq!(encoder.codec(), offers[0]);
-    sink.hardware = None;
-    let (offers, encoder) = sink.offers(320, 180).unwrap();
+    sink.hardware = false;
+    let (offers, encoder) = sink.offers(&InMemory(&black)).unwrap();
     assert_eq!((offers, encoder.engine()), (vec![Codec::H264], "x264"));
 }

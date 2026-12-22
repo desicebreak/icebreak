@@ -110,7 +110,7 @@ fn encode(
         .is_none_or(|encoder| encoder.size() != size);
     let kbps = (source.bitrate(layer) / 1000).max(1);
     if fresh {
-        *encoder = Encoder::new(Codec::H264, size.0, size.1, fps, kbps, Effort::Light, None)
+        *encoder = Encoder::new(Codec::H264, size.0, size.1, fps, kbps, Effort::Light, false)
             .inspect_err(|error| tracing::warn!(%error, layer, "could not encode the video"))
             .ok();
     }

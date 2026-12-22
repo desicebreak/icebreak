@@ -4,8 +4,9 @@ Windows x64 builds FFmpeg 9.1 with NVENC, AMF and libx264 encoders and
 the HEVC decoder for streams and attachments. Linux uses the development
 shell’s FFmpeg. The Linux configuration generated here is for rebuilding
 the source subset only.
-`crates/icebreak-media/native/hwenc.c` drives the encoders and
-`native/hevc.c` the stream decoder and `native/video_hevc.c` the file decoder.
+`crates/icebreak-media/native/hwenc.c` drives the encoders,
+`native/hwenc_d3d11.c` NVENC from Direct3D 11 textures (Windows is configured
+with D3D11VA for it), and `native/hevc.c` the stream decoder and `native/video_hevc.c` the file decoder.
 
 `update.sh` makes everything here except `src/` and `patches/`. It downloads
 FFmpeg's release, nv-codec-headers 12.0.16.1 and AMD's AMF headers 1.5.2

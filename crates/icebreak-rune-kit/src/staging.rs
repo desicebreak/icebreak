@@ -43,6 +43,16 @@ impl Staging {
         Ok(target)
     }
 
+    /// Where to write a file named `name` before it goes to its handle.
+    pub fn hold(&self, name: &str) -> io::Result<PathBuf> {
+        self.target(name)
+    }
+
+    /// A file name no other in the folder has.
+    pub fn unique_name(&self) -> String {
+        format!("save-{}", self.count.fetch_add(1, Ordering::Relaxed))
+    }
+
     /// A new file's path: a folder of its own for each, so two files of one
     /// name don't meet.
     fn target(&self, name: &str) -> io::Result<PathBuf> {

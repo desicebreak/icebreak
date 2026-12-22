@@ -153,6 +153,7 @@ pub fn username_dialog(w: &Window) -> Option<El> {
             )),
     );
     Some(modal(
+        w,
         "account/username-dialog",
         440.0,
         panel(

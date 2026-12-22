@@ -56,7 +56,7 @@ pub(super) fn profile() -> vk::VideoEncodeH264ProfileInfoKHR {
 /// coded at `coded`, as a session's parameters.
 pub(super) unsafe fn parameters(
     context: &Context,
-    session: vk::VideoSessionKHR,
+    info: vk::VideoSessionParametersCreateInfoKHRBuilder<'_>,
     visible: (u32, u32),
     coded: (u32, u32),
 ) -> Result<vk::VideoSessionParametersKHR> {
@@ -95,9 +95,7 @@ pub(super) unsafe fn parameters(
             .max_std_sps_count(1)
             .max_std_pps_count(1)
             .parameters_add_info(&add);
-        let info = vk::VideoSessionParametersCreateInfoKHR::builder()
-            .video_session(session)
-            .push_next(&mut h264);
+        let info = info.push_next(&mut h264);
         context
             .device
             .create_video_session_parameters_khr(&info, None)
