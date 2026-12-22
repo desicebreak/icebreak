@@ -174,6 +174,32 @@ fn decodes_vp8_on_the_gpu() {
     );
 }
 
+/// VP9 and AV1 streams may show a decoded picture again, in a buffer the
+/// window can still hold.
+#[test]
+fn shows_a_held_picture_again() {
+    let file = recording(VideoCodec::Vp9);
+    let units = units(VideoCodec::Vp9, &file);
+    for (node, capabilities) in gpus() {
+        if !capabilities.has(VideoCodec::Vp9, Direction::Decode) {
+            continue;
+        }
+        let mut decoder = VaapiDecoder::new(&node, VideoCodec::Vp9, &[]).unwrap();
+        let mut decode = |unit: &[u8]| {
+            let decoded = decoder.decode(unit, Orientation::default());
+            let decoded = decoded.unwrap_or_else(|error| panic!("{error:#}"));
+            let crate::GpuFrame::Dmabuf(frame) = decoded.expect("a picture").frame;
+            frame
+        };
+        let held = decode(units[0]);
+        // A VP9 frame header alone: show the picture in reference slot 0.
+        let again = decode(&[0x88]);
+        assert_eq!(held.buffer.id, again.buffer.id);
+        drop(held);
+        assert_eq!(decode(units[1]).buffer.width, 320);
+    }
+}
+
 /// NVIDIA's driver tiles so short a picture's chroma in shorter blocks
 /// than its luma: each plane goes to the window at its own modifier.
 #[test]

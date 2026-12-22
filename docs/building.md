@@ -239,8 +239,11 @@ Three libraries decode and encode media, each for its own formats. The C
 files named here are in `crates/icebreak-media/native/`.
 
 - Linux uses standalone libyuv, libvpx, dav1d and FFmpeg through pkg-config.
-  The Nix build in `nix/media-ffmpeg.nix` enables the file demuxers, H264
-  and audio decoders, and the resampler needed by Opus. Networking is off.
+  The Nix build in `nix/media-ffmpeg.nix` builds FFmpeg 9.1 with the file
+  demuxers, the software H264 and audio decoders, the VA-API H264 encoder
+  and H264, H265, AV1 and VP9 decoding, and the resampler needed by Opus.
+  Its patch, `nix/vaapi-bitrate-without-idr.patch`, lets the VA-API encoder
+  follow a new bitrate. Networking is off.
   The development shell also provides full FFmpeg command-line tools for
   fixtures. Other platforms get the codec headers from the LiveKit archive.
   `decode.c` handles VP8 and H264. `av1.c` uses dav1d for AV1.
