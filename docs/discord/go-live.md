@@ -265,8 +265,9 @@ Larger screens, and those of another shape, are scaled down to fit.
 
 Bitrate is the most the stream may take, in bits per pixel a frame: Lean
 0.03, Balanced 0.07 (unless chosen otherwise) or Sharp 0.12, times the
-stream's pixels and frame rate, at least 3.5 Mbit/s and at most 35. Balanced
-is 4.4 Mbit/s at 1080p30, 8.7 at 1080p60, 15.5 at 1440p60 and 34.8 at 4K60;
+stream's pixels and frame rate, at most 35 Mbit/s. Balanced and Sharp take no
+less than Discord's client does, 3.5 Mbit/s up to 720p and 9 above, and Lean no
+less than 3.5. Balanced is 9 Mbit/s at 1080p, 15.5 at 1440p60 and 34.8 at 4K60;
 Sharp is 14.9 at 1080p60 and reaches 35 at 4K60. It's chosen before going
 live and kept for the stream, remembered in `devices.toml`; the cap follows a
 change of resolution or frame rate. Op 12 announces it as `max_bitrate`, with

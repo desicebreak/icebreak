@@ -5,12 +5,18 @@
 /// frame for 3840x2160 at 60 is past it.
 pub const MOST_BITRATE: u32 = 35_000_000;
 
-/// The least a share is announced at, so that a small picture or a low frame
+/// The least any share is announced at, so that a small picture or a low frame
 /// rate isn't starved by its bits a pixel.
 pub const LEAST_BITRATE: u32 = 3_500_000;
 
+/// The bits a pixel from which a share is announced at no less than Discord's
+/// client sends at its height. A share asked to take less than this is meant
+/// for a slow uplink.
+const FULL_BITS: f64 = 0.07;
+
 /// The most bit/s a share of `width` by `height` at `fps` may take:
-/// `bits_per_pixel` a frame of it, within [`LEAST_BITRATE`] and
+/// `bits_per_pixel` a frame of it, no less than Discord's client sends unless
+/// asked for under [`FULL_BITS`], within [`LEAST_BITRATE`] and
 /// [`MOST_BITRATE`]. Op 12 announces it, and [`crate::congestion`] keeps the
 /// stream under it, lower where the network carries less.
 ///
@@ -18,13 +24,17 @@ pub const LEAST_BITRATE: u32 = 3_500_000;
 /// (docs.discord.food, Voice Connections, Stream Structure).
 pub fn max_bitrate(width: u32, height: u32, fps: u32, bits_per_pixel: f64) -> u32 {
     let pixels = f64::from(width) * f64::from(height) * f64::from(fps);
-    ((pixels * bits_per_pixel) as u64).clamp(u64::from(LEAST_BITRATE), u64::from(MOST_BITRATE))
-        as u32
+    let least = if bits_per_pixel < FULL_BITS {
+        LEAST_BITRATE
+    } else {
+        client_max_bitrate(height)
+    };
+    ((pixels * bits_per_pixel) as u64).clamp(u64::from(least), u64::from(MOST_BITRATE)) as u32
 }
 
-/// The most bit/s a call's camera of `height` lines may take, as Discord's
-/// client decides it: 3.5 Mbit/s up to 720p, 9 Mbit/s above.
-pub(crate) fn camera_max_bitrate(height: u32) -> u32 {
+/// The most bit/s Discord's client sends for a picture of `height` lines, which
+/// a call's camera keeps to: 3.5 Mbit/s up to 720p, 9 Mbit/s above.
+pub(crate) fn client_max_bitrate(height: u32) -> u32 {
     if height > 720 { 9_000_000 } else { 3_500_000 }
 }
 
@@ -49,12 +59,14 @@ mod tests {
     #[test]
     fn a_share_is_capped_by_its_bits_a_pixel() {
         // Lean, Balanced and Sharp.
-        assert_eq!(max_bitrate(1920, 1080, 30, 0.07), 4_354_560);
-        assert_eq!(max_bitrate(1920, 1080, 60, 0.07), 8_709_120);
+        assert_eq!(max_bitrate(1920, 1080, 30, 0.07), 9_000_000);
+        assert_eq!(max_bitrate(1920, 1080, 60, 0.07), 9_000_000);
         assert_eq!(max_bitrate(1920, 1080, 60, 0.12), 14_929_920);
         assert_eq!(max_bitrate(3440, 1440, 60, 0.07), 20_805_120);
         assert_eq!(max_bitrate(3840, 2160, 60, 0.12), MOST_BITRATE);
+        assert_eq!(max_bitrate(1920, 1080, 60, 0.03), 3_732_480);
         assert_eq!(max_bitrate(1280, 720, 30, 0.03), LEAST_BITRATE);
+        assert_eq!(max_bitrate(1280, 720, 60, 0.12), 6_635_520);
         assert_eq!(max_bitrate(0, 0, 0, 0.07), LEAST_BITRATE);
     }
 
