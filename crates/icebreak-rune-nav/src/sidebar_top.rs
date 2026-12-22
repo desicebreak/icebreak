@@ -24,7 +24,7 @@ const PILL: f32 = 26.0;
 /// quick switcher" (`dm_search_switcher`) Discord's Find or start a
 /// conversation button, which opens the switcher Ctrl+K opens too.
 pub fn search(w: &Window) -> El {
-    if w.prefs.flag("dm_search_switcher", false) {
+    if w.prefs.flag("dm_search_switcher", true) {
         switcher_button(w)
     } else {
         filter(w)
@@ -42,15 +42,16 @@ fn switcher_button(w: &Window) -> El {
         .w_full()
         .h(32.0)
         .px(8.0)
-        .items_center()
-        .radius(6.0)
-        .fill(look.field)
-        .hover(look.hover)
+        .center()
+        .radius(8.0)
+        .fill(look.hover)
+        .border(1., look.line)
+        .hover(look.active)
         .on_press(|w: &mut Window| w.dispatch(Action::ToggleSwitcher))
         .child(
             text(tr("Find or start a conversation"))
-                .font(type_::SMALL)
-                .color(look.faint)
+                .font(rune::TextStyle::new(13., 600.))
+                .color(look.text)
                 .truncate(),
         )
 }

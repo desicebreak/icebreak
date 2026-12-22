@@ -79,6 +79,7 @@ fn a_phone_starts_on_home_with_the_rail_and_the_channels() {
 #[test]
 fn the_direct_messages_home_has_one_filter_field() {
     let mut runtime = phone();
+    runtime.state.prefs.put("dm_search_switcher", &false);
     runtime.state.client.app.state.navigation = Navigation::DirectMessages;
     runtime.invalidate();
     for _ in 0..3 {
@@ -259,4 +260,30 @@ fn phone_friends_actions_fit_and_back_returns_to_direct_messages() {
     }
     press(&mut rt, "mobile/back");
     assert!(shows(&rt, "dm/friends"));
+}
+
+#[test]
+fn the_default_dm_switcher_fits_the_phone_and_closes_back_to_home() {
+    let mut rt = phone();
+    rt.state.client.app.state.navigation = Navigation::DirectMessages;
+    rt.invalidate();
+    for _ in 0..3 {
+        rt.frame(1.0 / 60.0);
+    }
+    press(&mut rt, "sidebar/switcher");
+    for key in ["switcher", "switcher/input", "switcher/close"] {
+        let [x, y, width, height] = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .expect("switcher control")
+            .rect;
+        assert!(
+            x >= 0. && y >= 0. && x + width <= 390. && y + height <= 844.,
+            "{key} fits"
+        );
+    }
+    press(&mut rt, "switcher/close");
+    assert!(shows(&rt, "sidebar/switcher"));
+    assert!(!shows(&rt, "switcher"));
 }

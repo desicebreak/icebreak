@@ -54,7 +54,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   Channels"; then, under "Mentions", the conversations that mention this
   account and aren't listed already, most mentions first
   (`AppState::switcher_mentions`). With "Search DMs with the quick
-  switcher" on (Settings > Messages, `dm_search_switcher`, off by default),
+  switcher" on (Settings > Messages, `dm_search_switcher`, on by default),
   the DM list's box at its top is Discord's "Find or start a conversation",
   a button that opens it, rather than a filter. A search lists up to 50
   conversations and servers, ranked as Forward To ranks them

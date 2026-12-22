@@ -47,6 +47,7 @@ fn the_boosts_dialog_opens_and_closes() {
 #[test]
 fn the_dm_filter_narrows_the_rows_and_says_when_none_match() {
     let mut runtime = preview();
+    runtime.state.prefs.put("dm_search_switcher", &false);
     runtime.state.client.app.state.navigation = Navigation::DirectMessages;
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
@@ -71,20 +72,12 @@ fn the_dm_filter_narrows_the_rows_and_says_when_none_match() {
 }
 
 #[test]
-fn with_its_setting_the_dm_search_opens_the_quick_switcher() {
+fn the_dm_search_opens_the_quick_switcher_by_default() {
     let mut runtime = preview();
     runtime.state.client.app.state.navigation = Navigation::DirectMessages;
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
-    assert!(
-        runtime.find("sidebar/filter").is_some(),
-        "the filter by default"
-    );
-    assert!(runtime.find("sidebar/switcher").is_none());
-
-    runtime.state.prefs.put("dm_search_switcher", &true);
-    runtime.invalidate();
-    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("sidebar/switcher").is_some());
     assert!(runtime.find("sidebar/filter").is_none());
     assert!(runtime.state.client.state().switcher.is_none());
     press(&mut runtime, "sidebar/switcher");
@@ -92,4 +85,40 @@ fn with_its_setting_the_dm_search_opens_the_quick_switcher() {
         runtime.state.client.state().switcher.is_some(),
         "the quick switcher opens"
     );
+}
+
+#[test]
+fn dm_activity_and_hover_close_work_without_channel_peeking() {
+    let mut rt = preview();
+    let state = &mut rt.state.client.app.state;
+    state.preview = false;
+    state.primary_mut().signed_in = Some("1".into());
+    state.discord_mut().user = Some("1".into());
+    state.navigation = Navigation::DirectMessages;
+    let room = state
+        .rooms
+        .iter_mut()
+        .find(|room| room.direct && !room.request)
+        .expect("a DM");
+    let room = std::sync::Arc::make_mut(room);
+    room.network = icebreak_model::network::Network::Discord;
+    room.person = Some("2".into());
+    room.activity = Some("Playing\na game".into());
+    room.presence = Some(icebreak_model::chat::Presence::Online);
+    let id = room.id.clone();
+    state.list_changes += 1;
+    rt.invalidate();
+    for _ in 0..3 {
+        rt.frame(1. / 60.);
+    }
+    let (x, y) = rt.find("row/status").expect("activity below the DM name");
+    assert!(rt.find("row/close").is_none());
+    rt.pointer_move(x, y);
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.areas.server_admin.peek.row.as_ref(), Some(&id));
+    assert!(rt.find("row/close").is_some());
+    assert!(rt.state.areas.server_admin.peek.wanted.is_none());
+    rt.pointer_move(1., 1.);
+    rt.frame(1. / 60.);
+    assert!(rt.find("row/close").is_none());
 }

@@ -77,20 +77,20 @@ Close all folders comes last while a folder is open.
 A middle click on a server or a folder marks it all read, as its menu's
 Mark as read does.
 
-The sidebar (`crates/icebreak-rune-nav/src/channels.rs`, `sidebar_rows.rs`, `crates/icebreak-rune-nav/src/sidebar_top.rs`)
-shows, on the DM
-home, the search field (which keeps the DMs whose names hold its text,
-and empties as the rail goes elsewhere), or with "Search DMs with the
-quick switcher" on (`dm_search_switcher`, off by default) "Find or start a
-conversation", a button drawn as a field that opens the quick switcher, as
-Discord's does,
-Friends and Requests (rows 38 px tall, in the navigation greys), "Direct
-Messages" and each DM with its person's
-presence, the voice channel they're in (a click goes to it, in its
-server) and what they're up to; a Discord DM's row, under the pointer or
-while selected, has a close button (an x), which closes the DM as its menu's
-Close DM does, or for a group asks to leave it as Leave Group does; in a
-server its name, which opens the server's menu, then its pinned channels,
+The DM sidebar (`crates/icebreak-rune-nav/src/channels/direct.rs` and
+`crates/icebreak-rune-nav/src/sidebar_top.rs`) opens the quick switcher
+from "Find or start a conversation" by default. Turning off "Search DMs
+with the quick switcher" (`dm_search_switcher`) replaces that button with
+a name filter that clears when you leave the DM list.
+
+Friends and Requests occupy 40 px each. Under Direct Messages, each
+44 px conversation row shows presence on the avatar and activity below
+the name when available. Group DMs show the member count there.
+Hovering or selecting a conversation reveals the same Close DM or Leave
+Group action as its menu. Leaving a group requires confirmation.
+
+The server sidebar (`crates/icebreak-rune-nav/src/channels.rs`) shows
+the server name, which opens the server's menu, then its pinned channels,
 then each category's heading and channels. A category folds on a click,
 keeping the open channel, unread ones and busy voice channels, as
 Discord's does; under the pointer its heading offers a "+" that makes a

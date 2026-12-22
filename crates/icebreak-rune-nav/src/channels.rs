@@ -15,16 +15,18 @@ use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
-use icebreak_text::i18n::{fill, tr};
+use icebreak_text::i18n::tr;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
-use icebreak_rune_kit::widgets::{count_pill, initials, line};
+use icebreak_rune_kit::widgets::{count_pill, line};
 use icebreak_rune_kit::{
     lists::Row,
     look::{Look, type_},
     window::Window,
 };
 use icebreak_rune_plugins_ui::look::{Part, Sized};
+
+mod direct;
 
 pub const WIDTH: f32 = 304.0;
 pub(super) const ROW: f32 = 34.0;
@@ -33,7 +35,7 @@ pub(super) const ROW: f32 = 34.0;
 fn row_height(w: &Window) -> f32 {
     w.plugin_size(Sized::ChannelRow).unwrap_or(
         if w.client.state().navigation == Navigation::DirectMessages {
-            40.0
+            44.0
         } else {
             ROW
         },
@@ -49,7 +51,7 @@ pub fn view(w: &Window) -> El {
     let state = w.client.state();
     let mut header = row().key("sidebar/header").w_full().h(49.0).items_center();
     header = if state.navigation == Navigation::DirectMessages {
-        header.px(8.0).child(super::sidebar_top::search(w))
+        header.px(12.0).child(super::sidebar_top::search(w))
     } else {
         let title = match &state.navigation {
             Navigation::Server(id) => state
@@ -96,10 +98,11 @@ pub fn view(w: &Window) -> El {
         });
     }
     let count = w.lists.rows.len();
+    let dms = state.navigation == Navigation::DirectMessages;
     let rows = col()
         .key("sidebar/rows")
         .w_full()
-        .px(8.0)
+        .px(if dms { 10. } else { 8. })
         .growth(GrowthSpec::default())
         .virtual_rows(
             count,
@@ -126,7 +129,7 @@ pub fn view(w: &Window) -> El {
         .on_visible_rows(Window::sidebar_visible);
     let list = col()
         .key("sidebar/list")
-        .pt(6.0)
+        .pt(if dms { 0. } else { 6. })
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -191,97 +194,7 @@ pub fn view(w: &Window) -> El {
         sidebar = sidebar.child(top);
     }
     if state.navigation == Navigation::DirectMessages {
-        let screen = state
-            .selected
-            .is_none()
-            .then_some(state.dm_screen)
-            .flatten();
-        let pending = icebreak_rune_people::requests::waiting(state) as u64;
-        let nav_row = |key: &str, label: &str, target: icebreak_app_state::DmScreen, badge: u64| {
-            let active = screen == Some(target);
-            let ink = if active { look.text } else { look.secondary };
-            let icon = if target == icebreak_app_state::DmScreen::Friends {
-                &icons::USERS
-            } else {
-                &icons::INBOX
-            };
-            let mut r = row()
-                .key(key)
-                .role("button")
-                .label(label)
-                .focusable(true)
-                .w_full()
-                .h(row_h - 2.0)
-                .px(8.0)
-                .gap(8.0)
-                .items_center()
-                .radius(6.0)
-                .hover(look.hover)
-                .on_press(move |w: &mut Window| {
-                    w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(target)));
-                })
-                .child(icons::draw(icon, 20.0, ink))
-                .child(
-                    text(label)
-                        .font(rune::TextStyle::new(16.0, 500.0))
-                        .color(ink)
-                        .grow(1.0)
-                        .truncate(),
-                );
-            if active {
-                r = r.fill(look.active);
-            }
-            if badge > 0 {
-                r = r.child(count_pill(look, badge));
-            }
-            r
-        };
-        sidebar = sidebar.child(
-            col()
-                .w_full()
-                .px(8.0)
-                .py(6.0)
-                .gap(2.0)
-                .child(nav_row(
-                    "dm/friends",
-                    tr("Friends"),
-                    icebreak_app_state::DmScreen::Friends,
-                    0,
-                ))
-                .child(nav_row(
-                    "dm/requests",
-                    tr("Requests"),
-                    icebreak_app_state::DmScreen::Requests,
-                    pending,
-                ))
-                .child(
-                    row()
-                        .w_full()
-                        .h(32.0)
-                        .items_center()
-                        .px(8.0)
-                        .child(
-                            text(tr("Direct Messages"))
-                                .font(type_::ROW)
-                                .color(look.secondary)
-                                .grow(1.0)
-                                .truncate(),
-                        )
-                        .child(
-                            row()
-                                .key("dm/new")
-                                .role("button")
-                                .label("New DM")
-                                .focusable(true)
-                                .size(28.0, 28.0)
-                                .center()
-                                .radius(6.0)
-                                .hover(look.hover)
-                                .on_press(|w: &mut Window| w.dispatch(Action::OpenNewDm))
-                                .child(text("+").font(type_::TITLE).color(look.secondary)),
-                        ),
-                ),
-        );
+        sidebar = sidebar.child(direct::navigation(w));
     }
     sidebar = sidebar.child(list);
     if let Some(dock) = icebreak_rune_calls::voice::dock(w) {
@@ -322,13 +235,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
         look.muted
     };
     let lead = if room.direct {
-        if let Some(picture) = w.icon(room.avatar.as_deref(), 32.0, 16.0) {
-            picture
-        } else if let Some(group) = &room.group_avatars {
-            icebreak_rune_kit::widgets::group_avatar(w, group, 32.0, look.sidebar)
-        } else {
-            initials(look, &room.name, 32.0)
-        }
+        direct::face(w, room, open)
     } else {
         el().w(20.0).center().child(icons::draw(
             if room.voice {
@@ -342,14 +249,15 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
             ink,
         ))
     };
-    let id = room.id.clone();
+    let id: std::rc::Rc<str> = room.id.as_str().into();
     let in_call = state.voice.active() && state.voice.room.as_deref() == Some(room.id.as_str());
     let occupants = if in_call {
         state.voice.participants.len()
     } else {
         room.people.len()
     };
-    let menu_id = room.id.clone();
+    let menu_id = id.clone();
+    let hover_id = id.clone();
     let mut item = row()
         .key("row")
         .role("button")
@@ -358,27 +266,18 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
         .w_full()
         .h(row_h - 2.0)
         .px(8.0)
-        .gap(8.0)
+        .gap(if room.direct { 12. } else { 8. })
         .items_center()
         .radius(6.0)
         .hover(look.hover)
-        .on_press(move |w: &mut Window| w.dispatch(Action::SelectRoom(id.clone())))
+        .on_press(move |w: &mut Window| w.dispatch(Action::SelectRoom(id.to_string())))
         .on_secondary_press(move |w: &mut Window, at, _| {
             w.open_place_menu(&menu_id, (at.x, at.y), false);
         })
         .child(lead)
-        .child(
-            text(room.name.clone())
-                .font(rune::TextStyle::new(
-                    16.0,
-                    if unread { 600.0 } else { 500.0 },
-                ))
-                .color(ink)
-                .grow(1.0)
-                .truncate(),
-        );
+        .child(direct::caption(room, look, ink, unread));
     if open {
-        item = item.fill(look.active);
+        item = item.fill(look.active).hover(look.active);
     }
     if room.official {
         item = item.help(tr("Official Discord Message")).child(
@@ -392,18 +291,6 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
                         .font(type_::SMALL)
                         .color(look.on_accent),
                 ),
-        );
-    }
-    if room.direct
-        && room.person.is_none()
-        && room
-            .capabilities
-            .contains(icebreak_model::capability::Capability::GroupDms)
-    {
-        item = item.child(
-            text(fill(tr("{} members"), &[&room.members]))
-                .font(type_::SMALL)
-                .color(look.muted),
         );
     }
     // Wave, which Discord offers in a DM nobody has written in yet.
@@ -464,7 +351,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     if room.voice && !room.people.is_empty() {
         item = icebreak_rune_calls::call::roster::mark(item, room);
     }
-    item = super::peek::track(w, item, &room.id);
+    item = super::peek::track(w, item, hover_id, room.direct);
     if room.voice && occupants > 0 {
         item = item.child(
             text(occupants.to_string())
@@ -474,6 +361,12 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     }
     if room.mentions > 0 {
         item = item.child(count_pill(look, room.mentions));
+    }
+    if room.direct
+        && (open || w.areas.server_admin.peek.row.as_deref() == Some(&room.id))
+        && let Some(close) = direct::close(w, room)
+    {
+        item = item.child(close);
     }
     el().w_full()
         .h(row_h)
