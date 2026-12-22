@@ -14,7 +14,10 @@
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_text::i18n::tr;
-use rune::{Autocapitalize, BackGestureEvent, El, EnterKeyHint, ScrollSpec, Tx, col, row};
+use rune::{
+    Autocapitalize, BackGestureEvent, Color, ColorScheme, El, EnterKeyHint, ScrollSpec, Tx, col,
+    row,
+};
 
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Pane;
@@ -26,6 +29,11 @@ pub const BREAKPOINT: f32 = 700.0;
 
 /// The most a message's field grows to on a phone before it scrolls.
 const MESSAGE_FIELD_MAX: f32 = 144.0;
+
+/// Whether a ground is dark enough for light icons to read on it.
+fn dark_ground(ground: Color) -> bool {
+    ground.luminance() < 0.18
+}
 
 /// A phone or tablet has no wide window to fall back to: it draws compact
 /// at any width.
@@ -126,6 +134,20 @@ impl Window {
     /// around it too.
     pub fn field_margin(&self) -> f32 {
         if self.compact() { TAP / 2.0 } else { 0.0 }
+    }
+
+    /// The status and navigation bars draw over the window's own ground:
+    /// their icons are dark over a light theme and light over a dark one, as
+    /// the theme is now, whatever the system's own setting.
+    pub fn sync_system_bars(&mut self, tx: &mut Tx) {
+        let dark = dark_ground(self.look.chat);
+        if TOUCH_ONLY && self.mobile.bars_dark.replace(dark) != Some(dark) {
+            tx.set_color_scheme(if dark {
+                ColorScheme::Dark
+            } else {
+                ColorScheme::Light
+            });
+        }
     }
 
     /// A dialog card's width: `wide` points on the desktop, and on a phone no
@@ -282,5 +304,17 @@ impl Window {
     /// Android hand Back to Rune rather than leave the app.
     pub fn on_back_gesture(&mut self, _event: BackGestureEvent, _tx: &mut Tx) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bars_icons_follow_the_ground() {
+        assert!(dark_ground(rune::rgb(0x31_33_38)));
+        assert!(!dark_ground(rune::rgb(0xff_ff_ff)));
+        assert!(!dark_ground(rune::rgb(0xe3_e5_e8)));
     }
 }

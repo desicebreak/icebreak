@@ -541,6 +541,9 @@ line above the on-screen keyboard. A scrolling part that holds fields keeps
 `Window::field_margin` around what it reveals, so the whole field shows.
 A field a message is written in takes `Window::message_input` or
 `message_field`.
+The status and navigation bars' icons follow the theme under
+them, dark over a light one and light over a dark one, whatever the system's
+own setting (`Window::sync_system_bars`).
 
 **Permissions** (`permissions.rs`). On a phone the microphone's is asked
 before it is first opened: the actions that join or unmute, a click on a
