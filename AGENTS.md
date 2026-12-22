@@ -75,8 +75,12 @@
   `docs/building.md`.
 - Docs describe how things work now; history and measurements go in the
   commit message. A change in behaviour updates its doc in the same commit.
-- Memory is a product goal. Keep every change lean without being asked, and
-  check the code it runs through as well: share data held in two places
+- Responsiveness is the product goal, and it comes before memory. When the two
+  conflict, choose what makes a person wait less: a send, a click, a command or
+  a frame never waits so that something can be smaller. Lower memory isn't
+  better in itself, so a saving that adds waiting is not an improvement.
+- Where it costs no responsiveness, keep every change lean without being asked,
+  and check the code it runs through as well: share data held in two places
   (`Arc`, a borrow), make work that runs on every event or frame touch only
   what changed, and stream data to a file or socket as it's made. Fix a
   needless copy you find on that path, or report it. Targets, and how to
