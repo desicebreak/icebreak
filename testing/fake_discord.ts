@@ -110,6 +110,9 @@
 // with op 15: VP8 or, after POST /_control/stream-codec with "h264", H264;
 // with "h265", "av1" or "vp9", that codec to viewers that decode it, and
 // H264 to the rest.
+// GET /reporting/menu/message is the menu a report of a message walks, and
+// POST /reporting/message files one, which GET /_control/reports lists;
+// POST /_control/report-refuse?count=N refuses the next N.
 // Alice has a DM with Bob, whose last two messages she hasn't read, and a
 // group DM, "Weekend plans", with Bob and Carol. POST /_control/dm makes Dave
 // write to her, opening a DM with her the first time, and POST

@@ -21,6 +21,7 @@ pub mod ids;
 pub mod kept;
 pub mod network;
 pub mod picture;
+pub mod report;
 pub mod search;
 pub mod voice;
 pub mod voice_roster;

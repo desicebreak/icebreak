@@ -39,6 +39,7 @@ mod incident_actions;
 mod new;
 mod profile;
 mod read_json;
+mod reporting;
 mod saved_messages;
 mod top_emojis;
 

@@ -1297,6 +1297,53 @@ message to the inbox's "For Later" list with `PUT
 list to be useful, and Discord's client offers it only where a switch
 Discord controls turns it on.
 
+## Reporting a message
+
+Report Message, in a group of its own before Copy Message ID, is offered on
+a sent message someone else wrote: not on one's own, a system line, or an
+answer only this account sees. It is a capability (`Capability::Report`) only
+Discord has. Its dialog walks Discord's in-app report menu
+(https://docs.discord.food, reports):
+
+1. `GET /reporting/menu/message` gives the menu: nodes of a header, choices and
+   elements, read into `icebreak_model::report::ReportMenu`. An element of a
+   kind Icebreak doesn't know is left out, and so is `settings_upsells`.
+2. The person walks it: a choice or Next goes to a node, Back returns with the
+   answers kept, and a node that needs a box ticked holds its button back. A
+   node that is missing, or one already walked through, ends in an error.
+3. Submit Report, or reaching a node with `is_auto_submit`, sends `POST
+   /reporting/message` with the menu's `version`, `variant`, `name` and
+   `language`, the `breadcrumbs` (the nodes walked), `elements` (the answers of
+   those marked `should_submit_data`), `channel_id` and `message_id`, and gets
+   `{report_id}`. Nothing is sent before then, and one report can't go twice.
+
+A refusal shows the menu's fail page with Discord's reason and Retry. After
+success the menu's page may offer to block or mute the author or delete the
+message, which are Icebreak's own actions, with their own questions.
+A free text field's `pattern` isn't checked here; Discord checks it.
+
+Only the fake ever receives a report in tests: it serves a menu, checks what
+is submitted, records it at `GET /_control/reports`, and refuses the next ones
+after `POST /_control/report-refuse?count=N`.
+
+## Speaking a message
+
+Speak Message, after Copy Message Link, reads a message's text aloud without
+its markup, with mentions and custom emoji by name and spoilers left unsaid,
+and reads Stop Speaking while it does. It is on every network, hidden on a
+message with no text. One message is read at a time: a new one replaces it,
+and signing out of its account stops it. Nothing is sent to Discord.
+
+`icebreak_audio::speech` reads on a thread of its own:
+
+- Linux: Speech Dispatcher, over its socket with the Speech Dispatcher
+  protocol (`ssip-client`), so nothing is linked and Icebreak starts without
+  it. Where systemd doesn't activate the socket, Icebreak starts the daemon
+  as `libspeechd` does (`speech-dispatcher --spawn`).
+- Windows and macOS: the system's voices (`tts`).
+
+Where there is no speech service, a notice says so.
+
 ## Stickers
 
 A Stickers tab in the same picker, beside GIFs and Emoji, and a sticker button

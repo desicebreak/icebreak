@@ -27,6 +27,7 @@ mod keybinds_heard;
 mod reminders;
 mod shell;
 mod shortcuts;
+mod speech;
 pub mod theme_cli;
 mod theme_run;
 #[cfg_attr(desktop, path = "tray.rs")]

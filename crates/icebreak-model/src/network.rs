@@ -184,6 +184,7 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
             | Capability::Favorites
             | Capability::Notifications
             | Capability::RemoveReactions
+            | Capability::Report
     ),
     servers: ServerCapabilities::all(),
     // Its calls are end-to-end encrypted by DAVE.

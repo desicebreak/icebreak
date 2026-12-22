@@ -25,16 +25,20 @@ pub mod pictures;
 pub mod place_search;
 pub mod preview;
 pub mod remembered;
+pub mod report;
 pub mod rooms;
 pub mod server;
 pub mod session;
 pub mod slash;
+pub mod speech;
 pub mod threads;
 pub mod unreads;
 
 pub use calls::call_sounds;
 pub use compose::has_markdown;
 pub use emoji_card::{custom_link, emoji_for, pack_sticker, sticker, unicode_link};
+pub use report::can_report;
+pub use speech::spoken_text;
 
 pub use preview::{preview_members, sample_actions};
 pub use remembered::shelved;
@@ -66,10 +70,12 @@ pub mod traits {
     pub use super::place_search::PlaceSearchActions;
     pub use super::preview::PreviewActions;
     pub use super::remembered::{RememberedActions, RememberedQueries};
+    pub use super::report::ReportActions;
     pub use super::rooms::{RoomsActions, RoomsPeopleActions, RoomsViewActions};
     pub use super::server::{ServerActions, ServerQueries};
     pub use super::session::SessionActions;
     pub use super::slash::{LaunchActions, SlashActions, SlashQueries};
+    pub use super::speech::SpeechActions;
     pub use super::threads::{ThreadsActions, ThreadsQueries};
     pub use super::unreads::UnreadsActions;
 }

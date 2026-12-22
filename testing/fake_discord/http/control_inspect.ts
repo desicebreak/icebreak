@@ -37,6 +37,7 @@ import {
 } from "../app/invites_events.ts";
 import { acks, manualAcks, typed } from "./diagnostics.ts";
 import { dispatched } from "../chat/wire_message.ts";
+import { refuseReports, reports } from "../api/reporting.ts";
 import { searches } from "../chat/search.ts";
 import { rejoin } from "../guild/channel_list.ts";
 import { guild } from "../guild/guild_wire.ts";
@@ -44,6 +45,13 @@ import { changeMembers } from "../guild/member_list.ts";
 import { plans } from "../seed/threads.ts";
 
 export async function inspectControls(req: Request, path: string, origin: string, url: URL): Promise<Response | null> {
+  if (req.method === "GET" && path === "/_control/reports") {
+    return Response.json(reports);
+  }
+  if (req.method === "POST" && path === "/_control/report-refuse") {
+    refuseReports(Number(url.searchParams.get("count") ?? 1));
+    return Response.json({});
+  }
   if (req.method === "GET" && path === "/_control/reactor-pages") {
     return Response.json(reactorPages);
   }

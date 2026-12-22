@@ -12,6 +12,10 @@ pub enum Action {
     Place(PlaceAction),
     /// Server settings, sign-in checks, person dialogs and Discord accounts.
     Settings(SettingsAction),
+    /// The dialog that reports a message.
+    Report(ReportAction),
+    /// Reading a message aloud.
+    Speech(SpeechAction),
     /// The rows of a Discord server channel's member list in view, `first`
     /// to `last` of [`AppState::member_rows`], which Discord sends.
     MemberRowsInView {

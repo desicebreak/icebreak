@@ -64,6 +64,7 @@ mod profile_account;
 mod profile_editor;
 mod profile_full;
 mod rail;
+mod report_speak;
 mod rich_messages;
 mod saved;
 mod search_filters;

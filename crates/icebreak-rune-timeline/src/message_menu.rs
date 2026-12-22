@@ -25,6 +25,8 @@ use icebreak_rune_composer::picker::PickerTarget;
 pub use icebreak_rune_kit::ui::message_menu::Menu;
 use icebreak_rune_kit::{icons, look::type_, window::Window};
 
+mod read_report;
+
 const WIDTH: f32 = 222.0;
 
 /// What a row does.
@@ -48,6 +50,8 @@ enum Act {
     CopyLink,
     Delete,
     CopyId,
+    Speak,
+    Report,
     /// A row a plugin adds.
     Plugin,
 }
@@ -92,6 +96,8 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
             Act::CopyLink => Some(&icons::CHAIN),
             Act::Delete => Some(&icons::TRASH),
             Act::CopyId => Some(&icons::ID),
+            Act::Speak => Some(&icons::SPEAK),
+            Act::Report => Some(&icons::FLAG),
             Act::Plugin => None,
         },
         shortcut,
@@ -250,6 +256,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             Some("L"),
         ));
     }
+    rows.extend(read_report::speak(w, message));
     if message.can_delete && writes {
         rows.push(Row {
             danger: true,
@@ -257,6 +264,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             ..row_of(Act::Delete, "delete", tr("Delete Message"), Some(tr("Del")))
         });
     }
+    rows.extend(read_report::report(w, message));
     // Last, as Discord's client puts it.
     if link {
         rows.push(Row {
@@ -514,6 +522,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
                 w.dispatch(Action::ConfirmDelete);
             }
         }
+        Act::Speak | Act::Report => read_report::run(w, act, item),
         Act::Apps | Act::Remind | Act::Plugin => {}
     }
 }

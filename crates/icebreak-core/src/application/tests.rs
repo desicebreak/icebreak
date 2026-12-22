@@ -386,6 +386,7 @@ mod polls;
 #[cfg(feature = "discord")]
 mod profile_editor;
 mod profiles;
+mod reporting_speaking;
 mod saved;
 #[cfg(feature = "discord")]
 mod server_settings;

@@ -2,6 +2,7 @@
 
 use crate::application::prelude::SigningOut;
 use icebreak_app_account::prelude::*;
+use icebreak_app_conversation::traits::SpeechActions;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
@@ -173,7 +174,9 @@ impl DiscordLinking for Application {
     }
 
     fn forget_discord(&mut self) -> Vec<Effect> {
-        let dropped = self.drop_voice_recording();
+        let mut dropped = self.stop_speaking_of(Network::Discord);
+        dropped.extend(self.drop_voice_recording());
+        self.state.report = None;
         self.forget_rooms_of(Network::Discord);
         self.state
             .slash

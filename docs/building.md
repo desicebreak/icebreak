@@ -207,6 +207,9 @@ dependency in Cargo.toml:
   showing each H264 and H265 picture once it's decoded, failing on an AV1
   frame that would have panicked its parser, and making an IDR picture when
   a keyframe is asked for.
+- `ssip-client`: ssip-client 0.10.2, Speech Dispatcher's protocol for Speak
+  Message, without the `log` release limit that clashed with cros-libva's,
+  and not logging the text it sends.
 
 `vendor/x264-src` isn't a patched crate but x264's own C source, unchanged and
 trimmed to what an 8-bit encoder library uses, with a build script in place of

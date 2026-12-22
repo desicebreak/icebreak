@@ -24,6 +24,8 @@ tracing-subscriber = { workspace = true, features = ["env-filter"] }
 [dev-dependencies]
 # The tests in tests/ run the service against the fake Discord.
 base64 = "0.23"
+# The fake's report menu is read as the app reads it.
+icebreak-model = { path = "../icebreak-model" }
 futures-util.workspace = true
 # The fake server tests fetch with the HTTP client, as the service does.
 reqwest = { version = "0.13", default-features = false, features = ["cookies", "http2", "rustls-no-provider", "socks", "stream"] }

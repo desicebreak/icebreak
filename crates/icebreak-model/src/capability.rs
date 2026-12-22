@@ -70,6 +70,9 @@ pub enum Capability {
     /// Another's reaction can be taken off a message, by those who manage
     /// its messages.
     RemoveReactions,
+    /// Another's message can be reported to the network, by walking its
+    /// report menu.
+    Report,
 }
 
 /// What Icebreak can do in a server of a network.

@@ -41,12 +41,14 @@ pub mod polls;
 pub mod profile_editor;
 pub mod profiles;
 pub mod reactions;
+pub mod report;
 pub mod rooms;
 pub mod saved;
 pub mod scheduled_event;
 pub mod server;
 pub mod server_settings;
 pub mod slash;
+pub mod speech;
 pub mod stickers;
 pub mod threads;
 
@@ -92,6 +94,7 @@ pub use profile_editor::{
     parse_colour,
 };
 pub use reactions::{ReactionTip, ReactionsWindow, TIP_PEOPLE};
+pub use report::{ReportDialog, ReportFlow, ReportSending, ReportStage};
 pub use rooms::{MUTE_TIMES, MenuChoice, network_id, network_link};
 pub use scheduled_event::EventDialog;
 pub use server_settings::{
@@ -110,6 +113,7 @@ pub use server_settings::{
     TemplatePage, TransferAsk, WELCOME, WELCOME_STICKER,
 };
 pub use slash::{CommandDraft, CommandRow, OptionDraft};
+pub use speech::Speaking;
 pub use stickers::{
     FREQUENT_STICKERS, SEARCH_RESULTS, ServerStickers, StickerPicker, StickerPicture, StickerUse,
 };

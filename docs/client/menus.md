@@ -46,7 +46,11 @@ A message's menu is `message_menu.rs` of `icebreak-rune-timeline`. After
 Copy Text it has Bookmark Message and Create Reminder, which folds its times
 open in place as Apps does (`message_menu/saved.rs`; see [bookmarks and
 reminders](../discord/messages.md#bookmarks-and-reminders)). They show only
-where the room's network has saved messages.
+where the room's network has saved messages. Speak Message comes after
+Copy Message Link, as Stop Speaking while that message is read, and Report
+Message is in red in a group of its own before Copy Message ID
+(`message_menu/read_report.rs`; see
+[messages](../discord/messages.md#reporting-a-message)).
 
 Plugin rows are in the place menus and a person's (see [Rune](rune.md)).
 

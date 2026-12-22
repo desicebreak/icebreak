@@ -6,6 +6,7 @@ mod messages;
 mod servers;
 mod session;
 
+use icebreak_app_conversation::traits::ReportActions;
 use icebreak_app_state::state::prelude::*;
 use {
     account::EventsAccount, lookups::EventsLookups, messages::EventsMessages,
@@ -202,6 +203,14 @@ impl ApplierActions for Application {
             | Event::Error(..)
             | Event::Account(_, AccountEvent::LoggedOut | AccountEvent::SignIn(_)) => {
                 self.events_messages(event)
+            }
+            Event::Room(RoomEvent::ReportMenu { request, result }) => {
+                self.report_menu_arrived(request, result);
+                vec![]
+            }
+            Event::Room(RoomEvent::Reported { request, result }) => {
+                self.report_sent(request, result);
+                vec![]
             }
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::Slot(..)) => self.events_session(event),

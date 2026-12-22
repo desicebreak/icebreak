@@ -68,6 +68,7 @@ mod plugin_more;
 mod plugin_view;
 mod render;
 mod rendered;
+mod reporting;
 mod roles;
 mod server_settings;
 mod stickers;

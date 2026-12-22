@@ -135,6 +135,7 @@ impl WindowWindow for Window {
                 Inbound::Devices(result) => {
                     self.client.app.preview_devices(result);
                 }
+                Inbound::Spoken(id, result) => self.client.speech_ended(id, result),
                 Inbound::Heard(heard) => self.heard(heard),
                 Inbound::Keybind(count, told) => self.keybind_told(count, told),
                 Inbound::Control(command) => self.run_control(&command, tx),

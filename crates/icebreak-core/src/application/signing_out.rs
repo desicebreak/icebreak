@@ -29,8 +29,12 @@ impl SigningOut for Application {
             if let Some(mut plugins) = self.state.plugins.take() {
                 plugins.shutdown();
             }
+            let quiet = match self.state.speaking {
+                Some(_) => vec![Effect::StopSpeaking],
+                None => vec![],
+            };
             self.reset();
-            return vec![];
+            return quiet;
         }
         let window = self.state.primary().network == network;
         let mut effects = if self
@@ -49,6 +53,7 @@ impl SigningOut for Application {
         if network == Network::Discord {
             effects.extend(self.forget_discord());
         } else {
+            effects.extend(self.stop_speaking_of(network));
             self.forget_rooms_of(network);
             let account = self.state.account_on_mut(network);
             *account = AccountState::new(account.key, network);

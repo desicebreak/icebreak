@@ -112,6 +112,9 @@ pub fn command(
     let Some(command) = own_profile::command(command, discord, events) else {
         return;
     };
+    let Some(command) = super::reporting::command(command, discord, events) else {
+        return;
+    };
     let Some(command) = super::connected_apps::command(command, discord, events) else {
         return;
     };

@@ -144,6 +144,16 @@ pub enum RoomEvent {
         room: String,
         result: Result<(), ForwardFailure>,
     },
+    /// [`RoomCommand::ReportMenu`]'s menu, or why Discord gave none.
+    ReportMenu {
+        request: u64,
+        result: Result<Arc<icebreak_model::report::ReportMenu>, String>,
+    },
+    /// [`RoomCommand::Report`]'s report went in, or why it didn't.
+    Reported {
+        request: u64,
+        result: Result<(), String>,
+    },
     /// A draft saved by an earlier run.
     Draft {
         room: String,

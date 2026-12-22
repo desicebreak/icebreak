@@ -45,6 +45,7 @@ optdepends=(
   'libxrandr: screen sharing on X11'
   'libva: encoding streams on AMD and Intel GPUs (VA-API; mesa has the AMD driver)'
   'intel-media-driver: encoding streams on Intel GPUs'
+  'speech-dispatcher: Speak Message'
 )
 makedepends=(cargo clang cmake git llvm21 nasm pkgconf protobuf)
 # webrtc-sys compiles C++ with cc; Arch's LTO flags would leave it unlinkable.

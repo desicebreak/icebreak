@@ -83,6 +83,9 @@ cpal = { version = "0.18", default-features = false }
 # and talks to PipeWire's PulseAudio server too; devices go by the server's
 # descriptions, as LiveKit's do.
 cpal = { version = "0.18", default-features = false, features = ["pulseaudio"] }
+# Speak Message: Speech Dispatcher's protocol over its socket, in Rust, so
+# Icebreak starts without libspeechd.
+ssip-client = "0.10"
 # Real-time priority for the audio threads.
 libc = "0.2"
 # The input meter reads the microphone locally through PulseAudio, the sound
@@ -96,6 +99,10 @@ libpulse-simple-binding = { version = "2", default-features = false }
 ndk-context = "0.1"
 # LiveKit's libwebrtc takes the VM and context as these, the version it uses.
 jni = { version = "0.21", optional = true }
+
+# Speak Message in the system's voice.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tts = { version = "0.26", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 # Icebreak's own sound goes through WASAPI. sysinfo already builds this

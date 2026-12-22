@@ -76,6 +76,7 @@ mod delete_channel;
 mod download;
 mod member_presence;
 mod own_profile;
+mod reporting;
 mod save_roles;
 mod saved_messages;
 mod send;

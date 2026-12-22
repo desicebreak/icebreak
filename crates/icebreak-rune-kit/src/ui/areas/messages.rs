@@ -25,6 +25,8 @@ pub struct Ui {
     pub keys: crate::ui::message_keys::Keys,
     /// Messages whose body measured taller than fifteen lines, which fold.
     pub long: std::collections::HashSet<String>,
+    /// The report dialog's fields.
+    pub report: crate::ui::report::Ui,
     /// The friend filter of the add-people dialog.
     pub people: TextEdit,
 }

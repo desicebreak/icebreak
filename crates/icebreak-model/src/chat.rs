@@ -73,7 +73,7 @@ pub use servers::{
     ServerEvent, ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit,
     VoicePerson, VoiceRegion,
 };
-pub use snippets::{notification_text, plain_snippet, reply_snippet, sort_members};
+pub use snippets::{notification_text, plain_snippet, plain_text, reply_snippet, sort_members};
 pub use threads::{
     CustomEmoji, ForumTag, ListedThread, PostStarter, PostStarters, RecentMessage, ShownEmoji,
     ThreadLink, ThreadPerson,

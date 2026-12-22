@@ -22,6 +22,7 @@ pub mod panels;
 pub mod reaction_tip;
 pub mod reactions;
 mod reply_line;
+pub mod report;
 pub mod search_filters;
 pub mod timeline;
 pub mod timeline_edges;

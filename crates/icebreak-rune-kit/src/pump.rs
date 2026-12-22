@@ -68,6 +68,8 @@ pub enum Inbound {
     },
     /// Audio and camera devices listed off the UI thread.
     Devices(Result<icebreak_model::voice::Devices, String>),
+    /// A message's reading ended, or couldn't start.
+    Spoken(u64, Result<(), icebreak_audio::speech::SpeechError>),
     /// What the desktop heard: the tray, a notification's click, a later
     /// start of Icebreak.
     Heard(Heard),
@@ -279,6 +281,7 @@ impl Pump {
                 | Inbound::CopyPicture(_)
                 | Inbound::CommandFile { .. }
                 | Inbound::Devices(_)
+                | Inbound::Spoken(..)
                 | Inbound::Heard(_)
                 | Inbound::Keybind(..)
                 | Inbound::Control(_) => {

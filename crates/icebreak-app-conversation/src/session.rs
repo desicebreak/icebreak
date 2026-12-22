@@ -1,5 +1,6 @@
 //! Signing in, restoring and recovering a session, and signing out.
 
+use crate::report::ReportActions;
 use crate::*;
 
 #[doc(hidden)]
@@ -68,6 +69,13 @@ impl SessionActions for Application {
             // A missing picture leaves an initial; it says nothing new.
             Command::Media(MediaCommand::Pictures(_) | MediaCommand::CancelPictures(_)) => {
                 return;
+            }
+            // The report's dialog says so itself, with a way to try again.
+            Command::Room(RoomCommand::ReportMenu { request, .. }) => {
+                self.report_menu_arrived(*request, Err(STOPPED.into()));
+            }
+            Command::Room(RoomCommand::Report { request, .. }) => {
+                self.report_sent(*request, Err(STOPPED.into()));
             }
             // The backend's start sends the preference again.
             Command::Account(AccountCommand::ShowHiddenChannels(_)) => return,
