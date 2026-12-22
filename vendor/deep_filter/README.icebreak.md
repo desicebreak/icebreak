@@ -1,7 +1,7 @@
 # Icebreak libDF on tract 0.23
 
 This is libDF, DeepFilterNet's Rust implementation, from
-https://github.com/Rikorose/DeepFilterNet at `d375b2d`, the repository's last
+https://github.com/Rikorose/DeepFilterNet at `7b14b89`, the repository's last
 commit, under its MIT or Apache-2.0 licence (LICENSE-MIT, LICENSE-APACHE, from
 the repository's root). crates.io has only its 0.2.5, from before
 DeepFilterNet 3.

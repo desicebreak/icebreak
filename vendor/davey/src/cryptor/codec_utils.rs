@@ -5,7 +5,7 @@ use tracing::warn;
 use super::{
   Codec,
   frame_processors::OutboundFrameProcessor,
-  leb128::{leb128_size, read_leb128, write_leb128},
+  leb128::{LEB128_MAX_SIZE, leb128_size, read_leb128, write_leb128},
 };
 
 const NALU_SHORT_START_SEQUENCE_SIZE: usize = 3;
@@ -60,8 +60,12 @@ pub fn bytes_covering_h264_pps(payload: &[u8], size_remaining: usize) -> u16 {
     }
   }
 
+  if parsed_exp_golomb_values < 3 || payload_bit_index > size_remaining as u64 * 8 {
+    return 0;
+  }
+
   // this frame can be packetized as a STAP-A or a FU-A
-  let result = (payload_bit_index / 8) + 1;
+  let result = ((payload_bit_index / 8) + 1).min(size_remaining as u64);
   let mut bytes = 0;
   if result <= u16::MAX as u64 {
     // only bytes not covering H264 PPS result can fit into unencrypted frame header size
@@ -71,47 +75,20 @@ pub fn bytes_covering_h264_pps(payload: &[u8], size_remaining: usize) -> u16 {
 }
 
 pub fn next_h26x_nalu_index(buffer: &[u8], search_start_index: usize) -> Option<(usize, usize)> {
-  const START_CODE_HIGHEST_POSSIBLE_VALUE: u8 = 1;
-  const START_CODE_END_BYTE_VALUE: u8 = 1;
-  const START_CODE_LEADING_BYTES_VALUE: u8 = 0;
+  static START_CODE: std::sync::OnceLock<memchr::memmem::Finder<'static>> =
+    std::sync::OnceLock::new();
 
-  // we can't find the pattern with less than 3 bytes
-  if buffer.len() < NALU_SHORT_START_SEQUENCE_SIZE {
-    return None;
-  }
+  // A trailing start code without a NAL header does not start a NAL unit.
+  let search = buffer.get(search_start_index..buffer.len().checked_sub(1)?)?;
+  let finder = START_CODE.get_or_init(|| memchr::memmem::Finder::new(b"\x00\x00\x01"));
+  let index = search_start_index + finder.find(search)?;
+  let prefix_size = if index > 0 && buffer[index - 1] == 0 {
+    4
+  } else {
+    3
+  };
 
-  // look for NAL unit 3 or 4 byte start code
-  let mut i = search_start_index;
-  while i < (buffer.len() - NALU_SHORT_START_SEQUENCE_SIZE) {
-    if buffer[i + 2] > START_CODE_HIGHEST_POSSIBLE_VALUE {
-      // third byte is not 0 or 1, can't be a start code
-      i += NALU_SHORT_START_SEQUENCE_SIZE;
-    } else if buffer[i + 1] != START_CODE_LEADING_BYTES_VALUE {
-      // third byte is 0 or 1, confirmed start sequence {x, x, 0} or {x, x, 1}
-      // second byte is not 0, can't be a start code
-      i += 2;
-    } else if buffer[i] != START_CODE_LEADING_BYTES_VALUE
-      || buffer[i + 2] != START_CODE_END_BYTE_VALUE
-    {
-      // second byte is 0, confirmed start sequence {x, 0, 0} or {x, 0, 1}
-      // third byte is 0, might be a four byte start code
-      // first byte is not 0, can't be a start code
-      i += 1;
-    } else {
-      // first byte is 0, third byte is 1, confirmed start sequence {0, 0, 1}
-      let nal_unit_start_index = i + NALU_SHORT_START_SEQUENCE_SIZE;
-      if i >= 1 && buffer[i - 1] == START_CODE_LEADING_BYTES_VALUE {
-        // 4 byte start code
-        return Some((nal_unit_start_index, 4));
-      } else {
-        // 3 byte start code
-        return Some((nal_unit_start_index, 3));
-      }
-    }
-  }
-
-  // nothing found
-  None
+  Some((index + NALU_SHORT_START_SEQUENCE_SIZE, prefix_size))
 }
 
 pub fn process_frame_opus(processor: &mut OutboundFrameProcessor, frame: &[u8]) -> bool {
@@ -162,17 +139,21 @@ pub fn process_frame_h264(processor: &mut OutboundFrameProcessor, frame: &[u8]) 
       // once we've hit a slice or an IDR
       // we just need to cover getting to the PPS ID
       let nal_unit_payload_start = nal_unit_start_index + NAL_UNIT_HEADER_SIZE;
+      let nal_unit_payload_size = next_nalu_start - nal_unit_payload_start;
       let nal_unit_pps_bytes = bytes_covering_h264_pps(
-        &frame[nal_unit_payload_start..],
-        frame.len() - nal_unit_payload_start,
-      );
+        &frame[nal_unit_payload_start..next_nalu_start],
+        nal_unit_payload_size,
+      ) as usize;
+      if nal_unit_pps_bytes == 0 || nal_unit_pps_bytes > nal_unit_payload_size {
+        warn!("H264 slice NAL unit does not contain a complete PPS ID");
+        return false;
+      }
 
       processor.add_unencrypted_bytes(
-        &frame[nal_unit_start_index..][..(NAL_UNIT_HEADER_SIZE + nal_unit_pps_bytes as usize)],
+        &frame[nal_unit_start_index..][..(NAL_UNIT_HEADER_SIZE + nal_unit_pps_bytes)],
       );
       processor.add_encrypted_bytes(
-        &frame[(nal_unit_start_index + NAL_UNIT_HEADER_SIZE + nal_unit_pps_bytes as usize)
-          ..next_nalu_start],
+        &frame[(nal_unit_start_index + NAL_UNIT_HEADER_SIZE + nal_unit_pps_bytes)..next_nalu_start],
       );
     } else {
       // copy the whole NAL unit
@@ -307,25 +288,24 @@ pub fn process_frame_av1(processor: &mut OutboundFrameProcessor, frame: &[u8]) -
       return false;
     }
 
-    let obu_payload_size: usize;
-    if obu_has_size {
+    let obu_payload_size: usize = if obu_has_size {
       let Some((obu_payload_size_explicit, leb128_size)) = read_leb128(&frame[i..]) else {
         warn!("Malformed AV1 frame: invalid LEB128 size");
         return false;
       };
-      obu_payload_size = obu_payload_size_explicit as usize;
       i += leb128_size;
+
+      if obu_payload_size_explicit > (frame.len() - i) as u64 {
+        warn!("Malformed AV1 frame: payload overflows frame");
+        return false;
+      }
+      obu_payload_size_explicit as usize
     } else {
       // If the size is not present, the OBU extends to the end of the frame.
-      obu_payload_size = frame.len() - i;
-    }
+      frame.len() - i
+    };
 
     let obu_payload_index = i;
-
-    if i + obu_payload_size > frame.len() {
-      warn!("Malformed AV1 frame: payload overflows frame");
-      return false;
-    }
 
     i += obu_payload_size;
 
@@ -356,9 +336,10 @@ pub fn process_frame_av1(processor: &mut OutboundFrameProcessor, frame: &[u8]) -
     // write the OBU payload size unencrypted if it was present and we didn't rewrite
     // without it
     if obu_has_size && !rewritten_without_size {
-      let mut leb128_buffer = vec![0u8; leb128_size(obu_payload_size as u64)];
-      write_leb128(obu_payload_size as u64, leb128_buffer.as_mut_slice());
-      processor.add_unencrypted_bytes(&leb128_buffer);
+      let mut leb128_buffer = [0u8; LEB128_MAX_SIZE];
+      let leb128_buffer = &mut leb128_buffer[..leb128_size(obu_payload_size as u64)];
+      write_leb128(obu_payload_size as u64, leb128_buffer);
+      processor.add_unencrypted_bytes(leb128_buffer);
     }
 
     // add the OBU payload, encrypted
@@ -402,9 +383,5 @@ pub fn validate_encrypted_frame(processor: &OutboundFrameProcessor, frame: &[u8]
 
   let start = encrypted_section_start - std::cmp::min(encrypted_section_start, PADDING);
   let end = frame.len();
-  if next_h26x_nalu_index(&frame[start..end], 0).is_some() {
-    return false;
-  }
-
-  true
+  next_h26x_nalu_index(&frame[start..end], 0).is_none()
 }

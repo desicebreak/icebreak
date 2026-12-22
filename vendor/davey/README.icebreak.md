@@ -1,6 +1,6 @@
 # Icebreak stream group fix
 
-This is davey 0.1.4 from crates.io under its original MIT license
+This is davey 0.2.1 from crates.io under its original MIT license
 (LICENSE, as the crate's manifest declares; the published crate ships no
 licence file).
 
@@ -16,8 +16,6 @@ Changes, marked `Icebreak:` in the source:
 - `DaveSession::set_channel_id` changes the group id and keeps the signing key
   and stored key packages. A pending group starts again under the new id; a
   joined group is left as it is.
-- `read_leb128` stops at ten bytes rather than shifting past a `u64`, which
-  panics in a debug build when a received frame's nonce runs that long.
-- `Cargo.toml`: no `hex-literal`, which nothing used, and `ghash` with its
-  default features, which are none; cargo-machete is told that `napi` and
-  `num-traits` are used through macros.
+- Split the session implementation into membership and media modules.
+- The N-API and numeric derive macros use `napi` and `num-traits` indirectly.
+  The manifest records these for cargo-machete.
