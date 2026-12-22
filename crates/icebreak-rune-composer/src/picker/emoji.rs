@@ -5,7 +5,7 @@ use super::{
 };
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, PickerAction};
-use icebreak_model::{chat::CustomEmoji, emoji as names};
+use icebreak_model::{chat::CustomEmoji, emoji as names, ids};
 use icebreak_rune_kit::{
     icons,
     look::{Look, type_},
@@ -41,7 +41,8 @@ pub fn view(w: &Window) -> (El, El) {
         .flat_map(|s| &s.emoji)
         .map(|e| (e.id.as_str(), e))
         .collect();
-    let account = &state.discord().emojis;
+    let account_state = state.discord();
+    let account = &account_state.emojis;
     let mut favorites = Favorites::new();
     let mut ordered = Vec::new();
     for stored in &account.favorites {
@@ -59,6 +60,29 @@ pub fn view(w: &Window) -> (El, El) {
     // What the footer shows until a tile is pointed at.
     let mut first = None::<String>;
     if query.is_empty() {
+        // The open server's most used emoji come first, those of them the
+        // account's sets hold.
+        if w.picker.target != PickerTarget::Status
+            && let Some(id) = state.selected.as_deref().and_then(ids::server_of)
+            && let Some(top) = account_state.top_emojis.get(id)
+            && let Some(server) = state.servers.iter().find(|server| server.id == id)
+        {
+            let mut cells = row().w_full().flex_wrap();
+            let mut shown = false;
+            for emoji in top.iter().filter_map(|id| by_id.get(id.as_str())) {
+                first.get_or_insert_with(|| format!("custom/{}", emoji.id));
+                cells = cells.child(custom_tile(w, emoji, &favorites, "top"));
+                shown = true;
+            }
+            if shown {
+                grid = grid.add(
+                    w,
+                    &i18n::fill(tr("Top Emojis in {}"), &[&server.name]),
+                    |size, ink| icons::draw(&icons::TROPHY, size.min(grid::ICON), ink),
+                    cells,
+                );
+            }
+        }
         let used = match w.picker.target {
             PickerTarget::React(_) => &account.reactions,
             _ => &account.frequent,

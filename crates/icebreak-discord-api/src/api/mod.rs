@@ -40,6 +40,7 @@ mod new;
 mod profile;
 mod read_json;
 mod saved_messages;
+mod top_emojis;
 
 pub(crate) use game_list::*;
 pub use read_json::*;

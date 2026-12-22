@@ -23,7 +23,7 @@ import {
 import { dispatch } from "../gateway/gateway.ts";
 import { SERVER_ROLES, serverRoles } from "../guild/permissions.ts";
 import { channelMoves, groupLeaves, leftServer, relationshipChanges } from "../guild/channels.ts";
-import { expressions, SERVER_EMOJIS } from "../guild/expressions.ts";
+import { expressions, SERVER_EMOJIS, topEmojiAsks } from "../guild/expressions.ts";
 import { mfa, resetGuild, serverSettings } from "../guild/guild.ts";
 import { inviteCaptcha, inviteForm, setInviteCaptcha, setInviteForm } from "../gateway/remote_auth.ts";
 import { interactionsSent } from "../app/interactions.ts";
@@ -52,6 +52,9 @@ export async function inspectControls(req: Request, path: string, origin: string
   }
   if (req.method === "GET" && path === "/_control/saved-messages") {
     return Response.json(savedRequests);
+  }
+  if (req.method === "GET" && path === "/_control/top-emoji-asks") {
+    return Response.json(topEmojiAsks);
   }
   if (req.method === "GET" && path === "/_control/searches") {
     return Response.json(searches);

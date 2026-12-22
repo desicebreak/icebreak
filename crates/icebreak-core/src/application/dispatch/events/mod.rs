@@ -89,6 +89,7 @@ impl ApplierActions for Application {
             | Event::Expressions(ExpressionEvent::KeptFavoriteGifs(..))
             | Event::Expressions(ExpressionEvent::PlacesUsed(..))
             | Event::Expressions(ExpressionEvent::DiscordEmojis(..))
+            | Event::Expressions(ExpressionEvent::TopEmojis { .. })
             | Event::Expressions(ExpressionEvent::GifPicture { .. })
             | Event::Expressions(ExpressionEvent::StickerPacks(..))
             | Event::Expressions(ExpressionEvent::KeptStickerPacks(..))

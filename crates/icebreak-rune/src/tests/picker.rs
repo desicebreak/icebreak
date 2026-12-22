@@ -7,8 +7,10 @@ use icebreak_model::{
     chat::{Gif, GifCategory, Sticker},
     network::Network,
 };
+use icebreak_protocol::chat::{Event, ExpressionEvent};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
+use super::commands::in_discord_channel;
 use super::{press, preview};
 use crate::window::Window;
 use icebreak_rune_composer::picker::WindowPicker;
@@ -364,4 +366,36 @@ fn the_sticker_footer_names_the_first_stickers_server() {
     rt.invalidate();
     super::settled(&mut rt, "picker/preview");
     assert!(says(&rt, "from Guild One"));
+}
+
+#[test]
+fn the_picker_shows_a_servers_top_emoji_first() {
+    let (mut rt, _) = in_discord_channel();
+    press(&mut rt, "composer/emoji-toggle");
+    assert!(
+        rt.state
+            .client
+            .state()
+            .discord()
+            .top_emojis
+            .contains_key("discord:10"),
+        "asked as it opens"
+    );
+    assert!(rt.find("picker/fold/Top Emojis in Test").is_none());
+    rt.state
+        .client
+        .app
+        .apply(Event::Expressions(ExpressionEvent::TopEmojis {
+            server: "discord:10".into(),
+            // One the server no longer has among them.
+            result: Ok(vec!["31".into(), "99".into()]),
+        }));
+    rt.invalidate();
+    for _ in 0..3 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(rt.find("picker/fold/Top Emojis in Test").is_some());
+    assert!(rt.find("picker/emoji/top/31").is_some());
+    assert!(rt.find("picker/emoji/top/30").is_none());
+    assert!(rt.find("picker/emoji/top/99").is_none());
 }

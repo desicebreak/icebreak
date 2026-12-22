@@ -13,6 +13,7 @@ import {
   expressions,
   STICKER_PACKS,
   stickerSlots,
+  topEmojiAsks,
   wireEmoji,
   wireSticker,
   type ServerEmoji,
@@ -28,6 +29,15 @@ export async function serverExpressionsRoutes(req: Request, path: string, origin
   // Discord's default sticker packs, which its client offers beside a
   // server's own; the CDN serves their stickers like any other.
   if (method === "GET" && path === "/sticker-packs") return json(STICKER_PACKS);
+
+  // The emoji picker's "Top Emojis": "Server"'s custom emoji, the newest the
+  // most used, listed by no particular order but each with its rank.
+  if (method === "GET" && (m = path.match(/^\/guilds\/(\d+)\/top-emojis$/))) {
+    if (m[1] !== GUILD) return notFound("Unknown Guild", 10004);
+    topEmojiAsks.push(m[1]);
+    const count = expressions.emojis.length;
+    return json({ items: expressions.emojis.map((emoji, at) => ({ emoji_id: emoji.id, emoji_rank: count - at })) });
+  }
 
   // Emoji and Stickers in Server Settings. GET /guilds/{id}/emojis lists
   // "Server"'s emoji with who uploaded each; POST adds one from `{name,

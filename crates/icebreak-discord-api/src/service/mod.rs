@@ -81,6 +81,7 @@ mod saved_messages;
 mod send;
 mod send_sound;
 mod start;
+mod top_emojis;
 
 pub use member_presence::*;
 pub use send_sound::*;

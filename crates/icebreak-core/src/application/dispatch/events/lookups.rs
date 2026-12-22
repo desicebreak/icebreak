@@ -153,6 +153,9 @@ impl EventsLookups for Application {
                     stickers.discord_used = used;
                 }
             }
+            Event::Expressions(ExpressionEvent::TopEmojis { server, result }) => {
+                self.top_emojis_came(server, result);
+            }
             Event::Expressions(ExpressionEvent::GifPicture { url, picture }) => {
                 self.gif_picture_came(url, picture);
             }

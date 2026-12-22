@@ -10,9 +10,9 @@ use rune::{Key, KeyEvent, Mods, Runtime};
 use super::{press, preview};
 use crate::window::Window;
 
-fn in_discord_channel() -> (Runtime<Window>, String) {
+pub(super) fn in_discord_channel() -> (Runtime<Window>, String) {
     use icebreak_discord_api::service::{Snapshot, Status};
-    use icebreak_discord_proto::ready::{Channel, Server};
+    use icebreak_discord_proto::ready::{Channel, Emoji, Server};
     let mut rt = preview();
     let room = "discord:10:21".to_owned();
     rt.state.client.app.state.primary_mut().signed_in = Some("1".into());
@@ -30,6 +30,16 @@ fn in_discord_channel() -> (Runtime<Window>, String) {
                     id: "10".into(),
                     name: "Test".into(),
                     owner_id: Some("1".into()),
+                    emojis: Arc::new(
+                        ["30", "31"]
+                            .map(|id| Emoji {
+                                id: id.into(),
+                                name: format!("emoji{id}"),
+                                available: true,
+                                ..Default::default()
+                            })
+                            .into(),
+                    ),
                     text_channels: vec![Channel {
                         id: "21".into(),
                         name: "general".into(),

@@ -111,7 +111,9 @@ In a Discord room the desktop expression picker is 498 by 486 px. GIFs,
 Stickers and Emoji share a 44 px search field. Reactions and status open
 only Emoji in a 408 by 432 px panel. Both sizes shrink to fit the window.
 
-The emoji tab starts with account Favorites and Frequently Used, then
+In a server's room the emoji tab starts with "Top Emojis in" and the
+server's name, the server's most used custom emoji, but for a status. Then
+come account Favorites and Frequently Used, then
 server emoji and the nine Unicode groups. For reactions it uses the
 account's reaction history. The 48 px rail jumps to each group, and marks
 the section at the top of the view; the Unicode groups have icons there.

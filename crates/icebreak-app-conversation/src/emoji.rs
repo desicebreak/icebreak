@@ -94,6 +94,12 @@ pub trait EmojiActions {
     /// or takes it out, as Discord's client does, which keeps at most
     /// [`MOST_FAVORITE_EMOJIS`]; every client of the account shares them.
     fn favorite_emoji(&mut self, name: String) -> Vec<Effect>;
+    /// Asks which emoji the open room's Discord server uses most, once a
+    /// server while the account's session lasts; the picker shows them first.
+    fn ask_top_emojis(&mut self) -> Vec<Effect>;
+    /// [`ExpressionCommand::TopEmojis`]'s answer; without one the server
+    /// keeps none.
+    fn top_emojis_came(&mut self, server: String, result: Result<Vec<String>, String>);
     /// Restore counts kept from [`Self::reaction_uses`], keeping any higher count.
     fn remember_reaction_uses(&mut self, uses: HashMap<String, u32>);
 }
@@ -294,6 +300,36 @@ impl EmojiActions for Application {
         vec![Effect::Backend(Command::Expressions(
             ExpressionCommand::SetFavoriteEmojis(favorites.clone()),
         ))]
+    }
+
+    fn ask_top_emojis(&mut self) -> Vec<Effect> {
+        let Some(server) = self.state.selected.as_deref().and_then(ids::server_of) else {
+            return vec![];
+        };
+        if self.state.preview
+            || Network::of(server) != Network::Discord
+            || !self.state.discord().online
+        {
+            return vec![];
+        }
+        let server = server.to_owned();
+        let asked = &mut self.state.discord_mut().top_emojis;
+        if asked.contains_key(&server) {
+            return vec![];
+        }
+        asked.insert(server.clone(), Vec::new());
+        vec![Effect::Backend(Command::Expressions(
+            ExpressionCommand::TopEmojis { server },
+        ))]
+    }
+
+    fn top_emojis_came(&mut self, server: String, result: Result<Vec<String>, String>) {
+        // One not asked about is from a session since forgotten.
+        if let Some(kept) = self.state.discord_mut().top_emojis.get_mut(&server)
+            && let Ok(emojis) = result
+        {
+            *kept = emojis;
+        }
     }
 
     fn remember_reaction_uses(&mut self, uses: HashMap<String, u32>) {

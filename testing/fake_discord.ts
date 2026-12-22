@@ -225,7 +225,10 @@
 // come from /stickers/ too, so the sticker picker has both. `--nitro` gives
 // Alice Nitro,
 // so every server's emoji are hers to use, and `--cdn-delay MS` makes each
-// emoji and sticker take that long, as a round trip to the real CDN does. POST /_control/showcase makes
+// emoji and sticker take that long, as a round trip to the real CDN does.
+// GET /guilds/{id}/top-emojis ranks "Server"'s custom emoji, the newest first,
+// and GET /_control/top-emoji-asks lists the servers asked about.
+// POST /_control/showcase makes
 // Bob post a spoiler, custom emoji, stickers, a GIF, a spoilered picture and a reply
 // to the start of #general's history, and Alice block Dave, who then posts.
 // GET /guilds/{id}/preview answers what the card of one of its emoji shows:

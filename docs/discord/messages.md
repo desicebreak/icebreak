@@ -625,6 +625,13 @@ Icebreak is back, rather than showing an error.
   emoji, up to 30, shows them large, as Discord does. Without Nitro, the
   picker offers only the open server's emoji, none animated, and sending
   turns `:name:` into Discord's `<:name:id>` only for those.
+- In a server's room the emoji picker starts with the server's Top Emojis:
+  `GET /guilds/{id}/top-emojis`, which answers
+  `{"items": [{"emoji_id", "emoji_rank"}]}`, shown by rank and only those the
+  account's sets still hold. It's asked as the picker first opens in that
+  server while Discord is connected, not again while the account's session
+  lasts, and kept by server until the account goes; if it fails, the section
+  stays away. Discord's "New" badges on them are left out.
 - The emoji picker's Favorites and the start of its Frequently used are the
   account's own, as every Discord client of it shows them: `favorite_emojis`,
   `emoji_frecency` and, for a reaction's picker, `emoji_reaction_frecency` in

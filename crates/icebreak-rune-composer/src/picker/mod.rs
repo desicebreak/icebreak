@@ -68,6 +68,9 @@ impl WindowPicker for Window {
         self.picker.tab = tab;
         match tab {
             PickerTab::Emoji => {
+                if self.picker.target != PickerTarget::Status {
+                    self.dispatch(Action::Picker(PickerAction::AskTopEmojis));
+                }
                 if self.client.state().gifs.open {
                     self.dispatch(Action::Picker(PickerAction::CloseGifs));
                 }
