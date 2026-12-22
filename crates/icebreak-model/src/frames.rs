@@ -267,7 +267,10 @@ impl Frames {
         let mut map = MmapMut::map_anon(length(capacity)).context("could not make video frames")?;
         initialize(&mut map, capacity)?;
         let mapping = Arc::new(Mapping::check(map)?);
-        #[cfg_attr(not(target_os = "android"), expect(unused_mut))]
+        #[cfg_attr(
+            not(target_os = "android"),
+            expect(unused_mut, reason = "only Android connects its mailbox to the writer")
+        )]
         let mut writer = Writer::new(mapping.clone(), tell);
         let frames = Self::new(mapping, None);
         #[cfg(target_os = "android")]

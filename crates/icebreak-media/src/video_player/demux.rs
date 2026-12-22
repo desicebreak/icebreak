@@ -33,10 +33,18 @@ pub(super) struct VideoTrack {
     /// The decoder's `csd-N` buffers.
     pub(super) config: Vec<Vec<u8>>,
     /// The colours the container says; the decoder's own say more.
+    #[cfg_attr(
+        not(target_os = "android"),
+        expect(dead_code, reason = "android.rs reads it")
+    )]
     pub(super) color: Described,
     /// Quarter turns clockwise that stand the picture upright.
     pub(super) turns: u8,
     /// The largest packet to come.
+    #[cfg_attr(
+        not(target_os = "android"),
+        expect(dead_code, reason = "android.rs reads it")
+    )]
     pub(super) largest: usize,
 }
 
