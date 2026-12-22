@@ -87,8 +87,13 @@ async fn a_camera_in_a_call_decodes_on_the_gpu() {
         render_node: Some(node.display().to_string()),
         formats: vec![],
     });
+    let asked = std::time::Instant::now();
     let decodes = icebreak_media::stream_worker::camera_decodes().await;
-    eprintln!("{} decodes {decodes:?}", node.display());
+    eprintln!(
+        "{} decodes {decodes:?}, answered in {:?}",
+        node.display(),
+        asked.elapsed()
+    );
     if !decodes.contains(&Codec::H264) {
         assert!(required.is_none(), "{} decodes no H264", node.display());
         return;

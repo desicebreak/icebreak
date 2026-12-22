@@ -53,6 +53,10 @@ impl Cameras {
             .filter(|feed| feed.shown_at().is_some())
             .cloned();
         let Some(feed) = feed else {
+            // What it misses out of sight would leave its pictures broken:
+            // back in sight, it starts from a keyframe.
+            self.software.forget(frame.user);
+            self.leave_gpu(frame.user);
             return;
         };
         if self.on_gpu(frame.codec) {

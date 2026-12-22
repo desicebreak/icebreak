@@ -42,12 +42,50 @@ use icebreak_model::picture::Feed;
 #[cfg(not(target_os = "linux"))]
 use icebreak_model::picture::I420;
 
+/// How long a join waits, once Discord has answered it, for a GPU that hasn't
+/// yet said what it decodes.
+#[cfg(target_os = "linux")]
+const GPU_WAIT: Duration = Duration::from_millis(100);
+
 /// The codecs a call offers to receive cameras in, most wanted first: what
-/// the window's GPU decodes, and VP8.
+/// the window's GPU decodes, and VP8. A GPU still being asked, by the first
+/// call or by a driver that hangs, doesn't hold a join up: that call offers
+/// what most decode, and the answer is kept for the next.
 #[cfg(target_os = "linux")]
 pub(crate) async fn decodes() -> Vec<Codec> {
-    icebreak_media::stream_worker::camera_decodes().await
+    match tokio::time::timeout(GPU_WAIT, asked()).await {
+        Ok(Ok(decodes)) => decodes,
+        _ => {
+            tracing::info!("the GPU hasn't said what it decodes yet");
+            icebreak_discord_voice_net::voice::default_decodes()
+        }
+    }
 }
+
+/// Held by the one asking the GPU.
+#[cfg(target_os = "linux")]
+static ASKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Asks the GPU what it decodes, if none has yet, for [`decodes`] to find: a
+/// join asks as it starts, while Discord answers.
+#[cfg(target_os = "linux")]
+pub(crate) fn ask_decodes() {
+    drop(asked());
+}
+
+/// The GPU's answer, asked for on a task of its own, which goes on when
+/// nobody waits for it any more. One asks at a time.
+#[cfg(target_os = "linux")]
+fn asked() -> tokio::task::JoinHandle<Vec<Codec>> {
+    tokio::spawn(async {
+        let _one = ASKING.lock().await;
+        icebreak_media::stream_worker::camera_decodes().await
+    })
+}
+
+/// Nothing to ask: what's offered here is always the same.
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn ask_decodes() {}
 
 /// The codecs a call offers to receive cameras in, most wanted first.
 #[cfg(not(target_os = "linux"))]
@@ -328,6 +366,16 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 mod tests {
     use super::*;
     use icebreak_model::picture::{I420, Turn};
+
+    /// A driver that hangs keeps whoever asked waiting, not a join.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_join_doesnt_wait_for_a_gpu_that_doesnt_answer() {
+        let _hung = ASKING.lock().await;
+        let started = Instant::now();
+        assert_eq!(decodes().await, [Codec::H264, Codec::Vp8]);
+        assert!(started.elapsed() < GPU_WAIT * 10);
+    }
 
     #[test]
     fn cameras_are_asked_for_as_discords_desktop_app_asks() {

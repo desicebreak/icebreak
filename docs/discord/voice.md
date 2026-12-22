@@ -493,7 +493,9 @@ this computer decodes, so Discord has each camera sent in one of those: it
 picks a codec every viewer decodes. On Linux that is what the GPU the window
 draws on decodes of AV1, H265, H264 and VP9, most wanted first, then VP8,
 which the GPU decodes where it can and the CPU otherwise (see [everyone else's
-cameras](../client/video.md#everyone-elses-cameras-on-linux)). Elsewhere it
+cameras](../client/video.md#everyone-elses-cameras-on-linux)). The first join
+asks the GPU while Discord answers it, and waits at most 100 ms longer: past
+that, the call offers H264 and VP8, and the next one what the GPU said. Elsewhere it
 is H264 and VP8, decoded on the CPU; an iOS build, with no H264 codec
 ([iOS](../building.md#ios)), offers only VP8, to decode. The camera's
 pictures are encoded on the camera's own thread at
