@@ -84,9 +84,10 @@ and `#` suggests channels. Typing any part of a name or username works,
 regardless of case. Within each group, matches at the start of a name,
 username or later word come first. For example, `@bo` finds Bob and
 Status Bot before Rainbow. A `:name` word of two letters or more suggests
-the emoji whose names hold it, a server's own first (`icebreak_core::emoji`). Up and Down
-light one, Tab, Enter or a click takes it, Escape closes them until the
-word is left.
+the emoji whose names hold it, a server's own first (`icebreak_core::emoji`),
+each by the name it is written by and with a blank place until its picture
+comes. Up and Down light one, Tab, Enter or a click takes it, Escape closes
+them until the word is left.
 
 Every name of a Unicode emoji is Discord's
 ([emoji names](../discord/messages.md#emoji-names)). A suggestion matches any of

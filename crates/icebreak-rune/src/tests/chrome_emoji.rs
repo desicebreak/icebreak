@@ -72,3 +72,23 @@ fn tab_takes_the_lit_emoji_and_escape_closes_the_bar() {
         "Escape leaves the text"
     );
 }
+
+#[test]
+fn a_servers_emoji_is_blank_until_its_picture_comes() {
+    let mut runtime = preview();
+    press(&mut runtime, "composer");
+    type_text(&mut runtime, ":joy");
+    let ui = &mut runtime.state.areas.chrome.emoji;
+    ui.found[0].key = "skull:5".to_owned();
+    ui.found[0].name = ":skull~1:".to_owned();
+    ui.pictures[0] = Some("https://cdn.discordapp.com/emojis/5.png".to_owned());
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    let texts: Vec<_> = runtime
+        .elements()
+        .into_iter()
+        .filter_map(|e| e.text)
+        .collect();
+    assert!(texts.iter().any(|text| text == ":skull~1:"));
+    assert!(!texts.iter().any(|text| text == "skull:5"));
+}
