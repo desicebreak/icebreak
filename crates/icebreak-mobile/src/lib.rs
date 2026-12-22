@@ -1,13 +1,17 @@
 //! Icebreak on a phone: the Rune window (`icebreak-rune`) with all three networks and none
 //! of the desktop around it, no tray, plugins, updater or second instance.
 //! Android loads this crate as a shared library whose entry [`android`]
-//! exports; docs/building.md#android says how it's packaged. iOS isn't built.
+//! exports; docs/building.md#android says how it's packaged. On iOS it is a
+//! program of its own, `src/main.rs`, which starts [`ios`];
+//! docs/building.md#ios says how it's bundled.
 //!
 //! The platform's shell calls [`run`] once it has a window, with the folder
 //! the app may keep its data in.
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(target_os = "ios")]
+pub mod ios;
 mod phone;
 mod secrets;
 
@@ -26,7 +30,7 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
         Arc::new(icebreak_fluxer::network::FluxerNetwork),
     ]));
     let runtime = Arc::new(BackgroundRuntime::new().context("could not start background workers")?);
-    // Before anything reads a login: `keyring` has no store on Android.
+    // Before anything reads a login: `keyring` has no store on a phone.
     icebreak_model::secrets::install(Box::new(secrets::Keystore::system()));
     icebreak_core::prepare(&root);
     let version = env!("CARGO_PKG_VERSION");

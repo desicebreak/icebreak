@@ -1,0 +1,84 @@
+# The iOS app on the self-hosted macOS runner, on pushes to feat/ios-app and by
+# hand: scripts/build-ios for a device and for the simulator. It builds and
+# doesn't run the app: the runner is an Intel VM without a GPU, and libwebrtc
+# has no x86_64 simulator build. As in nightly.yml there are no actions: the
+# repository's policy allows only its own.
+name: iOS
+
+on:
+  push:
+    branches: [feat/ios-app]
+  workflow_dispatch:
+
+# Its own group, so it never cancels or holds back a nightly; a newer push
+# cancels the run before it.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  # 8 GiB for rustc and the linker.
+  CARGO_BUILD_JOBS: "4"
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS, X64, ci-icebreak-macos-x64]
+    timeout-minutes: 200
+    steps:
+      - name: Show the machine
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          df -h /
+
+      # Plain git: the repository's Actions policy runs no actions/checkout.
+      - name: Check out the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # Reads rust-toolchain.toml.
+          rustup toolchain install
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+
+      - name: Build for a device
+        run: scripts/build-ios device
+
+      - name: Build for the simulator
+        if: ${{ !cancelled() }}
+        run: scripts/build-ios sim
+
+      - name: Show the bundles
+        if: ${{ !cancelled() }}
+        run: |
+          for app in dist/ios/*/Icebreak.app; do
+            echo "=== $app"
+            du -sh "$app"
+            ls "$app"
+            lipo -info "$app/icebreak-ios"
+            xcrun vtool -show-build "$app/icebreak-ios"
+            codesign -dv "$app" 2>&1 || true
+            plutil -p "$app/Info.plist"
+            # Software codecs a phone build leaves out, by their symbols.
+            for name in x264_ dav1d_; do
+              echo "symbols with $name: $(nm -j "$app/icebreak-ios" | grep -c "^_$name" || true)"
+            done
+          done
+          df -h /
