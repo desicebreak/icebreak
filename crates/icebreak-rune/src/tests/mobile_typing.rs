@@ -92,3 +92,73 @@ fn what_left_the_row_is_in_the_plus() {
         assert!(y >= 0.0 && y + height <= 844.0, "{key} at {y}");
     }
 }
+
+#[test]
+fn return_adds_a_line_and_the_send_button_sends() {
+    let mut runtime = writing();
+    put(&mut runtime, "one");
+    on_screen_return(&mut runtime);
+    put(&mut runtime, "two");
+    assert_eq!(runtime.state.composer.text, "one\ntwo");
+    let [x, _, width, height] = at(&runtime, "composer/send");
+    assert!(width >= 44.0 && height >= 44.0 && x + width <= 390.0);
+    press(&mut runtime, "composer/send");
+    frames(&mut runtime);
+    assert_eq!(last_body(&runtime), "one\ntwo");
+    assert_eq!(runtime.state.composer.text, "");
+    assert!(rect(&runtime, "composer/send").is_none());
+    // The field kept the focus, and with it the keyboard.
+    put(&mut runtime, "three");
+    assert_eq!(runtime.state.composer.text, "three");
+}
+
+#[test]
+fn a_hardware_enter_sends_and_with_shift_adds_a_line() {
+    let mut runtime = writing();
+    put(&mut runtime, "one");
+    enter(&mut runtime, true);
+    put(&mut runtime, "two");
+    assert_eq!(runtime.state.composer.text, "one\ntwo");
+    enter(&mut runtime, false);
+    assert_eq!(last_body(&runtime), "one\ntwo");
+    assert_eq!(runtime.state.composer.text, "");
+}
+
+#[test]
+fn a_draft_of_many_lines_stays_inside_the_composer() {
+    let mut runtime = writing();
+    put(&mut runtime, "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12");
+    let [_, row_y, _, row_height] = at(&runtime, "composer/input-row");
+    let [_, y, _, height] = at(&runtime, "composer");
+    assert!(height > 44.0, "the field grew: {height}");
+    assert!(height <= 144.5, "and stops: {height}");
+    assert!(y >= row_y && y + height <= row_y + row_height);
+    assert!(row_y + row_height <= 844.0);
+}
+
+#[test]
+fn an_edited_message_has_buttons_to_save_it() {
+    let mut runtime = writing();
+    let own = runtime
+        .state
+        .client
+        .state()
+        .messages
+        .iter()
+        .rev()
+        .find(|m| m.own)
+        .expect("a message of this account")
+        .item
+        .clone();
+    menu(&mut runtime, &own);
+    press(&mut runtime, "message-menu/edit");
+    frames(&mut runtime);
+    for key in ["edit/cancel", "edit/save"] {
+        let [.., height] = at(&runtime, key);
+        assert!(height >= 44.0, "{key} is {height} tall");
+    }
+    runtime.state.editor.replace_text("corrected".to_owned());
+    press(&mut runtime, "edit/save");
+    let state = runtime.state.client.state();
+    assert_eq!(state.message(&own).unwrap().body, "corrected");
+}

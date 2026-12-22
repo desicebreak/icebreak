@@ -13,15 +13,19 @@
 //! of all of them through the same chain.
 
 use icebreak_app_state::{Action, OverlayAction};
-use rune::{BackGestureEvent, El, ScrollSpec, Tx, col};
+use icebreak_text::i18n::tr;
+use rune::{BackGestureEvent, El, EnterKeyHint, ScrollSpec, Tx, col, row};
 
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Pane;
-use crate::window::Window;
+use crate::{icons, mobile::TAP, window::Window};
 
 /// Narrower than this many logical points, the window draws one page at a
 /// time.
 pub const BREAKPOINT: f32 = 700.0;
+
+/// The most a message's field grows to on a phone before it scrolls.
+const MESSAGE_FIELD_MAX: f32 = 144.0;
 
 /// A phone or tablet has no wide window to fall back to: it draws compact
 /// at any width.
@@ -61,6 +65,58 @@ impl Window {
         } else {
             desktop
         }
+    }
+
+    /// What the on-screen keyboard does in a field a message is written in:
+    /// on a phone Return adds a line, as Discord's phone app does, with a
+    /// button that sends. A hardware keyboard's Enter still sends.
+    pub fn message_input(&self, field: El) -> El {
+        if self.compact() {
+            field
+                .enter_key_hint(EnterKeyHint::Enter)
+                .max_h(MESSAGE_FIELD_MAX)
+        } else {
+            field
+        }
+    }
+
+    /// [`Self::message_input`] for a field `height` points tall on the
+    /// desktop, which on a phone grows with its lines.
+    pub fn message_field(&self, field: El, height: f32) -> El {
+        let field = self.message_input(field);
+        if self.compact() {
+            field.min_h(self.tap(height))
+        } else {
+            field.h(height)
+        }
+    }
+
+    /// The round button that sends what a field holds, where a phone's
+    /// Return adds a line. It leaves the field focused, so the keyboard
+    /// stays up for the next message.
+    pub fn send_button(&self, key: &str, enabled: bool, press: fn(&mut Window)) -> El {
+        let look = &self.look;
+        let mut button = row()
+            .key(key.to_owned())
+            .role("button")
+            .label(tr("Send"))
+            .help(tr("Send"))
+            .size(TAP, TAP)
+            .center()
+            .radius(TAP / 2.0)
+            .fill(if enabled { look.accent } else { look.active })
+            .child(icons::draw(
+                &icons::SEND,
+                22.0,
+                if enabled { look.on_accent } else { look.faint },
+            ));
+        if enabled {
+            button = button
+                .focusable(true)
+                .preserve_focus_on_press(true)
+                .on_press(press);
+        }
+        button
     }
 
     /// A dialog card's width: `wide` points on the desktop, and on a phone no

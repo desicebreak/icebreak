@@ -305,31 +305,47 @@ pub fn reply(w: &Window, composer: El) -> El {
 
 pub fn editor(w: &Window) -> El {
     let look = &w.look;
+    let field = text_input(&w.editor, type_::BODY)
+        .key("edit/field")
+        .label(tr("Edit"))
+        .w_full()
+        .padding(10.0)
+        .fill(look.field)
+        .radius(6.0)
+        .color(look.text)
+        .on_edit(|w: &mut Window| &mut w.editor)
+        .on_submit(|w: &mut Window, _| save(w));
     col()
         .w_full()
         .gap(4.0)
-        .child(
-            text_input(&w.editor, type_::BODY)
-                .key("edit/field")
-                .label(tr("Edit"))
-                .w_full()
-                .padding(10.0)
-                .fill(look.field)
-                .radius(6.0)
-                .color(look.text)
-                .on_edit(|w: &mut Window| &mut w.editor)
-                .on_submit(|w: &mut Window, _| save(w)),
-        )
-        .child(
+        .child(w.message_input(field))
+        .child(if w.compact() {
+            phone_edit_buttons(w)
+        } else {
             row()
                 .gap(4.0)
                 .child(hint(look, tr("escape to")))
-                .child(hint_link(look, "edit/cancel", tr("cancel"), |w| {
-                    w.dispatch(Action::CancelEdit);
-                }))
+                .child(hint_link(look, "edit/cancel", tr("cancel"), cancel))
                 .child(hint(look, tr("\u{2022} enter to")))
-                .child(hint_link(look, "edit/save", tr("save"), save)),
+                .child(hint_link(look, "edit/save", tr("save"), save))
+        })
+}
+
+/// A phone has no Escape, and its Return adds a line.
+fn phone_edit_buttons(w: &Window) -> El {
+    let look = &w.look;
+    row()
+        .gap(8.0)
+        .justify_end()
+        .child(
+            button(look, "edit/cancel", tr("Cancel"), Kind::Plain, Some(cancel))
+                .h(w.tap(36.0)),
         )
+        .child(button(look, "edit/save", tr("Save"), Kind::Primary, Some(save)).h(w.tap(36.0)))
+}
+
+fn cancel(w: &mut Window) {
+    w.dispatch(Action::CancelEdit);
 }
 
 fn hint(look: &icebreak_rune_kit::look::Look, words: &str) -> El {

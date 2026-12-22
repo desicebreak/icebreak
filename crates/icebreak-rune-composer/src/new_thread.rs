@@ -100,7 +100,7 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
         ));
     }
 
-    content = content.child(
+    content = content.child(w.message_field(
         text_input(&w.threads_ui.new_body, type_::ROW)
             .key("new-thread/body")
             .label(tr("Enter a message to start the conversation!"))
@@ -108,7 +108,6 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
             .align_y(Align::Center)
             .color(look.text)
             .w_full()
-            .h(40.0)
             .px(10.0)
             .radius(6.0)
             .fill(look.field)
@@ -120,7 +119,8 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
                 w.sync_threads();
                 w.dispatch(Action::Picker(PickerAction::CreateThread));
             }),
-    );
+        40.0,
+    ));
 
     if let Some(tray) = uploads::first_tray(w) {
         content = content.child(tray);

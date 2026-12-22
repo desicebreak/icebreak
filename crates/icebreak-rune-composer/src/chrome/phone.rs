@@ -1,5 +1,6 @@
 //! The composer on a phone (docs/client/writing.md): a phone's width has
-//! room for the "+", the field and the emoji. What else the desktop lays beside the field is in the
+//! room for the "+", the field and the emoji, and for Send once there is
+//! something to send. What else the desktop lays beside the field is in the
 //! "+" menu.
 
 use icebreak_model::{capability::Capability, chat::ChatRoom};
@@ -22,8 +23,16 @@ pub(crate) struct Row {
     pub press: fn(&mut Window),
 }
 
-/// What follows the field: the emoji.
-pub(super) fn buttons(w: &Window, mut input_row: El) -> El {
+/// Whether the draft, a staged file or a slash command is there to send.
+fn has_something(w: &Window) -> bool {
+    let state = w.client.state();
+    !w.composer.text.trim().is_empty()
+        || !state.staged().is_empty()
+        || state.command_draft().is_some()
+}
+
+/// What follows the field: the emoji, and Send.
+pub(super) fn buttons(w: &Window, mut input_row: El, enabled: bool) -> El {
     if !w.plugin_hides(Part::ComposerEmoji) {
         let open = w.picker.open && w.picker.tab == PickerTab::Emoji;
         input_row = input_row.child(
@@ -37,6 +46,9 @@ pub(super) fn buttons(w: &Window, mut input_row: El) -> El {
             )
             .on_press(|w: &mut Window| w.open_picker(PickerTab::Emoji)),
         );
+    }
+    if has_something(w) {
+        input_row = input_row.child(w.send_button("composer/send", enabled, |w| w.send()));
     }
     input_row
 }

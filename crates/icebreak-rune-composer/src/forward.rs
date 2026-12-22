@@ -150,7 +150,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
                 .child(list),
         )
         .child(line(look))
-        .child(
+        .child(w.message_input(
             text_input(&w.forward_note, type_::ROW)
                 .key("forward/note")
                 .label(tr("Add an optional message..."))
@@ -162,7 +162,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
                 .color(look.text)
                 .on_edit(|w: &mut Window| &mut w.forward_note)
                 .on_submit(|w: &mut Window, _| send(w)),
-        )
+        ))
         .child(
             row()
                 .w_full()

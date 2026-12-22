@@ -536,6 +536,9 @@ Android leaves the app. `App::on_back_gesture` is set to a handler that
 declines: Android hands the system's Back to Rune only when the window has a
 handler, and a declined gesture falls back to Escape.
 
+**The keyboard and the system's bars.** A field a message is written in takes `Window::message_input` or
+`message_field`.
+
 **Permissions** (`permissions.rs`). On a phone the microphone's is asked
 before it is first opened: the actions that join or unmute, a click on a
 voice channel and calling someone included, and recording a voice message

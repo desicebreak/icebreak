@@ -273,7 +273,8 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         .radius(8.0)
         .fill(look.field);
     if !inert {
-        field = field
+        field = w
+            .message_input(field)
             .on_edit(|w: &mut Window| &mut w.composer)
             .on_input_key(|w: &mut Window, event, tx| {
                 w.emoji_key(event, tx) || w.composer_steps_in(event, tx)
@@ -322,7 +323,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     input_row = input_row.child(field);
     if !inert {
         input_row = if w.compact() {
-            super::phone::buttons(w, input_row)
+            super::phone::buttons(w, input_row, chrome.enabled)
         } else {
             buttons(w, room, input_row, &chrome)
         };
