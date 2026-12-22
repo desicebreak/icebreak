@@ -102,17 +102,46 @@ a screen or window through the system's own APIs, without libwebrtc
    picks it and opens a PipeWire remote that has only its stream.
 2. `Stream::connect` takes that node's pictures on a thread running
    PipeWire's loop (the `pipewire` crate). It offers XRGB8888, ARGB8888,
-   XBGR8888 and ABGR8888 as DMA-BUFs in the modifiers the encoder imports
-   (`capture_formats`: Intel's Y and X tiling and rows; rows on other
-   drivers), each a choice the compositor fixates, as PipeWire's DMA-BUF
-   negotiation goes; then the same formats in shared memory, which a
-   compositor takes only when it has no DMA-BUF to give.
+   XBGR8888 and ABGR8888, and their 10-bit forms (XR30, AR30, XB30, AB30),
+   as DMA-BUFs in the modifiers the encoder imports (`capture_formats`:
+   Intel's Y and X tiling and rows; rows on other drivers), each a choice
+   the compositor fixates, as PipeWire's DMA-BUF negotiation goes; then the
+   8-bit formats in shared memory, which a compositor takes only when it has
+   no DMA-BUF to give. Each 10-bit format is offered twice: first asking the
+   compositor to say its transfer and primaries, then without.
 3. Each buffer the compositor fills stays dequeued while it's held: only
    the newest waits for the encoder, and one it replaces, or one the
    encoder lets go of, goes back to the compositor. A DMA-BUF's files are
    copied once per buffer, so the encoder's import of it stays valid.
    Buffers that carry only the cursor, or are marked damaged, go straight
    back.
+
+### HDR screens
+
+Viewers see an SDR picture of an HDR screen: a capture in PQ is tone mapped
+as it's converted, on the GPU, from the captured DMA-BUF (Vulkan Video's
+`tonemap.wgsl`; an SDR capture goes through the pass without it). Light up
+to 0.9 of SDR white (203 cd/m², ITU-R BT.2408) is shown as it is, BT.2020's
+primaries become BT.709's, and what's brighter rolls off along a shoulder
+that reaches white at the content's peak (the output's, or 1000 cd/m² where
+unknown), scaling all three channels together so the hue stays.
+
+Every captured buffer says its colours (`DmabufBuffer::color`), decided once,
+when the format is negotiated (`screencast/colour.rs`):
+
+- Where the compositor says the format's transfer, that stands: PQ is tone
+  mapped, anything else isn't. HLG isn't tone mapped, and is logged.
+- Where it says nothing, a 10-bit DMA-BUF of a whole screen is taken for PQ
+  if that screen shows HDR: compositors such as Hyprland send an HDR
+  screen's PQ without a label. The screen is the output the portal's pick
+  matches, by name, else by place and size, else by pixels where every
+  output of that size agrees, and it shows HDR where the Wayland color
+  management protocol (`wp_color_manager_v1`) describes it as PQ
+  (`screencast/wayland.rs`).
+- Anything else is SDR: an 8-bit capture (a compositor that converts for the
+  screencast, as KWin does, sends SDR in 8 bits), a window, shared memory, a
+  compositor without color management, or an output that can't be told
+  apart. The log says which and why.
 
 A camera is a PipeWire node too. `cameras` lists the nodes the session
 manager makes for V4L2 and libcamera devices (`Video/Source`, role
@@ -192,6 +221,11 @@ test instead.
 `VaapiEncoder` encodes H264 from a screen capture's DMA-BUF through the
 GPU's VA-API driver, with no pixel on the CPU:
 
+An HDR screen can't go this way: video processing tone maps HDR10 video in
+P010, not an RGB screen. A PQ or HLG buffer fails the share, and a screen a
+compositor gives only in 10 bits finds no format offered; both say that
+only Vulkan Video shares such a screen.
+
 1. `prime::import` hands the captured buffer to the driver as a DRM PRIME
    surface: one plane of XRGB8888, ARGB8888, XBGR8888 or ABGR8888 with an
    explicit modifier, imported once per buffer (`Converter` keeps the last
@@ -230,7 +264,8 @@ fit the queue in front of it.
    after.
 2. A compute pass (`convert.wgsl`, compiled to SPIR-V at build time by
    Rune's WGSL compiler) samples it to the stream's size and writes BT.601
-   NV12 of video's range into a buffer, the columns and rows past the
+   NV12 of video's range into a buffer (a PQ capture tone mapped on the
+   way, as [HDR screens](#hdr-screens) says), the columns and rows past the
    picture repeating its edge to whole 16-pixel blocks; a copy puts the
    planes in the encoder's input picture. A semaphore hands that to the
    encode queue.
@@ -335,6 +370,18 @@ pictures as DMA-BUFs, isn't used yet.
   decodes VP8 alone on the CPU ([iOS](../building.md#ios)).
 
 ## Known gaps
+
+- The HDR share is tested with a test screen giving known PQ values, not with
+  a compositor's own HDR capture.
+- A capture's colours are decided when its format is negotiated: a screen
+  switched into or out of HDR during a share is seen only when the compositor
+  negotiates the format again, or the share restarts.
+- SDR white on an HDR screen is taken to be 203 cd/m², whatever the
+  compositor draws SDR windows at.
+- A compositor that draws HDR into an 8-bit capture without saying so isn't
+  tone mapped.
+- Where the window imports the captured buffers it shows them as they are, so
+  the sharer's own tile of an HDR screen isn't tone mapped.
 
 - NVIDIA decodes no VP9: nvidia-vaapi-driver's pictures drift (step 3),
   and its Vulkan driver's VP9 decoder (`VK_KHR_video_decode_vp9`) isn't

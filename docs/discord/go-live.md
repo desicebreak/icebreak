@@ -111,7 +111,8 @@ On Linux every share is encoded on a GPU (`stream_worker::gpu_share`),
 whether or not "Encode streams with the GPU" is on, the test patterns'
 too: Linux builds have no x264 and no FFmpeg of their own. In a Wayland session
 the worker asks the screen cast portal itself (ashpd) and takes the
-pictures from PipeWire as DMA-BUFs, with no picture on the CPU; on X11 the
+pictures from PipeWire as DMA-BUFs, with no picture on the CPU, an HDR
+screen's [tone mapped to SDR](../client/video.md#hdr-screens) on the GPU; on X11 the
 server's pictures in shared memory are copied to the GPU once, as a
 camera's are. The GPU converts, scales and encodes them. It tries Vulkan
 Video, then VA-API, on the GPU the window draws on, then on another GPU;

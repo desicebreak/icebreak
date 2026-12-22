@@ -4,6 +4,8 @@
 use std::os::fd::OwnedFd;
 
 use anyhow::{Context as _, Result, anyhow};
+
+use super::output::{Kind, Source};
 use ashpd::desktop::{
     CreateSessionOptions, PersistMode, Session,
     screencast::{
@@ -18,6 +20,8 @@ pub struct Picked {
     pub remote: OwnedFd,
     pub node: u32,
     pub size: Option<(u32, u32)>,
+    /// What was picked, to tell which output it is.
+    pub source: Source,
 }
 
 /// A screen cast session, which ends when dropped.
@@ -70,10 +74,25 @@ async fn pick(cursor: bool) -> Result<(Portal, Picked)> {
     let size = stream.size().and_then(|(width, height)| {
         Some((u32::try_from(width).ok()?, u32::try_from(height).ok()?))
     });
+    let source = Source {
+        kind: stream.source_type().map(|source| match source {
+            SourceType::Monitor => Kind::Monitor,
+            _ => Kind::Other,
+        }),
+        name: stream.mapping_id().map(str::to_owned),
+        position: stream.position(),
+        size: stream.size(),
+    };
     let remote = portal
         .open_pipe_wire_remote(&session, OpenPipeWireRemoteOptions::default())
         .await?;
-    Ok((Portal { session }, Picked { remote, node, size }))
+    let picked = Picked {
+        remote,
+        node,
+        size,
+        source,
+    };
+    Ok((Portal { session }, picked))
 }
 
 impl Drop for Portal {

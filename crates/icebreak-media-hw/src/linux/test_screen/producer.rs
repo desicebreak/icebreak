@@ -17,16 +17,16 @@ use pipewire::{
     main_loop::MainLoopRc,
     properties::properties,
     spa::{
-        param::ParamType,
+        param::{ParamType, format::FormatProperties},
         pod::{Object, Pod, Property, PropertyFlags, Value},
         sys as spa_sys,
-        utils::{Direction, Rectangle, SpaTypes},
+        utils::{Direction, Id, Rectangle, SpaTypes},
     },
     stream::{StreamFlags, StreamRc, StreamState},
 };
 
 use crate::{
-    frame::{DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_XRGB8888, DmabufBuffer},
+    frame::{DRM_FORMAT_MOD_LINEAR, DmabufBuffer},
     linux::screencast::{Offer, test_pods},
 };
 
@@ -39,12 +39,18 @@ pub struct Producer {
 }
 
 impl Producer {
-    /// Shares `buffer`, a picture of any size.
+    /// Shares `buffer`, a picture of any size and RGB format.
     pub fn start(buffer: Arc<DmabufBuffer>) -> Result<Self> {
+        Self::saying(buffer, None)
+    }
+
+    /// Shares `buffer`, saying its `(transfer, primaries)`, in SPA's
+    /// numbers, and insisting on a capture that understands them.
+    pub fn saying(buffer: Arc<DmabufBuffer>, colours: Option<(u32, u32)>) -> Result<Self> {
         crate::linux::screencast::load()?;
         let (node, nodes) = mpsc::channel();
         let (quit, quits) = pw::channel::channel();
-        let thread = std::thread::spawn(move || produce(buffer, node, quits));
+        let thread = std::thread::spawn(move || produce(buffer, colours, node, quits));
         let node = nodes
             .recv_timeout(Duration::from_secs(5))
             .context("the test screen got no PipeWire node")?;
@@ -72,21 +78,35 @@ pub fn pipewire_runs() -> bool {
     dir.is_some_and(|dir| std::path::Path::new(&dir).join("pipewire-0").exists())
 }
 
-/// The producer's format: the picture's `(width, height)`, and `modifiers`
-/// to fixate from, or the one it fixated.
-fn format(modifiers: &[u64], (width, height): (u32, u32)) -> Vec<u8> {
+/// The producer's format: the picture's fourcc, `(width, height)` and
+/// colours, and `modifiers` to fixate from, or the one it fixated.
+fn format(
+    fourcc: u32,
+    modifiers: &[u64],
+    (width, height): (u32, u32),
+    colours: Option<(u32, u32)>,
+) -> Vec<u8> {
     let Some(Value::Object(Object {
         type_,
         id,
         mut properties,
-    })) = test_pods::enum_format(DRM_FORMAT_XRGB8888, Some(modifiers))
+    })) = test_pods::enum_format(fourcc, Some(modifiers))
     else {
         unreachable!()
     };
     for property in &mut properties {
-        if property.key == pw::spa::param::format::FormatProperties::VideoSize.as_raw() {
+        if property.key == FormatProperties::VideoSize.as_raw() {
             property.value = Value::Rectangle(Rectangle { width, height });
         }
+    }
+    if let Some((transfer, primaries)) = colours {
+        let said = |key: FormatProperties, value| Property {
+            key: key.as_raw(),
+            flags: PropertyFlags::MANDATORY,
+            value: Value::Id(Id(value)),
+        };
+        properties.push(said(FormatProperties::VideoTransferFunction, transfer));
+        properties.push(said(FormatProperties::VideoColorPrimaries, primaries));
     }
     test_pods::serialize(&Value::Object(Object {
         type_,
@@ -121,7 +141,12 @@ fn producer_buffers(stride: u32, height: u32) -> Vec<u8> {
 
 /// Shares `buffer` as a PipeWire video source, thirty times a second,
 /// until `quit` says; sends its node id once it has one.
-fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel::Receiver<()>) {
+fn produce(
+    buffer: Arc<DmabufBuffer>,
+    colours: Option<(u32, u32)>,
+    node: mpsc::Sender<u32>,
+    quit: pw::channel::Receiver<()>,
+) {
     pw::init();
     let main_loop = MainLoopRc::new(None).unwrap();
     let context = ContextRc::new(&main_loop, None).unwrap();
@@ -137,6 +162,7 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
     .unwrap();
     let (modifier, stride) = (buffer.modifier(), buffer.planes[0].stride);
     let size = (buffer.width, buffer.height);
+    let fourcc = buffer.fourcc;
     let _listener = stream
         .add_local_listener_with_user_data(buffer)
         .state_changed(move |stream, _, _, now| {
@@ -149,13 +175,13 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
                 return;
             };
             let offer = Offer {
-                formats: vec![(DRM_FORMAT_XRGB8888, vec![modifier])],
+                formats: vec![(fourcc, vec![modifier])],
                 camera: None,
             };
             // A compositor fixates the modifier it allocates in, then
             // gives DMA-BUFs.
             let reply = if matches!(offer.chosen(param), Some(test_pods::Chosen::Unfixed)) {
-                format(&[modifier], size)
+                format(fourcc, &[modifier], size, colours)
             } else {
                 producer_buffers(stride, size.1)
             };
@@ -204,7 +230,7 @@ fn produce(buffer: Arc<DmabufBuffer>, node: mpsc::Sender<u32>, quit: pw::channel
         .register()
         .unwrap();
     // Two modifiers, so the compositor's side fixates.
-    let offered = format(&[modifier, DRM_FORMAT_MOD_LINEAR], size);
+    let offered = format(fourcc, &[modifier, DRM_FORMAT_MOD_LINEAR], size, colours);
     stream
         .connect(
             Direction::Output,

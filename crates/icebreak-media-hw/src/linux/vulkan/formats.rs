@@ -6,15 +6,21 @@ use vulkanalia::{prelude::v1_3::*, vk};
 
 use super::import::format;
 use crate::frame::{
-    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888, DRM_FORMAT_XRGB8888,
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_ABGR2101010, DRM_FORMAT_ARGB8888, DRM_FORMAT_ARGB2101010,
+    DRM_FORMAT_XBGR8888, DRM_FORMAT_XBGR2101010, DRM_FORMAT_XRGB8888, DRM_FORMAT_XRGB2101010,
 };
 
-/// The fourccs a capture may come in.
-const CAPTURED: [u32; 4] = [
+/// The fourccs a capture may come in, the 8-bit ones first: a compositor
+/// that gives either gives those.
+const CAPTURED: [u32; 8] = [
     DRM_FORMAT_XRGB8888,
     DRM_FORMAT_ARGB8888,
     DRM_FORMAT_XBGR8888,
     DRM_FORMAT_ABGR8888,
+    DRM_FORMAT_XRGB2101010,
+    DRM_FORMAT_ARGB2101010,
+    DRM_FORMAT_XBGR2101010,
+    DRM_FORMAT_ABGR2101010,
 ];
 
 /// Each captured fourcc `physical` imports, with its modifiers; a fourcc

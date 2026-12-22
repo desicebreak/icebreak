@@ -9,6 +9,7 @@
 //! Video, NVENC, Media Foundation / D3D12 and VideoToolbox are to come.
 
 mod codec;
+pub mod color;
 pub mod display;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
