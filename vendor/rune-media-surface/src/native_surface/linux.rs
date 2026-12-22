@@ -16,10 +16,11 @@
 //!   bracketed by `FOREIGN`/`EXTERNAL` <-> graphics-queue acquire and release barriers.
 //! - **Copy fallback:** biplanar YCbCr (`NV12`, `P010`), `ARGB2101010`/`XRGB2101010` (10-bit R<->B
 //!   swizzle), and `TRANSFER_SRC`-only modifiers copy into a 3-slot pooled texture.
-//! - **Per-plane zero-copy (Icebreak):** two-plane `NV12` with an NVIDIA block-linear modifier is
-//!   imported as two direct-sampled images, `R8` luma and `RG8` chroma, each from its plane's
-//!   file, offset, pitch and modifier (`planes.rs`): NVIDIA reads the chroma of a one-image import
-//!   wrong, and tiles a short picture's chroma in shorter blocks than its luma.
+//! - **Per-plane zero-copy (Icebreak):** two-plane `NV12` or `P010` with an NVIDIA block-linear
+//!   modifier is imported as two direct-sampled images, luma and chroma (`R8` and `RG8`, or `R16`
+//!   and `RG16`), each from its plane's file, offset, pitch and modifier (`planes.rs`): NVIDIA
+//!   reads the chroma of a one-image import wrong, and tiles a short picture's chroma in shorter
+//!   blocks than its luma.
 //!
 //! Once Rune's GPU has finished reading the frame (and, for direct-sampled frames, once the frame
 //! is no longer retained by the surface), [`on_read`](Dmabuf::on_read) runs with `Ok`, and the
@@ -82,8 +83,8 @@ impl DmabufBuffer {
     }
 
     /// A `1..=4` plane `size` (`[width, height]`) buffer of DRM format `fourcc`. All planes must
-    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]), but for NVIDIA's `NV12`,
-    /// whose planes may each have their own; the plane count is
+    /// share one explicit DRM modifier (never [`DRM_FORMAT_MOD_INVALID`]), but for NVIDIA's `NV12`
+    /// and `P010`, whose planes may each have their own; the plane count is
     /// verified against the device's `drmFormatModifierPlaneCount` at import time.
     #[allow(unsafe_code)]
     pub fn from_planes(planes: Vec<DmabufPlane>, size: [u32; 2], fourcc: u32) -> Result<Self, String> {
@@ -166,7 +167,7 @@ type CopyEntry = (rune_gpu::Device, [rune_gpu::Texture; 2], Option<Arc<()>>);
 struct DirectSampleState {
     device: rune_gpu::Device,
     textures: [rune_gpu::Texture; 2],
-    // Icebreak: one image per texture, the same one twice unless NV12 is imported per plane.
+    // Icebreak: one image per texture, the same one twice unless the buffer is imported per plane.
     images: [(rune_gpu::vk::Image, BarrierAspects); 2],
     external_queue_family: ExternalQueueFamily,
     queue_family_index: u32,

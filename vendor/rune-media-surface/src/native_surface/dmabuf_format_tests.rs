@@ -242,6 +242,7 @@ fn explicit_nonlinear_and_multiplane_modifiers_validate_properly() {
         plane(0, 320, 0x0300_0000_0060_6013, 32768, Some((1, 91))),
     ];
     assert!(validate_buffer_planes(&nvidia, [320, 128], DRM_FORMAT_NV12).is_ok());
+    assert!(validate_buffer_planes(&nvidia, [320, 128], DRM_FORMAT_P010).is_ok());
     assert!(validate_buffer_planes(&mismatch, [64, 64], DRM_FORMAT_NV12).is_err());
 
     assert!(validate_buffer_planes(&[], [64, 64], DRM_FORMAT_ABGR8888).is_err());
