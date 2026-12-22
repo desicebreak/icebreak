@@ -16,7 +16,7 @@ use icebreak_model::{
     voice::{LinkStats, Phase},
 };
 use icebreak_text::i18n::{self, later, tr};
-use rune::{El, Tx, WakeKey, col, el, row, text};
+use rune::{El, ScrollSpec, Tx, WakeKey, col, el, row, text};
 
 use super::popups::Popup;
 pub use icebreak_rune_kit::ui::call::Tab;
@@ -27,6 +27,9 @@ use icebreak_rune_kit::{
 
 /// The card's width, and its graph's height.
 const GRAPH_HEIGHT: f32 = 80.0;
+/// What of the window's height the Stream tab's rows can't have: the dock
+/// below the card, and the card's tabs, button and security line.
+const AROUND_ROWS: f32 = 336.0;
 /// How long "Copied" shows after the code is copied.
 const COPIED_FOR: Duration = Duration::from_secs(2);
 
@@ -260,27 +263,44 @@ fn stream_page(w: &Window, stats: &LinkStats) -> El {
     let sections = [
         (
             tr("Sharing"),
-            stats.stream.as_ref().map(words::sharing_rows),
+            stats
+                .stream
+                .as_ref()
+                .map(|stream| words::sharing_rows(stream, tr)),
         ),
         (
             tr("Watching"),
-            stats.watching.as_ref().map(words::watching_rows),
+            stats
+                .watching
+                .as_ref()
+                .map(|watching| words::watching_rows(watching, tr)),
         ),
     ];
-    let mut page = col().w_full().gap(8.0);
+    // In a short window the rows scroll, the tabs and the copy button
+    // staying.
+    let tallest = (w.mobile.layout().height - AROUND_ROWS).max(160.0);
+    let mut list = col()
+        .key("call/link-rows")
+        .w_full()
+        .max_h(tallest)
+        .gap(8.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        });
     for (title, rows) in sections {
         let Some(rows) = rows else { continue };
         if both {
-            page = page.child(text(title).font(type_::NAME).color(look.text));
+            list = list.child(text(title).font(type_::NAME).color(look.text));
         }
         for (label, value) in rows {
-            page = page.child(detail_row(look, label, value));
+            list = list.child(detail_row(look, label, value));
         }
     }
     if stats.stream.is_some() {
-        page = page.child(note(look, tr(STREAM_NOTE).to_owned(), look.muted));
+        list = list.child(note(look, tr(STREAM_NOTE).to_owned(), look.muted));
     }
     let copied = w.areas.calls.details.copied.is_some();
+    let page = col().w_full().gap(8.0).child(list);
     page.child(copy_button(
         look,
         "call/link-diagnostics",
@@ -351,7 +371,15 @@ fn detail_row(look: &Look, label: &str, value: String) -> El {
         .w_full()
         .gap(4.0)
         .child(text(label).font(type_::ROW).color(look.secondary))
-        .child(text(value).font(type_::NAME).color(look.text))
+        // A GPU's name is wider than the card.
+        .child(
+            text(value)
+                .font(type_::NAME)
+                .color(look.text)
+                .grow(1.0)
+                .min_w(0.0)
+                .wrap(),
+        )
 }
 
 fn note(look: &Look, words: String, ink: rune::Color) -> El {

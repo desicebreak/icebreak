@@ -99,6 +99,7 @@ fn captures_what_another_application_plays() {
     let stop = Arc::new(AtomicBool::new(false));
     let capture = listen(
         inputs.clone(),
+        Arc::default(),
         stop.clone(),
         icebreak_model::voice::StreamAudio::All,
     )
@@ -156,6 +157,7 @@ fn captures_only_the_selected_playback_application() {
     let stop = Arc::new(AtomicBool::new(false));
     let capture = listen(
         inputs.clone(),
+        Arc::default(),
         stop.clone(),
         icebreak_model::voice::StreamAudio::Playback(Arc::new(selected)),
     )
@@ -202,6 +204,7 @@ fn leaves_out_icebreaks_own_sound() {
     let stop = Arc::new(AtomicBool::new(false));
     let capture = listen(
         inputs.clone(),
+        Arc::default(),
         stop.clone(),
         icebreak_model::voice::StreamAudio::All,
     )
@@ -281,6 +284,7 @@ fn unavailable_audio_window_never_captures_all_applications() {
     let stop = Arc::new(AtomicBool::new(false));
     let result = listen(
         inputs.clone(),
+        Arc::default(),
         stop,
         icebreak_model::voice::StreamAudio::Window(0),
     );
@@ -294,8 +298,16 @@ fn unavailable_audio_window_never_captures_all_applications() {
 #[test]
 fn keeps_a_bounded_backlog() {
     let mut input = Input::default();
-    input.push(std::iter::repeat_n(0.1, BACKLOG * 3));
+    let dropped = input.push(std::iter::repeat_n(0.1, BACKLOG * 3));
     assert_eq!(input.samples.len(), BACKLOG);
+    assert_eq!(dropped, BACKLOG as u64 * 2);
+}
+
+#[test]
+fn says_the_sound_waiting_and_dropped_in_milliseconds() {
+    // 20 ms of stereo waits, and 200 ms were dropped.
+    let said = stats(FRAME, FRAME as u64 * 10);
+    assert_eq!((said.waiting_ms, said.dropped_ms), (20, 200));
 }
 
 /// Samples numbered in the order they were played, so what a backlog
