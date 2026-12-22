@@ -119,6 +119,12 @@ fn a_video_keeps_to_the_message_column_at_its_own_shape() {
         });
         settle(&mut runtime);
         wrong.extend(past_the_sides(&runtime));
+        // The track is the bar's first line, the buttons under it.
+        let track = rect(&runtime, &format!("media/seek/{item}/{index}/0"));
+        let play = rect(&runtime, &format!("media/toggle/{item}/{index}"));
+        if track.zip(play).is_none_or(|(a, b)| a[1] + a[3] > b[1]) {
+            wrong.push(format!("the track {track:?} isn't above Play {play:?}"));
+        }
         wrong.extend(misshapen(
             &runtime,
             &format!("video/picture/{item}/{index}"),

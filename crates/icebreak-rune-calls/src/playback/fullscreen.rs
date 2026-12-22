@@ -86,11 +86,15 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
         )
         .label(tr("Exit full screen")),
     );
+    // Clear of a phone's status and navigation bars, which lie over the window.
+    let [top, right, bottom, left] = w.mobile.layout().inset;
     let mut sheet = col()
         .w_full()
         .h_full()
-        .px(20.0)
-        .py(20.0)
+        .pt(top + 20.0)
+        .pr(right + 20.0)
+        .pb(bottom + 20.0)
+        .pl(left + 20.0)
         .gap(12.0)
         .child(header)
         .child(watched(w, surface))

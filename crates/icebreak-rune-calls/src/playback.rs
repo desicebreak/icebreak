@@ -381,20 +381,8 @@ fn controls_bar(
     let save_item = item.to_owned();
     let save_name = file.name.clone();
 
-    let mut bar = row()
-        .key(format!("media/controls/{item}/{index}"))
-        .w_full()
-        .px(8.0)
-        .py(4.0)
-        .gap(6.0)
-        .items_center()
-        .radius(6.0)
-        .fill(look.rail);
     let mut track = Some(track);
-    if compact {
-        bar = bar.flex_wrap().children(track.take().map(El::w_full));
-    }
-    bar = bar.child(
+    let mut bar = row().gap(6.0).items_center().child(
         icons::icon_button(
             look,
             format!("media/toggle/{item}/{index}"),
@@ -417,8 +405,10 @@ fn controls_bar(
         )
         .label(if playing { tr("Pause") } else { tr("Play") }),
     );
+    if !compact {
+        bar = bar.children(track.take());
+    }
     bar = bar
-        .children(track)
         .child(text(time).font(type_::SMALL).color(look.secondary))
         .child(
             icons::icon_button(
@@ -493,7 +483,7 @@ fn controls_bar(
                 move |w| w.save_attachment(save_item.clone(), index, save_name.clone()),
             ));
     }
-    bar.child(
+    bar = bar.child(
         icons::icon_button(
             look,
             format!("media/stop/{item}/{index}"),
@@ -503,7 +493,18 @@ fn controls_bar(
             |w| w.dispatch(Action::Video(VideoCommand::Stop)),
         )
         .label(tr("Close")),
-    )
+    );
+    let key = format!("media/controls/{item}/{index}");
+    let frame = match track {
+        // The track's row over the buttons', which wraps.
+        Some(track) => col()
+            .key(key)
+            .gap(6.0)
+            .child(row().items_center().child(track))
+            .child(bar.flex_wrap()),
+        None => bar.key(key),
+    };
+    frame.w_full().px(8.0).py(4.0).radius(6.0).fill(look.rail)
 }
 
 fn fit_dimensions(dims: Option<(u32, u32)>, max_w: f32, max_h: f32) -> (f32, f32) {
