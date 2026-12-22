@@ -95,8 +95,7 @@ now rather than from the last look.
 | `activate`, `deactivate` | Interactive | 2 s |
 
 A hook's chain is run one plugin at a time, and each plugin has its own
-deadline as well as the chain having one: the plugin gets the smaller of its own
-budget and what is left of the chain's. That is what a hung plugin costs — its
+deadline as well as the chain having one. That is what a hung plugin costs — its
 own 25 ms, not the chain's 100 and not an activation's two seconds — and a chain
 that has spent its budget stops before the plugins whose turn never came. A
 plugin that misses its own deadline is thrown away and left out of the answer,
@@ -105,9 +104,18 @@ quarter of a second each, and a command was once reported as 250 ms here when
 the parent had given it two seconds: a command that is still running after it
 has missed its deadline is better reported than left to run. Instantiation and
 activation get two seconds because they are slow on a cold cache and a slow
-start isn't a plugin misbehaving. Every deadline is the plugin's own time: while a host
-call it made waits for Icebreak's answer, its clock stops, and the deadline moves
-later by that wait, so Icebreak being slow to answer never faults a plugin.
+start isn't a plugin misbehaving.
+
+Every deadline is the plugin's own time. While a host call it made waits for
+Icebreak's answer, its clock stops, and the deadline moves later by that wait, so
+Icebreak being slow to answer never faults a plugin. What it is charged is the
+processor time its worker thread took (`scheduler/clock.rs`), not the time on the
+wall, so a machine too busy to run the plugin doesn't fault it either: a call
+that hasn't had its budget of processor time goes on, up to ten budgets on the
+wall. A person waits no longer for it: the parent stops waiting for a chain at
+the chain's own time on the wall and lets the message go, and the helper starts no
+further plugin of a chain that late. Where a thread's time can't be read from
+another thread (neither Linux nor Windows), the wall clock is all there is.
 
 The parent's questions that only dress what is on screen (a message's
 decoration, a member badge, how someone looks, a code block's colours) have a

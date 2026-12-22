@@ -45,6 +45,7 @@ use crate::backend::{Backend, CancelToken, Events, HookRun, LoadSpec, Wait, Wait
 use crate::pipe::{Outbox, Waker};
 
 mod activate;
+mod clock;
 mod code_block;
 mod job;
 mod next;
@@ -52,6 +53,7 @@ mod resume;
 mod shared;
 mod state;
 
+use clock::ThreadClock;
 use job::*;
 use shared::*;
 pub use state::*;

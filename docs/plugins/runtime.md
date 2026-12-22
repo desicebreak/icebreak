@@ -28,7 +28,8 @@ its deadline and its globals. Three things follow:
   the manifest's `limits.memory_pages`. That is an `out_of_memory` fault, and the
   count is what the plugin's page shows.
 - **Time.** The watchdog sets a flag the interpreter reads as it loops and calls,
-  and the call ends there ([its deadlines](host.md#the-two-lanes)). One built-in call, such as a
+  and the call ends there. What a call is charged is
+  [its own processor time](host.md#the-two-lanes). One built-in call, such as a
   search through a huge string, runs to its end before the flag is seen: it can
   hold that plugin's worker, and nothing else.
 - **Stack.** 512 KiB, a quarter of the worker thread's, so endless recursion is an

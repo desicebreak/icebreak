@@ -9,69 +9,10 @@ pub(super) fn deadline_fault(what: &str) -> Fault {
     }
 }
 
-/// The earlier of two wakeups.
 /// How often a plugin's processor time is told to the parent at most.
 pub(super) const USAGE_EVERY: Duration = Duration::from_secs(1);
 
-/// The processor time this thread has taken, which is the guest's while a
-/// worker runs one call: the thread's own clock on Linux and Windows,
-/// elsewhere the wall clock since the helper started.
-pub(super) fn thread_cpu() -> Duration {
-    #[cfg(target_os = "linux")]
-    {
-        let mut now = libc::timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
-        // SAFETY: `now` is a valid timespec this call writes, and the clock id
-        // is one Linux defines; a failure leaves it zero, which charges nothing.
-        let failed =
-            unsafe { libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, &raw mut now) } != 0;
-        if failed {
-            return Duration::ZERO;
-        }
-        Duration::new(
-            u64::try_from(now.tv_sec).unwrap_or(0),
-            u32::try_from(now.tv_nsec).unwrap_or(0),
-        )
-    }
-    #[cfg(windows)]
-    {
-        use windows_sys::Win32::Foundation::FILETIME;
-        use windows_sys::Win32::System::Threading::{GetCurrentThread, GetThreadTimes};
-        let mut times: [FILETIME; 4] = [FILETIME {
-            dwLowDateTime: 0,
-            dwHighDateTime: 0,
-        }; 4];
-        let [creation, exit, kernel, user] = &mut times;
-        // SAFETY: four FILETIMEs the call writes, for the pseudo-handle of
-        // the calling thread; a failure leaves them zero, which charges
-        // nothing.
-        let failed = unsafe {
-            GetThreadTimes(
-                GetCurrentThread(),
-                &raw mut *creation,
-                &raw mut *exit,
-                &raw mut *kernel,
-                &raw mut *user,
-            )
-        } == 0;
-        if failed {
-            return Duration::ZERO;
-        }
-        let ticks = |time: &FILETIME| {
-            (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
-        };
-        // Both in 100-nanosecond units.
-        Duration::from_nanos((ticks(kernel) + ticks(user)).saturating_mul(100))
-    }
-    #[cfg(not(any(target_os = "linux", windows)))]
-    {
-        static STARTED: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
-        STARTED.elapsed()
-    }
-}
-
+/// The earlier of two wakeups.
 pub(super) fn earliest(current: Option<Instant>, candidate: Instant) -> Option<Instant> {
     Some(current.map_or(candidate, |current| current.min(candidate)))
 }
@@ -315,6 +256,10 @@ pub(super) struct Running {
     /// How long the host calls the guest waited on held it, which moves the
     /// deadline later: a guest is charged for its own time, never Icebreak's.
     pub(super) clock: Arc<crate::backend::answers::Clock>,
+    /// The processor time the call may take, and what its worker has taken
+    /// since it started: see [`Running::due`].
+    pub(super) budget: Duration,
+    pub(super) worker: Option<ThreadClock>,
 }
 
 /// What fires a call's deadline: one trigger for most work, one per plugin for
