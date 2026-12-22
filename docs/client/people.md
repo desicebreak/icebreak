@@ -272,7 +272,9 @@ glyph cache. The card shows if the restore fails.
   scrolling column under the safe area, its fields and buttons at least 44
   points tall, and the form comes first, then a token's field and Link: a
   phone can't scan its own screen, so the code, still there, is for another
-  device. The warning and the notes
+  device. Each field is one line there: the on-screen keyboard's key reads
+  Next and moves to the following field, and Go on the last field and the
+  token's, which sends. The warning and the notes
   are the same words; "Just looking?" and its button follow. A refused token
   stays to fix. A linked account starts the workspace. Manage Accounts' "Add
   an account" and Settings' Discord page show the same panel over the

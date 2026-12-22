@@ -65,6 +65,24 @@ fn last_body(runtime: &Runtime<Window>) -> String {
     state.messages.last().expect("a message").body.clone()
 }
 
+/// The sign-in screen on a phone, on `network`'s form.
+fn signing_in(network: Network) -> Runtime<Window> {
+    let mut runtime = signed_out();
+    runtime.set_viewport((390.0, 844.0), 1.0);
+    frames(&mut runtime);
+    let chip = format!("signin/network/{}", network.info().id);
+    if runtime.find(&chip).is_some() {
+        press(&mut runtime, &chip);
+        settled(&mut runtime, "signin/card");
+    }
+    runtime
+}
+
+fn typed(runtime: &Runtime<Window>, network: Network, key: &str) -> String {
+    let fields = &runtime.state.areas.servers.sign_in;
+    fields.text(network, key).to_owned()
+}
+
 #[test]
 fn an_empty_composer_is_a_plus_the_field_and_the_emoji() {
     let runtime = writing();
@@ -161,4 +179,19 @@ fn an_edited_message_has_buttons_to_save_it() {
     press(&mut runtime, "edit/save");
     let state = runtime.state.client.state();
     assert_eq!(state.message(&own).unwrap().body, "corrected");
+}
+
+#[test]
+fn a_sign_in_keyboard_goes_to_the_next_field_then_sends_the_form() {
+    // The tests' stand-in network, which nothing is sent for.
+    let network = Network::Matrix;
+    let mut runtime = signing_in(network);
+    press(&mut runtime, "signin/username");
+    put(&mut runtime, "@ana:example.org");
+    enter(&mut runtime, false);
+    put(&mut runtime, "secret");
+    assert_eq!(typed(&runtime, network, "username"), "@ana:example.org");
+    assert_eq!(typed(&runtime, network, "password"), "secret");
+    enter(&mut runtime, false);
+    assert!(runtime.state.areas.servers.sign_in.form_sent);
 }
