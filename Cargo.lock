@@ -4984,6 +4984,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-memory"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sysinfo",
+ "tracing",
+ "windows 0.62.2",
+]
+
+[[package]]
 name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
