@@ -345,7 +345,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
   notification bell with its mute and levels, Pinned messages, Add friends
   to the DM or group, member list (a group's with its count), profile, Search in the
-  server or room, Inbox, Help; a group's name opens Edit Group); global status
+  server or room, Inbox; a group's name opens Edit Group); global status
   banners (Discord stopped /
   relink, dismissible notices, voice errors); grouped messages, replies,
   reactions, "(edited)", author avatars, inline attachment previews,
