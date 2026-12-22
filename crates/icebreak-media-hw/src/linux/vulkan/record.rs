@@ -13,7 +13,6 @@ use super::{
     convert::{Converter, Output, Sampled},
     session::{SLOTS, Session},
 };
-use crate::VideoCodec;
 
 /// An image barrier on the whole of `image`'s `aspect`.
 pub(super) fn image_barrier(
@@ -200,14 +199,13 @@ pub(super) unsafe fn convert(
     Ok(())
 }
 
-/// The rate control a stream asks for: constant, at `kbps`, `fps` frames a
-/// second, in groups of `gop`.
+/// The rate control a stream asks for: at `kbps`, `fps` frames a second, in
+/// groups of `gop`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Rate {
     pub kbps: u32,
     pub fps: u32,
     pub gop: u32,
-    pub mode: vk::VideoEncodeRateControlModeFlagsKHR,
 }
 
 /// What the encode of one frame needs besides the session.
@@ -292,23 +290,30 @@ pub(super) unsafe fn encode(session: &Session, command: vk::CommandBuffer, encod
             .video_session_parameters(held.parameters)
             .reference_slots(&bound)
             .build();
-        let mut applied = encode
-            .applied
-            .map(|rate| RateControl::new(rate, session.codec));
+        let mut applied = encode.applied.map(|rate| RateControl::new(rate, session));
         if let Some(applied) = &mut applied {
             begin.next = applied.chain();
         }
         device.cmd_begin_video_coding_khr(command, &begin);
         if encode.applied != Some(encode.wanted) {
-            let mut wanted = RateControl::new(encode.wanted, session.codec);
+            let mut wanted = RateControl::new(encode.wanted, session);
             let mut flags = vk::VideoCodingControlFlagsKHR::ENCODE_RATE_CONTROL;
+            let mut quality = vk::VideoEncodeQualityLevelInfoKHR::builder()
+                .quality_level(session.quality_level)
+                .build();
+            let mut next = wanted.chain();
+            // A reset puts the session back to quality level zero, so the
+            // parameters' level is set again with it.
             if encode.applied.is_none() {
-                flags |= vk::VideoCodingControlFlagsKHR::RESET;
+                flags |= vk::VideoCodingControlFlagsKHR::RESET
+                    | vk::VideoCodingControlFlagsKHR::ENCODE_QUALITY_LEVEL;
+                quality.next = next;
+                next = (&raw const quality).cast();
             }
             let mut control = vk::VideoCodingControlInfoKHR::builder()
                 .flags(flags)
                 .build();
-            control.next = wanted.chain();
+            control.next = next;
             device.cmd_control_video_coding_khr(command, &control);
         }
         device.cmd_begin_query(command, held.query, 0, vk::QueryControlFlags::empty());
@@ -340,7 +345,7 @@ struct RateControl {
 }
 
 impl RateControl {
-    fn new(rate: Rate, codec: VideoCodec) -> Box<Self> {
+    fn new(rate: Rate, session: &Session) -> Box<Self> {
         let bits = u64::from(rate.kbps) * 1000;
         Box::new(Self {
             layer: vk::VideoEncodeRateControlLayerInfoKHR::builder()
@@ -349,11 +354,15 @@ impl RateControl {
                 .frame_rate_numerator(rate.fps)
                 .frame_rate_denominator(1)
                 .build(),
-            codec: CodecRate::new(codec, rate.gop),
+            codec: CodecRate::new(
+                &session.capabilities.codec,
+                rate.gop,
+                session.settings.min_q_index,
+            ),
             info: vk::VideoEncodeRateControlInfoKHR::builder()
-                .rate_control_mode(rate.mode)
-                .virtual_buffer_size_in_ms(500)
-                .initial_virtual_buffer_size_in_ms(250)
+                .rate_control_mode(session.mode)
+                .virtual_buffer_size_in_ms(session.settings.buffer_ms)
+                .initial_virtual_buffer_size_in_ms(session.settings.initial_ms)
                 .build(),
         })
     }
@@ -362,8 +371,11 @@ impl RateControl {
     fn chain(self: &mut Box<Self>) -> *const std::ffi::c_void {
         let (codec, layer) = self.codec.heads();
         self.layer.next = layer;
-        self.info.layer_count = 1;
-        self.info.layers = &raw const self.layer;
+        // The driver's own rate control takes no layer.
+        if self.info.rate_control_mode != vk::VideoEncodeRateControlModeFlagsKHR::DEFAULT {
+            self.info.layer_count = 1;
+            self.info.layers = &raw const self.layer;
+        }
         self.info.next = codec;
         (&raw const self.info).cast()
     }

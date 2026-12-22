@@ -294,6 +294,33 @@ worker is the window's child process named `exe`; read its `RssAnon` and
 on the CPU (`--renderer software`) has no GPU, so its share tries every
 GPU.
 
+### The Vulkan Video encoder
+
+`testing/measure_vulkan_encode.py` compares settings of the Linux share's
+Vulkan Video encoder with each other and with NVIDIA's NVENC, on pictures it
+makes: scrolling text, a still screen being typed into, a window moving and a
+game-like scene. It encodes with the `vulkan_encode` example, which takes any
+of a share's settings changed, and reports VMAF, PSNR, SSIM, the bits spent
+and the sizes of frames, or with `--timing` the time each picture takes and
+the GPU encoder's load. It needs an FFmpeg with NVENC and libvmaf
+(`nixpkgs#ffmpeg-full`), and Python with NumPy and Pillow:
+
+```sh
+nix develop path:./nix --command cargo build --locked --profile measure \
+  -p icebreak-media-hw --features vaapi,vulkan,fixtures --example vulkan_encode
+libraries=$(nix develop path:./nix --command printenv LD_LIBRARY_PATH)
+ffmpeg=$(nix build --no-link --print-out-paths 'nixpkgs#ffmpeg-full^bin')/bin/ffmpeg
+nix shell --impure --expr 'with import (builtins.getFlake "nixpkgs") {};
+  python3.withPackages (p: [ p.numpy p.pillow ])' --command \
+  python3 testing/measure_vulkan_encode.py vk vk:level=3 nvenc:ll \
+  --libraries "$libraries" --ffmpeg "$ffmpeg" \
+  --work target/vulkan-encode --output target/vulkan-encode/quality.jsonl
+```
+
+The pictures take about 8 GB a clip and size. A result already in `--output`
+isn't run again. Time on an idle machine, with nothing else on the GPU, and
+with `--output` of its own.
+
 ### The plugin helper
 
 `testing/measure_plugins.py` measures `icebreak-plugins`, the plugin helper,
