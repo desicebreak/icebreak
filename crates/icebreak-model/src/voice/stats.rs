@@ -25,6 +25,8 @@ pub struct LinkStats {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct StreamStats {
     pub engine: String,
+    /// Whether that encoder is the GPU's.
+    pub hardware: bool,
     pub codec: String,
     /// What's shared and its size before it's scaled to fit the stream:
     /// "2560×1440 screen".
@@ -55,6 +57,8 @@ pub struct StreamStats {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct WatchStats {
     pub decoder: String,
+    /// Whether that decoder is the GPU's.
+    pub hardware: bool,
     pub codec: String,
     pub width: u32,
     pub height: u32,

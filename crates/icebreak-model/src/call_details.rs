@@ -78,24 +78,30 @@ pub fn groups(code: &str) -> Vec<String> {
         .collect()
 }
 
-/// Where the stream's encoder runs, by its name: "h264_nvenc" is NVENC on
-/// the GPU, "h264_amf" AMD's AMF, "hevc_vaapi (renderD128, radeonsi)"
-/// VA-API through Mesa's radeonsi driver, "x264" on the CPU.
-pub fn encoder(engine: &str) -> String {
-    let (name, place) = engine.split_once(' ').unwrap_or((engine, ""));
-    let driver = place
-        .trim_matches(['(', ')'])
-        .rsplit(", ")
-        .next()
-        .filter(|driver| !driver.is_empty());
-    match name.rsplit_once('_') {
-        Some((_, "nvenc")) => "NVENC on the GPU".to_owned(),
-        Some((_, "amf")) => "AMF on the GPU".to_owned(),
-        Some((_, "vaapi")) => match driver {
-            Some(driver) => format!("VA-API on the GPU ({driver})"),
-            None => "VA-API on the GPU".to_owned(),
-        },
-        _ => format!("{name} on the CPU"),
+/// An encoder or decoder in words: `engine` is its name as its worker
+/// reports it, `hardware` whether it runs on the GPU, which the worker says
+/// too. "h264_nvenc" is NVENC, "h264_amf" AMD's AMF, "hevc_vaapi
+/// (renderD128, radeonsi)" VA-API through Mesa's radeonsi driver; the names
+/// Linux's give are "Vulkan Video (…)" and "FFmpeg VA-API (…)", with the
+/// GPU in brackets.
+pub fn engine_words(engine: &str, hardware: bool) -> String {
+    let (name, place) = engine
+        .split_once(" (")
+        .map_or((engine, ""), |(name, place)| {
+            (name, place.strip_suffix(')').unwrap_or(place))
+        });
+    let name = match name.rsplit_once('_') {
+        Some((_, "nvenc")) => "NVENC",
+        Some((_, "amf")) => "AMF",
+        Some((_, "vaapi")) => "VA-API",
+        _ => name.strip_prefix("FFmpeg ").unwrap_or(name),
+    };
+    let on = if hardware { "GPU" } else { "CPU" };
+    match place.rsplit(", ").next() {
+        Some(driver) if !driver.is_empty() && hardware => {
+            format!("{name} on the {on} ({driver})")
+        }
+        _ => format!("{name} on the {on}"),
     }
 }
 
@@ -125,7 +131,7 @@ fn share(count: u64, of: u64) -> String {
 /// The Stream tab's rows for the screen this account shares.
 pub fn sharing_rows(stream: &StreamStats) -> Vec<(&'static str, String)> {
     let mut rows = vec![
-        ("Encoder:", encoder(&stream.engine)),
+        ("Encoder:", engine_words(&stream.engine, stream.hardware)),
         ("Codec:", stream.codec.clone()),
     ];
     if !stream.captured.is_empty() {
@@ -150,7 +156,7 @@ pub fn watching_rows(watching: &WatchStats) -> Vec<(&'static str, String)> {
     let decoder = if watching.decoder.is_empty() {
         "Starting".to_owned()
     } else {
-        format!("{} on the CPU", watching.decoder)
+        engine_words(&watching.decoder, watching.hardware)
     };
     vec![
         ("Decoder:", decoder),
@@ -236,6 +242,7 @@ mod tests {
             stream: None,
             watching: Some(WatchStats {
                 decoder: "FFmpeg".into(),
+                hardware: false,
                 codec: "H264".into(),
                 width: 1920,
                 height: 1080,
@@ -271,15 +278,30 @@ mod tests {
 
     #[test]
     fn says_where_the_stream_is_encoded() {
-        assert_eq!(encoder("h264_nvenc"), "NVENC on the GPU");
-        assert_eq!(encoder("av1_amf"), "AMF on the GPU");
+        assert_eq!(engine_words("h264_nvenc", true), "NVENC on the GPU");
+        assert_eq!(engine_words("av1_amf", true), "AMF on the GPU");
         assert_eq!(
-            encoder("hevc_vaapi (renderD128, radeonsi)"),
+            engine_words("hevc_vaapi (renderD128, radeonsi)", true),
             "VA-API on the GPU (radeonsi)"
         );
-        assert_eq!(encoder("x264"), "x264 on the CPU");
+        assert_eq!(engine_words("x264", false), "x264 on the CPU");
+        assert_eq!(engine_words("FFmpeg", false), "FFmpeg on the CPU");
         assert_eq!(rate(3812), "3.8 Mbit/s");
         assert_eq!(rate(800), "800 kbit/s");
+    }
+
+    /// The names Linux's GPU encoders and decoders report, as
+    /// `icebreak-media-hw` writes them.
+    #[test]
+    fn linux_gpu_engines_are_on_the_gpu() {
+        assert_eq!(
+            engine_words("Vulkan Video (renderD128, NVIDIA GeForce RTX 4090)", true),
+            "Vulkan Video on the GPU (NVIDIA GeForce RTX 4090)"
+        );
+        assert_eq!(
+            engine_words("FFmpeg VA-API (renderD129 (iHD))", true),
+            "VA-API on the GPU (renderD129 (iHD))"
+        );
     }
 
     #[test]

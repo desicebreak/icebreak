@@ -39,6 +39,16 @@ pub(super) struct Sink {
     pub(super) captured: Option<(&'static str, u32, u32)>,
 }
 
+/// The encoder a share's pictures go through now.
+pub(super) struct Encoding {
+    pub(super) engine: String,
+    /// Whether it's the GPU's.
+    pub(super) hardware: bool,
+    pub(super) codec: Codec,
+    pub(super) size: (u32, u32),
+    pub(super) kbps: u32,
+}
+
 pub(super) struct Video {
     pub(super) sender: StreamSender,
     /// None after a codec's encoder didn't open, until Discord chooses
@@ -68,38 +78,40 @@ impl Video {
         captured: Option<(&'static str, u32, u32)>,
     ) -> Option<StreamStats> {
         let encoder = self.encoder.as_ref()?;
-        let running = (
-            encoder.engine().to_owned(),
-            encoder.codec(),
-            encoder.size(),
-            encoder.bitrate(),
-        );
+        let running = Encoding {
+            engine: encoder.engine().to_owned(),
+            hardware: encoder.hardware(),
+            codec: encoder.codec(),
+            size: encoder.size(),
+            kbps: encoder.bitrate(),
+        };
         Some(self.stats(fps, captured, running))
     }
 
-    /// How the stream goes out from an encoder of this engine and codec,
-    /// at this size and bitrate.
+    /// How the stream goes out through `encoding`.
     pub(super) fn stats(
         &mut self,
         fps: u32,
         captured: Option<(&'static str, u32, u32)>,
-        (engine, codec, (width, height), target_kbps): (String, Codec, (u32, u32), u32),
+        encoding: Encoding,
     ) -> StreamStats {
         let sent = self.sender.sent();
         let (since, before) = self.measured;
         let bits = sent.video_bytes.saturating_sub(before) * 8;
         let milliseconds = since.elapsed().as_millis().max(1) as u64;
         self.measured = (Instant::now(), sent.video_bytes);
+        let (width, height) = encoding.size;
         StreamStats {
-            engine,
-            codec: codec.name().to_owned(),
+            engine: encoding.engine,
+            hardware: encoding.hardware,
+            codec: encoding.codec.name().to_owned(),
             captured: captured.map_or_else(String::new, |(what, width, height)| {
                 format!("{width}×{height} {what}")
             }),
             width,
             height,
             fps,
-            target_kbps,
+            target_kbps: encoding.kbps,
             sent_kbps: (bits / milliseconds) as u32,
             keyframe_requests: sent.keyframe_requests,
             packets: sent.video_packets,

@@ -92,12 +92,13 @@ pub(super) fn watch(
             let (since, before) = measured;
             let milliseconds = now.duration_since(since).as_millis().max(1) as u64;
             let bits = received.video_bytes.saturating_sub(before.video_bytes) * 8;
+            let (decoder, hardware) = match (last, &gpu) {
+                (Some((_, true)), Some(gpu)) => (gpu.engine(), true),
+                _ => (cpu.as_ref().map_or("", CpuWatch::engine), false),
+            };
             report(Report::Receiving(WatchStats {
-                decoder: match (last, &gpu) {
-                    (Some((_, true)), Some(gpu)) => gpu.engine(),
-                    _ => cpu.as_ref().map_or("", CpuWatch::engine),
-                }
-                .to_owned(),
+                decoder: decoder.to_owned(),
+                hardware,
                 codec: last.map_or("", |(codec, _)| codec.name()).to_owned(),
                 width: size.0,
                 height: size.1,

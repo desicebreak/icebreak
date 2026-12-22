@@ -20,7 +20,10 @@ use icebreak_media_hw::{
 };
 use icebreak_model::voice::NO_HARDWARE_ENCODING;
 
-use super::{sink::Video, *};
+use super::{
+    sink::{Encoding, Video},
+    *,
+};
 
 mod camera;
 mod casting;
@@ -434,7 +437,14 @@ impl GpuShare {
         let Some(&(codec, _)) = CODECS.iter().find(|(_, codec)| *codec == encoder.codec()) else {
             return;
         };
-        let running = (encoder.engine().to_owned(), codec, (*width, *height), *kbps);
+        let running = Encoding {
+            engine: encoder.engine().to_owned(),
+            // Linux encodes on a GPU only.
+            hardware: true,
+            codec,
+            size: (*width, *height),
+            kbps: *kbps,
+        };
         report(Report::Sending(video.stats(fps, captured, running)));
     }
 }
