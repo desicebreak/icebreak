@@ -206,6 +206,7 @@ pub struct OpenChannel {
     pub(super) pictures: HashMap<String, Option<Arc<Picture>>>,
     pub(super) requested: HashSet<String>,
     visible: HashSet<u64>,
+    warmed: HashSet<u64>,
     /// The originals of replies on screen being looked up, each asked for
     /// once; true for one Discord didn't answer for, which waits for the
     /// channel to open again. One that's answered leaves, as its replies then

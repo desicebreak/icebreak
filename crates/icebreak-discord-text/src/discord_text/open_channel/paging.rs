@@ -57,6 +57,7 @@ impl OpenChannel {
             pictures: HashMap::new(),
             requested: HashSet::new(),
             visible: HashSet::new(),
+            warmed: HashSet::new(),
             originals: HashMap::new(),
             previews: SharedPreviews::default(),
             rendered: HashMap::new(),
@@ -404,6 +405,7 @@ impl OpenChannel {
         self.pictures.clear();
         self.requested.clear();
         self.visible.clear();
+        self.warmed.clear();
         self.originals.clear();
         // Rendered messages hold their previews; they render again on opening.
         self.rendered = HashMap::new();

@@ -311,6 +311,21 @@ impl Chat {
             return;
         }
         match command {
+            Command::Room(RoomCommand::VisibleMessages {
+                ref room,
+                ref items,
+                ..
+            }) => {
+                let count = icebreak_discord_api::media_policy::current().nearby;
+                if count > 0
+                    && let Some(channel) = self.channels.shown_mut(room)
+                {
+                    let urls = channel.nearby_media(items, count);
+                    if !urls.is_empty() {
+                        self.pictures.nearby(&self.discord, urls);
+                    }
+                }
+            }
             Command::Media(MediaCommand::Pictures(urls)) => {
                 self.pictures.fetch(&self.discord, urls, events);
                 return;

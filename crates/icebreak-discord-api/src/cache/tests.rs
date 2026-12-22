@@ -276,6 +276,20 @@ fn gif_home_freshness_expires_after_a_day() {
 }
 
 #[test]
+fn old_gif_skips_get_one_bounded_retry_under_the_larger_limit() {
+    use std::sync::atomic::AtomicUsize;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("test.skip");
+    let retries = AtomicUsize::new(1);
+    assert!(!media::skip_marker(&path, &retries));
+    std::fs::write(&path, [1]).unwrap();
+    assert!(media::skip_marker(&path, &retries));
+    std::fs::write(&path, []).unwrap();
+    assert!(!media::skip_marker(&path, &retries));
+    assert!(media::skip_marker(&path, &retries));
+}
+
+#[test]
 fn keeps_only_the_thumbnails_of_the_favourites_it_is_given() {
     let one = "https://media.tenor.com/one.gif";
     let two = "https://media.tenor.com/two.gif";
@@ -332,6 +346,11 @@ fn prunes_the_least_lately_used_files() {
     assert_eq!(left(), ["c", "d", "e"]);
     media::prune(directory.path(), u64::MAX, 2);
     assert_eq!(left(), ["e"]);
+    std::fs::write(directory.path().join("f.partial"), [0; 200]).unwrap();
+    media::prune_files(directory.path(), 50, usize::MAX, true);
+    assert_eq!(left(), ["f.partial"]);
+    media::prune(directory.path(), 50, usize::MAX);
+    assert!(left().is_empty());
 }
 
 #[test]

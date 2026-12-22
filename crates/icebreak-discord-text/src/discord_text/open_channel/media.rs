@@ -1,6 +1,49 @@
 use super::*;
 
 impl OpenChannel {
+    /// Queue encoded media just outside the rendered window. Only newly
+    /// adjacent rows contribute work as the viewport moves.
+    pub(in super::super) fn nearby_media(&mut self, items: &[String], count: usize) -> Vec<String> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        let messages = &self.shown.messages;
+        let mut orders = items
+            .iter()
+            .filter_map(|item| discord::item_order(item))
+            .filter(|order| messages.contains_key(order));
+        let Some(first) = orders.next() else {
+            return vec![];
+        };
+        let last = orders.next_back().unwrap_or(first);
+        let before = messages.range(..first).rev().take(count);
+        let after = messages.range((Excluded(last), Unbounded)).take(count);
+        let mut next = HashSet::with_capacity(count * 2);
+        let mut urls = Vec::new();
+        for (&order, message) in before.chain(after) {
+            let Some(row) = self.rendered.get(&order) else {
+                continue;
+            };
+            if row.blocked || row.ignored || !next.insert(order) || self.warmed.contains(&order) {
+                continue;
+            }
+            urls.extend(row.avatar.iter().filter(|url| !url.is_empty()).cloned());
+            urls.extend(
+                row.emoji
+                    .iter()
+                    .filter(|emoji| !emoji.picture.is_empty())
+                    .map(|emoji| emoji.picture.clone()),
+            );
+            urls.extend(
+                message
+                    .attachments
+                    .iter()
+                    .filter(|file| !file.spoiler && !file.audio)
+                    .filter_map(|file| file.preview_url.clone()),
+            );
+        }
+        self.warmed = next;
+        urls
+    }
+
     pub fn picture(&mut self, url: String, picture: Option<Arc<Picture>>) {
         // One that finished after the channel closed and gave it up.
         if !self.requested.contains(&url) {

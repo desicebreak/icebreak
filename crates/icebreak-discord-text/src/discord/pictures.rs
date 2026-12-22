@@ -120,6 +120,12 @@ impl Pictures {
         self.start_prefetch(discord);
     }
 
+    /// Nearby rows precede the bulk queue, but never a foreground load.
+    pub(crate) fn nearby(&mut self, discord: &Discord, urls: Vec<String>) {
+        self.prefetch.queue_urls(&self.loads, urls, true);
+        self.start_prefetch(discord);
+    }
+
     /// Cancellation can leave a foreground emoji to warm in the background
     /// even before an explicit prefetch call arrives.
     fn start_prefetch(&mut self, discord: &Discord) {
@@ -264,10 +270,33 @@ impl PictureLoads {
             return;
         };
         let url = pending.url.clone();
-        let cached = tokio::task::spawn_blocking(move || Encoded::cached(&url))
-            .await
-            .ok()
-            .flatten();
+        let background = pending.batch.load(Ordering::Relaxed) == 0;
+        let cached = tokio::task::spawn_blocking(move || {
+            // A disk-only warmup needs neither a read nor a decode on a hit.
+            if background && icebreak_discord_api::cache::picture_is_kept(&url) {
+                return None;
+            }
+            Some(if background {
+                None
+            } else {
+                Encoded::cached(&url)
+            })
+        })
+        .await
+        .ok()
+        .flatten();
+        let cached = match cached {
+            Some(data) => data,
+            None if pending.events().is_none() => return,
+            // A foreground request promoted this warmup during the stat.
+            None => {
+                let url = pending.url.clone();
+                tokio::task::spawn_blocking(move || Encoded::cached(&url))
+                    .await
+                    .ok()
+                    .flatten()
+            }
+        };
         let (data, buffer) = match cached {
             Some(kept) => {
                 tracing::trace!(url = %pending.url, bytes = kept.bytes().len(), "read a Discord picture from cache");
@@ -354,6 +383,13 @@ impl PictureLoads {
 
 impl Prefetch {
     pub(super) fn enqueue(&self, loads: &PictureLoads, urls: Vec<String>) {
+        self.queue_urls(loads, urls, false);
+    }
+
+    fn queue_urls(&self, loads: &PictureLoads, mut urls: Vec<String>, nearby: bool) {
+        if nearby {
+            urls.reverse();
+        }
         {
             // Queue before pending is the only nested lock order here and
             // in `next`; foreground jobs never need the queue lock.
@@ -365,7 +401,11 @@ impl Prefetch {
                     // The queue and its membership set share the URL bytes.
                     let url: Arc<str> = url.into();
                     if queue.queued.insert(url.clone()) {
-                        queue.urls.push_back(url);
+                        if nearby {
+                            queue.urls.push_front(url);
+                        } else {
+                            queue.urls.push_back(url);
+                        }
                     }
                 }
             }
@@ -388,6 +428,9 @@ impl Prefetch {
 
     pub(super) async fn run(&self, discord: &Discord, loads: &PictureLoads) {
         loop {
+            if icebreak_discord_api::media_policy::current().pictures == 0 {
+                icebreak_discord_api::media_policy::unmetered().await;
+            }
             let ready = self.ready.notified();
             tokio::pin!(ready);
             // Register the wake before checking the queue, so an enqueue
@@ -496,6 +539,11 @@ pub(super) async fn download(
     let mut tries = 0;
     loop {
         let turn = download_turn(turns, batch, backoff).await.ok_or(false)?;
+        if batch.load(Ordering::Relaxed) == 0
+            && icebreak_discord_api::media_policy::current().pictures == 0
+        {
+            return Err(false);
+        }
         tries += 1;
         let started = Instant::now();
         let result = discord.download_now(url, MAX_PICTURE_BYTES).await;

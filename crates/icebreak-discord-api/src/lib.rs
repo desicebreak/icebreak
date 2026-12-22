@@ -12,6 +12,7 @@ pub(crate) mod db;
 pub mod game_detection;
 pub mod gateway;
 pub mod interactions;
+pub mod media_policy;
 pub mod mfa;
 pub mod own_activity;
 pub mod plugin_activity;

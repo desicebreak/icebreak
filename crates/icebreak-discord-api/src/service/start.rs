@@ -4,6 +4,7 @@ impl Discord {
     /// Connects on the current Tokio runtime and keeps reconnecting until
     /// Discord rejects the token.
     pub fn start(token: String) -> Result<Self> {
+        crate::media_policy::monitor();
         let (live, _) = broadcast::channel(LIVE_BACKLOG);
         let captcha_live = live.clone();
         let api = Arc::new(Api::new(token.clone())?.with_captcha(move |page| {

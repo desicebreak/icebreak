@@ -218,6 +218,12 @@ fn changing_the_view_drops_old_previews_and_ignores_late_downloads() {
             message("2", None),
         ]),
     );
+    open.rendered.insert(1, Arc::default());
+    let viewport = ["d:2".to_owned()];
+    assert!(open.nearby_media(&viewport, 0).is_empty());
+    assert_eq!(open.nearby_media(&viewport, 1), ["preview"]);
+    assert!(open.nearby_media(&viewport, 1).is_empty(), "already queued");
+    assert!(open.requested.is_empty(), "no foreground decode");
     assert!(open.visible(vec!["d:1".into()]));
     assert!(!open.visible(vec!["d:1".into()]));
     open.requested.insert("preview".into());

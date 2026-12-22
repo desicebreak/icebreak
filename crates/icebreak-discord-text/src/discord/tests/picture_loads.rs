@@ -378,8 +378,8 @@ fn foreground_arriving_as_prefetch_finishes_gets_a_new_cache_read() {
 
 #[tokio::test]
 async fn encoded_buffer_budget_is_separate_from_download_and_decode_slots() {
-    assert_eq!(PREFETCH_WORKERS, 8);
-    assert_eq!(PARALLEL_BUFFERS, 12);
+    assert!(std::hint::black_box(PREFETCH_WORKERS) + 2 <= PARALLEL_DOWNLOADS);
+    assert_eq!(PARALLEL_BUFFERS, PARALLEL_DOWNLOADS + PARALLEL_DECODES);
     let loads = PictureLoads::new();
     let batch = Arc::new(AtomicU64::new(1));
     let mut buffers = Vec::new();
