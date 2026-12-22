@@ -179,9 +179,10 @@ pub struct ReceivedSound {
 pub struct SoundSender(mpsc::Sender<Sound>);
 
 impl SoundSender {
-    /// Queues a frame of sound, dropping it if the network can't keep up.
-    pub fn send(&self, sound: Sound) {
-        let _ = self.0.try_send(sound);
+    /// Queues a frame of sound, dropping it if the network can't keep up;
+    /// whether it was queued.
+    pub fn send(&self, sound: Sound) -> bool {
+        self.0.try_send(sound).is_ok()
     }
 }
 

@@ -118,7 +118,8 @@ fn power(frames: &[f32], hz: u32) -> f64 {
 fn record(audio: StreamAudio) -> (Vec<f32>, Vec<f32>) {
     let inputs = Inputs::default();
     let stop = Arc::new(AtomicBool::new(false));
-    let thread = listen(inputs.clone(), stop.clone(), audio).expect("Windows audio capture opens");
+    let thread = listen(inputs.clone(), Arc::default(), stop.clone(), audio)
+        .expect("Windows audio capture opens");
     let _listening = Listening {
         stop,
         thread: Some(thread),
@@ -218,6 +219,7 @@ fn verify_selection(first: u64, second: u64) {
         assert!(
             listen(
                 Inputs::default(),
+                Arc::default(),
                 Arc::new(AtomicBool::new(false)),
                 StreamAudio::Off
             )

@@ -334,6 +334,7 @@ impl Sink {
             self.writer.write(w, h, |pixels| {
                 i420(picture).to_rgba(&mut self.preview_scratch, pixels, w, h);
             });
+            self.delivery = Some(Delivery::Copies);
         }
         if self.thumbnail_due() {
             self.take_thumbnail(picture);
