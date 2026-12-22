@@ -2275,7 +2275,7 @@ msgstr "Я не мог выдаліць гук. {}"
 
 #: crates/icebreak-rune-kit/src/saving.rs
 msgid "Couldn't save the file."
-msgstr ""
+msgstr "Не ўдалося захаваць файл."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"

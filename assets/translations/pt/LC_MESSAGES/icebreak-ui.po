@@ -2273,7 +2273,7 @@ msgstr "Não foi possível remover o som. {}"
 
 #: crates/icebreak-rune-kit/src/saving.rs
 msgid "Couldn't save the file."
-msgstr ""
+msgstr "Não foi possível salvar o arquivo."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
