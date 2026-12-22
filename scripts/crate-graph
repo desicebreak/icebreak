@@ -116,7 +116,7 @@ NETWORK_BASELINE = {
     },
     "icebreak-core": {
         "src": 223,
-        "cfg": 184,
+        "cfg": 182,
         "feats": 3,
         "deps": {"icebreak-discord-api", "icebreak-discord-proto", "icebreak-discord-text"},
     },
@@ -178,7 +178,6 @@ NETWORK_BASELINE = {
 WINDOW_CORE_EDGES = {
     "icebreak-rune",
     "icebreak-rune-kit",
-    "icebreak-rune-calls",
     "icebreak-rune-settings",
     "icebreak-rune-server-admin",
 }

@@ -22,8 +22,6 @@ pub use data_directory::{default_directory, pictures_directory, set_default_dire
 pub mod layout_file;
 pub mod legacy;
 pub mod logging;
-#[cfg(feature = "discord")]
-pub mod stream_worker;
 pub mod voice;
 pub mod zoom;
 

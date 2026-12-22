@@ -73,7 +73,7 @@ runs it, and each says what to do instead:
 - Core depends on no window crate.
 - A window crate depends on `icebreak-core` only where
   [the window's edges](client/structure.md#what-the-window-takes-from-core)
-  list it: the kit, calls, settings, server-admin and `rune`. The
+  list it: the kit, settings, server-admin and `rune`. The
   list is `WINDOW_CORE_EDGES` in the script, so a new edge to core fails; a
   type the window needs goes below core.
 - Only the root and `mobile` depend on `icebreak-rune`.
@@ -196,14 +196,14 @@ Media is in `crates/icebreak-media/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.
 `stream_worker.rs` runs Go Live and video playback in a child process,
 `icebreak --stream-worker`, so their memory goes when they stop; it asks the
-application above it for its TLS provider and log through
-`stream_worker::set_host`, which `crates/icebreak-core/src/stream_worker.rs`
-supplies. `video.rs` reads video files, `encode.rs` encodes Go Live and the
+program for its TLS provider and log through `stream_worker::set_host`, which
+`src/stream_worker.rs` supplies. `video.rs` reads video files, `sound_file.rs`
+a sound file for the soundboard and a plugin's sounds, `encode.rs` encodes Go Live and the
 camera, and `decode.rs` decodes a watched stream, each through C in `native/*.c`.
 `voice_devices.rs` is what every network's calls share: the device lists, the
 choices kept in `devices.toml` and sharing a window's sound. `audio_io.rs` and
 `audio_io/` in `crates/icebreak-audio/src/` are Icebreak's own sound devices;
-core installs the decoder for plugin sounds into `sounds::decoded::set_decoder`.
+a plugin's sound installs media's decoder into `sounds::decoded::set_decoder`.
 
 `vendor/` holds patched copies of webrtc-sys, matrix-rtc-livekit, davey and
 tungstenite, plus x264's and FFmpeg's C source, which only builds off Linux
