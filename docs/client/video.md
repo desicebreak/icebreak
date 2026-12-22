@@ -5,8 +5,11 @@ to encoder: AV1, H265 and H264 decoded and encoded only in hardware, a GPU
 without a codec not offering it, and VP8 and VP9 decoded in hardware where the GPU
 has them. On Linux and Windows x64, watched Go Live streams decode that way
 today, and nothing decodes them on the CPU but VP8 on Windows: a stream
-nothing here decodes plays only its sound. What still runs on the CPU is
-listed under [Still on the CPU](#still-on-the-cpu).
+nothing here decodes plays only its sound. On Linux the cameras in Discord
+calls decode that way too ([everyone else's
+cameras](#everyone-elses-cameras-on-linux)), with VP8 on the CPU where the
+GPU has no decoder for it. What still runs on the CPU is listed under
+[Still on the CPU](#still-on-the-cpu).
 
 [`crates/icebreak-media-hw`](../../crates/icebreak-media-hw) holds what isn't
 tied to a service:
@@ -457,6 +460,51 @@ format through the call's encoder, and
 `encodes_a_cameras_layers_from_one_upload_on_each_gpu` encodes three
 layers from YUY2 and NV12 on each GPU and decodes each with ffmpeg.
 
+## Everyone else's cameras on Linux
+
+A Discord call's cameras decode in a worker of their own, `Job::Cameras`
+(`stream_worker/cameras.rs`, started by `camera_worker.rs`), not in
+Icebreak's process: NVIDIA's VA-API driver holds over 100 MiB from the moment
+it opens, and in the worker that memory goes with the process. The worker
+takes the window's GPU and socket as a watched stream's does, probes what the
+GPU decodes and says so (`Report::Decodes`: of AV1, H265, H264, VP9 and VP8,
+most wanted first), then reads the cameras' frames from its standard input as
+`camera_wire.rs` lays them out, bytes as they are rather than JSON lines. It
+keeps a VA-API decoder for each camera, all on one display, each starting
+from a keyframe, and sends each picture over the one socket as a stream of
+its sender's user id (`FrameSender::send_in`, `FrameReceiver::stream`): each
+stream has its own limit on the pictures the window holds, so a camera the
+window doesn't take never stalls another. Each camera's `Feed` takes its
+pictures from that stream (`Feed::set_gpu_frames`), and the call's tile draws
+them on a surface as a stream's are.
+
+The call asks the worker what the GPU decodes before it connects, once a
+process for the window's GPU (`camera_decodes`), and offers Discord those
+codecs, then VP8 last where the GPU has no VP8 decoder, so each sender picks
+one of them and one that can send AV1, H265 or H264 never sends VP8.
+`icebreak-discord-voice` starts a worker at the first keyframe of a camera
+that shows (`discord_video/gpu_cameras.rs`), tells it to let go of a camera
+gone from sight, and ends it two seconds after none showed. VP8 the GPU
+doesn't decode (Intel's iHD on Gen12 has no VP8 decoder; NVIDIA's driver
+does) decodes on the CPU with libvpx, one thread for each camera, into the
+feed's pixels at the tile's size (`discord_video/cpu_cameras.rs`). A camera
+in a codec nothing here decodes, as from a sender that insists on VP9 to a
+computer whose GPU doesn't decode it, marks its feed undecodable
+(`Feed::set_undecodable`), and its tile says "This stream's video can't be
+decoded on this computer." A window that draws on the CPU offers only VP8,
+which the CPU decodes.
+
+A camera is asked for, and decoded, only while someone sees it
+(`sync_call_video`): its tile or the corner picture is drawn and Rune reports
+it on screen (`on_visible`, `CallVideoUi::cameras_visible`), the window is
+open and no page covers it, or the person is popped out. That holds for every
+kind of call: a Matrix call pauses a camera out of sight the same way.
+
+`each_camera_reaches_the_window_as_its_own_stream` decodes two cameras at
+once on each GPU `LIBVA_DRIVER_NAME` names (but NVIDIA's), and
+`a_camera_in_a_call_decodes_on_the_gpu` runs a call with a camera against the
+fake Discord through the camera worker, once for each GPU.
+
 ## X11 and the test pattern
 
 Outside Wayland a share takes the X server's pictures (`linux::x11`): the
@@ -499,8 +547,10 @@ aren't written yet:
   FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`), but for a screen or
   window Windows x64 shares with NVENC, which stays on the card
   (`stream_worker/windows_share`).
-- Everyone else's camera in a Discord call, on Linux too: FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
-  `discord_video.rs`).
+- Everyone else's camera in a Discord call off Linux, Windows x64 included:
+  FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
+  `discord_video/cpu_cameras.rs`). On Linux, VP8 alone, where the GPU has no
+  decoder for it (above).
 - Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.

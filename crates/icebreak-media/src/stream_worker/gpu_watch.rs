@@ -1,8 +1,11 @@
 //! A watched stream decoded on the GPU the window draws on, each picture
 //! sent to the window as a DMA-BUF over the socket it handed the worker,
 //! or, for a stream a call receives itself (Matrix's on the Rust engine),
-//! over a socket pair the stream's frames keep the other end of. See
-//! docs/client/video.md.
+//! over a socket pair the stream's frames keep the other end of. A call's
+//! cameras ([`super::cameras`]) decode the same way, several on one GPU and
+//! one socket. See docs/client/video.md.
+
+use std::{rc::Rc, rc::Weak};
 
 use super::types::GpuTarget;
 
@@ -11,7 +14,7 @@ use icebreak_media_hw::{
     frame::Orientation as Turned,
     linux::{
         FrameSender, RenderNode,
-        vaapi::{Unshowable, Unsupported, VaapiDecoder},
+        vaapi::{self, Unshowable, Unsupported, VaDisplay, VaapiDecoder},
     },
 };
 
@@ -27,13 +30,172 @@ const CODECS: [(Codec, VideoCodec); 5] = [
     (Codec::Vp8, VideoCodec::Vp8),
 ];
 
-pub struct GpuWatch {
+/// A GPU streams decode on, and what it decodes.
+pub(super) struct Gpu {
     node: RenderNode,
     capabilities: Capabilities,
     /// The `(fourcc, modifier)` pairs the window imports.
     importable: Vec<(u32, u64)>,
-    sender: FrameSender,
+    /// The VA-API display, which every decoder on the GPU shares while any
+    /// holds it.
+    display: Weak<VaDisplay>,
+}
+
+impl Gpu {
+    /// The GPU at `node`, if it decodes one of the codecs above into
+    /// pictures the window imports.
+    pub(super) fn new(node: RenderNode, importable: &[(u32, u64)]) -> Option<Self> {
+        let capabilities = probed(&node, importable);
+        let decodes = capabilities.codecs(Direction::Decode);
+        tracing::info!(
+            gpu = capabilities.gpu,
+            ?decodes,
+            ten_bit = ?capabilities.ten_bit,
+            "the GPU's video decoders"
+        );
+        CODECS
+            .iter()
+            .any(|&(_, codec)| capabilities.has(codec, Direction::Decode))
+            .then_some(Self {
+                node,
+                capabilities,
+                importable: importable.to_vec(),
+                display: Weak::new(),
+            })
+    }
+
+    /// What it decodes: its codecs, most wanted first.
+    pub(super) fn decodes(&self) -> Vec<Codec> {
+        CODECS
+            .iter()
+            .filter(|&&(_, codec)| self.capabilities.has(codec, Direction::Decode))
+            .map(|&(codec, _)| codec)
+            .collect()
+    }
+
+    /// Whether it decodes `codec`.
+    pub(super) fn takes(&self, codec: Codec) -> bool {
+        hardware(codec).is_some_and(|codec| self.capabilities.has(codec, Direction::Decode))
+    }
+
+    fn display(&mut self) -> Result<Rc<VaDisplay>> {
+        if let Some(display) = self.display.upgrade() {
+            return Ok(display);
+        }
+        let display = vaapi::open(&self.node)?;
+        self.display = Rc::downgrade(&display);
+        Ok(display)
+    }
+}
+
+/// One stream's decoder on a [`Gpu`], whose pictures go to the window as
+/// that stream's.
+pub(super) struct Decoding {
+    stream: u64,
     decoder: Option<VaapiDecoder>,
+}
+
+impl Decoding {
+    pub(super) fn new(stream: u64) -> Self {
+        Self {
+            stream,
+            decoder: None,
+        }
+    }
+
+    pub(super) fn engine(&self) -> &str {
+        self.decoder.as_ref().map_or("", |decoder| decoder.engine())
+    }
+
+    /// Decodes `data`, and sends its picture to the window if `show`. The
+    /// picture's size, if the frame made one.
+    pub(super) fn decode(
+        &mut self,
+        gpu: &mut Gpu,
+        sender: &mut FrameSender,
+        codec: Codec,
+        data: &[u8],
+        orientation: Orientation,
+        show: bool,
+    ) -> Result<Option<(u32, u32)>> {
+        let hardware = hardware(codec).context("not a GPU codec")?;
+        if self
+            .decoder
+            .as_ref()
+            .is_none_or(|decoder| decoder.codec() != hardware)
+        {
+            self.forget_all(sender)?;
+            let display = gpu.display()?;
+            self.decoder = Some(VaapiDecoder::on(
+                display,
+                &gpu.node,
+                hardware,
+                &gpu.importable,
+            )?);
+        }
+        let Some(decoder) = self.decoder.as_mut() else {
+            return Ok(None);
+        };
+        let turned = Turned {
+            turns: orientation.turns,
+            flip: orientation.flip,
+        };
+        let decoded = decoder.decode(data, turned);
+        for id in decoder.take_forgotten() {
+            sender.forget(id)?;
+        }
+        let decoded = match decoded {
+            Ok(decoded) => decoded,
+            Err(error) => {
+                // A GPU whose pictures the window can't import decodes
+                // nothing more, and the window says the stream can't be
+                // decoded here.
+                if error.downcast_ref::<Unshowable>().is_some() {
+                    tracing::warn!(
+                        error = format!("{error:#}"),
+                        "the window can't show this GPU's pictures"
+                    );
+                    gpu.capabilities = Capabilities::default();
+                }
+                // Its state may be broken; the next keyframe starts afresh.
+                self.forget_all(sender)?;
+                return Err(error);
+            }
+        };
+        let Some(decoded) = decoded else {
+            return Ok(None);
+        };
+        let size = (decoded.width, decoded.height);
+        if show {
+            let GpuFrame::Dmabuf(frame) = decoded.frame else {
+                bail!("VA-API made a picture that isn't a DMA-BUF");
+            };
+            if sender.send_in(self.stream, frame)? {
+                icebreak_model::frames::tell();
+            }
+        }
+        Ok(Some(size))
+    }
+
+    /// Lets the decoder go, and the window its buffers.
+    pub(super) fn forget_all(&mut self, sender: &mut FrameSender) -> Result<()> {
+        if let Some(mut decoder) = self.decoder.take() {
+            let ids = decoder
+                .take_forgotten()
+                .into_iter()
+                .chain(decoder.buffers());
+            for id in ids {
+                sender.forget(id)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+pub struct GpuWatch {
+    gpu: Gpu,
+    sender: FrameSender,
+    decoding: Decoding,
 }
 
 impl GpuWatch {
@@ -61,38 +223,21 @@ impl GpuWatch {
 
     /// As [`Self::open`], sending pictures with `sender`.
     fn sending(node: RenderNode, importable: &[(u32, u64)], sender: FrameSender) -> Option<Self> {
-        let capabilities = probed(&node, importable);
-        let decodes = capabilities.codecs(Direction::Decode);
-        tracing::info!(
-            gpu = capabilities.gpu,
-            ?decodes,
-            ten_bit = ?capabilities.ten_bit,
-            "the GPU's video decoders"
-        );
-        CODECS
-            .iter()
-            .any(|&(_, codec)| capabilities.has(codec, Direction::Decode))
-            .then_some(Self {
-                node,
-                capabilities,
-                importable: importable.to_vec(),
-                sender,
-                decoder: None,
-            })
+        Some(Self {
+            gpu: Gpu::new(node, importable)?,
+            sender,
+            decoding: Decoding::new(0),
+        })
     }
 
     /// What this viewer decodes: the GPU's codecs, most wanted first.
     pub(super) fn decodes(&self) -> Vec<Codec> {
-        CODECS
-            .iter()
-            .filter(|&&(_, codec)| self.capabilities.has(codec, Direction::Decode))
-            .map(|&(codec, _)| codec)
-            .collect()
+        self.gpu.decodes()
     }
 
     /// Whether this GPU decodes `codec`.
     pub fn takes(&self, codec: Codec) -> bool {
-        hardware(codec).is_some_and(|codec| self.capabilities.has(codec, Direction::Decode))
+        self.gpu.takes(codec)
     }
 
     /// Whether `error`, from [`Self::decode`], is that this GPU doesn't
@@ -102,7 +247,7 @@ impl GpuWatch {
     }
 
     pub fn engine(&self) -> &str {
-        self.decoder.as_ref().map_or("", |decoder| decoder.engine())
+        self.decoding.engine()
     }
 
     /// Whether the window has left its pictures untaken for a while.
@@ -119,71 +264,14 @@ impl GpuWatch {
         orientation: Orientation,
         show: bool,
     ) -> Result<Option<(u32, u32)>> {
-        let hardware = hardware(codec).context("not a GPU codec")?;
-        if self
-            .decoder
-            .as_ref()
-            .is_none_or(|decoder| decoder.codec() != hardware)
-        {
-            self.forget_all()?;
-            self.decoder = Some(VaapiDecoder::new(&self.node, hardware, &self.importable)?);
-        }
-        let Some(decoder) = self.decoder.as_mut() else {
-            return Ok(None);
-        };
-        let turned = Turned {
-            turns: orientation.turns,
-            flip: orientation.flip,
-        };
-        let decoded = decoder.decode(data, turned);
-        for id in decoder.take_forgotten() {
-            self.sender.forget(id)?;
-        }
-        let decoded = match decoded {
-            Ok(decoded) => decoded,
-            Err(error) => {
-                // A GPU whose pictures the window can't import decodes
-                // nothing more, and the window says the stream can't be
-                // decoded here.
-                if error.downcast_ref::<Unshowable>().is_some() {
-                    tracing::warn!(
-                        error = format!("{error:#}"),
-                        "the window can't show this GPU's pictures"
-                    );
-                    self.capabilities = Capabilities::default();
-                }
-                // Its state may be broken; the next keyframe starts afresh.
-                self.forget_all()?;
-                return Err(error);
-            }
-        };
-        let Some(decoded) = decoded else {
-            return Ok(None);
-        };
-        let size = (decoded.width, decoded.height);
-        if show {
-            let GpuFrame::Dmabuf(frame) = decoded.frame else {
-                bail!("VA-API made a picture that isn't a DMA-BUF");
-            };
-            if self.sender.send(frame)? {
-                icebreak_model::frames::tell();
-            }
-        }
-        Ok(Some(size))
-    }
-
-    /// Lets the decoder go, and the window its buffers.
-    fn forget_all(&mut self) -> Result<()> {
-        if let Some(mut decoder) = self.decoder.take() {
-            let ids = decoder
-                .take_forgotten()
-                .into_iter()
-                .chain(decoder.buffers());
-            for id in ids {
-                self.sender.forget(id)?;
-            }
-        }
-        Ok(())
+        self.decoding.decode(
+            &mut self.gpu,
+            &mut self.sender,
+            codec,
+            data,
+            orientation,
+            show,
+        )
     }
 }
 
@@ -241,7 +329,7 @@ mod tests {
             let Some(mut watch) = GpuWatch::sending(node, &[], FrameSender::new(worker_end)) else {
                 continue;
             };
-            if !watch.capabilities.ten_bit.contains(&VideoCodec::H265) {
+            if !watch.gpu.capabilities.ten_bit.contains(&VideoCodec::H265) {
                 continue;
             }
             let high = ten_bit_recording("stream-h264-10bit.h264");

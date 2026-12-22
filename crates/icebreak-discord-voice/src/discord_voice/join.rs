@@ -10,6 +10,7 @@ use icebreak_discord_voice_net::voice::{Call as DiscordCall, live_microphone};
 use tokio::sync::{broadcast, mpsc, watch};
 
 use super::{LOG, call_name, kind, moved_to, session::CallSession, sounds};
+use crate::discord_video::decodes;
 use crate::{
     discord_audio::{self, Hearing},
     discord_video::Watching as Cameras,
@@ -58,7 +59,9 @@ fn connect<'a>(
     hearing: Arc<Hearing>,
 ) -> Joining<'a> {
     Box::pin(async move {
-        match DiscordCall::connect(&server, guild, &channel, hearing).await {
+        // Discord sends each camera in a codec this computer decodes.
+        let decodes = decodes().await;
+        match DiscordCall::connect_decoding(&server, guild, &channel, hearing, decodes).await {
             Ok(call) => Ok((server, call)),
             Err(error) => Err((Step::Connecting, error)),
         }
@@ -196,10 +199,10 @@ async fn connecting(
     live: &mut broadcast::Receiver<Live>,
 ) -> Result<Option<(VoiceServer, DiscordCall, String)>> {
     let mut joining: Joining<'_> = Box::pin(async {
-        let server = discord
-            .join(guild, channel)
-            .await
-            .map_err(|error| (Step::Asking, error))?;
+        // What this computer decodes is asked at once: the first call waits
+        // for the GPU to say.
+        let (server, _) = tokio::join!(discord.join(guild, channel), decodes());
+        let server = server.map_err(|error| (Step::Asking, error))?;
         connect(server, guild, channel.to_owned(), hearing.clone()).await
     });
     // Where this account is, which someone such as a bot may move it from.

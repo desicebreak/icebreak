@@ -109,7 +109,11 @@ export function voiceMessage(ws: Socket, text: string) {
       }
       if (!ws.data.stream && ws.data.ssrc) {
         ws.data.callKey = key;
-        callCodecs.set(ws.data.ssrc, { name: offered?.name ?? "VP8", payloadType: offered?.payload_type ?? 105 });
+        const decodes = ((d.codecs ?? []) as { name: string; type: string; priority: number; decode?: boolean }[])
+          .filter((codec) => codec.type === "video" && codec.decode !== false)
+          .sort((a, b) => a.priority - b.priority)
+          .map((codec) => codec.name);
+        callCodecs.set(ws.data.ssrc, { name: offered?.name ?? "VP8", payloadType: offered?.payload_type ?? 105, decodes });
         callAudio.set(ws.data.ssrc, { token: ws.data.voiceToken ?? "", packets: 0, undecryptable: 0, silent: 0, voiced: 0, speaking: [], resumed: 0, lost: 0, rtcpCounter: 1 << 20 });
       }
       const watching = ws.data.stream && !ws.data.stream.endsWith(`:${ALICE}`);

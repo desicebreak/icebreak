@@ -293,6 +293,7 @@ impl CallSession<'_> {
             // Only a video's worker, or a watching one, reports these.
             Some(
                 Report::Engines(_)
+                | Report::Decodes(_)
                 | Report::Receiving(_)
                 | Report::Undecodable
                 | Report::Opened { .. }

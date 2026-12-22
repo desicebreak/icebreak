@@ -40,3 +40,7 @@ tracing.workspace = true
 # Tests that play or record start silent stand-ins, not the real devices.
 icebreak-audio = { path = "../icebreak-audio", features = ["discord", "test-fixtures"] }
 rustls.workspace = true
+
+# The GPU camera test names the render node the window draws on.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+icebreak-media-hw = { path = "../icebreak-media-hw" }

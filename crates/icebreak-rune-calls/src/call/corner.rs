@@ -137,10 +137,10 @@ fn layer(w: &Window, tile: &Focus, source: &Source<'_>) -> El {
         .clip_rounded(8.0)
         .child({
             let shown = popout::picture(w, source, width, height);
-            if *tile == Focus::OwnScreen {
-                popout::watch_own(w, shown)
-            } else {
-                shown
+            match tile {
+                Focus::OwnScreen => popout::watch_own(w, shown),
+                Focus::Person(id) => popout::watch_camera(w, id, shown),
+                _ => shown,
             }
         });
     // The title over a shade along its foot, the pills over its corners.

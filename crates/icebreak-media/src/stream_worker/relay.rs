@@ -27,6 +27,7 @@ impl Relay {
             },
             unexpected: match job {
                 Job::Play { .. } => "The video stopped unexpectedly.",
+                Job::Cameras { .. } => "Camera video stopped unexpectedly.",
                 _ => "Screen sharing stopped unexpectedly.",
             },
             ended: false,

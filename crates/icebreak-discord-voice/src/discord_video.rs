@@ -1,8 +1,10 @@
 //! Camera video in Discord calls, over the call's own voice connection.
 //! Icebreak encodes its camera in H264 on the camera's thread, on a GPU on
-//! Linux and with x264 elsewhere, and hands each frame to the call. Everyone else's camera arrives as whole frames, which
-//! one thread decodes into a feed made at the size its tile shows. A camera
-//! whose tile is out of sight isn't asked for, and its decoder goes.
+//! Linux and with x264 elsewhere, and hands each frame to the call. Everyone
+//! else's camera arrives as whole frames, which one thread decodes into its
+//! feed: on Linux on a GPU, in a worker of its own ([`gpu_cameras`]), and
+//! elsewhere on the CPU ([`cpu_cameras`]). A camera whose tile is out of
+//! sight isn't asked for, and its decoder goes.
 
 use std::{
     collections::HashMap,
@@ -16,19 +18,42 @@ use std::{
 use anyhow::Result;
 use icebreak_discord_voice_net::{
     call_video::{CameraSender, VideoFrame},
+    rtp::Codec,
     stream_connection::{Frame, SEND_CODEC},
     voice::Call,
 };
 use tokio::sync::Notify;
 
+mod cpu_cameras;
+#[cfg(target_os = "linux")]
+mod gpu_cameras;
+#[cfg(not(target_os = "linux"))]
+use cpu_cameras as cameras;
+#[cfg(target_os = "linux")]
+use gpu_cameras as cameras;
+
 #[cfg(not(target_os = "linux"))]
 use icebreak_media::encode::{Effort, Encoder};
 use icebreak_media::{
     camera::{self, Camera},
-    decode::Decoder,
     encode::CLOCK,
 };
-use icebreak_model::picture::{Feed, I420, Turn};
+use icebreak_model::picture::Feed;
+#[cfg(not(target_os = "linux"))]
+use icebreak_model::picture::I420;
+
+/// The codecs a call offers to receive cameras in, most wanted first: what
+/// the window's GPU decodes, and VP8.
+#[cfg(target_os = "linux")]
+pub(crate) async fn decodes() -> Vec<Codec> {
+    icebreak_media::stream_worker::camera_decodes().await
+}
+
+/// The codecs a call offers to receive cameras in, most wanted first.
+#[cfg(not(target_os = "linux"))]
+pub(crate) async fn decodes() -> Vec<Codec> {
+    icebreak_discord_voice_net::voice::default_decodes()
+}
 
 /// The camera's bitrate, in kbit/s: about what Discord's clients send 720p
 /// at.
@@ -197,7 +222,7 @@ impl Watching {
             let decoding = feeds.clone();
             if let Err(error) = std::thread::Builder::new()
                 .name("icebreak-discord-video".into())
-                .spawn(move || decode(&frames, &decoding))
+                .spawn(move || cameras::decode(&frames, &decoding))
             {
                 tracing::warn!(%error, "could not start decoding cameras");
             }
@@ -293,81 +318,6 @@ fn step(cameras: usize, pixels: u32) -> u8 {
     step
 }
 
-/// Decodes each camera's frames into its feed, at the size it shows. A
-/// camera gets a decoder when its tile is in sight, from a keyframe, and
-/// loses it when the tile goes.
-fn decode(frames: &Receiver<VideoFrame>, feeds: &Mutex<HashMap<u64, Feed>>) {
-    // Each camera's decoder, the feed it writes, and the sink writing it.
-    type Sink = Box<dyn FnMut(&I420<'_>, Turn) + Send>;
-    let mut decoders: HashMap<u64, (Decoder, Feed, Sink)> = HashMap::new();
-    let mut pruned = Instant::now();
-    loop {
-        match frames.recv_timeout(PRUNE) {
-            Ok(frame) => {
-                let feed = lock(feeds)
-                    .get(&frame.user)
-                    .filter(|feed| feed.shown_at().is_some())
-                    .cloned();
-                let Some(feed) = feed else {
-                    decoders.remove(&frame.user);
-                    continue;
-                };
-                let current = decoders
-                    .get(&frame.user)
-                    .is_some_and(|(decoder, shown, _)| {
-                        decoder.codec() == frame.codec && *shown == feed
-                    });
-                if !current {
-                    decoders.remove(&frame.user);
-                    // A decoder starts from a keyframe.
-                    if !frame.keyframe {
-                        continue;
-                    }
-                    // One thread each: a tile is small, and every thread
-                    // keeps frames of its own.
-                    match Decoder::with_threads(frame.codec, 1) {
-                        Ok(decoder) => {
-                            let sink = Box::new(feed.turning_sink(false));
-                            decoders.insert(frame.user, (decoder, feed, sink));
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, "could not decode a camera");
-                            continue;
-                        }
-                    }
-                }
-                let Some((decoder, _, sink)) = decoders.get_mut(&frame.user) else {
-                    continue;
-                };
-                // A phone films on its side, and says how to turn it.
-                let turn = Turn {
-                    turns: frame.orientation.turns,
-                    flip: frame.orientation.flip,
-                };
-                match decoder.decode(&frame.data) {
-                    Ok(Some(picture)) => sink(&picture.i420(), turn),
-                    Ok(None) => {}
-                    Err(error) => {
-                        tracing::debug!(%error, "dropped a camera's decoder");
-                        decoders.remove(&frame.user);
-                    }
-                }
-            }
-            Err(RecvTimeoutError::Timeout) => {}
-            Err(RecvTimeoutError::Disconnected) => return,
-        }
-        if pruned.elapsed() >= PRUNE {
-            pruned = Instant::now();
-            let feeds = lock(feeds);
-            decoders.retain(|user, (_, shown, _)| {
-                feeds
-                    .get(user)
-                    .is_some_and(|feed| feed == shown && feed.shown_at().is_some())
-            });
-        }
-    }
-}
-
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
@@ -377,6 +327,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use icebreak_model::picture::{I420, Turn};
 
     #[test]
     fn cameras_are_asked_for_as_discords_desktop_app_asks() {

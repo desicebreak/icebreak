@@ -183,6 +183,8 @@ fn alone(snapshot: &Snapshot, channel: &str, me: &str) -> bool {
         .all(|member| member.user_id == me)
 }
 
+#[cfg(all(test, target_os = "linux"))]
+mod gpu_camera_tests;
 #[cfg(test)]
 mod tests;
 

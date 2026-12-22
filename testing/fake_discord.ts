@@ -79,8 +79,11 @@
 // and GET /_control/discovery-drop counts those lost and answered. POST
 // /_control/camera turns Bob's camera on in the call he's in, and with ?off
 // off again; ?who=carol or dave turns theirs. Calls
-// connected there hear of it with op 12, and get the recording, or the
-// Annex B file FAKE_DISCORD_CAMERA names, once they ask with op 15. Alice's camera
+// connected there hear of it with op 12, and get the recording in the codec
+// the call decodes first (what GET /_control/call-video lists under
+// decodes; ?codec=vp8 sends every camera in VP8, as a sender that insists
+// on it, and a bare ?codec= ends that), or, once they ask with op 15, the
+// H264 Annex B file FAKE_DISCORD_CAMERA names. Alice's camera
 // is decrypted and its frames counted; GET /_control/call-video lists what
 // each call connection sent and asked for.
 // A Go Live stream's video is decrypted and its frames and keyframes

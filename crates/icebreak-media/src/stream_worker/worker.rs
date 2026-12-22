@@ -272,6 +272,16 @@ impl Worker {
         self.control(&Control::Switch(picked(source)))
     }
 
+    /// A worker process's standard input, for a job that takes more than
+    /// lines.
+    #[cfg(target_os = "linux")]
+    pub(super) fn input(&mut self) -> Result<&mut dyn std::io::Write> {
+        match &mut self.0 {
+            Running::Process(process) => Ok(process.input()?),
+            Running::Thread(_) => bail!("this worker runs on a thread"),
+        }
+    }
+
     pub(super) fn control(&mut self, control: &Control) -> Result<()> {
         match &mut self.0 {
             Running::Process(process) => process.tell(control),

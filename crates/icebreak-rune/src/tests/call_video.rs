@@ -446,3 +446,65 @@ fn a_stream_nothing_here_decodes_says_so() {
         "the tile says the video can't be decoded"
     );
 }
+
+/// Someone else's camera is asked for, and so decoded, only while its tile
+/// shows: not under a page that covers the window, nor while another tile
+/// is in full screen.
+#[test]
+fn a_camera_is_asked_for_only_while_it_shows() {
+    let mut rt = stage_watching_alice();
+    settle(&mut rt);
+    let feed = rt.state.client.state().voice.participants[0]
+        .video
+        .clone()
+        .expect("Alice films");
+    assert!(feed.shown_at().is_some(), "its tile shows");
+
+    rt.state.settings.open = true;
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(feed.shown_at().is_none(), "Settings covers the window");
+    rt.state.settings.open = false;
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(feed.shown_at().is_some(), "shown again");
+
+    press(&mut rt, "voice/watching/u1");
+    press(&mut rt, "stage/full");
+    settle(&mut rt);
+    assert!(rt.find("voice/video/u1").is_none(), "only the stream shows");
+    assert!(feed.shown_at().is_none(), "the camera is out of sight");
+    press(&mut rt, "stage/full");
+    settle(&mut rt);
+    assert!(feed.shown_at().is_some(), "back in the strip");
+}
+
+/// A camera that comes in a codec nothing here decodes, as VP9 does on a GPU
+/// without it, says so on its tile in place of a picture.
+#[test]
+fn a_camera_nothing_here_decodes_says_so() {
+    let mut rt = stage_watching_alice();
+    settle(&mut rt);
+    let feed = rt.state.client.state().voice.participants[0]
+        .video
+        .clone()
+        .expect("Alice films");
+    let words = "This stream's video can't be decoded on this computer.";
+    let says = |rt: &rune::Runtime<icebreak_rune_kit::window::Window>| {
+        rt.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some(words) && !e.exiting)
+    };
+    assert!(!says(&rt), "nothing wrong yet");
+
+    feed.set_undecodable(true);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(says(&rt), "the camera's tile says so");
+
+    // A camera that decodes again shows no note.
+    feed.set_undecodable(false);
+    rt.invalidate();
+    settle(&mut rt);
+    assert!(!says(&rt), "the note goes with the cause");
+}

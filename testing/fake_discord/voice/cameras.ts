@@ -18,7 +18,12 @@ export const filmers: Record<string, { user: string; ssrc: number }> = {
 
 /** The video codec each call connection offered to encode, and its payload
  *  type, by its SSRC; a resumed session keeps it. */
-export const callCodecs = new Map<number, { name: string; payloadType: number }>();
+export const callCodecs = new Map<number, { name: string; payloadType: number; decodes: string[] }>();
+
+/** The codec every camera is sent in whatever a viewer decodes, as when a
+ *  sender insists on it; set by POST /_control/camera?codec=, or off with
+ *  ?codec=. */
+export const forcedCamera = { codec: undefined as string | undefined };
 
 /** What each call connection last asked for with op 15, by its SSRC. */
 export const callWants = new Map<number, unknown>();
@@ -90,8 +95,9 @@ export function sendCameras(ws: Socket, wants: any) {
     const id = `${ws.data.ssrc}:${video}`;
     let watcher = cameraWatchers.get(id);
     if (quality > 0 && !watcher?.sending) {
-      const codec = (callCodecs.get(ws.data.ssrc!)?.name ?? "VP8").toLowerCase();
+      const codec = cameraCodec(ws.data.ssrc!);
       watcher ??= { stream: "call", codec, framesSent: 0, soundsSent: 0, keyframeRequests: 0, repairs: cameraRepairs, sending: false };
+      watcher.codec = codec;
       cameraWatchers.set(id, watcher);
       watcher.sending = true;
       viewerKeys.set(ws.data.ssrc!, ws.data.callKey!);
@@ -112,7 +118,7 @@ export function receiveCallCamera(ws: Socket, d: any) {
     return;
   }
   if (callCameras.has(video)) return;
-  const codec = callCodecs.get(ssrc) ?? { name: "VP8", payloadType: 105 };
+  const codec = callCodecs.get(ssrc) ?? { name: "VP8", payloadType: 105, decodes: [] };
   const record = {
     stream: `call:${ws.data.voiceToken}`, key: ws.data.callKey!, mode: "aead_aes256_gcm_rtpsize",
     announced: d.streams?.[0]?.max_resolution ?? null,
@@ -127,4 +133,13 @@ export function receiveCallCamera(ws: Socket, d: any) {
   };
   callCameras.set(video, record);
   receivedRtx.set(Number(d.rtx_ssrc ?? video + 1), record);
+}
+
+/** The codec a camera is sent to the call connection `ssrc` in: as Discord
+ *  picks one every viewer decodes, the viewer's most wanted, or what it
+ *  encodes when it decodes no video at all. */
+export function cameraCodec(ssrc: number): string {
+  const call = callCodecs.get(ssrc);
+  // FAKE_DISCORD_CAMERA is an H264 file, so its cameras are H264.
+  return (forcedCamera.codec ?? (cameraRecording ? "H264" : call?.decodes[0]) ?? call?.name ?? "VP8").toLowerCase();
 }
