@@ -1,8 +1,9 @@
 //! Member artwork. Request stills for the visible rows and the moving
 //! versions only for the row under the pointer.
 use super::{ChatMember, El, Window, el, rgb, row, text, type_};
+use icebreak_model::chat::Nameplate;
 use icebreak_rune_kit::pictures::image_fit;
-use rune::SurfaceFit;
+use rune::{Color, SurfaceFit};
 
 pub(super) fn urls<'a>(w: &Window, member: &'a ChatMember) -> impl Iterator<Item = &'a str> {
     [
@@ -45,6 +46,56 @@ fn picture(w: &Window, address: &str, moving: bool) -> Option<(El, f32)> {
     Some((image_fit(source, SurfaceFit::Fill)?, aspect))
 }
 
+/// `item`, `height` tall on `ground`, over `plate`: its palette's wash and
+/// its picture at the right end, dimmed enough to keep the words readable.
+pub fn plate(
+    w: &Window,
+    plate: &Nameplate,
+    mut item: El,
+    height: f32,
+    ground: Color,
+    moving: bool,
+) -> El {
+    if let Some([dark, light]) = plate.colors {
+        let tint = rgb(if w.look.chat.luminance() < 0.5 {
+            dark
+        } else {
+            light
+        });
+        item = item.linear_gradient(
+            std::f32::consts::FRAC_PI_2,
+            [(0., tint.alpha(0.06)), (1., tint.alpha(0.52))],
+        );
+    }
+    if let Some((art, aspect)) = picture(w, &plate.picture, moving) {
+        // Keep text readable even on a bright full-width collectible.
+        item = item.child(
+            row()
+                .key("member/plate")
+                .absolute(0., 0.)
+                .w_full()
+                .h(height)
+                .justify_end()
+                .child(art.size(height * aspect, height).radius(6.))
+                .child(
+                    el().absolute(0., 0.)
+                        .w_full()
+                        .h(height)
+                        .radius(6.)
+                        .linear_gradient(
+                            std::f32::consts::FRAC_PI_2,
+                            [
+                                (0., ground.alpha(0.7)),
+                                (0.66, ground.alpha(0.8)),
+                                (1., ground.alpha(0.35)),
+                            ],
+                        ),
+                ),
+        );
+    }
+    item
+}
+
 pub(super) fn adorn(w: &Window, member: &ChatMember, mut item: El, mut face: El) -> (El, El) {
     let plate = member
         .nameplate
@@ -63,48 +114,12 @@ pub(super) fn adorn(w: &Window, member: &ChatMember, mut item: El, mut face: El)
                 .as_ref()
                 .is_some_and(|p| p.profile.id == member.id));
     if let Some(plate) = plate {
-        if let Some([dark, light]) = plate.colors {
-            let tint = rgb(if w.look.chat.luminance() < 0.5 {
-                dark
-            } else {
-                light
-            });
-            item = item.linear_gradient(
-                std::f32::consts::FRAC_PI_2,
-                [(0., tint.alpha(0.06)), (1., tint.alpha(0.52))],
-            );
-        }
-        if let Some((art, aspect)) = picture(w, &plate.picture, moving) {
-            // Keep text readable even on a bright full-width collectible.
-            let background = if w.compact() {
-                w.look.sidebar
-            } else {
-                w.look.chat
-            };
-            item = item.child(
-                row()
-                    .key("member/plate")
-                    .absolute(0., 0.)
-                    .w_full()
-                    .h(40.)
-                    .justify_end()
-                    .child(art.size(40. * aspect, 40.).radius(6.))
-                    .child(
-                        el().absolute(0., 0.)
-                            .w_full()
-                            .h(40.)
-                            .radius(6.)
-                            .linear_gradient(
-                                std::f32::consts::FRAC_PI_2,
-                                [
-                                    (0., background.alpha(0.7)),
-                                    (0.66, background.alpha(0.8)),
-                                    (1., background.alpha(0.35)),
-                                ],
-                            ),
-                    ),
-            );
-        }
+        let ground = if w.compact() {
+            w.look.sidebar
+        } else {
+            w.look.chat
+        };
+        item = self::plate(w, plate, item, 40., ground, moving);
     }
     if let Some(url) = frame
         && let Some((art, _)) = picture(w, url, moving)

@@ -2,7 +2,9 @@
 //! list, cache only the extra heading positions, never copies of members.
 
 pub(crate) mod art;
-pub use art::{styled, tag_chip};
+mod row_line;
+
+pub use art::{plate as nameplate, styled, tag_chip};
 
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
@@ -25,7 +27,7 @@ use icebreak_rune_kit::{
 use icebreak_rune_plugins_ui::look::Sized;
 
 pub const WIDTH: f32 = 264.0;
-const HEIGHT: f32 = 42.0;
+const HEIGHT: f32 = 43.0;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
@@ -63,7 +65,7 @@ pub fn view(w: &Window) -> El {
                         row()
                             .h(HEIGHT)
                             .w_full()
-                            .px(4.)
+                            .px(8.)
                             .pt(16.)
                             .gap(4.)
                             .items_center()
@@ -79,10 +81,10 @@ pub fn view(w: &Window) -> El {
                     Line::Waiting => row()
                         .h(HEIGHT)
                         .w_full()
-                        .px(10.0)
-                        .gap(10.0)
+                        .px(8.0)
+                        .gap(12.0)
                         .items_center()
-                        .child(el().size(30.0, 30.0).radius(15.0).fill(w.look.raised))
+                        .child(el().size(32.0, 32.0).radius(16.0).fill(w.look.raised))
                         .child(el().size(100.0, 10.0).radius(5.0).fill(w.look.raised)),
                 },
             )
@@ -118,7 +120,7 @@ pub fn view(w: &Window) -> El {
             .grow(1.0)
             .min_h(0.0)
             .w_full()
-            .px(12.0)
+            .px(8.0)
             .scroll(ScrollSpec {
                 stick_bottom: false,
             })
@@ -315,13 +317,11 @@ fn person(w: &Window, member: &ChatMember) -> El {
     if let Some(activity) = &member.activity {
         let plated = member.nameplate.is_some() && w.prefs.flag("nameplates", true);
         let ink = if plated { look.secondary } else { look.muted };
-        details = details.child(
-            icebreak_rune_kit::status_text::view(w, activity, ink).pr(if plated {
-                40.
-            } else {
-                0.
-            }),
-        );
+        details = details.child(row_line::view(w, member, activity, ink).pr(if plated {
+            40.
+        } else {
+            0.
+        }));
     }
     let user = member.id.clone();
     let menu_user = member.id.clone();
@@ -331,9 +331,9 @@ fn person(w: &Window, member: &ChatMember) -> El {
         .focusable(true)
         .w_full()
         .h(40.)
-        .px(4.)
+        .px(8.)
         .items_center()
-        .gap(10.)
+        .gap(12.)
         .radius(6.0)
         .hover(look.hover);
     let (item, face) = art::adorn(w, member, item, face);

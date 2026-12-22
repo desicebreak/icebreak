@@ -15,7 +15,9 @@ offline a ring, and mobile-only a phone.
 - The member list (`crates/icebreak-rune-people/src/members.rs`) shows role groups with
   their counts, the offline section, each member's decoration, nameplate,
   display name colours, server tag, role icon, boosting gem, timeout clock
-  and activity line. Role gradients take priority over display name colours.
+  and activity line. A custom status with words takes that line; otherwise a
+  game being played shows as a green controller and its name, an emoji-only
+  status after it. Role gradients take priority over display name colours.
   Appearance controls decorations, nameplates, tags and colour treatments.
   The window requests stills for visible members and asks for moving
   collectibles on hover when animation is enabled.

@@ -11,7 +11,7 @@ use icebreak_text::{
     clock,
     i18n::{fill, tr},
 };
-use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
+use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 use std::rc::Rc;
 
 use icebreak_rune_kit::widgets::avatar;
@@ -185,15 +185,14 @@ pub fn panel(w: &Window) -> Option<El> {
         .key("activity/head")
         .w_full()
         .h(32.0)
-        .px(4.0)
-        .gap(4.0)
+        .px(8.0)
         .items_center()
         .radius(4.0)
         .child(
             text(fill(tr("Activity \u{2014} {}"), &[&total]))
                 .font(rune::TextStyle::new(14., 600.))
                 .color(look.muted)
-                .grow(1.0)
+                .shrink()
                 .truncate(),
         )
         .child(
@@ -203,7 +202,7 @@ pub fn panel(w: &Window) -> Option<El> {
                 .label(eye)
                 .focusable(true)
                 .help(eye)
-                .size(24.0, 24.0)
+                .size(22.0, 24.0)
                 .center()
                 .radius(4.0)
                 .hover(look.hover)
@@ -218,6 +217,7 @@ pub fn panel(w: &Window) -> Option<El> {
         );
     if opens {
         head = head
+            .child(el().grow(1.0))
             .role("button")
             .label(tr("Activity"))
             .focusable(true)
@@ -241,7 +241,7 @@ pub fn panel(w: &Window) -> Option<El> {
     let panel = col()
         .key("activity")
         .w_full()
-        .px(12.)
+        .px(8.)
         .pt(14.)
         .gap(4.)
         .child(head);
@@ -250,7 +250,8 @@ pub fn panel(w: &Window) -> Option<El> {
     }
     // Leave room for members even with a long feed or a short window.
     const PITCH: f32 = 78.;
-    let height = (shown as f32 * PITCH).min((w.mobile.layout().height * 0.45).max(PITCH));
+    // Cards sit 8 apart; the last has nothing under it.
+    let height = (shown as f32 * PITCH - 8.).min((w.mobile.layout().height * 0.45).max(PITCH));
     let cards = Rc::new(cards);
     let keys = cards.clone();
     let rows = cards.clone();
@@ -262,7 +263,10 @@ pub fn panel(w: &Window) -> Option<El> {
             shown,
             PITCH,
             move |_: &Window, i| format!("activity/slot/{i}/{}", keys[i].id).into(),
-            move |w: &Window, i| col().w_full().h(PITCH).child(card_row(w, &rows[i])),
+            move |w: &Window, i| {
+                let slot = if i + 1 == shown { PITCH - 8. } else { PITCH };
+                col().w_full().h(slot).child(card_row(w, &rows[i]))
+            },
         )
         .on_visible_rows(move |w: &mut Window, range| {
             let urls = w.missing(
@@ -304,6 +308,7 @@ fn card_row(w: &Window, card: &Card) -> El {
     let user = card.id.clone();
     let byline = row()
         .w_full()
+        .mb(4.)
         .gap(5.)
         .items_center()
         .child(avatar(
@@ -325,7 +330,6 @@ fn card_row(w: &Window, card: &Card) -> El {
         .grow(1.)
         .shrink()
         .min_w(0.)
-        .gap(2.)
         .child(byline)
         .child(
             text(&card.game)
@@ -360,6 +364,7 @@ fn card_row(w: &Window, card: &Card) -> El {
         .items_center()
         .radius(8.)
         .fill(look.raised)
+        .border(1., look.line)
         .hover(look.hover)
         .child(details)
         .child(art.key("activity/art"))
