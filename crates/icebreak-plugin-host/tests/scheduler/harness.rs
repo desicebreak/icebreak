@@ -221,6 +221,12 @@ impl Harness {
         *lock(&self.fake.sleep) = duration;
     }
 
+    /// Has every call wait `duration` off the processor, as on a machine too
+    /// busy to run it.
+    pub(super) fn starved(&self, duration: Duration) {
+        *lock(&self.fake.starved) = duration;
+    }
+
     /// Has every call wait `duration` on a host call first.
     pub(super) fn held_by_host(&self, duration: Duration) {
         *lock(&self.fake.held) = duration;
@@ -395,8 +401,10 @@ pub(super) struct FakeLog {
     /// How long each call takes, to run past a deadline.
     pub(super) sleep: Mutex<Duration>,
     /// How long each call is held by a host call it waits on, before its own
-    /// `sleep`: what a guest's `ib_call` does while Icebreak is slow to answer.
+    /// `sleep`: what a guest's `icebreak.call` does while Icebreak is slow to answer.
     pub(super) held: Mutex<Duration>,
+    /// How long every call is kept off the processor.
+    pub(super) starved: Mutex<Duration>,
     /// Where the runtime would report a guest's waits; the scheduler installs
     /// it, and a test writes through it the way a guest's host call does.
     pub(super) waits: Mutex<Option<Waits>>,
@@ -426,8 +434,13 @@ impl FakeLog {
         }
         let sleep = *lock(&self.sleep);
         if !sleep.is_zero() {
-            thread::sleep(sleep);
+            // Running, as a slow guest does: one asleep isn't charged.
+            let started = Instant::now();
+            while started.elapsed() < sleep {
+                std::hint::spin_loop();
+            }
         }
+        thread::sleep(*lock(&self.starved));
         {
             let mut holding = lock(&self.holding);
             while *holding {

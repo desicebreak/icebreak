@@ -52,7 +52,6 @@ fn probes_each_gpu() {
             capabilities.codecs(Direction::Encode)
         );
         assert_eq!(capabilities.gpu, node.label());
-        assert!(!capabilities.has(VideoCodec::Vp8, Direction::Decode));
     }
 }
 
@@ -159,6 +158,19 @@ fn decodes_vp9_on_the_gpu() {
         180,
         &units(VideoCodec::Vp9, &file),
         0xe19c_3ec4_2001_d3f7,
+    );
+}
+
+/// Only the few GPUs that decode VP8 in hardware run this; the rest say so
+/// and pass. VP8's decoding is exact, so the hash is FFmpeg's.
+#[test]
+fn decodes_vp8_on_the_gpu() {
+    let file = recording(VideoCodec::Vp8);
+    decodes(
+        VideoCodec::Vp8,
+        180,
+        &units(VideoCodec::Vp8, &file),
+        0x1965_bed9_c275_ad5c,
     );
 }
 

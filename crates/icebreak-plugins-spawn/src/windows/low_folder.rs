@@ -76,7 +76,7 @@ impl LowFolder {
 /// high-entropy ASLR; strict handle checks (a bad handle is an exception, not
 /// a silent success); no extension points (AppInit DLLs, IMEs, Winsock
 /// providers); images from the system only (no remote, no Low-labelled,
-/// System32 first); no dynamic code (Luau runs bytecode with no JIT); no fonts.
+/// System32 first); no dynamic code (QuickJS runs bytecode with no JIT); no fonts.
 /// Not here: win32k lockdown and Microsoft-signed images only, which the helper
 /// sets on itself once its own startup is past (`sandbox/windows.rs`).
 pub const CREATION_MITIGATIONS: u64 = DEP_ENABLE

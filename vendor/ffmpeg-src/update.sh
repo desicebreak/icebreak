@@ -12,18 +12,18 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
-FFMPEG_VERSION=9.0.2
-FFMPEG_SHA256=8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e
+FFMPEG_VERSION=9.1
+FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 # 12.0 needs NVIDIA's driver 520 or newer; newer headers raise that.
 NVH_VERSION=12.0.16.1
 NVH_SHA256=bfb3306f22c169fedcfc5489b344f414089eec796ffd528412677b0c872bc6e2
 # The oldest FFmpeg takes: the driver's AMF runtime must be as new.
 AMF_VERSION=1.5.2
 AMF_SHA256=d3c12eb324edf05e214608b6a395a51dd95770ed9d45520185d6c3a206811c99
-# Hardware encoders, and the HEVC decoder for watching H265 streams, which
-# libwebrtc's FFmpeg lacks: the libraries hold nothing else.
+# Hardware encoders, libx264 on Windows x64 and the HEVC decoder that
+# libwebrtc's FFmpeg lacks.
 LINUX_ENCODERS=h264_nvenc,hevc_nvenc,av1_nvenc,h264_vaapi,hevc_vaapi,av1_vaapi
-WINDOWS_ENCODERS=h264_nvenc,hevc_nvenc,av1_nvenc,h264_amf,hevc_amf,av1_amf
+WINDOWS_ENCODERS=libx264,h264_nvenc,hevc_nvenc,av1_nvenc,h264_amf,hevc_amf,av1_amf
 COMMON=(--disable-everything --disable-programs --disable-doc --disable-network
   --disable-autodetect --disable-avformat --disable-avdevice --disable-swscale
   --disable-swresample --disable-avfilter --disable-iconv
@@ -71,7 +71,7 @@ build() {  # target, nm, then configure's arguments
   shift 2
   mkdir -p "$out"
   (cd "$out" && bash "$src/configure" "${COMMON[@]}" "$@" >/dev/null)
-  make -s -C "$out" -j"$(nproc)" >/dev/null
+  make -s -C "$out" -j"${JOBS:-$(nproc)}" >/dev/null
   local gen=$work/gen/$target
   mkdir -p "$gen/libavutil" "$gen/libavcodec"
   cp "$out/config.h" "$out/config_components.h" "$out/config.asm" "$gen/"
@@ -106,7 +106,7 @@ build() {  # target, nm, then configure's arguments
   # x86-64 doesn't need and which would be one more library to install.
   sed -n 's/^EXTRALIBS\(-avcodec\|-avutil\)\{0,1\}=//p' "$out/ffbuild/config.mak" | tr ' ' '\n' |
     sed -n -e 's/^-l//p' -e 's/\.lib$//p' -e 's/^-pthread$/pthread/p' |
-    grep -vxE 'va|va-drm|atomic' | sort -u > "$gen/libs.txt"
+    grep -vxE 'va|va-drm|atomic|libx264|x264' | sort -u > "$gen/libs.txt"
   # Archives as on Linux, libraries as on Windows.
   local libraries=() library
   for library in libavcodec/libavcodec.a libavutil/libavutil.a libavcodec/avcodec.lib libavutil/avutil.lib; do
@@ -131,13 +131,31 @@ printf '%s\n' '#!/usr/bin/env bash' \
   'exec llvm-lib "$@"' > "$work/bin/lib"
 chmod +x "$work/bin/lib"
 (
+  # Use the same 8-bit static library as the native build. No target
+  # executable has to run on the generation host.
+  mkdir "$work/x264"
+  cp -r "$root/vendor/x264-src"/{Cargo.toml,build.rs,src,x264} "$work/x264/"
+  printf '\n[profile.fast]\ninherits = "dev"\n' >> "$work/x264/Cargo.toml"
+  cd "$root"
+  nix develop "path:$root/nix#windows" --command env RUSTFLAGS=-Ctarget-feature=+crt-static cargo xwin build --profile fast \
+    --target x86_64-pc-windows-msvc --target-dir "$work/target" --manifest-path "$work/x264/Cargo.toml"
+  xlib=$(find "$work/target" -name x264.lib -print -quit)
+  xdir=$(dirname "${xlib:?missing x264.lib}")
+  ln -sf "$xlib" "$xdir/libx264.lib"
+  cat > "$work/x264.pc" <<'PC'
+Name: x264
+Description: Icebreak static H.264 encoder
+Version: 0.164
+Libs: -lx264
+PC
+  export PKG_CONFIG_PATH="$work:$PKG_CONFIG_PATH"
   export PATH=$work/bin:$PATH
-  export INCLUDE="$work/nvh/include;$work/amf;$xwin/crt/include;$xwin/sdk/include/ucrt;$xwin/sdk/include/um;$xwin/sdk/include/shared"
-  export LIB="$xwin/crt/lib/x86_64;$xwin/sdk/lib/um/x86_64;$xwin/sdk/lib/ucrt/x86_64"
+  export INCLUDE="$xdir/include;$work/nvh/include;$work/amf;$xwin/crt/include;$xwin/sdk/include/ucrt;$xwin/sdk/include/um;$xwin/sdk/include/shared"
+  export LIB="$xdir;$xwin/crt/lib/x86_64;$xwin/sdk/lib/um/x86_64;$xwin/sdk/lib/ucrt/x86_64"
   windows="clang-cl --target=x86_64-pc-windows-msvc"
   build windows-x86_64 llvm-nm --toolchain=msvc --cc="$windows" --cxx="$windows" --ld=lld-link \
     --ar=lib --nm=llvm-nm --target-os=win64 --arch=x86_64 --enable-cross-compile \
-    --enable-ffnvcodec --enable-nvenc --enable-amf --enable-encoder="$WINDOWS_ENCODERS" \
+    --enable-ffnvcodec --enable-nvenc --enable-amf --enable-gpl --enable-libx264 --enable-encoder="$WINDOWS_ENCODERS" \
     --enable-decoder=hevc
 )
 
@@ -148,13 +166,13 @@ fi
 
 # The trimmed source: FFmpeg's files the builds read, and its licenses.
 rm -rf "$here/ffmpeg" "$here/include" "$here/gen"
-sed -n 's|^src/||p' "$work/read.txt" | sort -u | while read -r file; do
+sed -n 's|^\(\./\)\?src/||p' "$work/read.txt" | sort -u | while read -r file; do
   mkdir -p "$here/ffmpeg/$(dirname "$file")"
   cp "$src/$file" "$here/ffmpeg/$file"
 done
-cp "$src"/{COPYING.LGPLv2.1,LICENSE.md,CREDITS,VERSION} "$here/ffmpeg/"
+cp "$src"/{COPYING.LGPLv2.1,COPYING.GPLv2,LICENSE.md,CREDITS,FF_VERSION} "$here/ffmpeg/"
 for change in "$here"/patches/*.patch "$root/nix/vaapi-bitrate-without-idr.patch"; do
-  patch -s -d "$here/ffmpeg" -p1 < "$change"
+  patch --no-backup-if-mismatch -s -d "$here/ffmpeg" -p1 < "$change"
 done
 # Headers from outside FFmpeg: NVIDIA's loader, the AMF headers the Windows
 # build read, and libva's API.

@@ -20,7 +20,7 @@ pkgs.stdenv.mkDerivation {
     "--enable-demuxer=aac,flac,matroska,mov,mp3,ogg,wav"
     "--enable-parser=av1,hevc,aac,flac,h264,mpegaudio,opus,vorbis,vp9"
     "--enable-swresample" "--enable-vaapi" "--enable-encoder=h264_vaapi"
-    "--enable-hwaccel=h264_vaapi,hevc_vaapi,av1_vaapi,vp9_vaapi"
-    "--enable-decoder=hevc,av1,vp9,h264,aac,flac,mp3,vorbis,opus,pcm_alaw,pcm_f32le,pcm_mulaw,pcm_s16be,pcm_s16le,pcm_s24be,pcm_s24le,pcm_s32le,pcm_u8"
+    "--enable-hwaccel=h264_vaapi,hevc_vaapi,av1_vaapi,vp9_vaapi,vp8_vaapi"
+    "--enable-decoder=hevc,av1,vp9,vp8,h264,aac,flac,mp3,vorbis,opus,pcm_alaw,pcm_f32le,pcm_mulaw,pcm_s16be,pcm_s16le,pcm_s24be,pcm_s24le,pcm_s32le,pcm_u8"
   ];
 }

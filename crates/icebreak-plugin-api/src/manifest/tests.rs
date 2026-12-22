@@ -5,7 +5,7 @@ api = 1
 id = "com.example.word-filter"
 name = "Word Filter"
 version = "1.4.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 limits = { memory_pages = 128 }
 activation = { on = ["event:message_create", "command"] }
 
@@ -107,10 +107,16 @@ fn refuses_a_newer_api() {
 }
 
 #[test]
+fn an_entry_is_a_javascript_file() {
+    let error = PluginManifest::parse(&WORD_FILTER.replace("plugin.js", "plugin.ts")).unwrap_err();
+    assert!(matches!(error, ManifestError::EntryNotJavaScript));
+}
+
+#[test]
 fn a_powerful_field_goes_with_its_capability_and_says_something_agreeable() {
     let with = |permissions: &str| {
         PluginManifest::parse(&format!(
-            "api = 1\nid = \"com.example.p\"\nname = \"P\"\nversion = \"1.0.0\"\nentry = \"p.luau\"\n[permissions]\n{permissions}\n"
+            "api = 1\nid = \"com.example.p\"\nname = \"P\"\nversion = \"1.0.0\"\nentry = \"p.js\"\n[permissions]\n{permissions}\n"
         ))
     };
     assert!(matches!(
@@ -177,7 +183,7 @@ fn a_powerful_field_goes_with_its_capability_and_says_something_agreeable() {
 fn an_offer_names_its_link_hosts_and_schemes_and_web_pictures_their_hosts() {
     let with = |permissions: &str| {
         PluginManifest::parse(&format!(
-            "api = 1\nid = \"com.example.p\"\nname = \"P\"\nversion = \"1.0.0\"\nentry = \"p.luau\"\n[permissions]\n{permissions}\n"
+            "api = 1\nid = \"com.example.p\"\nname = \"P\"\nversion = \"1.0.0\"\nentry = \"p.js\"\n[permissions]\n{permissions}\n"
         ))
     };
     assert!(matches!(
@@ -217,8 +223,8 @@ fn the_example_plugins_manifests_are_ones_icebreak_reads() {
 
 #[test]
 fn refuses_a_path_out_of_the_plugin() {
-    for entry in ["../plugin.luau", "/plugin.luau", "a/../../plugin.luau"] {
-        let text = WORD_FILTER.replace("\"plugin.luau\"", &format!("\"{entry}\""));
+    for entry in ["../plugin.js", "/plugin.js", "a/../../plugin.js"] {
+        let text = WORD_FILTER.replace("\"plugin.js\"", &format!("\"{entry}\""));
         assert!(
             matches!(
                 PluginManifest::parse(&text),
@@ -442,7 +448,7 @@ fn requirements_admit_what_they_should() {
 fn an_oauth_service_needs_its_capability_and_addresses_icebreak_can_use() {
     let with = |capabilities: &str, oauth: &str| {
         PluginManifest::parse(&format!(
-            "api = 1\nid = \"com.example.o\"\nname = \"O\"\nversion = \"1.0.0\"\nentry = \"o.luau\"\n\
+            "api = 1\nid = \"com.example.o\"\nname = \"O\"\nversion = \"1.0.0\"\nentry = \"o.js\"\n\
                  permissions = {{ capabilities = [{capabilities}] }}\noauth = {oauth}\n"
         ))
     };
@@ -496,7 +502,7 @@ api = 1
 id = "com.example.o"
 name = "O"
 version = "1.0.0"
-entry = "o.luau"
+entry = "o.js"
 permissions = { capabilities = ["oauth.login"] }
 settings = [{ key = "app", type = "string", label = "Your Spotify app's client id" }]
 oauth = [{ provider = "spotify", client_id_setting = "app" }]
@@ -510,7 +516,7 @@ oauth = [{ provider = "spotify", client_id_setting = "app" }]
 fn keybinds_and_sounds_need_their_capability_and_their_names() {
     let with = |permissions: &str, rest: &str| {
         PluginManifest::parse(&format!(
-            "api = 1\nid = \"com.example.k\"\nname = \"K\"\nversion = \"1.0.0\"\nentry = \"k.luau\"\n\
+            "api = 1\nid = \"com.example.k\"\nname = \"K\"\nversion = \"1.0.0\"\nentry = \"k.js\"\n\
                  assets = {{ ding = \"ding.wav\" }}\npermissions = {permissions}\n{rest}\n"
         ))
     };

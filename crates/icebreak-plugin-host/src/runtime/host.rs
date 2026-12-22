@@ -1,16 +1,16 @@
-//! The two host functions a guest may call (`ib_call` and `ib_post`), and
+//! The two host functions a guest may call (`icebreak.call` and `icebreak.post`), and
 //! where their requests go.
 //!
 //! Everything a call can reach — storage, the network gate, a timer, a consent
-//! dialog — belongs to the parent. `ib_call` waits for the parent's answer
+//! dialog — belongs to the parent. `icebreak.call` waits for the parent's answer
 //! when it is one the parent gives at once, up to the deadline of the export
 //! it is in (see `backend::answers`), so a plain read returns its value; a
 //! call whose answer waits on the network, a person or another plugin answers
 //! `HostReturn::Pending` at once and lets the parent answer later, because
 //! waiting for it would hold a worker for as long as a person takes to
-//! decide. `ib_post` asks for nothing back.
+//! decide. `icebreak.post` asks for nothing back.
 //!
-//! Both take a JSON string of a [`HostCall`], and `ib_call` returns a JSON
+//! Both take a JSON string of a [`HostCall`], and `icebreak.call` returns a JSON
 //! string of a [`HostReturn`]. The outbox is an unbounded channel, so sending
 //! never blocks; a call that waits for its answer waits on a channel of its
 //! own that the pipe's reader fills, never on a lock the reader or the
@@ -334,16 +334,19 @@ pub(crate) fn called(channel: &Channel, call: HostCall) -> Result<HostReturn, Er
     if !forwards(&call.method) {
         return Ok(HostReturn::Unsupported);
     }
-    let write = matches!(
-        call.method.as_str(),
-        method::STORAGE_SET | method::STORAGE_DELETE | method::STORAGE_CLEAR
-    )
-    .then(|| call.clone());
+    let write = writes_storage(&call.method).then(|| call.clone());
     let answer = channel.request(call)?;
     if let Some(write) = write {
         super::kept::wrote(&channel.plugin, &write, &answer);
     }
     Ok(answer)
+}
+
+fn writes_storage(name: &str) -> bool {
+    matches!(
+        name,
+        method::STORAGE_SET | method::STORAGE_DELETE | method::STORAGE_CLEAR
+    )
 }
 
 /// Where a post goes: into a log record, to the parent, or, for a name this
@@ -366,24 +369,15 @@ pub(crate) fn posted(channel: &Channel, post: HostCall) -> Result<(), Error> {
     // A timer asked for with a post is still a timer the parent keeps, and the
     // hold it takes is the same one a call takes.
     channel.registered(&post);
+    if writes_storage(&post.method) {
+        // Kept before it goes out, so the guest's next read sees its own write
+        // and the parent's answer can't arrive before it is known.
+        super::kept::posted(&channel.plugin, id, &post);
+    }
     channel.send(FromHelper::Call {
         plugin: channel.plugin.clone(),
         call: id,
         request: post,
-    })
-}
-
-/// Routes a guest's `print(...)` line into the plugin's log ring buffer so it
-/// never writes to the helper process's stdout pipe.
-pub(crate) fn log_print(channel: &Channel, message: String) -> Result<(), Error> {
-    channel.send(FromHelper::Log {
-        plugin: channel.plugin.clone(),
-        record: LogRecord {
-            level: LogLevel::Info,
-            target: "print".to_owned(),
-            message: crate::logging::capped(message),
-            at: now_ms(),
-        },
     })
 }
 

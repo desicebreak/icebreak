@@ -1,6 +1,6 @@
 //! Giving the allocator's free pages back once the helper settles.
 //!
-//! Compiling and loading Luau modules and dropping VM instances allocates on
+//! Compiling and loading scripts and dropping VM instances allocates on
 //! the helper's worker threads and frees it again, but glibc keeps what each
 //! thread freed in that thread's own arena for reuse. With nothing to reuse it
 //! for, the helper would stay above what it actually holds after a burst of

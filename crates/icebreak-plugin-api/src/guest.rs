@@ -41,7 +41,7 @@ pub struct DeactivatePayload {
 ///
 /// Events are batched, so a burst of typing is one call. Results of host calls
 /// the guest made that were answered later travel in the same call, keyed by
-/// the id `ib_call` answered with `pending`. Topics the plugin subscribed to
+/// the id `icebreak.call` answered with `pending`. Topics the plugin subscribed to
 /// arrive here too, under `topics`.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct EventBatch {

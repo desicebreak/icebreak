@@ -122,7 +122,7 @@ fn a_plugin_that_traps_says_why_in_its_status_and_its_log() {
     let directory = tempfile::tempdir().expect("a temporary directory");
     let store = Store::open(directory.path()).expect("a store");
     let mut store = store;
-    install_named(&mut store, "dev.local.trap", "trap.luau");
+    install_named(&mut store, "dev.local.trap", "trap.js");
     let id = PluginId::parse("dev.local.trap").expect("a plugin id");
     store.set_enabled(&id, true).expect("the plugin is on");
 
@@ -164,7 +164,7 @@ fn a_plugin_that_traps_says_why_in_its_status_and_its_log() {
 }
 
 /// A plugin that draws under messages is asked about the rows on screen, and
-/// one that draws nothing leaves the row plain: `echo.luau` exports
+/// one that draws nothing leaves the row plain: `echo.js` exports
 /// `ib_decorate` and answers nothing, which is the "no decoration" answer.
 #[test]
 fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
@@ -172,7 +172,7 @@ fn a_decorator_is_asked_and_drawing_nothing_leaves_the_row_plain() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
-    install_named(&mut store, "dev.local.decorator", "echo.luau");
+    install_named(&mut store, "dev.local.decorator", "echo.js");
     let id = PluginId::parse("dev.local.decorator").expect("a plugin id");
     store.set_enabled(&id, true).expect("the plugin is on");
 
@@ -312,7 +312,7 @@ fn measure_plugin_parent() {
             let mut store = Store::open(directory.path()).unwrap();
             for index in 0..count {
                 let id = format!("dev.local.echo{index}");
-                install_named(&mut store, &id, "echo.luau");
+                install_named(&mut store, &id, "echo.js");
                 store
                     .set_enabled(&PluginId::parse(&id).unwrap(), true)
                     .unwrap();
@@ -334,7 +334,7 @@ fn measure_plugin_parent() {
 
 /// A plugin that only subscribes to messages, and hand it one.
 ///
-/// `bad_answer.luau` is the fixture whose `ib_event` returns nothing, which is
+/// `bad_answer.js` is the fixture whose `ib_event` returns nothing, which is
 /// what the ABI says an event call answers; `bad_answer` misbehaves in its
 /// hook, which this test never runs.
 fn manifest() -> String {
@@ -344,7 +344,7 @@ name = "Echo"
 version = "0.1.0"
 description = "Answers every message with what it read."
 license = "MIT"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [limits]
 memory_pages = 64
@@ -360,7 +360,7 @@ network = []
 }
 
 fn module() -> Vec<u8> {
-    let path = fixture("bad_answer.luau");
+    let path = fixture("bad_answer.js");
     std::fs::read(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 

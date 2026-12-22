@@ -1,7 +1,7 @@
 //! What the scheduler asks of a plugin runtime, and nothing more.
 //!
 //! The scheduler decides *when* and *in what order* plugins run: its own lanes,
-//! mailboxes and deadlines. What runs them is a [`Backend`], which the Luau
+//! mailboxes and deadlines. What runs them is a [`Backend`], which the QuickJS
 //! implementation in `runtime` provides and which needs no knowledge of
 //! priorities. Keeping the two apart is also what lets the scheduler's tests
 //! drive it with a fake backend that traps or sleeps on cue.
@@ -142,7 +142,7 @@ pub type Waits = Arc<dyn Fn(&PluginId, Wait) + Send + Sync>;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoadSpec {
     pub plugin: PluginId,
-    /// The `.luau` entry module in the content store, already hash-checked by the caller.
+    /// The `.js` entry module in the content store, already hash-checked by the caller.
     pub entry: PathBuf,
     /// Memory cap in 64 KiB pages.
     pub memory_pages: u32,
@@ -278,7 +278,7 @@ impl HookRun {
 
 /// Host calls answered while the guest waits for them.
 ///
-/// A guest's `ib_call` used to answer `pending` for everything, with the real
+/// A guest's `icebreak.call` used to answer `pending` for everything, with the real
 /// answer only in the next `ib_event` batch, which left a plugin kit's plain reads —
 /// a setting, a stored value, the open room — unable to return anything.
 /// Most calls are answered by the parent in well under a millisecond, so the

@@ -13,7 +13,7 @@ frames a second; make a 720p one with:
     -profile:v baseline -b:v 1500k -maxrate 1500k -bufsize 1500k -g 60 \\
     -x264-params aud=1 -bsf:v h264_mp4toannexb -f h264 camera-720p.h264
 
-Runs Icebreak through scripts/ui-session, which builds the Discord-only
+Runs Icebreak through scripts/ui-session, which builds the default
 `measure` build, on a private display with a private PulseAudio.
 """
 import argparse

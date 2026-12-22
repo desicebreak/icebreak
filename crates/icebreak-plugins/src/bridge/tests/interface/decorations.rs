@@ -6,7 +6,7 @@ api = 1
 id = "com.example.decorator"
 name = "Decorator"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["decorate"] }
 permissions = { capabilities = [] }
 "#;
@@ -18,7 +18,7 @@ api = 1
 id = "com.example.filter"
 name = "Filter"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["decorate"] }
 permissions = { capabilities = ["messages.filter"] }
 "#;
@@ -321,7 +321,7 @@ fn replacing_words_and_hiding_link_previews_require_messages_filter() {
         (r#"["messages.read","messages.filter"]"#, true),
     ] {
         let (_directory, plugin, shared, notices) = setup(&format!(
-            "api = 1\nid = \"com.example.clean\"\nname = \"Clean\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\nactivation = {{ on = [\"decorate\"] }}\npermissions = {{ capabilities = {capabilities} }}\n"
+            "api = 1\nid = \"com.example.clean\"\nname = \"Clean\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\nactivation = {{ on = [\"decorate\"] }}\npermissions = {{ capabilities = {capabilities} }}\n"
         ));
         let mut session = session_stub().0;
         session.on_decorated(

@@ -19,11 +19,12 @@ use super::*;
 use icebreak_discord_voice_net::rtp::Orientation;
 
 /// The codecs a stream can come in, most wanted first, as the GPU's.
-const CODECS: [(Codec, VideoCodec); 4] = [
+const CODECS: [(Codec, VideoCodec); 5] = [
     (Codec::Av1, VideoCodec::Av1),
     (Codec::H265, VideoCodec::H265),
     (Codec::H264, VideoCodec::H264),
     (Codec::Vp9, VideoCodec::Vp9),
+    (Codec::Vp8, VideoCodec::Vp8),
 ];
 
 pub struct GpuWatch {
@@ -60,7 +61,7 @@ impl GpuWatch {
 
     /// As [`Self::open`], sending pictures with `sender`.
     fn sending(node: RenderNode, importable: &[(u32, u64)], sender: FrameSender) -> Option<Self> {
-        let capabilities = icebreak_media_hw::probe(&node, importable);
+        let capabilities = probed(&node, importable);
         let decodes = capabilities.codecs(Direction::Decode);
         tracing::info!(gpu = capabilities.gpu, ?decodes, "the GPU's video decoders");
         CODECS
@@ -94,7 +95,7 @@ impl GpuWatch {
     }
 
     /// Whether the window has left its pictures untaken for a while.
-    pub fn unseen(&self) -> bool {
+    pub fn unseen(&mut self) -> bool {
         self.sender.unseen()
     }
 
@@ -173,6 +174,27 @@ impl GpuWatch {
         }
         Ok(())
     }
+}
+
+/// What the GPU decodes, probed once for each GPU and set of importable
+/// pictures: a Matrix call opens a decoder for every camera and share it
+/// receives, and a probe opens the GPU's VA-API display and exports test
+/// surfaces.
+fn probed(node: &RenderNode, importable: &[(u32, u64)]) -> Capabilities {
+    type Probed = (std::path::PathBuf, Vec<(u32, u64)>, Capabilities);
+    static PROBED: std::sync::Mutex<Vec<Probed>> = std::sync::Mutex::new(Vec::new());
+    let mut probed = PROBED
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some((_, _, capabilities)) = probed
+        .iter()
+        .find(|(path, formats, _)| *path == node.path && formats == importable)
+    {
+        return capabilities.clone();
+    }
+    let capabilities = icebreak_media_hw::probe(node, importable);
+    probed.push((node.path.clone(), importable.to_vec(), capabilities.clone()));
+    capabilities
 }
 
 fn hardware(codec: Codec) -> Option<VideoCodec> {

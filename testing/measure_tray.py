@@ -13,7 +13,7 @@ it ends. Heap in use is glibc's, from the window control's `stats`. Startup is
 the time from launch until Icebreak's CPU stays under 5% of a core for a second,
 the CPU it used until then, and the CPU it used in its first 3 s.
 
-Runs Icebreak through scripts/ui-session --tray, which builds the Discord-only
+Runs Icebreak through scripts/ui-session --tray, which builds the default
 `measure` build, or runs --bin, and runs testing/tray_host.rs as the tray, on a
 private display and bus.
 """

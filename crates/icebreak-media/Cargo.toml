@@ -77,12 +77,12 @@ windows = { version = "0.62", features = [
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 livekit.workspace = true
 webrtc-sys = "=0.3.35"
-# Go Live's and the camera's H264 encoder off Linux, built from source; see
-# native/h264.c. Linux encodes video on a GPU only.
-x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders off Linux, FFmpeg's, built from source; see
-# native/hwenc.c.
+# On Windows x64, FFmpeg owns both the GPU encoders and libx264.
 ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
+
+[target.'cfg(not(any(target_os = "linux", all(target_os = "windows", target_arch = "x86_64"))))'.dependencies]
+# Targets without a bundled FFmpeg configuration keep the direct fallback.
+x264-src = { path = "../../vendor/x264-src", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Cameras, which PipeWire lists and films; see docs/client/video.md.

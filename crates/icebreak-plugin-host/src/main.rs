@@ -2,7 +2,7 @@
 //!
 //! It exists only while at least one plugin instance does: the parent starts it
 //! on the first activation and it exits when the last instance is evicted, so
-//! nothing it holds — worker threads, a guest's Luau VM — outlives the plugins
+//! nothing it holds — worker threads, a guest's QuickJS VM — outlives the plugins
 //! that needed it.
 //!
 //! Three subcommands:

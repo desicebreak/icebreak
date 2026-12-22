@@ -16,11 +16,11 @@ use std::path::Path;
 fn install(directory: &Path, id: &str, name: &str, enabled: bool) {
     let manifest = format!(
         "api = 1\nid = \"{id}\"\nname = \"{name}\"\nversion = \"0.1.0\"\n\
-         entry = \"plugin.luau\"\n[limits]\nmemory_pages = 64\n\
+         entry = \"plugin.js\"\n[limits]\nmemory_pages = 64\n\
          [permissions]\ncapabilities = []\nnetwork = []\n"
     );
     let module = std::fs::read(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/bad_answer.luau"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/bad_answer.js"),
     )
     .expect("a module");
     let mut store = Store::open(directory).expect("a store");

@@ -20,6 +20,11 @@ pub struct Fields {
     answers: Vec<Answer>,
     /// A token step's field is open.
     pub token_open: bool,
+    /// The last sign-in sent was a form's, not a token or a code.
+    pub form_sent: bool,
+    /// The person chose to keep the login in a file: the form's next send
+    /// says so.
+    pub in_file: bool,
     /// A Matrix recovery key, in the verify banner.
     pub recovery: TextEdit,
     /// A saved session can be tried again.
@@ -35,6 +40,8 @@ impl Default for Fields {
         Self {
             answers: Vec::new(),
             token_open: false,
+            form_sent: false,
+            in_file: false,
             recovery: TextEdit::new("").secure(),
             restore_available: false,
             seen: (false, 0, false),
@@ -62,10 +69,10 @@ impl Fields {
 
     /// Keep a masked editor only while this network is waiting for a code.
     pub fn challenge(&mut self, network: Network, waiting: bool) {
-        use icebreak_protocol::backend::AUTHENTICATOR;
+        use icebreak_protocol::backend::CODE;
         if waiting {
-            self.add(network, AUTHENTICATOR, true, "");
-        } else if let Some(at) = self.find(network, AUTHENTICATOR) {
+            self.add(network, CODE, true, "");
+        } else if let Some(at) = self.find(network, CODE) {
             self.answers.swap_remove(at);
         }
     }
@@ -115,6 +122,7 @@ impl Fields {
     /// closes the token's field.
     pub fn drop_secrets(&mut self) {
         self.token_open = false;
+        self.in_file = false;
         for answer in &mut self.answers {
             if answer.secret && !answer.edit.text.is_empty() {
                 answer.edit = TextEdit::new("").secure();

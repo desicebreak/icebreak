@@ -6,7 +6,7 @@ api = 1
 id = "com.example.marker"
 name = "Marker"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["channels.decorate"] }
 "#;
 
@@ -16,7 +16,7 @@ api = 1
 id = "com.example.marker"
 name = "Marker"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = [] }
 "#;
 
@@ -180,7 +180,7 @@ api = 1
 id = "com.example.rows"
 name = "Rows"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["channels.decorate", "ui.modify"] }
 "#;
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Formatting, doc links, the crate graph, the network cfg grep, Clippy, tests
-# and a smoke run of the default build, the window with Discord and plugins. Also check icebreak-core with just the
-# features that plugins require. --matrix adds the builds with Matrix.
+# and a smoke run with Discord, Fluxer, Matrix and plugins. Check the core
+# independently too. --matrix adds the tests with Matrix listed, and the
+# Discord-only and headless builds.
 # Usage: scripts/check [--fast] [--matrix]
 # --fast builds with the `fast` profile, which local work uses. Each step
 # prints `=== step` and `rc=N` when it ends; its full output is in
@@ -51,7 +52,7 @@ run() {
 }
 
 clippy=(cargo clippy --locked "${profile[@]}" --all-targets)
-steps=(fmt doc-links crate-graph network-cfgs i18n fixtures clippy test build smoke)
+steps=(fmt doc-links crate-graph network-cfgs i18n fixtures plugins clippy test build smoke)
 
 run fmt cargo fmt --all -- --check
 run doc-links scripts/check-doc-links
@@ -66,6 +67,8 @@ run i18n scripts/i18n check
 # they were built from, so a fixture that went stale fails here in a second
 # instead of passing tests that load yesterday's module.
 run fixtures scripts/check-plugin-fixtures
+# Type-checks the bundled plugins and compares each plugin.js with its source.
+run plugins scripts/build-plugins --check
 run clippy "${clippy[@]}" --workspace -- -D warnings
 run test cargo test --locked "${profile[@]}" --workspace
 run build cargo build --locked "${profile[@]}" --workspace
@@ -86,28 +89,28 @@ run clippy-plugins "${clippy[@]}" -p icebreak-core --no-default-features --featu
 run test-plugins cargo test --locked "${profile[@]}" -p icebreak-core --no-default-features --features plugins --no-run
 steps+=(clippy-plugins test-plugins)
 
-# The builds with Matrix: Matrix beside Discord in the window, with its
-# tests; then, in a target directory of their own so their binary stays out
-# of target/<profile>/, the builds without the window: Matrix alone in the
-# program and the shared core, and both networks, with a smoke run. They run
-# after the steps above, not beside them: two compiles at once ran the
-# machine out of memory.
+# The tests with Matrix listed beside Discord; then, in a target directory of
+# their own so their binary stays out of target/<profile>/, the other builds:
+# the window with Discord alone, as the Windows release ships it, and the ones
+# without the window, with Matrix alone in the program and the shared core,
+# and with Matrix and Discord, with a smoke run. They run after the steps
+# above, not beside them: two compiles at once ran the machine out of memory.
 if [[ $matrix ]]; then
-  full=(--workspace --features icebreak/matrix)
-  run clippy-matrix "${clippy[@]}" "${full[@]}" -- -D warnings
   # The tests list Matrix beside Discord where no program registers networks.
   run test-matrix env ICEBREAK_TEST_NETWORKS=discord,matrix \
-    cargo test --locked "${profile[@]}" "${full[@]}"
+    cargo test --locked "${profile[@]}" --workspace
   # Matrix calls on libwebrtc rather than the pure-Rust engine, until it goes
   # (docs/matrix/rust-webrtc.md).
   run clippy-matrix-libwebrtc "${clippy[@]}" -p icebreak-matrix \
     --features icebreak-matrix/matrix-libwebrtc -- -D warnings
   export CARGO_TARGET_DIR=target/check-combinations
+  run clippy-discord-only "${clippy[@]}" -p icebreak \
+    --no-default-features --features desktop,discord,plugins -- -D warnings
   run clippy-matrix-only "${clippy[@]}" -p icebreak -p icebreak-core \
     --no-default-features --features icebreak/matrix -- -D warnings
   run clippy-headless "${clippy[@]}" -p icebreak --no-default-features --features matrix,discord -- -D warnings
   run smoke-headless cargo run --locked -p icebreak "${profile[@]}" --no-default-features --features matrix,discord -- --smoke-test
-  steps+=(clippy-matrix test-matrix clippy-matrix-libwebrtc clippy-matrix-only clippy-headless smoke-headless)
+  steps+=(test-matrix clippy-matrix-libwebrtc clippy-discord-only clippy-matrix-only clippy-headless smoke-headless)
 fi
 
 failed=()

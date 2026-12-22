@@ -11,9 +11,9 @@
 //!   -p icebreak-plugin-host --test perf -- --ignored --nocapture --test-threads 1
 //! ```
 //!
-//! `echo.luau` and `filter.luau` are minimal fixtures that answer at once, so
+//! `echo.js` and `filter.js` are minimal fixtures that answer at once, so
 //! a number for them is the helper's own overhead. `plugins/ping` is the
-//! bundled sample Luau plugin, which parses what it is given as a real guest
+//! bundled sample plugin, which parses what it is given as a real guest
 //! does.
 
 use std::io::{BufReader, BufWriter, Write};
@@ -43,6 +43,7 @@ use icebreak_plugin_api::message::{Activation, DecorateRequest, FromHelper, ToHe
 use serde_json::json;
 
 mod helper;
+mod waits;
 
 use helper::*;
 
@@ -78,7 +79,7 @@ fn perf_helper() {
     // Activation of the plugin kit plugin: cold, then from the compile cache in a new
     // helper.
     let ping = plugin("ping");
-    let ping_entry = repository().join("plugins/ping/plugin.luau");
+    let ping_entry = repository().join("plugins/ping/plugin.js");
     let mut cold = Vec::new();
     let mut warm = Vec::new();
     for round in 0..6 {
@@ -101,8 +102,8 @@ fn perf_helper() {
     let echo = plugin("echo");
     let filter = plugin("filter");
     for (id, entry) in [
-        (&echo, fixtures().join("echo.luau")),
-        (&filter, fixtures().join("filter.luau")),
+        (&echo, fixtures().join("echo.js")),
+        (&filter, fixtures().join("filter.js")),
         (&ping, ping_entry),
     ] {
         helper.activate(id, &entry);

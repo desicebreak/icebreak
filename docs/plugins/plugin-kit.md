@@ -1,19 +1,20 @@
 # Writing a plugin
 
-A plugin is a [Luau](https://luau.org/) source file (`plugin.luau`) and a
-manifest (`icebreak-plugin.toml`). No compiler toolchain, cross-target, or build
-step is needed: Icebreak reads the `.luau` file directly, compiles it to Luau
-bytecode in memory (~0.5 ms), and runs each active plugin inside its own
-sandboxed Luau VM.
+A plugin is a script (`plugin.js`) and a manifest (`icebreak-plugin.toml`). You
+write the script in TypeScript, as `plugin.ts`, and [Bun](https://bun.sh/) builds
+it to the one file Icebreak reads. Icebreak runs each active plugin in
+[a QuickJS VM of its own](runtime.md), and builds nothing itself: commit
+`plugin.js` beside its source.
 
-Type declarations for Luau LSP and editor completion live in
-[`plugin-kit/luau/icebreak.d.luau`](../../plugin-kit/luau/icebreak.d.luau) (see
-[`plugin-kit/luau/README.md`](../../plugin-kit/luau/README.md)).
+[`plugin-kit/icebreak.d.ts`](../../plugin-kit/icebreak.d.ts) declares everything a
+script can reach: `icebreak`, `console`, the handlers with what each is given and
+may answer, and the name of every host method. A misspelled method or handler is a
+type error.
 
 ## Starting here
 
 Use [cargo-generate](https://github.com/cargo-generate/cargo-generate) to make a
-standalone plugin with its manifest, `/hello` command, and Luau type
+standalone plugin with its manifest, `/hello` command, and type
 declarations:
 
 ```sh
@@ -31,8 +32,9 @@ cargo generate --git https://github.com/desicebreak/icebreak.git plugin-kit \
 
 The same template works locally as `cargo generate --path plugin-kit` from a checkout.
 Install the generated folder with **Settings → Plugins → Advanced → Load
-development folder** and type `/hello`. Saving `plugin.luau` or
-`icebreak-plugin.toml` reloads the plugin automatically within a second.
+development folder** and type `/hello`. In it, `bun run dev` builds `plugin.js` each
+time you save `plugin.ts`, and Icebreak reloads the plugin within a second of that
+file or `icebreak-plugin.toml` changing. `bun run check` type-checks it.
 
 ## The manifest, checked as you type
 
@@ -48,7 +50,8 @@ Icebreak, and the schema says so in its `$comment`.
 
 ## Examples in this repository
 
-Four bundled plugins live under [`plugins/`](../../plugins):
+Four bundled plugins live under [`plugins/`](../../plugins). `scripts/build-plugins`
+type-checks them and builds each `plugin.js`:
 
 - [`ping`](../../plugins/ping): minimal `/ping` command, message event counter,
   and hook pass-through.
@@ -59,107 +62,87 @@ Four bundled plugins live under [`plugins/`](../../plugins):
   shows a picture from the web; its manifest also renames and moves two menu
   rows and sets `message-gap` and `channel-row-height`.
 - [`pointer-pal`](../../plugins/pointer-pal): an overlay sprite drawn over the
-  window, paced by `ib_input` `overlay_frame` ticks.
+  window, paced by `input` `overlay_frame` ticks.
 - [`socket-echo`](../../plugins/socket-echo): demonstrates `net.socket`
   (`/socket-echo <port>` connects to a local port, says hello, and logs the
   answer after the red first-use dialog).
 
 ## A plugin end to end
 
-A Luau plugin returns a table of exported handler functions. The five required
-exports are `ib_activate`, `ib_deactivate`, `ib_event`, `ib_hook`, and
-`ib_command`; optional UI exports are `ib_input`, `ib_decorate`,
-`ib_member_decorate`, `ib_identity`, and `ib_code_block`.
+The script calls `icebreak.register` once, as it loads, with the handlers it has.
+All of them are optional.
 
-```lua
--- plugin.luau
-local M = {}
+```ts
+// plugin.ts
+const failed = (message: string) => ({ failed: { message } });
 
-function M.ib_activate(_payload)
-    -- Called when the instance starts or returns from eviction.
-end
-
-function M.ib_deactivate()
-    -- Optional hand-off state (capped at 256 KiB).
-    return nil
-end
-
-function M.ib_event(_batch_json)
-    -- Events, pending host-call results, timers, and published topics.
-end
-
-function M.ib_hook(_request_json)
-    return '"unchanged"'
-end
-
-function M.ib_command(invocation_json)
-    local invocation = ib_json_decode(invocation_json)
-    local text = invocation.options and invocation.options.text
-    if type(text) ~= "string" or text == "" then
-        return ib_json_encode({ failed = "say what to shout" })
-    end
-    local reply = ib_json_decode(ib_call(ib_json_encode({
-        method = "messages.send",
-        payload = { body = string.upper(text), reply = true },
-    })))
-    if reply.ok ~= nil then
-        return '"none"'
-    end
-    return ib_json_encode({ failed = reply.denied or reply.failed or "send failed" })
-end
-
-return M
+icebreak.register({
+    command({ options }) {
+        const text = options.text;
+        if (typeof text !== "string" || text === "") return failed("say what to shout");
+        const reply = icebreak.call("messages.send", { body: text.toUpperCase(), reply: true });
+        if (reply === "unsupported") return failed("this Icebreak can't send for a plugin");
+        if ("denied" in reply) return failed(reply.denied.reason);
+        if ("error" in reply) return failed(reply.error.message);
+        return "none";
+    },
+});
 ```
 
-`plugin.luau` beside the manifest is what `"entry"` names in
-`icebreak-plugin.toml`, and what an install copies into the store.
+`plugin.js` beside the manifest is what `"entry"` names in
+`icebreak-plugin.toml`, and what an install copies into the store. An `entry` that
+isn't a `.js` file is refused.
 
-## Host globals
-
-Every sandboxed VM exposes four host globals before `lua.sandbox(true)` freezes
-the environment:
+## What a script can reach
 
 | Global | Purpose |
 | --- | --- |
-| `ib_call(request_json)` | Synchronous host call (`{ method, payload }`) returning JSON `HostReturn` (`{ ok }`, `{ pending }`, `{ denied }`, `{ failed }`, or `"unsupported"`) |
-| `ib_post(request_json)` | Fire-and-forget host call (`log.*` or actions whose answer isn't needed) |
-| `ib_json_decode(text)` | Parse JSON using the host's `serde_json` |
-| `ib_json_encode(value)` | Serialize a Luau value to JSON (empty table `{}` serializes as `{}`) |
+| `icebreak.register(plugin)` | Says what the plugin is: its handlers, and the `exports` other plugins may call |
+| `icebreak.call(method, payload)` | A host call. It waits for the answer: `{ ok }`, `{ pending }`, `{ denied }`, `{ error }` or `"unsupported"` |
+| `icebreak.post(method, payload)` | A host call whose answer isn't needed. It never waits |
+| `icebreak.encodeUtf8(text)`, `icebreak.decodeUtf8(bytes, lossy?)` | Text to bytes and back |
+| `console` | `debug`, `log`, `info`, `warn` and `error` write to the plugin's own log, on its page |
 
-`print(...)` is wired to the plugin's own log ring (visible on its Plugins page)
-and never touches the helper's stdout pipe.
+There is no `fetch`, no `setTimeout`, no DOM and no Node; `http.fetch` and
+`timers.after` are host calls. Handlers aren't `async`, and a promise isn't an
+answer: `icebreak.call` waits, and an answer that takes long comes as an
+[event](#a-call-that-answers-later).
+
+Code from npm that needs none of those works, because Bun bundles it into
+`plugin.js`. It is then part of what a reviewer reads, so prefer a host call or a
+few lines of your own.
 
 ## The handlers
 
-| Export | Called when | An error means |
+| Handler | Called when | An error means |
 | --- | --- | --- |
-| `ib_activate` | The instance is new, or was evicted and came back | The activation failed: a fault, and the plugin is retried on its next trigger |
-| `ib_deactivate` | The instance is going away | The hand-off is dropped; the instance goes anyway |
-| `ib_event` | A batch of events, finished host calls (`results`), fired `timers`, or `topics` arrives | Logged / faulted depending on error; rest of helper continues |
-| `ib_hook` | Before an outgoing message, edit, typing indicator, upload, link open, switcher rank, notification, toast, voice leave, or activity publish | The message goes as it was: hooks fail open unless `"on_failure": "block"` |
-| `ib_command` | A person typed one of the plugin's commands | Shown to them as the command's failure |
-| `ib_input` | Optional: a menu row, widget button, overlay frame/click, keybind, or sidebar drag/click fired | Logged |
-| `ib_decorate` | Optional: decorates a visible message row | Row draws plain |
-| `ib_member_decorate` | Optional: marks a member list row | Row draws plain |
-| `ib_identity` | Optional: styles a person's name/badge per server | Draws plain |
-| `ib_code_block` | Optional: colours a code block | Draws plain |
+| `activate` | The instance is new, or was evicted and came back | The activation failed: a fault, and the plugin is retried on its next trigger |
+| `deactivate` | The instance is going away | The hand-off is dropped; the instance goes anyway |
+| `event` | A batch of events, finished host calls (`results`), fired `timers`, or `topics` arrives | Logged / faulted depending on error; rest of helper continues |
+| `hook` | Before an outgoing message, edit, typing indicator, upload, link open, switcher rank, notification, toast, voice leave, or activity publish | The message goes as it was: hooks fail open unless `"on_failure": "block"` |
+| `command` | A person typed one of the plugin's commands | Shown to them as the command's failure |
+| `input` | A menu row, widget button, overlay frame/click, keybind, or sidebar drag/click fired | Logged |
+| `decorate` | Decorates a visible message row | Row draws plain |
+| `member_decorate` | Marks a member list row | Row draws plain |
+| `identity` | Styles a person's name/badge per server | Draws plain |
+| `code_block` | Colours a code block | Draws plain |
 
-`ib_activate` runs once per instance and before anything else, so it is where a
+`activate` runs once per instance and before anything else, so it is where a
 plugin reads its storage, asks for its timers, and checks its settings. A
-handler that answers with data rather than acting, `ib_hook`, has its answer
+handler that answers with data rather than acting, `hook`, has its answer
 checked before it is believed: a `changed` subject replaces the whole subject,
 so a plugin that changes one field copies the rest from what it was given.
 
 ## Host calls
 
-A plugin acts by calling `ib_call(ib_json_encode({ method = "...", payload = ... }))`.
+A plugin acts by calling `icebreak.call(method, payload)`.
 Every method group and payload shape is documented in [the ABI](abi.md):
 
 - `storage.get`, `storage.set`, `storage.delete`, `storage.list`, `storage.clear`
 - `settings.get`, `settings.on_change`
 - `http.fetch`, `http.read`, `http.release`
 - `timers.after`, `timers.every`, `timers.cancel`
-- `app.version`, `app.now`, `log.error`, `log.warn`, `log.info`
+- `app.version`, `app.now`
 - `ui.*`, `overlay.*`, `notify.send`, `clipboard.*`, `open.*`, `files.save`
 - `account.*`, `rooms.*`, `messages.*`, `people.*`, `servers.*`, `voice.*`, `discord.*`, `spotify.*`, `uploads.*`, `oauth.*`, `assets.*`, `media.get`, `window.set_title`
 - `plugin.call`, `plugin.publish`, `plugin.subscribe`
@@ -171,38 +154,33 @@ feature-detects before relying on a newer capability.
 ### A call that answers later
 
 Most reads (`settings.get`, `storage.get`, `rooms.get`, `messages.get`) answer
-inline in the same `ib_call`. Calls that wait on the network, a consent dialog,
+in the same `icebreak.call`. Calls that wait on the network, a consent dialog,
 or another plugin (`http.fetch`, `plugin.call`, `settings.on_change`,
 `files.save`, `net.listen`, `net.connect`, and account calls) return
-`{ "pending": { "call": 7 } }` immediately. The worker is released, and when the
-answer arrives, the helper delivers it in the next `ib_event` batch under
-`batch.results`:
+`{ "pending": { "tag": "7" } }` immediately. The worker is released, and when the
+answer arrives, the helper delivers it in the next `event` batch under
+`results`, whose `call` is that number:
 
-```lua
-local waiting_call = nil
+```ts
+let waiting: number | undefined;
 
-function M.ib_event(batch_json)
-    local batch = ib_json_decode(batch_json)
-    for _, res in ipairs(batch.results or {}) do
-        if res.call == waiting_call then
-            waiting_call = nil
-            if res.answer and res.answer.ok then
-                print("forecast arrived")
-            end
-        end
-    end
-    for _, ev in ipairs(batch.events or {}) do
-        if ev.kind == "message_create" and ev.room == "room-1" then
-            local ans = ib_json_decode(ib_call(ib_json_encode({
-                method = "http.fetch",
-                payload = { method = "GET", url = "https://api.example.com/now" },
-            })))
-            if ans.pending then
-                waiting_call = ans.pending.call
-            end
-        end
-    end
-end
+icebreak.register({
+    event({ events, results }) {
+        for (const { call, answer } of results) {
+            if (call !== waiting) continue;
+            waiting = undefined;
+            if (answer !== "unsupported" && "ok" in answer) console.log("forecast arrived");
+        }
+        for (const event of events) {
+            if (event.kind !== "message_create" || event.room !== "room-1") continue;
+            const asked = icebreak.call("http.fetch", {
+                method: "GET",
+                url: "https://api.example.com/now",
+            });
+            if (asked !== "unsupported" && "pending" in asked) waiting = Number(asked.pending.tag);
+        }
+    },
+});
 ```
 
 ## The eviction contract
@@ -213,13 +191,13 @@ memory budget is full. Nothing tells a plugin it is about to go.
 
 Three things follow, and they shape a plugin more than the API does:
 
-- **Module locals are a cache.** Anything that must survive across calls goes in
-  `storage`, and a plugin reads it back in `ib_activate`, which is the only
+- **Variables are a cache.** Anything that must survive across calls goes in
+  `storage`, and a plugin reads it back in `activate`, which is the only
   notice it gets that it was evicted.
-- **`ib_deactivate` is a convenience, not a lifeline.** Its answer is handed to
-  the next `ib_activate`, and it is capped at 256 KiB, which is far below what
+- **`deactivate` is a convenience, not a lifeline.** Its answer is handed to
+  the next `activate`, and it is capped at 256 KiB, which is far below what
   storage holds. An eviction after a fault or deadline never runs
-  `ib_deactivate`.
+  `deactivate`.
 - **Timers and requests keep an instance alive.** A plugin holding a timer or a
   request in flight isn't idle and isn't evicted under it. The timer belongs to
   the helper rather than the instance, so a repeating one survives eviction and
@@ -227,20 +205,21 @@ Three things follow, and they shape a plugin more than the API does:
 
 A plugin's storage is the only thing that is certain to survive, and the only
 thing counted against its quota. Writes are batched and debounced by the helper,
-so a value read back in the same call is what was last written.
+so a value read back in the same call is what was last written, with
+`icebreak.post` too.
 
 ## Memory
 
-A plugin's Luau VM memory is capped by `limits.memory_pages` in the manifest
+A plugin's memory is capped by `limits.memory_pages` in the manifest
 (64 KiB per page; default 256 pages = 16 MiB). The cap is a ceiling, not a
-reservation: only live Luau objects cost memory, and Luau's garbage collector
-reclaims temporary spikes in place without evicting the instance.
+reservation: only what the plugin holds costs memory, and a value nothing refers
+to is freed at once.
 
 Past the cap, an allocation fails with `out_of_memory`, the instance is
 discarded, and the plugin takes a strike. Keep allocations bounded per event,
-avoid retaining unbounded history tables in module locals, and stick to the
+avoid retaining an unbounded history in variables, and stick to the
 default page limit unless a plugin genuinely needs more.
 
-A `.luau` source file is capped at 8 MiB (`MAX_MODULE_BYTES`), must be valid
-UTF-8 with no NUL bytes, and must compile as Luau syntax without running any
-guest code at install time.
+`plugin.js` is capped at 8 MiB (`MAX_MODULE_BYTES`), must be valid
+UTF-8 with no NUL bytes, and must parse as JavaScript. An install parses it and runs
+none of it.

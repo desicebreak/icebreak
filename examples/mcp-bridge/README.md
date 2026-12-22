@@ -4,8 +4,8 @@ An MCP server inside Icebreak, so a local MCP client — Claude Desktop, Claude
 Code, or anything else that speaks the Model Context Protocol — can read the
 conversations you can see and, if you allow it, send messages for you. This
 folder holds the manifest the plugin would ship with and the design; the module
-itself is the next step, written in Luau against the type declarations in
-`plugin-kit/luau`.
+itself is the next step, written in TypeScript against the type declarations in
+`plugin-kit/icebreak.d.ts`.
 
 ## What it is made of
 
@@ -25,7 +25,7 @@ used ([permissions](../../docs/plugins/permissions.md#the-powerful-tier)).
 
 MCP's Streamable HTTP transport without server-sent events: every JSON-RPC
 request is one `POST /mcp`, answered with one JSON body, which is exactly what
-`net.listen` hands a plugin. The plugin's `ib_activate` calls `net.listen` once;
+`net.listen` hands a plugin. The plugin's `activate` calls `net.listen` once;
 each request arrives as another answer to that call:
 
 ```json
@@ -37,7 +37,7 @@ each request arrives as another answer to that call:
 The plugin decodes the JSON-RPC, does the work, and answers with
 `net.respond { request: 3, text: "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":…}" }`.
 A request that needs a host call that answers later — `messages.send` waits
-for the application — is answered from the `ib_event` that carries that
+for the application — is answered from the `event` that carries that
 result, by the request number the plugin kept. Icebreak answers 504 for it if
 nothing comes in 30 seconds.
 

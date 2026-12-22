@@ -1,32 +1,33 @@
 # Plugin test fixtures
 
-Small hand-written Luau modules (`.luau`) used by the helper and integration
+Small hand-written scripts (`.js`) used by the helper and integration
 tests. Each fixture exercises one corner of the plugin contract — activation,
 events, hooks, host calls, deadlines, memory limits, traps, and output
-isolation — so the tests prove the real helper and Luau VM enforce every limit.
+isolation — so the tests prove the real helper and QuickJS VM enforce every limit.
 
-`crates/icebreak-plugin-host/tests/e2e.rs` loads these through the real
-`icebreak-plugins` helper and Luau runtime. `testing/measure_plugins.py` loads
-`echo.luau` to measure memory and thread overhead.
+`crates/icebreak-plugin-host/tests/e2e/` loads these through the real
+`icebreak-plugins` helper and QuickJS runtime. `testing/measure_plugins.py` loads
+`echo.js` to measure memory and thread overhead.
 
 | Fixture | What it does | What a test expects |
 | --- | --- | --- |
-| `echo.luau` | Activates, accepts events, answers hooks `"unchanged"`, answers `/echo` with its input | `Activated`, `EventDone` with no fault, and the same instance answers hooks and commands |
-| `spin.luau` | Loops forever in `ib_activate` | `Fault` of kind `Deadline`, and a helper still running |
-| `hog.luau` | Allocates until Luau's heap limit refuses | `Fault` of kind `OutOfMemory` |
-| `trap.luau` | Raises `error(...)` in `ib_activate` | `Fault` of kind `Trap` |
-| `bad_activate.luau` | Returns `false` from `ib_activate` | `Fault` of kind `ActivateFailed` |
-| `bad_answer.luau` | Answers `ib_hook` with malformed/invalid data | `Fault` of kind `BadAnswer`, and the hook fails open |
-| `slow_host.luau` | Calls `ib_call` with an `http.fetch` the parent answers later | A `Call` frame to the parent, then a `Return` that leaves the worker free |
-| `filter.luau` | Answers `ib_hook` with a rewritten draft | `HookDone` carrying that draft, which the send then goes out with |
-| `spin_hook.luau` | Loops forever in `ib_hook` | `Fault` of kind `Deadline`, the chain answering without it |
-| `settings_hook.luau` | Reads its setting `signature` with `ib_call` inside `ib_hook` and answers a draft whose body is the value | A `Call` for `settings.get`, and once answered, `HookDone` with that value |
-| `late_input.luau` | Calls `ib_call` with a `voice.go_live` from `ib_input` | A `Call` answered 600 ms later, past the input's 250 ms, with no fault: host-call wait is Icebreak's time, not guest CPU |
-| `stdout.luau` | Calls `print("hello")` on every event | Output is routed to the plugin's log channel; every later pipe frame still reads |
+| `echo.js` | Activates, accepts events, answers hooks `"unchanged"`, answers `/echo` with its input | `Activated`, `EventDone` with no fault, and the same instance answers hooks and commands |
+| `spin.js` | Loops forever in `activate` | `Fault` of kind `Deadline`, and a helper still running |
+| `hog.js` | Allocates until its memory limit refuses | `Fault` of kind `OutOfMemory` |
+| `trap.js` | Throws in `activate` | `Fault` of kind `Trap` |
+| `bad_activate.js` | Returns `false` from `activate` | `Fault` of kind `ActivateFailed` |
+| `bad_answer.js` | Answers `hook` with malformed/invalid data | `Fault` of kind `BadAnswer`, and the hook fails open |
+| `slow_host.js` | Calls `icebreak.call` with an `http.fetch` the parent answers later | A `Call` frame to the parent, then a `Return` that leaves the worker free |
+| `filter.js` | Answers `hook` with a rewritten draft | `HookDone` carrying that draft, which the send then goes out with |
+| `spin_hook.js` | Loops forever in `hook` | `Fault` of kind `Deadline`, the chain answering without it |
+| `settings_hook.js` | Reads its setting `signature` with `icebreak.call` inside `hook` and answers a draft whose body is the value | A `Call` for `settings.get`, and once answered, `HookDone` with that value |
+| `late_input.js` | Calls `icebreak.call` with a `voice.go_live` from `input` | A `Call` answered 600 ms later, past the input's 250 ms, with no fault: host-call wait is Icebreak's time, not guest CPU |
+| `work.js` | Cleans links from a send, keeps every message and draws a 100-row panel | Nothing: `tests/perf/waits.rs` measures it |
+| `stdout.js` | Calls `console.log("hello")` on every event | Output is routed to the plugin's log channel; every later pipe frame still reads |
 
 ## Folder plugins
 
-- `showcase/` — whole plugin (`plugin.luau`, `icebreak-plugin.json`, `assets/`)
+- `showcase/` — whole plugin (`plugin.js`, `icebreak-plugin.toml`, `assets/`)
   exercising sound playback, save dialogs, host calls, asset listing, and
   message decorations.
 - `controls/` — SpotifyControls-style folder plugin exercising voice panel
@@ -38,20 +39,18 @@ isolation — so the tests prove the real helper and Luau VM enforce every limit
 
 ## Checking fixtures
 
-Because Luau plugins run directly from source, there is no build step or hash
-record to keep in sync. `scripts/check-plugin-fixtures` (run by `scripts/check`
+The fixtures are written by hand, with no build step. `scripts/check-plugin-fixtures` (run by `scripts/check`
 and CI) verifies that:
 
-- No stray `.wasm` or `.wat` files exist under `testing/plugins/` or `plugins/`.
-- Every `.luau` file is non-empty, valid NUL-free UTF-8, and not executable (`0644`).
-- Every folder plugin's `icebreak-plugin.json` matches `API_VERSION` and all
+- No stray `.wasm`, `.wat` or `.luau` files exist under `testing/plugins/` or `plugins/`.
+- Every `.js` file is non-empty, valid NUL-free UTF-8, and not executable (`0644`).
+- Every folder plugin's `icebreak-plugin.toml` matches `API_VERSION` and all
   declared `entry`, `icon`, and `assets` files exist.
 
 ## Writing a fixture
 
-A Luau plugin module returns a table of exported handler functions (any subset
-of `ib_activate`, `ib_deactivate`, `ib_event`, `ib_hook`, `ib_command`,
-`ib_input`, `ib_decorate`, `ib_member_decorate`, `ib_identity`,
-`ib_code_block`). Globals available in the sandbox are `ib_call(json)`,
-`ib_post(json)`, `ib_json_decode(text)`, `ib_json_encode(val)`, and `print(...)`.
-See [`docs/plugins/abi.md`](../../docs/plugins/abi.md) for the full contract.
+A fixture calls `icebreak.register` once with any of the handlers `activate`,
+`deactivate`, `event`, `hook`, `command`, `input`, `decorate`, `member_decorate`,
+`identity` and `code_block`. It reaches Icebreak with `icebreak.call(method,
+payload)` and `icebreak.post(method, payload)`, and its log with `console`. See
+[`docs/plugins/abi.md`](../../docs/plugins/abi.md) for the full contract.

@@ -36,7 +36,7 @@ use tokio::time::timeout;
 use super::camera_tests::{Publisher, room};
 use super::send_tests::{URL, libwebrtc_watches, next, subscribed, token};
 use super::video::VideoSources;
-use crate::voice::{rust_gpu_screens, rust_sharing::Sharing};
+use crate::voice::{rust_gpu_video, rust_sharing::Sharing};
 
 const SIZE: (u32, u32) = (1280, 720);
 
@@ -66,7 +66,15 @@ async fn decodes_on_the_gpu(remote: &icebreak_livekit::RemoteVideoTrack) {
     let decoding = std::thread::spawn({
         let (remote, frames) = (remote.clone(), Arc::clone(&frames));
         let (showing, shown) = (Arc::clone(&showing), Arc::clone(&shown));
-        move || rust_gpu_screens::show(&remote, &frames, (&showing, &Default::default()), &shown)
+        move || {
+            rust_gpu_video::show(
+                &remote,
+                &frames,
+                (&showing, &Default::default()),
+                &shown,
+                (|_| false, |_, _, _| ()),
+            );
+        }
     });
     remote.request_keyframe();
     timeout(Duration::from_secs(10), shown.notified())

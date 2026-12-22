@@ -1,70 +1,51 @@
-//! Validates a fetched Luau module before the parent is told it exists.
+//! Validates a fetched module before the parent is told it exists.
 //!
-//! Nothing here runs guest code: the bytes are checked as UTF-8 text and
-//! compiled with Luau's parser/compiler (`mlua::chunk::Compiler`). A binary
-//! file, non-UTF-8 blob, or script with syntax errors is refused with the
-//! compiler's diagnostic.
+//! Nothing here runs guest code: the bytes are checked as UTF-8 text and parsed
+//! by QuickJS, which refuses a script with a syntax error and says where.
 //!
 //! The module is already in memory — the fetch read it out of a git object —
 //! and is at most [`icebreak_plugin_api::limits::MAX_MODULE_BYTES`], so this
 //! checks the bytes it was handed rather than reading a file a second time.
 
 use anyhow::bail;
-use mlua::chunk::Compiler;
 
-/// Refuses a module that isn't valid UTF-8 Luau source that compiles cleanly.
-/// `shown` is what the manifest called it, for the sentence a person reads.
+/// Refuses a module that isn't UTF-8 JavaScript that parses. `shown` is what
+/// the manifest called it, for the sentence a person reads.
 pub fn check(bytes: &[u8], shown: &str) -> anyhow::Result<()> {
     if bytes.contains(&0) {
-        bail!("`{shown}` isn't a Luau source file: it contains NUL bytes");
+        bail!("`{shown}` isn't a JavaScript file: it contains NUL bytes");
     }
     let source = std::str::from_utf8(bytes)
-        .map_err(|_| anyhow::anyhow!("`{shown}` isn't UTF-8 Luau source"))?;
-    Compiler::new()
-        .compile(source)
-        .map_err(|error| anyhow::anyhow!("`{shown}` isn't valid Luau: {error}"))?;
-    Ok(())
+        .map_err(|_| anyhow::anyhow!("`{shown}` isn't UTF-8 JavaScript"))?;
+    crate::runtime::check_syntax(source)
+        .map_err(|error| anyhow::anyhow!("`{shown}` isn't valid JavaScript: {error}"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn valid_luau_module_is_accepted() {
-        let source = br#"
-local M = {}
-function M.ib_activate(payload: string): string
-    return '{"ok":true}'
-end
-return M
-"#;
-        assert!(check(source, "plugin.luau").is_ok());
+    fn refused(bytes: &[u8]) -> String {
+        let error = check(bytes, "plugin.js").unwrap_err().to_string();
+        assert!(error.contains("plugin.js"), "{error}");
+        error
     }
 
     #[test]
-    fn wasm_binary_is_refused() {
-        let error = check(b"\0asm\x01\0\0\0", "plugin.luau")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("plugin.luau"), "{error}");
-        assert!(error.contains("NUL"), "{error}");
+    fn a_script_is_parsed_and_never_run() {
+        assert!(check(b"icebreak.register({ activate() {} });", "plugin.js").is_ok());
+        assert!(check(b"for (;;) {}", "plugin.js").is_ok());
+        assert!(check(b"throw new Error('ran');", "plugin.js").is_ok());
     }
 
     #[test]
-    fn invalid_utf8_is_refused() {
-        let error = check(&[0xff, 0xfe, 0xfd], "plugin.luau")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("UTF-8"), "{error}");
-    }
-
-    #[test]
-    fn shell_script_or_syntax_error_is_refused() {
-        let error = check(b"#!/bin/sh\necho hi\n", "plugin.luau")
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("plugin.luau"), "{error}");
-        assert!(error.contains("valid Luau"), "{error}");
+    fn what_is_not_a_script_is_refused() {
+        assert!(refused(b"\0asm\x01\0\0\0").contains("NUL"));
+        assert!(refused(&[0xff, 0xfe, 0xfd]).contains("UTF-8"));
+        assert!(refused(b"#!/bin/sh\necho hi\n").contains("valid JavaScript"));
+        // The language plugins were written in before.
+        assert!(refused(b"local M = {}\nreturn M\n").contains("valid JavaScript"));
+        // A module: `icebreak.register` is a script's whole interface.
+        assert!(refused(b"export default {};").contains("valid JavaScript"));
     }
 }

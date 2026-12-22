@@ -1,7 +1,7 @@
 //! Calls a guest makes to Icebreak, and the answers it gets.
 //!
-//! The guest has one host function, `ib_call`, and one fire-and-forget
-//! `ib_post`; the method is a name inside the payload. A method this build
+//! The guest has one host function, `icebreak.call`, and one fire-and-forget
+//! `icebreak.post`; the method is a name inside the payload. A method this build
 //! doesn't know answers [`HostReturn::Unsupported`], so a plugin can feature-
 //! detect instead of failing to link, and adding a method never changes the
 //! ABI.

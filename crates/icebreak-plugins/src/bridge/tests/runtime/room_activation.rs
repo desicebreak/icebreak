@@ -6,7 +6,7 @@ api = 1
 id = "com.example.rooms"
 name = "Rooms"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["servers.read", "people.read"] }
 activation = { on = ["event:room_selected"] }
 "#;
@@ -17,7 +17,7 @@ api = 1
 id = "com.example.blind"
 name = "Blind"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["people.read"] }
 activation = { on = ["event:room_selected"] }
 "#;

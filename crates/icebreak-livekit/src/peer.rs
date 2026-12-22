@@ -206,10 +206,12 @@ impl Peer {
             // jitter buffer orders them, and waits less than str0m would.
             .set_reordering_size_audio(0)
             // Video the program decodes: H264, which every LiveKit client
-            // decodes and every GPU encodes, H265 and AV1. Not VP8 or VP9.
+            // decodes and every GPU encodes, H265 and AV1, and VP8, which
+            // Element Call publishes, for receiving only. Not VP9.
             .enable_h264(true)
             .enable_h265(true)
-            .enable_av1(true);
+            .enable_av1(true)
+            .enable_vp8(role == Role::Subscriber);
         // The publisher estimates what the link carries (Google's congestion
         // control, over transport-wide feedback) and paces what it sends to
         // that; the subscriber only gives the server its feedback.
@@ -421,6 +423,7 @@ impl Driver {
                     CodecExtra::H264(extra) => extra.is_keyframe,
                     CodecExtra::H265(extra) => extra.is_keyframe,
                     CodecExtra::Av1(extra) => extra.is_keyframe,
+                    CodecExtra::Vp8(extra) => extra.is_keyframe,
                     _ => false,
                 };
                 let video =

@@ -4,7 +4,7 @@ use super::*;
 pub(super) fn powerful_plugin(directory: &Path, capabilities: &[&str], extra: &str) -> PluginId {
     let declared = serde_json::json!(capabilities);
     let manifest = format!(
-        "api = 1\nid = \"com.example.powerful\"\nname = \"Powerful\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\npermissions = {{ capabilities = {declared}{extra} }}\n",
+        "api = 1\nid = \"com.example.powerful\"\nname = \"Powerful\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\npermissions = {{ capabilities = {declared}{extra} }}\n",
     );
     installed(directory, &manifest)
 }

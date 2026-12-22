@@ -6,7 +6,7 @@
 //! `PATH`: they fail with git's own words rather than quietly testing nothing
 //! when it isn't there.
 //!
-//! The modules are `testing/plugins/echo.luau`, the fixture the rest of the
+//! The modules are `testing/plugins/echo.js`, the fixture the rest of the
 //! plugin tests use, so what is fetched is a module this build would load.
 
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use icebreak_plugin_host::fetch::{self, Report};
 
 /// The module a fixture plugin carries.
 fn echo() -> Vec<u8> {
-    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/echo.luau"))
+    std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/echo.js"))
         .expect("the echo fixture is in the repository")
 }
 
@@ -126,11 +126,11 @@ fn plugin(report: &Report) -> (&str, &str, &str, &str, &str, Option<&str>, Optio
 #[test]
 fn a_plugin_in_a_folder_of_a_repository() {
     let repository = Repository::new();
-    let text = manifest("plugin.luau", None);
+    let text = manifest("plugin.js", None);
     let commit = repository.commit(
         &[
             ("plugins/foo/icebreak-plugin.toml", text.as_bytes()),
-            ("plugins/foo/plugin.luau", &echo()),
+            ("plugins/foo/plugin.js", &echo()),
         ],
         "a plugin in a folder",
     );
@@ -168,11 +168,11 @@ fn a_plugin_in_a_folder_of_a_repository() {
 #[test]
 fn a_plugin_at_the_root_of_a_repository() {
     let repository = Repository::new();
-    let text = manifest("echo.luau", None);
+    let text = manifest("echo.js", None);
     repository.commit(
         &[
             ("icebreak-plugin.toml", text.as_bytes()),
-            ("echo.luau", &echo()),
+            ("echo.js", &echo()),
         ],
         "a plugin at the root",
     );
@@ -187,12 +187,12 @@ fn a_plugin_at_the_root_of_a_repository() {
 #[test]
 fn an_icon_is_written_beside_the_module() {
     let repository = Repository::new();
-    let text = manifest("plugin.luau", Some("icons/icon.png"));
+    let text = manifest("plugin.js", Some("icons/icon.png"));
     let picture = b"\x89PNG\r\n\x1a\nnot really a picture".to_vec();
     repository.commit(
         &[
             ("icebreak-plugin.toml", text.as_bytes()),
-            ("plugin.luau", &echo()),
+            ("plugin.js", &echo()),
             ("icons/icon.png", &picture),
         ],
         "a plugin with an icon",
@@ -216,12 +216,12 @@ fn an_icon_is_written_beside_the_module() {
 #[test]
 fn an_icon_over_64_kib_is_refused() {
     let repository = Repository::new();
-    let text = manifest("plugin.luau", Some("icon.png"));
+    let text = manifest("plugin.js", Some("icon.png"));
     let picture = vec![0x89u8; (64 << 10) + 1];
     repository.commit(
         &[
             ("icebreak-plugin.toml", text.as_bytes()),
-            ("plugin.luau", &echo()),
+            ("plugin.js", &echo()),
             ("icon.png", &picture),
         ],
         "an icon over the cap",
@@ -238,14 +238,14 @@ fn an_icon_over_64_kib_is_refused() {
 fn the_index_of_a_repository_that_holds_several_plugins() {
     let repository = Repository::new();
     let index = b"api = 1\nplugins = [\"plugins/one\", \"plugins/two\"]\n";
-    let text = manifest("plugin.luau", None);
+    let text = manifest("plugin.js", None);
     repository.commit(
         &[
             ("icebreak-plugins.toml", index),
             ("plugins/one/icebreak-plugin.toml", text.as_bytes()),
-            ("plugins/one/plugin.luau", &echo()),
+            ("plugins/one/plugin.js", &echo()),
             ("plugins/two/icebreak-plugin.toml", text.as_bytes()),
-            ("plugins/two/plugin.luau", &echo()),
+            ("plugins/two/plugin.js", &echo()),
         ],
         "a repository of several plugins",
     );
@@ -278,10 +278,10 @@ fn a_folder_that_has_no_manifest_says_so() {
         &[
             (
                 "plugins/one/icebreak-plugin.toml",
-                manifest("plugin.luau", None).as_bytes(),
+                manifest("plugin.js", None).as_bytes(),
             ),
-            ("plugins/one/plugin.luau", &echo()),
-            ("plugins/two/plugin.luau", &echo()),
+            ("plugins/one/plugin.js", &echo()),
+            ("plugins/two/plugin.js", &echo()),
         ],
         "one folder without a manifest",
     );
@@ -300,9 +300,9 @@ fn a_module_that_is_a_git_lfs_pointer_says_to_check_it_in() {
         &[
             (
                 "icebreak-plugin.toml",
-                manifest("plugin.luau", None).as_bytes(),
+                manifest("plugin.js", None).as_bytes(),
             ),
-            ("plugin.luau", pointer),
+            ("plugin.js", pointer),
         ],
         "a pointer instead of the module",
     );
@@ -320,10 +320,10 @@ fn a_module_named_outside_the_plugin_is_refused() {
         &[
             (
                 "icebreak-plugin.toml",
-                manifest("../outside.luau", None).as_bytes(),
+                manifest("../outside.js", None).as_bytes(),
             ),
-            ("outside.luau", &echo()),
-            ("plugins/foo/plugin.luau", &echo()),
+            ("outside.js", &echo()),
+            ("plugins/foo/plugin.js", &echo()),
         ],
         "a module above the folder",
     );
@@ -344,9 +344,9 @@ fn the_helper_prints_one_json_object() {
         &[
             (
                 "icebreak-plugin.toml",
-                manifest("plugin.luau", None).as_bytes(),
+                manifest("plugin.js", None).as_bytes(),
             ),
-            ("plugin.luau", &echo()),
+            ("plugin.js", &echo()),
         ],
         "a plugin the helper can print",
     );
@@ -372,7 +372,7 @@ fn the_helper_prints_one_json_object() {
     assert_eq!(json["path"], "");
     assert_eq!(json["reference"], "HEAD");
     assert_eq!(json["icon"], serde_json::Value::Null);
-    assert_eq!(json["manifest"], manifest("plugin.luau", None));
+    assert_eq!(json["manifest"], manifest("plugin.js", None));
 
     // The parent copies the module and deletes the directory; this test is the
     // parent, so it does the same.

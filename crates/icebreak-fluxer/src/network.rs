@@ -14,8 +14,8 @@ use crate::{
 use icebreak_model::network::{FLUXER, Network, NetworkInfo};
 use icebreak_protocol::{
     backend::{
-        AUTHENTICATOR, FieldKind, SavedAccount, Session, SessionContext, SignInAnswers,
-        SignInField, SignInFlow, SignInProgress, SignInStep, Which,
+        CODE, Factor, FieldKind, SavedAccount, Session, SessionContext, SignInAnswers,
+        SignInChallenge, SignInField, SignInFlow, SignInProgress, SignInStep, Which,
     },
     chat::{
         AccountCommand, AccountEvent, Command, Direction, Event, History, RoomCommand, RoomEvent,
@@ -59,6 +59,7 @@ static FLOW: SignInFlow = SignInFlow {
         ],
         submit: later("Sign in"),
         note: Some(later("This session lasts until you close Icebreak.")),
+        link: None,
     }],
 };
 
@@ -100,7 +101,7 @@ enum Outcome {
 type ResultOfLogin = anyhow::Result<Outcome>;
 
 fn login(answers: SignInAnswers, waiting: Option<Box<Challenge>>) -> ResultOfLogin {
-    if let [(AUTHENTICATOR, code)] = answers.answers.as_slice() {
+    if let [(CODE, code)] = answers.answers.as_slice() {
         let Some(mut challenge) = waiting else {
             anyhow::bail!("Start sign-in again to request a new code.");
         };
@@ -218,7 +219,13 @@ async fn run(
                 match result.map_err(anyhow::Error::from).and_then(|result| result) {
                     Ok(Outcome::Waiting(challenge, error)) => {
                         waiting = Some(challenge);
-                        let _ = events.send(account(AccountEvent::SignIn(SignInProgress::Authenticator(error))));
+                        let challenge = SignInChallenge {
+                            factor: Factor::Authenticator,
+                            others: Vec::new(),
+                            passkey: false,
+                            error,
+                        };
+                        let _ = events.send(account(AccountEvent::SignIn(SignInProgress::Challenge(challenge))));
                     }
                     Ok(Outcome::Ready(ready)) => {
                         let (login, view) = *ready;

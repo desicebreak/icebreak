@@ -106,3 +106,15 @@ fn a_discord_web_link_is_taken_out_and_written_as_one_word() {
     );
     assert_eq!(written_link("discord://-/settings/account"), None);
 }
+
+#[cfg(all(feature = "discord", feature = "fluxer", feature = "matrix"))]
+#[test]
+fn the_window_registers_all_three_networks_once() {
+    let networks = networks();
+    let mut ids = networks
+        .iter()
+        .map(|network| network.info().id)
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    assert_eq!(ids, ["discord", "fluxer", "matrix"]);
+}

@@ -1,9 +1,8 @@
 # The ABI
 
 There are two boundaries. Icebreak and the helper speak a frame protocol over the
-helper's stdin and stdout; the helper and a guest speak JSON through five exports
-and two host globals (`ib_call` and `ib_post`) of the ABI's own, alongside
-`ib_json_decode`, `ib_json_encode`, and `print`.
+helper's stdin and stdout; the helper and a guest speak JSON through the handlers
+the guest registers and two host functions, `icebreak.call` and `icebreak.post`.
 Both boundaries are described by
 [`crates/icebreak-plugin-api`](../../crates/icebreak-plugin-api), which carries
 `serde` and nothing else, because both processes build it.
@@ -52,17 +51,17 @@ Every payload is a JSON object with a `t` naming the variant. The first is
 | --- | --- | --- |
 | `hello` | `api` | Which API the parent speaks |
 | `limits` | `memory_mib`, `idle_minutes` | What the person allows the helper: the whole memory budget in MiB and the idle timeout in minutes, 256 and five by default. Sent right after `Ready` and again whenever the person changes one, with id `0` and no answer; a number that isn't an offered step is snapped to the nearest one |
-| `load` | `plugin`, `entry`, `memory_pages` | Load a Luau module and its limits, without activating it |
+| `load` | `plugin`, `entry`, `memory_pages` | Load a script and its limits, without activating it |
 | `unload` | `plugin` | Drop an instance, keeping nothing |
-| `activate` | `plugin`, `load` | Load the module when `load` is there, then instantiate and call `ib_activate`: one request for the whole phase, so the helper is never between a module and its instance. A `load` that replaces a running version carries the hand-off its `ib_deactivate` left, which is how a plugin's state crosses an update |
-| `deactivate` | `plugin` | Call `ib_deactivate`, which may hand state to the next activation |
+| `activate` | `plugin`, `load` | Load the module when `load` is there, then instantiate and call `activate`: one request for the whole phase, so the helper is never between a module and its instance. A `load` that replaces a running version carries the hand-off its `deactivate` left, which is how a plugin's state crosses an update |
+| `deactivate` | `plugin` | Call `deactivate`, which may hand state to the next activation |
 | `kick` | `plugin` | Run an instance again with nothing new: an eviction clock's trigger |
 | `event` | `plugin`, `events` | A batch of events, already filtered and serialized |
 | `hook` | `chain`, `request` | One hook, for the whole chain at once |
-| `decorate` | `plugin`, `request` | Ask a plugin what it draws under a message on screen, with `ib_decorate` |
-| `code_block` | `plugin`, `request` | Ask a plugin to colour one code block on screen, with `ib_code_block` |
-| `identity` | `plugin`, `request` | Ask a plugin how one (person, server) looks, with `ib_identity` |
-| `member_decorate` | `plugin`, `request` | Ask a plugin what it marks one member list row with, with `ib_member_decorate` |
+| `decorate` | `plugin`, `request` | Ask a plugin what it draws under a message on screen, with `decorate` |
+| `code_block` | `plugin`, `request` | Ask a plugin to colour one code block on screen, with `code_block` |
+| `identity` | `plugin`, `request` | Ask a plugin how one (person, server) looks, with `identity` |
+| `member_decorate` | `plugin`, `request` | Ask a plugin what it marks one member list row with, with `member_decorate` |
 | `command` | `plugin`, `command` | A command the person typed, with its options |
 | `invoke` | `plugin`, `function`, `args_base64` | One export of one plugin, called for another: `plugin.call`. Answered with `invoked` |
 | `return` | `plugin`, `call`, `answer` | The answer to a guest's host call |
@@ -92,7 +91,7 @@ given a fresh one.
 | --- | --- | --- |
 | `ready` | `api`, `version` | The answer to `hello` |
 | `call` | `plugin`, `call`, `request` | A guest wants something from Icebreak: its own number for the call, and the method with its payload. The answer is a `return` frame with that number |
-| `activated` | `plugin`, `state`, `memory_pages` | The instance is up, with what the last `ib_deactivate` handed on |
+| `activated` | `plugin`, `state`, `memory_pages` | The instance is up, with what the last `deactivate` handed on |
 | `deactivated` | `plugin`, `state` | The instance is gone, with its hand-off |
 | `hook_done` | `outcome`, `failures`, `by` | A chain's final answer, the plugins that failed on the way, and the plugin whose answer it is |
 | `command_done` | `plugin`, `outcome` | A command's answer |
@@ -104,7 +103,7 @@ given a fresh one.
 | `status` | `plugin`, `status` | A plugin's state changed, for the page and the registry |
 | `fault` | `plugin`, `fault` | An instance was discarded, and why |
 | `log` | `plugin`, `record` | One line of a plugin's log |
-| `usage` | `plugin`, `cpu_micros`, `calls`, `memory_bytes`? | The processor time a plugin's code has taken since the helper started, how many calls into it ran, and the exact VM memory its instance holds now (`lua.used_memory()`), for its page and the devtools; at most once a second a plugin, and once more within a second of its last call or of its instance going |
+| `usage` | `plugin`, `cpu_micros`, `calls`, `memory_bytes`? | The processor time a plugin's code has taken since the helper started, how many calls into it ran, and the exact VM memory its instance holds now, for its page and the devtools; at most once a second a plugin, and once more within a second of its last call or of its instance going |
 | `bye` | `reason` | The helper is exiting, and why |
 
 `status` is one of `installed`, `enabled`, `active`,
@@ -122,50 +121,50 @@ surface. The method is a name inside the payload, an unknown method answers
 
 | Direction | Name | Purpose |
 | --- | --- | --- |
-| Guest export | `ib_activate` | Start, given [`ActivatePayload`](#the-payloads) |
-| | `ib_deactivate` | Stop, and hand state to the next activation |
-| | `ib_event` | A batch of events and of finished host calls |
-| | `ib_hook` | A hook, for a plugin that intercepts |
-| | `ib_command` | A command the person typed |
-| Host global | `ib_call(request) -> answer` | Ask Icebreak something, and get its answer |
-| | `ib_post(message)` | Say something and don't wait |
+| Handler | `activate` | Start, given [`ActivatePayload`](#the-payloads) |
+| | `deactivate` | Stop, and hand state to the next activation |
+| | `event` | A batch of events and of finished host calls |
+| | `hook` | A hook, for a plugin that intercepts |
+| | `command` | A command the person typed |
+| | `input` | What the person did with something the plugin drew |
+| | `decorate` | Draw under a message |
+| | `member_decorate` | Mark people in the member list |
+| | `identity` | Say how one person looks |
+| | `code_block` | Colour one code block |
+| Host function | `icebreak.call(method, payload)` | Ask Icebreak something, and get its answer |
+| | `icebreak.post(method, payload)` | Say something and don't wait |
 
-A guest that doesn't export one of those five in its returned table is a
-`bad_module` fault at activation, so a module that forgets `ib_event` fails
-early and clearly rather than on the first message. Five more exports are the
-interface's half of the API, and optional: `ib_decorate` draws under a message,
-`ib_member_decorate` marks people in the member list, `ib_identity` says how
-one person looks, `ib_code_block` colours one block, and `ib_input` is told
-what the person did with something the plugin drew. A module that includes one
-in its returned table is asked for it and one that doesn't is left alone — a
-missing one is a plugin that chose not to listen rather than a fault — so a
-plugin that draws nothing, marks nobody, says nothing about how people look,
-colours no code and ignores clicks exports none of the five.
+A plugin's script calls `icebreak.register({ … })` once as it loads, with the
+handlers it has. All are optional: a plugin is never asked for one it doesn't
+register. A script that registers nothing, registers twice, or doesn't parse is a
+`bad_module` fault as it loads. `exports`, beside the handlers, is an object of
+functions other plugins reach with [`plugin.call`](#calls-between-plugins).
 
 ### The payloads
 
-Every one is JSON, parsed and encoded through the host-provided
-`ib_json_decode` and `ib_json_encode` globals, so payloads stay readable in
-logs.
+Every one crosses as JSON. A handler is given the parsed value and answers a
+value, and so does `icebreak.call`; a handler that answers nothing answers
+`null`. A promise is refused, since a handler answers at once.
 
-| Call | Argument | Answer |
+| Function | Argument | Answer |
 | --- | --- | --- |
-| `ib_activate` | `ActivatePayload { api, plugin, state }`: the API the helper speaks, the id, and what the last `ib_deactivate` handed on | Nothing |
-| `ib_deactivate` | Nothing | `DeactivatePayload { state }`, or `null` for none. Cut to 256 KiB |
-| `ib_event` | `EventBatch { events, results }` | Nothing |
-| `ib_hook` | `HookRequest { hook, subject }` | `HookOutcome` |
-| `ib_command` | `CommandInvocation { name, options, room }`, `room` the conversation it was typed in | `CommandOutcome` |
-| `ib_decorate` | `DecorateRequest { room, message, author, author_name, body, body_raw, own, pinned, stickers }`: `author` the person's id ([Ids](#ids)), `author_name` the name the row shows, `body` the row's text, `body_raw` Discord's | A widget tree, an object with `tree`, `annotation`, `marks`, `author`, `pictures`, `tooltips`, `emoji`, `replace` (words shown as other words), `hide_links`, `sticker_links`, `hide`, `hide_media` and `blur_media`, or `null` for none |
-| `ib_member_decorate` | `DecorateMemberRequest { server, room, member, name, own, bot, roles, role_names, owner, permissions }`: `role_names` in `roles`' order, `owner` whether they own the server, `permissions` their server-wide bits from @everyone and their roles as Discord writes them | `MemberBadge { text, tone }`, or `null` for none |
-| `ib_identity` | `IdentityRequest { person, server, name, username, own }` | An `Identity`, or `null` for none |
-| `ib_code_block` | `CodeBlockRequest { block, language, text }` | A list of spans, or `null` for none |
-| `ib_input` | `InputEvent`, one of `menu` (`{ action, target, room?, emoji? }`: `room` the conversation open when the row was chosen, `emoji` an emoji menu's `{ key, id?, name, animated, url? }`), `widget`, `dismissed`, `keybind`, `clicked`, `overlay_frame`, `overlay_click` `row_click` (`{ room, click }`, a click on a sidebar row the manifest's `row_clicks` takes) or `row_drop` (`{ room, zone }`, a sidebar row dragged onto a drop zone the manifest's `row_drags` names and let go there, the person's gesture) | Nothing |
-| `ib_call` | `HostCall { method, payload }` | `HostReturn` |
-| `ib_post` | `HostCall` | Nothing |
+| `activate` | `ActivatePayload { api, plugin, state }`: the API the helper speaks, the id, and what the last `deactivate` handed on | Nothing, or `false` or `{ error }` to refuse to start |
+| `deactivate` | Nothing | `DeactivatePayload { state }`, or `null` for none. Cut to 256 KiB |
+| `event` | `EventBatch { events, results }` | Nothing |
+| `hook` | `HookRequest { hook, subject }` | `HookOutcome` |
+| `command` | `CommandInvocation { name, options, room }`, `room` the conversation it was typed in | `CommandOutcome` |
+| `decorate` | `DecorateRequest { room, message, author, author_name, body, body_raw, own, pinned, stickers }`: `author` the person's id ([Ids](#ids)), `author_name` the name the row shows, `body` the row's text, `body_raw` Discord's | A widget tree, an object with `tree`, `annotation`, `marks`, `author`, `pictures`, `tooltips`, `emoji`, `replace` (words shown as other words), `hide_links`, `sticker_links`, `hide`, `hide_media` and `blur_media`, or `null` for none |
+| `member_decorate` | `DecorateMemberRequest { server, room, member, name, own, bot, roles, role_names, owner, permissions }`: `role_names` in `roles`' order, `owner` whether they own the server, `permissions` their server-wide bits from @everyone and their roles as Discord writes them | `MemberBadge { text, tone }`, or `null` for none |
+| `identity` | `IdentityRequest { person, server, name, username, own }` | An `Identity`, or `null` for none |
+| `code_block` | `CodeBlockRequest { block, language, text }` | A list of spans, or `null` for none |
+| `input` | `InputEvent`, one of `menu` (`{ action, target, room?, emoji? }`: `room` the conversation open when the row was chosen, `emoji` an emoji menu's `{ key, id?, name, animated, url? }`), `widget`, `dismissed`, `keybind`, `clicked`, `overlay_frame`, `overlay_click` `row_click` (`{ room, click }`, a click on a sidebar row the manifest's `row_clicks` takes) or `row_drop` (`{ room, zone }`, a sidebar row dragged onto a drop zone the manifest's `row_drags` names and let go there, the person's gesture) | Nothing |
+| `icebreak.call` | `HostCall { method, payload }` | `HostReturn` |
+| `icebreak.post` | `HostCall` | Nothing |
 
 A `HostCall` is at most 1 MiB less 16 KiB, so it fits one frame to the parent,
 and a plugin makes at most 1,024 calls and posts in a second. Past either, the
-host function traps: the instance is discarded and the plugin takes a strike.
+host function throws: one the plugin doesn't catch discards the instance, and the
+plugin takes a strike.
 
 An event batch arrives as:
 
@@ -540,7 +539,7 @@ A command's answer is `none`, `notice` with a line for the person to see in the
 room they typed it in, `value` with the plugin's own JSON, or `failed` with a
 message.
 
-`ib_decorate` is asked by the parent for a message on screen, and never by a
+`decorate` is asked by the parent for a message on screen, and never by a
 guest's own call: it answers the widget tree `interface.md` describes, or
 `null` for "nothing under this one". The parent checks the tree, so a plugin
 that answers a shape the widget set doesn't have simply draws nothing.
@@ -591,7 +590,7 @@ conversation loads again while a plugin holds `messages.retain`. Only rows
 inside the window that loaded come back, and none the backend still has. Hide
 this deleted message forgets one for good.
 
-`ib_identity` is asked once per (person, server) and not once per message, so
+`identity` is asked once per (person, server) and not once per message, so
 the answer is a description of a person and not of a row:
 
 ```json
@@ -626,7 +625,7 @@ An answer applies wherever Icebreak draws the person unless it says where:
 answers `{ "name_colour": 11580159, "colour_places": ["message", "mention"] }`.
 The answer is still one per (person, server).
 
-`ib_input` is the click, not the question: the interface has already changed — a
+`input` is the click, not the question: the interface has already changed — a
 toggle took its value, a notice left the screen — so there is nothing to answer.
 `menu` carries the row's `action` and what the menu was about, `keybind` the
 keybind action the person's keys ran, `widget` the slot,
@@ -634,7 +633,7 @@ the widget's id, its new value and what it was drawn on, and `dismissed` the slo
 the notice was in. A plugin that wants the person to see something says it with
 `ui.notice` or by drawing again.
 
-`ib_code_block` is asked once per code block, named by the hash of its content
+`code_block` is asked once per code block, named by the hash of its content
 and language, and only for the blocks of the messages on screen:
 
 ```json
@@ -665,7 +664,7 @@ input of a widget one of its settings draws when that was what the person used.
 
 ### Host calls
 
-`ib_call` takes a method name and a payload, and its answer is one of:
+`icebreak.call` takes a method name and a payload, and its answer is one of:
 
 | Answer | Meaning |
 | --- | --- |
@@ -690,7 +689,7 @@ so nothing waits on a person:
 | `composer.set_draft` | `{ room, body }` | Replaces it, which the composer shows at once |
 | `composer.insert` | `{ room, text }` | Writes after it, never over it |
 | `composer.reply_ping` | `{ room, ping }`, with `messages.intercept` | `true`: the reply bar's @ in `room` on or off for the reply being written there, as a click on it sets it (the person may still flip it); `false` when no reply is being written there |
-| `notify.send` | `{ text, room?, id?, buttons? }`; `buttons`, up to 3 `{ id, label }` (32 characters), are drawn by the system's notifications after Open (Linux; Windows shows none yet), and a press arrives at `ib_input` as `{ "kind": "clicked", "from": "notification", "id": <the button's id> }`, a gesture that opens no room. At most 10 in any 10 seconds per plugin: the rest answer `denied` with the rate, since a burst would flood the desktop's notification daemon | One OS notification, titled with the plugin and tagged with it; with `room` (a conversation this account can see, refused otherwise) or `id`, a click on it opens `room`, is the person's gesture for the plugin, and arrives at `ib_input` as `{ "kind": "clicked", "from": "notification", "id": … }` (`id` empty when only a room was given) |
+| `notify.send` | `{ text, room?, id?, buttons? }`; `buttons`, up to 3 `{ id, label }` (32 characters), are drawn by the system's notifications after Open (Linux; Windows shows none yet), and a press arrives at `input` as `{ "kind": "clicked", "from": "notification", "id": <the button's id> }`, a gesture that opens no room. At most 10 in any 10 seconds per plugin: the rest answer `denied` with the rate, since a burst would flood the desktop's notification daemon | One OS notification, titled with the plugin and tagged with it; with `room` (a conversation this account can see, refused otherwise) or `id`, a click on it opens `room`, is the person's gesture for the plugin, and arrives at `input` as `{ "kind": "clicked", "from": "notification", "id": … }` (`id` empty when only a room was given) |
 | `clipboard.write` | `{ text }` | Puts text on the clipboard, such as an ID when the person clicks it; needs `clipboard.write` and a recent gesture, and text over 1 MB (what one frame carries, the call's JSON included) is refused whole, never cut |
 | `open.url` | `{ url }` | Opens a page the way a message's link does |
 | `media.get` | `{ url }` | The bytes of an attachment, an avatar or an emoji the picture store already keeps; `{ "bytes": 1234, "bytes_base64": "…" }`, and never a fetch |
@@ -1027,7 +1026,7 @@ wait.
 
 `spotify_state` is an event, with `spotify.control`: what the session shares
 for the linked Spotify changed, and the payload is `spotify.now`'s shape, or
-`{ "playing": false }` when nothing plays. A keybind arrives at `ib_input` as
+`{ "playing": false }` when nothing plays. A keybind arrives at `input` as
 `{ "kind": "keybind", "action": "next" }`, the action as the manifest's
 `keybinds` names it; it is a person's gesture, as a menu row is.
 
@@ -1064,8 +1063,8 @@ A call runs one export of the named plugin and answers with what it returned:
 nothing, or `{ "error": { "message": … } }` for a fault or a deadline of two
 seconds. The bytes are the two plugins' own — the ABI only carries them — so a
 pair that agreed on JSON, MessagePack or a single string all work. The callee is
-started first if it was idle, and an export the ABI reserves (`ib_activate` and
-the other four) can't be reached this way: the parent owns those phases.
+started first if it was idle, and only what it lists under `exports`
+can be reached this way: its handlers are the host's to call.
 
 The caller must declare the callee as a `dependencies` or
 `optional_dependencies` entry, and no other call is routed. That is what makes a
@@ -1085,7 +1084,7 @@ and never waited on.
 ```
 
 A publish answers at once with the number of plugins it was handed to. It is
-delivered in the subscriber's next `ib_event` batch, under `topics`, in the same
+delivered in the subscriber's next `event` batch, under `topics`, in the same
 quarter-second window typing waits in, and the receiver pays one event batch's
 budget for it. A publisher never receives its own topic. A topic's name is 1 to
 128 bytes and a plugin may hold 32 of them; the payload is cut and flagged at
@@ -1156,7 +1155,7 @@ The `ui` calls take a widget tree, the rows of cells
 | `ui.notice` | `{ "text": "…", "icon"? }`, markdown; `icon` one of Icebreak's icons (`ui::ICONS`), which leads the line in the notice mark's place | `{ "drawn": true }`; an empty line is an error |
 | `ui.toast` | `{ "text": "…", "title"?, "from"?, "avatar"?, "person"?, "icon"?, "room"?, "message"?, "id"?, "timeout_ms"?, "sticky"?, "key"? }`, plain text | `{ "drawn": true }`; each call adds a card of its own in the window's corner (one with the `key` of a toast still showing changes that one). `title` is bold over the words, `from` small and muted under it (left out with a `room`, the room's place: "Server › #channel", a group's name or "Direct message"), `avatar` (an `https://` address or an asset) or `person` (an id: their avatar, and their name for a missing title) the round picture, `icon` one of Icebreak's icons in its place. It goes after the person's chosen time (6 s unless changed), held while the pointer is on the toasts; `timeout_ms` (at most 60000) or `sticky` replaces that. With `room` or `id`, a click on the toast (not on its X) opens `room` (at `message`) while this account can see it, takes the toast away, is the person's gesture for the plugin and arrives as `{ "kind": "clicked", "from": "toast", "id": … }`. The plugin hears `{ "kind": "dismissed", "slot": "toast" }` once its last toast has gone. A `ui.notice` with any of a toast's fields is an error |
 | `ui.open_dialog` | `{ "tree": { … }, "subject"?, "lock"? }`, `subject` what the dialog is about (a message or person a menu row asked about), which its widgets' inputs name; the open conversation when left out. `lock: true`, with `ui.lock`, is a dialog the person can't close: no close button, Escape and a click outside do nothing, until `ui.clear_slot { "slot": "dialog" }` or the plugin is turned off | `{ "drawn": true }`; a second dialog from one plugin replaces the first; `lock` without `ui.lock` is denied. A dialog is modal, so one the person closed can't come straight back: for 3 seconds after they close it, and for the rest of the session once they have closed three of the plugin's inside a minute, opening another answers `denied` unless a click of theirs on the plugin's own widget, menu row or command stands behind it |
-| `overlay.set` | `{ sprites: [{ id, image, x, y, width?, height?, crop?, opacity?, clickable? }], fps?, pointer? }`, with `overlay` | `true`; frames arrive at `ib_input` as `overlay_frame` ([the overlay](interface.md#the-overlay)), and with `pointer` also each time the pointer moves, at any pace, 0 included |
+| `overlay.set` | `{ sprites: [{ id, image, x, y, width?, height?, crop?, opacity?, clickable? }], fps?, pointer? }`, with `overlay` | `true`; frames arrive at `input` as `overlay_frame` ([the overlay](interface.md#the-overlay)), and with `pointer` also each time the pointer moves, at any pace, 0 included |
 | `overlay.picture` | `{ bytes_base64 }`, with `overlay` | `{ image: "held:<n>" }`, the name a sprite's `image` uses: a PNG, JPEG, GIF or WebP the plugin holds (a sheet the person chose, one it fetched), at most 8 MiB, 16 held and the oldest let go past that |
 | `overlay.clear` | `{}` | `true` |
 | `ui.set_slot` on `profile.badges` or `profile.section` | `{ slot, tree, part?, person? }` | With `person`, the tree is that person's alone: each plugin keeps one drawing per person (the last 32) and one without `person` for every other profile; `ui.clear_slot { slot, person? }` takes one person's away, or all of them |
@@ -1220,12 +1219,11 @@ sentence saying its size and what one answer carries, rather than read back as
 
 A timer belongs to the helper and not to the instance, so it survives an eviction
 and an instance with one pending isn't evicted under it. A plugin may hold 16.
-What arrives when one fires is an `ib_event` call whose `timers` names it by
+What arrives when one fires is an `event` call whose `timers` names it by
 its `tag`, `{ "events": [], "results": [], "timers": ["refresh"] }`; timers that
 fire while the plugin is busy ride in one call, each named once, and a tick is
-never dropped to make room in a full lane. The plugin kit calls `timer` with each tag.
-`app.now` answers the time in Unix milliseconds, since a plugin has no clock of
-its own.
+never dropped to make room in a full lane.
+`app.now` answers the time in Unix milliseconds, as `Date.now()` does.
 
 **Settings and storage are read in the helper.** The parent hands the helper a
 plugin's settings, and its storage when it declares `storage` and keeps less
@@ -1234,13 +1232,15 @@ than half a frame, before its module and again on every change of a setting.
 the same call, with no round trip, so they never come back `pending`, however
 busy Icebreak is. A plugin's own `storage.set`, `storage.delete` and
 `storage.clear` still go to the parent, which owns the file and the quota, and
-the copy follows each one the parent took or will take (`pending`); a refusal
-leaves it as it was.
+the copy follows each one the parent took or will take: one sent with
+`icebreak.post` reads as written from the next line on. A write the parent
+refuses, past the storage limit say, is taken back out of the copy as soon as the
+parent has answered.
 
 Every other host call is a request the parent answers, because the parent holds
 the token, the network gate and the consent dialogs. Most of those answers take
 the parent well under a millisecond — the open room, a slot drawn — so the
-guest's `ib_call` waits for the answer and returns it in the same call, inside a
+guest's `icebreak.call` waits for the answer and returns it in the same call, inside a
 hook as anywhere else. The wait is at most 250 ms and never past the deadline of
 the export it is in, less 3 ms for the guest to use the answer (a
 `message_pre_send` hook has 25 ms), and an answer that hasn't come by then makes
@@ -1260,7 +1260,7 @@ person.
 
 ### How a pending call finishes
 
-1. The guest calls `ib_call` with, say, `http.fetch` and a body it wants posted.
+1. The guest calls `icebreak.call` with, say, `http.fetch` and a body it wants posted.
 2. The answer is `{ "pending": { "tag": "lookup" } }`. The host function also
    gives the call its numeric id, which the plugin keeps if it cares to.
 3. The helper sends `call` to the parent and the guest returns from its function.
@@ -1268,7 +1268,7 @@ person.
    is in flight.
 4. The parent performs the request through the network gate, or asks the person,
    and sends `return` with that call id and the answer.
-5. The helper passes the answer to the instance, and the guest's next `ib_event`
+5. The helper passes the answer to the instance, and the guest's next `event`
    call carries it in `results` as `{ "call": 7, "answer": … }`. Answers that
    arrived while the plugin was busy come in the same call, in the order the
    parent sent them, so a guest reads every entry of `results`, not the first.
@@ -1281,7 +1281,7 @@ A late reply cannot start an instance or reach a replacement.
 An `http.fetch` answer whose body is larger than one frame carries, in place of
 `body_base64`, a `body_id` with `bytes`, its size: the body is kept on disk,
 and `http.read` `{ body, offset?, length? }` answers it 512 KiB at a time as
-`{ data_base64, offset, bytes, eof }` (the plugin kit's `http::body` reads it whole).
+`{ data_base64, offset, bytes, eof }`.
 `http.release` `{ body }` lets it go; one left unread goes after ten minutes. A call
 answered later still counts as work: an instance with one in flight is not idle,
 and is not evicted under it.

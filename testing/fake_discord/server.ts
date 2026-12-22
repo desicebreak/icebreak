@@ -30,6 +30,7 @@ import { cdnRoutes } from "./http/cdn.ts";
 import { postControls } from "./http/control_posts.ts";
 import { inspectControls } from "./http/control_inspect.ts";
 import { loadControls } from "./http/control_load.ts";
+import { signInControls } from "./api/sign_in.ts";
 
 const server = Bun.serve<SocketData>({
   hostname: args.host,
@@ -100,7 +101,7 @@ const server = Bun.serve<SocketData>({
       if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
       return Response.json(DETECTABLE_GAMES, { headers: { etag } });
     }
-    for (const routes of [pictureRoutes, accountControls, voiceControls, serverControls, cdnRoutes, postControls, inspectControls, loadControls]) {
+    for (const routes of [pictureRoutes, accountControls, voiceControls, serverControls, cdnRoutes, postControls, inspectControls, loadControls, signInControls]) {
       const response = await routes(req, path, origin, url);
       if (response) return response;
     }

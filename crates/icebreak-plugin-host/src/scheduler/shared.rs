@@ -42,12 +42,9 @@ pub(super) fn watch<B: Backend + 'static>(shared: Arc<Shared<B>>) {
         let mut next: Option<Instant> = None;
         let mut latest_overdue: Option<Instant> = None;
         for running in &state.running {
-            let Some(deadline) = running.deadline else {
+            let Some(deadline) = running.due(now) else {
                 continue;
             };
-            // The guest's own time: what a host call held it for moves the
-            // deadline later, and one holding it now keeps it ahead.
-            let deadline = running.clock.due(deadline, now);
             // A deadline that fired isn't over: the runtime drops a cancel aimed
             // at a call it isn't holding, so the entry stays overdue until the
             // worker's call comes back and takes it away.

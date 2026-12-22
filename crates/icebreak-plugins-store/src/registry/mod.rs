@@ -102,7 +102,7 @@ pub struct Entry {
     pub enabled: bool,
     pub status: PluginStatus,
     pub subscriptions: Subscriptions,
-    /// Its verified module, or nothing when it has no `.luau` or the file didn't
+    /// Its verified module, or nothing when it has no `.js` or the file didn't
     /// check out. An entry without one contributes no events and no hooks: there
     /// is nothing to hand them to.
     pub module: Option<Module>,

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-/// A Luau module larger than this is refused before it is compiled.
+/// A script larger than this is refused before it is compiled.
 pub const MAX_MODULE_BYTES: u64 = 8 << 20;
 
 /// The most one event or hook payload carries. An event's payload over it is

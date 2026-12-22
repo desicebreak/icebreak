@@ -32,7 +32,7 @@ api = 1
 id = "com.example.typing"
 name = "Typing"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["typing.intercept"] }
 "#;
 

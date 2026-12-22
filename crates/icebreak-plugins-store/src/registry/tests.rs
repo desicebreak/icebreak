@@ -61,7 +61,7 @@ api = 1
 id = "com.example.events"
 name = "E"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:message_create", "event:typing", "command"] }
 "#,
     );
@@ -77,7 +77,7 @@ api = 1
 id = "com.example.a"
 name = "A"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.read"] }
 activation = { on = ["event:message_create"] }
 "#]);
@@ -100,7 +100,7 @@ api = 1
 id = "com.example.a"
 name = "A"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.read", "messages.intercept"] }
 activation = { on = ["event:message_create"] }
 "#]);
@@ -136,7 +136,7 @@ api = 1
 id = "com.example.blind"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:message_create"] }
 "#]);
     assert_eq!(
@@ -158,7 +158,7 @@ api = 1
 id = "com.example.faces"
 name = "F"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["identity"] }
 permissions = { capabilities = ["people.read"] }
 "#,
@@ -169,7 +169,7 @@ api = 1
 id = "com.example.blind"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["identity"] }
 "#,
     ]);
@@ -181,7 +181,7 @@ api = 1
 id = "com.example.blind"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["identity"] }
 "#]);
     assert!(asked_nobody.identities().is_empty());
@@ -196,7 +196,7 @@ api = 1
 id = "com.example.top"
 name = "T"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept"] }
 dependencies = { "com.example.base" = "^1" }
 "#,
@@ -205,7 +205,7 @@ api = 1
 id = "com.example.base"
 name = "B"
 version = "1.2.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept"] }
 "#,
         r#"
@@ -213,7 +213,7 @@ api = 1
 id = "com.example.quiet"
 name = "Q"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:message_create"] }
 "#,
     ]);
@@ -232,7 +232,7 @@ api = 1
 id = "com.example.aardvark"
 name = "A"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept"] }
 dependencies = { "com.example.zed" = "^1" }
 "#,
@@ -241,7 +241,7 @@ api = 1
 id = "com.example.zed"
 name = "Z"
 version = "1.2.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept"] }
 "#,
         r#"
@@ -249,7 +249,7 @@ api = 1
 id = "com.example.mid"
 name = "M"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept"] }
 "#,
     ]);
@@ -271,7 +271,7 @@ api = 1
 id = "com.example.typing"
 name = "T"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.read"] }
 activation = { on = ["event:typing"] }
 "#]);
@@ -293,7 +293,7 @@ api = 1
 id = "com.example.off"
 name = "O"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:message_create"] }
 permissions = { capabilities = ["messages.intercept"] }
 "#]);
@@ -320,7 +320,7 @@ api = 1
 id = "com.example.log"
 name = "L"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#]);
     let plugin = id("com.example.log");
     for index in 0..(LOG_RING + 5) {
@@ -356,14 +356,14 @@ api = 1
 id = "b.base"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#,
         r#"
 api = 1
 id = "c.mid"
 name = "C"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 dependencies = { "b.base" = "^1" }
 "#,
         r#"
@@ -371,7 +371,7 @@ api = 1
 id = "z.top"
 name = "Z"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 dependencies = { "c.mid" = "^1" }
 "#,
         r#"
@@ -379,7 +379,7 @@ api = 1
 id = "d.other"
 name = "D"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#,
     ]);
     assert_eq!(
@@ -398,14 +398,14 @@ api = 1
 id = "b.base"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#,
         r#"
 api = 1
 id = "c.mid"
 name = "C"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 optional_dependencies = { "b.base" = "^1" }
 "#,
     ]);
@@ -425,14 +425,14 @@ api = 1
 id = "b.base"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#,
         r#"
 api = 1
 id = "c.mid"
 name = "C"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#,
     ]);
     registry
@@ -459,7 +459,7 @@ api = 1
 id = "b.base"
 name = "B"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#]);
     assert!(registry.subscribe(&id("b.base"), "", true).is_err());
     assert!(
@@ -480,7 +480,7 @@ api = 1
 id = "com.example.a"
 name = "A"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 networks = ["matrix", "fluxer"]
 permissions = { capabilities = ["messages.read", "messages.intercept"] }
 activation = { on = ["event:message_create"] }

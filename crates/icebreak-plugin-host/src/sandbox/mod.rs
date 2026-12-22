@@ -1,6 +1,6 @@
 //! The operating system's half of the helper's sandbox (PLAN.md §9.5).
 //!
-//! Luau's VM sandbox is the first wall: a guest has no filesystem, no sockets
+//! QuickJS is the first wall: a guest has no filesystem, no sockets
 //! and no host function that reaches either. This is the second, for the day a
 //! VM bug lets guest code run as the helper itself. `run` needs no network and
 //! reads only the plugin store, writing only its scratch cache directory if
@@ -22,7 +22,7 @@
 //!
 //! A part that can't be applied (an old kernel, an architecture without a
 //! filter here, a store that isn't there) is left out and named in the
-//! [`Report`]; the helper still runs under Luau's sandbox, and the Plugins page
+//! [`Report`]; the helper still runs in QuickJS, and the Plugins page
 //! says what is missing.
 //!
 //! Windows has no call a process confines itself with, so there the strong
@@ -272,11 +272,11 @@ pub fn check(arguments: Vec<String>) -> i32 {
     0
 }
 
-/// Compiles `entry` as `run` would, in the Luau runtime.
+/// Compiles `entry` as `run` would, in the plugin runtime.
 fn compile_probe(entry: &Path) -> String {
     use crate::backend::{Backend, LoadSpec};
     let (outbox, _inbox) = std::sync::mpsc::channel();
-    let backend = crate::runtime::LuauBackend::new(outbox);
+    let backend = crate::runtime::JsBackend::new(outbox);
     let spec = LoadSpec {
         plugin: icebreak_plugin_api::PluginId::parse("com.example.sandbox-check")
             .expect("a valid plugin id"),

@@ -7,7 +7,7 @@ api = 1
 id = "com.example.openinapp"
 name = "Open In App"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["links.offer"], link-hosts = ["open.spotify.com"], schemes = ["spotify"] }
 "#;
@@ -122,7 +122,7 @@ api = 1
 id = "com.example.spotify"
 name = "Spot"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["oauth.login"], network = ["api.spotify.com"] }
 oauth = [{ provider = "spotify", client_id = "abc123", scopes = ["user-read-playback-state"] }]
 "#;

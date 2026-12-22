@@ -29,7 +29,7 @@ numbers say; it exits non-zero only when one could not be.
     testing/measure_plugins.py \\
         --parent target/measure/icebreak \\
         --helper target/measure/icebreak-plugins \\
-        --plugin testing/plugins/echo.luau \\
+        --plugin testing/plugins/echo.js \\
         --plugin-dir testing/plugins
 """
 import argparse
