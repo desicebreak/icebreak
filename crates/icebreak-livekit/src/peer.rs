@@ -29,6 +29,7 @@ use crate::video::VideoCodec;
 /// its largest at its least.
 pub(crate) const FIRST_ESTIMATE: u64 = 1_000_000;
 
+mod backlog;
 mod send;
 
 /// Which of the two LiveKit connections a peer is.
@@ -233,6 +234,7 @@ impl Peer {
             stereo: HashSet::new(),
             offered: HashMap::new(),
             ufrag: String::new(),
+            backlog: Default::default(),
         };
         tokio::spawn(drive(driver, net, receiver));
         Ok(Self { commands, ice })
@@ -276,6 +278,8 @@ struct Driver {
     offered: HashMap<Mid, String>,
     /// The local ICE username fragment, which an ICE restart changes.
     ufrag: String,
+    /// The video layers whose frames are being dropped: see [`backlog`].
+    backlog: backlog::Backlog,
 }
 
 /// What woke the driver.

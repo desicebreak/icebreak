@@ -8,7 +8,8 @@ use str0m::format::{Codec, PayloadParams};
 use str0m::media::{Direction, Frequency, MediaKind, MediaTime, Mid, Rid, Simulcast};
 use tracing::{debug, trace};
 
-use super::Driver;
+use super::backlog::{self, Verdict};
+use super::{Driver, PeerEvent};
 use crate::Error;
 use crate::sdp;
 use crate::video::VideoCodec;
@@ -130,6 +131,24 @@ impl Driver {
         }
     }
 
+    /// Whether the frame about to be written to the layer `rid` of `mid` is
+    /// dropped, because str0m's pacer holds too much of it: see
+    /// [`super::backlog`].
+    fn backlogged(&mut self, mid: Mid, rid: Option<Rid>) -> bool {
+        let now = Instant::now();
+        let queued = backlog::queued(&mut self.rtc, mid, rid, now);
+        match self.backlog.next((mid, rid), queued, now) {
+            Verdict::Write => false,
+            Verdict::Drop => true,
+            Verdict::DropAndAskKeyframe => {
+                let _ = self
+                    .events
+                    .send((self.role, PeerEvent::KeyframeRequested { mid, rid }));
+                true
+            }
+        }
+    }
+
     /// Writes one encoded video frame of the layer `rid`, at `rtp_time` on
     /// the 90 kHz clock, which every layer of a picture shares.
     pub(super) fn write_video(
@@ -139,6 +158,9 @@ impl Driver {
         rtp_time: u32,
         data: Arc<[u8]>,
     ) {
+        if self.backlogged(mid, rid) {
+            return;
+        }
         let Some(writer) = self.rtc.writer(mid) else {
             trace!(%mid, "no writer yet; frame dropped");
             return;
