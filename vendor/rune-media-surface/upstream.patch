@@ -565,3 +565,69 @@ diff -ruN a/crates/rune-media-surface/src/native_surface/linux.rs b/crates/rune-
          if let Some(sem) = ds.wait_sem.take() {
              wait_sems.push(sem);
          }
+diff -ruN a/crates/rune-media-surface/src/native_surface/android.rs b/crates/rune-media-surface/src/native_surface/android.rs
+--- a/crates/rune-media-surface/src/native_surface/android.rs
++++ b/crates/rune-media-surface/src/native_surface/android.rs
+@@ -109,6 +109,8 @@
+     pub(super) explicit_color: Option<ColorInfo>,
+     pub(super) explicit_full_range: Option<bool>,
+     hdr_peak_nits: Option<f32>,
++    /// Icebreak: the part of the buffer that is the picture.
++    crop: Option<crate::frame::CropRect>,
+ }
+ 
+ impl std::fmt::Debug for HardwareBuffer {
+@@ -177,6 +179,7 @@
+             explicit_color: None,
+             explicit_full_range: None,
+             hdr_peak_nits: None,
++            crop: None,
+         })
+     }
+ 
+@@ -220,6 +223,14 @@
+         self
+     }
+ 
++    /// Icebreak: the part of the buffer to show, its left, top, width and
++    /// height, as a decoder's image says:
++    /// its buffers may be larger than its video.
++    pub fn with_crop(mut self, [x, y, width, height]: [u32; 4]) -> Self {
++        self.crop = Some(crate::frame::CropRect::new(x, y, width, height));
++        self
++    }
++
+     /// Runs `f` once when Rune is done reading this `AHardwareBuffer` (and after Rune has called
+     /// `AHardwareBuffer_release`) — including on drop, push validation error, import error,
+     /// `NativeSurface::clear`, or superseding push before draw.
+@@ -287,10 +298,11 @@
+     ) -> Result<(), String> {
+         validate_orient(orient)?;
+         let (size, format, color) = (frame.size(), frame.format(), frame.color());
++        let crop = frame.crop;
+         gpu_frame::validate_gpu_size(size)?;
+         let hdr_peak_nits =
+             gpu_frame::resolve_hdr_peak_nits(color.transfer, frame.hdr_peak_nits(), || None);
+-        self.replace(Frame::from_source(
++        let mut pushed = Frame::from_source(
+             frame_id,
+             Source::HardwareBuffer(frame),
+             size,
+@@ -299,7 +311,16 @@
+             hdr_peak_nits,
+             orient,
+             crate::frame::FrameStorageKind::Gpu,
+-        ));
++        );
++        // Icebreak: as the producer cropped it.
++        if let Some(crop) = crop {
++            pushed.meta.display = pushed
++                .meta
++                .display
++                .with_crop(crop)
++                .map_err(|error| error.to_string())?;
++        }
++        self.replace(pushed);
+         Ok(())
+     }
+ }

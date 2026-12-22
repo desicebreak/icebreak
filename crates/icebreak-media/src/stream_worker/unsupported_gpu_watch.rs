@@ -8,7 +8,10 @@ use icebreak_discord_voice_net::rtp::Orientation;
 pub(super) struct GpuWatch(Infallible);
 
 impl GpuWatch {
-    pub(super) fn open(_target: &super::types::GpuTarget) -> Option<Self> {
+    pub(super) fn open(
+        _target: Option<&super::types::GpuTarget>,
+        _writer: &mut Writer,
+    ) -> Option<Self> {
         None
     }
 
@@ -25,6 +28,18 @@ impl GpuWatch {
     }
 
     pub(super) fn engine(&self) -> &str {
+        match self.0 {}
+    }
+
+    pub(super) fn hidden(&self) -> bool {
+        match self.0 {}
+    }
+
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature is gpu_watch.rs's, whose decoder changes"
+    )]
+    pub(super) fn rest(&mut self) {
         match self.0 {}
     }
 

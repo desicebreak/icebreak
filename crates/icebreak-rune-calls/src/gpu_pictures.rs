@@ -12,8 +12,10 @@ use icebreak_media_hw::{
     linux::DmabufFrame,
 };
 use icebreak_rune_kit::ui::call_video::{GpuBuffer, GpuStream};
+
+use crate::gpu_orient::orient;
 use rune::native_surface::{
-    ColorGamut, ColorInfo, Matrix as RuneMatrix, Orient, Transfer as RuneTransfer,
+    ColorGamut, ColorInfo, Matrix as RuneMatrix, Transfer as RuneTransfer,
     linux::{self as rune_linux, Dmabuf, DmabufBuffer, DmabufPlane},
 };
 
@@ -133,20 +135,6 @@ fn described(fourcc: u32, color: Color) -> Option<ColorInfo> {
     })
 }
 
-/// Rune's orientation for a picture turned `turns` quarter turns clockwise
-/// to stand upright, then mirrored left to right if `flip`.
-fn orient(turns: u8, flip: bool) -> Orient {
-    let turned = match turns % 4 {
-        1 => Orient::ROTATE_90_CW,
-        2 => Orient::ROTATE_180,
-        3 => Orient::ROTATE_270_CW,
-        _ => Orient::UP,
-    };
-    let [a, b, c, d] = turned.0;
-    // Mirrored in upright space: buffer = turned · flip.
-    if flip { Orient([-a, b, -c, d]) } else { turned }
-}
-
 #[cfg(test)]
 mod colour_tests;
 #[cfg(test)]
@@ -168,15 +156,5 @@ mod tests {
         let ten_bit = described(DRM_FORMAT_P010, Color::BT601).unwrap();
         assert_eq!(ten_bit.matrix, RuneMatrix::Bt601);
         assert_eq!(ten_bit.transfer, RuneTransfer::Bt709);
-    }
-
-    #[test]
-    fn turns_and_mirrors_as_the_sender_says() {
-        assert_eq!(orient(0, false), Orient::UP);
-        assert_eq!(orient(1, false), Orient::ROTATE_90_CW);
-        assert_eq!(orient(0, true), Orient::FLIP_H);
-        assert_eq!(orient(1, true), Orient::TRANSPOSE);
-        assert_eq!(orient(2, true), Orient::FLIP_V);
-        assert_eq!(orient(3, true), Orient::TRANSVERSE);
     }
 }

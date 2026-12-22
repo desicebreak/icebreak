@@ -3379,7 +3379,7 @@ msgstr "Executável, caminho completo ou nome exibido após Jogando"
 msgid "Exit"
 msgstr "Sair"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "Sair da tela cheia"
 
@@ -7413,7 +7413,7 @@ msgstr "Salvar ou cancelar o tema sendo editado primeiro."
 msgid "Save Video"
 msgstr "Salvar Vídeo"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "economize {}"
 
@@ -9180,6 +9180,14 @@ msgstr "Esta opção não está disponível para servidores da comunidade."
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "Esta parte do menu de denúncia está com defeito."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "Este celular não consegue reproduzir o vídeo desta transmissão."
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "Este celular não consegue reproduzir este vídeo."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

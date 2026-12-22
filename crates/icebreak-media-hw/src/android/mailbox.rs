@@ -93,7 +93,10 @@ impl FrameReceiver {
 
     /// Says whether anything shows the pictures, so the decoder can rest.
     pub fn set_hidden(&self, hidden: bool) {
-        self.0.hidden.store(hidden, Ordering::Relaxed);
+        // Shown again, what was left untaken meanwhile says nothing.
+        if self.0.hidden.swap(hidden, Ordering::Relaxed) && !hidden {
+            self.0.waiting().since = None;
+        }
     }
 }
 

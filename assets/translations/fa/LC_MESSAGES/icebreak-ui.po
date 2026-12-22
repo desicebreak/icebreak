@@ -3379,7 +3379,7 @@ msgstr "فایل اجرا، مسیر کامل یا نام نمایش داده ش
 msgid "Exit"
 msgstr "خارج شدن"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "خارج از حالت کامل"
 
@@ -7413,7 +7413,7 @@ msgstr "ابتدا تیم ویرایش شده را ذخیره یا انصراف 
 msgid "Save Video"
 msgstr "ذخیره ویدیو"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "ذخیره {}"
 
@@ -9180,6 +9180,14 @@ msgstr "این گزینه در سرورهای جامعه قابل دسترس ن�
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "این بخش از منوی گزارش خراب است."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "این تلفن نمی‌تواند ویدیوی این پخش زنده را پخش کند."
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "این تلفن نمی‌تواند این ویدیو را پخش کند."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

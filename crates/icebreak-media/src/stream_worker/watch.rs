@@ -25,9 +25,10 @@ pub(super) fn watch(
     stop: &AtomicBool,
     report: &mut dyn FnMut(Report),
 ) -> Result<()> {
-    let mut gpu = match shows.gpu {
-        Some(target) if !shows.sound_only => GpuWatch::open(&target),
-        _ => None,
+    let mut gpu = if shows.sound_only {
+        None
+    } else {
+        GpuWatch::open(shows.gpu.as_ref(), &mut writer)
     };
     let mut cpu = CpuWatch::open();
     let decodes = match (&gpu, &cpu) {
@@ -133,6 +134,12 @@ pub(super) fn watch(
         if retry_first_picture(&mut waiting, now) {
             receiver.request_keyframe();
         }
+        // A phone says when nothing shows the stream: its decoder goes at once,
+        // and decoding waits for a keyframe once something does again.
+        if let Some(gpu) = gpu.as_mut().filter(|gpu| gpu.hidden()) {
+            gpu.rest();
+            resting = true;
+        }
         let Some(frame) = receiver.next(Duration::from_millis(100)) else {
             continue;
         };
@@ -142,11 +149,16 @@ pub(super) fn watch(
         // Once nothing has shown the stream for a while, its frames aren't
         // decoded either. When the window takes its last picture again, the
         // decoder starts again at a keyframe, which it asks for.
-        if waiting.is_none() && refused.is_none() && unseen(&writer, gpu.as_mut()) {
+        if gpu.as_ref().is_some_and(GpuWatch::hidden)
+            || (waiting.is_none() && refused.is_none() && unseen(&writer, gpu.as_mut()))
+        {
             let since = *unseen_since.get_or_insert_with(Instant::now);
             if !resting && since.elapsed() >= REST_AFTER {
                 tracing::info!("nothing shows the stream; decoding stops until something does");
                 resting = true;
+                if let Some(gpu) = gpu.as_mut() {
+                    gpu.rest();
+                }
             }
             if resting {
                 continue;

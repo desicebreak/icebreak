@@ -3377,7 +3377,7 @@ msgstr "プレイ中表示される実行ファイルまたはフルパス"
 msgid "Exit"
 msgstr "中止"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "フルスクリーンを終了"
 
@@ -7408,7 +7408,7 @@ msgstr "変更中のテーマを保存するか、キャンセルするかを選
 msgid "Save Video"
 msgstr "動画を保存"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "{}割引"
 
@@ -9175,6 +9175,14 @@ msgstr "このオプションはコミュニティサーバーではご利用い
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "報告メニューのこの部分は壊れています。"
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "このスマートフォンでは、この配信の動画を再生できません。"
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "このスマートフォンでは、この動画を再生できません。"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

@@ -9,6 +9,7 @@
 use crate::area::display::WindowAreaDisplay2;
 use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_model::voice::Command;
+use icebreak_rune_calls::call_video::WindowCallVideo;
 use icebreak_rune_settings::autostart::WindowAutostart;
 use icebreak_rune_settings::desktop_scheme::WindowDesktopScheme;
 use icebreak_rune_settings::updates::WindowUpdates;
@@ -329,6 +330,9 @@ impl WindowDesktop for Window {
     }
 
     fn on_focus(&mut self, focused: bool, tx: &mut Tx) {
+        // A phone behind another app decodes no video.
+        self.call_video.away = !focused;
+        self.apply_video_visibility();
         self.around.focused = focused;
         self.sync_images(tx);
         if focused {

@@ -105,9 +105,29 @@ pub use worker::{
 )]
 mod desktop_capture;
 
+/// The codecs a stream can come in, most wanted first, as the hardware
+/// decoders name them.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+const CODECS: [(Codec, icebreak_media_hw::VideoCodec); 5] = [
+    (Codec::Av1, icebreak_media_hw::VideoCodec::Av1),
+    (Codec::H265, icebreak_media_hw::VideoCodec::H265),
+    (Codec::H264, icebreak_media_hw::VideoCodec::H264),
+    (Codec::Vp9, icebreak_media_hw::VideoCodec::Vp9),
+    (Codec::Vp8, icebreak_media_hw::VideoCodec::Vp8),
+];
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn hardware(codec: Codec) -> Option<icebreak_media_hw::VideoCodec> {
+    CODECS
+        .iter()
+        .find(|&&(rtp, _)| rtp == codec)
+        .map(|&(_, codec)| codec)
+}
+
 #[cfg_attr(target_os = "linux", path = "stream_worker/gpu_watch.rs")]
+#[cfg_attr(target_os = "android", path = "stream_worker/android_gpu_watch.rs")]
 #[cfg_attr(
-    not(target_os = "linux"),
+    not(any(target_os = "linux", target_os = "android")),
     path = "stream_worker/unsupported_gpu_watch.rs"
 )]
 mod gpu_watch;

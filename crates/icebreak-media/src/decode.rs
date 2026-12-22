@@ -2,7 +2,7 @@
 //! through native/decode.c; AV1 with
 //! dav1d, through native/av1.c; and H265 with the HEVC decoder of
 //! vendor/ffmpeg-src's FFmpeg, through native/hevc.c, where it's built.
-//! For streams, iOS decodes VP8 alone here, and Android nothing yet.
+//! For streams, a phone decodes VP8 alone here; its hardware decodes the rest.
 
 use std::ffi::{c_int, c_uchar, c_uint};
 
@@ -68,12 +68,8 @@ type FreeFn = unsafe extern "C" fn(*mut Raw);
 /// everywhere, H265 only where FFmpeg's HEVC decoder is built in with its
 /// assembly, on Windows and Linux x86-64. aarch64's is built without, which
 /// makes H265 cost several times H264, so it plays only files there. A phone
-/// runs no codec but VP8 in software: iOS has only that, and Android, whose
-/// libwebrtc has no FFmpeg to decode it with, has none until hardware
-/// decoding comes.
-pub const DECODES: &[Codec] = if cfg!(target_os = "android") {
-    &[]
-} else if cfg!(target_os = "ios") {
+/// runs no codec but VP8 in software, where its hardware decodes none.
+pub const DECODES: &[Codec] = if cfg!(any(target_os = "android", target_os = "ios")) {
     &[Codec::Vp8]
 } else if cfg!(all(hevcdec, not(target_arch = "aarch64"))) {
     &[Codec::Av1, Codec::H265, Codec::H264, Codec::Vp8]

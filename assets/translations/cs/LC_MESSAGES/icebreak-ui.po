@@ -3381,7 +3381,7 @@ msgstr "Spustitelný soubor, úplná cesta nebo název zobrazený po hraní"
 msgid "Exit"
 msgstr "Odejít"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "Zrušit celou obrazovku"
 
@@ -7418,7 +7418,7 @@ msgstr "Nejprve uložte nebo zrušte úpravy tématu."
 msgid "Save Video"
 msgstr "Uložit video"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "ušetři {}"
 
@@ -9185,6 +9185,14 @@ msgstr "Tato možnost není pro komunitní servery k dispozici."
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "Tato část nabídky nahlášení nefunguje."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "Tento telefon neumí přehrát video tohoto streamu."
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "Tento telefon toto video neumí přehrát."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

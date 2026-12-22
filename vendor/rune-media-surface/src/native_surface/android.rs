@@ -109,6 +109,8 @@ pub struct HardwareBuffer {
     pub(super) explicit_color: Option<ColorInfo>,
     pub(super) explicit_full_range: Option<bool>,
     hdr_peak_nits: Option<f32>,
+    /// Icebreak: the part of the buffer that is the picture.
+    crop: Option<crate::frame::CropRect>,
 }
 
 impl std::fmt::Debug for HardwareBuffer {
@@ -177,6 +179,7 @@ impl HardwareBuffer {
             explicit_color: None,
             explicit_full_range: None,
             hdr_peak_nits: None,
+            crop: None,
         })
     }
 
@@ -217,6 +220,14 @@ impl HardwareBuffer {
     /// of `Transfer::Pq` / `Transfer::Hlg` frames.
     pub fn with_hdr_peak_nits(mut self, peak_nits: f32) -> Self {
         self.hdr_peak_nits = Some(hdr::sanitize_peak_nits(peak_nits));
+        self
+    }
+
+    /// Icebreak: the part of the buffer to show, its left, top, width and
+    /// height, as a decoder's image says:
+    /// its buffers may be larger than its video.
+    pub fn with_crop(mut self, [x, y, width, height]: [u32; 4]) -> Self {
+        self.crop = Some(crate::frame::CropRect::new(x, y, width, height));
         self
     }
 
@@ -287,10 +298,11 @@ impl NativeSurface {
     ) -> Result<(), String> {
         validate_orient(orient)?;
         let (size, format, color) = (frame.size(), frame.format(), frame.color());
+        let crop = frame.crop;
         gpu_frame::validate_gpu_size(size)?;
         let hdr_peak_nits =
             gpu_frame::resolve_hdr_peak_nits(color.transfer, frame.hdr_peak_nits(), || None);
-        self.replace(Frame::from_source(
+        let mut pushed = Frame::from_source(
             frame_id,
             Source::HardwareBuffer(frame),
             size,
@@ -299,7 +311,16 @@ impl NativeSurface {
             hdr_peak_nits,
             orient,
             crate::frame::FrameStorageKind::Gpu,
-        ));
+        );
+        // Icebreak: as the producer cropped it.
+        if let Some(crop) = crop {
+            pushed.meta.display = pushed
+                .meta
+                .display
+                .with_crop(crop)
+                .map_err(|error| error.to_string())?;
+        }
+        self.replace(pushed);
         Ok(())
     }
 }

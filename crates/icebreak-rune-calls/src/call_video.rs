@@ -10,7 +10,7 @@ use icebreak_model::frames::Frames;
 use icebreak_model::picture::{self, Feed, FrameBuffer};
 use rune::Pixels;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 use icebreak_rune_kit::ui::call_video::GpuStream;
 use icebreak_rune_kit::{
     ui::{call::Focus, call_video::StreamPicture},
@@ -60,9 +60,29 @@ pub trait WindowCallVideo {
     /// and pulls any newly arrived camera/stream frames. Returns true when a
     /// new frame arrived.
     fn sync_call_video(&mut self) -> bool;
+
+    /// Tells a phone's decoders which videos nothing shows: those the last
+    /// view left out, or scrolled away, and all of them out of sight.
+    fn apply_video_visibility(&self);
 }
 
 impl WindowCallVideo for Window {
+    fn apply_video_visibility(&self) {
+        let state = self.client.state();
+        let covered = self.call_video.away || self.settings.open || state.viewer.is_some();
+        let drawn = self.call_video.watched_drawn.borrow();
+        for stream in &state.voice.watching {
+            if let Some(frames) = &stream.frames {
+                frames.set_hidden(covered || !drawn.contains(&stream.user));
+            }
+        }
+        if let Some(frames) = state.video.as_ref().and_then(|video| video.frames.as_ref()) {
+            let playback = &self.playback;
+            let on_screen = playback.drawn.get() && playback.visible.get();
+            frames.set_hidden(covered || !(playback.fullscreen || on_screen));
+        }
+    }
+
     fn sync_call_video(&mut self) -> bool {
         if self.client.take_list_devices() {
             let runtime = self.client.runtime().clone();
@@ -173,21 +193,21 @@ fn take_remote(
 }
 
 /// Update the existing picture in place. Only the first frame needs a new slot.
-fn take_stream(
+pub(crate) fn take_stream(
     frames: &Frames,
     current: Option<&mut StreamPicture>,
     changed: &mut bool,
 ) -> Option<StreamPicture> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     let gpu = frames.take_gpu();
     let next =
         if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
             *changed = true;
             StreamPicture::Pixels(pixels)
         } else {
-            #[cfg(not(target_os = "linux"))]
+            #[cfg(not(any(target_os = "linux", target_os = "android")))]
             return None;
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "android"))]
             {
                 let frame = gpu?;
                 if let Some(StreamPicture::Gpu(stream)) = current {
@@ -221,11 +241,11 @@ fn note_display(noted: &mut bool) {
     if *noted {
         return;
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         *noted = crate::gpu_pictures::note_display();
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         *noted = true;
     }

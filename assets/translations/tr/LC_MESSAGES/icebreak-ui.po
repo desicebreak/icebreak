@@ -3379,7 +3379,7 @@ msgstr "Çalıştırılabilir dosya, tam yol veya Oynuyor kısmında gösterilen
 msgid "Exit"
 msgstr "Çık"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "Tam Ekrandan Çık"
 
@@ -7413,7 +7413,7 @@ msgstr "Düzenlenen tema kaydedilmesi veya iptal edilmesi önce yapılmalıdır.
 msgid "Save Video"
 msgstr "Videoyu Kaydet"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "{} cebinde kalsın!"
 
@@ -9180,6 +9180,14 @@ msgstr "Bu seçenek Topluluk Sunucuları için etkin değil."
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "Bildirim menüsünün bu bölümü bozuk."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "Bu telefon bu yayının videosunu oynatamıyor."
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "Bu telefon bu videoyu oynatamıyor."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

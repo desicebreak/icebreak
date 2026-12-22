@@ -3379,7 +3379,7 @@ msgstr "Uitvoerbaar bestand, volledig pad of naam weergegeven bij Spelen"
 msgid "Exit"
 msgstr "Afsluiten"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "Volledig scherm sluiten"
 
@@ -7413,7 +7413,7 @@ msgstr "Sla het bewerkte thema op of annuleer het."
 msgid "Save Video"
 msgstr "Video opslaan"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "bespaar {}"
 
@@ -9180,6 +9180,14 @@ msgstr "Deze optie is niet beschikbaar voor communityservers."
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "Dit deel van het meldmenu werkt niet."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "Deze telefoon kan de video van deze stream niet afspelen."
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "Deze telefoon kan deze video niet afspelen."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

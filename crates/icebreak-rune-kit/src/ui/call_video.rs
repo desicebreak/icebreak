@@ -2,7 +2,10 @@
 
 use icebreak_model::{picture::Feed, voice::Watching};
 use rune::{El, NativeSurface, Pixels, SurfaceFit};
-use std::collections::HashMap;
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+};
 
 #[derive(Default)]
 pub struct CallVideoUi {
@@ -25,6 +28,10 @@ pub struct CallVideoUi {
     pub own_visible: bool,
     /// Live frames of watched remote streams keyed by participant ID.
     pub watching_frames: HashMap<String, StreamPicture>,
+    /// The watched streams the last view drew: it clears them as it starts.
+    pub watched_drawn: RefCell<HashSet<String>>,
+    /// The app is out of sight: a phone's decoders rest.
+    pub away: bool,
     /// The GPU the window draws on, once told to the stream workers.
     pub display_noted: bool,
 }
@@ -33,6 +40,10 @@ impl CallVideoUi {
     /// The picture to show of a watched stream: none while no decoder here
     /// takes it, however many it showed before.
     pub fn watched_picture(&self, watching: &Watching) -> Option<&StreamPicture> {
+        // Asked for only to draw it.
+        self.watched_drawn
+            .borrow_mut()
+            .insert(watching.user.clone());
         self.watching_frames
             .get(&watching.user)
             .filter(|_| !watching.undecodable)

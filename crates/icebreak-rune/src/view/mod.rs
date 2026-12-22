@@ -16,7 +16,7 @@ mod frame;
 mod title_bar;
 
 use icebreak_app_state::{DmScreen, Navigation};
-use icebreak_rune_calls::{playback, voice};
+use icebreak_rune_calls::{call_video::WindowCallVideo, playback, voice};
 use icebreak_rune_composer::{
     app_launcher, composer_tools, forward, new_thread, picker, plus_menu,
 };
@@ -37,9 +37,17 @@ use icebreak_rune_plugins_ui::look::Part;
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     // Set again where this view draws the account's own stream.
     w.call_video.own_drawn.set(false);
+    w.playback.drawn.set(false);
+    w.call_video.watched_drawn.borrow_mut().clear();
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
-    title_bar::wrap(w, cx, bar, page)
+    let window = title_bar::wrap(w, cx, bar, page);
+    // A picture taken out of the view says nothing as it goes.
+    if !w.playback.drawn.get() {
+        w.playback.visible.set(false);
+    }
+    w.apply_video_visibility();
+    window
 }
 
 /// The rail and channel list scroll independently above one desktop card.
