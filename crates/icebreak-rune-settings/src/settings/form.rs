@@ -25,6 +25,9 @@ pub(super) fn card(w: &Window, card: Card, rows: Vec<El>) -> El {
 }
 
 /// A [`card`] with a button of its own before Reset.
+/// A card's title, as Discord's settings head a group.
+const TITLE: rune::TextStyle = rune::TextStyle::new(20.0, 500.0);
+
 pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) -> El {
     if rows.is_empty() {
         return el();
@@ -34,10 +37,10 @@ pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) 
     let slug = format!("{card:?}").to_lowercase();
     let folds = card.folds();
     let open = !folds || w.areas.settings.unfolded.contains(&card);
-    let mut head = row().w_full().gap(8.0).items_center().child(
+    let mut head = row().w_full().px(12.0).gap(8.0).items_center().child(
         text(tr(card.title()))
-            .font(type_::HEADING)
-            .color(look.muted)
+            .font(TITLE)
+            .color(look.text)
             .grow(1.0),
     );
     if folds {
@@ -84,7 +87,7 @@ pub(super) fn card_with(w: &Window, card: Card, own: Option<El>, rows: Vec<El>) 
     }
     let mut out = col().w_full().gap(6.0).child(head);
     if open {
-        out = out.child(rows_box(w, rows));
+        out = out.child(rows_box(rows));
     }
     out
 }
@@ -97,12 +100,16 @@ pub(super) fn titled(w: &Window, title: &str, rows: Vec<El>) -> El {
     col()
         .w_full()
         .gap(6.0)
-        .child(text(title).font(type_::HEADING).color(w.look.muted))
-        .child(rows_box(w, rows))
+        .child(
+            row()
+                .px(12.0)
+                .child(text(title).font(TITLE).color(w.look.text)),
+        )
+        .child(rows_box(rows))
 }
 
-fn rows_box(w: &Window, rows: Vec<El>) -> El {
-    let mut body = col().w_full().gap(2.0).radius(8.0).fill(w.look.raised);
+fn rows_box(rows: Vec<El>) -> El {
+    let mut body = col().w_full().gap(2.0);
     for row in rows {
         body = body.child(row);
     }
@@ -278,18 +285,9 @@ pub(super) fn switch_with(
         .on_press(turn)
 }
 
-/// A switch's pill, ON or OFF.
+/// A switch's track and knob.
 pub(super) fn pill(w: &Window, on: bool) -> El {
-    let look = &w.look;
-    el().px(10.0)
-        .py(4.0)
-        .radius(12.0)
-        .fill(if on { look.accent } else { look.sidebar })
-        .child(
-            text(if on { "ON" } else { "OFF" })
-                .font(type_::SMALL)
-                .color(if on { look.on_accent } else { look.muted }),
-        )
+    icebreak_rune_kit::form::track(&w.look, on)
 }
 
 /// A value with − and + on each side: `id/down`, `id/up`.

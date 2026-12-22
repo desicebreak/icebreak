@@ -3049,6 +3049,10 @@ msgstr "プロフィールの編集"
 msgid "Edit profile"
 msgstr "プロフィールを編集"
 
+#: crates/icebreak-rune-settings/src/settings/mod.rs
+msgid "Edit Profiles"
+msgstr ""
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Edit Role — {}"
 msgstr "ロールを編集 – {}"
@@ -7220,7 +7224,7 @@ msgstr "画面"
 msgid "Scroll speed"
 msgstr "スクロール速度"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/search.rs
 msgid "Search"
 msgstr "検索"
 

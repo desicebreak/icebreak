@@ -139,7 +139,7 @@ pub fn view(w: &Window) -> El {
     let look = &w.look;
     let mut rows = Vec::new();
     search::sections(w, &mut rows, |section, active| nav_row(w, section, active));
-    let mut list = col().w_full().gap(2.0);
+    let mut list = col().w_full().gap(4.0);
     for row in rows {
         list = list.child(row);
     }
@@ -241,11 +241,11 @@ pub fn view(w: &Window) -> El {
                 .child(
                     col()
                         .w_full()
-                        .max_w(728.0)
+                        .max_w(752.0)
                         .px(16.)
                         .pt(if w.compact() { 16. } else { 40. })
                         .pb(24.)
-                        .gap(14.0)
+                        .gap(32.0)
                         .child(page),
                 ),
         );
@@ -299,16 +299,29 @@ fn identity(w: &Window) -> El {
         .child(text(name).font(type_::NAME).color(look.text).truncate());
     if let Some(username) = account.username.as_deref() {
         details = details.child(
-            text(username)
-                .font(type_::MENU)
-                .color(look.secondary)
-                .truncate(),
+            row()
+                .gap(4.)
+                .items_center()
+                .help(username)
+                .child(
+                    text(tr("Edit Profiles"))
+                        .font(type_::MENU)
+                        .color(look.secondary)
+                        .truncate(),
+                )
+                .child(icons::draw(&icons::PENCIL, 12., look.secondary)),
         );
     }
+    // Discord's profiles are edited; another network's account is only shown.
+    let section = if account.username.is_some() {
+        Section::Profiles
+    } else {
+        Section::Account
+    };
     row()
         .key("settings/identity")
         .role("button")
-        .label(Section::Account.label())
+        .label(section.label())
         .focusable(true)
         .w_full()
         .h(60.)
@@ -317,9 +330,9 @@ fn identity(w: &Window) -> El {
         .gap(12.)
         .radius(8.)
         .hover(look.hover)
-        .on_press(|w: &mut Window| {
+        .on_press(move |w: &mut Window| {
             w.areas.settings.query.replace_text("");
-            w.show_section(Section::Account);
+            w.show_section(section);
         })
         .child(avatar(
             w,
@@ -366,7 +379,7 @@ fn nav_row(w: &Window, section: Section, active: bool) -> El {
         .label(section.label())
         .focusable(true)
         .w_full()
-        .h(w.tap(34.0))
+        .h(w.tap(36.0))
         .px(10.0)
         .gap(10.)
         .items_center()
@@ -419,17 +432,7 @@ pub(super) fn toggle_row(
                 .grow(1.0)
                 .wrap(),
         )
-        .child(
-            el().px(10.0)
-                .py(4.0)
-                .radius(12.0)
-                .fill(if on { look.accent } else { look.sidebar })
-                .child(
-                    text(if on { "ON" } else { "OFF" })
-                        .font(type_::SMALL)
-                        .color(if on { look.on_accent } else { look.muted }),
-                ),
-        )
+        .child(icebreak_rune_kit::form::track(look, on))
 }
 
 /// The theme pages' work each frame: the editor's colours as typed, and a

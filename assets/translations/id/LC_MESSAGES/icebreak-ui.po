@@ -3049,6 +3049,10 @@ msgstr "Ubah Profil"
 msgid "Edit profile"
 msgstr "Sunting profil"
 
+#: crates/icebreak-rune-settings/src/settings/mod.rs
+msgid "Edit Profiles"
+msgstr ""
+
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/editor.rs
 msgid "Edit Role — {}"
 msgstr "Sunting Peran — {}"
@@ -7220,7 +7224,7 @@ msgstr "LAYAR"
 msgid "Scroll speed"
 msgstr "Kecepatan gulir"
 
-#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/new_dm.rs crates/icebreak-rune-people/src/profile_editor/tags.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-settings/src/settings/search.rs
 msgid "Search"
 msgstr "Cari"
 

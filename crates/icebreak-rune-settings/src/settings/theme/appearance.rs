@@ -285,24 +285,24 @@ fn theme_card(w: &Window) -> El {
     form::card_with(w, Card::Theme, Some(actions), rows)
 }
 
-/// The disc previews the chat and sidebar colours. Custom themes keep
+/// The square previews the chat and sidebar colours. Custom themes keep
 /// their larger, labelled tile with an edit button.
 fn swatch(w: &Window, id: &str, name: &str, colours: &palette::Theme) -> El {
     let look = &w.look;
     let sample = Look::of(colours);
     let current = super::chosen_id(w) == id;
     let chosen = id.to_owned();
-    let mut disc = el()
-        .size(42., 42.)
-        .radius(21.)
+    let mut tile = el()
+        .size(44., 44.)
+        .radius(8.)
         .gradient(sample.sidebar, sample.chat)
         .border(1., look.line);
     if current {
-        disc = disc.child(
+        tile = tile.child(
             row()
                 .size(18., 18.)
                 .radius(9.)
-                .absolute(26., -2.)
+                .absolute(32., -8.)
                 .center()
                 .fill(look.accent)
                 .child(icons::draw(&icons::CHECK, 12., look.on_accent)),
@@ -315,7 +315,7 @@ fn swatch(w: &Window, id: &str, name: &str, colours: &palette::Theme) -> El {
         .help(name)
         .focusable(true)
         .size(48., 48.)
-        .radius(24.)
+        .radius(10.)
         .center()
         .hover(look.hover)
         .border(
@@ -330,7 +330,7 @@ fn swatch(w: &Window, id: &str, name: &str, colours: &palette::Theme) -> El {
             w.areas.themes.note = None;
             super::choose(w, &chosen);
         })
-        .child(disc)
+        .child(tile)
 }
 
 /// A family's tiles under its name; nothing while the filter leaves none.

@@ -5,7 +5,7 @@
 use crate::settings::WindowSettings2;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, later, tr};
-use rune::{El, col, row, text, text_input};
+use rune::{El, col, el, row, text, text_input};
 
 use super::{
     Section,
@@ -81,7 +81,7 @@ pub(super) fn field(w: &Window) -> El {
                 .min_w(0.)
                 .align_y(rune::Align::Center)
                 .label(tr("Search settings"))
-                .placeholder(tr("Search settings"), look.faint)
+                .placeholder(tr("Search"), look.faint)
                 .color(look.text)
                 .on_edit(|w: &mut Window| &mut w.areas.settings.query),
         )
@@ -95,6 +95,9 @@ pub(super) fn sections(w: &Window, nav: &mut Vec<El>, row_of: impl Fn(Section, b
     let lower = query.to_lowercase();
     for (group, sections) in GROUPS {
         if query.is_empty() {
+            if !nav.is_empty() {
+                nav.push(el().w_full().h(1.).my(8.).fill(look.line));
+            }
             nav.push(
                 text(tr(group))
                     .font(type_::HEADING)

@@ -162,7 +162,7 @@ fn notifications_and_closing_into_the_tray_are_kept() {
         "what they say rests with them"
     );
 
-    press(&mut runtime, "settings/nav/window");
+    super::settings_catalog::tap(&mut runtime, "settings/nav/window");
     press(&mut runtime, "settings/close-to-tray");
     assert!(!runtime.state.prefs.close_to_tray);
     assert!(

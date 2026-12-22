@@ -44,8 +44,12 @@ pointer reveal for Redacted off.
 
 ## Cards and rows
 
-A page is a column of cards (24 px apart): a title in
-sentence case over a raised, bordered box whose rows a hairline divides.
+As on Discord's, a page is a column of cards 32 px apart: a 20 px title in
+sentence case over its rows, straight on the page's ground. A switch is a
+track and knob (`form::track` in the kit). Built-in themes are 48 px squares
+with a check on the current one. A line parts the groups of the sections
+list, and the account over it opens Profiles, or My Account for an account
+with no Discord profile.
 Every setting is one row: its name and a hint of a line
 or two on the left, its control at the row's end (a switch, a dropdown,
 a slider with its value beside it), and anything wider under them
