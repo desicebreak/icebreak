@@ -19,6 +19,7 @@ doctest = false
 # the window, the services and the stream worker can all ask it.
 [dependencies]
 # The diagnostics' rows, translated.
+icebreak-text = { path = "../icebreak-text" }
 # How much memory is free, while it's short.
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 tracing.workspace = true

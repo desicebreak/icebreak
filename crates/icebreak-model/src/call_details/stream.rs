@@ -228,8 +228,14 @@ pub fn watching_rows(watching: &WatchStats, words: Words) -> Vec<(&'static str, 
 
 /// Everything the details show, as text for a bug report: `build`, the
 /// build's one-line summary, then the connection (with a DM call's
-/// `region`) and each stream's rows.
-pub fn diagnostics(build: &str, stats: &LinkStats, region: Option<&str>) -> String {
+/// `region`), each stream's rows and `memory`'s, as
+/// `icebreak_memory::rows` gives them.
+pub fn diagnostics(
+    build: &str,
+    stats: &LinkStats,
+    region: Option<&str>,
+    memory: &[(&str, String)],
+) -> String {
     use std::fmt::Write as _;
     // Writing to a String can't fail.
     let mut text = String::new();
@@ -265,6 +271,12 @@ pub fn diagnostics(build: &str, stats: &LinkStats, region: Option<&str>) -> Stri
         let Some(rows) = rows else { continue };
         let _ = writeln!(text, "\n{title}");
         for (label, value) in rows {
+            let _ = writeln!(text, "{label} {value}");
+        }
+    }
+    if !memory.is_empty() {
+        let _ = writeln!(text, "\nThis computer");
+        for (label, value) in memory {
             let _ = writeln!(text, "{label} {value}");
         }
     }

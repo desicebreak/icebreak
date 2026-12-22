@@ -3663,6 +3663,10 @@ msgstr "untuk {} min"
 msgid "For {} minutes"
 msgstr "Selama {} menit"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr "dipaksa oleh pengujian"
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr "Lupa kata sandi?"
@@ -3690,6 +3694,10 @@ msgstr "Frame terbuang:"
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
 msgstr "Frame dilewati (pengiriman tersendat):"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
+msgstr "Heap kosong yang dikembalikan:"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
@@ -5259,6 +5267,10 @@ msgstr "Anggota dengan izinan ini akan memiliki semua izin dan juga akan melewat
 msgid "Membership Permissions"
 msgstr "Izin Anggota"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr "Memori:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr "Sebutkan"
@@ -6031,6 +6043,10 @@ msgstr "Tidak dikirim. Server menolak pesan ini."
 msgid "Not set"
 msgstr "Tidak diatur"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr "Tidak kekurangan"
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr "Catatan"
@@ -6576,6 +6592,10 @@ msgstr "Gambar terhadap suara:"
 msgid "Pictures"
 msgstr "Gambar"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr "Gambar yang dilepas:"
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr "Gambar ke jendela:"
@@ -6835,6 +6855,10 @@ msgstr "Tema profil"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
 msgstr "Profil"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
+msgstr "program menunggu memori"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "Prompt members to reply to welcome messages with a sticker."
@@ -7896,6 +7920,10 @@ msgstr "Lebih tajam, dua kali lebih cepat di CPU"
 msgid "Shop"
 msgstr "Toko"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr "Kekurangan selama {0} dtk: {1}"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr "Singkatan"
@@ -8271,6 +8299,10 @@ msgstr "Ruang antar kelompok pesan"
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
 msgstr "Spam"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
+msgstr "Pratinjau cadangan yang dilepas:"
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Speak"
@@ -8800,6 +8832,10 @@ msgstr "GPU tidak dapat mengonversi gambar"
 msgid "The GPU's encoder failed"
 msgstr "Enkoder GPU gagal"
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr "memori kartu grafis penuh"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr "Alat suara yang dimainkan oleh Icebreak."
@@ -8915,6 +8951,14 @@ msgstr "Progress bar boost server di atas saluran-saluran."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
 msgstr "Batas lembut yang diberikan tema untuk teks."
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr "memori sistem menipis"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
+msgstr "sistem memberi peringatan"
 
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "The system's speech service couldn't read the message."
@@ -9311,6 +9355,10 @@ msgstr "Batas Waktu"
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
 msgstr "Batasi Anggota"
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
+msgstr "Berapa kali kekurangan:"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs
 msgid "TITLE"

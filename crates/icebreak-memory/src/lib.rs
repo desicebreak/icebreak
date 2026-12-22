@@ -10,6 +10,7 @@
 
 mod heap;
 mod policy;
+mod rows;
 mod watch;
 
 use std::{
@@ -18,6 +19,7 @@ use std::{
 };
 
 use policy::{Look, Policy};
+pub use rows::{Words, rows};
 
 /// How long those told have to let go before the heap is given back.
 const HEAP_AFTER: Duration = Duration::from_secs(2);

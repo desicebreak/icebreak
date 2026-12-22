@@ -59,7 +59,8 @@ quiet it needs, up to 80 seconds, so that it doesn't flap.
 ## Seeing it
 
 The log says when memory turns short, what was given back and when it's over,
-once each.
+once each. Voice details' [Stream tab and "Copy diagnostics"](client/calls.md)
+have the same.
 
 To force it, set `ICEBREAK_TEST_MEMORY_SHORT` to a number of seconds: the app
 then ignores what the system says and acts as warned after that long. Any

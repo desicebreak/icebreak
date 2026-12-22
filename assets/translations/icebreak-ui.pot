@@ -3668,6 +3668,10 @@ msgstr ""
 msgid "For {} minutes"
 msgstr ""
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "forced by a test"
+msgstr ""
+
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Forgot your password?"
 msgstr ""
@@ -3694,6 +3698,10 @@ msgstr ""
 
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Frames skipped (backed up):"
+msgstr ""
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Free heap given back:"
 msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
@@ -5264,6 +5272,10 @@ msgstr ""
 msgid "Membership Permissions"
 msgstr ""
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Memory:"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mention"
 msgstr ""
@@ -6036,6 +6048,10 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Not short"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs
 msgid "Note"
 msgstr ""
@@ -6582,6 +6598,10 @@ msgstr ""
 msgid "Pictures"
 msgstr ""
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Pictures let go:"
+msgstr ""
+
 #: crates/icebreak-model/src/call_details/stream.rs
 msgid "Pictures to the window:"
 msgstr ""
@@ -6840,6 +6860,10 @@ msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Profiles"
+msgstr ""
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "programs are waiting for memory"
 msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
@@ -7902,6 +7926,10 @@ msgstr ""
 msgid "Shop"
 msgstr ""
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "Short for {0} s: {1}"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Shortcuts"
 msgstr ""
@@ -8276,6 +8304,10 @@ msgstr ""
 
 #: crates/icebreak-rune-people/src/requests.rs
 msgid "Spam"
+msgstr ""
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Spare previews let go:"
 msgstr ""
 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
@@ -8806,6 +8838,10 @@ msgstr ""
 msgid "The GPU's encoder failed"
 msgstr ""
 
+#: crates/icebreak-memory/src/rows.rs
+msgid "the graphics card's memory is full"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
 msgstr ""
@@ -8920,6 +8956,14 @@ msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The soft edge a theme puts round text."
+msgstr ""
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system is low on memory"
+msgstr ""
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "the system warned"
 msgstr ""
 
 #: crates/icebreak-app-conversation/src/speech.rs
@@ -9316,6 +9360,10 @@ msgstr ""
 
 #: crates/icebreak-app-state/src/state/server_settings/audit_log/tables.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Timeout Members"
+msgstr ""
+
+#: crates/icebreak-memory/src/rows.rs
+msgid "Times short:"
 msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs

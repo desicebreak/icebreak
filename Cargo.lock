@@ -4988,6 +4988,7 @@ dependencies = [
 name = "icebreak-memory"
 version = "0.1.0"
 dependencies = [
+ "icebreak-text",
  "libc",
  "sysinfo",
  "tracing",
@@ -5236,6 +5237,7 @@ dependencies = [
  "icebreak-audio",
  "icebreak-media",
  "icebreak-media-hw",
+ "icebreak-memory",
  "icebreak-model",
  "icebreak-rune-kit",
  "icebreak-rune-plugins-ui",
