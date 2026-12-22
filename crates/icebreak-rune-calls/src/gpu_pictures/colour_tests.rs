@@ -24,7 +24,7 @@ const WIDTH: u32 = 320;
 const FORMAT: gpu::TextureFormat = gpu::TextureFormat::Rgba8UnormSrgb;
 
 /// The PCI vendor of the GPU a VA-API driver drives.
-fn vendor(driver: &str) -> Option<u32> {
+pub(super) fn vendor(driver: &str) -> Option<u32> {
     match driver {
         "nvidia" => Some(0x10de),
         "iHD" | "i965" => Some(0x8086),
@@ -35,14 +35,18 @@ fn vendor(driver: &str) -> Option<u32> {
 
 /// A Vulkan device on the GPU of `vendor`, with what the window's has for
 /// video.
-fn device(vendor: u32) -> Option<(gpu::Device, gpu::Queue)> {
+pub(super) fn device(vendor: u32) -> Option<(gpu::Device, gpu::Queue)> {
     let instance = gpu::Instance::new(gpu::InstanceDescriptor::new_without_display_handle());
     let adapter = instance
         .enumerate_adapters(gpu::Backends::VULKAN)
         .into_inner()
         .into_iter()
         .find(|adapter| adapter.get_info().vendor == vendor)?;
-    let wanted = gpu::backend::free_features(&adapter) | gpu::Features::TEXTURE_FORMAT_NV12;
+    // NV12, and P010 with the 16-bit planes it is copied into.
+    let wanted = gpu::backend::free_features(&adapter)
+        | gpu::Features::TEXTURE_FORMAT_NV12
+        | gpu::Features::TEXTURE_FORMAT_P010
+        | gpu::Features::TEXTURE_FORMAT_16BIT_NORM;
     let descriptor = gpu::DeviceDescriptor {
         label: Some("colour test"),
         required_features: adapter.features() & wanted,
@@ -53,7 +57,12 @@ fn device(vendor: u32) -> Option<(gpu::Device, gpu::Queue)> {
 
 /// Draws `stream`'s picture, `height` rows tall, into a texture of its
 /// size and reads it back, as RGBA rows.
-fn draw(device: &gpu::Device, queue: &gpu::Queue, stream: &GpuStream, height: u32) -> Vec<u8> {
+pub(super) fn draw(
+    device: &gpu::Device,
+    queue: &gpu::Queue,
+    stream: &GpuStream,
+    height: u32,
+) -> Vec<u8> {
     let mut renderer = SurfaceRenderer::new(device, FORMAT);
     let rect = [0.0, 0.0, WIDTH as f32, height as f32];
     let draws = [SurfaceDraw::new(stream.surface.clone(), rect)];
@@ -123,7 +132,7 @@ fn draw(device: &gpu::Device, queue: &gpu::Queue, stream: &GpuStream, height: u3
 }
 
 /// The colour at `x`, `y` of the drawn picture, without its alpha.
-fn at(pixels: &[u8], x: u32, y: u32) -> [u8; 3] {
+pub(super) fn at(pixels: &[u8], x: u32, y: u32) -> [u8; 3] {
     let start = ((y * WIDTH + x) * 4) as usize;
     [pixels[start], pixels[start + 1], pixels[start + 2]]
 }

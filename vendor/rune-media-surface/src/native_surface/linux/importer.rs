@@ -62,7 +62,7 @@ pub(crate) struct Importer {
     external_queue_family: ExternalQueueFamily,
     has_external_semaphore_fd: bool,
     modifiers: DeviceModifiers,
-    // Icebreak: NVIDIA's NV12, imported one plane per image.
+    // Icebreak: NVIDIA's NV12 and P010, imported one plane per image.
     planes: PlaneModifiers,
     direct_opened: DmabufSlotRing<DmabufBuffer, DirectOpened>,
     opened: VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
@@ -234,7 +234,7 @@ impl Importer {
             );
         }
         let spec = frame.buffer.spec;
-        // Icebreak: `None` imports NVIDIA's NV12 one plane per image.
+        // Icebreak: `None` imports NVIDIA's NV12 or P010 one plane per image.
         let plan = if self.planes.applies(&frame.buffer) {
             None
         } else {
@@ -477,7 +477,7 @@ impl Importer {
         Ok((targets, lease))
     }
 
-    /// Icebreak: `plan` is `None` for NV12 imported one plane per image.
+    /// Icebreak: `plan` is `None` for a buffer imported one plane per image.
     #[allow(unsafe_code)]
     fn import_direct(
         &self,

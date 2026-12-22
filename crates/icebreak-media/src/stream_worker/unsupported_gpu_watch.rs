@@ -20,6 +20,10 @@ impl GpuWatch {
         match self.0 {}
     }
 
+    pub(super) fn unsupported(_error: &anyhow::Error) -> bool {
+        false
+    }
+
     pub(super) fn engine(&self) -> &str {
         match self.0 {}
     }

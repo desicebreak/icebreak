@@ -11,7 +11,7 @@ use icebreak_media_hw::{
     frame::Orientation as Turned,
     linux::{
         FrameSender, RenderNode,
-        vaapi::{Unshowable, VaapiDecoder},
+        vaapi::{Unshowable, Unsupported, VaapiDecoder},
     },
 };
 
@@ -63,7 +63,12 @@ impl GpuWatch {
     fn sending(node: RenderNode, importable: &[(u32, u64)], sender: FrameSender) -> Option<Self> {
         let capabilities = probed(&node, importable);
         let decodes = capabilities.codecs(Direction::Decode);
-        tracing::info!(gpu = capabilities.gpu, ?decodes, "the GPU's video decoders");
+        tracing::info!(
+            gpu = capabilities.gpu,
+            ?decodes,
+            ten_bit = ?capabilities.ten_bit,
+            "the GPU's video decoders"
+        );
         CODECS
             .iter()
             .any(|&(_, codec)| capabilities.has(codec, Direction::Decode))
@@ -88,6 +93,12 @@ impl GpuWatch {
     /// Whether this GPU decodes `codec`.
     pub fn takes(&self, codec: Codec) -> bool {
         hardware(codec).is_some_and(|codec| self.capabilities.has(codec, Direction::Decode))
+    }
+
+    /// Whether `error`, from [`Self::decode`], is that this GPU doesn't
+    /// decode this stream's kind of video, so asking again won't help.
+    pub fn unsupported(error: &anyhow::Error) -> bool {
+        error.downcast_ref::<Unsupported>().is_some()
     }
 
     pub fn engine(&self) -> &str {
@@ -209,6 +220,48 @@ mod tests {
     use icebreak_media_hw::linux::{channel, render_nodes};
 
     use super::*;
+
+    /// A stream of a kind the GPU doesn't decode says so and leaves the GPU
+    /// to decode others; an HDR one reaches the window with its colours.
+    #[test]
+    fn watches_hdr_and_refuses_high10() {
+        use icebreak_media_hw::{
+            color::Transfer,
+            fixtures::{ten_bit_recording, units},
+        };
+
+        let named = std::env::var("LIBVA_DRIVER_NAME").ok();
+        for node in render_nodes() {
+            if node.va_driver().is_none_or(|driver| driver == "nvidia")
+                || node.va_driver() != named.as_deref()
+            {
+                continue;
+            }
+            let (receiver, worker_end) = channel::pair().unwrap();
+            let Some(mut watch) = GpuWatch::sending(node, &[], FrameSender::new(worker_end)) else {
+                continue;
+            };
+            if !watch.capabilities.ten_bit.contains(&VideoCodec::H265) {
+                continue;
+            }
+            let high = ten_bit_recording("stream-h264-10bit.h264");
+            let first = units(VideoCodec::H264, &high)[0];
+            let error = watch
+                .decode(Codec::H264, first, Orientation::default(), true)
+                .unwrap_err();
+            assert!(GpuWatch::unsupported(&error), "{error:#}");
+            assert!(watch.takes(Codec::H264), "8-bit H264 still decodes");
+
+            let deep = ten_bit_recording("stream-h265-pq.h265");
+            let first = units(VideoCodec::H265, &deep)[0];
+            watch
+                .decode(Codec::H265, first, Orientation::default(), true)
+                .unwrap();
+            let frame = receiver.take().unwrap().expect("a picture was sent");
+            assert_eq!(frame.buffer.color.transfer, Transfer::Pq);
+            assert_eq!(frame.buffer.color.peak_nits, Some(1000));
+        }
+    }
 
     /// The H264 recording's frames, through the GPU and over the socket
     /// to the window's side, on each GPU whose driver `LIBVA_DRIVER_NAME`

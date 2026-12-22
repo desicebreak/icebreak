@@ -82,6 +82,14 @@ pub(crate) fn show(
                 }
             }
             Ok(None) => {}
+            Err(error) if GpuWatch::unsupported(&error) => {
+                tracing::warn!(
+                    error = format!("{error:#}"),
+                    "a received video doesn't decode here"
+                );
+                cannot();
+                return;
+            }
             Err(error) => {
                 tracing::debug!(
                     error = format!("{error:#}"),

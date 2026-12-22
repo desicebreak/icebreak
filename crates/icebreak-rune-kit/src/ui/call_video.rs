@@ -1,6 +1,6 @@
 //! State the window keeps between frames for `view/call_video`.
 
-use icebreak_model::picture::Feed;
+use icebreak_model::{picture::Feed, voice::Watching};
 use rune::{El, NativeSurface, Pixels, SurfaceFit};
 use std::collections::HashMap;
 
@@ -27,6 +27,16 @@ pub struct CallVideoUi {
     pub watching_frames: HashMap<String, StreamPicture>,
     /// The GPU the window draws on, once told to the stream workers.
     pub display_noted: bool,
+}
+
+impl CallVideoUi {
+    /// The picture to show of a watched stream: none while no decoder here
+    /// takes it, however many it showed before.
+    pub fn watched_picture(&self, watching: &Watching) -> Option<&StreamPicture> {
+        self.watching_frames
+            .get(&watching.user)
+            .filter(|_| !watching.undecodable)
+    }
 }
 
 /// A watched stream's newest picture, or the shared screen's: RGBA the CPU

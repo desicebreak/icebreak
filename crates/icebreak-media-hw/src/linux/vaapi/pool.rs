@@ -1,7 +1,7 @@
 //! Keep each AVFrame until Rune has finished reading its DMA-BUF. Only
 //! release notifications cross threads. All VA operations stay on the worker.
 use super::codec::Picture;
-use crate::frame::{DmabufBuffer, Hold};
+use crate::frame::{Color, DmabufBuffer, Hold};
 use anyhow::Result;
 use libva::Display;
 use std::{
@@ -50,14 +50,20 @@ impl Pool {
         std::mem::take(&mut self.forgotten)
     }
 
-    pub(super) fn publish(&mut self, picture: Picture) -> Result<(Arc<DmabufBuffer>, Hold)> {
+    /// The buffer and hold of `picture`, in `color`. A buffer says one size
+    /// and one set of colours for its life, so a change retires them all.
+    pub(super) fn publish(
+        &mut self,
+        picture: Picture,
+        color: Color,
+    ) -> Result<(Arc<DmabufBuffer>, Hold)> {
         let surface = picture.surface.id();
         let shown = picture.shown;
         if picture.changed
-            || self
-                .slots
-                .iter()
-                .any(|slot| !slot.retired && (slot.buffer.width, slot.buffer.height) != shown)
+            || self.slots.iter().any(|slot| {
+                let buffer = &slot.buffer;
+                !slot.retired && ((buffer.width, buffer.height) != shown || buffer.color != color)
+            })
         {
             for slot in &mut self.slots {
                 if !slot.retired {
@@ -78,6 +84,7 @@ impl Pool {
                 &picture.surface,
                 shown,
                 NEXT.fetch_add(1, Ordering::Relaxed),
+                color,
             )?;
             self.slots.push(Slot {
                 surface,
@@ -108,7 +115,13 @@ impl Pool {
     }
 }
 
-pub(super) fn exported_now(display: &Rc<Display>, (w, h): (u32, u32)) -> Result<DmabufBuffer> {
-    let surface = super::nv12_surface(display, w, h)?;
-    super::export::export(&surface, (w, h), 0)
+/// What a fresh decoder surface of `w` by `h` exports as, NV12 or, with
+/// `ten_bit`, P010.
+pub(super) fn exported_now(
+    display: &Rc<Display>,
+    (w, h): (u32, u32),
+    ten_bit: bool,
+) -> Result<DmabufBuffer> {
+    let surface = super::surface(display, w, h, ten_bit)?;
+    super::export::export(&surface, (w, h), 0, Color::BT601)
 }

@@ -1,4 +1,4 @@
-# Icebreak NV12 video in Rune's Vulkan backend
+# Icebreak NV12 and P010 video in Rune's Vulkan backend
 
 This is `crates/rune-gpu` of [Rune](https://github.com/anomalyco/rune) at rev
 158edb00bcd15de5f28a074ae723ea326960504d, the one the window is pinned to, under
@@ -20,6 +20,10 @@ Changes, marked `Icebreak:` in the source:
   `TEXTURE_FORMAT_P010` when it has sampler YCbCr conversion (Vulkan 1.1) and
   samples and copies the biplanar format with optimal tiling
   (`biplanar_video_features`).
+- `src/vulkan/instance.rs`: it offers `TEXTURE_FORMAT_16BIT_NORM` when it
+  samples, filters and copies the 16-bit normalised formats (`norm16_features`).
+  Rune's device already asks for it, and its importer copies P010's planes into
+  `R16Unorm` and `Rg16Unorm` textures, so without it no 10-bit video imports.
 - `src/vulkan/query.rs`: `copy_texture_to_texture` compares the format of the
   plane an aspect names (`aspect_specific_format`: NV12's `Plane0` is R8,
   `Plane1` RG8), as `vkCmdCopyImage` does, and takes the block size from it.
