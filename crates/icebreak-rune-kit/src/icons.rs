@@ -26,6 +26,7 @@ macro_rules! kit_icons {
 
 kit_icons! {
     ACCESSIBILITY => "accessibility",
+    APPS => "apps",
     ARROW_DOWN => "arrow-down",
     ARROW_LEFT => "arrow-left",
     ARROW_RIGHT => "arrow-right",
@@ -37,6 +38,8 @@ kit_icons! {
     BELL_OFF => "bell-off",
     BELL => "bell",
     BOLD => "bold",
+    BOOKMARK => "bookmark",
+    BOOKMARK_FILLED => "bookmark-filled",
     BOT => "bot",
     BRUSH => "brush",
     CALENDAR_FILLED => "calendar-filled",
@@ -73,6 +76,7 @@ kit_icons! {
     EYE => "eye",
     FILE => "file",
     FILTERS_HORIZONTAL => "filters-horizontal",
+    FLAG => "flag",
     FOLDER_PLUS => "folder-plus",
     FOLDER => "folder",
     FORWARD => "forward",
@@ -163,6 +167,7 @@ kit_icons! {
     SMILE => "smile",
     SOUNDBOARD => "soundboard",
     SPARKLES => "sparkles",
+    SPEAK => "speak",
     SQUARE_PEN => "square-pen",
     SQUARE => "square",
     STAGE_LOCK => "stage-lock",
@@ -312,7 +317,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 178, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 183, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);
