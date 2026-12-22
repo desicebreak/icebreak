@@ -1,0 +1,261 @@
+--- a/android/src/main/java/dev/rune/RuneView.kt
++++ b/android/src/main/java/dev/rune/RuneView.kt
+@@ -932,6 +932,15 @@
+     @Suppress("DEPRECATION")
+     internal fun onImeKeyEvent(event: KeyEvent): Boolean {
+         if (detached) return false
++        // Icebreak: a keyboard that sends Return as a key event to a field whose Return adds a
++        // line means a line, not a hardware keyboard's Return.
++        val addsLine = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
++        if (addsLine && event.keyCode == KeyEvent.KEYCODE_ENTER &&
++            (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD) != 0
++        ) {
++            if (event.action == KeyEvent.ACTION_DOWN) nativeCommitText("\n")
++            return true
++        }
+         return when (event.action) {
+             KeyEvent.ACTION_DOWN -> dispatchKeyDown(event)
+             KeyEvent.ACTION_UP -> dispatchKeyUp(event)
+--- a/src/platform/android/editor.rs
++++ b/src/platform/android/editor.rs
+@@ -5,7 +5,7 @@
+ //! off-device.
+ 
+ use crate::runtime::RuntimeCore;
+-use crate::{Autocapitalize, Autofill, InputMode};
++use crate::{Autocapitalize, Autofill, EnterKeyHint, InputMode};
+ 
+ // Android `android.text.InputType` constants.
+ pub(crate) const TYPE_CLASS_TEXT: i32 = 0x0000_0001;
+@@ -24,7 +24,13 @@
+ pub(crate) const TYPE_NUMBER_FLAG_DECIMAL: i32 = 0x0000_2000;
+ 
+ // Android `android.view.inputmethod.EditorInfo` constants.
++pub(crate) const IME_MASK_ACTION: i32 = 0x0000_00ff;
++pub(crate) const IME_ACTION_GO: i32 = 0x0000_0002;
+ pub(crate) const IME_ACTION_SEARCH: i32 = 0x0000_0003;
++pub(crate) const IME_ACTION_SEND: i32 = 0x0000_0004;
++pub(crate) const IME_ACTION_NEXT: i32 = 0x0000_0005;
++pub(crate) const IME_ACTION_PREVIOUS: i32 = 0x0000_0007;
++pub(crate) const IME_FLAG_NO_ENTER_ACTION: i32 = 0x4000_0000;
+ pub(crate) const IME_ACTION_DONE: i32 = 0x0000_0006;
+ pub(crate) const IME_FLAG_NO_PERSONALIZED_LEARNING: i32 = 0x0100_0000;
+ pub(crate) const IME_FLAG_NO_FULLSCREEN: i32 = 0x0200_0000;
+@@ -81,6 +87,24 @@
+         }
+     }
+ 
++    /// Icebreak: the on-screen Return key the field asks for (`El::enter_key_hint`).
++    /// `Enter` adds a line, as a multi-line `EditText` does: the keyboard commits a newline
++    /// instead of sending an action.
++    pub(crate) const fn with_enter_key_hint(mut self, hint: Option<EnterKeyHint>) -> Self {
++        let Some(hint) = hint else { return self };
++        self.ime_options &= !(IME_MASK_ACTION | IME_FLAG_NO_ENTER_ACTION);
++        self.ime_options |= match hint {
++            EnterKeyHint::Enter => IME_FLAG_NO_ENTER_ACTION,
++            EnterKeyHint::Done => IME_ACTION_DONE,
++            EnterKeyHint::Go => IME_ACTION_GO,
++            EnterKeyHint::Next => IME_ACTION_NEXT,
++            EnterKeyHint::Previous => IME_ACTION_PREVIOUS,
++            EnterKeyHint::Search => IME_ACTION_SEARCH,
++            EnterKeyHint::Send => IME_ACTION_SEND,
++        };
++        self
++    }
++
+     /// Returns a copy of this configuration with `accepts_content` set to `accepts`.
+     pub(crate) const fn with_accepts_content(mut self, accepts: bool) -> Self {
+         self.accepts_content = accepts;
+@@ -239,6 +263,7 @@
+ /// secure password/PIN field) or an app-owned `El::ime_cursor` wants a soft keyboard.
+ pub(crate) fn active_editor_config(rt: &RuntimeCore) -> Option<EditorConfig> {
+     if let Some((mode, single_line, secure)) = rt.focused_editable_input() {
++        let hint = rt.focused_input().and_then(|input| input.enter_key_hint);
+         return editor_config_with_content(
+             mode,
+             single_line,
+@@ -247,7 +272,8 @@
+             rt.focused_editable_accepts_content(),
+             rt.focused_editable_autocapitalize(),
+             rt.focused_editable_autocorrect(),
+-        );
++        )
++        .map(|config| config.with_enter_key_hint(hint));
+     }
+     rt.ime_area.map(|_| {
+         EditorConfig::default_multiline().with_accepts_content(rt.accepts_commit_content())
+--- a/src/platform/android/host/jni.rs
++++ b/src/platform/android/host/jni.rs
+@@ -20,6 +20,7 @@
+ use crate::platform::android::input::{self, MappedKey, TextInputAction};
+ use crate::platform::android::machine::Event;
+ use crate::platform::android::picker::PickAnswer;
++use crate::platform::android::touch::{ACTION_DOWN, ACTION_MASK};
+ use crate::platform::android::selection::{self, Presentation};
+ use crate::platform::android::{
+     a11y, document, incoming_share, links, logcat, presence_jni, selection_jni, spell_jni,
+@@ -157,6 +158,13 @@
+     accepted
+ }
+ 
++/// Icebreak: a press acts on the text as it stands. Android's own fields hold the word
++/// still composing in their text, where a Send button reads it; Rune holds it apart, so it
++/// is committed as the press begins.
++fn finish_composition_for_press(env: *mut JNIEnv) {
++    let _ = deliver_ime_edit(env, ImeEdit::FinishComposingText);
++}
++
+ pub(crate) fn query_ime_window<R>(f: impl FnOnce(&ImeWindow) -> R) -> Option<R> {
+     HOST.with(|slot| {
+         let borrow = slot.borrow();
+@@ -513,6 +521,9 @@
+             touch_major_px,
+             touch_minor_px,
+         };
++        if action & ACTION_MASK == ACTION_DOWN {
++            finish_composition_for_press(env);
++        }
+         let _ = dispatch(
+             env,
+             this,
+@@ -555,6 +566,9 @@
+         let raw = crate::platform::android::touch::RawAndroidMouseButton {
+             pressed: pressed != JNI_FALSE, pointer_id, button_bit, x_px, y_px,
+         };
++        if pressed != JNI_FALSE {
++            finish_composition_for_press(env);
++        }
+         dispatch(env, this, Event::MouseButton(raw), ptr::null_mut());
+     })
+ }
+--- a/src/platform/android/ime_window.rs
++++ b/src/platform/android/ime_window.rs
+@@ -124,6 +124,8 @@
+ pub(crate) struct ImeWindow {
+     phase: WindowPhase,
+     last_reported: Option<SelectionState>,
++    /// Icebreak: keys were delivered that the window hasn't been re-anchored to yet.
++    typed: bool,
+ }
+ 
+ // The same UTF-16 <-> UTF-8 conversions the Windows and iOS bridges use
+@@ -304,6 +306,12 @@
+         })
+     }
+ 
++    /// Icebreak: a key is on its way to the runtime, so until the next frame the window may
++    /// be behind it.
++    pub(crate) fn note_typed(&mut self) {
++        self.typed = true;
++    }
++
+     /// Reconciles the cached window with `RuntimeCore` after a frame completes.
+     ///
+     /// - When `ime_text` is `Some(next)`, updates the committed window and signals
+@@ -319,6 +327,7 @@
+         preedit: Option<(&str, Option<(usize, usize)>)>,
+         host_restarted: bool,
+     ) -> WindowSync {
++        self.typed = false;
+         if !ime_allowed {
+             self.clear();
+             return WindowSync::NONE;
+@@ -496,24 +505,17 @@
+     }
+ 
+     fn edit_finish_composing_text(&mut self) -> Vec<TextInputAction> {
+-        match std::mem::take(&mut self.phase) {
+-            WindowPhase::Composing { mut base, comp } => {
+-                let a = clamp_char_boundary(&base.text, base.selection.start);
+-                let b = clamp_char_boundary(&base.text, base.selection.end).max(a);
+-                base.text.replace_range(a..b, &comp.text);
+-                let end = a + comp.text.len();
+-                base.selection = end..end;
+-                self.phase = WindowPhase::Committed(base);
+-            }
+-            WindowPhase::Committed(base) => {
+-                // Keep the committed window and its paragraph anchor intact so same-batch edits
+-                // that follow (such as `replaceText`'s `finishComposingText -> setSelection ->
+-                // commitText` sequence) can still resolve offsets against it.
+-                self.phase = WindowPhase::Committed(base);
+-            }
+-            WindowPhase::Inactive => {}
++        // Icebreak: finishing a composition leaves the cursor where it shows, as in Android's
++        // own fields; Rune writes the composition and puts the cursor after it.
++        let mut actions = vec![TextInputAction::FinishCompositionFromIme];
++        if let Some((true, visible_sel, after_finish_caret)) = self.fold_composing_into_committed()
++            && visible_sel != (after_finish_caret..after_finish_caret)
++            && let WindowPhase::Committed(base) = &self.phase
++        {
++            let field_range = (base.start + visible_sel.start)..(base.start + visible_sel.end);
++            actions.push(TextInputAction::Ime(Ime::Select(field_range)));
+         }
+-        vec![TextInputAction::FinishCompositionFromIme]
++        actions
+     }
+ 
+     fn edit_set_composing_region(&mut self, start_u16: i32, end_u16: i32) -> Vec<TextInputAction> {
+@@ -541,7 +543,20 @@
+             return actions;
+         }
+ 
+-        let caret_in_region = visible_sel.end.clamp(b_start, b_end) - b_start;
++        // Icebreak: an Android field only marks the region, wherever the cursor is, but Rune
++        // composes at the cursor and would move it there. A keyboard asks this for a word the
++        // cursor was in when it last heard; hardware keys may have moved it on since.
++        if self.typed || visible_sel.start < b_start || visible_sel.end > b_end {
++            if was_composing {
++                let field_range = (base.start + visible_sel.start)..(base.start + visible_sel.end);
++                actions.push(TextInputAction::Ime(Ime::Select(field_range)));
++            }
++            base.selection = visible_sel;
++            self.phase = WindowPhase::Committed(base);
++            return actions;
++        }
++
++        let caret_in_region = visible_sel.end - b_start;
+         let region_text = base.text[b_start..b_end].to_owned();
+         let field_range = (base.start + b_start)..(base.start + b_end);
+ 
+--- a/src/platform/android/input.rs
++++ b/src/platform/android/input.rs
+@@ -440,6 +440,13 @@
+         })
+     }
+ 
++    /// Icebreak: a key, or the keyboard's action key, acts on the text as it stands, as in
++    /// Android's own fields. Rune holds a composition apart from the text and drops Return
++    /// while one is open, so it is committed first; the keyboard then hears that it was.
++    fn finish_composition_first(env: *mut JNIEnv) {
++        let _ = host::deliver_ime_edit(env, ImeEdit::FinishComposingText);
++    }
++
+     unsafe extern "system" fn native_editor_action(
+         env: *mut JNIEnv,
+         _this: jobject,
+@@ -449,6 +456,7 @@
+             let Some(event) = map_editor_action(action_code) else {
+                 return JNI_FALSE;
+             };
++            finish_composition_first(env);
+             if host::deliver_text_input(env, TextInputAction::key_down(event, false)) {
+                 JNI_TRUE
+             } else {
+@@ -470,6 +478,7 @@
+             let Some(mapped) = map_key(key_code, meta_state, unicode_char, unmodified_char) else {
+                 return JNI_FALSE;
+             };
++            finish_composition_first(env);
+             if host::deliver_text_input(env, TextInputAction::mapped_key_down(mapped, repeat != JNI_FALSE)) {
+                 JNI_TRUE
+             } else {
+--- a/src/platform/android/page.rs
++++ b/src/platform/android/page.rs
+@@ -546,6 +546,7 @@
+         self.ensure_runtime(env, wake);
+         let Some(core) = self.state.core() else { return false };
+         if let TextInputAction::KeyDown { repeat, .. } = &action {
++            self.ime_window.note_typed();
+             self.observability.report_key(true, *repeat, core.has_focus(), None);
+         }
+         let mut action = Some(action);

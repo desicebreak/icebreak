@@ -202,6 +202,7 @@ impl WindowWindow for Window {
         changed |= self.sync_look();
         changed |= self.sync_art();
         self.sync_backdrop(tx);
+        self.sync_system_bars(tx);
         if icebreak_rune_kit::pictures::has_active() {
             changed |= icebreak_rune_kit::pictures::tick(now, self.pictures_still(), tx);
         }

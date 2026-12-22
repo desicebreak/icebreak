@@ -6,6 +6,7 @@ use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_app_state::{Action, OverlayAction, PickerAction, PlaceAction, SettingsAction};
 use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::app_launcher;
+use icebreak_rune_composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_nav::inbox::WindowInbox;
 use icebreak_rune_nav::switcher::WindowSwitcher;
@@ -16,7 +17,7 @@ use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsStat
 use icebreak_rune_settings::settings::WindowSettings;
 use icebreak_rune_timeline::message_keys::WindowMessageKeys;
 use icebreak_rune_timeline::message_menu::WindowMessageMenu2;
-use rune::{Key, KeyEvent, Tx};
+use rune::{BackGestureEvent, Key, KeyEvent, Tx};
 
 use super::Window;
 use icebreak_rune_kit::layer::Layer;
@@ -40,6 +41,13 @@ pub(crate) trait WindowKeys {
     /// Escape closes the topmost layer: a dialog over everything first, then
     /// the overlays, the menus, the composer's states and the side panels.
     fn escape_layers(&mut self) -> bool;
+    /// Android's predictive back gesture. Declining it leaves the system to
+    /// send Escape (`Key::Escape` through `on_key`), which is the one path Back
+    /// takes; having a handler at all is what makes Android hand Back to Rune
+    /// rather than leave the app. A focused field would take that Escape and
+    /// only let go of the focus, so a press of Back would seem to do nothing:
+    /// then the field lets go here and Escape is run past it.
+    fn on_back_gesture(&mut self, event: BackGestureEvent, tx: &mut Tx) -> bool;
     /// The dialogs Escape cancels before anything under them.
     fn escape_dialog_action(&self) -> Option<Action>;
     /// The core's modals, topmost first.
@@ -132,6 +140,17 @@ impl WindowKeys for Window {
             return true;
         }
         event.key == Key::Escape && self.escape_layers()
+    }
+
+    fn on_back_gesture(&mut self, event: BackGestureEvent, tx: &mut Tx) -> bool {
+        if !(self.compact() && event == BackGestureEvent::Committed && tx.text_focused()) {
+            return false;
+        }
+        // Rune drops what a declining handler asked of `tx`, so this takes
+        // the press only when something closed; else Escape blurs as ever.
+        tx.blur();
+        let escape = KeyEvent::from(Key::Escape);
+        self.emoji_key(&escape, tx) || self.on_key(&escape, tx)
     }
 
     fn escape_layers(&mut self) -> bool {

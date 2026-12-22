@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The Android smoke run of scripts/test-android: install the test APK on a
 headless emulator, sign in to testing/fake_discord.ts with its token, open a
-server, send a message, press Back and reopen the app, with a screenshot of each
-step.
+server, send messages from the on-screen keyboard and from a hardware one, press
+Back, change the theme and reopen the app, with a screenshot of each step.
 """
 import argparse
 import json
@@ -12,8 +12,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, ROOT, SCALE, WIDTH, Device, Failure,
-                            until)
+from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
 
 # The fake's test token, and #general of its server called "Server".
 TOKEN = 'icebreak-test-token'
@@ -38,15 +37,15 @@ def sign_in(device):
     device.shot('sign-in', settle=3)
     device.tap(device.wait('the choice of Discord', 'signin/network/discord'))
     device.wait('Discord\'s sign-in', 'signin/token')
-    device.tap(device.scroll_to('the token field', 'signin/token'))
+    # Low on the screen, where the keyboard will come up over it.
+    device.tap(device.scroll_to('the token field', 'signin/token', above=.95))
     keyboard(device)
     device.shot('token-focused', settle=2)
+    above_keyboard(device, 'the token field', 'signin/token')
     device.type_text(TOKEN)
     device.shot('token-typed', settle=3)
-    # Android's Back puts the keyboard away, which uncovers the button.
-    device.key(KEY_BACK)
-    keyboard(device, up=False)
-    device.tap(device.wait('the button that links the token', 'signin/link'))
+    # The on-screen keyboard's Go signs in.
+    device.shell('input', 'tap', *map(str, RETURN_KEY))
     device.wait('the servers after signing in', 'rail/list', 90)
     device.shot('home', settle=3)
 
@@ -61,6 +60,18 @@ def open_server(device):
     device.shot('channel', settle=3)
 
 
+def above_keyboard(device, what, key):
+    def above():
+        top, bottom = device.keyboard_top(), device.bottom(device.wait(what, key))
+        return top is not None and bottom <= top
+
+    try:
+        until(f'{what} above the keyboard', above, 30, 1)
+    except Failure as failure:
+        raise Failure(f'{failure}: it ends at {device.bottom(device.wait(what, key)):.0f}, '
+                      f'the keyboard starts at {device.keyboard_top()}') from None
+
+
 def fake_holds(device, words):
     """Whether the fake has `words` as a message of #general."""
     request = urllib.request.Request(f'{device.fake_url}/api/v9/channels/{GENERAL}/messages?limit=10',
@@ -72,46 +83,93 @@ def fake_holds(device, words):
 def focus_composer(device):
     """Taps the composer until its keyboard is up and stays up: on a slow
     machine the app has been seen to close it again just after it opened."""
+    taps = 0
+
     def stays():
+        nonlocal taps
+        taps += 1
         device.tap(device.wait('the composer', 'composer'))
         keyboard(device)
         time.sleep(3)
         return device.keyboard_shown()
 
     until('the keyboard staying up over the composer', stays, 60)
+    return taps
 
 
-def send_message(device):
-    # Each run's fake starts without it.
-    words = 'hello from the phone'
-    focus_composer(device)
-    device.tap_keys(words)
-    until('the words in the composer',
+def composed(device, words):
+    until(f'{words!r} in the composer',
           lambda: (device.find('composer') or {}).get('text') == words, 30, 1)
+
+
+def sent(device, words):
+    until(f'{words!r} reaching the fake', lambda: fake_holds(device, words), 30, 1)
+
+
+def send_on_screen(device, report):
+    """Two lines from the on-screen keyboard, sent with the button."""
+    # Each run's fake starts without them.
+    words = 'Hello from the phone\nSecond line'
+    report['composer_taps'] = focus_composer(device)
+    above_keyboard(device, 'the composer', 'composer')
+    device.tap_keys('hello from the phone\nsecond line')
+    composed(device, words)
     device.shot('message-typed', settle=3)
-    # The on-screen keyboard's Enter does nothing yet and the composer has no
-    # send button, so this doesn't show a phone can send. A hardware keyboard's
-    # Enter does, once the on-screen keyboard is away.
-    device.key(KEY_BACK)
-    keyboard(device, up=False)
-    device.key(KEY_ENTER)
-    until('the message reaching the fake', lambda: fake_holds(device, words), 30, 1)
+    device.tap(device.wait('the send button', 'composer/send'))
+    sent(device, words)
     device.wait('the message in the conversation',
                 lambda element: element.get('text') == words and element.get('key') != 'composer')
     device.shot('message-sent', settle=2)
-    # Back is pressed as someone who has just typed would: with the keyboard up.
-    focus_composer(device)
+    keyboard(device)
+
+
+def send_from_hardware(device):
+    """A hardware keyboard's Shift+Enter and Enter, with the on-screen keyboard
+    still up, and its keys landing in the order they were pressed."""
+    first, second = 'typed by hardware keys 0123456789', 'and a second line'
+    device.type_text(first)
+    composed(device, first)
+    device.chord(KEY_SHIFT, KEY_ENTER)
+    device.type_text(second)
+    composed(device, f'{first}\n{second}')
+    device.key(KEY_ENTER)
+    sent(device, f'{first}\n{second}')
 
 
 def press_back(device):
-    """Presses Back until the conversation closes, and says how often it took."""
+    """Presses Back as someone who has just typed would, until the conversation
+    closes: once for the keyboard, once for the channel."""
+    focus_composer(device)
     for presses in range(1, 7):
         device.key(KEY_BACK)
         time.sleep(3)
         if device.find('rail/list') and not device.find('composer'):
             device.shot('back')
+            if presses != 2:
+                raise Failure(f'leaving the channel took {presses} presses of Back, not 2')
             return presses
     raise Failure('six presses of Back did not leave the conversation')
+
+
+def light_theme(device):
+    """Chooses the light theme, under which the system bars' icons must turn dark."""
+    device.tap(device.wait('the way into Settings', 'account/settings'))
+    # Below what the list of sections shows at first.
+    device.tap(device.scroll_to('the Appearance section', 'settings/nav/appearance', above=.8))
+    device.shot('settings-dark', settle=3)
+
+    if device.dark_bar_icons():
+        raise Failure('the bars have dark icons under the dark theme')
+    device.tap(device.scroll_to('a light theme', 'settings/theme/catppuccin-latte', above=.9))
+    until("dark icons in the light theme's bars", device.dark_bar_icons, 30, 1)
+    device.shot('settings-light', settle=5)
+    # Back to the list of sections, then out of Settings, which lies over the
+    # servers and leaves them in the tree.
+    device.key(KEY_BACK)
+    device.wait('the list of sections', 'settings/nav/appearance')
+    device.key(KEY_BACK)
+    device.gone('Settings closing', 'settings/nav/appearance')
+    device.shot('home-light', settle=3)
 
 
 def reopen(device):
@@ -140,8 +198,10 @@ def walk(device, report):
     if abs(report['zoom'] - 1) > .01:
         raise Failure(f'the window is zoomed to {report["zoom"]:.0%}, not 100%')
     open_server(device)
-    send_message(device)
+    send_on_screen(device, report)
+    send_from_hardware(device)
     report['back_presses'] = press_back(device)
+    light_theme(device)
     reopen(device)
 
 
