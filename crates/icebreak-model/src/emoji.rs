@@ -18,7 +18,7 @@ mod tests;
 mod wire;
 
 pub use table::Emoji;
-pub use wire::wire_emoji;
+pub use wire::{composer_name, wire_edited, wire_emoji, wire_locked};
 
 /// The canonical glyph for a Unicode emoji.
 pub fn unicode_glyph(key: &str) -> Option<&'static str> {
@@ -46,15 +46,6 @@ pub fn with_tone(glyph: &'static str, tone: u8) -> &'static str {
 /// A custom emoji's reaction key, Discord's `name:id`.
 pub fn custom_key(emoji: &CustomEmoji) -> String {
     format!("{}:{}", emoji.text.trim_matches(':'), emoji.id)
-}
-
-/// What an emoji puts in the composer: the emoji itself, or a custom emoji's
-/// `:name:`, which goes out in Discord's form; see [`wire_emoji`].
-pub fn composer_text(key: &str) -> String {
-    match key.split_once(':') {
-        Some((name, _)) => format!(":{name}:"),
-        None => key.to_owned(),
-    }
 }
 
 /// A reaction's emoji as Discord's client names it: `:name:` for a custom

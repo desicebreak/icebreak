@@ -773,8 +773,10 @@ tone is `name_tone1` (light) to `name_tone5` (dark), or
 `name::skin-tone-1` as typed; an emoji with two people has names for each
 pair. The account's settings keep a favourite by the first name without a tone,
 and a used emoji by the name of what was used. Sending turns `:name:` into the
-emoji outside code, links and `<…>` markup, and after a `\` it stays; a
-server's own emoji of the same name is sent instead.
+emoji outside code, links and `<…>` markup, and after a `\` it stays. A
+server's emoji named as a Unicode one or an earlier server's is written
+`:name~1:`, `:name~2:` and so on, as Discord's client does, and goes out as
+itself; an edit keeps the emoji the message had.
 
 An emoji newer than Unicode 14, the bundled Twemoji's, is marked in the list,
 and offered only where the system's emoji font draws it as one emoji. A newer

@@ -38,6 +38,12 @@ pub trait EmojiQueries {
     /// ([`Self::chat_emoji_sets_for`]) that may be sent there, which the `:`
     /// suggestions offer.
     fn chat_usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet>;
+    /// The custom emoji a message in `room` can go out with, in the order
+    /// their names are numbered by (`icebreak_model::emoji::composer_name`).
+    fn sendable_emoji(&self, room: Option<&str>) -> Vec<icebreak_model::chat::CustomEmoji>;
+    /// What the emoji `key` puts in the open room's composer: the emoji
+    /// itself, or a custom one's `:name:`, which goes out in Discord's form.
+    fn composer_text(&self, key: &str) -> String;
     /// Whether a running plugin asked for the emoji this account can't use to
     /// be offered (`ui.picker_options` `locked_emoji`).
     fn unlocks_emoji(&self) -> bool;
@@ -145,6 +151,30 @@ impl EmojiQueries for Application {
 
     fn chat_usable_emoji(&self) -> Vec<icebreak_model::chat::EmojiSet> {
         Self::only_usable(self.chat_emoji_sets_for(self.state.selected.as_deref()))
+    }
+
+    fn sendable_emoji(&self, room: Option<&str>) -> Vec<icebreak_model::chat::CustomEmoji> {
+        let unlock = self.unlocks_emoji();
+        let mut sendable: Vec<_> = self
+            .emoji_sets_as(room, unlock)
+            .into_iter()
+            .flat_map(|set| set.emoji)
+            .filter(|emoji| unlock || emoji.usable)
+            .collect();
+        // The first of a name has it plain. Keep the picker's order within
+        // each group.
+        if unlock {
+            sendable.sort_by_key(|emoji| !emoji.usable);
+        }
+        sendable
+    }
+
+    fn composer_text(&self, key: &str) -> String {
+        let Some((name, id)) = key.split_once(':') else {
+            return key.to_owned();
+        };
+        let sendable = self.sendable_emoji(self.state.selected.as_deref());
+        icebreak_model::emoji::composer_name(id, &sendable).unwrap_or_else(|| format!(":{name}:"))
     }
 
     fn unlocks_emoji(&self) -> bool {

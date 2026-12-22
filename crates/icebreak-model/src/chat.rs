@@ -21,7 +21,7 @@ mod snippets;
 mod threads;
 mod uploads;
 
-pub use crate::emoji::wire_emoji;
+pub use crate::emoji::{wire_edited, wire_emoji, wire_locked};
 pub use channels::{
     BrowsedChannel, BrowsedKind, ChannelFacts, ChannelLayout, ChannelOverwrite, FollowChange,
     ForumInfo, LayoutEntry, LayoutKind, ListFollow, ReadMarks, ThreadRights,

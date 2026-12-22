@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use super::*;
-use crate::chat::wire_emoji;
+use crate::chat::{wire_edited, wire_emoji};
 
 fn custom(text: &str, id: &str, usable: bool) -> CustomEmoji {
     CustomEmoji {
@@ -163,7 +163,6 @@ fn regional_indicators_use_discord_names_and_unicode_glyphs() {
         let glyph = char::from_u32(0x1F1E6 + u32::from(index))
             .unwrap()
             .to_string();
-        assert_eq!(composer_text(&glyph), glyph);
         assert_eq!(discord_key(&name, &custom), Some((glyph.clone(), true)));
         assert_eq!(discord_name(&glyph).as_deref(), Some(name.as_str()));
         assert_eq!(unicode_glyph(&glyph), Some(glyph.as_str()));
@@ -202,7 +201,18 @@ fn sends_a_typed_name_as_its_emoji() {
     assert_eq!(sends(":thumbsup::skin-tone-2: ok"), "👍🏼 ok");
     assert_eq!(sends(":thumbsup_tone2:"), "👍🏼");
     assert_eq!(sends(":v: :piñata:"), "✌️ 🪅");
-    assert_eq!(sends(":smile:"), "<:smile:9>", "a server's emoji first");
+    assert_eq!(
+        sends(":smile:"),
+        "😄",
+        "Unicode's has the name, as on Discord"
+    );
+    assert_eq!(sends(":smile~1:"), "<:smile:9>");
+    let own = [custom(":smile:", "8", false)];
+    assert_eq!(
+        wire_edited(":smile: :smile~1:", &own, std::slice::from_ref(&smile)),
+        "<:smile:8> <:smile:9>",
+        "an edited message's own emoji stays"
+    );
     assert_eq!(sends(":slight_smile:"), "🙂");
     assert_eq!(wire_emoji(":smile:", &[]), "😄");
     for kept in [

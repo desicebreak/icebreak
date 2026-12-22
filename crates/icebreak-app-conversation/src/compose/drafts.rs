@@ -1,7 +1,7 @@
 //! The composer's drafts, voice recordings, replies and edits.
 
 use super::*;
-use icebreak_model::chat::{CustomEmoji, MAX_MESSAGE_BYTES, Placement, reply_snippet, wire_emoji};
+use icebreak_model::chat::{CustomEmoji, MAX_MESSAGE_BYTES, Placement, reply_snippet, wire_edited};
 
 #[doc(hidden)]
 pub trait ComposeActions {
@@ -41,8 +41,14 @@ pub trait ComposeActions {
     /// What a message carries on the wire for text as typed in a room: links
     /// without tracking, mentions and custom emoji written as Discord has them.
     /// `kept` are mentioned too, after the room's own candidates, so a name
-    /// both know goes to the room's.
-    fn outgoing_body(&self, room: &str, text: &str, kept: Vec<Candidate>) -> String;
+    /// both know goes to the room's. `own` are an edited message's emoji.
+    fn outgoing_body(
+        &self,
+        room: &str,
+        text: &str,
+        kept: Vec<Candidate>,
+        own: &[CustomEmoji],
+    ) -> String;
 }
 impl ComposeActions for Application {
     fn edit_last(&mut self) -> Vec<Effect> {
@@ -328,7 +334,19 @@ impl ComposeActions for Application {
             .filter(|_| Network::of(&edit.room).info().markup == Markup::ChatMarkdown)
             .map(|message| unambiguous(message.mentions.iter().filter_map(kept_mention).collect()))
             .unwrap_or_default();
-        let body = self.outgoing_body(&edit.room, &edit.text, kept);
+        // Its emoji stay too, whichever server's they are.
+        let own: Vec<CustomEmoji> = self
+            .state
+            .message(&edit.item)
+            .map(|message| {
+                let shown = message.emoji.iter();
+                shown
+                    .filter(|emoji| message.body.contains(&emoji.text))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        let body = self.outgoing_body(&edit.room, &edit.text, kept, &own);
         if body.len() > MAX_MESSAGE_BYTES {
             self.state.notice = Some("Keep messages under 16 KB.".into());
             return vec![];
@@ -352,7 +370,13 @@ impl ComposeActions for Application {
         }))]
     }
 
-    fn outgoing_body(&self, room: &str, text: &str, kept: Vec<Candidate>) -> String {
+    fn outgoing_body(
+        &self,
+        room: &str,
+        text: &str,
+        kept: Vec<Candidate>,
+        own: &[CustomEmoji],
+    ) -> String {
         let text = if self.state.strip_tracking {
             icebreak_text::links::without_tracking(text)
         } else {
@@ -369,18 +393,7 @@ impl ComposeActions for Application {
         candidates.extend(kept);
         let wired = mention::wire(&text, &candidates);
         if Network::of(room).info().markup == Markup::ChatMarkdown && wired.contains(':') {
-            let unlock = self.unlocks_emoji();
-            let mut usable: Vec<CustomEmoji> = self
-                .emoji_sets_as(Some(room), unlock)
-                .into_iter()
-                .flat_map(|set| set.emoji)
-                .filter(|emoji| unlock || emoji.usable)
-                .collect();
-            // The first match wins. Keep the picker's order within each group.
-            if unlock {
-                usable.sort_by_key(|emoji| !emoji.usable);
-            }
-            wire_emoji(&wired, &usable)
+            wire_edited(&wired, own, &self.sendable_emoji(Some(room)))
         } else {
             wired
         }

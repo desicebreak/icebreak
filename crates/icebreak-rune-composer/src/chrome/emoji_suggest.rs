@@ -81,7 +81,7 @@ impl WindowChromeEmojiSuggest for Window {
         if text.get(at..end) != Some(format!(":{name}").as_str()) {
             return;
         }
-        let inserted = format!("{} ", emoji::composer_text(&chosen.key));
+        let inserted = format!("{} ", self.client.app.composer_text(&chosen.key));
         let caret = at + inserted.len();
         let next = format!("{}{inserted}{}", &text[..at], &text[end..]);
         self.composer.replace_text(next);

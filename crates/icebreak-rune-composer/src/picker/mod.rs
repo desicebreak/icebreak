@@ -484,7 +484,7 @@ impl WindowPicker2 for Window {
         };
         match target {
             PickerTarget::Composer => {
-                self.insert_emoji_text(&icebreak_model::emoji::composer_text(key));
+                self.insert_emoji_text(&self.client.app.composer_text(key));
                 if !keep_open {
                     tx.focus_when_shown("composer", false);
                 }

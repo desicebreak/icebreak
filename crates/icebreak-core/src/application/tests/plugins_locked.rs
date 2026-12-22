@@ -118,8 +118,8 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     };
     assert_eq!(usable(&app.chat_emoji_sets_for(room)), ["4"]);
     assert_eq!(
-        app.locked_emoji_in("discord:10:21", "hi :wave:"),
-        ("hi :wave:".to_owned(), Vec::new()),
+        app.locked_emoji_in("discord:10:21", "hi :wave~1:"),
+        ("hi :wave~1:".to_owned(), Vec::new()),
         "nothing is named while no plugin asks"
     );
     app.dispatch(Action::Picker(PickerAction::OpenStickers));
@@ -147,11 +147,20 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     assert_eq!(usable(&app.emoji_sets_for(room)), ["4"]);
     assert_eq!(usable(&app.chat_usable_emoji()), ["3", "4", "5", "6", "8"]);
 
+    assert_eq!(
+        app.composer_text("wave:5"),
+        ":wave~1:",
+        "Unicode has :wave:"
+    );
+    assert_eq!(app.composer_text("pog:4"), ":pog:");
+
     // A send names the locked ones as Discord's markup; a name usable here
     // stays the usable one's, and code is left alone.
-    let (body, locked) =
-        app.locked_emoji_in("discord:10:21", "hi :wave: :dance: :pog: `:wave:` :gone:");
-    assert_eq!(body, "hi <:wave:5> <a:dance:3> :pog: `:wave:` <:gone:6>");
+    let (body, locked) = app.locked_emoji_in(
+        "discord:10:21",
+        "hi :wave~1: :dance: :pog: `:wave~1:` :gone:",
+    );
+    assert_eq!(body, "hi <:wave:5> <a:dance:3> :pog: `:wave~1:` <:gone:6>");
     let named: Vec<(&str, &str, bool, &str)> = locked
         .iter()
         .map(|emoji| {
@@ -172,7 +181,7 @@ fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
         ]
     );
     // Sent with no plugin to rewrite it, the markup goes as written.
-    app.dispatch(Action::SetDraft("hi :wave: :pog:".into()));
+    app.dispatch(Action::SetDraft("hi :wave~1: :pog:".into()));
     let sent = backend(app.dispatch(Action::Send));
     assert_eq!(text_sent(&sent), ["hi <:wave:5> <:pog:4>"]);
     app.dispatch(Action::Picker(PickerAction::OpenStickers));
