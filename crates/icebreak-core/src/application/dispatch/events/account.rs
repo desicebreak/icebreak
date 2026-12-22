@@ -35,7 +35,6 @@ impl EventsAccount for Application {
                 self.state.discord_mut().active = active;
                 // The list is what was stored, which may not have the connected
                 // account's name yet.
-                #[cfg(feature = "discord")]
                 let own = self.state.view(Network::Discord).and_then(|view| {
                     let account = view.account.as_ref()?;
                     Some((
@@ -44,7 +43,6 @@ impl EventsAccount for Application {
                         account.avatar.clone(),
                     ))
                 });
-                #[cfg(feature = "discord")]
                 if let Some((username, name, avatar)) = own {
                     self.describe_active_account(&username, &name, &avatar);
                 }

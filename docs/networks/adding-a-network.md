@@ -16,8 +16,10 @@ in `icebreak-matrix/src/chat/network.rs` and `icebreak-discord-text/src/network.
    translate its commands and events at the service boundary. Keep secrets
    out of events, logs and public account identifiers.
 4. Expose settings through `settings` and `apply`. Declare supported URL
-   schemes and resolve links with `link`. Shared Rune views consume these
-   descriptions. Keep service dependencies out of the window and app crates.
+   schemes and resolve links with `link`. Answer what no session does, where
+   the network has it: its invite codes and web pages, where it keeps a
+   sign-in, and a plugin's message feed and pictures. Shared Rune views
+   consume these descriptions. Keep service dependencies out of the window and app crates.
 5. Wire an optional dependency and feature in the root manifest. Register
    the adapter in `networks()` in `src/main.rs`. Add the service to the
    network checks in `scripts/crate-graph` and `scripts/check-network-cfgs`.

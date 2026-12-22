@@ -29,16 +29,7 @@ static REGISTERED: OnceLock<Networks> = OnceLock::new();
 /// as Icebreak starts, before the application exists, so this asks the
 /// networks and not the application's table.
 pub fn link(link: &str) -> Option<icebreak_protocol::backend::Linked> {
-    let registered = registered();
-    if let Some(found) = registered.iter().find_map(|network| network.link(link)) {
-        return Some(found);
-    }
-    // Tests register none, and ask as Discord's build does.
-    #[cfg(feature = "discord")]
-    if registered.is_empty() {
-        return icebreak_discord_text::network::DiscordNetwork.link(link);
-    }
-    None
+    asked().iter().find_map(|network| network.link(link))
 }
 
 /// The URL schemes the desktop hands to Icebreak for the registered
@@ -47,17 +38,10 @@ pub fn link(link: &str) -> Option<icebreak_protocol::backend::Linked> {
 pub fn link_schemes() -> &'static [&'static str] {
     static ALL: OnceLock<&'static [&'static str]> = OnceLock::new();
     ALL.get_or_init(|| {
-        let registered = registered();
-        #[allow(unused_mut, reason = "a build without Discord has none to add")]
-        let mut all: Vec<&'static str> = registered
+        let all: Vec<&'static str> = asked()
             .iter()
             .flat_map(|network| network.schemes().iter().copied())
             .collect();
-        // Tests register none, and ask as Discord's build does.
-        #[cfg(feature = "discord")]
-        if registered.is_empty() {
-            all.extend(icebreak_discord_text::network::DiscordNetwork.schemes());
-        }
         Box::leak(all.into_boxed_slice())
     })
 }
@@ -70,6 +54,17 @@ pub fn register(networks: Networks) {
 /// The networks the program registered; none before it does.
 pub fn registered() -> Networks {
     REGISTERED.get().cloned().unwrap_or_else(|| Arc::new([]))
+}
+
+/// The networks asked what no session answers: those the program
+/// registered, or in tests, which register none, the fixtures'.
+pub(crate) fn asked() -> Networks {
+    let registered = registered();
+    #[cfg(any(test, feature = "test-fixtures"))]
+    if registered.is_empty() {
+        return crate::application::discord_networks();
+    }
+    registered
 }
 
 /// Whether Icebreak can start without the sign-in screen: a network

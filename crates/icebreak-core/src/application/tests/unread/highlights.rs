@@ -1,11 +1,8 @@
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::UnreadPage;
-#[cfg(feature = "discord")]
 use icebreak_protocol::chat::Direction;
 
 #[test]
-#[cfg(feature = "discord")]
 fn opening_a_channel_shows_the_messages_around_its_last_read_one() {
     let general = "discord:10:21";
     let around = |effects: &[Effect]| {
@@ -134,7 +131,6 @@ fn a_matrix_room_divider_follows_its_read_receipt_once_loaded() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn replies_to_this_account_are_highlighted_while_new_and_mentions_always() {
     let general = "discord:10:21";
     let replies = ["d:100", "d:106", "d:111"];
@@ -226,7 +222,6 @@ fn a_matrix_rooms_new_replies_follow_its_receipt_or_its_newest_message() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn the_thread_beside_highlights_new_replies_from_its_own_read_point() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Server, Thread};
@@ -295,7 +290,6 @@ fn the_thread_beside_highlights_new_replies_from_its_own_read_point() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn the_inbox_asks_for_a_rooms_unread_messages_after_its_read_mark_without_reading_it() {
     let general = "discord:10:21";
     let mut app = connected();

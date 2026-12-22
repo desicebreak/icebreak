@@ -18,6 +18,8 @@ doctest = false
 # What the service does for plugins: the events it hands them and the calls
 # they make; see docs/plugins/interface.md.
 plugins = ["icebreak-protocol/plugins", "icebreak-plugin-types/plugins"]
+# Meters and streams that open no device, for tests that drive a session.
+test-fixtures = ["icebreak-discord-voice/test-fixtures"]
 
 # Discord's text chat. The session and the payloads are the Discord crates below;
 # the pictures, the commands and events and the text it formats are the lower

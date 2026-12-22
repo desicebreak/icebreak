@@ -296,7 +296,6 @@ fn rooms_and_servers_link_and_name_themselves_as_their_networks_do() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_channels_join_unless_locked_and_hidden_ones_show_on_request() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Access, Channel, Server};
@@ -501,7 +500,6 @@ fn a_place_that_is_gone_is_skipped_and_the_history_keeps_fifty() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn back_and_forward_return_to_browse_channels() {
     let mut app = discord_server();
     app.dispatch(Action::Overlay(OverlayAction::Navigate(

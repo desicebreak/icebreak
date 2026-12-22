@@ -3,7 +3,6 @@
 use super::*;
 use icebreak_model::chat::InvitePreview;
 
-#[cfg(feature = "discord")]
 fn invite_to(code: &str, guild: &str, channel: &str) -> InvitePreview {
     InvitePreview {
         code: code.into(),
@@ -19,7 +18,5 @@ fn invite_to(code: &str, guild: &str, channel: &str) -> InvitePreview {
     }
 }
 
-#[cfg(feature = "discord")]
 mod event_gift_links;
-#[cfg(feature = "discord")]
 mod invite_links;

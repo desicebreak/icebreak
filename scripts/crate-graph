@@ -104,9 +104,10 @@ NETWORK_FEATURES = {"discord", "matrix", "fluxer"}
 # What the crates that still name a network may name, at most; see "Naming a
 # network" in the docstring. Lower an entry (or delete it, when every count
 # is 0) in the commit that removes a use; --check fails on an entry above the
-# crate's count. `deps` is exact. Core assembles the networks until each one
-# registers itself from the program; the window crates take the Discord
-# crates' types and the `discord` feature of the shared crates until then.
+# crate's count. `deps` is exact. Core's library names none: what it has
+# left is its tests and `test-fixtures`, which show Discord's snapshots. The
+# window crates take the Discord crates' types and the `discord` feature of
+# the media, audio and theme crates.
 NETWORK_BASELINE = {
     "icebreak-app-plugins": {
         "src": 0,
@@ -115,15 +116,15 @@ NETWORK_BASELINE = {
         "deps": set(),
     },
     "icebreak-core": {
-        "src": 237,
-        "cfg": 193,
-        "feats": 3,
-        "deps": {"icebreak-discord-api", "icebreak-discord-proto", "icebreak-discord-text", "icebreak-discord-voice", "icebreak-discord-voice-net"},
+        "src": 215,
+        "cfg": 0,
+        "feats": 0,
+        "deps": {"icebreak-discord-api", "icebreak-discord-proto", "icebreak-discord-text"},
     },
     "icebreak-rune": {
         "src": 6,
         "cfg": 0,
-        "feats": 5,
+        "feats": 3,
         "deps": {"icebreak-discord-api", "icebreak-discord-proto"},
     },
     "icebreak-rune-calls": {
@@ -135,7 +136,7 @@ NETWORK_BASELINE = {
     "icebreak-rune-kit": {
         "src": 2,
         "cfg": 0,
-        "feats": 4,
+        "feats": 3,
         "deps": {"icebreak-discord-text", "icebreak-discord-voice"},
     },
     "icebreak-rune-nav": {
@@ -150,16 +151,10 @@ NETWORK_BASELINE = {
         "feats": 1,
         "deps": {"icebreak-discord-proto"},
     },
-    "icebreak-rune-server-admin": {
-        "src": 0,
-        "cfg": 0,
-        "feats": 1,
-        "deps": set(),
-    },
     "icebreak-rune-settings": {
         "src": 3,
         "cfg": 0,
-        "feats": 4,
+        "feats": 3,
         "deps": {"icebreak-discord-voice"},
     },
     "icebreak-rune-timeline": {
@@ -178,7 +173,6 @@ NETWORK_BASELINE = {
 WINDOW_CORE_EDGES = {
     "icebreak-rune",
     "icebreak-rune-kit",
-    "icebreak-rune-calls",
     "icebreak-rune-settings",
     "icebreak-rune-server-admin",
 }

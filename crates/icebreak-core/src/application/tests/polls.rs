@@ -3,7 +3,6 @@
 use super::*;
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_poll_is_made_in_discords_dialog_where_polls_may_go() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{self, permission};

@@ -2,10 +2,8 @@
 //! them, its status, and the game it shares.
 
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_protocol::chat::DiscordAccount;
 
-#[cfg(feature = "discord")]
 fn linked_accounts(app: &mut Application, ids: &[&str], active: &str) {
     app.apply(Event::Account(
         Network::Discord,
@@ -24,6 +22,5 @@ fn linked_accounts(app: &mut Application, ids: &[&str], active: &str) {
     ));
 }
 
-#[cfg(feature = "discord")]
 mod account_links;
 mod status_and_friends;

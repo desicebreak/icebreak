@@ -1,11 +1,8 @@
 //! The linked Discord account's view: what it says of the account, and
 //! what the app asks for after it, such as unread marks, pictures fetched
 //! ahead and the settings dialogs that follow a server.
-#![cfg_attr(
-    not(feature = "discord"),
-    allow(unused_imports, reason = "most of this file only builds with Discord")
-)]
 
+use crate::application::network_taps::with_network;
 use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
@@ -16,7 +13,6 @@ use icebreak_app_state::prelude::*;
 use icebreak_protocol::chat::AccountView;
 
 #[doc(hidden)]
-#[cfg(feature = "discord")]
 pub trait DiscordViews {
     /// Shows what the Discord account's view says about the account and
     /// its people, where it changed since `before`.
@@ -29,7 +25,6 @@ pub trait DiscordViews {
     fn follow_discord_view(&mut self, view: &AccountView) -> Vec<Effect>;
 }
 
-#[cfg(feature = "discord")]
 trait DiscordAccountHelpers {
     /// Fetches every server's icon into the disk cache ahead of the sticker
     /// and emoji pickers, whose rails show them all: each is a small picture,
@@ -37,7 +32,6 @@ trait DiscordAccountHelpers {
     fn prefetch_server_icons(&mut self) -> Option<Effect>;
 }
 
-#[cfg(feature = "discord")]
 impl DiscordViews for Application {
     fn show_discord_account(&mut self, before: Option<&AccountView>, view: &AccountView) {
         self.state.show_discord_view(before, view);
@@ -133,7 +127,6 @@ impl DiscordViews for Application {
     }
 }
 
-#[cfg(feature = "discord")]
 impl DiscordAccountHelpers for Application {
     fn prefetch_server_icons(&mut self) -> Option<Effect> {
         let view = self.state.view(Network::Discord)?.clone();
@@ -147,7 +140,8 @@ impl DiscordAccountHelpers for Application {
                     return None;
                 }
                 prefetched.insert(url.clone());
-                (!icebreak_discord_api::cache::picture_is_kept(url)).then(|| url.clone())
+                let kept = with_network(Network::Discord, |network| network.picture_is_kept(url));
+                (kept != Some(true)).then(|| url.clone())
             })
             .collect();
         (!icons.is_empty()).then_some(Effect::Backend(Command::Media(

@@ -10,9 +10,9 @@ mod network_taps;
 mod signing_in;
 mod signing_out;
 pub use dispatch::{install, new_application};
-#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
+#[cfg(any(test, feature = "test-fixtures"))]
 mod member_fixture;
-#[cfg(all(feature = "discord", any(test, feature = "test-fixtures")))]
+#[cfg(any(test, feature = "test-fixtures"))]
 pub use member_fixture::{
     discord_hidden, discord_networks, discord_snapshot, discord_view, member_server, with_clubs,
 };
@@ -25,7 +25,7 @@ pub(crate) mod prelude {
     pub use super::dispatch::*;
     pub use super::signing_in::SigningIn;
     pub use super::signing_out::SigningOut;
-    #[cfg(all(test, feature = "discord"))]
+    #[cfg(test)]
     pub use icebreak_discord_text::discord;
 }
 
