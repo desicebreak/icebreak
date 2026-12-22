@@ -710,12 +710,14 @@ emulator against `testing/fake_discord.ts`. It builds the test APK (unless
 `--apk` names one), enters `nix develop path:./nix#android-emulator` (the
 emulator, an x86_64 Android 35 AOSP system image and Bun), makes an AVD under
 `target/android-avd` with a phone's screen (1080x2400 at 420 dpi), installs the
-APK and walks it through signing in with the fake's token, opening a server,
-sending a message, pressing Back and reopening the app as a new activity in the
-same process. It types the message on the on-screen keyboard but sends it with a
-hardware keyboard's Enter: the on-screen keyboard's doesn't send yet. It checks
-that the window is at 100% zoom and that the log holds no crash, and writes a
-screenshot of each step,
+APK and walks it through signing in with the fake's token (sent with the
+on-screen keyboard's Go), opening a server, sending two lines from the
+on-screen keyboard with the send button, sending from a hardware keyboard with
+Shift+Enter and Enter while the on-screen one is up, leaving the channel with
+two presses of Back, choosing the light theme and reopening the app as a new
+activity in the same process. It checks that the token's field and the composer
+are above the keyboard, that the window is at 100% zoom and that the log holds
+no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
 `target/android-test/` (on a failure also `failure-tree.json`, what was on
 screen). It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
