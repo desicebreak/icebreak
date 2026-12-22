@@ -65,3 +65,15 @@ ffmpeg $in "$pq" -frames:v 30 -c:v libx264 -preset slow -bf 0 -g 15 \
   -x264-params aud=1 -pix_fmt yuv420p10le -profile:v high10 \
   -f h264 $f/stream-h264-10bit.h264
 ```
+
+The same columns at 8 bits, as a shared screen is sent: greys of 16, 35, 60,
+126, 180 and 235, then sRGB's red and green, BT.601 of video's range.
+
+```sh
+greys="geq=lum='$(columns 40 16 35 60 126 180 235 81 145)'"
+greys+=":cb='$(columns 20 128 128 128 128 128 128 90 54)'"
+greys+=":cr='$(columns 20 128 128 128 128 128 128 240 34)'"
+ffmpeg $in "nullsrc=s=320x180:r=30,format=yuv420p,$greys" -frames:v 30 \
+  -c:v libx264 -preset slow -qp 4 -bf 0 -g 15 -x264-params aud=1 \
+  -pix_fmt yuv420p -f h264 $f/stream-h264-greys.h264
+```

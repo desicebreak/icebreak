@@ -1,12 +1,12 @@
-//! HDR and 10-bit pictures as the window shows them: recordings of known
-//! 10-bit codes, decoded on each GPU and drawn by Rune, read back and
+//! Pictures as the window shows them, HDR, 10-bit and 8-bit: recordings of
+//! known codes, decoded on each GPU and drawn by Rune, read back and
 //! compared with the tone map worked out here. An HDR picture is tone mapped
 //! as Icebreak's share tone maps an HDR screen, so both look alike.
 //!
 //! Like the colour tests, they pass quietly where no GPU decodes them.
 
 use icebreak_media_hw::{
-    GpuFrame, HwDecoder, VideoCodec,
+    Direction, GpuFrame, HwDecoder, VideoCodec,
     color::Color,
     fixtures::{ten_bit_recording, units},
     frame::{DRM_FORMAT_XRGB2101010, DmabufFrame, Hold, Orientation},
@@ -45,13 +45,30 @@ const HLG_PATCHES: [[u16; 3]; 8] = [
     [103, 848, 485],
 ];
 
+/// The 8-bit recording's, at 10 bits: greys of 16, 35, 60, 126, 180 and 235,
+/// then sRGB's red and green in BT.601's matrix.
+const SDR_PATCHES: [[u16; 3]; 8] = [
+    [64, 512, 512],
+    [140, 512, 512],
+    [240, 512, 512],
+    [504, 512, 512],
+    [720, 512, 512],
+    [940, 512, 512],
+    [324, 360, 960],
+    [580, 216, 136],
+];
+
 #[derive(Clone, Copy, PartialEq)]
 enum Curve {
     Pq,
     Hlg,
-    /// 10-bit SDR of BT.709's matrix.
-    Sdr,
+    /// SDR, of the matrix with these luma weights.
+    Sdr(f64, f64),
 }
+
+/// BT.601's and BT.709's luma weights.
+const BT601: Curve = Curve::Sdr(0.299, 0.114);
+const BT709: Curve = Curve::Sdr(0.2126, 0.0722);
 
 /// The signal, 0 to 1, of a video-range Y, Cb and Cr of the matrix whose
 /// luma weights are `kr` and `kb`.
@@ -127,14 +144,8 @@ fn expected(patch: [u16; 3], curve: Curve) -> [f64; 3] {
     match curve {
         Curve::Pq => tone_mapped(pq(rgb(patch, (0.2627, 0.0593)))),
         Curve::Hlg => tone_mapped(hlg(rgb(patch, (0.2627, 0.0593)))),
-        // Its curve back and forth, as any SDR video is drawn.
-        Curve::Sdr => rgb(patch, (0.2126, 0.0722)).map(|code| {
-            srgb(if code < 0.081 {
-                code / 4.5
-            } else {
-                ((code + 0.099) / 1.099).powf(1.0 / 0.45)
-            })
-        }),
+        // The numbers are the screen's own, drawn as they are.
+        Curve::Sdr(kr, kb) => rgb(patch, (kr, kb)).map(|code| 255.0 * code),
     }
 }
 
@@ -152,7 +163,7 @@ fn check(pixels: &[u8], height: u32, wanted: [[f64; 3]; 8], label: &str) {
     }
 }
 
-/// Decodes the recording `name` on each GPU that decodes 10-bit `codec`,
+/// Decodes the recording `name` on each GPU that decodes it,
 /// shows each picture, and checks the last one as drawn.
 fn shows(codec: VideoCodec, name: &str, patches: [[u16; 3]; 8], curve: Curve) {
     let file = ten_bit_recording(name);
@@ -164,11 +175,14 @@ fn shows(codec: VideoCodec, name: &str, patches: [[u16; 3]; 8], curve: Curve) {
         if named.as_deref().is_some_and(|named| named != driver) {
             continue;
         }
-        if !icebreak_media_hw::probe(&node, &[])
-            .ten_bit
-            .contains(&codec)
-        {
-            eprintln!("{}: decodes no 10-bit {codec:?}", node.label());
+        let probed = icebreak_media_hw::probe(&node, &[]);
+        let decodes = if curve == BT601 {
+            probed.has(codec, Direction::Decode)
+        } else {
+            probed.ten_bit.contains(&codec)
+        };
+        if !decodes {
+            eprintln!("{}: doesn't decode {name}", node.label());
             continue;
         }
         let Some((device, queue)) = vendor(driver).and_then(device) else {
@@ -219,11 +233,18 @@ fn tone_maps_an_av1_stream() {
 
 #[test]
 fn draws_ten_bit_sdr_as_it_is() {
+    shows(VideoCodec::Vp9, "stream-vp9-10bit.ivf", PQ_PATCHES, BT709);
+}
+
+/// A shared screen's greys and colours reach the viewer as they were: no
+/// lighter blacks from video's curve, no shifted hues from BT.709's matrix.
+#[test]
+fn draws_an_8_bit_stream_as_it_is() {
     shows(
-        VideoCodec::Vp9,
-        "stream-vp9-10bit.ivf",
-        PQ_PATCHES,
-        Curve::Sdr,
+        VideoCodec::H264,
+        "stream-h264-greys.h264",
+        SDR_PATCHES,
+        BT601,
     );
 }
 

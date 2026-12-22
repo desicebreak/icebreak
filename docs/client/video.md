@@ -113,8 +113,11 @@ picture's colours from its stream:
 - Other 10-bit video: SDR, of the matrix and range the stream says, BT.709's
   where it says none.
 - 8-bit SDR: BT.601 of video's range, whatever it says, as Discord's streams
-  are sent. On Linux the window is told nothing of these, and converts them
-  as Rune converts any NV12.
+  are sent.
+
+SDR numbers are drawn as they are, with no curve undone (`colours.rs`): a
+sender makes them from a screen's own sRGB, so BT.709's curve would lighten
+the dark ones.
 
 On Linux, Rune's pass tone maps an HDR picture to SDR as Icebreak's share
 tone maps an HDR screen ([HDR screens](#hdr-screens)), so a watched and a
@@ -182,8 +185,7 @@ The Stream tab says "D3D11VA on the GPU", names the adapter, and says the
 pictures reach the window in GPU buffers.
 
 Every picture says its colours, taken from its stream as on Linux (see [HDR
-and 10-bit streams](#hdr-and-10-bit-streams)), 8-bit SDR too: Rune would take
-an NV12 texture that says nothing for BT.709, where these are BT.601. HDR is
+and 10-bit streams](#hdr-and-10-bit-streams)). HDR is
 tone mapped to SDR by Rune's Direct3D 12 shader, whose curve is BT.2390's,
 not the shoulder Icebreak's share and Rune's Vulkan shader use: a watched
 HDR stream looks a little different on Windows from on Linux.
