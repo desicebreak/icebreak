@@ -1,4 +1,4 @@
-# Rune's `rune` crate, patched by Icebreak
+# Icebreak's keyboard changes in Rune's Android host
 
 This is `crates/rune` of [Rune](https://github.com/anomalyco/rune) at rev
 158edb00bcd15de5f28a074ae723ea326960504d, the one the window is pinned to, under
@@ -7,7 +7,25 @@ dependency, `[patch."https://github.com/anomalyco/rune"]`, so every other Rune
 crate still builds from the git source. `rune android build` takes the Kotlin
 host from this folder too.
 
-## What differs from the crate
+Android's on-screen keyboard could not send a message: its Return reached Rune
+as an action, which a field with a word still in composition dropped, and no
+field could ask for a Return that adds a line.
+
+Changes, marked `Icebreak:` in the source:
+
+- `src/platform/android/editor.rs`: a field's `enter_key_hint` picks the
+  on-screen Return key (`EditorInfo.imeOptions`). `Enter` sets
+  `IME_FLAG_NO_ENTER_ACTION`, so the keyboard commits a newline; the others set
+  their action.
+- `src/platform/android/input.rs`: a composition is committed before a key
+  event or the keyboard's action key is routed. Rune drops Return while a
+  composition is open, and typed keys would land in the middle of one.
+- `android/src/main/java/dev/rune/RuneView.kt`: a keyboard that sends Return as
+  a key event (`FLAG_SOFT_KEYBOARD`) to such a field adds a line.
+
+The source changes as a patch for Rune, to offer upstream: `upstream.patch`.
+
+## What differs from the crate besides
 
 - `Cargo.toml`: `workspace = true` keys written out from Rune's workspace as of
   that rev (the Rune crates as git dependencies on the same rev, the lints, the
@@ -20,5 +38,6 @@ host from this folder too.
   `rustfmt.toml` keeps `cargo fmt` out.
 
 To move to a newer Rune rev: copy `crates/rune` from it again without what is
-left out above, write out its `workspace = true` keys, and change `rev` in `Cargo.toml` to
+left out above, write out its `workspace = true` keys, apply `upstream.patch`
+(or drop the copy, if Rune has merged it), and change `rev` in `Cargo.toml` to
 match the rev the workspace uses.

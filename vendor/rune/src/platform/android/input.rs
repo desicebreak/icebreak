@@ -440,6 +440,13 @@ pub(super) mod jni {
         })
     }
 
+    /// Icebreak: a key, or the keyboard's action key, acts on the text as it stands, as in
+    /// Android's own fields. Rune holds a composition apart from the text and drops Return
+    /// while one is open, so it is committed first; the keyboard then hears that it was.
+    fn finish_composition_first(env: *mut JNIEnv) {
+        let _ = host::deliver_ime_edit(env, ImeEdit::FinishComposingText);
+    }
+
     unsafe extern "system" fn native_editor_action(
         env: *mut JNIEnv,
         _this: jobject,
@@ -449,6 +456,7 @@ pub(super) mod jni {
             let Some(event) = map_editor_action(action_code) else {
                 return JNI_FALSE;
             };
+            finish_composition_first(env);
             if host::deliver_text_input(env, TextInputAction::key_down(event, false)) {
                 JNI_TRUE
             } else {
@@ -470,6 +478,7 @@ pub(super) mod jni {
             let Some(mapped) = map_key(key_code, meta_state, unicode_char, unmodified_char) else {
                 return JNI_FALSE;
             };
+            finish_composition_first(env);
             if host::deliver_text_input(env, TextInputAction::mapped_key_down(mapped, repeat != JNI_FALSE)) {
                 JNI_TRUE
             } else {

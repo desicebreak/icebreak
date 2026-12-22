@@ -1,0 +1,118 @@
+--- a/android/src/main/java/dev/rune/RuneView.kt
++++ b/android/src/main/java/dev/rune/RuneView.kt
+@@ -932,6 +932,15 @@
+     @Suppress("DEPRECATION")
+     internal fun onImeKeyEvent(event: KeyEvent): Boolean {
+         if (detached) return false
++        // Icebreak: a keyboard that sends Return as a key event to a field whose Return adds a
++        // line means a line, not a hardware keyboard's Return.
++        val addsLine = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
++        if (addsLine && event.keyCode == KeyEvent.KEYCODE_ENTER &&
++            (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD) != 0
++        ) {
++            if (event.action == KeyEvent.ACTION_DOWN) nativeCommitText("\n")
++            return true
++        }
+         return when (event.action) {
+             KeyEvent.ACTION_DOWN -> dispatchKeyDown(event)
+             KeyEvent.ACTION_UP -> dispatchKeyUp(event)
+--- a/src/platform/android/editor.rs
++++ b/src/platform/android/editor.rs
+@@ -5,7 +5,7 @@
+ //! off-device.
+ 
+ use crate::runtime::RuntimeCore;
+-use crate::{Autocapitalize, Autofill, InputMode};
++use crate::{Autocapitalize, Autofill, EnterKeyHint, InputMode};
+ 
+ // Android `android.text.InputType` constants.
+ pub(crate) const TYPE_CLASS_TEXT: i32 = 0x0000_0001;
+@@ -24,7 +24,13 @@
+ pub(crate) const TYPE_NUMBER_FLAG_DECIMAL: i32 = 0x0000_2000;
+ 
+ // Android `android.view.inputmethod.EditorInfo` constants.
++pub(crate) const IME_MASK_ACTION: i32 = 0x0000_00ff;
++pub(crate) const IME_ACTION_GO: i32 = 0x0000_0002;
+ pub(crate) const IME_ACTION_SEARCH: i32 = 0x0000_0003;
++pub(crate) const IME_ACTION_SEND: i32 = 0x0000_0004;
++pub(crate) const IME_ACTION_NEXT: i32 = 0x0000_0005;
++pub(crate) const IME_ACTION_PREVIOUS: i32 = 0x0000_0007;
++pub(crate) const IME_FLAG_NO_ENTER_ACTION: i32 = 0x4000_0000;
+ pub(crate) const IME_ACTION_DONE: i32 = 0x0000_0006;
+ pub(crate) const IME_FLAG_NO_PERSONALIZED_LEARNING: i32 = 0x0100_0000;
+ pub(crate) const IME_FLAG_NO_FULLSCREEN: i32 = 0x0200_0000;
+@@ -81,6 +87,24 @@
+         }
+     }
+ 
++    /// Icebreak: the on-screen Return key the field asks for (`El::enter_key_hint`).
++    /// `Enter` adds a line, as a multi-line `EditText` does: the keyboard commits a newline
++    /// instead of sending an action.
++    pub(crate) const fn with_enter_key_hint(mut self, hint: Option<EnterKeyHint>) -> Self {
++        let Some(hint) = hint else { return self };
++        self.ime_options &= !(IME_MASK_ACTION | IME_FLAG_NO_ENTER_ACTION);
++        self.ime_options |= match hint {
++            EnterKeyHint::Enter => IME_FLAG_NO_ENTER_ACTION,
++            EnterKeyHint::Done => IME_ACTION_DONE,
++            EnterKeyHint::Go => IME_ACTION_GO,
++            EnterKeyHint::Next => IME_ACTION_NEXT,
++            EnterKeyHint::Previous => IME_ACTION_PREVIOUS,
++            EnterKeyHint::Search => IME_ACTION_SEARCH,
++            EnterKeyHint::Send => IME_ACTION_SEND,
++        };
++        self
++    }
++
+     /// Returns a copy of this configuration with `accepts_content` set to `accepts`.
+     pub(crate) const fn with_accepts_content(mut self, accepts: bool) -> Self {
+         self.accepts_content = accepts;
+@@ -239,6 +263,7 @@
+ /// secure password/PIN field) or an app-owned `El::ime_cursor` wants a soft keyboard.
+ pub(crate) fn active_editor_config(rt: &RuntimeCore) -> Option<EditorConfig> {
+     if let Some((mode, single_line, secure)) = rt.focused_editable_input() {
++        let hint = rt.focused_input().and_then(|input| input.enter_key_hint);
+         return editor_config_with_content(
+             mode,
+             single_line,
+@@ -247,7 +272,8 @@
+             rt.focused_editable_accepts_content(),
+             rt.focused_editable_autocapitalize(),
+             rt.focused_editable_autocorrect(),
+-        );
++        )
++        .map(|config| config.with_enter_key_hint(hint));
+     }
+     rt.ime_area.map(|_| {
+         EditorConfig::default_multiline().with_accepts_content(rt.accepts_commit_content())
+--- a/src/platform/android/input.rs
++++ b/src/platform/android/input.rs
+@@ -440,6 +440,13 @@
+         })
+     }
+ 
++    /// Icebreak: a key, or the keyboard's action key, acts on the text as it stands, as in
++    /// Android's own fields. Rune holds a composition apart from the text and drops Return
++    /// while one is open, so it is committed first; the keyboard then hears that it was.
++    fn finish_composition_first(env: *mut JNIEnv) {
++        let _ = host::deliver_ime_edit(env, ImeEdit::FinishComposingText);
++    }
++
+     unsafe extern "system" fn native_editor_action(
+         env: *mut JNIEnv,
+         _this: jobject,
+@@ -449,6 +456,7 @@
+             let Some(event) = map_editor_action(action_code) else {
+                 return JNI_FALSE;
+             };
++            finish_composition_first(env);
+             if host::deliver_text_input(env, TextInputAction::key_down(event, false)) {
+                 JNI_TRUE
+             } else {
+@@ -470,6 +478,7 @@
+             let Some(mapped) = map_key(key_code, meta_state, unicode_char, unmodified_char) else {
+                 return JNI_FALSE;
+             };
++            finish_composition_first(env);
+             if host::deliver_text_input(env, TextInputAction::mapped_key_down(mapped, repeat != JNI_FALSE)) {
+                 JNI_TRUE
+             } else {

@@ -932,6 +932,15 @@ open class RuneView @JvmOverloads constructor(
     @Suppress("DEPRECATION")
     internal fun onImeKeyEvent(event: KeyEvent): Boolean {
         if (detached) return false
+        // Icebreak: a keyboard that sends Return as a key event to a field whose Return adds a
+        // line means a line, not a hardware keyboard's Return.
+        val addsLine = (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        if (addsLine && event.keyCode == KeyEvent.KEYCODE_ENTER &&
+            (event.flags and KeyEvent.FLAG_SOFT_KEYBOARD) != 0
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN) nativeCommitText("\n")
+            return true
+        }
         return when (event.action) {
             KeyEvent.ACTION_DOWN -> dispatchKeyDown(event)
             KeyEvent.ACTION_UP -> dispatchKeyUp(event)
