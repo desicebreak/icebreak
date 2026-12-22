@@ -382,7 +382,7 @@ isolation of each selected application, reopening capture, and an Opus round
 trip. Run it with working speakers in a desktop session:
 
 ```sh
-cargo test -p icebreak-core --features discord captures_and_encodes_selected_application_audio_on_windows -- --ignored --nocapture --test-threads=1
+cargo test -p icebreak-audio --features discord captures_and_encodes_selected_application_audio_on_windows -- --ignored --nocapture --test-threads=1
 ```
 
 This checks the local Windows capture and codec path, not delivery through Discord.
