@@ -62,22 +62,23 @@ pub(super) fn monitor_of(window: Window) -> Result<Monitor> {
 }
 
 /// How the picture of a monitor is to be taken: none for SDR, or an HDR
-/// screen's SDR white. An error when it shows HDR but Windows won't say what
-/// it calls white, which would send it too bright.
-pub(super) fn hdr_white(monitor: Monitor) -> Result<Option<f32>> {
+/// screen's. An error when it shows HDR but Windows won't say what it calls
+/// white, which would send it too bright.
+pub(super) fn hdr(monitor: Monitor) -> Result<Option<curve::Hdr>> {
     let hmonitor = HMONITOR(monitor.as_raw_hmonitor());
-    if !showing_hdr(hmonitor)? {
+    let Some(peak_nits) = hdr_peak(hmonitor)? else {
         return Ok(None);
-    }
+    };
     let level = sdr_white_level(hmonitor)?;
-    match curve::sdr_white(level) {
-        Some(white) => Ok(Some(white)),
+    match curve::hdr(level, peak_nits) {
+        Some(screen) => Ok(Some(screen)),
         None => bail!("Windows gave no SDR white for the HDR screen"),
     }
 }
 
-/// Whether the monitor's output is in HDR (PQ, BT.2020) now.
-fn showing_hdr(monitor: HMONITOR) -> Result<bool> {
+/// The brightest the monitor's output shows, in nits (0 where it doesn't
+/// say), while it's in HDR (PQ, BT.2020); none while it isn't.
+fn hdr_peak(monitor: HMONITOR) -> Result<Option<f32>> {
     // SAFETY: COM calls on interfaces they return, which release themselves.
     unsafe {
         let factory: IDXGIFactory1 = CreateDXGIFactory1().context("DXGI")?;
@@ -88,7 +89,8 @@ fn showing_hdr(monitor: HMONITOR) -> Result<bool> {
                 }
                 let output: IDXGIOutput6 = output.cast().context("IDXGIOutput6")?;
                 let desc = output.GetDesc1().context("the output's colour space")?;
-                return Ok(desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020);
+                let hdr = desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+                return Ok(hdr.then_some(desc.MaxLuminance));
             }
         }
     }

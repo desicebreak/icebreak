@@ -3,7 +3,7 @@
 //! goes on by the CPU's path (`cpu_share::capture_screen`), and the log says
 //! why.
 
-use super::{capture::Capture, capture::Item, convert::Converter, frame::OnCard, screen};
+use super::{capture::Capture, capture::Item, convert::Converter, curve, frame::OnCard, screen};
 use crate::stream_worker::{cpu_share::capture_screen, desktop_capture, outgoing::SendError, *};
 use anyhow::Context as _;
 use windows_capture::window::Window;
@@ -62,8 +62,8 @@ struct Running {
     source: Source,
     capture: Capture,
     item: Item,
-    /// The SDR white of an HDR screen, captured in float; none for SDR.
-    white: Option<f32>,
+    /// An HDR screen, captured in float; none for SDR.
+    hdr: Option<curve::Hdr>,
     started: Instant,
     title: Option<String>,
 }
@@ -93,11 +93,12 @@ impl Running {
             }
             _ => bail!("not a screen or window"),
         };
-        let white = screen::hdr_white(monitor)?;
-        let capture = Capture::start(item, white.is_some(), cursor, fps)?;
-        match white {
-            Some(white) => tracing::info!(
-                sdr_white_nits = super::curve::nits(white),
+        let hdr = screen::hdr(monitor)?;
+        let capture = Capture::start(item, hdr.is_some(), cursor, fps)?;
+        match hdr {
+            Some(screen) => tracing::info!(
+                sdr_white_nits = curve::nits(screen.white),
+                peak_nits = curve::nits(screen.white * screen.peak),
                 "capturing an HDR screen in scRGB, to tone map on the card"
             ),
             None => tracing::info!("capturing an SDR screen"),
@@ -106,7 +107,7 @@ impl Running {
             source,
             capture,
             item,
-            white,
+            hdr,
             started: Instant::now(),
             title,
         })
@@ -114,7 +115,7 @@ impl Running {
 
     /// What's captured, for the Stream tab.
     fn what(&self) -> &'static str {
-        match (self.item, self.white) {
+        match (self.item, self.hdr) {
             (Item::Screen(_), Some(_)) => "HDR screen on the GPU",
             (Item::Screen(_), None) => "screen on the GPU",
             (Item::Window(_), Some(_)) => "HDR window on the GPU",
@@ -123,16 +124,16 @@ impl Running {
     }
 
     /// Asks the screen again. Whether HDR went on or off, which needs a
-    /// capture in another format; a new SDR white applies from the next
-    /// frame.
+    /// capture in another format; a new SDR white or peak applies from the
+    /// next frame.
     fn ask_screen(&mut self) -> bool {
-        let white = match self.item {
-            Item::Screen(monitor) => screen::hdr_white(monitor),
-            Item::Window(window) => screen::monitor_of(window).and_then(screen::hdr_white),
+        let hdr = match self.item {
+            Item::Screen(monitor) => screen::hdr(monitor),
+            Item::Window(window) => screen::monitor_of(window).and_then(screen::hdr),
         };
-        match white {
-            Ok(white) if white.is_some() == self.white.is_some() => {
-                self.white = white;
+        match hdr {
+            Ok(hdr) if hdr.is_some() == self.hdr.is_some() => {
+                self.hdr = hdr;
                 false
             }
             Ok(_) => true,
@@ -254,7 +255,7 @@ fn on_card(
             }
         }
         let converting = converter.as_mut().expect("made above");
-        let planes = match converting.convert(&picture, source_size, running.white, latest.serial) {
+        let planes = match converting.convert(&picture, source_size, running.hdr, latest.serial) {
             Ok(planes) => planes.clone(),
             Err(error) => return Ok(Left::Failed(error)),
         };

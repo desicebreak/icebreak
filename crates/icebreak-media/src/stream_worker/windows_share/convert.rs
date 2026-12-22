@@ -42,13 +42,15 @@ struct Params {
     taps: [i32; 2],
     white: f32,
     knee: f32,
+    peak: f32,
+    unused: [f32; 3],
     y_row: curve::Row,
     u_row: curve::Row,
     v_row: curve::Row,
 }
 
 impl Params {
-    fn new(source: (u32, u32), output: (u32, u32), white: Option<f32>) -> Self {
+    fn new(source: (u32, u32), output: (u32, u32), hdr: Option<curve::Hdr>) -> Self {
         let [y_row, u_row, v_row] = curve::BT601;
         Self {
             scale: [
@@ -60,8 +62,10 @@ impl Params {
                 curve::taps(source.0, output.0) as i32,
                 curve::taps(source.1, output.1) as i32,
             ],
-            white: white.unwrap_or(0.0),
+            white: hdr.map_or(0.0, |screen| screen.white),
             knee: curve::KNEE,
+            peak: hdr.map_or(0.0, |screen| screen.peak),
+            unused: [0.0; 3],
             y_row,
             u_row,
             v_row,
@@ -107,7 +111,7 @@ pub(super) struct Converter {
     next: usize,
     /// The captured picture last drawn, by its count and the white it was
     /// mapped with: a still screen is drawn once.
-    drawn: Option<(u64, Option<f32>)>,
+    drawn: Option<(u64, Option<curve::Hdr>)>,
     /// The copies read back, kept by size: the preview's and the thumbnail's.
     readbacks: Vec<Readback>,
 }
@@ -177,16 +181,16 @@ impl Converter {
     }
 
     /// Draws `source`, of `source_size`, into the next NV12 texture: tone
-    /// mapped from scRGB when `white` says the screen is HDR. The same
+    /// mapped from scRGB when `hdr` says the screen is HDR. The same
     /// picture again, as `count` says, gives the texture drawn before.
     pub(super) fn convert(
         &mut self,
         source: &ID3D11Texture2D,
         source_size: (u32, u32),
-        white: Option<f32>,
+        hdr: Option<curve::Hdr>,
         count: u64,
     ) -> Result<&ID3D11Texture2D> {
-        if self.drawn == Some((count, white)) {
+        if self.drawn == Some((count, hdr)) {
             return Ok(&self.planes[self.next].texture);
         }
         let mut view = None;
@@ -199,7 +203,7 @@ impl Converter {
         let view = view.context("reading the captured picture")?;
         let size = self.size();
         self.bind();
-        self.constants(&Params::new(source_size, size, white));
+        self.constants(&Params::new(source_size, size, hdr));
         self.pass(&self.scale, &view, &self.scaled.render, size);
         self.next = (self.next + 1) % self.planes.len();
         let planes = &self.planes[self.next];
@@ -212,7 +216,7 @@ impl Converter {
         // SAFETY: the device is there, or the calls before would have failed
         // too late to say: ask.
         unsafe { self.device.GetDeviceRemovedReason() }.context("the graphics card went away")?;
-        self.drawn = Some((count, white));
+        self.drawn = Some((count, hdr));
         Ok(&self.planes[self.next].texture)
     }
 

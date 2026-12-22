@@ -12,6 +12,9 @@ cbuffer Params : register(b0) {
     // What the screen calls white, in scRGB's units; 0 for an SDR picture.
     float white;
     float knee;
+    // The brightest the screen shows, SDR white being 1.
+    float peak;
+    float3 unused;
     float4 y_row;
     float4 u_row;
     float4 v_row;
@@ -29,13 +32,21 @@ float4 vs_main(uint id : SV_VertexID) : SV_Position {
 float3 srgb_encode(float3 light) {
     float3 low = light * 12.92;
     float3 high = 1.055 * pow(light, 1.0 / 2.4) - 0.055;
-    return lerp(low, high, step(0.0031308, light));
+    return lerp(high, low, step(light, 0.0031308));
 }
 
+// The curve of the Linux share's tonemap.wgsl (curve.rs tests it): the
+// brightest channel rolls off above the knee, and the others with it, so the
+// hue stays; the slope is 1 at the knee, and the peak lands on white.
 float3 tone(float3 colour) {
     float3 light = max(colour / max(white, 0.001), 0.0);
-    float3 over = max(light - knee, 0.0) / (1.0 - knee);
-    light = lerp(light, knee + (1.0 - knee) * (1.0 - exp(-over)), step(knee, light));
+    float brightest = max(light.r, max(light.g, light.b));
+    if (brightest > knee) {
+        float above = (brightest - knee) / (1.0 - knee);
+        float top = max((peak - knee) / (1.0 - knee), 1.0);
+        float mapped = knee + (1.0 - knee) * above * (1.0 + above / (top * top)) / (1.0 + above);
+        light *= min(mapped, 1.0) / brightest;
+    }
     return srgb_encode(light);
 }
 

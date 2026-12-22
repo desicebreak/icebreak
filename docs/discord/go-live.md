@@ -612,25 +612,28 @@ is turned off where Windows allows it. Where Windows takes a shortest update
 interval, it's half the frame's time.
 
 Shaders (`shaders.hlsl`, constants from `curve.rs`) scale the picture to the
-stream's size, averaging enough bilinear taps to cover every source pixel,
-up to eight a side. An HDR picture is also tone mapped: the light is divided
-by the screen's SDR white, what's above 0.9 of it rolls off towards white
-instead of clipping, and the result is encoded in sRGB. So SDR white comes out
-a little under full white (251 of 255), and a highlight at full white. SDR
-white is `DISPLAYCONFIG_SDR_WHITE_LEVEL`, asked of the monitor's target path,
-found by matching its GDI name against each path's source. The screen is asked
-again every second: a moved SDR brightness slider applies from the next frame,
-and HDR turned on or off, or a window moved between an HDR and an SDR screen,
-starts the capture again in the other format. The shaders then write BT.601
-limited-range luma and chroma into the two planes of an NV12 texture, which
-`native/hwenc_d3d11.c` hands to NVENC on the same Direct3D 11 device, with no
-copy to the processor's memory. The settings, rate control and offers of AV1,
-H265 and H264 are those of [Encoding on the GPU](#encoding-on-the-gpu). What
-goes out, and when, is one step for pictures on the card and in memory
-(`stream_worker::outgoing`): the codec offers, the cap, the encoder following
-the sender's target, and pictures skipped while the sender is backed up. The
-processor reads back only small copies: the window's preview when it shows,
-and Discord's still every 5 minutes.
+stream's size, averaging enough bilinear taps to cover every source pixel, up
+to eight a side. An HDR picture is also tone mapped, along [the Linux share's
+curve](../client/video.md#hdr-screens): the light is counted from the screen's
+SDR white, what's brighter than 0.9 of it rolls off along a shoulder that
+reaches white at the screen's peak (DXGI's `MaxLuminance`, or 1000 nits where
+it says none), all three channels scaled together so the hue stays, and the
+result is encoded in sRGB. So SDR white comes out at 249 of 255 on a screen
+that peaks far above it. SDR white is `DISPLAYCONFIG_SDR_WHITE_LEVEL`, asked
+of the monitor's target path, found by matching its GDI name against each
+path's source. The screen is asked again every second: a moved SDR brightness
+slider applies from the next frame, and HDR turned on or off, or a window
+moved between an HDR and an SDR screen, starts the capture again in the other
+format. The shaders then write BT.601 limited-range luma and chroma into the
+two planes of an NV12 texture, which `native/hwenc_d3d11.c` hands to NVENC on
+the same Direct3D 11 device, with no copy to the processor's memory. The
+settings, rate control and offers of AV1, H265 and H264 are those of [Encoding
+on the GPU](#encoding-on-the-gpu). What goes out, and when, is one step for
+pictures on the card and in memory (`stream_worker::outgoing`): the codec
+offers, the cap, the encoder following the sender's target, and pictures
+skipped while the sender is backed up. The processor reads back only small
+copies: the window's preview when it shows, and Discord's still every 5
+minutes.
 
 The share leaves this path for the CPU's (libwebrtc's capturer, then NVENC or
 AMF from memory, or x264) and logs "sharing off the graphics card's path" with

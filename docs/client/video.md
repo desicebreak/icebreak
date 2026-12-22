@@ -124,7 +124,9 @@ as it's converted, on the GPU, from the captured DMA-BUF (Vulkan Video's
 to 0.9 of SDR white (203 cd/m², ITU-R BT.2408) is shown as it is, BT.2020's
 primaries become BT.709's, and what's brighter rolls off along a shoulder
 that reaches white at the content's peak (the output's, or 1000 cd/m² where
-unknown), scaling all three channels together so the hue stays.
+unknown), scaling all three channels together so the hue stays. A Windows
+share on the card follows [the same curve](../discord/go-live.md#sharing-on-the-graphics-card-on-windows),
+counting from the SDR white Windows gives.
 
 Every captured buffer says its colours (`DmabufBuffer::color`), decided once,
 when the format is negotiated (`screencast/colour.rs`):
