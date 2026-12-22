@@ -50,6 +50,7 @@ import {
   setDropStreamCodecUpdate,
   setStreamCodec,
   setStreamLag,
+  setStreamRecording,
   streamCodec,
   watchers,
 } from "../voice/streaming.ts";
@@ -202,6 +203,11 @@ export async function serverControls(req: Request, path: string, origin: string,
     }
     setStreamCodec(codec);
     return new Response(`streams are ${codec}\n`);
+  }
+  if (req.method === "POST" && path === "/_control/stream-recording") {
+    const name = (await req.text()).trim();
+    if (!setStreamRecording(name)) return new Response("no such recording\n", { status: 400 });
+    return new Response(`streams play ${name || "the usual recordings"}\n`);
   }
   if (req.method === "POST" && path === "/_control/stream-lag") {
     setStreamLag(Number(url.searchParams.get("ms") ?? 0));

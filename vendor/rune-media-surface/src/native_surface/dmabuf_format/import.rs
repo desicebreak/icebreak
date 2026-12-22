@@ -1,7 +1,7 @@
 //! Validate dmabuf planes and select a Vulkan import mode from the device's modifiers.
 
 use super::{
-    DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12, DmabufFormatSpec,
+    DRM_FORMAT_MOD_LINEAR, DRM_FORMAT_MOD_VENDOR_NVIDIA, DRM_FORMAT_NV12, DRM_FORMAT_P010, DmabufFormatSpec,
     MAX_DMABUF_DIM, MAX_DMABUF_PLANES, SUPPORTED_FORMATS, VkFormatTag, checked_plane_span,
     format_fourcc, is_explicit_modifier, lookup_format,
 };
@@ -175,9 +175,9 @@ pub(crate) fn validate_buffer_planes(
             "dmabuf modifier {modifier:#x} (DRM_FORMAT_MOD_INVALID) is implicit and forbidden under VK_EXT_image_drm_format_modifier; pass an explicit modifier from import_formats()"
         )));
     }
-    // Icebreak: NVIDIA's VA-API driver tiles a short NV12 picture's chroma in shorter blocks
-    // than its luma; such a buffer is imported one plane per image (`linux/planes.rs`).
-    let nvidia_planes = fourcc == DRM_FORMAT_NV12
+    // Icebreak: NVIDIA's VA-API driver tiles a short NV12 or P010 picture's chroma in shorter
+    // blocks than its luma; such a buffer is imported one plane per image (`linux/planes.rs`).
+    let nvidia_planes = matches!(fourcc, DRM_FORMAT_NV12 | DRM_FORMAT_P010)
         && planes.len() == 2
         && planes.iter().all(|plane| plane.modifier >> 56 == DRM_FORMAT_MOD_VENDOR_NVIDIA);
     for (i, plane) in planes.iter().enumerate().skip(1) {

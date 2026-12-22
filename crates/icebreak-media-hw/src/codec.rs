@@ -82,6 +82,11 @@ pub struct Capabilities {
     /// VP8 is receive-only. Older capability records predate the probe.
     #[serde(default)]
     pub vp8: Support,
+    /// The codecs whose 10-bit streams decode into pictures the window
+    /// shows, most wanted first. Services don't declare it: Discord's codec
+    /// lists say nothing of depth.
+    #[serde(default)]
+    pub ten_bit: Vec<VideoCodec>,
 }
 
 impl Capabilities {
@@ -161,6 +166,7 @@ mod tests {
                 encode: false,
             },
             vp8: Support::default(),
+            ten_bit: vec![VideoCodec::Av1, VideoCodec::H265],
         }
     }
 

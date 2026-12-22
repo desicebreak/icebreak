@@ -629,6 +629,7 @@ impl VulkanAdapter {
         features |= Features::PIPELINE_CACHE;
         // Icebreak: NV12/P010 for decoded video, which Rune asked for but never offered.
         features |= biplanar_video_features(&instance.raw, physical_device, device_api_version);
+        features |= norm16_features(&instance.raw, physical_device, device_api_version);
 
         Ok(Some(Self {
             instance,
@@ -824,4 +825,37 @@ fn biplanar_video_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api
         features |= Features::TEXTURE_FORMAT_P010;
     }
     features
+}
+
+/// Icebreak: `TEXTURE_FORMAT_16BIT_NORM` when `physical` samples, filters and copies every 16-bit
+/// normalised format with optimal tiling. A P010 import copies its planes into `R16Unorm` and
+/// `Rg16Unorm` textures.
+fn norm16_features(raw: &vk::Instance, physical: vk::PhysicalDevice, api: u32) -> Features {
+    if api < vk::API_VERSION_1_1 {
+        return Features::empty();
+    }
+    let usable = [
+        vk::Format::R16_UNORM,
+        vk::Format::R16_SNORM,
+        vk::Format::R16G16_UNORM,
+        vk::Format::R16G16_SNORM,
+        vk::Format::R16G16B16A16_UNORM,
+        vk::Format::R16G16B16A16_SNORM,
+    ]
+    .into_iter()
+    .all(|format| {
+        let mut props = vk::FormatProperties2::default();
+        // SAFETY: core 1.1 read-only query on a live physical device.
+        unsafe { raw.get_physical_device_format_properties2(physical, format, &mut props) };
+        props.format_properties.optimal_tiling_features.contains(
+            vk::FormatFeatureFlags::SAMPLED_IMAGE
+                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR
+                | vk::FormatFeatureFlags::TRANSFER_SRC,
+        )
+    });
+    if usable {
+        Features::TEXTURE_FORMAT_16BIT_NORM
+    } else {
+        Features::empty()
+    }
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs crates/icebreak-discord/tests/fake_server/, fake_interactions.rs and
-# fake_commands.rs, then fake_server's goes_live_from_the_gpu once for each
-# GPU, which must encode a share (`gpu_pass` below), then the ignored
+# fake_commands.rs, then fake_server's goes_live_from_the_gpu and
+# watches_ten_bit_from_the_gpu once for each GPU, which must encode a share
+# and decode 10-bit (`gpu_pass` below), then the ignored
 # Discord text, session and voice tests of icebreak-discord-text and
 # icebreak-discord-voice, and icebreak-core's sticker picker and permission tests, against
 # testing/fake_discord.ts, then crates/icebreak-discord/tests/fake_env.rs
@@ -62,19 +63,21 @@ start_fake() {
   server="http://127.0.0.1:$port"
 }
 
-# Whether the filters, if any, pick goes_live_from_the_gpu.
+# Whether the filters, if any, pick a test that runs once for each GPU,
+# goes_live_from_the_gpu or watches_ten_bit_from_the_gpu.
 gpu_wanted() {
   [[ $# -eq 0 ]] && return 0
   local filter
   for filter in "$@"; do
     [[ goes_live_from_the_gpu == *"$filter"* ]] && return 0
+    [[ watches_ten_bit_from_the_gpu == *"$filter"* ]] && return 0
   done
   return 1
 }
 
-# Runs goes_live_from_the_gpu once for each GPU, with the VA-API driver its
+# Runs the GPU tests once for each GPU, with the VA-API driver its
 # kernel driver goes with, and Intel's Vulkan encoder on; the test fails
-# unless that GPU encodes a share. ICEBREAK_TEST_GPUS lists the render
+# unless that GPU encodes a share and decodes 10-bit. ICEBREAK_TEST_GPUS lists the render
 # nodes to test instead of every one (empty for none).
 gpu_pass() {
   local node name driver va
@@ -115,9 +118,9 @@ if command -v cargo-nextest >/dev/null; then
   fi
   "${nextest[@]}" "${no_tests[@]}" -E 'package(icebreak-discord)
     & (binary(fake_server) | binary(fake_interactions) | binary(fake_commands))
-    & not test(=waits_as_detected_game) & not test(goes_live_from_the_gpu)' "$@"
+    & not test(=waits_as_detected_game) & not test(_from_the_gpu)' "$@"
   if gpu_wanted "$@"; then
-    gpu_pass "${nextest[@]}" -E 'package(icebreak-discord) & binary(fake_server) & test(goes_live_from_the_gpu)'
+    gpu_pass "${nextest[@]}" -E 'package(icebreak-discord) & binary(fake_server) & test(_from_the_gpu)'
   fi
 
   # The core's tests share a fake. Run them serially across Nextest's processes.
@@ -137,10 +140,10 @@ if command -v cargo-nextest >/dev/null; then
 fi
 
 cargo test --locked --profile fast -p icebreak-discord --test fake_server -- --ignored \
-  --skip waits_as_detected_game --skip goes_live_from_the_gpu "$@"
+  --skip waits_as_detected_game --skip _from_the_gpu "$@"
 if gpu_wanted "$@"; then
   gpu_pass cargo test --locked --profile fast -p icebreak-discord --test fake_server -- --ignored \
-    goes_live_from_the_gpu
+    _from_the_gpu
 fi
 cargo test --locked --profile fast -p icebreak-discord --test fake_interactions -- --ignored "$@"
 cargo test --locked --profile fast -p icebreak-discord --test fake_commands -- --ignored "$@"
