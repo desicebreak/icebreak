@@ -264,6 +264,7 @@ pub struct Blocked {
 /// A Discord friend, as the friends list shows them.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Friend {
+    pub tag: Option<ServerTag>,
     /// Their Discord user id.
     pub id: String,
     /// The nickname this account gave them, else their name.

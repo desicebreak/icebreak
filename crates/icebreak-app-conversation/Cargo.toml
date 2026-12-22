@@ -30,8 +30,6 @@ icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 icebreak-app-state = { path = "../icebreak-app-state" }
 icebreak-plugin-api = { path = "../icebreak-plugin-api" }
-# Unicode's emoji, their names and shortcodes.
-emojis = "0.9"
 serde_json.workspace = true
 tracing.workspace = true
 uuid.workspace = true

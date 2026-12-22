@@ -86,13 +86,13 @@ pub fn unread_bar(w: &Window) -> Option<El> {
                 row()
                     .key("timeline/unread/mark")
                     .role("button")
-                    .label(tr("Mark as read"))
+                    .label(tr("Mark as Read"))
                     .focusable(true)
                     .h(34.0)
                     .px(16.0)
                     .items_center()
                     .child(
-                        text(tr("Mark as read"))
+                        text(tr("Mark as Read"))
                             .font(type_::NAME)
                             .color(look.on_accent),
                     )
@@ -105,25 +105,45 @@ pub fn unread_bar(w: &Window) -> Option<El> {
     )
 }
 
-/// The NEW marker over the first unread message: a red line across the
-/// row, ending in a red tag.
-pub fn new_marker(w: &Window) -> El {
+/// A local calendar boundary and the first unread marker share one rule.
+pub(super) fn divider(w: &Window, message: &ChatMessage, day: bool, unread: bool) -> El {
     let look = &w.look;
-    row()
-        .key("timeline/new")
+    let ink = if unread { look.danger } else { look.muted };
+    let rule = || {
+        el().grow(1.)
+            .h(1.)
+            .fill(if unread { ink } else { look.line })
+    };
+    let mut bar = row()
         .w_full()
-        .px(16.0)
-        .pt(8.0)
+        .h(24.)
+        .pl(16.)
+        .pr(14.)
         .items_center()
-        .child(el().grow(1.0).h(1.0).fill(look.danger))
-        .child(
-            el().px(4.0)
-                .h(13.0)
-                .radius(3.0)
+        .child(rule());
+    if day {
+        bar = bar
+            .child(
+                text(icebreak_text::clock::day(message.timestamp))
+                    .key(format!("timeline/day/{}", message.item))
+                    .font(rune::TextStyle::new(12., 600.))
+                    .color(ink)
+                    .mx(4.),
+            )
+            .child(rule());
+    }
+    if unread {
+        bar = bar.child(
+            el().key("timeline/new")
+                .px(4.)
+                .h(13.)
+                .radius(3.)
                 .fill(look.danger)
                 .center()
                 .child(text(tr("NEW")).font(type_::SMALL).color(look.on_danger)),
-        )
+        );
+    }
+    bar
 }
 
 /// Earlier messages, or with `newer` Newer messages, as a pill that loads
@@ -204,11 +224,11 @@ pub fn history_edge(w: &Window) -> El {
     } else {
         i18n::fill(tr("This is the start of #{}."), &[&name])
     };
-    row()
-        .w_full()
-        .justify_center()
-        .py(8.0)
-        .child(text(words).font(type_::ROW).color(look.muted))
+    row().w_full().justify_center().py(3.0).child(
+        text(words)
+            .font(rune::TextStyle::new(14.0, 400.0))
+            .color(look.muted),
+    )
 }
 
 /// Newer messages under a window of older ones.
@@ -265,13 +285,31 @@ fn welcome(w: &Window, name: &str) -> Option<El> {
         .gap(6.0);
     match server {
         Some(server) if first => {
+            let title = rune::TextStyle {
+                line_height: 40.0,
+                ..rune::TextStyle::new(30., 500.)
+            };
             block = block
-                .child(text(tr("Welcome to")).font(type_::HERO).color(look.text))
-                .child(text(server.name.clone()).font(type_::HERO).color(look.text))
+                .gap(0.)
+                .child(
+                    text(tr("Welcome to"))
+                        .key("timeline/welcome-title")
+                        .font(title)
+                        .color(look.text),
+                )
+                .child(
+                    text(&server.name)
+                        .key("timeline/welcome-server")
+                        .font(title)
+                        .color(look.text)
+                        .wrap(),
+                )
                 .child(
                     text(tr("This is the beginning of this server."))
-                        .font(type_::ROW)
-                        .color(look.secondary),
+                        .mt(9.)
+                        .font(rune::TextStyle::new(13., 400.))
+                        .color(look.secondary)
+                        .wrap(),
                 );
         }
         _ => {

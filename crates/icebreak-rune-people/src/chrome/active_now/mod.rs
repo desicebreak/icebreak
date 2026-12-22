@@ -23,6 +23,9 @@ const WINDOW: f32 = 1200.0;
 const SHARE: f32 = 0.3;
 const MIN_WIDTH: f32 = 360.0;
 const MAX_WIDTH: f32 = 420.0;
+/// A card's names and titles, and the line under its names.
+const NAME: rune::TextStyle = rune::TextStyle::new(14.0, 600.0);
+const DOING: rune::TextStyle = rune::TextStyle::new(13.0, 500.0);
 
 /// `main`, the friends list, with Active Now beside it when the window is
 /// wide enough.
@@ -30,13 +33,14 @@ pub fn beside(w: &Window, main: El, window_width: f32) -> El {
     if window_width <= WINDOW {
         return main;
     }
-    let width = (window_width * SHARE).clamp(MIN_WIDTH, MAX_WIDTH);
+    let width = ((window_width - 376.0) * SHARE).clamp(MIN_WIDTH, MAX_WIDTH);
     row()
         .key("friends/with-active")
         .grow(1.0)
         .shrink()
         .min_w(0.0)
-        .h_full()
+        .min_h(0.)
+        .w_full()
         .child(main)
         .child(el().w(1.0).h_full().fill(w.look.line))
         .child(column(w, width - 1.0))
@@ -52,8 +56,14 @@ fn column(w: &Window, width: f32) -> El {
         .min_h(0.0)
         .fill(look.chat)
         .padding(16.0)
-        .gap(10.0)
-        .child(text(tr("Active Now")).font(type_::TITLE).color(look.text));
+        .gap(12.0)
+        .child(
+            row().w_full().h(22.0).items_center().child(
+                text(tr("Active Now"))
+                    .font(rune::TextStyle::new(18., 700.))
+                    .color(look.text),
+            ),
+        );
     if cards.is_empty() {
         return page.child(
             col()
@@ -101,17 +111,34 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
         .start
         .map(|start| format!(" \u{2013} {}", since(now.saturating_sub(start))))
         .unwrap_or_default();
+    let decoration = card
+        .decoration
+        .as_deref()
+        .filter(|_| w.prefs.flag("decorations", true));
+    let mut face = avatar(
+        w,
+        card.face.avatar.as_deref(),
+        &card.face.name,
+        32.,
+        None,
+        look.raised,
+    );
+    if let Some(frame) = w.icon(decoration, 40., 0.) {
+        face = el()
+            .size(32., 32.)
+            .child(face)
+            .child(frame.absolute(-4., -4.));
+    }
     let head = row()
         .w_full()
-        .h(64.0)
+        .h(68.0)
         .px(16.0)
-        .gap(12.0)
+        .gap(14.0)
         .items_center()
-        .child(avatar(
-            w,
-            card.face.avatar.as_deref(),
-            &card.face.name,
-            32.0,
+        .child(icebreak_rune_kit::widgets::with_presence(
+            face,
+            look,
+            32.,
             card.presence,
             look.raised,
         ))
@@ -121,25 +148,54 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
                 .min_w(0.0)
                 .child(
                     text(card.title.clone())
-                        .font(type_::NAME)
+                        .font(NAME)
                         .color(look.text)
                         .truncate(),
                 )
                 .child(
                     text(format!("{}{when}", card.doing))
-                        .font(type_::SMALL)
+                        .font(DOING)
                         .color(look.muted)
                         .truncate(),
                 ),
         );
+    let head = head.children(w.icon(card.icon.as_deref(), 24., 6.));
     let mut body = col()
         .key(format!("active-now/{index}"))
         .w_full()
         .radius(16.0)
+        .clip_rounded(16.)
+        .border(1., look.line)
         .fill(look.raised)
         .child(head);
     for (at, entry) in card.rows.iter().enumerate() {
         body = body.child(active_row(w, index, at, entry, now));
+    }
+    if !w.client.state().preview {
+        let urls = w.missing(
+            [
+                card.face.avatar.as_deref(),
+                decoration,
+                card.icon.as_deref(),
+            ]
+            .into_iter()
+            .flatten()
+            .chain(card.rows.iter().flat_map(|entry| {
+                entry
+                    .icon
+                    .as_deref()
+                    .into_iter()
+                    .chain(entry.faces.iter().filter_map(|face| face.avatar.as_deref()))
+            })),
+        );
+        if !urls.is_empty() {
+            body = body.on_visible(move |w: &mut Window, visible: bool, _: &mut rune::Tx| {
+                if visible {
+                    let missing = w.missing(urls.iter().map(String::as_str));
+                    w.load(missing);
+                }
+            });
+        }
     }
     body
 }
@@ -148,7 +204,7 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
     let look = &w.look;
     let mut words = col().grow(1.0).min_w(0.0).child(
         text(entry.title.clone())
-            .font(type_::NAME)
+            .font(NAME)
             .color(look.text)
             .truncate(),
     );
@@ -190,8 +246,9 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
         .key(format!("active-now/{card}/{index}"))
         .w_full()
         .px(16.0)
-        .py(14.0)
-        .gap(12.0)
+        .py(17.0)
+        .fill(look.chat)
+        .gap(14.0)
         .items_center()
         .child(icon)
         .child(words);
@@ -204,14 +261,16 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
                 &face.name,
                 22.0,
                 None,
-                look.raised,
+                look.chat,
             ));
         }
         if entry.more > 0 {
+            // The faces overlap; the count stands clear of the last one.
             faces = faces.child(
                 text(format!("+{}", entry.more))
                     .font(type_::SMALL)
-                    .color(look.secondary),
+                    .color(look.secondary)
+                    .ml(10.0),
             );
         }
         line = line.child(faces);

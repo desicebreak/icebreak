@@ -25,7 +25,7 @@ pub(super) fn plain_flag(key: Key) -> Option<(&'static str, bool)> {
         Key::ShareTyping => ("share_typing", true),
         Key::PeekChannels => ("peek_channels", false),
         Key::ReactionDigits => ("reaction_digits", false),
-        Key::DmSearchSwitcher => ("dm_search_switcher", false),
+        Key::DmSearchSwitcher => ("dm_search_switcher", true),
         Key::FlashTaskbar => ("flash_taskbar", true),
         Key::ClockSeconds => ("clock_seconds", false),
         Key::ReducedMotion | Key::ThemeReduceMotion => ("reduce_motion", false),

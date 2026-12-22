@@ -106,7 +106,7 @@ own, which the window's pump hands to Rune as events; nothing polls.
   sections. A look nobody asked for tells of a newer release once in a
   notification that opens About.
 
-Its title bar is Icebreak's own, drawn across the top, where the desktop draws none (the default on Windows and on a Linux desktop not known to frame windows, such as a tiling compositor) or Appearance's "Use the system title bar" is off: Back and Forward through the conversations visited, the place, the Inbox, and the window's buttons, which Rune draws (`view/title_bar.rs`). Alt+Left and Alt+Right go back and forward too. Appearance's "Show Discord's bar" puts Discord's bar under the desktop's title bar, or in Icebreak's own; off, the Inbox is in the conversation's header and an own frame is a slim band holding only the window's buttons. The choice of frame applies from the next start; Discord's bar at once.
+Its title bar is Icebreak's own, drawn across the top, where the desktop draws none (the default on Windows and on a Linux desktop not known to frame windows, such as a tiling compositor) or Appearance's "Use the system title bar" is off: Back and Forward through the conversations visited, the place (centred in the window, with the server's icon), the Inbox, and the window's buttons, which Rune draws (`view/title_bar.rs`). Alt+Left and Alt+Right go back and forward too. Appearance's "Show Discord's bar" puts Discord's bar under the desktop's title bar, or in Icebreak's own; off, the Inbox is in the conversation's header and an own frame is a slim band holding only the window's buttons. The choice of frame applies from the next start; Discord's bar at once. Under it, a line runs over the conversation and the member list on the desktop.
 
 ## Display
 
@@ -119,7 +119,8 @@ flags of this run.
   moment. The level is Rune's `Cx::zoom`, set on every run of the view
   (`display::view` wraps the whole view for it), and zooming in stops where the
   window has no room for the layout's least size; a level kept from a larger
-  screen comes down to what fits, once, without being kept. It is kept in
+  screen comes down to what fits but never below 100%, once, without being
+  kept, so a phone is drawn at 100%. It is kept in
   `layout.toml` as `zoom`. Rune sends a Ctrl chord as the character of the US
   key in its place, so the keys are the same on every layout. There is no
   Settings control for it.
@@ -134,10 +135,11 @@ flags of this run.
   `AppSpec::fonts`: Rune reads them in place from the binary, and with fonts
   given it doesn't load its built-in Inter. Emoji are drawn with Twemoji
   (`App::emoji_family`), so the system's emoji font is read only for an emoji
-  Twemoji lacks. Discord's eleven display name fonts are registered once, when
-  the name style editor opens, and its tiles draw each name in its own (Journal
-  takes no-break spaces). Everything else the fonts lack, Rune finds on the
-  system.
+  Twemoji lacks. Each of Discord's eleven display name fonts is registered
+  once, when a name in it is first on screen, so a font nobody on screen uses
+  is never read; opening the name style editor registers all of them, as its
+  tiles draw each name in its own (Journal takes no-break spaces). Everything
+  else the fonts lack, Rune finds on the system.
 - **Theme flags.** `--default-theme` starts in the default look and keeps the
   chosen theme, which Revert returns to. `--theme-dev FOLDER` shows the theme
   in `FOLDER` over the chosen one if it passes the install checks and shows it

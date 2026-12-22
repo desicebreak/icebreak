@@ -169,7 +169,7 @@ fn sent_times_show_the_date_on_other_days_as_discords_client_does() {
             false,
             DateFormat::DayMonthYear
         ),
-        "04/10/2026 23:30"
+        "04/10/2026, 23:30"
     );
     assert_eq!(
         sent_in(
@@ -180,7 +180,7 @@ fn sent_times_show_the_date_on_other_days_as_discords_client_does() {
             false,
             DateFormat::MonthDayYear
         ),
-        "10/04/2026 11:30 PM"
+        "10/04/2026, 11:30 PM"
     );
     assert_eq!(
         sent_in(&utc, now + day, now, false, false, DateFormat::DayMonthYear),
@@ -263,8 +263,8 @@ fn dates_follow_the_chosen_format() {
     let then = now - 2 * 86_400;
     let utc = FixedOffset::east_opt(0).unwrap();
     let sent = |dates| sent_in(&utc, then, now, false, false, dates);
-    assert_eq!(sent(DateFormat::DayMonthYear), "04/10/2026 23:30");
-    assert_eq!(sent(DateFormat::MonthDayYear), "10/04/2026 23:30");
+    assert_eq!(sent(DateFormat::DayMonthYear), "04/10/2026, 23:30");
+    assert_eq!(sent(DateFormat::MonthDayYear), "10/04/2026, 23:30");
     assert_eq!(sent(DateFormat::YearMonthDay), "2026-10-04 23:30");
     assert_eq!(
         day_in(&utc, then, DateFormat::MonthDayYear),

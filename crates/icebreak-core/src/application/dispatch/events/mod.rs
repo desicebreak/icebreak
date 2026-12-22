@@ -6,6 +6,7 @@ mod messages;
 mod servers;
 mod session;
 
+use icebreak_app_conversation::traits::ReportActions;
 use icebreak_app_state::state::prelude::*;
 use {
     account::EventsAccount, lookups::EventsLookups, messages::EventsMessages,
@@ -81,6 +82,7 @@ impl ApplierActions for Application {
             | Event::Room(RoomEvent::Peeked { .. })
             | Event::Room(RoomEvent::Unreads { .. })
             | Event::Room(RoomEvent::RecentMentions { .. })
+            | Event::Room(RoomEvent::Saved(..))
             | Event::Expressions(ExpressionEvent::GifCategories(..))
             | Event::Expressions(ExpressionEvent::Gifs { .. })
             | Event::Expressions(ExpressionEvent::GifSuggestions { .. })
@@ -88,6 +90,7 @@ impl ApplierActions for Application {
             | Event::Expressions(ExpressionEvent::KeptFavoriteGifs(..))
             | Event::Expressions(ExpressionEvent::PlacesUsed(..))
             | Event::Expressions(ExpressionEvent::DiscordEmojis(..))
+            | Event::Expressions(ExpressionEvent::TopEmojis { .. })
             | Event::Expressions(ExpressionEvent::GifPicture { .. })
             | Event::Expressions(ExpressionEvent::StickerPacks(..))
             | Event::Expressions(ExpressionEvent::KeptStickerPacks(..))
@@ -200,6 +203,14 @@ impl ApplierActions for Application {
             | Event::Error(..)
             | Event::Account(_, AccountEvent::LoggedOut | AccountEvent::SignIn(_)) => {
                 self.events_messages(event)
+            }
+            Event::Room(RoomEvent::ReportMenu { request, result }) => {
+                self.report_menu_arrived(request, result);
+                vec![]
+            }
+            Event::Room(RoomEvent::Reported { request, result }) => {
+                self.report_sent(request, result);
+                vec![]
             }
             #[cfg(feature = "plugins")]
             Event::Plugin(PluginEvent::Slot(..)) => self.events_session(event),

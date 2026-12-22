@@ -1,6 +1,7 @@
-//! Inbox side panel: Unreads across channels and Recent Mentions with filters.
+//! Inbox side panel: Unreads across channels, Recent Mentions with filters,
+//! and For Later.
 
-use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction};
+use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction, SavedAction};
 use icebreak_model::chat::MentionsQuery;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -63,6 +64,7 @@ impl WindowInbox for Window {
                     server,
                 }));
             }
+            InboxTab::ForLater => self.dispatch(Action::Saved(SavedAction::Load)),
         }
     }
 }
@@ -81,6 +83,21 @@ pub fn panel(w: &Window) -> El {
         .child(text(tr("Inbox")).font(type_::TITLE).color(look.text))
         .child(el().grow(1.0))
         .child(head_buttons(w, tab))
+        .child(icons::icon_button(
+            look,
+            "inbox/close",
+            &icons::X,
+            tr("Close"),
+            Kind::Plain,
+            |w| {
+                w.close_inbox();
+            },
+        ));
+    let tabs = row()
+        .w_full()
+        .px(12.0)
+        .pb(8.0)
+        .gap(6.0)
         .child(small_button(
             look,
             "inbox/tab-unreads",
@@ -103,20 +120,22 @@ pub fn panel(w: &Window) -> El {
             },
             |w| w.switch_inbox_tab(InboxTab::Mentions),
         ))
-        .child(icons::icon_button(
+        .child(small_button(
             look,
-            "inbox/close",
-            &icons::X,
-            tr("Close"),
-            Kind::Plain,
-            |w| {
-                w.close_inbox();
+            "inbox/tab-for-later",
+            tr("For Later"),
+            if tab == InboxTab::ForLater {
+                Kind::Primary
+            } else {
+                Kind::Plain
             },
+            |w| w.switch_inbox_tab(InboxTab::ForLater),
         ));
 
     let body = match tab {
         InboxTab::Unreads => super::chrome::unreads::body(w),
         InboxTab::Mentions => mentions_body(w),
+        InboxTab::ForLater => crate::for_later::body(w),
     };
 
     col()
@@ -126,6 +145,7 @@ pub fn panel(w: &Window) -> El {
         .min_h(0.0)
         .fill(look.sidebar)
         .child(header)
+        .child(tabs)
         .child(line(look))
         .child(
             col()
@@ -269,6 +289,7 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
     let look = &w.look;
     let mut buttons = row().gap(4.0).items_center();
     match tab {
+        InboxTab::ForLater => {}
         InboxTab::Unreads => {
             let any = !super::chrome::unreads::blocks(w).is_empty();
             let mut mark = row()

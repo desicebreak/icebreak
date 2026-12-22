@@ -191,58 +191,36 @@ impl PluginsComposeActions for Application {
         if !self.unlocks_emoji() || Network::of(room).info().markup != Markup::ChatMarkdown {
             return none();
         }
-        {
-            // Every server's emoji, the room's own server's first, those
-            // its boosts no longer cover too, each saying whether this
-            // account may use it here.
-            let sets = self.emoji_sets_as(Some(room), true);
-            let all = || {
-                sets.iter()
-                    .flat_map(|set| set.emoji.iter().map(move |emoji| (set, emoji)))
-            };
-            let usable_names: std::collections::HashSet<&str> = all()
-                .filter(|(_, emoji)| emoji.usable)
-                .map(|(_, emoji)| emoji.text.as_str())
-                .collect();
-            let (locked, sources): (Vec<icebreak_model::chat::CustomEmoji>, Vec<&str>) = all()
-                .filter(|(_, emoji)| !emoji.usable && !usable_names.contains(emoji.text.as_str()))
-                .map(|(set, emoji)| {
-                    (
-                        icebreak_model::chat::CustomEmoji {
-                            text: emoji.text.clone(),
-                            id: emoji.id.clone(),
-                            animated: emoji.animated,
-                            usable: true,
-                            picture: String::new(),
-                        },
-                        set.id.as_str(),
-                    )
-                })
-                .unzip();
-            if locked.is_empty() {
-                return none();
-            }
-            let wired = icebreak_model::chat::wire_emoji(text, &locked);
-            if wired == text {
-                return none();
-            }
-            let mut named: Vec<LockedEmoji> = Vec::new();
-            for (emoji, server) in locked.into_iter().zip(sources) {
-                let name = emoji.text.trim_matches(':');
-                if named.len() < Draft::MAX_LOCKED
-                    && !named.iter().any(|known| known.id == emoji.id)
-                    && wired.contains(&format!(":{name}:{}>", emoji.id))
-                {
-                    named.push(LockedEmoji {
-                        id: emoji.id,
-                        name: name.to_owned(),
-                        animated: emoji.animated,
-                        server: server.to_owned(),
-                    });
-                }
-            }
-            (wired, named)
+        // Named as the composer names them, each saying whether this account
+        // may use it here.
+        let sendable = self.sendable_emoji(Some(room));
+        let wired = icebreak_model::chat::wire_locked(text, &sendable);
+        if wired == text {
+            return none();
         }
+        let sets = self.emoji_sets_as(Some(room), true);
+        let server = |id: &str| {
+            let set = sets
+                .iter()
+                .find(|set| set.emoji.iter().any(|emoji| emoji.id == id));
+            set.map_or_else(String::new, |set| set.id.clone())
+        };
+        let mut named: Vec<LockedEmoji> = Vec::new();
+        for emoji in sendable.into_iter().filter(|emoji| !emoji.usable) {
+            let name = emoji.text.trim_matches(':');
+            if named.len() < Draft::MAX_LOCKED
+                && !named.iter().any(|known| known.id == emoji.id)
+                && wired.contains(&format!(":{name}:{}>", emoji.id))
+            {
+                named.push(LockedEmoji {
+                    name: name.to_owned(),
+                    animated: emoji.animated,
+                    server: server(&emoji.id),
+                    id: emoji.id,
+                });
+            }
+        }
+        (wired, named)
     }
 
     fn plugins_send_sticker(&mut self, room: String, sticker: LockedSticker) -> Vec<AppEffect> {

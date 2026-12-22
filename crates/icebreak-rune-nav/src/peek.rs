@@ -42,25 +42,29 @@ fn alt_only(mods: Mods) -> bool {
 
 /// `item`, a sidebar room's row, hearing the pointer for peeking while the
 /// setting is on.
-pub fn track(w: &Window, item: El, room: &str) -> El {
-    if !w.prefs.flag("peek_channels", false) {
-        return item;
-    }
-    let id = room.to_owned();
-    item.on_hover_change(move |w: &mut Window, over: bool, tx: &mut Tx| {
+pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
+    let enabled = w.prefs.flag("peek_channels", false);
+    // Row actions also use this pointer state with peeking off.
+    let item = item.on_hover_change(move |w: &mut Window, over: bool, tx: &mut Tx| {
         let peek = &mut w.areas.server_admin.peek;
         if over {
-            peek.row = Some(id.clone());
+            peek.row = Some(id.to_string());
             peek.at = None;
-        } else if peek.row.as_deref() == Some(id.as_str()) {
+        } else if peek.row.as_deref() == Some(id.as_ref()) {
             peek.row = None;
+        }
+        if !enabled {
+            return;
         }
         // Looked at once the frame is through: a rebuild that moves the
         // row leaves and enters it in one go.
         peek.dirty = true;
         tx.wake_after_key(FOLLOW, Duration::from_millis(1));
-    })
-    .on_pointer_move_local(|w: &mut Window, event, tx: &mut Tx| {
+    });
+    if !enabled {
+        return item;
+    }
+    item.on_pointer_move_local(|w: &mut Window, event, tx: &mut Tx| {
         let peek = &mut w.areas.server_admin.peek;
         if peek.at.is_none() {
             peek.at = Some(event.window_y);

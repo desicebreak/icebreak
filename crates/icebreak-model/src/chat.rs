@@ -1,6 +1,6 @@
 //! What the chat is about: rooms, servers, members, messages, pictures and the
 //! small values around them. The protocol that carries them is `protocol`.
-use std::{fmt::Write as _, num::NonZeroU64, path::PathBuf, sync::Arc};
+use std::{num::NonZeroU64, path::PathBuf, sync::Arc};
 
 use crate::{capability::RoomCapabilities, network::Network};
 
@@ -14,12 +14,14 @@ mod pictures;
 mod profile;
 mod roles;
 mod rooms;
+mod saved;
 mod search;
 mod servers;
 mod snippets;
 mod threads;
 mod uploads;
 
+pub use crate::emoji::{wire_edited, wire_emoji, wire_locked};
 pub use channels::{
     BrowsedChannel, BrowsedKind, ChannelFacts, ChannelLayout, ChannelOverwrite, FollowChange,
     ForumInfo, LayoutEntry, LayoutKind, ListFollow, ReadMarks, ThreadRights,
@@ -60,9 +62,10 @@ pub use rooms::{
     KEPT_CHANNELS, KEPT_MESSAGES, MAX_FILES, MarkKind, Playing, REQUESTS, Reacts, RequestPreview,
     SPAM,
 };
+pub use saved::SavedMessage;
 pub use search::{
     EMOJI_PICTURE_SIZE, EmojiSet, MOST_FAVORITE_EMOJIS, MentionsQuery, Reaction, Reactor,
-    SearchHit, SearchSort, Searched, Topic, UnreadPage, wire_emoji,
+    SearchHit, SearchSort, Searched, Topic, UnreadPage,
 };
 pub use servers::{
     ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, ListedCategory,
@@ -70,7 +73,7 @@ pub use servers::{
     ServerEvent, ServerFolder, ServerNotifications, ServerPrivacy, ServerRole, ThreadEdit,
     VoicePerson, VoiceRegion,
 };
-pub use snippets::{notification_text, plain_snippet, reply_snippet, sort_members};
+pub use snippets::{notification_text, plain_snippet, plain_text, reply_snippet, sort_members};
 pub use threads::{
     CustomEmoji, ForumTag, ListedThread, PostStarter, PostStarters, RecentMessage, ShownEmoji,
     ThreadLink, ThreadPerson,

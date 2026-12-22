@@ -2,6 +2,7 @@
 
 use crate::application::prelude::SigningOut;
 use icebreak_app_account::prelude::*;
+use icebreak_app_conversation::traits::SpeechActions;
 #[cfg(feature = "plugins")]
 use icebreak_app_plugins::prelude::*;
 use icebreak_app_state::prelude::*;
@@ -88,6 +89,7 @@ impl DiscordLinking for Application {
     fn switched_discord(&mut self) -> Vec<Effect> {
         let active = self.state.discord().active.clone();
         if !active.is_empty() {
+            self.state.give_back_kept_drafts(Network::Discord);
             let old = DiscordComposers {
                 drafts: self
                     .state
@@ -170,8 +172,14 @@ impl DiscordLinking for Application {
     }
 
     fn forget_discord(&mut self) -> Vec<Effect> {
-        let dropped = self.drop_voice_recording();
+        let mut dropped = self.stop_speaking_of(Network::Discord);
+        dropped.extend(self.drop_voice_recording());
+        self.state.report = None;
         self.forget_rooms_of(Network::Discord);
+        self.state
+            .slash
+            .kept
+            .retain(|room, _| Network::of(room) != Network::Discord);
         {
             self.emoji_prefetched.clear();
             self.emoji_cache_current = false;
@@ -183,6 +191,7 @@ impl DiscordLinking for Application {
         self.state.connected_apps = Default::default();
         self.state.recent_mentions = Arc::default();
         self.state.recent_mentions_query = None;
+        self.state.saved = Default::default();
         self.forget_activity_feed();
         self.forget_activity_links();
         self.state.person_dialog = None;

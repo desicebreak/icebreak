@@ -11,6 +11,7 @@ use std::sync::Weak;
 #[derive(Default)]
 pub struct Roster {
     pub open: Option<bool>,
+    pub pointed: Option<String>,
     pub source: Weak<Vec<ChatMember>>,
     pub headings: Vec<(usize, String)>,
     pub told: Option<(u64, Range<usize>)>,

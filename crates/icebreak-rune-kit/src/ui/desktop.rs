@@ -22,6 +22,8 @@ pub struct Around {
     pub handle: Option<AppHandle<Window>>,
     pub tray: Option<Box<dyn Tray>>,
     pub notifier: Option<Box<dyn Notifier>>,
+    /// Reads messages aloud; made at the first one asked.
+    pub speaker: Option<icebreak_audio::speech::Speaker>,
     /// The activation token of the tray or notification click that opens the
     /// window, for Wayland to bring it forward.
     pub token: Arc<Token>,
@@ -64,6 +66,7 @@ impl Default for Around {
             handle: None,
             tray: None,
             notifier: None,
+            speaker: None,
             token: Arc::default(),
             started: false,
             background: false,
@@ -152,6 +155,8 @@ impl Around {
     /// next looks at it.
     pub fn quit(&mut self) {
         self.tray = None;
+        // Stops what is being read before the app goes.
+        self.speaker = None;
         if let Some(handle) = &self.handle {
             handle.quit();
         }

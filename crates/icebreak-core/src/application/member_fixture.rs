@@ -128,6 +128,7 @@ pub fn member_server(alice: &[&str]) -> Application {
         }],
         friends: vec!["4".into()].into(),
         friend_list: vec![icebreak_discord_api::service::Friend {
+            tag: None,
             decoration: None,
             user_id: "4".into(),
             name: "Dave".into(),

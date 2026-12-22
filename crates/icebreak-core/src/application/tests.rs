@@ -361,6 +361,8 @@ mod plugins_sounds;
 mod polls;
 mod profile_editor;
 mod profiles;
+mod reporting_speaking;
+mod saved;
 mod server_settings;
 mod servers;
 mod session;

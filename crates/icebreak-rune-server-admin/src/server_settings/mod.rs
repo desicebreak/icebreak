@@ -1,7 +1,7 @@
 //! A Discord server's settings, over the dimmed window: the pages this
 //! account may change down the left under Discord's groups, headed by the
 //! server's name, with Delete Server last for its owner; the open page on
-//! the right, and Discord's bar over its foot once its draft differs from
+//! the right, in the frame Settings has, and Discord's bar over its foot once its draft differs from
 //! what Discord has. Leaving with changes nudges the bar instead.
 //!
 //! What each page holds, and what this account may do there, is the core's
@@ -31,12 +31,13 @@ use icebreak_app_state::{
     Action, AuditInput, OwnershipInput, ServerSettings, SettingsAction, SettingsPage,
 };
 use icebreak_protocol::chat::SettingsSection;
-use icebreak_text::i18n::tr;
+use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, row, text};
 
-use icebreak_rune_kit::widgets::{Kind, line, small_button};
+use icebreak_rune_kit::widgets::{Kind, small_button};
 use icebreak_rune_kit::{
     look::{rgb, type_},
+    sheet,
     window::Window,
 };
 
@@ -46,16 +47,16 @@ fn section_look(section: SettingsSection) -> (&'static str, &'static str) {
         SettingsSection::Profile => (tr("Server Profile"), ""),
         SettingsSection::Engagement => (tr("Engagement"), ""),
         SettingsSection::BoostPerks => (tr("Boost Perks"), ""),
-        SettingsSection::Emoji => (tr("Emoji"), tr("EXPRESSION")),
-        SettingsSection::Stickers => (tr("Stickers"), tr("EXPRESSION")),
-        SettingsSection::Soundboard => (tr("Soundboard"), tr("EXPRESSION")),
-        SettingsSection::Members => (tr("Members"), tr("PEOPLE")),
-        SettingsSection::Roles => (tr("Roles"), tr("PEOPLE")),
-        SettingsSection::Invites => (tr("Invites"), tr("PEOPLE")),
-        SettingsSection::Integrations => (tr("Integrations"), tr("APPS")),
-        SettingsSection::Safety => (tr("Safety Setup"), tr("MODERATION")),
-        SettingsSection::AuditLog => (tr("Audit Log"), tr("MODERATION")),
-        SettingsSection::Bans => (tr("Bans"), tr("MODERATION")),
+        SettingsSection::Emoji => (tr("Emoji"), tr("Expression")),
+        SettingsSection::Stickers => (tr("Stickers"), tr("Expression")),
+        SettingsSection::Soundboard => (tr("Soundboard"), tr("Expression")),
+        SettingsSection::Members => (tr("Members"), tr("People")),
+        SettingsSection::Roles => (tr("Roles"), tr("People")),
+        SettingsSection::Invites => (tr("Invites"), tr("People")),
+        SettingsSection::Integrations => (tr("Integrations"), tr("Apps")),
+        SettingsSection::Safety => (tr("Safety Setup"), tr("Moderation")),
+        SettingsSection::AuditLog => (tr("Audit Log"), tr("Moderation")),
+        SettingsSection::Bans => (tr("Bans"), tr("Moderation")),
         SettingsSection::Template => (tr("Server Template"), ""),
     }
 }
@@ -82,7 +83,7 @@ fn section_key(section: SettingsSection) -> &'static str {
 /// The settings over the dimmed window, with what's open over them.
 pub fn view(w: &Window, core: &ServerSettings) -> El {
     let look = &w.look;
-    let mut page = col().w_full().padding(24.0).gap(20.0);
+    let mut page = col().w_full().gap(20.0);
     if core.loading() {
         page = page.child(form::note(look, tr("Loading...")));
     }
@@ -110,37 +111,15 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
     if let Some(error) = &core.error {
         page = page.child(form::error(look, error));
     }
-    let mut right = col()
-        .grow(1.0)
-        .min_w(0.0)
-        .h_full()
-        .min_h(0.0)
-        .fill(look.chat)
-        .child(
-            row()
-                .w_full()
-                .h(52.0)
-                .px(20.0)
-                .items_center()
-                .child(el_grow())
-                .child(icebreak_rune_kit::sheet::close(
-                    w,
-                    "server-settings/close",
-                    tr("Server settings"),
-                    |w| w.dispatch(Action::Settings(SettingsAction::CloseServerSettings)),
-                )),
-        )
-        .child(
-            col()
-                .key("server-settings/body")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(page),
-        );
+    let mut right = sheet::right(look)
+        .child(sheet::head(
+            w,
+            section_look(core.section).0,
+            "server-settings/close",
+            &i18n::fill(tr("Close {}"), &[&tr("Server settings")]),
+            |w| w.dispatch(Action::Settings(SettingsAction::CloseServerSettings)),
+        ))
+        .child(sheet::page(w, "server-settings/body", page));
     if (core.changed() || core.saving) && !core.immediate() {
         right = right.child(bar(w, core));
     }
@@ -153,22 +132,14 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
             w.mobile.detail,
         )
     } else {
-        row()
-            .key("server-settings")
-            .w(900.0)
-            .h(640.0)
-            .max_w_full()
-            .radius(12.0)
-            .fill(look.chat)
-            .child(nav(w, core))
-            .child(right)
+        sheet::card(w, "server-settings", nav(w, core), right)
     };
     let mut layers = rune::el()
         .key("server-settings/layers")
         .absolute(0.0, 0.0)
         .w_full()
         .h_full()
-        .child(over(look, card).key("server-settings/backdrop"));
+        .child(sheet::backdrop(w, "server-settings/backdrop", card));
     match &core.page {
         Some(SettingsPage::Bans(page)) if page.open.is_some() => {
             layers = layers.child(moderation::ban_dialog(w, core, page));
@@ -208,10 +179,6 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
     layers
 }
 
-fn el_grow() -> El {
-    rune::el().grow(1.0)
-}
-
 /// The pages' column: the server's name over the pages this account may
 /// change, under Discord's groups, then Delete Server for its owner. A
 /// heading with nothing under it goes.
@@ -223,38 +190,29 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
         .servers
         .iter()
         .find(|known| known.id == core.server)
-        .map(|known| known.name.to_uppercase())
+        .map(|known| known.name.as_str())
         .unwrap_or_default();
-    let mut column = col()
-        .key("server-settings/nav")
-        .w(w.side(220.0))
-        .h_full()
-        .padding(12.0)
-        .gap(2.0)
-        .fill(look.rail)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        })
-        .child(nav_heading(look, &name));
+    let mut list = col()
+        .w_full()
+        .gap(4.0)
+        .child(sheet::nav_heading(look, name));
     let mut group = "";
     for section in app.settings_sections(&core.server) {
         let (label, heading) = section_look(section);
         if section == SettingsSection::Template {
-            column = column.child(line(look));
+            list = list.child(sheet::nav_divider(look));
         } else if heading != group {
             group = heading;
             if !heading.is_empty() {
-                column = column.child(nav_heading(look, heading));
+                list = list
+                    .child(sheet::nav_divider(look))
+                    .child(sheet::nav_heading(look, heading));
             }
         }
         let active = core.section == section;
-        column = column.child(nav_row(
-            look,
-            format!("server-settings/nav/{}", section_key(section)),
-            label,
-            active,
-            false,
-            move |w| {
+        let key = format!("server-settings/nav/{}", section_key(section));
+        list = list.child(sheet::nav_row(w, key, label, None, active, false).on_press(
+            move |w: &mut Window| {
                 w.server_settings_ui.open = None;
                 w.mobile.detail = true;
                 w.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
@@ -264,66 +222,28 @@ fn nav(w: &Window, core: &ServerSettings) -> El {
         ));
     }
     if app.may_give_up(&core.server) {
-        column = column.child(line(look)).child(nav_row(
-            look,
-            "server-settings/nav/delete".to_owned(),
-            tr("Delete Server"),
-            false,
-            true,
-            |w| {
-                w.dispatch(Action::Settings(SettingsAction::Ownership(
-                    OwnershipInput::Delete,
-                )));
-            },
-        ));
+        let key = "server-settings/nav/delete".to_owned();
+        list = list.child(sheet::nav_divider(look)).child(
+            sheet::nav_row(w, key, tr("Delete Server"), None, false, true).on_press(
+                |w: &mut Window| {
+                    w.dispatch(Action::Settings(SettingsAction::Ownership(
+                        OwnershipInput::Delete,
+                    )));
+                },
+            ),
+        );
     }
-    column
-}
-
-fn nav_heading(look: &icebreak_rune_kit::look::Look, words: &str) -> El {
-    text(words.to_owned())
-        .font(type_::HEADING)
-        .color(look.muted)
-        .w_full()
-        .pt(12.0)
-        .pb(4.0)
-        .px(10.0)
-        .truncate()
-}
-
-fn nav_row(
-    look: &icebreak_rune_kit::look::Look,
-    key: String,
-    label: &str,
-    active: bool,
-    danger: bool,
-    press: impl Fn(&mut Window) + 'static,
-) -> El {
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .w_full()
-        .h(32.0)
-        .px(10.0)
-        .items_center()
-        .radius(6.0)
-        .fill(if active { look.active } else { look.rail })
-        .hover(look.hover)
-        .on_press(press)
-        .child(
-            text(label.to_owned())
-                .font(if active { type_::NAME } else { type_::ROW })
-                .color(if danger {
-                    look.danger
-                } else if active {
-                    look.text
-                } else {
-                    look.secondary
-                })
-                .truncate(),
-        )
+    sheet::sidebar(w).child(
+        col()
+            .key("server-settings/nav")
+            .w_full()
+            .grow(1.0)
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(list),
+    )
 }
 
 /// Discord's bar: Reset and Save Changes, redder each time leaving was

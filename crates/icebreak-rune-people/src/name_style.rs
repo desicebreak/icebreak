@@ -290,8 +290,12 @@ pub fn window(w: &Window) -> Option<El> {
         .gap(6.0)
         .radius(10.0)
         .fill(look.chat)
-        .child(text(tr("Gg").to_owned()).font(type_::HERO).color(ink))
-        .child(text(name).font(type_::TITLE).color(ink).truncate())
+        .child(fonts::name_text(draft.font, tr("Gg"), type_::HERO).color(ink))
+        .child(
+            fonts::name_text(draft.font, &name, type_::TITLE)
+                .color(ink)
+                .truncate(),
+        )
         .child(form::note(
             look,
             tr("Colours and effects don't show in servers, and may look different across Discord."),

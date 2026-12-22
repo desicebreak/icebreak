@@ -207,6 +207,5 @@ pub enum PlaceAction {
     },
     /// Clear any error shown from a previous username change attempt.
     ClearUsernameError,
-    UnlockNitro,
     CloseProfileEditor,
 }

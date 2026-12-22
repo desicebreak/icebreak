@@ -21,6 +21,7 @@ impl ActionsPickers for Application {
             PickerAction::PickSticker(id) => self.pick_sticker(id),
             PickerAction::FavoriteSticker(id) => self.favorite_sticker(id),
             PickerAction::FavoriteEmoji(key) => self.favorite_emoji(key),
+            PickerAction::AskTopEmojis => self.ask_top_emojis(),
             PickerAction::CloseGifs => self.close_gifs(),
             PickerAction::SearchGifs(query) => self.search_gifs(query),
             PickerAction::ShowGifs(view) => self.show_gifs(view),

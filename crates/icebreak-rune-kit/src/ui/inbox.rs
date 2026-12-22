@@ -5,6 +5,7 @@ pub enum InboxTab {
     #[default]
     Unreads,
     Mentions,
+    ForLater,
 }
 
 /// Window-local state for the Inbox panel.

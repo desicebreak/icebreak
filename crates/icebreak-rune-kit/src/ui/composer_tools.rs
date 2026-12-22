@@ -14,6 +14,9 @@ pub struct ComposerToolsUi {
     pub told_new_dm_query: String,
     pub told_mention: Option<(char, String)>,
     pub tools_open: bool,
+    /// The apps launcher shows, and what its search holds.
+    pub apps_open: bool,
+    pub apps_query: TextEdit,
 }
 
 impl Default for ComposerToolsUi {
@@ -29,6 +32,8 @@ impl Default for ComposerToolsUi {
             told_new_dm_query: String::new(),
             told_mention: None,
             tools_open: false,
+            apps_open: false,
+            apps_query: TextEdit::new(""),
         }
     }
 }

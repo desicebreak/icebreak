@@ -1,143 +1,133 @@
 #!/usr/bin/env python3
-"""Writes crates/icebreak-model/src/emoji/names.rs and the parts of its rows in
-`names/`: the Unicode emoji Discord names differently from GitHub's shortcodes, which
-the `emojis` crate knows.
+"""Writes crates/icebreak-model/src/emoji/discord.txt, the emoji list of
+Discord's own client, which the model crate embeds (`emoji/table.rs`).
 
-Discord's settings name a favourite or used Unicode emoji by its short name,
-such as `slight_smile`, which follows JoyPixels' shortcodes; the `emojis`
-crate knows GitHub's, such as `slightly_smiling_face`. The table holds each
-JoyPixels shortcode GitHub's don't have, from emojibase-data (MIT).
-Run it again to follow a newer emojibase-data.
+    scripts/discord-emoji-names              downloads the list from Discord
+    scripts/discord-emoji-names --file PATH  reads a downloaded copy of it
+
+The list is the public script `vnd-emoji.<hash>.js` that
+https://discord.com/app loads: the names, order, categories and skin tone
+variants are Discord's (its glyph artwork and code are not taken).
+
+The data file has a line for each emoji, in Discord's order: the emoji, then
+its names, the first being the one Discord shows. `=category` heads each
+category's emoji and `=other` those in none. A skin tone variant follows its
+emoji as `~<tones> <emoji> <names>`, a digit 1 (light) to 5 (dark) for each
+person. A trailing `@<version>` marks an emoji newer than the Unicode version
+of the emoji font Icebreak carries, which may not be drawn.
 """
+import argparse
 import json
 import re
+import sys
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = '15.3.0'
-BASE = f'https://cdn.jsdelivr.net/npm/emojibase-data@{VERSION}/en'
-OUT = Path(__file__).resolve().parent.parent / "crates" / "icebreak-model" / "src" / "emoji" / "names.rs"
-PARTS = OUT.with_suffix('')
+APP = "https://discord.com/app"
+OUT = Path(__file__).resolve().parent.parent / "crates/icebreak-model/src/emoji/discord.txt"
+CATEGORIES = ["people", "nature", "food", "activity", "travel", "objects", "symbols", "flags"]
+TONES = {"1f3fb": "1", "1f3fc": "2", "1f3fd": "3", "1f3fe": "4", "1f3ff": "5"}
+# The Unicode version of the bundled Twemoji font (docs/third-party/twemoji.md).
+BUNDLED = 14
 
 
-def fetch(name):
-    with urllib.request.urlopen(f'{BASE}/{name}') as answer:
-        return json.load(answer)
+def fetch(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(request) as answer:
+        return answer.read().decode("utf-8")
 
 
-def names(value):
-    return value if isinstance(value, list) else [value]
+def download():
+    """The emoji script, found in the app's page or in a script it loads."""
+    wanted = re.compile(r"(?:/assets/)?vnd-emoji\.[0-9a-f]+\.js")
+    page = fetch(APP)
+    found = wanted.search(page)
+    if not found:
+        for source in re.findall(r'<script[^>]+src="([^"]+\.js)"', page):
+            found = wanted.search(fetch(urllib.parse.urljoin(APP, source)))
+            if found:
+                break
+    if not found:
+        sys.exit("no vnd-emoji script found; pass a downloaded copy with --file")
+    name = found.group().rsplit("/", 1)[-1]
+    return fetch(urllib.parse.urljoin(APP, f"/assets/{name}"))
 
 
-emoji = {entry['hexcode']: entry['unicode'] for entry in fetch('compact.json')}
-github = {name for value in fetch('shortcodes/github.json').values() for name in names(value)}
-table = {}
-for hexcode, value in fetch('shortcodes/joypixels.json').items():
-    # Skin tones come from the base emoji's name and `_toneN`.
-    if re.search(r'-1F3F[B-F]', hexcode) or hexcode not in emoji:
-        continue
-    for name in names(value):
-        if name not in github and name.removeprefix('flag_') not in github:
-            table[name] = emoji[hexcode]
+def parse(script):
+    """The JSON the script holds in a JavaScript string."""
+    start = re.search(r"JSON\.parse\(\s*(['\"`])", script)
+    if not start:
+        sys.exit("no JSON.parse in the script")
+    quote, at = start.group(1), start.end()
+    end = at
+    while script[end] != quote:
+        end += 2 if script[end] == "\\" else 1
+    simple = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0"}
 
-# Where Discord means another emoji by a name than JoyPixels does, or names one
-# with an underscore where GitHub has a hyphen.
-OVERRIDES = {
-    'beach_umbrella': '\u26f1\ufe0f',
-    'city_sunset': '\U0001f307',
-    'non_potable_water': '\U0001f6b1',
-}
-table.update(OVERRIDES)
+    def unescape(match):
+        escape = match.group(1)
+        if len(escape) > 1:
+            return chr(int(escape[1:], 16))
+        return simple.get(escape, escape)
 
-# Each emoji's first name, which Discord's settings keep a favourite by and its
-# client takes one out by, where it isn't GitHub's first: `thumbsup` before
-# `+1`, and `slight_smile` where GitHub has none.
-github_first = {}
-for hexcode, value in fetch('shortcodes/github.json').items():
-    words = [name for name in names(value) if re.match(r'[a-z0-9]', name)] or names(value)
-    github_first[hexcode] = words[0]
-first = {}
-for hexcode, value in fetch('shortcodes/joypixels.json').items():
-    if re.search(r'-1F3F[B-F]', hexcode) or hexcode not in emoji:
-        continue
-    name = names(value)[0]
-    if name != github_first.get(hexcode):
-        first[emoji[hexcode]] = name
-# Discord writes GitHub's hyphens as underscores: `e_mail`, `fleur_de_lis`.
-for hexcode, name in github_first.items():
-    if '-' in name.strip('-') and hexcode in emoji and emoji[hexcode] not in first:
-        first[emoji[hexcode]] = name
-first = {glyph: name.replace('-', '_') if '-' in name.strip('-') else name
-         for glyph, name in first.items()}
-for name, glyph in OVERRIDES.items():
-    first[glyph] = name
-
-ROWS_PER_PART = 500
+    text = re.sub(r"\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)", unescape, script[at:end], flags=re.S)
+    # A surrogate pair escaped by the JavaScript string rather than the JSON.
+    text = text.encode("utf-16", "surrogatepass").decode("utf-16")
+    return json.loads(text)
 
 
-def row_lines(rows):
-    return [f'    ({json.dumps(a, ensure_ascii=False)}, {json.dumps(b, ensure_ascii=False)}),\n'
-            for a, b in rows]
+def line(emoji, tones=""):
+    names = emoji["names"]
+    glyph = emoji["surrogates"]
+    for word in [glyph, *names]:
+        if not word or any(c.isspace() for c in word) or word[0] in "=~@":
+            sys.exit(f"{word!r} can't be written to the data file")
+    words = [f"~{tones}"] if tones else []
+    words += [glyph, *names]
+    if emoji["unicodeVersion"] >= BUNDLED + 0.1:
+        words.append(f"@{emoji['unicodeVersion']:g}")
+    return " ".join(words)
 
 
-def write_parts(prefix, doc, rows):
-    """Writes `rows` as `names/<prefix>_N.rs` files of at most ROWS_PER_PART rows, to
-    keep each file under the repository's 600-line cap; returns their module names."""
-    lines = row_lines(rows)
-    parts = [lines[at:at + ROWS_PER_PART] for at in range(0, len(lines), ROWS_PER_PART)]
-    for number, part in enumerate(parts):
-        (PARTS / f'{prefix}_{number}.rs').write_text(
-            f'{doc}\n#[rustfmt::skip]\npub(super) const ROWS: &[(&str, &str)] = &[\n{"".join(part)}];\n')
-    return [f'{prefix}_{number}' for number in range(len(parts))]
+def table(data):
+    emoji, categories = data["emojis"], data["emojisByCategory"]
+    if sorted(categories) != sorted(CATEGORIES):
+        sys.exit(f"the categories changed: {list(categories)}")
+    lines, listed = [], set()
+
+    def add(at):
+        entry = emoji[at]
+        listed.add(at)
+        lines.append(line(entry))
+        for child in entry.get("diversityChildren", []):
+            listed.add(child)
+            tones = "".join(TONES[tone] for tone in emoji[child]["diversity"])
+            lines.append(line(emoji[child], tones))
+
+    for category in CATEGORIES:
+        lines.append(f"={category}")
+        for at in range(*categories[category]):
+            add(at)
+    lines.append("=other")
+    for at in range(len(emoji)):
+        if at not in listed:
+            add(at)
+    names = [name for entry in emoji for name in entry["names"]]
+    if len(names) != len(set(names)):
+        sys.exit("two emoji share a name")
+    in_categories = sum(end - start for start, end in categories.values())
+    print(f"{len(emoji)} emoji, {in_categories} in categories, {len(names)} names")
+    return "".join(f"{each}\n" for each in lines)
 
 
-def write_output(table, first):
-    PARTS.mkdir(exist_ok=True)
-    for old in PARTS.glob('*.rs'):
-        old.unlink()
-    name_parts = write_parts('names', "//! A part of [`super::NAMES`].\n", sorted(table.items()))
-    first_parts = write_parts('first', "//! A part of [`super::FIRST`].\n",
-                              sorted(first.items()))
-    mods = ''.join(f'mod {part};\n' for part in sorted(name_parts + first_parts))
-
-    def joined(parts):
-        length = ' + '.join(f'{part}::ROWS.len()' for part in parts)
-        listed = ', '.join(f'{part}::ROWS' for part in parts)
-        return f'&join::<{{ {length} }}>(&[{listed}])'
-
-    OUT.write_text(f'''//! The Unicode emoji Discord names differently from GitHub's shortcodes, by
-//! Discord's name, sorted. Written by `scripts/discord-emoji-names` from
-//! emojibase-data {VERSION} (MIT); see there. The rows sit in `names/`, in parts
-//! that keep each file short, and are joined here.
-
-{mods}
-type Rows = &'static [(&'static str, &'static str)];
-
-/// The rows of every part, in order, as one array.
-const fn join<const LEN: usize>(parts: &[Rows]) -> [(&'static str, &'static str); LEN] {{
-    let mut joined = [("", ""); LEN];
-    let (mut at, mut part) = (0, 0);
-    while part < parts.len() {{
-        let rows = parts[part];
-        let mut row = 0;
-        while row < rows.len() {{
-            joined[at] = rows[row];
-            at += 1;
-            row += 1;
-        }}
-        part += 1;
-    }}
-    assert!(at == LEN);
-    joined
-}}
-
-pub const NAMES: Rows = {joined(name_parts)};
-
-/// Each emoji's first name, by the emoji, sorted, where it isn't GitHub's
-/// first shortcode: the one Discord's settings keep a favourite by.
-pub const FIRST: Rows = {joined(first_parts)};
-''')
-    print(f'{len(table)} names, {len(first)} first names in {OUT.name} and {PARTS.name}/')
+def main():
+    arguments = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    arguments.add_argument("--file", type=Path, help="a downloaded vnd-emoji script")
+    options = arguments.parse_args()
+    script = options.file.read_text(encoding="utf-8") if options.file else download()
+    OUT.write_text(table(parse(script)), encoding="utf-8")
+    print(f"wrote {OUT}")
 
 
-write_output(table, first)
+main()

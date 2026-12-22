@@ -208,7 +208,7 @@ fn create_poll_modal_edits_question_answers_and_closes_on_escape() {
     press(&mut runtime, "composer/tools-toggle");
     assert!(
         runtime.find("composer/create-poll").is_some(),
-        "Create a Poll button shows in tools bar"
+        "Create a Poll row shows in the + menu"
     );
     press(&mut runtime, "composer/create-poll");
     assert!(

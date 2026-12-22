@@ -45,7 +45,7 @@ author there, opens their menu in the order of Discord's: Profile, Mention,
 Message, Call for anyone but oneself, an app or someone blocked, which asks
 first, as Discord's does, until "Don't ask again" is ticked, Add note and the
 friend nickname; Change nickname, [Invite to
-server](#invite-to-server), friendship, Ignore and Block; Roles; in red,
+Server](#invite-to-server), friendship, Ignore and Block; Roles; in red,
 Time out, Kick and Ban, each naming them; then Copy ID, last as in
 Discord's `GuildChannelUserContextMenu`. In a voice channel it has more; see
 [Someone's menu in a voice channel](#someones-menu-in-a-voice-channel).
@@ -170,7 +170,7 @@ anyone. Dragging needs a pointer; Move to in their menu does the same.
 
 ## Invites
 
-Invite to server, in a server's menu or its header, and Invite to channel,
+Invite to Server, in a server's menu or its header, and Invite to Channel,
 in a channel's, make an invite with `POST /channels/{id}/invites` and a
 body of `max_age`, in seconds or 0 for good, `max_uses`, 0 for any number,
 and `temporary` false; the answer's `code` makes `https://discord.gg/{code}`.
@@ -185,9 +185,9 @@ and the choice shows only then. docs.discord.food doesn't say which
 channel Discord's client picks for a server, so Icebreak takes the one it
 would open.
 
-## Invite to server
+## Invite to Server
 
-Someone's menu has an Invite to server submenu, as Discord's has, in a
+Someone's menu has an Invite to Server submenu, as Discord's has, in a
 server member's menu after Change nickname, and in a DM's, a group DM
 member's and a friend's before friendship, Ignore and Block. It lists, in
 the rail's order, the Discord servers where this account may create invites
@@ -413,10 +413,10 @@ Discord keep the one-line text.
 ## A channel's menu
 
 Right-clicking a server's channel offers, in order, as Discord's menu
-does: Mark as read when it has unread messages, Join voice for a voice
-channel, then Invite to channel, Pin channel to top or Unpin channel, the
+does: Mark as Read when it has unread messages, Join voice for a voice
+channel, then Invite to Channel, Pin Channel to Top or Unpin channel, the
 channel list's choice while it [lists only the channels
-followed](#following-channels), and Copy link, then Mute channel and
+followed](#following-channels), and Copy Link, then Mute Channel and
 Notification settings for a text channel, then Edit channel, Duplicate
 channel, Create channel and Delete channel where the account may manage
 channels, and Copy ID. A thread's menu has none of inviting, pinning,
@@ -424,7 +424,7 @@ following or managing.
 
 ### Pinning a channel
 
-Pin channel to top, as Discord's client has it, moves a text or voice
+Pin Channel to Top, as Discord's client has it, moves a text or voice
 channel out of its category into a section at the top of the server's
 channel list, headed "Pinned channels", above every category and the
 channels outside any. The channel shows only there, with its threads under
@@ -489,9 +489,9 @@ keeps it in its category, a voice channel only while the voice section is
 folded and nobody is in it.
 
 A channel's menu then offers Remove from channel list or Add to channel
-list, after pinning, by its own flag, or Unfollow channel category when its
+list, after pinning, by its own flag, or Unfollow Channel Category when its
 category is followed, which removes the category; a category's menu offers
-Add to channel list or Remove from channel list after Mark as read.
+Add to channel list or Remove from channel list after Mark as Read.
 Discord's client writes them as it pins (`PATCH
 /users/@me/guilds/settings` with the override's `flags`): adding sets
 `OPT_IN_ENABLED`, and removing clears it and `FAVORITED`, unpinning the
@@ -607,9 +607,9 @@ acknowledges the thread only while its newest message shows in the focused
 window, as Discord's client acknowledges a channel only at its bottom.
 
 A thread's menu offers Join thread, or Leave thread for one the account is in,
-after Mark as read, as Discord's client does (its `thread-context` menu). So
+after Mark as Read, as Discord's client does (its `thread-context` menu). So
 does the More button (…) in a thread's header, after its member list, and in
-the header of a thread beside its channel: the same menu less Mark as read, as
+the header of a thread beside its channel: the same menu less Mark as Read, as
 Discord's "Toolbar Overflow" and "Sidebar Overflow" menus start with joining or
 leaving; their other items, such as closing or locking the thread, Icebreak
 doesn't have yet. Discord's client checks nothing else: not archiving, locking

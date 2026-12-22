@@ -210,8 +210,7 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   `mfa.rs`, `person_dialog.rs` and the shared primitives in `kit.rs`. Right-click menus are described in [menus](menus.md).
   `chrome/` holds the pieces around the timeline that `area/chrome.rs` hooks
   in: the composer (its hint strip, request bar, icon buttons with tips
-  (+, attach, the eye, mic, GIF, sticker and emoji, as the iced composer
-  drew them) and
+  (+ and its menu, the eye, mic, GIF, sticker and emoji) and
   formatting preview), the Unreads tab and its Mark All as Read question
   and notification settings, the thread list, Select Friends, system
   notices, Active Now beside the friends list (wide windows only), the
@@ -220,6 +219,12 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   Filters button, and the delete, pins and embeds protips and questions. The
   field menu's words (Cut, Copy, Paste, Select All) are set once from
   `tr` by that area.
+  The Friends heading opens Pending and Blocked on desktop. Compact layouts
+  keep both actions in the header. Friends rows show avatar decorations
+  under the presence indicator, styled
+  names and server tags according to Appearance. The list requests artwork
+  for visible rows. Active Now separates each card’s header from its details
+  and leaves the full list width available at 1200 px and below.
   `friends_extra.rs` also draws Add Friend's dialog off the friends list.
   `link_dialogs.rs` is the scheduled event, gift and OAuth dialogs (the OAuth one
   picks the server to add to; `LinkUi` keeps its dropdown and the copied address).
@@ -288,7 +293,7 @@ asks Rune for nothing.
 
 | Setting (`layout.toml` key) | What the Rune window does |
 |---|---|
-| Text size in chat (`chat_text_size`, older `text_size`) | `Look::size` (`look.rs`'s `Chat`) scales the message type scale (`body`, `name`, `small`, headings) in one place; the message, markdown and composer views read it, and a row grows with its text. `markdown.rs`'s memo is keyed on it. At 15 px nothing changes. A theme's own colours replace the look, so `sync_prefs` puts the size back each poll (one comparison) |
+| Text size in chat (`chat_text_size`, older `text_size`) | `Look::size` (`look.rs`'s `Chat`) scales the message type scale (`body`, `name`, `small`, headings) in one place; the message, markdown and composer views read it, and a row grows with its text. `markdown.rs`'s memo is keyed on it. The default is 16 px with a 22 px line height. A theme's own colours replace the look, so `sync_prefs` puts the size back each poll (one comparison) |
 | Space between message groups (`message_group_spacing`) | The top padding of a message that starts a group (16 px Default, none Compact until chosen) |
 | Font files (`ui_font_files`) | Read on a thread (`Inbound::Fonts`), registered with `Tx::add_font`, and put in front of Rune's sans slot (`Tx::set_font_families`, ending in DM Sans, the window's own, for the glyphs a file lacks), so the whole window changes at once, with no restart. Code stays in the mono slot and emoji in theirs. Reset puts the sans slot back; a file that isn't a font is named in the note on Appearance. Rune keeps registered bytes in memory and has no way to unregister them, so removing a file frees nothing until the next start |
 | Font smoothing (`font_smoothing`, older `font_antialiasing`) | `App::font_smoothing` at start and `Tx::set_font_smoothing` on change: Grayscale is Rune's `WindfoilChromium`, Subpixel `WindfoilRgb` (per subpixel where the GPU blends that way, grayscale elsewhere). Rune has no text without antialiasing, so None is `Hinted`, the crispest mode (whole-pixel pens, light autohint) |
@@ -310,7 +315,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   the boost
   goal (`boost_goal`), the
   other people's profile cosmetics (`profile_effects`,
-  `decorations`, `nameplates`, `moving_cosmetics`, `name_styles`,
+  `decorations`, `nameplates`, `moving_cosmetics`,
   `name_colours`, `server_tags`, `profile_frames`, `badges`,
   `profile_backgrounds`, `card_connections`) : each belongs to a feature the Rune view
   doesn't have yet, and its row on Settings only keeps the choice.
@@ -350,10 +355,10 @@ Saved by Settings and not read by the Rune window yet, with why:
   relink, dismissible notices, voice errors); grouped messages, replies,
   reactions, "(edited)", author avatars, inline attachment previews,
   image viewer lightbox, polls (voting + ending confirmation + poll
-  creator modal), forwarding modal, pins & search side panels, detached
+  creator modal), forwarding modal, a pins popover and search results under the channel header, detached
   timeline Jump-to-Present bar, typing indicators, mention autocomplete
   (`@`/`#`), composer quick tools (`+`), and per-room drafts.
-- Around the messages: the unread banner (Mark as read, jump to first), the
+- Around the messages: the unread banner (Mark as Read, jump to first), the
   NEW marker, Earlier/Newer messages edges and the welcome blocks of a
   channel or DM; a right-click menu on a message (and, on a picture or
   video, Copy Image/Save/Copy Link/Open Link) with Del and letter
@@ -361,6 +366,11 @@ Saved by Settings and not read by the Rune window yet, with why:
   window; invite and thread cards; delivery states (Sending, Not sent with
   Retry/Cancel), ephemeral and forwarded lines, and the emoji picker's
   targets (composer, a reaction, a status).
+- The desktop composer picker focuses search when a tab opens. Escape or
+  a click outside closes it. The hand beside emoji search sets the preferred
+  skin tone for supported emoji. Add Emoji opens the server’s Emoji settings
+  when the account can create or manage expressions there. Hovering a custom
+  emoji or sticker shows its artwork and source in the footer.
 - Message bodies, embeds & bot components: shared Markdown parser with
   headings, quotes, lists, inline styles, fenced code, coloured mentions,
   spoilers, blocked/ignored reveals, link confirmation, and interactive bot
@@ -398,7 +408,7 @@ Saved by Settings and not read by the Rune window yet, with why:
 - People, Inbox, Settings & Security: virtualized member list, profile
   cards (bio, roles, badges, connections, mutuals, notes, block/friend
   actions), Friends & Requests screens, Inbox panel (Unreads & Recent
-  Mentions with filters), MFA verification prompt modal, and Settings
+  Mentions with filters, and For Later), MFA verification prompt modal, and Settings
   modal (`Ctrl+,`) persisting theme & layout preferences to `layout.toml`.
 - The desktop: the tray icon with its dot for unread mentions and direct
   messages, and its menu (Open Icebreak, Restart, Quit; Disconnect during a

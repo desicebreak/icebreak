@@ -45,6 +45,14 @@ pub enum OverlayAction {
     SlashQuery(String),
     /// One of the commands the picker offers, by its place.
     PickCommand(usize),
+    /// The composer writes this command of the open room, chosen in the apps
+    /// launcher: by its id and its subcommand's path, as two apps may share a
+    /// name. The message the composer held comes back once the command is
+    /// done.
+    WriteCommand {
+        command: String,
+        path: Vec<String>,
+    },
     /// What the person entered for an option of the command being written.
     SetCommandOption {
         index: usize,

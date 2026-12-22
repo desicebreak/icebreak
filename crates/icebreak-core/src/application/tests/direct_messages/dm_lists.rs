@@ -266,6 +266,7 @@ fn discord_friends_are_listed_and_messaged() {
     use icebreak_discord_api::service::{Conversation, Friend, Snapshot, Status};
     use icebreak_discord_proto::member_list::Presence as Discord;
     let friend = |id: &str, name: &str, presence| Friend {
+        tag: None,
         decoration: None,
         user_id: id.into(),
         name: name.into(),
@@ -283,6 +284,7 @@ fn discord_friends_are_listed_and_messaged() {
         friends: vec!["2".into(), "3".into()].into(),
         friend_list: vec![
             Friend {
+                tag: None,
                 decoration: None,
                 activity: Some("making tea".into()),
                 activities: Default::default(),
@@ -319,6 +321,7 @@ fn discord_friends_are_listed_and_messaged() {
     assert_eq!(
         app.state.discord().friends[0],
         icebreak_model::chat::Friend {
+            tag: None,
             decoration: None,
             id: "2".into(),
             name: "Ann".into(),

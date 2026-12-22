@@ -13,6 +13,8 @@ import { channelRoutes } from "./channels.ts";
 import { moderationRoutes } from "./moderation.ts";
 import { callAndInviteRoutes } from "./calls_invites.ts";
 import { eventAndCommandRoutes } from "./events_commands.ts";
+import { savedMessageRoutes } from "./saved_messages.ts";
+import { reportingRoutes } from "./reporting.ts";
 import { signInRoutes } from "./sign_in.ts";
 
 export async function api(req: Request, path: string, origin: string): Promise<Response> {
@@ -90,7 +92,7 @@ export async function api(req: Request, path: string, origin: string): Promise<R
     }
   };
 
-  for (const routes of [serverSettingsRoutes, serverExpressionsRoutes, soundboardProfilesRoutes, messageRoutes, threadRoutes, accountRoutes, channelRoutes, moderationRoutes, callAndInviteRoutes, eventAndCommandRoutes]) {
+  for (const routes of [serverSettingsRoutes, serverExpressionsRoutes, soundboardProfilesRoutes, messageRoutes, threadRoutes, accountRoutes, channelRoutes, moderationRoutes, callAndInviteRoutes, eventAndCommandRoutes, savedMessageRoutes, reportingRoutes]) {
     const response = await routes(req, path, origin, url, method, login, where);
     if (response) return response;
   }

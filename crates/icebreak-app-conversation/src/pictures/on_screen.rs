@@ -112,6 +112,7 @@ pub(super) fn pictures_on_screen<'a>(
                     [
                         friend.avatar.as_deref(),
                         cosmetics.decoration(friend.decoration.as_deref()),
+                        tag_badge(cosmetics, &friend.tag),
                     ]
                 })
                 .flatten(),

@@ -20,6 +20,9 @@ pub fn live(
         Ok(None) => return,
         Err(missed) => Err(missed),
     };
+    if super::account::saved::live(&event, discord, events) {
+        return;
+    }
     if let Ok(Live::ActivityFeedStale { refresh_after_ms }) = &event {
         let wait = discord.activity_feed_stale_wait(*refresh_after_ms);
         let events = events.clone();

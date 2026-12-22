@@ -149,7 +149,7 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     )));
     pictures(&mut app);
     let editor = app.state.profile_editor.as_ref().unwrap();
-    assert!(editor.may_rename && editor.nitro() && !editor.upgrade());
+    assert!(editor.may_rename && editor.nitro());
     app.dispatch(Action::Place(PlaceAction::WriteProfile {
         field: ProfileText::Name,
         text: "Ally".into(),
@@ -244,10 +244,6 @@ fn a_server_profile_is_edited_as_discords_per_server_profile_editor_does() {
     assert_eq!(editor.picture(ProfilePicture::Avatar), (None, None));
     let change = saved(app.dispatch(Action::Place(PlaceAction::SaveProfile)));
     assert!(matches!(change.avatar, Some(None)));
-    assert!(matches!(
-        app.dispatch(Action::Place(PlaceAction::UnlockNitro)).as_slice(),
-        [Effect::OpenPage(page)] if page == "https://discord.com/nitro"
-    ));
 }
 
 #[test]

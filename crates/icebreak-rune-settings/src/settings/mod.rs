@@ -9,6 +9,7 @@ mod about;
 mod accessibility;
 pub mod account;
 mod advanced;
+mod anchors;
 mod catalog;
 pub mod connected_apps;
 pub mod desktop;
@@ -31,7 +32,7 @@ mod voice;
 
 use icebreak_app_state::Action;
 use icebreak_text::i18n::tr;
-use rune::{El, ScrollSpec, Tx, col, el, row, text};
+use rune::{El, ScrollSpec, Tx, col, row, text};
 
 #[cfg(any(test, feature = "testing"))]
 pub use catalog::Key;
@@ -44,7 +45,7 @@ pub use theme::Packaged;
 pub use theme::turn_off as turn_off_theme;
 
 pub use icebreak_rune_kit::ui::settings::Section;
-use icebreak_rune_kit::widgets::{Kind, button, line};
+use icebreak_rune_kit::{icons, sheet, widgets::avatar};
 use icebreak_rune_kit::{look::type_, window::Window};
 
 pub trait WindowSettings {
@@ -135,17 +136,19 @@ pub fn picked(w: &mut Window, purpose: picking::Purpose, paths: &[std::path::Pat
 pub fn view(w: &Window) -> El {
     let look = &w.look;
     let mut rows = Vec::new();
-    search::sections(w, &mut rows, |section, active| nav_row(w, section, active));
-    let mut list = col().w_full().gap(1.0);
+    search::sections(w, &mut rows, |section, active| {
+        let row = nav_row(w, section, active);
+        match active.then(|| anchors::list(w)).flatten() {
+            Some(parts) => col().w_full().gap(4.0).child(row).child(parts),
+            None => row,
+        }
+    });
+    let mut list = col().w_full().gap(4.0);
     for row in rows {
         list = list.child(row);
     }
-    let mut nav = col()
-        .w(w.side(220.0))
-        .h_full()
-        .padding(12.0)
-        .gap(10.0)
-        .fill(look.rail)
+    let mut nav = sheet::sidebar(w)
+        .child(identity(w))
         .child(search::field(w))
         .child(
             col()
@@ -188,51 +191,20 @@ pub fn view(w: &Window) -> El {
         Section::About => about::about_page(w),
     };
 
-    let right = col()
-        .grow(1.0)
-        .min_w(0.0)
-        .h_full()
-        .min_h(0.0)
-        .fill(look.chat)
-        .child(
-            row()
-                .w_full()
-                .h(52.0)
-                .px(20.0)
-                .items_center()
-                .child(
-                    text(if searching {
-                        tr("Search results")
-                    } else {
-                        w.settings.section.label()
-                    })
-                    .font(type_::TITLE)
-                    .color(look.text)
-                    .grow(1.0),
-                )
-                .child(
-                    button(
-                        look,
-                        "settings/close",
-                        tr("Close"),
-                        Kind::Plain,
-                        Some(|w| w.settings.open = false),
-                    )
-                    .label(tr("Close Settings")),
-                ),
-        )
-        .child(line(look))
-        .child(
-            col()
-                .key("settings/body")
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(col().w_full().padding(20.0).gap(14.0).child(page)),
-        );
+    let title = if searching {
+        tr("Search results")
+    } else {
+        w.settings.section.label()
+    };
+    let right = sheet::right(look)
+        .child(sheet::head(
+            w,
+            title,
+            "settings/close",
+            tr("Close Settings"),
+            |w| w.settings.open = false,
+        ))
+        .child(sheet::page(w, "settings/body", page));
 
     let card = if w.compact() {
         icebreak_rune_kit::mobile::sections(
@@ -243,50 +215,114 @@ pub fn view(w: &Window) -> El {
             w.mobile.detail && !searching,
         )
     } else {
-        row()
-            .key("settings")
-            .w(880.0)
-            .h(700.0)
-            .radius(12.0)
-            .fill(look.chat)
-            .child(nav)
-            .child(right)
+        sheet::card(w, "settings", nav, right)
     };
-
-    col()
-        .key("settings/backdrop")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(card)
+    sheet::backdrop(w, "settings/backdrop", card)
 }
 
-fn nav_row(w: &Window, section: Section, active: bool) -> El {
+fn identity(w: &Window) -> El {
     let look = &w.look;
+    let state = w.client.state();
+    let account = state.discord();
+    let name = account
+        .name
+        .as_deref()
+        .or(state.primary().signed_in.as_deref())
+        .unwrap_or_else(|| tr("Preview"));
+    let mut details = col()
+        .min_w(0.)
+        .grow(1.)
+        .gap(2.)
+        .child(text(name).font(type_::HEAD).color(look.text).truncate());
+    if let Some(username) = account.username.as_deref() {
+        details = details.child(
+            row()
+                .gap(4.)
+                .items_center()
+                .help(username)
+                .child(
+                    text(tr("Edit Profiles"))
+                        .font(type_::MENU)
+                        .color(look.secondary)
+                        .truncate(),
+                )
+                .child(icons::draw(&icons::PENCIL, 12., look.secondary)),
+        );
+    }
+    // Discord's profiles are edited; another network's account is only shown.
+    let section = if account.username.is_some() {
+        Section::Profiles
+    } else {
+        Section::Account
+    };
     row()
-        .key(format!("settings/nav/{}", section.key()))
+        .key("settings/identity")
         .role("button")
         .label(section.label())
         .focusable(true)
         .w_full()
-        .h(30.0)
-        .px(10.0)
+        .h(60.)
+        .px(10.)
         .items_center()
-        .radius(6.0)
-        .fill(if active { look.active } else { look.rail })
+        .gap(18.)
+        .radius(8.)
         .hover(look.hover)
         .on_press(move |w: &mut Window| {
             w.areas.settings.query.replace_text("");
             w.show_section(section);
         })
-        .child(
-            text(section.label())
-                .font(if active { type_::NAME } else { type_::ROW })
-                .color(if active { look.text } else { look.secondary })
-                .truncate(),
-        )
+        .child(avatar(
+            w,
+            account.avatar.as_deref(),
+            name,
+            40.,
+            None,
+            look.rail,
+        ))
+        .child(details)
+}
+
+fn section_icon(section: Section) -> &'static rune::Icon {
+    match section {
+        Section::Account => &icons::USER_CIRCLE,
+        Section::Profiles => &icons::USER_PEN,
+        Section::Discord => &icons::DISCORD,
+        Section::ConnectedApps => &icons::LINK,
+        Section::Games => &icons::GAMEPAD,
+        Section::Voice => &icons::MIC,
+        Section::Messages => &icons::MESSAGE_CIRCLE,
+        Section::Notifications => &icons::BELL,
+        Section::Sounds => &icons::VOLUME,
+        Section::Keybinds => &icons::KEYBOARD,
+        Section::Accessibility => &icons::ACCESSIBILITY,
+        Section::LanguageTime => &icons::GLOBE,
+        Section::Appearance => &icons::BRUSH,
+        Section::Themes => &icons::PALETTE,
+        Section::Window => &icons::PLATFORM_DESKTOP,
+        Section::StreamerMode => &icons::VIDEO,
+        #[cfg(feature = "plugins")]
+        Section::Plugins => &icons::PLUGINS,
+        Section::Networks => &icons::SIGNAL_HIGH,
+        Section::Advanced => &icons::SETTINGS,
+        Section::About => &icons::CIRCLE_INFO_FILLED,
+    }
+}
+
+fn nav_row(w: &Window, section: Section, active: bool) -> El {
+    sheet::nav_row(
+        w,
+        format!("settings/nav/{}", section.key()),
+        section.label(),
+        Some(section_icon(section)),
+        active,
+        false,
+    )
+    .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+        w.areas.settings.query.replace_text("");
+        w.show_section(section);
+        // The page's parts open under its row, which may be at the foot.
+        tx.scroll_into_view(anchors::LIST);
+    })
 }
 
 pub(super) fn toggle_row(
@@ -318,17 +354,7 @@ pub(super) fn toggle_row(
                 .grow(1.0)
                 .wrap(),
         )
-        .child(
-            el().px(10.0)
-                .py(4.0)
-                .radius(12.0)
-                .fill(if on { look.accent } else { look.sidebar })
-                .child(
-                    text(if on { "ON" } else { "OFF" })
-                        .font(type_::SMALL)
-                        .color(if on { look.on_accent } else { look.muted }),
-                ),
-        )
+        .child(icebreak_rune_kit::form::track(look, on))
 }
 
 /// The theme pages' work each frame: the editor's colours as typed, and a

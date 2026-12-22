@@ -49,6 +49,29 @@ fn open_first_room(runtime: &mut Runtime<Window>) {
 }
 
 #[test]
+fn phone_pins_take_the_page_and_back_returns_to_chat() {
+    let mut runtime = phone();
+    open_first_room(&mut runtime);
+    let room = runtime.state.client.state().selected.clone().unwrap();
+    runtime.state.client.app.state.pins = Some(icebreak_app_state::Pins {
+        room,
+        messages: Some(Ok(Vec::new())),
+    });
+    runtime.invalidate();
+    super::settled(&mut runtime, "pins");
+    let bounds = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("pins"))
+        .unwrap()
+        .rect;
+    assert_eq!(bounds, [0.0, 0.0, 390.0, 844.0]);
+    assert!(!shows(&runtime, "composer"));
+    press(&mut runtime, "mobile/back");
+    assert!(shows(&runtime, "composer"));
+}
+
+#[test]
 fn a_phone_starts_on_home_with_the_rail_and_the_channels() {
     let runtime = phone();
     assert_eq!(runtime.state.mobile.pane, Pane::Home);
@@ -61,6 +84,7 @@ fn a_phone_starts_on_home_with_the_rail_and_the_channels() {
 #[test]
 fn the_direct_messages_home_has_one_filter_field() {
     let mut runtime = phone();
+    runtime.state.prefs.put("dm_search_switcher", &false);
     runtime.state.client.app.state.navigation = Navigation::DirectMessages;
     runtime.invalidate();
     for _ in 0..3 {
@@ -213,4 +237,58 @@ fn the_breakpoint_is_decided_in_one_place() {
     use icebreak_rune_kit::window_mobile::{BREAKPOINT, is_compact};
     assert!(is_compact(BREAKPOINT - 1.0));
     assert!(!is_compact(BREAKPOINT));
+}
+
+#[test]
+fn phone_friends_actions_fit_and_back_returns_to_direct_messages() {
+    let mut rt = phone();
+    rt.state.client.app.state.discord_mut().user = Some("100".into());
+    rt.state.client.app.state.navigation = Navigation::DirectMessages;
+    rt.invalidate();
+    press(&mut rt, "dm/friends");
+    super::settled(&mut rt, "friends/header");
+    for key in [
+        "mobile/back",
+        "friends/tab-online",
+        "friends/tab-all",
+        "friends/add-open",
+        "friends/tab-blocked",
+        "friends/tab-pending",
+    ] {
+        let [x, _, width, _] = rt
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect;
+        assert!(x >= 0. && x + width <= 390., "{key} outside the window");
+    }
+    press(&mut rt, "mobile/back");
+    assert!(shows(&rt, "dm/friends"));
+}
+
+#[test]
+fn the_default_dm_switcher_fits_the_phone_and_closes_back_to_home() {
+    let mut rt = phone();
+    rt.state.client.app.state.navigation = Navigation::DirectMessages;
+    rt.invalidate();
+    for _ in 0..3 {
+        rt.frame(1.0 / 60.0);
+    }
+    press(&mut rt, "sidebar/switcher");
+    for key in ["switcher", "switcher/input", "switcher/close"] {
+        let [x, y, width, height] = rt
+            .elements()
+            .into_iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .expect("switcher control")
+            .rect;
+        assert!(
+            x >= 0. && y >= 0. && x + width <= 390. && y + height <= 844.,
+            "{key} fits"
+        );
+    }
+    press(&mut rt, "switcher/close");
+    assert!(shows(&rt, "sidebar/switcher"));
+    assert!(!shows(&rt, "switcher"));
 }

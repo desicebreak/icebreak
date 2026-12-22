@@ -26,6 +26,7 @@ macro_rules! kit_icons {
 
 kit_icons! {
     ACCESSIBILITY => "accessibility",
+    APPS => "apps",
     ARROW_DOWN => "arrow-down",
     ARROW_LEFT => "arrow-left",
     ARROW_RIGHT => "arrow-right",
@@ -37,8 +38,11 @@ kit_icons! {
     BELL_OFF => "bell-off",
     BELL => "bell",
     BOLD => "bold",
+    BOOKMARK => "bookmark",
+    BOOKMARK_FILLED => "bookmark-filled",
     BOT => "bot",
     BRUSH => "brush",
+    BULB => "bulb",
     CALENDAR_FILLED => "calendar-filled",
     CALENDAR => "calendar",
     CAPTION_CLOSE => "caption-close",
@@ -59,9 +63,11 @@ kit_icons! {
     CLOCK => "clock",
     CODE => "code",
     COMMUNITY => "community",
+    COMPASS => "compass",
     COPY_PLUS => "copy-plus",
     COPY => "copy",
     CROWN => "crown",
+    CUP => "cup",
     DISCORD => "discord",
     DOWNLOAD => "download",
     ELLIPSIS => "ellipsis",
@@ -73,6 +79,7 @@ kit_icons! {
     EYE => "eye",
     FILE => "file",
     FILTERS_HORIZONTAL => "filters-horizontal",
+    FLAG => "flag",
     FOLDER_PLUS => "folder-plus",
     FOLDER => "folder",
     FORWARD => "forward",
@@ -83,11 +90,13 @@ kit_icons! {
     GITHUB => "github",
     GLOBE => "globe",
     HAND => "hand",
+    FRIENDS => "friends",
     HASH_LOCK => "hash-lock",
     HASH => "hash",
     HASH_WARNING => "hash-warning",
     HEADPHONE_OFF => "headphone-off",
     HEADPHONES => "headphones",
+    HEART => "heart",
     HELP => "help-circle",
     HISTORY => "history",
     ID => "id-filled",
@@ -95,8 +104,11 @@ kit_icons! {
     IMAGE => "image",
     MEDIA_WARNING => "image-warning",
     INBOX => "inbox",
+    MAIL => "mail",
     ITALIC => "italic",
     KEYBOARD => "keyboard",
+    LEAF => "leaf",
+    LIST_SEARCH => "list-search",
     CHAIN => "link",
     LOCK => "lock",
     LOGO => "logo",
@@ -121,6 +133,7 @@ kit_icons! {
     NOISE_BARS => "noise-bars",
     NOTICE_NOTCH => "notice-notch",
     PALETTE => "palette",
+    PAPERCLIP => "paperclip",
     PAUSE => "pause",
     PENCIL_OFF => "pencil-off",
     PENCIL => "pencil",
@@ -129,6 +142,7 @@ kit_icons! {
     PHONE => "phone",
     PIN_OFF => "pin-off",
     PIN => "pin",
+    PLANE => "plane",
     PLATFORM_CONSOLE => "platform-console",
     PLATFORM_DESKTOP => "platform-desktop",
     PLATFORM_MOBILE => "platform-mobile",
@@ -163,6 +177,7 @@ kit_icons! {
     SMILE => "smile",
     SOUNDBOARD => "soundboard",
     SPARKLES => "sparkles",
+    SPEAK => "speak",
     SQUARE_PEN => "square-pen",
     SQUARE => "square",
     STAGE_LOCK => "stage-lock",
@@ -312,7 +327,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 178, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 193, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);

@@ -229,6 +229,8 @@ pub struct BlockedUser {
 /// A friend as the friends list shows them.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Friend {
+    #[serde(skip)]
+    pub tag: Option<crate::message::Tag>,
     pub user_id: String,
     /// The nickname this account gave them, else their name.
     pub name: String,

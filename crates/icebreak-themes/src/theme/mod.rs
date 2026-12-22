@@ -242,6 +242,36 @@ const BONFIRE: Theme = Theme {
     avatar: rgb(0x5c5e66),
 };
 
+/// Discord Midnight. The rail, sidebar and chat use the same black base.
+/// Surface levels and subtle dividers separate controls from the background.
+const MIDNIGHT: Theme = Theme {
+    rail: rgb(0x000000),
+    sidebar: rgb(0x000000),
+    chat: rgb(0x000000),
+    stage: rgb(0x000000),
+    sunken: rgb(0x000000),
+    field: rgb(0x101013),
+    raised: rgb(0x0a0a0c),
+    panel: rgb(0x121214),
+    hover: rgb(0x121213),
+    active: rgb(0x242426),
+    row_hover: rgb(0x0c0c0d),
+    line: rgb(0x1e1e20),
+    outline: rgb(0x1e1e20),
+    outline_chat: rgb(0x1e1e20),
+    outline_field: rgb(0x242426),
+    edge: rgb(0x242426),
+    text: rgb(0xd4d5d8),
+    secondary: rgb(0x96979e),
+    muted: rgb(0x81828a),
+    faint: rgb(0x73747d),
+    link: rgb(0x2781e7),
+    button_default: rgb(0x17181b),
+    button_default_hover: rgb(0x242426),
+    tooltip: rgb(0x17181b),
+    ..BONFIRE
+};
+
 /// Catppuccin's darkest flavour, with mauve for the accent.
 const CATPPUCCIN_MOCHA: Theme = Theme {
     dark: true,

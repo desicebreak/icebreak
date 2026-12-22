@@ -111,7 +111,7 @@ fn the_info_button_opens_the_rest_and_reset_puts_a_card_back() {
     assert!(runtime.find("settings/chat-display/more-text").is_some());
 
     tap(&mut runtime, "settings/text-size/up");
-    assert_eq!(runtime.state.prefs.get::<u8>("chat_text_size"), Some(16));
+    assert_eq!(runtime.state.prefs.get::<u8>("chat_text_size"), Some(18));
     tap(&mut runtime, "settings/reset/reading");
     assert_eq!(runtime.state.prefs.get::<u8>("chat_text_size"), None);
     assert!(runtime.find("settings/reset/reading").is_none());

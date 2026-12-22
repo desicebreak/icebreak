@@ -430,6 +430,7 @@ and recipes whose imported font or picture bytes are gone, are never rewritten.
 | --- | --- | --- | --- | --- |
 | Yap | `yap` | yes | marigold | Icebreak's own |
 | Bonfire | `bonfire` | yes | blurple | Discord's Dark theme, the default |
+| Midnight | `midnight` | yes | blurple | Black chat, rail and sidebar with subtle dividers |
 | Catppuccin Frappé | `catppuccin-frappe` | yes | mauve | [Catppuccin](https://catppuccin.com/palette/) |
 | Catppuccin Macchiato | `catppuccin-macchiato` | yes | mauve | [Catppuccin](https://catppuccin.com/palette/) |
 | Catppuccin Mocha | `catppuccin-mocha` | yes | mauve | [Catppuccin](https://github.com/catppuccin/catppuccin) |

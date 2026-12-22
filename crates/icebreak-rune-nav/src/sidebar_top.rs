@@ -3,7 +3,7 @@
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, Navigation, PlaceAction};
+use icebreak_app_state::{Action, Navigation, OverlayAction, PlaceAction};
 use icebreak_model::chat::{ChatServer, Permission};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
@@ -24,7 +24,7 @@ const PILL: f32 = 26.0;
 /// quick switcher" (`dm_search_switcher`) Discord's Find or start a
 /// conversation button, which opens the switcher Ctrl+K opens too.
 pub fn search(w: &Window) -> El {
-    if w.prefs.flag("dm_search_switcher", false) {
+    if w.prefs.flag("dm_search_switcher", true) {
         switcher_button(w)
     } else {
         filter(w)
@@ -40,17 +40,18 @@ fn switcher_button(w: &Window) -> El {
         .label(tr("Find or start a conversation"))
         .focusable(true)
         .w_full()
-        .h(28.0)
+        .h(32.0)
         .px(8.0)
-        .items_center()
-        .radius(6.0)
-        .fill(look.field)
-        .hover(look.hover)
+        .center()
+        .radius(8.0)
+        .fill(look.hover)
+        .border(1., look.line)
+        .hover(look.active)
         .on_press(|w: &mut Window| w.dispatch(Action::ToggleSwitcher))
         .child(
             text(tr("Find or start a conversation"))
-                .font(type_::SMALL)
-                .color(look.faint)
+                .font(rune::TextStyle::new(13., 600.))
+                .color(look.text)
                 .truncate(),
         )
 }
@@ -65,7 +66,7 @@ fn filter(w: &Window) -> El {
         .align_y(Align::Center)
         .color(look.text)
         .w_full()
-        .h(28.0)
+        .h(32.0)
         .px(8.0)
         .radius(6.0)
         .fill(look.field)
@@ -95,18 +96,37 @@ pub fn invite_button(w: &Window, server: &str) -> Option<El> {
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::Place(PlaceAction::OpenInvite(id.clone())));
                 })
-                .child(rune::icon(&icons::USER, 16.0).color(look.secondary))
+                .child(rune::icon(&icons::USER_PLUS, 18.0).color(look.secondary))
         })
 }
 
+/// Discord's badge before the name of a verified or a Community server.
+pub fn badge(w: &Window, id: &str) -> Option<El> {
+    let server = w.client.state().servers.iter().find(|s| s.id == id)?;
+    let (icon, key) = if server.verified {
+        (&icons::VERIFIED, "server/verified")
+    } else if server.community {
+        (&icons::COMMUNITY, "server/community")
+    } else {
+        return None;
+    };
+    Some(icons::draw(icon, 18.0, w.look.text).key(key).ml(4.0))
+}
+
 /// Everything under the header the open server adds: the boost goal, then
-/// the Events and Server Boosts rows it shows.
+/// the Events, Browse channels and Server Boosts rows it shows, and the line
+/// Discord draws under them.
 pub fn server_top(w: &Window) -> Option<El> {
     let Navigation::Server(id) = &w.client.state().navigation else {
         return None;
     };
     let server = w.client.state().servers.iter().find(|s| s.id == *id)?;
-    let mut top = col().key("sidebar/server-top").w_full().px(8.0).gap(6.0);
+    let mut top = col()
+        .key("sidebar/server-top")
+        .w_full()
+        .px(8.0)
+        .pt(13.)
+        .gap(2.0);
     let mut any = false;
     if let Some(boosts) = server.boosts {
         top = top.child(boost_goal(w, boosts));
@@ -138,6 +158,18 @@ pub fn server_top(w: &Window) -> Option<El> {
         }
         any = true;
     }
+    if server.community && w.client.state().discord().online {
+        let open = w.client.state().browse.is_some();
+        top = top.child(link(
+            w,
+            "sidebar/browse",
+            &icons::LIST_SEARCH,
+            tr("Browse channels"),
+            open,
+            |w| w.dispatch(Action::Overlay(OverlayAction::BrowseChannels)),
+        ));
+        any = true;
+    }
     if server.discord && app.may(id, Permission::Administrator) {
         top = top.child(link(
             w,
@@ -149,7 +181,15 @@ pub fn server_top(w: &Window) -> Option<El> {
         ));
         any = true;
     }
-    any.then(|| top.pb(6.0))
+    any.then(|| {
+        top.pb(7.0).child(
+            row()
+                .w_full()
+                .px(8.0)
+                .pt(9.0)
+                .child(el().grow(1.0).h(1.0).fill(w.look.line)),
+        )
+    })
 }
 
 /// The scheduled events a server has, under its Events row.

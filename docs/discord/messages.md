@@ -597,7 +597,9 @@ unreachable, a newly opened channel waits for a connection before loading histor
   keeps the picture's room, so the text wraps round it; until the picture
   loads, its `:name:` shows. Selecting and copying pass the picture by. A message's Unicode emoji are text, drawn in
   the Twemoji font. A
-  `:shortcode:` sent without taking its completion draws as its emoji. A
+  `:name:` of a Unicode emoji typed out and sent without taking its completion
+  goes out as the emoji, `:wave::skin-tone-2:` too ([emoji
+  names](#emoji-names)). A
   picture is 22px in the 16px text, and 48px in the large text a message of
   emoji alone shows.
   A click on an emoji, custom or Unicode, opens its card: its name
@@ -618,6 +620,13 @@ unreachable, a newly opened channel waits for a connection before loading histor
   emoji, up to 30, shows them large, as Discord does. Without Nitro, the
   picker offers only the open server's emoji, none animated, and sending
   turns `:name:` into Discord's `<:name:id>` only for those.
+- In a server's room the emoji picker starts with the server's Top Emojis:
+  `GET /guilds/{id}/top-emojis`, which answers
+  `{"items": [{"emoji_id", "emoji_rank"}]}`, shown by rank and only those the
+  account's sets still hold. It's asked as the picker first opens in that
+  server while Discord is connected, not again while the account's session
+  lasts, and kept by server until the account goes; if it fails, the section
+  stays away. Discord's "New" badges on them are left out.
 - The emoji picker's Favorites and the start of its Frequently used are the
   account's own, as every Discord client of it shows them: `favorite_emojis`,
   `emoji_frecency` and, for a reaction's picker, `emoji_reaction_frecency` in
@@ -629,10 +638,7 @@ unreachable, a newly opened channel waits for a connection before loading histor
   place's. This computer's reaction counts follow them. The settings name a
   custom emoji by its id, shown greyed if it's locked here and not at all if
   the account has left its server, and a Unicode emoji by Discord's name, such
-  as `slight_smile`; `crates/icebreak-model/src/emoji/names.rs` and its `names/` parts, which
-  `scripts/discord-emoji-names` writes from emojibase-data (MIT, whose licence
-  packages carry), holds those that differ from GitHub's shortcodes, which the
-  `emojis` crate knows. A flag comes from its country's two letters. Icebreak
+  as `slight_smile` ([emoji names](#emoji-names)). Icebreak
   doesn't change them yet.
 - Stickers show as pictures 160px square, as Discord draws them, whatever size
   their picture came at: the 160px one the CDN gives, decoded at that size
@@ -672,7 +678,7 @@ unreachable, a newly opened channel waits for a connection before loading histor
   shades (the theme's menu ground, line and danger text), a
   255px minimum width (224px for a message's), icons only on the rows
   Discord gives them, and a greyed
-  "Mark as read" first row when there is nothing to read.
+  "Mark as Read" first row when there is nothing to read.
 - Desktop notifications follow the person's Discord settings: each channel's,
   category's or server's level (every message, mentions only or nothing),
   falling back to the server's default, with mutes leaving only mentions. DMs
@@ -743,6 +749,33 @@ unreachable, a newly opened channel waits for a connection before loading histor
   opcode 3 once connected, whenever the settings change, and clears it when
   it ends. A custom emoji in a status needs Nitro.
 
+## Emoji names
+
+A Unicode emoji's names, its order, its categories and its skin tones are those
+of Discord's own client, from the list in the public script `vnd-emoji.*.js`
+that https://discord.com/app loads; the list is Discord's, and only the names,
+order and emoji are taken from it. `scripts/discord-emoji-names` writes it to
+`crates/icebreak-model/src/emoji/discord.txt`, a line an emoji, which the model
+embeds and indexes once by position (`emoji/table.rs`). Run it again to follow
+Discord.
+
+The first name is the one shown: in the picker, a reaction's tooltip, an
+emoji's card and the `:name` suggestions. Every name finds the emoji. Names are
+compared as written, all lowercase; `piñata` and `pinata` are one emoji. A skin
+tone is `name_tone1` (light) to `name_tone5` (dark), or
+`name::skin-tone-1` as typed; an emoji with two people has names for each
+pair. The account's settings keep a favourite by the first name without a tone,
+and a used emoji by the name of what was used. Sending turns `:name:` into the
+emoji outside code, links and `<…>` markup, and after a `\` it stays. A
+server's emoji named as a Unicode one or an earlier server's is written
+`:name~1:`, `:name~2:` and so on, as Discord's client does, and goes out as
+itself; an edit keeps the emoji the message had.
+
+An emoji newer than Unicode 14, the bundled Twemoji's, is marked in the list,
+and offered only where the system's emoji font draws it as one emoji. A newer
+joined sequence whose parts Twemoji has, such as `lime`, is drawn as those
+parts whatever the system has, so it isn't offered.
+
 ## Unread messages in the inbox
 
 The inbox's Unreads tab lists the rooms Discord's would: a channel with
@@ -810,6 +843,41 @@ All of this is from the client's code (the menu, the store's defaults and
 its `SET_RECENT_MENTIONS_FILTER` and `CHANNEL_SELECT` handlers, and
 `fetchRecentMentions`); which kind a ping in the open rooms is comes from
 the mentions its text shows, Icebreak's own reading.
+
+## Bookmarks and reminders
+
+For Later is Discord's saved messages (docs.discord.food, "Saved Message
+Structure"). A message's menu has Bookmark Message (Remove Bookmark once
+saved) and Create Reminder, whose times fold open beneath it: In 30 Minutes,
+In 1 Hour, In 4 Hours, Tomorrow (24 hours on) and Next Week (7 days on),
+with Remove Reminder once one is set. Neither shows for a message still to
+be sent, deleted, or seen only by this account. The times and their wording
+are Icebreak's own reading, not checked against Discord's client.
+
+Both save with `PUT /users/@me/saved-messages/{channel}/{message}` and
+`{"due_at": …}`, `null` for a bookmark: a reminder is a saved message with a
+`due_at`, so Remove Reminder puts `null` and keeps the bookmark. Removing a
+bookmark sends `DELETE` to the same path. Discord allows 200 without a
+reminder, and its refusal shows in the room. READY doesn't carry them, so
+Icebreak asks `GET /users/@me/saved-messages` when a session starts (a new
+one after a reconnect that couldn't resume, too), since a reminder must be
+waited for whether or not anything shows them, and again if a menu or the
+tab needs a list that didn't come. Discord answers 404 with code 10133 for an
+account that never saved a message, which counts as an empty list.
+SAVED_MESSAGE_CREATE and SAVED_MESSAGE_DELETE keep it up to date.
+
+The inbox's For Later tab lists them, the newest saved first, each with its
+author, channel, text and when it is due or since when it is overdue. A
+press jumps to the message and the button removes it. A deleted message
+(`message` null) still lists, to be removed.
+
+A due reminder notifies while Icebreak runs, as a message does: Do Not
+Disturb holds it back, and no notification shows while the window is in
+front, only its sound. Each is told of once; one that came due while
+Icebreak was closed is told of when it next starts, except
+those already due the first time it lists any. The window arms one
+timer for the nearest, and remembers the last 500 told of (`reminded` in
+`layout.toml`).
 
 ## Bots' buttons, menus and forms
 
@@ -907,8 +975,9 @@ and `/users/@me/application-command-index` for the apps the account
 installed for itself. As in Discord's client, no other DM's or group DM's
 is asked for. They're merged in the place's order, then the account's; a
 command in both is the account's copy, with its app as the place's index
-has it. Each is fetched only once the person types `/` in the composer or
-opens a message's or a person's menu there, never ahead, and kept until
+has it. Each is fetched only once the person types `/` in the composer, opens its
+Apps launcher, or opens a message's or a person's menu there, never ahead,
+and kept until
 Discord's client would count it out of date:
 
 - every one in a new gateway session (READY), or after a gateway backlog
@@ -955,7 +1024,9 @@ client decides:
   leaves, View Channel and Read Message History, so a server's commands go.
 
 Message and user commands are for those menus (see "Apps" below); the
-composer offers the slash commands:
+composer offers the slash commands, after `/` and in its Apps button's
+launcher ([Writing](../client/writing.md)), which asks for the index as it
+opens:
 
 - Typing `/` at the start of a channel's composer opens the picker over it,
   as Discord's does. It lists the slash commands the person may use there, a
@@ -1008,7 +1079,7 @@ The same rules decide which the person may use there as for slash commands.
   "Sending command…" row. It opens beside the menu on hover or a click, on
   the left near the window's right edge. A message in the thread beside the
   channel has none: Apps offers the open channel's commands.
-- A person's menu has it before Invite to server and friendship, in the open
+- A person's menu has it before Invite to Server and friendship, in the open
   server channel or DM; a DM's own menu in the list has it while that DM is
   open. Matrix people have none.
 - Opening either menu asks for the channel's index if it isn't kept, and
@@ -1240,6 +1311,53 @@ message to the inbox's "For Later" list with `PUT
 /users/@me/saved-messages/{channel}/{message}`, isn't here: it needs that
 list to be useful, and Discord's client offers it only where a switch
 Discord controls turns it on.
+
+## Reporting a message
+
+Report Message, in a group of its own before Copy Message ID, is offered on
+a sent message someone else wrote: not on one's own, a system line, or an
+answer only this account sees. It is a capability (`Capability::Report`) only
+Discord has. Its dialog walks Discord's in-app report menu
+(https://docs.discord.food, reports):
+
+1. `GET /reporting/menu/message` gives the menu: nodes of a header, choices and
+   elements, read into `icebreak_model::report::ReportMenu`. An element of a
+   kind Icebreak doesn't know is left out, and so is `settings_upsells`.
+2. The person walks it: a choice or Next goes to a node, Back returns with the
+   answers kept, and a node that needs a box ticked holds its button back. A
+   node that is missing, or one already walked through, ends in an error.
+3. Submit Report, or reaching a node with `is_auto_submit`, sends `POST
+   /reporting/message` with the menu's `version`, `variant`, `name` and
+   `language`, the `breadcrumbs` (the nodes walked), `elements` (the answers of
+   those marked `should_submit_data`), `channel_id` and `message_id`, and gets
+   `{report_id}`. Nothing is sent before then, and one report can't go twice.
+
+A refusal shows the menu's fail page with Discord's reason and Retry. After
+success the menu's page may offer to block or mute the author or delete the
+message, which are Icebreak's own actions, with their own questions.
+A free text field's `pattern` isn't checked here; Discord checks it.
+
+Only the fake ever receives a report in tests: it serves a menu, checks what
+is submitted, records it at `GET /_control/reports`, and refuses the next ones
+after `POST /_control/report-refuse?count=N`.
+
+## Speaking a message
+
+Speak Message, after Copy Message Link, reads a message's text aloud without
+its markup, with mentions and custom emoji by name and spoilers left unsaid,
+and reads Stop Speaking while it does. It is on every network, hidden on a
+message with no text. One message is read at a time: a new one replaces it,
+and signing out of its account stops it. Nothing is sent to Discord.
+
+`icebreak_audio::speech` reads on a thread of its own:
+
+- Linux: Speech Dispatcher, over its socket with the Speech Dispatcher
+  protocol (`ssip-client`), so nothing is linked and Icebreak starts without
+  it. Where systemd doesn't activate the socket, Icebreak starts the daemon
+  as `libspeechd` does (`speech-dispatcher --spawn`).
+- Windows and macOS: the system's voices (`tts`).
+
+Where there is no speech service, a notice says so.
 
 ## Stickers
 
@@ -1479,14 +1597,14 @@ server's own.
 A server text channel and a category offer their own mute and level, as
 Discord's do, built alike in `crates/icebreak-rune-people/src/menu/notify.rs`:
 
-- The bell in the channel's header opens a menu of "Mute channel", whose
+- The bell in the channel's header opens a menu of "Mute Channel", whose
   submenu mutes for 15 minutes, 1, 3, 8 or 24 hours, or until unmuted, or
   "Unmute channel" with when the mute ends, then the levels: "Use category
   default", or "Use server default" outside a category, under which the
   level it follows shows, then All messages, Only @mentions and Nothing,
   the chosen one checked. The bell is slashed while the channel is muted,
   itself or through its category.
-- Right-clicking the channel offers the same: "Mute channel" with its times,
+- Right-clicking the channel offers the same: "Mute Channel" with its times,
   or "Unmute channel", and "Notification settings", whose second line is the
   level that applies and whose submenu lists the levels.
 - Right-clicking a category's heading, or the Menu key on it, offers "Mute
@@ -1506,8 +1624,8 @@ an end ends at the same moment for each. Discord answers with a
 USER_GUILD_SETTINGS_UPDATE for each server. A server right-clicked under
 Servers opens its own choices, which change that server alone with the
 same request its own menu sends.
-Mark folder as read marks every server's unread channels read, as each
-server's Mark as read does, which is what Discord's client does for a
+Mark Folder as Read marks every server's unread channels read, as each
+server's Mark as Read does, which is what Discord's client does for a
 folder.
 
 ## Writing without permission

@@ -7,10 +7,13 @@ use icebreak_model::{
     chat::{Gif, GifCategory, Sticker},
     network::Network,
 };
+use icebreak_protocol::chat::{Event, ExpressionEvent};
 use rune::{Key, KeyEvent, Mods, Runtime};
 
+use super::commands::in_discord_channel;
 use super::{press, preview};
 use crate::window::Window;
+use icebreak_rune_composer::picker::WindowPicker;
 
 fn discord_room() -> Runtime<Window> {
     let mut rt = preview();
@@ -46,6 +49,9 @@ fn emoji_picker_opens_inserts_emoji_and_closes_on_escape() {
     assert!(rt.find("picker/modal").is_some());
     assert!(rt.find("picker/emoji/search").is_some());
 
+    rt.paste("fire");
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.picker.emoji_query.text, "fire");
     press(&mut rt, "picker/emoji/uni/fire");
     assert!(rt.find("picker/modal").is_none());
     assert_eq!(rt.state.composer.text, "🔥");
@@ -61,7 +67,7 @@ fn emoji_picker_opens_inserts_emoji_and_closes_on_escape() {
 }
 
 #[test]
-fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
+fn gif_picker_browses_categories_and_shift_inserts_a_favorite() {
     let mut rt = discord_room();
     press(&mut rt, "composer/emoji-toggle");
     assert!(rt.find("picker/tab/gifs").is_some());
@@ -69,7 +75,10 @@ fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
     press(&mut rt, "picker/tab/gifs");
     assert!(rt.state.client.state().gifs.open);
     assert!(rt.find("picker/gif/favorites").is_some());
-    assert!(rt.find("picker/gif/trending").is_some());
+    let (left, y) = rt.find("picker/gif/favorites").expect("favorites");
+    let (right, second_y) = rt.find("picker/gif/trending").expect("trending");
+    assert_eq!(y, second_y);
+    assert_eq!(right - left, 242.0);
 
     {
         rt.state.client.app.state.favorite_gifs = Some(Vec::new());
@@ -105,6 +114,17 @@ fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
     press(&mut rt, "picker/gif/back");
     assert_eq!(rt.state.client.state().gifs.view, GifView::Home);
     assert!(rt.find("picker/gif/cat/0").is_some());
+    press(&mut rt, "picker/gif/favorites");
+    rt.physical_input(rune::PhysicalInput::Modifiers(Mods {
+        shift: true,
+        ..Mods::default()
+    }));
+    press(&mut rt, "picker/gif/item/0");
+    assert!(!rt.state.picker.open);
+    assert_eq!(
+        rt.state.client.state().draft(),
+        "https://tenor.com/view/cat-1"
+    );
 }
 
 #[test]
@@ -135,7 +155,10 @@ fn sticker_picker_tab_lists_server_stickers_and_favorites() {
     for _ in 0..3 {
         rt.frame(1.0 / 60.0);
     }
-    assert!(rt.find("picker/sticker/item/s1").is_some());
+    let (x, y) = rt.find("picker/sticker/item/s1").unwrap();
+    rt.pointer_move(x, y);
+    super::settled(&mut rt, "picker/preview");
+    assert_eq!(rt.state.picker.hovered.as_deref(), Some("s1"));
 
     press(&mut rt, "picker/sticker/star/s1");
     assert!(rt.state.client.state().stickers.is_favorite_sticker("s1"));
@@ -143,4 +166,236 @@ fn sticker_picker_tab_lists_server_stickers_and_favorites() {
     press(&mut rt, "picker/sticker/item/s1");
     assert!(!rt.state.client.state().stickers.open);
     assert!(rt.find("picker/modal").is_none());
+}
+
+#[test]
+fn emoji_favorites_use_account_names_and_search_reaches_the_full_catalog() {
+    let mut rt = discord_room();
+    rt.state.client.app.state.discord_mut().emojis.favorites = vec!["fire".to_owned()];
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/emoji/star/fav/🔥");
+    assert!(
+        rt.state
+            .client
+            .state()
+            .discord()
+            .emojis
+            .favorites
+            .is_empty()
+    );
+    assert!(rt.state.composer.text.is_empty());
+    press(&mut rt, "picker/emoji/search");
+    rt.paste("octopus");
+    press(&mut rt, "picker/emoji/star/uni/octopus");
+    assert_eq!(
+        rt.state.client.state().discord().emojis.favorites,
+        ["octopus"]
+    );
+    rt.physical_input(rune::PhysicalInput::Modifiers(Mods {
+        shift: true,
+        ..Mods::default()
+    }));
+    press(&mut rt, "picker/emoji/uni/octopus");
+    assert_eq!(rt.state.composer.text, "🐙");
+    assert!(rt.state.picker.open);
+    rt.physical_input(rune::PhysicalInput::Modifiers(Mods::default()));
+    press(&mut rt, "picker/emoji/uni/octopus");
+    assert_eq!(rt.state.composer.text, "🐙🐙");
+    assert!(!rt.state.picker.open);
+}
+
+#[test]
+fn category_jump_mounts_distant_rows_and_search_returns_to_the_top() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    super::settled(&mut rt, "picker/scroll");
+    let elements = rt.elements();
+    let mounted = elements
+        .iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("picker/emoji/uni/"))
+        })
+        .count();
+    assert!(mounted < 200, "mounted {mounted} Unicode tiles");
+    let shortcut = elements
+        .iter()
+        .find(|e| {
+            e.label.as_deref() == Some("Nature")
+                && e.key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("picker/category/"))
+        })
+        .unwrap()
+        .key
+        .clone()
+        .unwrap();
+    press(&mut rt, &shortcut);
+    let (_, y) = super::settled(&mut rt, "picker/emoji/uni/monkey_face");
+    let (_, mid) = rt.find("picker/scroll").unwrap();
+    assert!((y - mid).abs() < 160.);
+    press(&mut rt, "picker/emoji/search");
+    rt.paste("fire");
+    press(&mut rt, "picker/emoji/uni/fire");
+    assert_eq!(rt.state.composer.text, "🔥");
+}
+
+#[test]
+fn skin_tone_applies_to_supported_emoji_and_resets_to_default() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tone");
+    press(&mut rt, "picker/tone/3");
+    assert_eq!(rt.state.prefs.get::<u8>("emoji_skin_tone"), Some(3));
+    assert!(rt.find("picker/tone/3").is_none());
+    assert_eq!(icebreak_model::emoji::with_tone("👋", 3), "👋🏽");
+    assert_eq!(icebreak_model::emoji::with_tone("🔥", 3), "🔥");
+    press(&mut rt, "picker/tone");
+    press(&mut rt, "picker/tone/0");
+    assert_eq!(rt.state.prefs.get::<u8>("emoji_skin_tone"), Some(0));
+}
+
+#[test]
+fn desktop_picker_tab_switches_move_input_to_the_new_search() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tab/gifs");
+    rt.frame(1. / 60.);
+    rt.paste("fire");
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.picker.gif_query.text, "fire");
+    press(&mut rt, "picker/tab/stickers");
+    rt.frame(1. / 60.);
+    rt.paste("wave");
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.picker.sticker_query.text, "wave");
+    assert!(rt.state.composer.text.is_empty());
+}
+
+#[test]
+fn a_sections_head_folds_it_and_a_search_looks_in_it_still() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    let title = icebreak_model::emoji::picker::groups(|_| true)[0].title;
+    let shown = |rt: &Runtime<Window>| rt.find("picker/emoji/uni/grinning").is_some();
+    assert!(shown(&rt));
+    press(&mut rt, &format!("picker/fold/{title}"));
+    assert!(!shown(&rt));
+    press(&mut rt, "picker/emoji/search");
+    rt.paste("grinning");
+    rt.frame(1. / 60.);
+    assert!(shown(&rt));
+}
+
+#[test]
+fn a_custom_emoji_asks_for_its_picture_once_it_shows() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    let url = "https://cdn.discordapp.com/emojis/5.png?size=64";
+    rt.state.picker.near_emoji.clear();
+    rt.state.emoji_seen(url, true);
+    assert!(rt.state.missing(std::iter::once(url)).is_empty());
+    assert_eq!(rt.state.picker.near_emoji, [url]);
+    rt.state.emoji_seen(url, false);
+    assert!(rt.state.picker.near_emoji.is_empty());
+}
+
+/// Whether the footer or anything in it says `words`.
+fn says(rt: &Runtime<Window>, words: &str) -> bool {
+    rt.elements()
+        .iter()
+        .any(|e| e.label.as_deref() == Some(words))
+}
+
+#[test]
+fn the_rail_marks_the_section_on_screen_and_follows_a_shortcut() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    let (_, mark) = super::settled(&mut rt, "picker/rail/current");
+    let (_, first) = rt.find("picker/category/0").unwrap();
+    assert_eq!(mark, first);
+
+    let animals = rt
+        .elements()
+        .iter()
+        .find(|e| {
+            e.label.as_deref() == Some("Nature")
+                && e.key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("picker/category/"))
+        })
+        .unwrap()
+        .key
+        .clone()
+        .unwrap();
+    press(&mut rt, &animals);
+    super::settled(&mut rt, "picker/emoji/uni/monkey_face");
+    let (_, mark) = super::settled(&mut rt, "picker/rail/current");
+    let (_, pressed) = rt.find(&animals).unwrap();
+    assert_eq!(mark, pressed);
+}
+
+#[test]
+fn the_footer_shows_the_first_emoji_until_one_is_pointed_at() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    super::settled(&mut rt, "picker/preview");
+    assert!(rt.state.picker.hovered.is_none());
+}
+
+#[test]
+fn the_sticker_footer_names_the_first_stickers_server() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tab/stickers");
+    let stickers = &mut rt.state.client.app.state.stickers;
+    stickers.server_for = Some("g1".to_owned());
+    stickers.servers = vec![ServerStickers {
+        id: "g1".to_owned(),
+        name: "Guild One".to_owned(),
+        stickers: vec![Sticker {
+            id: "s1".to_owned(),
+            name: "Wave".to_owned(),
+            format: 1,
+            picture: "https://example.invalid/s1.png".to_owned(),
+            usable: true,
+            tags: "hello".to_owned(),
+        }],
+    }];
+    rt.invalidate();
+    super::settled(&mut rt, "picker/preview");
+    assert!(says(&rt, "from Guild One"));
+}
+
+#[test]
+fn the_picker_shows_a_servers_top_emoji_first() {
+    let (mut rt, _) = in_discord_channel();
+    press(&mut rt, "composer/emoji-toggle");
+    assert!(
+        rt.state
+            .client
+            .state()
+            .discord()
+            .top_emojis
+            .contains_key("discord:10"),
+        "asked as it opens"
+    );
+    assert!(rt.find("picker/fold/Top Emojis in Test").is_none());
+    rt.state
+        .client
+        .app
+        .apply(Event::Expressions(ExpressionEvent::TopEmojis {
+            server: "discord:10".into(),
+            // One the server no longer has among them.
+            result: Ok(vec!["31".into(), "99".into()]),
+        }));
+    rt.invalidate();
+    for _ in 0..3 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(rt.find("picker/fold/Top Emojis in Test").is_some());
+    assert!(rt.find("picker/emoji/top/31").is_some());
+    assert!(rt.find("picker/emoji/top/30").is_none());
+    assert!(rt.find("picker/emoji/top/99").is_none());
 }

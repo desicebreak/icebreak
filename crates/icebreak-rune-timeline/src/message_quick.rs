@@ -14,7 +14,7 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How many quick reactions the menu offers.
 pub(super) const QUICK: usize = 4;
-const SIDE: f32 = 40.0;
+const SIDE: f32 = 44.0;
 const FACE: f32 = 24.0;
 
 pub trait WindowMessageQuick {
@@ -77,7 +77,12 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
     }
     let look = &w.look;
     let digits = w.prefs.flag("reaction_digits", false);
-    let mut line = row().key("message-menu/quick").w_full().gap(4.0).pb(4.0);
+    let mut line = row()
+        .key("message-menu/quick")
+        .w_full()
+        .justify_center()
+        .gap(4.0)
+        .py(8.0);
     for (place, entry) in quick.iter().enumerate() {
         let face = entry
             .picture
@@ -88,7 +93,9 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
                     Some((name, _)) => format!(":{name}:"),
                     None => entry.key.clone(),
                 };
-                text(glyph).font(type_::TITLE).color(look.text)
+                text(glyph)
+                    .font(rune::TextStyle::new(FACE, 400.0))
+                    .color(look.text)
             });
         let (item, key) = (item.to_owned(), entry.key.clone());
         let mut button = row()
@@ -98,9 +105,9 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
             .focusable(true)
             .size(SIDE, SIDE)
             .center()
-            .radius(6.0)
-            .fill(look.field)
-            .hover(look.hover)
+            .radius(8.0)
+            .fill(look.active)
+            .hover(look.active.mix(look.text, 0.08))
             .child(face)
             .on_press(move |w: &mut Window, tx: &mut Tx| react(w, tx, &item, &key));
         if digits {

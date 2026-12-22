@@ -162,6 +162,7 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
             | Capability::Categories
             | Capability::DmCalls
             | Capability::Pins
+            | Capability::SavedMessages
             | Capability::Search
             | Capability::GroupDms
             | Capability::Threads
@@ -183,6 +184,7 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
             | Capability::Favorites
             | Capability::Notifications
             | Capability::RemoveReactions
+            | Capability::Report
     ),
     servers: ServerCapabilities::all(),
     // Its calls are end-to-end encrypted by DAVE.

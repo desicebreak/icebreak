@@ -1,5 +1,10 @@
 # Header and timeline
 
+Short timelines sit just above the composer. Its field and controls share a rounded border. Avatars without a picture show
+a white initial on a stable background colour chosen from the name.
+
+The desktop channel header spans the timeline and member list, which share the chat background. On compact screens the member list opens on its own page.
+
 The header (`crates/icebreak-rune-timeline/src/header.rs`) shows a DM's avatar and
 presence or a channel's icon, a thread's channel (which leads back to it),
 the name, a channel's topic on one line after a dot (ending in an
@@ -13,10 +18,12 @@ crossed one while muted, the pin, a person with a plus, the people, with a
 group's count beside them, a person; the Inbox after the search),
 its words its tip and what a screen reader says.
 
-The header's popovers (`header_popovers.rs`) open under
-their button, its right edge level with theirs (each header button's
-place is noted as it's pressed), and close on Escape, a
-click outside or what they're for; a click on a channel's topic shows it
+On the desktop, Pinned Messages opens a 420 px wide popover under
+the pin button. The conversation and member list stay in place. Escape,
+a click outside or the close button dismisses it. On a phone it takes
+the full page, with Back returning to the conversation. Other header
+popovers open under their buttons and close on Escape or a click outside.
+Clicking a channel's topic shows it
 in full under its line, its left edge level with the line's, with its
 own line breaks, mentions and links, until Escape, a click outside or
 another room; the core says which is open, and the
@@ -34,11 +41,14 @@ Edit Group, a dialog (see [dialogs](dialogs.md)) rather than a popover.
 A thread open in its place has the header's More, its menu as the
 sidebar's.
 
-The search box (`crates/icebreak-rune-timeline/src/area/search.rs`, `crates/icebreak-rune-timeline/src/search_filters/`) is Discord's 244 by 32 px, in the
-dark theme's measured inks; it names where it looks, widens
-while it holds something and clears with its X; Enter searches the DM, or
-the channel's server. What it found shows beside the conversation in the
-member list's place (`search::view`), 420 px wide: how many, the newest
+The search box is 244 by 32 px when space permits. The magnifier focuses
+the field. Typing replaces it with Clear inside the same outline, keeping
+the header buttons and filter anchor in place. The 356 px filter
+popover ends 4 px inside its right edge and lists each filter above an
+example.
+Enter searches the DM or the channel's server. Results replace the member
+list below the header in a column up to 420 px wide. The box stays in
+place. The results show how many messages matched, the newest
 first as found cards, a server's under their channels' names, Show more
 for the next page, a click jumping to the message in its room. A right
 click on a result opens its menu: Copy Message
@@ -56,11 +66,11 @@ the device isn't trusted, and the core's notice (`AppState::notice`) with
 Dismiss.
 
 The timeline (`timeline/`: its rows' looks, the view, scrolling and clocks each a file; one message's content in `message/`: its embeds, attachments, reaction chips and hover bar each a file) groups
-messages as Discord does: the same person within seven minutes, unless
-one replies, answers a command or is a notice. Each message's time is
+messages from the same person within seven minutes on the same local day, unless
+one starts the unread section, replies, answers a command or is a notice. Each message's time is
 worked out as its row is made, and again at midnight (a timer set for it
-while a timeline shows), so today's become yesterday's. A new day's date and the
-"New" divider above the first unread message sit on a line across; a
+while a timeline shows), so today's become yesterday's. The first message at the start of history and each new local day have a date divider.
+The first unread message shares that line when both fall together. A
 message that mentions this account (or replies to its message, while new)
 is tinted marigold with an edge. The first row holds the history's edge:
 "Earlier messages" (loading, or failed with a retry), the conversation's
@@ -80,8 +90,10 @@ top asks for earlier history, and near the end of a window of older
 messages for newer, until it reaches the present; after a failure, each
 waits for its retry.
 
-A message shows the line above it (the reply it quotes, or who used the
-command it answers), the author line, its text, `(edited)`, its pictures,
+A reply's line starts over the avatar: a spine from the avatar up to the
+answered author's face, "@name" in their role colour, their tag and the first
+line of what they wrote. A message shows the line above it (that quote, or who
+used the command it answers), the author line, its text, `(edited)`, its pictures,
 a file's card (its name and size), link previews and bots' cards (a bar of
 their colour, site, author, title, description, fields, pictures,
 thumbnail and footer), stickers, a poll, a voice message, an app's
@@ -97,7 +109,7 @@ one who left and came back, and not in a server itself under a week old, as
 Discord's client marks them), and, in a forum post, an "OP" tag for the
 post's author unless the APP tag is there; a reply's line quotes the
 author's tag a little smaller. If the quoted message has an image
-attachment, an image icon follows the author, before any caption.
+attachment, an image icon follows the quoted words.
 Before the name, a red clock marks an
 author who is timed out, only for an account that may time them out
 (`author_timed_out_until`, which the core sets; see
@@ -116,8 +128,8 @@ Messages' Show user avatars is on, the name and its tags, then the text,
 whose first line runs on after the name (em spaces lead its first line, which links, selection and copying
 skip) and whose wrapped lines, pictures, embeds and reactions keep to a
 column 5rem in. A first part that isn't a line of words (code, a quote)
-starts under the name. A reply's quote sits over the line from where the
-name starts, its spine reaching down over the time. Groups have no gap
+starts under the name. A reply's quote is a "↪" line above its text.
+Groups have no gap
 until Space between message groups gives one (which also sets Default's). A theme with its own message layout keeps it.
 
 The author's avatar and name open their card, and a right click on either
@@ -133,9 +145,8 @@ slash command, where one may write, is written in the composer
   then shows through transparent pixels and around smaller pictures.
   A picture's corners are 4 px round. A moving picture the star
   could favourite wears a "GIF" badge in its top left while it isn't
-  playing (Accessibility's animations off, or the window not in front) and isn't
-  pointed at, covered or loading, as Discord's does, the star taking its place
-  under the pointer. A spoiler's
+  playing (GIF animation or all animations off, motion reduced, or the window
+  not in front under "while Icebreak is focused"), as Discord's does. A spoiler's
   picture is blurred under a cover until clicked. Copies at a tile's size
   are made off the window's thread and dropped once
   no view shows them. On the message under the pointer each picture and
@@ -232,21 +243,11 @@ slash command, where one may write, is written in the composer
   lines with Show more. Rune measures the body as it is laid out (`crates/icebreak-rune-timeline/src/fold.rs`):
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.
-- Under the pointer a message shows its hover bar: the three reactions
-  this device uses most, Add reaction, Edit (one's own) or Reply, Forward,
-  and More, which opens the message's menu. Holding Shift swaps the
-  reactions for Pin, Create Thread (where one may start and the message
-  has none; not in the thread beside) and (one's own) Reply, and More for
-  a Delete that doesn't ask, as Discord's client does, unless its menu or
-  picker is open. The bar reaches over the row above; the pointer on it
-  stays on its message. It stays while what it opened is open, its menu,
-  its picker or the question whether to delete it, wherever the pointer
-  goes (`hover_bar::kept`), and so does the row's look under the pointer:
-  its tint, a follow-up's time beside it and a bubble's or mention's
-  lit tint (`hover_bar::lit`). While a drag selects text the bar steps
-  aside, unless what it opened keeps it, so the line under it, a grouped
-  message's only one, shows its selection; it comes back when the button
-  is let go. A bubble's bar, beside it, stays.
+- On desktop a floating toolbar shows up to three frequent reactions,
+  Add Reaction, Edit or Reply, Forward and More where available. More
+  opens the same menu as a right click. The toolbar sits outside the text
+  layout so moving the pointer cannot rewrap a message. Compact layouts
+  keep the single More button and inline actions.
 - A message's reaction chips are 30 px
   tall and wrap onto as
   many lines as its width asks; after the last one, Discord's add
@@ -258,9 +259,10 @@ slash command, where one may write, is written in the composer
   (`reacts_in`): where it allows none, as while timed out, a chip takes
   no click; where it allows only reactions already there, as without Add
   Reactions, the hover bar, the menu and the `+` key offer no new one.
-- A message's menu, on a right click or More: the
-  four reactions used most, Add reaction, View Reactions, Edit, Reply,
-  Forward, Copy text, Copy selection, End Poll Now (asked about in the poll's card), Pin or
+- Right-clicking a message or choosing More opens a 222 px wide menu.
+  The menu scrolls when needed. Its actions include the
+  four reactions used most, Add Reaction, View Reactions, Edit, Reply,
+  Forward, Copy Text, Copy Selection, End Poll Now (asked about in the poll's card), Pin or
   Unpin, Mark Unread, Copy Message Link, Delete and Copy Message ID.
   A double left click selects a word and a triple left click selects a
   line of text. Dragging with the left button selects across messages,
@@ -274,11 +276,10 @@ slash command, where one may write, is written in the composer
   anyone's, comes off from its row.
   Forward opens Discord's dialog (`forward.rs`): up to five conversations
   the core finds, an optional message, the slowmode warning, Send.
-  Delete Message opens a confirmation with the author's avatar, name and
-  time above the rendered message text and link previews. Long previews
-  scroll between the question and the action buttons. Close and Cancel
-  dismiss it. Holding Shift while clicking Delete Message skips confirmation.
-  Holding Delete and left-clicking a message you can delete also skips it.
+  Delete Message opens a centered confirmation with the author's avatar,
+  name and message text. Long previews scroll above the action buttons.
+  Escape and Cancel dismiss it. Shift-clicking Delete Message skips the
+  confirmation.
 - The keyboard steps through messages: Alt+Up from the
   composer lands on the newest, lit with its hover bar and a 3 px
   marigold edge down its left; the arrows, Page
@@ -333,11 +334,11 @@ the role's card beside it (`crates/icebreak-rune-kit/src/info_cards.rs`):
 the role in its colour, then who Icebreak has seen with it, each opening
 their card over it, or "Loading..." until Discord answers; Escape or a
 click outside closes their card first, then the role's. An emoji in a
-message's text is a link too (a shortcode sent unexpanded, such as
-`:sob:`, shows as its emoji), and a click on it, or on a message's
+message's text is a link too, and a click on it, or on a message's
 sticker, opens its card 4 px under it, or above it without room (worked
 out by the core's `application::emoji_card`): the emoji or sticker at 48 px,
-its name and what it is, and for one of a server's this account can reach
+its name (Discord's [name](../discord/messages.md#emoji-names) for a Unicode
+one) and what it is, and for one of a server's this account can reach
 the server it's from, whose card asks Discord how many are online there
 and what Discover says of it; a click on the server goes there. An emoji
 of a server out of reach says "Invite-Only Server" and no more. A

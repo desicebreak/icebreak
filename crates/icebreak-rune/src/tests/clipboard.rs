@@ -5,7 +5,7 @@
 
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use icebreak_model::chat::Staged;
+use icebreak_model::{chat::Staged, network::Network};
 use rune::{ClipboardContent, FileHandle, Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
@@ -55,10 +55,35 @@ fn staged(window: &Window) -> Vec<Staged> {
     window.client.state().staged().to_vec()
 }
 
+/// The +, which asks for files itself where it has nothing else to offer.
+fn open_attach(rt: &mut Runtime<Window>) {
+    press(rt, "composer/tools-toggle");
+}
+
+#[test]
+fn the_plus_menu_uploads_a_file_where_polls_start_too() {
+    let mut rt = attachable();
+    let state = &mut rt.state.client.app.state;
+    let selected = state.selected.clone().unwrap();
+    let room = state.rooms.iter_mut().find(|r| r.id == selected).unwrap();
+    let room = Arc::make_mut(room);
+    room.network = Network::Discord;
+    room.capabilities = Network::Discord.capabilities();
+    room.direct = true;
+    rt.invalidate();
+    rt.frame(1.0 / 60.0);
+
+    press(&mut rt, "composer/tools-toggle");
+    assert!(rt.file_dialog().is_none(), "the menu shows first");
+    press(&mut rt, "composer/attach");
+    assert!(rt.find("composer/tools-menu").is_none());
+    assert!(rt.file_dialog().is_some());
+}
+
 #[test]
 fn a_document_with_no_path_is_copied_and_staged_under_its_name() {
     let mut rt = attachable();
-    press(&mut rt, "composer/attach");
+    open_attach(&mut rt);
     assert!(rt.file_dialog().is_some(), "the attach dialog shows");
 
     let document = FileHandle::from_bytes("minutes.txt", b"no path here".to_vec());
@@ -80,7 +105,7 @@ fn a_picked_file_with_a_path_is_staged_where_it_is() {
     let path = dir.path().join("kept.txt");
     std::fs::write(&path, b"here").unwrap();
 
-    press(&mut rt, "composer/attach");
+    open_attach(&mut rt);
     rt.resolve_file_dialog_files(Some(vec![path.clone()]))
         .unwrap();
     settle(&mut rt, |w| !staged(w).is_empty());
@@ -90,12 +115,12 @@ fn a_picked_file_with_a_path_is_staged_where_it_is() {
 #[test]
 fn cancelling_the_dialog_stages_nothing_and_lets_another_show() {
     let mut rt = attachable();
-    press(&mut rt, "composer/attach");
+    open_attach(&mut rt);
     rt.resolve_file_dialog(None).unwrap();
     rt.frame(1.0 / 60.0);
     assert!(staged(&rt.state).is_empty());
 
-    press(&mut rt, "composer/attach");
+    open_attach(&mut rt);
     assert!(rt.file_dialog().is_some(), "a second dialog shows");
 }
 

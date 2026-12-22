@@ -25,6 +25,7 @@ pub fn rows(
     rooms: &HashMap<&str, &Arc<ChatRoom>>,
     query: &str,
     voice_all: bool,
+    forum_counts: &mut HashMap<String, (u64, u64)>,
 ) -> Listing {
     let query = query.to_lowercase();
     let matches = |room: &ChatRoom| query.is_empty() || room.name.to_lowercase().contains(&query);
@@ -38,10 +39,35 @@ pub fn rows(
                     movable: 0..0,
                 };
             };
-            movable = server_rows(state, rooms, &mut rows, &query, voice_all, server, &matches);
+            // Count before filtering or collapsing posts. The server badge
+            // already includes these mentions, so only the forum row uses them.
+            for id in &server.channels {
+                if let Some(post) = rooms.get(id.as_str())
+                    && (post.unread != 0 || post.mentions != 0)
+                    && let Some(parent) = &post.parent
+                    && rooms.get(parent.as_str()).is_some_and(|room| room.forum)
+                {
+                    let unread = u64::from(post.unread != 0);
+                    if let Some(counts) = forum_counts.get_mut(parent) {
+                        counts.0 += unread;
+                        counts.1 += post.mentions;
+                    } else {
+                        forum_counts.insert(parent.clone(), (unread, post.mentions));
+                    }
+                }
+            }
+            movable = server_rows(
+                state,
+                rooms,
+                &mut rows,
+                &query,
+                voice_all,
+                server,
+                &matches,
+                forum_counts,
+            );
         }
         Navigation::DirectMessages => {
-            rows.push(Row::Heading(tr("Direct Messages").to_uppercase()));
             let mut listed: Vec<&Arc<ChatRoom>> = state
                 .rooms
                 .iter()
@@ -70,7 +96,7 @@ pub fn rows(
     }
     if !rows
         .iter()
-        .any(|row| matches!(row, Row::Room(_) | Row::VoiceToggle(_)))
+        .any(|row| matches!(row, Row::Room(_) | Row::VoiceToggle(_) | Row::Category(..)))
     {
         let navigation = &state.navigation;
         rows.push(Row::Empty(if *navigation == Navigation::Favorites {
@@ -98,6 +124,7 @@ fn server_rows(
     voice_all: bool,
     server: &icebreak_model::chat::ChatServer,
     matches: &dyn Fn(&ChatRoom) -> bool,
+    forum_counts: &HashMap<String, (u64, u64)>,
 ) -> Range<usize> {
     let voice_open = !query.is_empty() || voice_all;
     let unfollowed: Vec<&Arc<ChatRoom>> = state
@@ -132,7 +159,16 @@ fn server_rows(
             .take_while(|room| pinned_at(room).is_some())
             .count();
     }
-    let mut category: Option<&str> = None;
+    let categories = if server.discord && query.is_empty() {
+        state.directory_of(&server.id).categories(&server.id)
+    } else {
+        Vec::new()
+    };
+    let all_pinned = in_pinned == listed.len();
+    let mut next = 0;
+    let empty_heading =
+        |c: &icebreak_model::chat::ListedCategory| Row::Category(c.name.clone(), c.id.clone());
+    let mut category = None;
     let (mut listed_text, mut listed_voice) = (false, false);
     let mut movable = rows.len()..rows.len();
     for (index, room) in listed.into_iter().enumerate() {
@@ -144,9 +180,9 @@ fn server_rows(
         }
         if index >= in_pinned {
             let heading = if room.capabilities.contains(Capability::Categories) {
-                (category.replace(room.category.as_str()) != Some(room.category.as_str())
-                    && !room.category.is_empty())
-                .then(|| room.category.to_uppercase())
+                let current = (room.category_id.as_deref(), room.category.as_str());
+                (category.replace(current) != Some(current) && !room.category.is_empty())
+                    .then(|| room.category.clone())
             } else if room.voice && !listed_voice {
                 listed_voice = true;
                 Some(tr("VOICE CHANNELS").to_owned())
@@ -157,15 +193,47 @@ fn server_rows(
                 None
             };
             let id = room.category_id.as_deref();
-            rows.extend(heading.map(|name| match id {
-                Some(id) if room.capabilities.contains(Capability::Categories) => {
-                    Row::Category(name, id.to_owned())
-                }
-                _ => Row::Heading(name),
-            }));
+            if let Some(name) = heading {
+                let row = match id {
+                    Some(id) if room.capabilities.contains(Capability::Categories) => {
+                        if let Some(offset) = categories[next..].iter().position(|c| c.id == id) {
+                            rows.extend(
+                                categories[next..next + offset]
+                                    .iter()
+                                    .filter(|c| c.empty)
+                                    .map(empty_heading),
+                            );
+                            next += offset + 1;
+                        }
+                        Row::Category(name, id.to_owned())
+                    }
+                    _ => Row::Heading(name),
+                };
+                rows.push(row);
+            }
+            if query.is_empty()
+                && id.is_some_and(|id| state.folded_categories.contains(id))
+                && state.selected.as_deref() != Some(&room.id)
+                && !forum_counts.contains_key(&room.id)
+                && room.unread == 0
+                && room.mentions == 0
+                && room.people.is_empty()
+                && !(state.voice.active() && state.voice.room.as_deref() == Some(&room.id))
+            {
+                continue;
+            }
         }
         rows.push(Row::Room(Arc::clone(room)));
     }
+    if all_pinned {
+        movable.start = rows.len();
+    }
+    rows.extend(
+        categories[next..]
+            .iter()
+            .filter(|c| c.empty)
+            .map(empty_heading),
+    );
     movable.end = rows.len();
     movable.start = movable.start.min(movable.end);
     if unfollowed.is_empty() {

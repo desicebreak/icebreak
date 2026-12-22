@@ -4,13 +4,10 @@ use icebreak_app_state::{Action, NewDm};
 use icebreak_model::chat::Contact;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
-use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
+use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, avatar};
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 
 /// Modal dialog for starting a new DM (`AppState::new_dm`).
 pub fn modal(w: &Window, dm: &NewDm) -> El {
@@ -141,16 +138,5 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
             .child(list),
     );
 
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("new-dm/backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(0.55))
-                .on_press(|w: &mut Window| w.dispatch(Action::CloseNewDm)),
-        )
-        .child(el().w_full().h_full().center().child(modal))
+    icebreak_rune_kit::chrome::modal::backdrop("new-dm", modal, |w| w.dispatch(Action::CloseNewDm))
 }
