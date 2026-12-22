@@ -103,6 +103,20 @@ and Backspace in the empty first option puts the
 command's name back. What they show and do is the core's: the draft carries the query and each option's
 text, and `Action::Send` runs the command.
 
+Where the room has apps' commands, the composer's last button, Apps, opens
+a launcher (`app_launcher.rs`) sized and placed as the expression picker is:
+a search of the commands' names over each app's icon and name with its slash
+commands under it (only the rows near the view are built). Until the
+commands come it says they're loading, or why they didn't with Try again;
+it also says when there are none or none match. A click, or Enter in the
+search for the first row, has the composer write that command, by its id and
+subcommand, as two apps may share a name. Nothing written is lost: a message
+the composer held comes back once the command is sent or closed (or its
+name, put back with Backspace, is erased), which the launcher says. With a
+command being written, choosing the same one keeps it, and choosing another
+drops what its options hold, which the launcher says first. Escape, the
+button or a click outside closes it.
+
 Rune reserves a line for typing above the composer so the input stays put.
 Its desktop expression picker opens 8 px above the input with its right edge
 inset 24 px. Reactions, status and compact layouts use a centered picker.

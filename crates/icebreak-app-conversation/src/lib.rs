@@ -69,7 +69,7 @@ pub mod traits {
     pub use super::rooms::{RoomsActions, RoomsPeopleActions, RoomsViewActions};
     pub use super::server::{ServerActions, ServerQueries};
     pub use super::session::SessionActions;
-    pub use super::slash::{SlashActions, SlashQueries};
+    pub use super::slash::{LaunchActions, SlashActions, SlashQueries};
     pub use super::threads::{ThreadsActions, ThreadsQueries};
     pub use super::unreads::UnreadsActions;
 }

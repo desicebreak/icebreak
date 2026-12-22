@@ -1,5 +1,6 @@
 //! The composer and what is written with it: the field, the pickers, the commands and the link dialogs.
 
+pub mod app_launcher;
 pub mod chrome;
 pub mod commands;
 pub mod composer_tools;

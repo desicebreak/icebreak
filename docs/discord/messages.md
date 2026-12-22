@@ -955,8 +955,9 @@ and `/users/@me/application-command-index` for the apps the account
 installed for itself. As in Discord's client, no other DM's or group DM's
 is asked for. They're merged in the place's order, then the account's; a
 command in both is the account's copy, with its app as the place's index
-has it. Each is fetched only once the person types `/` in the composer or
-opens a message's or a person's menu there, never ahead, and kept until
+has it. Each is fetched only once the person types `/` in the composer, opens its
+Apps launcher, or opens a message's or a person's menu there, never ahead,
+and kept until
 Discord's client would count it out of date:
 
 - every one in a new gateway session (READY), or after a gateway backlog
@@ -1003,7 +1004,9 @@ client decides:
   leaves, View Channel and Read Message History, so a server's commands go.
 
 Message and user commands are for those menus (see "Apps" below); the
-composer offers the slash commands:
+composer offers the slash commands, after `/` and in its Apps button's
+launcher ([Writing](../client/writing.md)), which asks for the index as it
+opens:
 
 - Typing `/` at the start of a channel's composer opens the picker over it,
   as Discord's does. It lists the slash commands the person may use there, a

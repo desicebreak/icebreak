@@ -138,16 +138,21 @@ impl SlashHelpers for Application {
         self.state.slash.query = None;
         self.state.slash.dismissed = false;
         self.state.drafts.insert(room.clone(), String::new());
-        // The `/word` typed to find it is not a draft to keep.
+        // The `/word` typed to find it is not a draft to keep; a message kept
+        // while the command is written still is.
+        let body = self
+            .state
+            .slash
+            .kept
+            .get(&room)
+            .cloned()
+            .unwrap_or_default();
         vec![
             Effect::Backend(Command::Room(RoomCommand::Typing {
                 room: room.clone(),
                 typing: false,
             })),
-            Effect::Backend(Command::Room(RoomCommand::SaveDraft {
-                room,
-                body: String::new(),
-            })),
+            Effect::Backend(Command::Room(RoomCommand::SaveDraft { room, body })),
         ]
     }
 

@@ -22,8 +22,8 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-const MODAL_W: f32 = 498.0;
-const MODAL_H: f32 = 486.0;
+pub(crate) const MODAL_W: f32 = 498.0;
+pub(crate) const MODAL_H: f32 = 486.0;
 const MAX_KEPT_EMOJI: usize = 120;
 const MAX_SHOWN_GIFS: usize = 48;
 const MAX_SHOWN_STICKERS: usize = 60;
@@ -47,6 +47,7 @@ pub trait WindowPicker {
 impl WindowPicker for Window {
     fn open_picker(&mut self, tab: PickerTab) {
         self.composer_tools.tools_open = false;
+        self.composer_tools.apps_open = false;
         if self.picker.open
             && self.picker.tab == tab
             && self.picker.target == PickerTarget::Composer
@@ -286,16 +287,12 @@ pub fn modal(w: &Window) -> El {
         PickerTab::Stickers => stickers::view(w),
     };
 
-    let bar = w.areas.titlebar.height.get();
-    let layout = w.mobile.layout();
     let anchor = w
         .picker
         .composer_bounds
         .filter(|_| !w.compact() && w.picker.target == PickerTarget::Composer);
     let width = panel_width(w);
-    let height = w
-        .card_height(if composer { MODAL_H } else { 432. })
-        .min((layout.height - bar - 16.0).max(0.0));
+    let height = panel_height(w, if composer { MODAL_H } else { 432. });
     let card = col()
         .key("picker/modal")
         .modal(true, |w: &mut Window| w.close_picker())
@@ -330,11 +327,32 @@ pub fn modal(w: &Window) -> El {
             body.1
         });
 
+    over_composer(w, "picker/backdrop", card, anchor, width, height)
+}
+
+/// How tall a panel over the window may be, of the `tall` it wants.
+pub(crate) fn panel_height(w: &Window, tall: f32) -> f32 {
+    let room = w.mobile.layout().height - w.areas.titlebar.height.get() - 16.0;
+    w.card_height(tall).min(room.max(0.0))
+}
+
+/// `card`, `width` by `height`, over the right end of the composer at
+/// `anchor`; without one, centred on the dimmed window.
+pub(crate) fn over_composer(
+    w: &Window,
+    backdrop: &str,
+    card: El,
+    anchor: Option<[f32; 4]>,
+    width: f32,
+    height: f32,
+) -> El {
+    let bar = w.areas.titlebar.height.get();
+    let layout = w.mobile.layout();
     el().w_full()
         .h_full()
         .absolute(0.0, 0.0)
         .child(
-            el().key("picker/backdrop")
+            el().key(backdrop.to_owned())
                 .w_full()
                 .h_full()
                 .absolute(0.0, 0.0)
@@ -377,7 +395,7 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
         .child(text(label).font(type_::MENU).color(look.text))
 }
 
-fn search(w: &Window, field: El) -> El {
+pub(crate) fn search(w: &Window, field: El) -> El {
     let look = &w.look;
     let field = if !w.compact() && w.picker.target == PickerTarget::Composer {
         field.autofocus()
@@ -451,6 +469,7 @@ pub trait WindowPicker2 {
 impl WindowPicker2 for Window {
     fn open_emoji_picker_for(&mut self, target: PickerTarget) {
         self.composer_tools.tools_open = false;
+        self.composer_tools.apps_open = false;
         self.picker.target = target;
         self.picker.open = true;
         self.switch_picker_tab(PickerTab::Emoji);

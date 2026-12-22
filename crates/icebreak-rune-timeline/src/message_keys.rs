@@ -119,6 +119,7 @@ impl WindowMessageKeys for Window {
         let state = self.client.state();
         self.settings.open
             || self.picker.open
+            || self.composer_tools.apps_open
             || self.areas.messages.menu.is_some()
             || state.viewer.is_some()
             || state.switcher.is_some()

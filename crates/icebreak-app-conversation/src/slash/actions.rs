@@ -266,7 +266,8 @@ impl SlashActions for Application {
             self.state.drafts.insert(room.clone(), body);
             self.state.slash.query = Some((room, command.name));
         } else {
-            self.state.drafts.insert(room, String::new());
+            let kept = self.state.slash.kept.remove(&room).unwrap_or_default();
+            self.state.drafts.insert(room, kept);
         }
         vec![]
     }
@@ -322,7 +323,8 @@ impl SlashActions for Application {
         let Some(command) = self.state.slash.command.take() else {
             return vec![];
         };
-        self.state.drafts.insert(room.to_owned(), String::new());
+        let kept = self.state.slash.kept.remove(room).unwrap_or_default();
+        self.state.drafts.insert(room.to_owned(), kept);
         self.start_command(run, command.app_name, command.app_icon)
     }
 

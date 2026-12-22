@@ -90,6 +90,7 @@ impl DiscordLinking for Application {
     fn switched_discord(&mut self) -> Vec<Effect> {
         let active = self.state.discord().active.clone();
         if !active.is_empty() {
+            self.state.give_back_kept_drafts(Network::Discord);
             let old = DiscordComposers {
                 drafts: self
                     .state
@@ -174,6 +175,10 @@ impl DiscordLinking for Application {
     fn forget_discord(&mut self) -> Vec<Effect> {
         let dropped = self.drop_voice_recording();
         self.forget_rooms_of(Network::Discord);
+        self.state
+            .slash
+            .kept
+            .retain(|room, _| Network::of(room) != Network::Discord);
         #[cfg(feature = "discord")]
         {
             self.emoji_prefetched.clear();

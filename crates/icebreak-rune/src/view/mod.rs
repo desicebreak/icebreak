@@ -16,7 +16,9 @@ mod title_bar;
 
 use icebreak_app_state::{DmScreen, Navigation};
 use icebreak_rune_calls::{playback, voice};
-use icebreak_rune_composer::{composer_tools, forward, new_thread, picker, plus_menu};
+use icebreak_rune_composer::{
+    app_launcher, composer_tools, forward, new_thread, picker, plus_menu,
+};
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
 use icebreak_rune_people::{friends, new_dm, person_dialog, profile};
@@ -188,6 +190,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         || w.settings.open
         || w.picker.open
         || w.composer_tools.tools_open
+        || w.composer_tools.apps_open
         || w.account_ui.open
         || server_menu_id.is_some()
         || w.plugin_has_overlay()
@@ -206,6 +209,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     if w.composer_tools.tools_open {
         root = root.child(plus_menu::view(w));
+    }
+    if w.composer_tools.apps_open {
+        root = root.child(app_launcher::view(w));
     }
     if w.picker.open {
         root = root.child(picker::modal(w));

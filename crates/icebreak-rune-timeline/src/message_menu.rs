@@ -87,7 +87,7 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
             Act::Remind => Some(&icons::CLOCK),
             Act::EndPoll => Some(&icons::CHART_BAR),
             Act::Pin => Some(&icons::PIN),
-            Act::Apps => Some(&icons::BOT),
+            Act::Apps => Some(&icons::APPS),
             Act::MarkUnread => Some(&icons::INBOX),
             Act::CopyLink => Some(&icons::CHAIN),
             Act::Delete => Some(&icons::TRASH),

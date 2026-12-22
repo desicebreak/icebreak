@@ -26,6 +26,7 @@ impl ActionsOverlays for Application {
             OverlayAction::SubmitModal => self.submit_modal(),
             OverlayAction::SlashQuery(_)
             | OverlayAction::PickCommand(_)
+            | OverlayAction::WriteCommand { .. }
             | OverlayAction::SetCommandOption { .. }
             | OverlayAction::RunAppCommand { .. }
             | OverlayAction::AskAppCommands

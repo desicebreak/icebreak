@@ -36,6 +36,9 @@ pub struct Slash {
     pub dismissed: bool,
     /// The command being written.
     pub command: Option<CommandDraft>,
+    /// The messages rooms' composers held when a command was chosen in the
+    /// apps launcher, by room, until that command is done.
+    pub kept: HashMap<String, String>,
     /// Commands sent, until their answers come.
     pub sent: Vec<SentCommand>,
 }
@@ -185,6 +188,19 @@ pub fn number(value: &Value) -> String {
 }
 
 impl AppState {
+    /// Puts each kept message of `network`'s rooms back as its draft, and
+    /// ends the command being written over it, as drafts are put away.
+    pub fn give_back_kept_drafts(&mut self, network: Network) {
+        let kept = self
+            .slash
+            .kept
+            .extract_if(|room, _| Network::of(room) == network);
+        for (room, body) in kept {
+            self.slash.command.take_if(|command| command.room == room);
+            self.drafts.insert(room, body);
+        }
+    }
+
     /// The command being written in the selected room's composer.
     pub fn command_draft(&self) -> Option<&CommandDraft> {
         let room = self.selected.as_deref()?;

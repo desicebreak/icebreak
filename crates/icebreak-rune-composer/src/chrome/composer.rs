@@ -321,7 +321,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     }
     input_row = input_row.child(field);
     if !inert {
-        input_row = buttons(w, input_row, &chrome);
+        input_row = buttons(w, room, input_row, &chrome);
     }
     let mut frame = col().key("composer/frame").w_full();
     if let Some(strip) = strip(w, &chrome) {
@@ -371,8 +371,9 @@ fn look_of(w: &Window, room: &ChatRoom) -> Look {
     look(w.client.state(), Some(room))
 }
 
-/// The buttons at the field's end: the preview of a draft's formatting, the GIFs, the stickers and the emoji.
-fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
+/// The buttons at the field's end: the preview of a draft's formatting, the
+/// GIFs, the stickers, the emoji and the apps.
+fn buttons(w: &Window, room: &ChatRoom, mut input_row: El, chrome: &Look) -> El {
     let state = w.client.state();
     let shown = w.areas.chrome.preview;
     let filled = !w.composer.text.trim().is_empty();
@@ -422,20 +423,33 @@ fn buttons(w: &Window, mut input_row: El, chrome: &Look) -> El {
             }),
         );
     }
-    if w.plugin_hides(Part::ComposerEmoji) {
-        return input_row;
+    if !w.plugin_hides(Part::ComposerEmoji) {
+        input_row = input_row.child(
+            tool(
+                w,
+                "composer/emoji-toggle",
+                tr("Add an emoji"),
+                &icons::SMILE,
+                open(crate::picker::PickerTab::Emoji),
+                true,
+            )
+            .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Emoji)),
+        );
     }
-    input_row.child(
-        tool(
-            w,
-            "composer/emoji-toggle",
-            tr("Add an emoji"),
-            &icons::SMILE,
-            open(crate::picker::PickerTab::Emoji),
-            true,
-        )
-        .on_press(|w: &mut Window| w.open_picker(crate::picker::PickerTab::Emoji)),
-    )
+    if room.capabilities.contains(Capability::Commands) {
+        input_row = input_row.child(
+            tool(
+                w,
+                "composer/apps",
+                tr("Apps"),
+                &icons::APPS,
+                w.composer_tools.apps_open,
+                true,
+            )
+            .on_press(crate::app_launcher::press),
+        );
+    }
+    input_row
 }
 
 /// The draft as it will read once sent, under the bars.

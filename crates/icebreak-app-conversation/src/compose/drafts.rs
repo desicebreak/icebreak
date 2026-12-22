@@ -156,6 +156,7 @@ impl ComposeActions for Application {
         let Some(id) = self.state.selected.clone() else {
             return vec![];
         };
+        let body = self.kept_draft_back(&id, body);
         // `/` opens the app command picker; with a command being written,
         // the text is its focused option's. See application/slash.rs.
         match self.slash_draft(&id, &body) {

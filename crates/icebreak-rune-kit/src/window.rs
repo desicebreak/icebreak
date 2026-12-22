@@ -211,6 +211,7 @@ impl Window {
             self.menu = None;
             self.member_menu = None;
             self.composer_tools.tools_open = false;
+            self.composer_tools.apps_open = false;
             self.composer_tools.told_mention = None;
             self.composer
                 .replace_text(self.client.state().draft().to_owned());
