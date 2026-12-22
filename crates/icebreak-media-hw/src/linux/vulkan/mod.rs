@@ -14,6 +14,8 @@ mod encoder;
 mod formats;
 mod h264;
 mod h265;
+#[cfg(all(test, feature = "vaapi"))]
+pub(crate) mod hdr_tests;
 mod import;
 mod instance;
 mod layers;

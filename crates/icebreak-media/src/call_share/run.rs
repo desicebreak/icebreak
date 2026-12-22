@@ -30,7 +30,7 @@ struct Casting {
 impl Casting {
     fn connect((portal, picked): (Portal, Picked), offer: Offer) -> Result<Self> {
         Ok(Self {
-            capture: Stream::connect(Some(picked.remote), picked.node, offer)?,
+            capture: Stream::picked(picked, offer)?,
             _portal: Some(portal),
         })
     }

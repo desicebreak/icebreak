@@ -50,7 +50,7 @@ pub(super) async fn receive_stream(
         let mut arrivals = rtp::Arrivals::default();
         let mut numbered_ssrc = None;
         let mut feedbacks = tokio::time::interval(rtp::FEEDBACK_EVERY);
-        // The streamer's last sender report, as its NTP time's middle and when
+        // The video's last sender report, as its NTP time's middle and when
         // it came, which receiver reports echo for the round trip.
         let mut last_report: Option<(u32, std::time::Instant)> = None;
         let mut datagram = vec![0u8; 2048];
@@ -131,9 +131,12 @@ pub(super) async fn receive_stream(
                             if rtp::is_rtcp(packet) {
                                 received.rtcp += 1;
                                 let rtcp = connection.transport.open(packet, rtp::RTCP_CLEAR).unwrap_or_default();
-                                for (sender, middle) in rtp::sender_reports(rtcp) {
-                                    if Some(sender) == streamer.video {
-                                        last_report = Some((middle, std::time::Instant::now()));
+                                for report in rtp::sender_times(rtcp) {
+                                    // The sound's and the video's, to place
+                                    // one against the other.
+                                    shared.clocks.report(report, arrived);
+                                    if Some(report.ssrc) == streamer.video {
+                                        last_report = Some(((report.ntp >> 16) as u32, arrived));
                                     }
                                 }
                                 continue;
@@ -230,6 +233,8 @@ pub(super) async fn receive_stream(
                                 codec,
                                 data,
                                 keyframe: frame.keyframe,
+                                timestamp: frame.timestamp,
+                                ssrc,
                                 orientation: video.orientation,
                             };
                             if let Err(channel::TrySendError::Full(_)) = frames.try_send(frame) {

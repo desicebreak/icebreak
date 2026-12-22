@@ -15,12 +15,12 @@ use vulkanalia::{
 
 use super::{
     context::{Context, Want},
-    import::colour,
+    import::{colour, format},
     memory::buffer,
     record::{barriers, image_barrier},
 };
 use crate::{
-    frame::{DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane},
+    frame::{Color, DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane},
     linux::{
         nodes::RenderNode,
         test_screen::{HEIGHT, QUARTERS, WIDTH, quarter},
@@ -42,14 +42,27 @@ impl TestPicture {
     }
 
     /// The picture at `(width, height)`, its quarters as large.
-    pub fn sized(
+    pub fn sized(node: &RenderNode, modifiers: &[u64], size: (u32, u32)) -> Result<Self> {
+        let quarters = |x, y| {
+            let [b, g, r] = QUARTERS[quarter(x, y, size.0, size.1)];
+            [b, g, r, 255]
+        };
+        let kind = (DRM_FORMAT_XRGB8888, Color::SRGB);
+        Self::filled(node, modifiers, size, kind, &quarters)
+    }
+
+    /// A picture of a four-byte-a-pixel `fourcc` holding what `color` says,
+    /// each pixel's bytes from `pixel`.
+    pub fn filled(
         node: &RenderNode,
         modifiers: &[u64],
         (width, height): (u32, u32),
+        (fourcc, color): (u32, Color),
+        pixel: &dyn Fn(u32, u32) -> [u8; 4],
     ) -> Result<Self> {
         let context = Context::open(node, Want::Pictures)?;
         let device = &context.device;
-        let format = vk::Format::B8G8R8A8_UNORM;
+        let format = format(fourcc).context("not a format Vulkan makes a picture in")?;
         // SAFETY: as the spec gives it; what's made is destroyed by the
         // picture, or here when a step fails.
         unsafe {
@@ -83,9 +96,10 @@ impl TestPicture {
                 memory: vk::DeviceMemory::null(),
                 buffer: Arc::new(DmabufBuffer {
                     id: 1,
-                    fourcc: DRM_FORMAT_XRGB8888,
+                    fourcc,
                     width,
                     height,
+                    color,
                     planes: Vec::new(),
                 }),
             };
@@ -105,7 +119,7 @@ impl TestPicture {
                 None,
             )?;
             device.bind_image_memory(image, picture.memory, 0)?;
-            picture.fill(&context)?;
+            picture.fill(&context, pixel)?;
             let mut chosen = vk::ImageDrmFormatModifierPropertiesEXT::default();
             device.get_image_drm_format_modifier_properties_ext(image, &mut chosen)?;
             let layout = device.get_image_subresource_layout(
@@ -124,9 +138,10 @@ impl TestPicture {
             let fd = std::os::fd::OwnedFd::from_raw_fd(fd);
             picture.buffer = Arc::new(DmabufBuffer {
                 id: 1,
-                fourcc: DRM_FORMAT_XRGB8888,
+                fourcc,
                 width,
                 height,
+                color,
                 planes: vec![DmabufPlane {
                     fd,
                     offset: u32::try_from(layout.offset)?,
@@ -138,9 +153,9 @@ impl TestPicture {
         }
     }
 
-    /// Copies the four quarters in, and gives the picture to whichever
-    /// device imports it.
-    unsafe fn fill(&self, context: &Context) -> Result<()> {
+    /// Copies the pixels in, and gives the picture to whichever device
+    /// imports it.
+    unsafe fn fill(&self, context: &Context, pixel: &dyn Fn(u32, u32) -> [u8; 4]) -> Result<()> {
         // SAFETY: the caller keeps this function's contract: the handles it
         // passes were made on this device and live; the commands are
         // called as the Vulkan spec gives them.
@@ -156,10 +171,8 @@ impl TestPicture {
                 None,
             )?;
             let pixels = std::slice::from_raw_parts_mut(staging.mapped.cast_mut(), bytes as usize);
-            for (index, pixel) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-                let (x, y) = (index as u32 % width, index as u32 / width);
-                let [b, g, r] = QUARTERS[quarter(x, y, width, height)];
-                *pixel = [b, g, r, 255];
+            for (index, bytes) in pixels.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                *bytes = pixel(index as u32 % width, index as u32 / width);
             }
             let pool = device.create_command_pool(
                 &vk::CommandPoolCreateInfo::builder().queue_family_index(context.compute_family),

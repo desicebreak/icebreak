@@ -32,6 +32,26 @@ export function setDropStreamCodecUpdate<T extends typeof dropStreamCodecUpdate>
   return value;
 }
 
+/** The milliseconds a watched stream's pictures lag its sound by, as their
+ *  sender reports say. */
+let streamLag = 0;
+export function setStreamLag(ms: number) {
+  streamLag = ms;
+}
+
+/** An RTCP sender report: `ssrc`'s clock read `rtp` at `at`, in Unix
+ *  milliseconds. */
+function senderReport(ssrc: number, rtp: number, at: number) {
+  const report = Buffer.alloc(28);
+  report.set([0x80, 200, 0, 6]);
+  report.writeUInt32BE(ssrc, 4);
+  // NTP counts from 1900, in seconds and 2^32ths of one.
+  report.writeUInt32BE(Math.floor(at / 1000) + 2_208_988_800, 8);
+  report.writeUInt32BE(Math.floor(((at % 1000) / 1000) * 2 ** 32), 12);
+  report.writeUInt32BE(rtp >>> 0, 16);
+  return report;
+}
+
 /** A viewer of Bob's stream and what it was sent. */
 export type Watcher = {
   stream: string; codec: string; framesSent: number; soundsSent: number; keyframeRequests: number; timer?: Timer;
@@ -132,8 +152,17 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
   const fps = camera ? 30 : (watcher.recording?.fps ?? 10);
   // Which 100 ms of sound comes next: one each tick at 10 frames a second.
   let sound = 0;
+  // When the stream's clocks read zero.
+  const began = Date.now();
   watcher.timer = setInterval(() => {
     const timestamp = frame * (90000 / fps);
+    // A stream's sender reports, one a second for its picture and its sound.
+    // Each tick's sound was heard in the 100 ms before it.
+    if (watcher.stream !== "call" && frame % Math.round(fps) === 0) {
+      const picture = senderReport(ssrc, timestamp, began + (frame * 1000) / fps - streamLag);
+      toViewer(sealRtp(picture, key, counter++, 8));
+      toViewer(sealRtp(senderReport(ssrc - 1, sound * 5 * 960, began + sound * 100 - 100), key, counter++, 8));
+    }
     const recorded = watcher.recording ?? recordings;
     if (watcher.codec === "vp8") {
       const { data } = recorded.vp8[frame % recorded.vp8.length]!;

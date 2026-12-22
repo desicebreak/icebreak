@@ -9,6 +9,7 @@ mod dropping;
 mod goes_live_from_the_gpu;
 mod streams_av1_with_viewer;
 mod streams_gpu_codec_until;
+mod streams_in_step;
 
 use dropping::*;
 use streams_av1_with_viewer::*;

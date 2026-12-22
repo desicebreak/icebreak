@@ -27,8 +27,14 @@ use pipewire::{
     stream::{StreamFlags, StreamRc, StreamState},
 };
 
-use super::pod::{self, Chosen, Format, Offer};
-use crate::frame::{DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientation};
+use super::{
+    colour,
+    output::{Output, Source},
+    pod::{self, Chosen, Format, Offer},
+    portal::Picked,
+    wayland,
+};
+use crate::frame::{Color, DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientation};
 
 /// A captured picture.
 #[derive(Debug)]
@@ -134,8 +140,49 @@ pub struct Stream {
 
 impl Stream {
     /// Captures `node`, on the PipeWire remote `remote` opens (the portal's)
-    /// or the user's own, in the formats `offer` lists.
+    /// or the user's own, in the formats `offer` lists. Nothing says what
+    /// the node shows, so only what its producer says of its colours counts.
     pub fn connect(remote: Option<OwnedFd>, node: u32, offer: Offer) -> Result<Self> {
+        let target = Target {
+            remote,
+            node,
+            source: None,
+            outputs: wayland::outputs,
+        };
+        Self::start(target, offer)
+    }
+
+    /// Captures what the portal's dialog `picked`, whose output says what a
+    /// picture that says nothing of its colours holds.
+    pub fn picked(picked: Picked, offer: Offer) -> Result<Self> {
+        let target = Target {
+            remote: Some(picked.remote),
+            node: picked.node,
+            source: Some(picked.source),
+            outputs: wayland::outputs,
+        };
+        Self::start(target, offer)
+    }
+
+    /// As [`Self::picked`], of the user's own PipeWire, with a made-up
+    /// compositor to ask.
+    #[cfg(all(test, feature = "vulkan", feature = "vaapi"))]
+    pub(super) fn seeing(
+        node: u32,
+        offer: Offer,
+        source: Source,
+        outputs: Outputs,
+    ) -> Result<Self> {
+        let target = Target {
+            remote: None,
+            node,
+            source: Some(source),
+            outputs,
+        };
+        Self::start(target, offer)
+    }
+
+    fn start(target: Target, offer: Offer) -> Result<Self> {
         super::load()?;
         let shared = Arc::new(Shared::default());
         let (control, receiver) = pw::channel::channel();
@@ -145,9 +192,7 @@ impl Stream {
             .spawn({
                 let (shared, control) = (shared.clone(), control.clone());
                 move || {
-                    if let Err(error) =
-                        run(remote, node, &offer, &shared, control, receiver, &started)
-                    {
+                    if let Err(error) = run(target, &offer, &shared, control, receiver, &started) {
                         let _ = started.send(Err(anyhow!("{error:#}")));
                         shared.end(format!("{error:#}"));
                     }
@@ -221,17 +266,36 @@ struct Buffers {
     added: HashMap<usize, (u64, Option<Arc<DmabufBuffer>>)>,
 }
 
+/// The PipeWire node a capture takes, what the portal said it shows, and
+/// how the compositor's outputs are asked for.
+struct Target {
+    remote: Option<OwnedFd>,
+    node: u32,
+    source: Option<Source>,
+    outputs: Outputs,
+}
+
+type Outputs = fn() -> Result<Vec<Output>>;
+
 struct State {
     offer: Offer,
+    source: Option<Source>,
+    outputs: Outputs,
     format: Option<Format>,
+    /// The colours of `format`'s pictures.
+    color: Color,
     buffers: Rc<RefCell<Buffers>>,
     shared: Arc<Shared>,
     control: pw::channel::Sender<Control>,
 }
 
 fn run(
-    remote: Option<OwnedFd>,
-    node: u32,
+    Target {
+        remote,
+        node,
+        source,
+        outputs,
+    }: Target,
     offer: &Offer,
     shared: &Arc<Shared>,
     control: pw::channel::Sender<Control>,
@@ -262,7 +326,10 @@ fn run(
     let buffers = Rc::new(RefCell::new(Buffers::default()));
     let state = State {
         offer: offer.clone(),
+        source,
+        outputs,
         format: None,
+        color: Color::SRGB,
         buffers: buffers.clone(),
         shared: shared.clone(),
         control,
@@ -270,7 +337,7 @@ fn run(
     let _listener = stream
         .add_local_listener_with_user_data(state)
         .state_changed(|_, state, _, now| match now {
-            StreamState::Error(error) => state.shared.end(error),
+            StreamState::Error(error) => state.shared.end(refused(&state.offer, error)),
             StreamState::Unconnected => state.shared.end("the capture ended".to_owned()),
             _ => {}
         })
@@ -323,6 +390,23 @@ fn run(
     Ok(())
 }
 
+/// Why the stream failed. Where nothing offered takes 10 bits, as with an
+/// encoder that can't tone map, a 10-bit or HDR screen is a likely reason,
+/// so it's named.
+fn refused(offer: &Offer, error: String) -> String {
+    let ten_bit = offer
+        .formats
+        .iter()
+        .any(|&(fourcc, _)| colour::ten_bit(fourcc));
+    if offer.camera.is_some() || ten_bit {
+        return error;
+    }
+    format!(
+        "{error}. If the screen is in 10 bits or HDR: only Vulkan Video shares one, \
+         and it isn't what encodes here"
+    )
+}
+
 fn param_changed(
     stream: &pw::stream::Stream,
     state: &mut State,
@@ -341,6 +425,7 @@ fn param_changed(
         Some(Chosen::Unfixed) => return,
         Some(Chosen::Settled(format)) => {
             state.format = Some(format);
+            state.color = colour::describe(&format, state.source.as_ref(), state.outputs);
             state.shared.lock().size = Some((format.width, format.height));
             state.shared.changed.notify_all();
             let buffers = pod::buffers(format.modifier.is_some());
@@ -425,7 +510,8 @@ unsafe fn picture(state: &State, buffer: *mut pw::sys::pw_buffer) -> Option<Pict
             .map(|data| unsafe { (data.fd, (*data.chunk).offset, (*data.chunk).stride) })
             .collect();
         let same = known.as_ref().is_some_and(|known| {
-            known.planes.len() == planes.len()
+            known.color == state.color
+                && known.planes.len() == planes.len()
                 && known
                     .planes
                     .iter()
@@ -455,6 +541,7 @@ unsafe fn picture(state: &State, buffer: *mut pw::sys::pw_buffer) -> Option<Pict
                 fourcc: format.fourcc,
                 width: format.width,
                 height: format.height,
+                color: state.color,
                 planes,
             }));
         }

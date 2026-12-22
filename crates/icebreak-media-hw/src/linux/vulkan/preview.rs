@@ -56,7 +56,8 @@ impl VulkanEncoder {
     /// one picture of a stream read back to the CPU, for Discord's preview.
     pub fn snapshot(&mut self, captured: &Arc<DmabufBuffer>, size: (u32, u32)) -> Result<Vec<u8>> {
         let imported = self.importer.get(captured)?;
-        let source = (imported.image, Sampled::rgb(imported.view));
+        let sampled = Sampled::rgb(imported.view, imported.tone);
+        let source = (imported.image, sampled);
         // Made for this one: it comes once every five minutes.
         let out = Readback::new(&self.context, size)?;
         self.read_back(source, &out.buffer, size, <[u8]>::to_vec)
@@ -116,7 +117,7 @@ impl VulkanEncoder {
                     Output::Rgba,
                     size,
                     size,
-                );
+                )?;
                 let written = vk::BufferMemoryBarrier2::builder()
                     .src_stage_mask(vk::PipelineStageFlags2::COMPUTE_SHADER)
                     .src_access_mask(vk::AccessFlags2::SHADER_STORAGE_WRITE)
