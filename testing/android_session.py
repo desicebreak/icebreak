@@ -12,8 +12,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, KEY_SHIFT, KEYBOARD_TOP,
-                            RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
+from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
 
 # The fake's test token, and #general of its server called "Server".
 TOKEN = 'icebreak-test-token'
@@ -62,8 +61,15 @@ def open_server(device):
 
 
 def above_keyboard(device, what, key):
-    until(f'{what} above the keyboard',
-          lambda: device.bottom(device.wait(what, key)) <= KEYBOARD_TOP, 30, 1)
+    def above():
+        top, bottom = device.keyboard_top(), device.bottom(device.wait(what, key))
+        return top is not None and bottom <= top
+
+    try:
+        until(f'{what} above the keyboard', above, 30, 1)
+    except Failure as failure:
+        raise Failure(f'{failure}: it ends at {device.bottom(device.wait(what, key)):.0f}, '
+                      f'the keyboard starts at {device.keyboard_top()}') from None
 
 
 def fake_holds(device, words):

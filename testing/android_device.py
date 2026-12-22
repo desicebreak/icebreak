@@ -10,6 +10,7 @@ events.
 import contextlib
 import json
 import os
+import re
 import shutil
 import signal
 import socket
@@ -41,8 +42,6 @@ KEY_BACK, KEY_HOME, KEY_ENTER, KEY_SHIFT = 4, 3, 66, 59
 # and the key at the lower right: Return, or Next or Go.
 KEY_ROWS = (('qwertyuiop', 55, 1690), ('asdfghjkl', 108, 1850), ('zxcvbnm', 216, 2015))
 KEY_PITCH, SPACE_BAR, RETURN_KEY = 108, (540, 2180), (995, 2180)
-# Above this, nothing of the on-screen keyboard is.
-KEYBOARD_TOP = 1500
 
 
 class Failure(Exception):
@@ -344,6 +343,14 @@ class Device:
 
     def keyboard_shown(self):
         return 'mInputShown=true' in self.shell('dumpsys', 'input_method', check=False)
+
+    def keyboard_top(self):
+        """Where the on-screen keyboard starts, in the screen's pixels, as
+        Android tells the windows under it; none while it is away."""
+        state = self.shell('dumpsys', 'window')
+        frames = re.findall(r'InsetsSource [^\n]*type=(?:ITYPE_)?ime\b[^\n]*?frame=\[\d+,(\d+)\]'
+                            r'[^\n]*?visible=true', state, re.IGNORECASE)
+        return min(map(int, frames), default=None)
 
     def shot(self, name, settle=1.5):
         """A screenshot, after what's moving has had `settle` seconds."""
