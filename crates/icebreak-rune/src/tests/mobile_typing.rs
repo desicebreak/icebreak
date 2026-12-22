@@ -195,3 +195,32 @@ fn a_sign_in_keyboard_goes_to_the_next_field_then_sends_the_form() {
     enter(&mut runtime, false);
     assert!(runtime.state.areas.servers.sign_in.form_sent);
 }
+
+#[test]
+fn a_focused_sign_in_field_is_above_the_keyboard_and_below_the_bar() {
+    let mut runtime = signing_in(Network::Discord);
+    runtime.set_safe_area([47.0, 0.0, 34.0, 0.0]);
+    frames(&mut runtime);
+    // Down to the token field, to the very edge of the window.
+    for _ in 0..40 {
+        let [_, y, _, height] = at(&runtime, "signin/token");
+        if y + height <= 810.0 {
+            break;
+        }
+        runtime.wheel(195.0, 400.0, -20.0);
+        frames(&mut runtime);
+    }
+    press(&mut runtime, "signin/token");
+    runtime.set_keyboard_inset(336.0);
+    for _ in 0..60 {
+        runtime.frame(1.0 / 60.0);
+    }
+    let [_, y, _, height] = at(&runtime, "signin/token");
+    assert!(y >= 47.0, "under the status bar: {y}");
+    assert!(
+        y + height <= 844.0 - 336.0,
+        "under the keyboard: {y} + {height}"
+    );
+    let [_, top, ..] = at(&runtime, "signin/scroll");
+    assert!(top >= 47.0, "the screen scrolls under the status bar: {top}");
+}

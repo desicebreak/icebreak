@@ -121,6 +121,13 @@ impl Window {
         button
     }
 
+    /// The room kept around a field scrolled into view. Rune brings the
+    /// caret's line above the keyboard; on a phone this brings the field
+    /// around it too.
+    pub fn field_margin(&self) -> f32 {
+        if self.compact() { TAP / 2.0 } else { 0.0 }
+    }
+
     /// A dialog card's width: `wide` points on the desktop, and on a phone no
     /// wider than the window less a margin.
     pub fn card_width(&self, wide: f32) -> f32 {
