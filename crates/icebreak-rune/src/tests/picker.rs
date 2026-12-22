@@ -46,8 +46,9 @@ fn emoji_picker_opens_inserts_emoji_and_closes_on_escape() {
     assert!(rt.find("picker/modal").is_some());
     assert!(rt.find("picker/emoji/search").is_some());
 
-    press(&mut rt, "picker/emoji/search");
     rt.paste("fire");
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.picker.emoji_query.text, "fire");
     press(&mut rt, "picker/emoji/uni/fire");
     assert!(rt.find("picker/modal").is_none());
     assert_eq!(rt.state.composer.text, "🔥");
@@ -151,7 +152,10 @@ fn sticker_picker_tab_lists_server_stickers_and_favorites() {
     for _ in 0..3 {
         rt.frame(1.0 / 60.0);
     }
-    assert!(rt.find("picker/sticker/item/s1").is_some());
+    let (x, y) = rt.find("picker/sticker/item/s1").unwrap();
+    rt.pointer_move(x, y);
+    super::settled(&mut rt, "picker/preview");
+    assert_eq!(rt.state.picker.hovered.as_deref(), Some("s1"));
 
     press(&mut rt, "picker/sticker/star/s1");
     assert!(rt.state.client.state().stickers.is_favorite_sticker("s1"));
@@ -232,4 +236,36 @@ fn category_jump_mounts_distant_rows_and_search_returns_to_the_top() {
     rt.paste("fire");
     press(&mut rt, "picker/emoji/uni/fire");
     assert_eq!(rt.state.composer.text, "🔥");
+}
+
+#[test]
+fn skin_tone_applies_to_supported_emoji_and_resets_to_default() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tone");
+    press(&mut rt, "picker/tone/3");
+    assert_eq!(rt.state.prefs.get::<u8>("emoji_skin_tone"), Some(3));
+    assert!(rt.find("picker/tone/3").is_none());
+    assert_eq!(icebreak_model::emoji::with_tone("👋", 3), "👋🏽");
+    assert_eq!(icebreak_model::emoji::with_tone("🔥", 3), "🔥");
+    press(&mut rt, "picker/tone");
+    press(&mut rt, "picker/tone/0");
+    assert_eq!(rt.state.prefs.get::<u8>("emoji_skin_tone"), Some(0));
+}
+
+#[test]
+fn desktop_picker_tab_switches_move_input_to_the_new_search() {
+    let mut rt = discord_room();
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/tab/gifs");
+    rt.frame(1. / 60.);
+    rt.paste("fire");
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.picker.gif_query.text, "fire");
+    press(&mut rt, "picker/tab/stickers");
+    rt.frame(1. / 60.);
+    rt.paste("wave");
+    rt.frame(1. / 60.);
+    assert_eq!(rt.state.picker.sticker_query.text, "wave");
+    assert!(rt.state.composer.text.is_empty());
 }

@@ -34,6 +34,7 @@ pub struct PickerUi {
     pub status_emoji: Option<String>,
     pub tab: PickerTab,
     pub hovered: Option<String>,
+    pub tones_open: bool,
     pub emoji_query: TextEdit,
     pub gif_query: TextEdit,
     pub told_gif_query: String,
@@ -53,6 +54,7 @@ impl Default for PickerUi {
             status_emoji: None,
             tab: PickerTab::Emoji,
             hovered: None,
+            tones_open: false,
             emoji_query: TextEdit::new(""),
             gif_query: TextEdit::new(""),
             told_gif_query: String::new(),
@@ -63,4 +65,14 @@ impl Default for PickerUi {
             shown_stickers: Vec::new(),
         }
     }
+}
+
+/// Reuse the server editor's permission checks and upload flow.
+pub fn open_emoji_settings(w: &mut crate::window::Window, server: String) {
+    use icebreak_app_state::{Action, SettingsAction};
+    use icebreak_protocol::chat::SettingsSection;
+    w.dispatch(Action::Settings(SettingsAction::OpenServerSettings(server)));
+    w.dispatch(Action::Settings(SettingsAction::ServerSettingsSection(
+        SettingsSection::Emoji,
+    )));
 }

@@ -74,7 +74,7 @@ impl Grid {
         self
     }
 
-    pub fn finish(self, w: &Window, footer: &str) -> El {
+    pub fn finish(self, w: &Window, footer: &str, preview: Option<El>) -> El {
         let look = &w.look;
         row().w_full().grow(1.0).min_h(0.0).child(self.rail).child(
             col()
@@ -100,12 +100,12 @@ impl Grid {
                         .px(12.0)
                         .items_center()
                         .fill(look.chat)
-                        .child(
-                            text(w.picker.hovered.as_deref().unwrap_or(footer))
+                        .child(preview.unwrap_or_else(|| {
+                            text(footer)
                                 .font(type_::MENU)
                                 .color(look.secondary)
-                                .truncate(),
-                        ),
+                                .truncate()
+                        })),
                 ),
         )
     }
@@ -154,4 +154,26 @@ pub fn describe(name: String) -> impl Fn(&mut Window, bool, &mut Tx) {
             w.picker.hovered = None;
         }
     }
+}
+
+pub(super) fn preview(w: &Window, image: Option<El>, name: &str, origin: Option<&str>) -> El {
+    let mut words = col()
+        .grow(1.)
+        .min_w(0.)
+        .child(text(name).font(type_::NAME).color(w.look.text).truncate());
+    if let Some(origin) = origin {
+        words = words.child(
+            text(icebreak_text::i18n::fill(tr("from {}"), &[&origin]))
+                .font(type_::SMALL)
+                .color(w.look.secondary)
+                .truncate(),
+        );
+    }
+    row()
+        .key("picker/preview")
+        .w_full()
+        .gap(8.)
+        .items_center()
+        .children(image.map(|img| img.size(32., 32.).radius(4.)))
+        .child(words)
 }

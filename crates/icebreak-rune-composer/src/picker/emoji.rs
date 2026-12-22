@@ -27,11 +27,13 @@ pub fn view(w: &Window) -> (El, El) {
         text_input(&w.picker.emoji_query, type_::ROW)
             .key("picker/emoji/search")
             .label(tr("Find an emoji"))
-            .placeholder(tr("Find an emoji"), look.faint)
+            .placeholder(tr("Find the perfect emoji"), look.faint)
             .align_y(Align::Center)
             .color(look.text)
             .on_edit(|w: &mut Window| &mut w.picker.emoji_query),
     );
+    let tone = w.prefs.get::<u8>("emoji_skin_tone").unwrap_or_default();
+    let search = super::tools::emoji_bar(w, search, tone);
     let query = w.picker.emoji_query.text.trim().to_ascii_lowercase();
     let sets = w.client.app.emoji_sets();
     let by_id: HashMap<_, _> = sets
@@ -90,7 +92,7 @@ pub fn view(w: &Window) -> (El, El) {
             let mut shown = false;
             for key in &keys {
                 let tile = if let Some(glyph) = names::unicode_glyph(key) {
-                    unicode_tile(look, glyph, glyph, &favorites, prefix)
+                    unicode_tile(look, glyph, glyph, &favorites, prefix, tone)
                 } else if let Some(e) = key.rsplit_once(':').and_then(|(_, id)| by_id.get(id)) {
                     custom_tile(w, e, &favorites, prefix)
                 } else {
@@ -118,7 +120,13 @@ pub fn view(w: &Window) -> (El, El) {
         }
         if shown {
             matched = true;
-            grid = grid.add(w, &set.server, initials(look, &set.server, 32.), cells);
+            grid = grid.add(
+                w,
+                &set.server,
+                w.icon(set.icon.as_deref(), 32., 16.)
+                    .unwrap_or_else(|| initials(look, &set.server, 32.)),
+                cells,
+            );
         }
     }
     let width = super::panel_width(w);
@@ -164,8 +172,9 @@ pub fn view(w: &Window) -> (El, El) {
                     let mut line = row().w_full().h(52.).gap(4.);
                     let offset = (index - start - 1) * columns;
                     for e in entries.iter().skip(offset).take(columns) {
-                        line =
-                            line.child(unicode_tile(&w.look, e.glyph, e.name, &favorites, "uni"));
+                        line = line.child(unicode_tile(
+                            &w.look, e.glyph, e.name, &favorites, "uni", tone,
+                        ));
                     }
                     line
                 },
@@ -191,7 +200,24 @@ pub fn view(w: &Window) -> (El, El) {
         PickerTarget::React(_) => tr("Pick an emoji to react with."),
         PickerTarget::Status => tr("Pick an emoji for your status."),
     };
-    (search, grid.finish(w, foot))
+    let preview = w.picker.hovered.as_deref().map(|hovered| {
+        if let Some(id) = hovered.strip_prefix("custom/") {
+            if let Some(emoji) = by_id.get(id) {
+                let origin = sets
+                    .iter()
+                    .find(|set| set.emoji.iter().any(|e| e.id == id))
+                    .map(|set| set.server.as_str());
+                let image = state
+                    .pictures
+                    .get(&emoji.picture)
+                    .and_then(|pic| pictures::image_as(pic, pictures::Kind::Emoji));
+                return grid::preview(w, image, &emoji.text, origin);
+            }
+            return grid::preview(w, None, foot, None);
+        }
+        grid::preview(w, None, hovered, None)
+    });
+    (search, grid.finish(w, foot, preview))
 }
 
 fn tile(look: &Look, button: El, star: El, name: String) -> El {
@@ -212,8 +238,11 @@ fn unicode_tile(
     name: &str,
     favorites: &Favorites,
     prefix: &str,
+    tone: u8,
 ) -> El {
     let stored = favorites.get(glyph).cloned();
+    let unnamed = name == glyph;
+    let glyph = names::with_tone(glyph, tone);
     let button = row()
         .key(format!("picker/emoji/{prefix}/{name}"))
         .label(name)
@@ -239,7 +268,7 @@ fn unicode_tile(
             }
         },
     );
-    let description = if name == glyph {
+    let description = if unnamed {
         format!("{glyph}  {}", names::shortcode(glyph))
     } else {
         format!("{glyph}  :{name}:")
@@ -258,7 +287,7 @@ fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str)
         .get(&e.picture)
         .and_then(|p| pictures::image_as(p, pictures::Kind::Emoji));
     let face = match pic {
-        Some(img) => img.size(32., 32.),
+        Some(img) => img.size(44., 44.),
         None => text(e.text.clone())
             .font(type_::SMALL)
             .color(look.secondary)
@@ -284,5 +313,5 @@ fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str)
             w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(id.clone())));
         },
     );
-    tile(look, button, star, e.text.clone())
+    tile(look, button, star, format!("custom/{}", e.id))
 }

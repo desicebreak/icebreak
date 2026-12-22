@@ -42,6 +42,22 @@ pub fn unicode_glyph(key: &str) -> Option<&'static str> {
         .or_else(|| regional_indicator(key).map(|(_, glyph)| glyph))
 }
 
+/// Apply the picker's preferred tone only to emoji with a matching variant.
+pub fn with_tone(glyph: &'static str, tone: u8) -> &'static str {
+    use emojis::SkinTone;
+    let tone = match tone {
+        1 => SkinTone::Light,
+        2 => SkinTone::MediumLight,
+        3 => SkinTone::Medium,
+        4 => SkinTone::MediumDark,
+        5 => SkinTone::Dark,
+        _ => return glyph,
+    };
+    emojis::get(glyph)
+        .and_then(|e| e.with_skin_tone(tone))
+        .map_or(glyph, emojis::Emoji::as_str)
+}
+
 /// The glyph for a Unicode shortcode.
 pub fn glyph_by_shortcode(name: &str) -> Option<&'static str> {
     let letter = name.strip_prefix("regional_indicator_");

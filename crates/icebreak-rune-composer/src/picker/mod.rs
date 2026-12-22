@@ -6,6 +6,7 @@ mod emoji;
 mod gifs;
 mod grid;
 mod stickers;
+mod tools;
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, GifPicture, PickerAction};
@@ -57,6 +58,7 @@ impl WindowPicker for Window {
 
     fn switch_picker_tab(&mut self, tab: PickerTab) {
         self.picker.hovered = None;
+        self.picker.tones_open = false;
         self.picker.tab = tab;
         match tab {
             PickerTab::Emoji => {
@@ -100,6 +102,7 @@ impl WindowPicker for Window {
         }
         self.picker.open = false;
         self.picker.hovered = None;
+        self.picker.tones_open = false;
         self.picker.emoji_query = TextEdit::new("");
         self.picker.target = PickerTarget::Composer;
         if self.client.state().gifs.open {
@@ -250,14 +253,16 @@ pub fn modal(w: &Window) -> El {
         tab == PickerTab::Emoji,
         PickerTab::Emoji,
     ));
-    let header = row()
+    let anchored = composer && !w.compact() && w.picker.composer_bounds.is_some();
+    let mut header = row()
         .w_full()
-        .h(56.0)
+        .h(if anchored { 59. } else { 56. })
         .px(16.0)
         .gap(8.0)
         .items_center()
-        .child(tabs)
-        .child(icons::icon_button(
+        .child(tabs);
+    if !anchored {
+        header = header.child(icons::icon_button(
             look,
             "picker/close",
             &icons::X,
@@ -267,7 +272,7 @@ pub fn modal(w: &Window) -> El {
                 w.close_picker();
             },
         ));
-
+    }
     let body = match tab {
         PickerTab::Emoji => emoji::view(w),
         PickerTab::Gifs => gifs::view(w),
@@ -293,7 +298,13 @@ pub fn modal(w: &Window) -> El {
         .radius(12.0)
         .fill(look.raised)
         .child(header)
-        .child(row().w_full().px(12.).pb(12.).child(body.0))
+        .child(
+            row()
+                .w_full()
+                .px(if anchored { 17. } else { 12. })
+                .pb(12.)
+                .child(body.0),
+        )
         .child(if tab == PickerTab::Gifs {
             col()
                 .key("picker/gif/scroll")
@@ -344,7 +355,19 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
         .radius(8.)
         .fill(if active { look.active } else { look.raised })
         .hover(look.hover)
-        .on_press(move |w: &mut Window| w.switch_picker_tab(tab))
+        .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+            w.switch_picker_tab(tab);
+            if !w.compact() && w.picker.target == PickerTarget::Composer {
+                tx.focus_when_shown(
+                    match tab {
+                        PickerTab::Emoji => "picker/emoji/search",
+                        PickerTab::Gifs => "picker/gif/search",
+                        PickerTab::Stickers => "picker/sticker/search",
+                    },
+                    false,
+                );
+            }
+        })
         .child(
             text(label)
                 .font(type_::MENU)
@@ -354,10 +377,17 @@ fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) 
 
 fn search(w: &Window, field: El) -> El {
     let look = &w.look;
+    let field = if !w.compact() && w.picker.target == PickerTarget::Composer {
+        field.autofocus()
+    } else {
+        field
+    };
     row()
         .grow(1.)
         .min_w(0.)
-        .h(44.)
+        .key("picker/search-box")
+        .h(40.)
+        .focus_within_ring(2., -2., look.accent)
         .border(1., look.line)
         .fill(look.field)
         .radius(8.)
@@ -365,7 +395,7 @@ fn search(w: &Window, field: El) -> El {
         .gap(8.)
         .px(10.)
         .child(icons::draw(&icons::SEARCH, 20., look.secondary))
-        .child(field.grow(1.).min_w(0.).h(42.))
+        .child(field.grow(1.).min_w(0.).h(38.))
 }
 
 pub(super) fn gif_pic(state: &icebreak_app_state::AppState, url: &str) -> Option<El> {

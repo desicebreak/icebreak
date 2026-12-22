@@ -11,6 +11,7 @@ use rune::{Align, El, col, row, text, text_input};
 
 use super::placeholder_box;
 use icebreak_rune_kit::{
+    icons,
     look::{Look, type_},
     pictures,
     widgets::initials,
@@ -72,15 +73,39 @@ pub fn view(w: &Window) -> (El, El) {
     }
 
     let mut groups = Grid::new(w);
+    let mut preview = None;
     for collection in collections {
-        let mut grid = row().w_full().gap(8.0).flex_wrap();
+        let face = match collection.id {
+            "favorites" => icons::draw(&icons::STAR_FILLED, 20., look.secondary),
+            "frequent" => icons::draw(&icons::CLOCK, 20., look.secondary),
+            _ => state
+                .servers
+                .iter()
+                .find(|server| server.id == collection.id)
+                .and_then(|server| w.icon(server.icon.as_deref(), 32., 16.))
+                .or_else(|| {
+                    let (cover, _) = collection
+                        .stickers
+                        .iter()
+                        .find(|(sticker, _)| sticker.id == collection.cover)
+                        .or_else(|| collection.stickers.first())?;
+                    sticker_picture(state, &cover.picture).map(|img| img.size(32., 32.).radius(6.))
+                })
+                .unwrap_or_else(|| initials(look, collection.name, 32.)),
+        };
+        let mut grid = row().w_full().gap(14.).flex_wrap();
         for (sticker, usable) in collection.stickers {
-            let pic = match state.stickers.pictures.get(&sticker.picture) {
-                Some(StickerPicture::Shown(picture)) => {
-                    pictures::image_as(picture, pictures::Kind::Sticker)
-                }
-                _ => None,
-            };
+            let pic = sticker_picture(state, &sticker.picture);
+            if w.picker.hovered.as_deref() == Some(sticker.id.as_str()) {
+                let origin =
+                    (!matches!(collection.id, "favorites" | "frequent")).then_some(collection.name);
+                preview = Some(grid::preview(
+                    w,
+                    sticker_picture(state, &sticker.picture),
+                    &sticker.name,
+                    origin,
+                ));
+            }
             let is_fav = state.stickers.is_favorite_sticker(&sticker.id);
             grid = grid.child(sticker_tile(
                 look,
@@ -91,17 +116,21 @@ pub fn view(w: &Window) -> (El, El) {
                 pic,
             ));
         }
-        groups = groups.add(
-            w,
-            collection.name,
-            initials(look, collection.name, 32.),
-            grid,
-        );
+        groups = groups.add(w, collection.name, face, grid);
     }
     (
         search,
-        sections.child(groups.finish(w, tr("Click a sticker to send it."))),
+        sections.child(groups.finish(w, tr("Click a sticker to send it."), preview)),
     )
+}
+
+fn sticker_picture(state: &AppState, url: &str) -> Option<El> {
+    match state.stickers.pictures.get(url) {
+        Some(StickerPicture::Shown(picture)) => {
+            pictures::image_as(picture, pictures::Kind::Sticker)
+        }
+        _ => None,
+    }
 }
 
 fn sticker_tile(
@@ -120,8 +149,8 @@ fn sticker_tile(
         format!("🔒 {name}")
     };
     let preview = match pic {
-        Some(img) => img.size(TILE - 12.0, TILE - 12.0).radius(6.0).label(name),
-        None => placeholder_box(look, &label, TILE - 12.0, TILE - 12.0),
+        Some(img) => img.size(TILE, TILE).radius(6.0).label(name),
+        None => placeholder_box(look, &label, TILE, TILE),
     };
     let mut click = col()
         .key(format!("picker/sticker/item/{id}"))
@@ -145,7 +174,7 @@ fn sticker_tile(
     col()
         .size(TILE, TILE)
         .hover_group()
-        .on_hover_change(grid::describe(label))
+        .on_hover_change(grid::describe(id.to_owned()))
         .child(click)
         .child(
             grid::favorite(

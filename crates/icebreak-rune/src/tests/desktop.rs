@@ -197,7 +197,15 @@ fn desktop_chat_and_overlays_align_with_the_window_and_input() {
     assert_eq!([width, height], [498.0, 486.0]);
     assert_eq!(x + width, input[0] + input[2] - 24.0);
     assert_eq!(y + height, input[1] - 8.0);
-    super::press(&mut runtime, "picker/close");
+    assert!(runtime.find("picker/close").is_none());
+    let [sx, sy, sw, sh] = bounds(&runtime, "picker/search-box");
+    assert_eq!([sx, sy, sh], [x + 17., y + 59., 40.]);
+    assert!(sw <= width - 34.);
+    runtime.key(rune::KeyEvent {
+        key: rune::Key::Escape,
+        mods: rune::Mods::default(),
+    });
+    runtime.frame(1. / 60.);
     super::press(&mut runtime, "account/settings");
     assert_eq!(bounds(&runtime, "settings"), [40.0, 40.0, 1040.0, 680.0]);
 }

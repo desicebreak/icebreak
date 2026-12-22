@@ -367,6 +367,11 @@ Saved by Settings and not read by the Rune window yet, with why:
   window; invite and thread cards; delivery states (Sending, Not sent with
   Retry/Cancel), ephemeral and forwarded lines, and the emoji picker's
   targets (composer, a reaction, a status).
+- The desktop composer picker focuses search when a tab opens. Escape or
+  a click outside closes it. The hand beside emoji search sets the preferred
+  skin tone for supported emoji. Add Emoji opens the server’s Emoji settings
+  when the account can create or manage expressions there. Hovering a custom
+  emoji or sticker shows its artwork and source in the footer.
 - Message bodies, embeds & bot components: shared Markdown parser with
   headings, quotes, lists, inline styles, fenced code, coloured mentions,
   spoilers, blocked/ignored reveals, link confirmation, and interactive bot
