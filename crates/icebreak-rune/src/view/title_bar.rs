@@ -129,7 +129,7 @@ fn place(w: &Window, workspace: bool) -> El {
     } else {
         w.look.faint
     };
-    let face = workspace.then(|| place_face(w, &name));
+    let face = workspace.then(|| place_face(w, &name, friends));
     row()
         .key("title-bar/place")
         .min_w(0.0)
@@ -145,8 +145,9 @@ fn place(w: &Window, workspace: bool) -> El {
         )
 }
 
-/// The open server's icon, or its initial; elsewhere a chat bubble.
-fn place_face(w: &Window, name: &str) -> El {
+/// The open server's icon, or its initial; the Friends page's
+/// people, and elsewhere a chat bubble.
+fn place_face(w: &Window, name: &str, friends: bool) -> El {
     let state = w.client.state();
     let server = match &state.navigation {
         Navigation::Server(id) => state.servers.iter().find(|server| server.id == *id),
@@ -157,7 +158,14 @@ fn place_face(w: &Window, name: &str) -> El {
             .icon(server.icon.as_deref(), 14.0, 7.0)
             .unwrap_or_else(|| initials(&w.look, name, 14.0))
             .key("title-bar/server-icon"),
-        None => icons::draw(&icons::MESSAGE_CIRCLE, 16.0, w.look.secondary),
+        None => {
+            let face = if friends {
+                &icons::FRIENDS
+            } else {
+                &icons::MESSAGE_CIRCLE
+            };
+            icons::draw(face, 16.0, w.look.secondary)
+        }
     }
 }
 
