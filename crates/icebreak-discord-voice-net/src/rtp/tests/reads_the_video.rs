@@ -452,4 +452,11 @@ pub(super) fn sender_reports_say_when_a_timestamp_was() {
     assert_eq!(word(8), 2_208_988_801);
     assert_eq!(word(12), 1 << 31, "half a second");
     assert_eq!((word(16), word(20), word(24)), (90_000, 12, 3400));
+    let read = SenderReport {
+        ssrc: 7,
+        ntp: 2_208_988_801 << 32 | 1 << 31,
+        rtp: 90_000,
+    };
+    assert_eq!(sender_times(&report), [read]);
+    assert_eq!(sender_times(&report[..19]), [], "cut short");
 }

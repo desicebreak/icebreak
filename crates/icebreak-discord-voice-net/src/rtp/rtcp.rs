@@ -355,19 +355,41 @@ pub fn round_trip(
     received.checked_duration_since(sent)?.checked_sub(held)
 }
 
+/// What a sender report says of its SSRC's clock: that it read `rtp` at
+/// `ntp`, seconds since 1900 in 32.32 fixed point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SenderReport {
+    pub ssrc: u32,
+    pub ntp: u64,
+    pub rtp: u32,
+}
+
 /// The sender reports in a decrypted compound RTCP packet: each sender's
 /// SSRC and the middle 32 bits of its NTP time, which a receiver report
 /// echoes.
-pub fn sender_reports(mut rtcp: &[u8]) -> Vec<(u32, u32)> {
+pub fn sender_reports(rtcp: &[u8]) -> Vec<(u32, u32)> {
+    sender_times(rtcp)
+        .into_iter()
+        .map(|report| (report.ssrc, (report.ntp >> 16) as u32))
+        .collect()
+}
+
+/// The sender reports in a decrypted compound RTCP packet.
+pub fn sender_times(mut rtcp: &[u8]) -> Vec<SenderReport> {
     let mut reports = vec![];
     while rtcp.len() >= 4 {
         let length = (usize::from(u16::from_be_bytes([rtcp[2], rtcp[3]])) + 1) * 4;
         if rtcp[1] == 200
-            && let Some(header) = rtcp.get(4..16)
+            && let Some(header) = rtcp.get(4..20)
         {
-            let sender = u32::from_be_bytes([header[0], header[1], header[2], header[3]]);
-            let middle = u32::from_be_bytes([header[6], header[7], header[8], header[9]]);
-            reports.push((sender, middle));
+            let word = |at: usize| {
+                u32::from_be_bytes([header[at], header[at + 1], header[at + 2], header[at + 3]])
+            };
+            reports.push(SenderReport {
+                ssrc: word(0),
+                ntp: u64::from(word(4)) << 32 | u64::from(word(8)),
+                rtp: word(12),
+            });
         }
         rtcp = rtcp.get(length..).unwrap_or_default();
     }
