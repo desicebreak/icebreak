@@ -89,26 +89,27 @@ the name when available. Group DMs show the member count there.
 Hovering or selecting a conversation reveals the same Close DM or Leave
 Group action as its menu. Leaving a group requires confirmation.
 
-The server sidebar (`crates/icebreak-rune-nav/src/channels.rs`) shows
-the server name, which opens the server's menu, then its pinned channels,
-then each category's heading and channels. A category folds on a click,
-keeping the open channel, unread ones and busy voice channels, as
-Discord's does; under the pointer its heading offers a "+" that makes a
-channel in it, where this account may. A channel's row shows its kind's
-icon, its unread mark at the sidebar's edge, its mentions, and muted or
-locked faint; a forum's row counts its unread posts in a bold number
-where a text channel's mentions go, and its badge the mentions in its posts
-(the row alone: the server's badge counts each post already). Listed threads
-and forum posts have a curved connector under the parent channel's icon.
-Its 2 px stem starts one pixel below the parent row and spans the gaps
-between threads. The arms are 2 px thick and curve into the stem. The
-last arm ends the stem with a taller outer bend. A channel's row under
-the pointer or while selected offers Create invite, to that
-channel, for those who may invite. A capped Discord voice channel shows
-Discord's limit pill, who is in it against its limit, zero-padded (`03`
-then `04` on a stronger ground), in the subtle ink even when full; not on
-the open channel nor where this account may not connect, a mention badge
-takes its place, and it takes the call's clock's. A busy
+The server sidebar (`crates/icebreak-rune-nav/src/channels.rs`) opens
+the server menu from the name or chevron. Pinned channels come before
+categories, including visible empty categories. Click a heading to
+collapse it or right-click for its menu. The list keeps the selected
+channel, unread channels, mentions and busy voice rooms visible. The
+window saves folds under `collapsed` by server and category ID and
+publishes the IDs to plugins. Where permitted, the + opens channel
+creation inside that category.
+
+Channel icons distinguish rules, announcements, media, stage, voice,
+forums and text, including locks and age restrictions. Unread channels
+have a mark on the left edge. Consecutive threads and forum posts connect
+to their parent with a curved branch. The forum row counts unread posts
+and includes their mentions without changing the server badge.
+
+Hovering or selecting a channel reveals its available actions, including
+Create invite and Open chat for a voice channel with readable messages.
+Open chat leaves the voice connection alone. A capped voice channel
+shows occupancy and limit side by side, such as 03 and 04. This pill
+stays off selected or locked rooms and gives way to a mention badge.
+A busy
 voice channel lists who is in it (the call this
 account is in, in the call's order: this account first; this account in
 the call from another client dimmed until pointed at, without its marks,

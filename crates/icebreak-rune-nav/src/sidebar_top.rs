@@ -96,7 +96,7 @@ pub fn invite_button(w: &Window, server: &str) -> Option<El> {
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::Place(PlaceAction::OpenInvite(id.clone())));
                 })
-                .child(rune::icon(&icons::USER, 16.0).color(look.secondary))
+                .child(rune::icon(&icons::USER_PLUS, 18.0).color(look.secondary))
         })
 }
 
@@ -107,7 +107,12 @@ pub fn server_top(w: &Window) -> Option<El> {
         return None;
     };
     let server = w.client.state().servers.iter().find(|s| s.id == *id)?;
-    let mut top = col().key("sidebar/server-top").w_full().px(8.0).gap(6.0);
+    let mut top = col()
+        .key("sidebar/server-top")
+        .w_full()
+        .px(12.0)
+        .pt(10.)
+        .gap(4.0);
     let mut any = false;
     if let Some(boosts) = server.boosts {
         top = top.child(boost_goal(w, boosts));
@@ -196,8 +201,8 @@ fn link(
         .focusable(true)
         .w_full()
         .h(32.0)
-        .px(8.0)
-        .gap(8.0)
+        .px(4.0)
+        .gap(10.0)
         .items_center()
         .radius(6.0)
         .fill(if active { look.active } else { look.sidebar })

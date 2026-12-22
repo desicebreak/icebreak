@@ -299,3 +299,23 @@ fn the_dock_keeps_its_buttons_inside_it_in_a_discord_call() {
         );
     }
 }
+
+#[test]
+fn the_sidebar_opens_voice_chat_without_joining_and_shows_its_limit() {
+    let mut rt = preview();
+    let state = &mut rt.state.client.app.state;
+    let room = Arc::make_mut(state.rooms.iter_mut().find(|room| room.voice).unwrap());
+    room.network = icebreak_model::network::Network::Discord;
+    room.voice_limit = std::num::NonZeroU8::new(4);
+    let id = room.id.clone();
+    state.list_changes += 1;
+    rt.invalidate();
+    let (x, y) = super::settled(&mut rt, &id);
+    assert!(rt.find("row/voice-limit").is_some());
+    rt.pointer_move(x, y);
+    press(&mut rt, "row/chat");
+    let state = rt.state.client.state();
+    assert_eq!(state.selected.as_ref(), Some(&id));
+    assert!(state.voice_chat);
+    assert!(!state.voice.active());
+}

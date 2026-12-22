@@ -1,6 +1,6 @@
 //! Navigation shortcuts and conversation details on the DM home.
 use super::*;
-use icebreak_app_state::MenuChoice;
+use icebreak_app_state::{MenuChoice, PlaceAction};
 use icebreak_rune_kit::widgets::{avatar, group_avatar};
 use icebreak_text::i18n::fill;
 

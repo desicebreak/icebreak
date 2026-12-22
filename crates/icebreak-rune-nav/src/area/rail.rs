@@ -20,12 +20,13 @@ pub fn escape(_w: &mut Window, _layer: Layer) -> bool {
 
 /// True when the rail's rows changed.
 pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
-    if !std::mem::replace(&mut w.areas.rail.started, true)
-        && let Some(open) = w.prefs.value::<BTreeSet<String>>("open_folders")
-        && !open.is_empty()
-    {
-        // The folders left open at the last start.
-        w.dispatch(Action::OpenFolders(open.into_iter().collect()));
+    if !std::mem::replace(&mut w.areas.rail.started, true) {
+        if let Some(open) = w.prefs.value::<BTreeSet<String>>("open_folders")
+            && !open.is_empty()
+        {
+            w.dispatch(Action::OpenFolders(open.into_iter().collect()));
+        }
+        crate::channels::category::restore(w);
     }
     let revision = w.prefs.revision();
     if w.areas.rail.read_at != Some(revision) {

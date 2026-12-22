@@ -42,12 +42,9 @@ fn alt_only(mods: Mods) -> bool {
 
 /// `item`, a sidebar room's row, hearing the pointer for peeking while the
 /// setting is on.
-pub fn track(w: &Window, item: El, id: std::rc::Rc<str>, direct: bool) -> El {
+pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
     let enabled = w.prefs.flag("peek_channels", false);
-    if !enabled && !direct {
-        return item;
-    }
-    // DMs also use the hovered row for Close, even with peeking off.
+    // Row actions also use this pointer state with peeking off.
     let item = item.on_hover_change(move |w: &mut Window, over: bool, tx: &mut Tx| {
         let peek = &mut w.areas.server_admin.peek;
         if over {
