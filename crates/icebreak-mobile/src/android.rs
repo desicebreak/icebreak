@@ -2,7 +2,9 @@
 //! [`Java_dev_icebreak_IcebreakActivity_initialize`] with what only Java has,
 //! then runs [`start`] when its view is ready.
 
-use std::{mem::ManuallyDrop, path::PathBuf, sync::OnceLock};
+use std::{
+    fs::Permissions, mem::ManuallyDrop, os::unix::fs::PermissionsExt, path::PathBuf, sync::OnceLock,
+};
 
 use jni::{
     JNIEnv, JavaVM,
@@ -78,6 +80,11 @@ fn start() {
             return;
         }
     };
+    // Android makes `filesDir` 0771, and the Matrix session store takes only
+    // a folder its owner alone can open.
+    if let Err(error) = std::fs::set_permissions(&root, Permissions::from_mode(0o700)) {
+        tracing::warn!(%error, "could not make the data folder private");
+    }
     if let Err(error) = crate::run(root) {
         tracing::error!("Icebreak stopped: {error:#}");
     }
