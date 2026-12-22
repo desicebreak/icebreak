@@ -23,6 +23,7 @@ mod code_blocks;
 mod commands;
 mod ctrl_chords;
 mod desktop;
+mod friends_page;
 mod interactions;
 mod keybinds;
 mod link_dialogs;

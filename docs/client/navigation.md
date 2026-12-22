@@ -89,6 +89,12 @@ the name when available. Group DMs show the member count there.
 Hovering or selecting a conversation reveals the same Close DM or Leave
 Group action as its menu. Leaving a group requires confirmation.
 
+The DM home comes back as it was left: on the conversation open there.
+If a screen such as Friends was open over it, none was opened yet, or that
+conversation is gone, it shows the friends list.
+Hovering or selecting a conversation reveals the same Close DM or Leave
+Group action as its menu. Leaving a group requires confirmation.
+
 The server sidebar (`crates/icebreak-rune-nav/src/channels.rs`) opens
 the server menu from the name or chevron. Pinned channels come before
 categories, including visible empty categories. Click a heading to
