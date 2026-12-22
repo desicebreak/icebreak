@@ -4966,7 +4966,10 @@ dependencies = [
  "async-io",
  "cc",
  "cros-libva",
+ "jni 0.21.1",
  "libloading",
+ "ndk",
+ "ndk-context",
  "pipewire",
  "pkg-config",
  "rune-wgsl",
@@ -7307,6 +7310,7 @@ dependencies = [
  "log",
  "ndk-sys",
  "num_enum",
+ "raw-window-handle",
  "thiserror 1.0.69",
 ]
 
