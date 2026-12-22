@@ -184,14 +184,31 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   Connection shows a ping graph for the last five minutes, the average and
   last ping, the Discord voice server’s name and packet loss. Privacy, while the call is end-to-end
   encrypted with someone else in it, the voice privacy code in groups of
-  five with Copy; Stream, while this account's screen is live, its
-  encoder, codec, what's captured, size, bitrate sent and aimed for,
-  keyframes asked for and packets sent and resent, and while it watches
-  streams, the first one's decoder, codec, size, bitrate received, packets lost and
-  resent and frames dropped, with "Copy diagnostics" for all of it as text;
-  and how the call is secured. What they show is copied
-  out of the call only while they or the tooltip show, again each second.
-  Their words and graph are the core's `call_details`.
+  five with Copy; Stream (below); and how the call is secured. What they
+  show is copied out of the call only while they or the tooltip show, again
+  each second. Their words and graph are the core's `call_details`.
+- The Stream tab says what a bug report needs about a share or a watched
+  stream, and "Copy diagnostics" puts it all on the clipboard as text, in
+  English whatever the window speaks; in a short window the rows scroll
+  above that button. It holds no name, id, address or
+  token: what's captured is its size and "screen", "window", "camera" or
+  "test pattern", never a title. A row nothing gave a value isn't listed.
+  While this account's screen is live: the encoder and whether the GPU
+  runs it, as the worker says; the GPU (Linux's render node with its
+  driver or device name, or the card a Windows share captures and encodes
+  on while it stays on the card); why a Windows share left the card's
+  path; codec, what's captured, size, bitrate sent and aimed for, frames
+  not encoded because sending was backed up, keyframes asked for, packets
+  sent and resent; while sound is shared, how much of it waits to be
+  mixed and how much was dropped since its capture started; and how the
+  window gets the share's own preview (the GPU's buffers, or copies).
+  While this account watches streams, for the first one: the decoder and
+  its GPU, codec, size, bitrate received, packets lost and resent, frames
+  dropped, how far the picture is from the sound ("ahead" or "behind",
+  Unknown while it can't be known), late pictures skipped since watching
+  began, and how the pictures reach the window. An encoder's optional
+  settings aren't listed: none is retried without one, so a refused one
+  fails the encoder, and another takes over.
 - A DM's call (`dm.rs`) shows above its messages, taking more room
   while a tile is large: the stage and controls while in it, else who is
   in it with Join the call, or Accept and Decline while it rings. A call

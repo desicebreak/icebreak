@@ -637,6 +637,10 @@ msgstr "Icebreakを使用しなくなった後10分経過時、Discordの設定�
 msgid "Age-Restricted Channel"
 msgstr "年齢制限のあるチャンネル"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr "目標："
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "全て表示"
@@ -1709,6 +1713,10 @@ msgstr "フレンド申請をキャンセル"
 msgid "Cancel reply"
 msgstr "返信をキャンセル"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr "キャプチャ対象："
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr "メッセージの下にリンク、動画、ボットのカードを表示。リンクされた画像も表示されます。"
@@ -2053,6 +2061,10 @@ msgstr "{}を閉じる"
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr "ウィンドウを閉じてもIcebreakはシステムトレイで実行され、呼び出しは継続します。"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr "コーデック："
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr "折りたたみ"
@@ -2156,6 +2168,10 @@ msgstr "コピーされました"
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
 msgstr "テーマをクリップボードにコピーしました。"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
+msgstr "メモリ経由でコピー"
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copy"
@@ -2580,6 +2596,10 @@ msgstr "認証を解除中..."
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
 msgstr "拒否"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
+msgstr "デコーダー："
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "DeepFilterNet"
@@ -3189,6 +3209,10 @@ msgstr "有効"
 msgid "Encode streams with the GPU"
 msgstr "GPUでストリームをエンコード"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr "エンコーダー："
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr "投票を終了する"
@@ -3659,6 +3683,14 @@ msgstr "転送済み"
 msgid "Frame rate"
 msgstr "フレームレート"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr "ドロップしたフレーム："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr "スキップしたフレーム（送信の詰まり）："
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr "無料スロット"
@@ -3835,9 +3867,17 @@ msgstr "設定を開く"
 msgid "Got It"
 msgstr "分かった"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr "GPU バッファ"
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
 msgstr "このストリームではGPUエンコーディングが利用できません。CPU上でH.264を使用しています。"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
+msgstr "GPU："
 
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Gradient"
@@ -4603,6 +4643,14 @@ msgstr "キー割り当て"
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr "任意のアプリからのミュート、デイフ、または発話にキー割り当てを設定。1つを追加し、そのキー割り当てを設定し、キーを記録します。"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr "要求したキーフレーム："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr "視聴者が要求したキーフレーム："
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr "キック"
@@ -4651,6 +4699,10 @@ msgstr "最近のping："
 msgid "Last {weekday} at {time}"
 msgstr "先週の{weekday} {time}"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr "スキップした遅延画像："
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "軽量"
@@ -4698,6 +4750,10 @@ msgstr "Icebreakを離れます"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
 msgstr "音声を離しています..."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
+msgstr "GPU の経路から離脱："
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
 msgid "Less"
@@ -6375,6 +6431,26 @@ msgstr "概要"
 msgid "Packets"
 msgstr "パケット"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr "失われたパケット："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr "受信したパケット："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr "あなたに再送されたパケット："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr "再送したパケット："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr "送信したパケット："
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "{1} ページの {0} ページ目"
@@ -6492,9 +6568,17 @@ msgstr "反応するエモジを選択してください。"
 msgid "Picked in the system's dialog"
 msgstr "システムのダイアログで選択されました"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr "音声に対する映像："
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
 msgstr "写真"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
+msgstr "ウィンドウへの画像："
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Pin"
@@ -6876,6 +6960,10 @@ msgstr "通話の準備はＯＫ？"
 msgid "Reason (optional)"
 msgstr "理由（任意）"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr "受信中："
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
@@ -7172,6 +7260,10 @@ msgstr "初期設定に戻す"
 msgid "Resolution"
 msgstr "解像度"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr "解像度："
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr "招待を開いています"
@@ -7339,6 +7431,18 @@ msgstr "サイエンス&テクノロジー"
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
 msgstr "画面"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr "画面キャプチャが開始しませんでした"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr "画面キャプチャから画像が得られませんでした"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
+msgstr "画面キャプチャが停止しました"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
@@ -7604,6 +7708,10 @@ msgstr "このデバイスが認証されるまで送信はロックされてい
 msgid "Sending..."
 msgstr "送信中..."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr "送信中："
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr "送信中…"
@@ -7763,6 +7871,14 @@ msgstr "ゲームの共有"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "画面を共有する"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr "破棄された共有音声："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
+msgstr "待機中の共有音声："
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
@@ -8260,6 +8376,10 @@ msgstr "複数のストリームを視聴開始"
 msgid "Started by "
 msgstr "開始者 "
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr "開始中"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr "開始と終了"
@@ -8671,6 +8791,14 @@ msgstr "一部のユーザーがプロフィールカードの周りに配置す
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
 msgstr "冷たい光がぼんやりとしたものに差し込む。"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr "GPU が画像を変換できませんでした"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
+msgstr "GPU のエンコーダーが失敗しました"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
@@ -9088,6 +9216,10 @@ msgstr "Reduced Motion設定のため、この設定は自動的に無効にな�
 msgid "This stream's video can't be decoded on this computer."
 msgstr "この配信の動画は、このコンピュータではデコードできません。"
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "この配信の動画は、スマートフォンではまだ再生できません。"
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Icebreak の次回起動時に反映されます。"
@@ -9412,7 +9544,7 @@ msgstr "無視を解除"
 msgid "Uninstall"
 msgstr "アンインストール"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr "不明"
 
@@ -9891,6 +10023,10 @@ msgstr "ビデオとストリーミング"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "動画にはGPUレンダラーが必要です。「設定 → 詳細設定」で「GPUでレンダリング」をオンにしてください。"
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "動画は、スマートフォンではまだ再生できません。"
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"
@@ -10629,6 +10765,10 @@ msgstr "{0}/{1} ブースト"
 msgid "{0}:{1}:{2} elapsed"
 msgstr "{0}:{1}:{2} が経過"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr "{0}×{1}、{2} fps"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr "{day} {time}"
@@ -10888,6 +11028,14 @@ msgstr "{} メンバー"
 msgid "{} min"
 msgstr "{} 分"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr "{} ms 先行"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr "{} ms 遅れ"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr "新着メッセージ {} 件"
@@ -10895,6 +11043,14 @@ msgstr "新着メッセージ {} 件"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
 msgstr "新着メッセージ {} 件"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr "CPU 上の {}"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
+msgstr "GPU 上の {}"
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "{} Online"

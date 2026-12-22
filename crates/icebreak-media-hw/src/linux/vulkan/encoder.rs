@@ -21,10 +21,10 @@ use super::{
 };
 use crate::{GpuFrame, HwEncoder, VideoCodec, frame::Shared, linux::nodes::RenderNode};
 
-/// The longest run of frames before the encoder makes a keyframe of its
-/// own: three seconds at the fastest share, as VA-API's encoder does.
-/// Discord asks for one whenever a viewer joins.
-const KEYFRAME_EVERY: u32 = 360;
+/// The seconds after which the encoder makes a keyframe of its own. Whoever
+/// receives the stream asks for one when a viewer joins or loses a picture;
+/// this is for a request that got lost.
+const KEYFRAME_SECONDS: u32 = 30;
 
 /// Encodes one codec through Vulkan Video on one GPU, from DMA-BUFs of any
 /// size to pictures of the stream's.
@@ -119,7 +119,7 @@ impl VulkanEncoder {
             wanted: Rate {
                 kbps,
                 fps: fps.max(1),
-                gop: KEYFRAME_EVERY,
+                gop: fps.max(1) * KEYFRAME_SECONDS,
             },
         })
     }
@@ -210,7 +210,7 @@ impl VulkanEncoder {
     }
 
     fn run(&mut self, source: Source<'_>, keyframe: bool, out: &mut Vec<u8>) -> Result<bool> {
-        let key = keyframe || self.fresh || self.index >= KEYFRAME_EVERY;
+        let key = keyframe || self.fresh || self.index >= self.wanted.gop;
         if key {
             self.index = 0;
             self.key_id = self.key_id.wrapping_add(1);

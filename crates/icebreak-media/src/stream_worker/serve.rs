@@ -1,5 +1,7 @@
 use super::*;
 
+use std::process::Command;
+
 /// Tells Windows this process works in the displays' own pixels. Windows
 /// gives a process that doesn't say so the pointer's place, and the screens'
 /// places, scaled down by the display's scale, while a shared screen's
@@ -80,6 +82,8 @@ pub fn run() -> Result<()> {
     Ok(())
 }
 
+/// A worker process's side of its pipes: reads the job from `input`, then
+/// controls, until a stop line or the end of input, and runs the job.
 pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(Report)) {
     let mut line = String::new();
     let job = match input.read_line(&mut line) {
@@ -87,6 +91,15 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             serde_json::from_str::<Job>(&line).map_err(|error| anyhow!("unknown job: {error}"))
         }
         Err(error) => Err(error.into()),
+    };
+    let job = match job {
+        Ok(job) => job,
+        Err(error) => {
+            report(Report::Ended {
+                error: Some(format!("{error:#}")),
+            });
+            return;
+        }
     };
     let stop = Arc::new(AtomicBool::new(false));
     let stopper = stop.clone();
@@ -107,10 +120,41 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
         }
         stopper.store(true, Ordering::Relaxed);
     });
+    work(job, None, received, &stop, report);
+}
+
+/// Runs `job` until it ends or `stop` is set, reporting what it does and
+/// last [`Report::Ended`]. Its frames go to `writer`, or to the file the job
+/// names when a process has none.
+pub(super) fn work(
+    job: Job,
+    writer: Option<Writer>,
+    controls: channel::Receiver<Control>,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(Report),
+) {
     // While it shares or watches, Windows must not park this process, and its
     // timer has to wake the pacing every millisecond rather than every 15.6.
     let _full_speed = icebreak_audio::audio_io::FullSpeed::hold();
-    let result = job.and_then(|job| match job {
+    let result = perform(job, writer, controls, stop, report);
+    report(Report::Ended {
+        error: result.err().map(|error| format!("{error:#}")),
+    });
+}
+
+/// [`work`]'s job itself.
+fn perform(
+    job: Job,
+    writer: Option<Writer>,
+    controls: channel::Receiver<Control>,
+    stop: &AtomicBool,
+    report: &mut dyn FnMut(Report),
+) -> Result<()> {
+    let frames_at = |path: &std::path::Path| match writer {
+        Some(writer) => Ok(writer),
+        None => Writer::open(path),
+    };
+    match job {
         Job::Share {
             source,
             hide_cursor,
@@ -133,8 +177,8 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             let _ = (effort, hardware);
             let fps = share_fps(fps);
             let sink = Sink {
-                writer: Writer::open(&frames)?,
-                controls: received,
+                writer: frames_at(&frames)?,
+                controls,
                 server: None,
                 sound: if source == Source::TestPattern {
                     StreamAudio::Off
@@ -159,23 +203,19 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 thumbnail: None,
                 lost: None,
                 captured: None,
+                left_card: None,
+                delivery: None,
+                adapter: None,
             };
             report(Report::Ready);
             // On Linux everything shared encodes on a GPU, or not at all.
             #[cfg(target_os = "linux")]
-            let shared = gpu_share::start(
-                source,
-                found,
-                gpu.as_ref(),
-                sink,
-                hide_cursor,
-                &stop,
-                report,
-            );
+            let shared =
+                gpu_share::start(source, found, gpu.as_ref(), sink, hide_cursor, stop, report);
             #[cfg(not(target_os = "linux"))]
             let shared = match source {
-                Source::TestPattern => test_pattern(sink, &stop, report),
-                source => share_screen(source, sink, hide_cursor, &stop, report),
+                Source::TestPattern => test_pattern(sink, stop, report),
+                source => share_screen(source, sink, hide_cursor, stop, report),
             };
             shared
         }
@@ -190,21 +230,21 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             gpu,
             sound_only,
         } => {
-            let writer = Writer::open(&frames)?;
+            let writer = frames_at(&frames)?;
             report(Report::Ready);
             let hearing = Arc::new(AtomicBool::new(!deafened));
             let sound = Sound {
                 speakers,
                 hearing,
                 volume: Arc::new(stream_audio::Volume::new(volume)),
-                controls: received,
+                controls,
             };
             let shows = Shows {
                 bounds: (width, height),
                 gpu,
                 sound_only,
             };
-            watch(server, writer, shows, sound, &stop, report)
+            watch(server, writer, shows, sound, stop, report)
         }
         Job::Play {
             file,
@@ -216,7 +256,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             volume,
             audio,
         } => {
-            let writer = Writer::open(&frames)?;
+            let writer = frames_at(&frames)?;
             report(Report::Ready);
             let job = crate::video_player::Playing {
                 path: file,
@@ -228,7 +268,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 speakers,
                 volume,
             };
-            crate::video_player::play(job, writer, received, &stop, report)
+            crate::video_player::play(job, writer, controls, stop, report)
         }
         Job::Glance {
             screens,
@@ -237,11 +277,8 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             height,
         } => {
             report(Report::Ready);
-            glance(&screens, &windows, width, height, &stop, report);
+            glance(&screens, &windows, width, height, stop, report);
             Ok(())
         }
-    });
-    report(Report::Ended {
-        error: result.err().map(|error| format!("{error:#}")),
-    });
+    }
 }

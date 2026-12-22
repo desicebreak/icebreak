@@ -4617,6 +4617,7 @@ dependencies = [
  "sha2 0.11.3",
  "sonora",
  "ssip-client",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -4941,6 +4942,7 @@ dependencies = [
  "pkg-config",
  "png",
  "resvg",
+ "rune-audio",
  "serde",
  "serde_json",
  "tempfile",
@@ -9696,6 +9698,11 @@ dependencies = [
 
 [[package]]
 name = "rune-alloc"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
+
+[[package]]
+name = "rune-audio"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=158edb00bcd15de5f28a074ae723ea326960504d#158edb00bcd15de5f28a074ae723ea326960504d"
 

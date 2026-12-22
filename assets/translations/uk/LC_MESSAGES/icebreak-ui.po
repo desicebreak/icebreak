@@ -641,6 +641,10 @@ msgstr "Після 10 хвилин без використання Icebreak, я�
 msgid "Age-Restricted Channel"
 msgstr "Канал з віковим обмеженням"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr "Цільовий бітрейт:"
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "Усі"
@@ -1713,6 +1717,10 @@ msgstr "Скасувати запит на дружбу"
 msgid "Cancel reply"
 msgstr "Скасувати відповідь"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr "Захоплюється:"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr "Картки для посилань, відео та ботів під повідомленнями. Пов’язані зображення все ще показуються."
@@ -2057,6 +2065,10 @@ msgstr "Закрити {}"
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr "Закриття вікна залишає Icebreak працювати у системному панелі, з будь-яким дзвінком"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr "Кодек:"
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr "Згорнути"
@@ -2160,6 +2172,10 @@ msgstr "Скопійовано"
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
 msgstr "Тема скопійована в буфер обміну."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
+msgstr "Копіюються через пам’ять"
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copy"
@@ -2584,6 +2600,10 @@ msgstr "Відключається..."
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
 msgstr "Відхилити"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
+msgstr "Декодер:"
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "DeepFilterNet"
@@ -3193,6 +3213,10 @@ msgstr "Увімкнено"
 msgid "Encode streams with the GPU"
 msgstr "Кодувати потоки GPU"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr "Кодувальник:"
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr "Завершити опитування"
@@ -3667,6 +3691,14 @@ msgstr "Переслано"
 msgid "Frame rate"
 msgstr "Частота кадрів"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr "Відкинуті кадри:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr "Пропущені кадри (затор надсилання):"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr "Безкоштовні слоти"
@@ -3843,9 +3875,17 @@ msgstr "Перейти до налаштувань"
 msgid "Got It"
 msgstr "Зрозуміло"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr "Буфери GPU"
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
 msgstr "Енкодинг GPU недоступний для цього потоку. Використовується H.264 на процесорі."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
+msgstr "GPU:"
 
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Gradient"
@@ -4611,6 +4651,14 @@ msgstr "Сполучення клавіш"
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr "Закріплення для мовлення, вимкнення або підтиску з будь-якого додатку. Додати один, вибрати, що він робить, і записати клавіші."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr "Запитані ключові кадри:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr "Ключові кадри на запит глядачів:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr "Вигнати"
@@ -4659,6 +4707,10 @@ msgstr "Останній ping:"
 msgid "Last {weekday} at {time}"
 msgstr "Минулого тижня, {weekday} о {time}"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr "Пропущені запізнілі кадри:"
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "Ощадний"
@@ -4706,6 +4758,10 @@ msgstr "Вихід з Icebreak"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
 msgstr "Вихід з голосового зв'язку..."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
+msgstr "Перехід зі шляху GPU:"
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
 msgid "Less"
@@ -6383,6 +6439,26 @@ msgstr "Огляд"
 msgid "Packets"
 msgstr "Пакети"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr "Втрачені пакети:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr "Отримані пакети:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr "Пакети, повторно надіслані вам:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr "Повторно надіслані пакети:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr "Надіслані пакети:"
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Сторінка {0} з {1}"
@@ -6502,9 +6578,17 @@ msgstr "Виберіть емодзі для відповіді."
 msgid "Picked in the system's dialog"
 msgstr "Вибрано в діалогу системи"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr "Зображення відносно звуку:"
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
 msgstr "Зображення"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
+msgstr "Кадри у вікно:"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Pin"
@@ -6886,6 +6970,10 @@ msgstr "Готові почати виклик?"
 msgid "Reason (optional)"
 msgstr "Підстава (опціонально)"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr "Отримання:"
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr "Нещодавня активність"
@@ -7182,6 +7270,10 @@ msgstr "За замовчуванням"
 msgid "Resolution"
 msgstr "Роздільна здатність"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr "Роздільна здатність:"
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr "Запрошення обробляється"
@@ -7349,6 +7441,18 @@ msgstr "Наука й технології"
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
 msgstr "Екран"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr "Захоплення екрана не запустилося"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr "Захоплення екрана не дало зображення"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
+msgstr "Захоплення екрана зупинилося"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
@@ -7614,6 +7718,10 @@ msgstr "Відправка заблокована, поки цей пристр�
 msgid "Sending..."
 msgstr "Відправка..."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr "Надсилання:"
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr "Надсилання…"
@@ -7773,6 +7881,14 @@ msgstr "Поділитися грою, яку ви граєте"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Почати демонстрацію екрану"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr "Відкинутий звук трансляції:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
+msgstr "Звук трансляції в черзі:"
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
@@ -8270,6 +8386,10 @@ msgstr "Почати дивитися декілька трансляцій"
 msgid "Started by "
 msgstr "Запущено "
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr "Запуск"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr "Підключення та відключення"
@@ -8681,6 +8801,14 @@ msgstr "Околи, які деякі люди додають навколо с�
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
 msgstr "Світлість зими пройшла через розмитість."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr "GPU не зміг перетворити зображення"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
+msgstr "Збій кодувальника GPU"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
@@ -9098,6 +9226,10 @@ msgstr "Це налаштування було автоматично вимкн
 msgid "This stream's video can't be decoded on this computer."
 msgstr "Відео цієї трансляції не вдається декодувати на цьому комп'ютері."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "Відео цієї трансляції поки що не відтворюється на телефонах."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Зміна набуде чинності після перезапуску Icebreak."
@@ -9422,7 +9554,7 @@ msgstr "Не ігнорувати"
 msgid "Uninstall"
 msgstr "Деінсталювати"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr "Невідомо"
 
@@ -9901,6 +10033,10 @@ msgstr "Відео та стрімінги"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "Для відео потрібен рендерер на GPU. Увімкніть «Відображати за допомогою графічної процесорної одиниці» в розділі «Налаштування → Додатково»."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Відео поки що не відтворюються на телефонах."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"
@@ -10641,6 +10777,10 @@ msgstr "{0}/{1} підвищення"
 msgid "{0}:{1}:{2} elapsed"
 msgstr "{0}:{1}:{2} пройшло"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr "{0}×{1}, {2} кадр/с"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr "{day} о {time}"
@@ -10954,6 +11094,14 @@ msgstr "Членів: {}"
 msgid "{} min"
 msgstr "{} хв"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr "на {} мс попереду"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr "на {} мс позаду"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr "{} нове повідомлення"
@@ -10961,6 +11109,14 @@ msgstr "{} нове повідомлення"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
 msgstr "Нових повідомлень: {}"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr "{} на CPU"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
+msgstr "{} на GPU"
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "{} Online"

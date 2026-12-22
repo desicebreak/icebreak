@@ -289,7 +289,7 @@ with a level or a mode only ever one the driver says it has:
    encode queue.
 3. The encode queue encodes it: Main profile, each picture after a
    keyframe predicting from the one before, at the bitrate asked, changed on
-   the next frame without a keyframe; a keyframe every 360 frames and whenever
+   the next frame without a keyframe; a keyframe every 30 seconds and whenever
    Discord asks, each after the parameters the driver writes: H264's SPS
    and PPS (CABAC, one slice), H265's VPS, SPS and PPS (one slice segment,
    the largest coding and transform blocks the driver offers, the previous
@@ -372,6 +372,24 @@ pattern camera's bars, are made the same way, in memory, and encoded on a
 GPU; where no GPU encodes a share, nothing is shared. DRI3, which would give the server's
 pictures as DMA-BUFs, isn't used yet.
 
+## On a phone
+
+The stream worker runs on a thread there
+([Go Live](../discord/go-live.md)). Video decoders for a phone, in hardware,
+aren't written yet:
+
+- Sound files, voice messages, soundboard sounds and plugins' sounds play.
+  Rune's decoder in Rust reads them (`video/phone.rs`) in FFmpeg's place, a
+  whole file at a time, so a sound file starts once it has downloaded. One
+  over 64 MiB, or whose samples take over 192 MiB (about nine minutes of
+  stereo at 44.1 kHz), doesn't play.
+  Its controls leave the volume steps to the phone's volume keys.
+- Video files don't play: a click says "Videos can't play on phones yet." and
+  downloads nothing (`video_player::PLAYS_VIDEOS`).
+- A watched stream plays its sound. iOS decodes VP8's pictures on the CPU;
+  otherwise the stream's tile says "This stream's video can't play on phones
+  yet."
+
 ## Still on the CPU
 
 - Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
@@ -385,8 +403,9 @@ pictures as DMA-BUFs, isn't used yet.
 - Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
-- Windows, macOS, Android and iOS, which have no GPU decoding yet. iOS
-  decodes VP8 alone on the CPU ([iOS](../building.md#ios)).
+- Windows, macOS and iOS, which have no GPU decoding yet. iOS decodes VP8
+  alone on the CPU ([iOS](../building.md#ios)), and Android no video at all
+  ([on a phone](#on-a-phone)).
 
 ## Known gaps
 

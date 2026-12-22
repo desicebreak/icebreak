@@ -739,10 +739,11 @@ in it at all.
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
-What isn't there yet: the app does nothing in the background. Logins are kept
-in the Android Keystore through Rune's credential store (`docs/sessions.md`),
-which is part of Rune's `desktop-shell` feature, so a phone's build keeps that
-on; the lean feature set leaves out the rest.
+What isn't there yet: video files and watched streams' pictures don't play
+([on a phone](client/video.md#on-a-phone)), and the app does nothing in the
+background. Logins are kept in the Android Keystore through Rune's credential
+store (`docs/sessions.md`), which is part of Rune's `desktop-shell` feature, so
+a phone's build keeps that on; the lean feature set leaves out the rest.
 
 ## iOS
 
@@ -790,9 +791,9 @@ The program still contains a dav1d: LiveKit's iOS libwebrtc compiles one in, and
 its Objective-C AV1 decoder refers to it, so the linker keeps it. Nothing in
 Icebreak calls it. Leaving it out takes a libwebrtc built without it.
 
-What isn't there yet: watched streams and video files, which run in a worker
-process iOS doesn't allow; the `AVAudioSession` a microphone needs; and
-anything in the background.
+What isn't there yet: video files, and a watched stream's pictures in any codec
+but VP8 ([on a phone](client/video.md#on-a-phone)); the `AVAudioSession` a
+microphone needs; and anything in the background.
 
 `.github/workflows/ios.yml` runs by hand.
 

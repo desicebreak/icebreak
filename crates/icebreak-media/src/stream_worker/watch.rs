@@ -44,7 +44,7 @@ pub(super) fn watch(
     // Whether the window was told no decoder here takes the video.
     let mut undecodable = false;
     if decodes.is_empty() && !shows.sound_only {
-        tracing::warn!("no GPU here decodes video: only the sound plays");
+        tracing::warn!("nothing here decodes video: only the sound plays");
         report(Report::Undecodable);
         undecodable = true;
     }
@@ -92,12 +92,13 @@ pub(super) fn watch(
             let (since, before) = measured;
             let milliseconds = now.duration_since(since).as_millis().max(1) as u64;
             let bits = received.video_bytes.saturating_sub(before.video_bytes) * 8;
+            let (decoder, hardware) = match (last, &gpu) {
+                (Some((_, true)), Some(gpu)) => (gpu.engine(), true),
+                _ => (cpu.as_ref().map_or("", CpuWatch::engine), false),
+            };
             report(Report::Receiving(WatchStats {
-                decoder: match (last, &gpu) {
-                    (Some((_, true)), Some(gpu)) => gpu.engine(),
-                    _ => cpu.as_ref().map_or("", CpuWatch::engine),
-                }
-                .to_owned(),
+                decoder: decoder.to_owned(),
+                hardware,
                 codec: last.map_or("", |(codec, _)| codec.name()).to_owned(),
                 width: size.0,
                 height: size.1,
@@ -108,6 +109,9 @@ pub(super) fn watch(
                 repaired: received.repaired,
                 keyframe_requests: received.keyframe_requests,
                 dropped: failures + received.unreadable + received.behind,
+                // Microseconds, never more than ten seconds apart.
+                skew_ms: skew.map(|skew| (skew / 1000) as i32),
+                late: skipped,
             }));
             measured = (now, received);
             decoded = 0;

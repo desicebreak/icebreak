@@ -1,10 +1,13 @@
-use super::*;
+use super::{process::WindowGpu, *};
 
 /// Whether streams encode on the GPU where it has an encoder: Settings'
 /// choice, on until the UI says.
 pub(super) static HARDWARE: AtomicBool = AtomicBool::new(true);
 pub(super) static ENHANCED_PREVIEW: AtomicBool = AtomicBool::new(false);
 pub(super) static HIDE_CURSOR: AtomicBool = AtomicBool::new(false);
+
+/// How long a stopped worker may take to end.
+pub(super) const STOP_WAIT: Duration = Duration::from_secs(2);
 
 /// Applies to the next stream and every source it switches to.
 pub fn set_hide_cursor(hide: bool) {
@@ -25,12 +28,70 @@ pub fn set_hardware_encoding(on: bool) {
     HARDWARE.store(on, Ordering::Relaxed);
 }
 
+/// Where a worker runs.
+pub(super) enum Transport {
+    /// A process of its own, started from this program.
+    Process(PathBuf),
+    /// A thread of this process; see [`thread`].
+    Thread,
+}
+
+impl Transport {
+    /// A process, except on Android and iOS, which don't let an app start
+    /// its own program again. Tests name the program to run, or `thread`.
+    pub(super) fn here() -> Result<Self> {
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            return Ok(Self::Thread);
+        }
+        Ok(match std::env::var_os("ICEBREAK_STREAM_WORKER") {
+            Some(program) if program == "thread" => Self::Thread,
+            Some(program) => Self::Process(PathBuf::from(program)),
+            None => Self::Process(process::running_icebreak()?),
+        })
+    }
+
+    /// Frames up to `width` by `height` for a worker here: a process opens
+    /// them by the path its job names, and a thread takes the writer.
+    pub(super) fn pictures(&self, width: u32, height: u32) -> Result<Pictures> {
+        Ok(match self {
+            Self::Process(_) => {
+                let frames = Frames::create(width, height)?;
+                let path = frames.path().context("the video frames file has no name")?;
+                Pictures {
+                    frames,
+                    path,
+                    writer: None,
+                }
+            }
+            Self::Thread => {
+                let wake = icebreak_model::picture::wakes_for_frames()
+                    .then_some(icebreak_model::picture::frame_made as fn());
+                let (frames, writer) = Frames::shared(width, height, wake)?;
+                Pictures {
+                    frames,
+                    path: PathBuf::new(),
+                    writer: Some(writer),
+                }
+            }
+        })
+    }
+}
+
+/// The frames a job draws into.
+pub(super) struct Pictures {
+    pub(super) frames: Frames,
+    /// What the job names them by.
+    pub(super) path: PathBuf,
+    /// The writing side, for a worker on a thread.
+    pub(super) writer: Option<Writer>,
+}
+
 /// Icebreak's handle on a running worker. Dropping it stops the worker.
-pub struct Worker {
-    /// Shared with the thread reading its reports, which waits on it when
-    /// it ends without saying so.
-    child: Arc<Mutex<Child>>,
-    pub(super) stdin: Option<ChildStdin>,
+pub struct Worker(Running);
+
+enum Running {
+    Process(process::Process),
+    Thread(thread::Thread),
 }
 
 impl Worker {
@@ -48,13 +109,18 @@ impl Worker {
         } else {
             (PREVIEW_WIDTH, PREVIEW_HEIGHT)
         };
-        let frames = Frames::create(preview_width, preview_height)?;
+        let transport = Transport::here()?;
+        let Pictures {
+            frames,
+            path,
+            writer,
+        } = transport.pictures(preview_width, preview_height)?;
         frames.set_preview_paused(true);
         let hardware = HARDWARE.load(Ordering::Relaxed);
         // The window's GPU captures and encodes a screen where it can, and
         // the window previews the same pictures.
         let display = icebreak_media_hw::display::get().filter(|display| hardware && display.gpu);
-        let gpu = window_gpu(display, &frames)?;
+        let gpu = window_gpu(&transport, display, &frames)?;
         // "Higher quality" is the CPU's encoder's, offered when Settings
         // chose it: x264 standing in for a GPU without an encoder runs at
         // its usual effort.
@@ -63,7 +129,7 @@ impl Worker {
             source,
             hide_cursor: HIDE_CURSOR.load(Ordering::Relaxed),
             audio,
-            frames: frames.path().context("the video frames file has no name")?,
+            frames: path,
             width,
             height,
             fps: quality.fps,
@@ -78,7 +144,7 @@ impl Worker {
             engines: engines::cached(gpu.as_ref().map(|(target, _)| target)),
             gpu: gpu.as_ref().map(|(target, _)| target.clone()),
         };
-        let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
+        let (worker, reports) = Self::launch(transport, job, writer, gpu)?;
         Ok((worker, frames, reports))
     }
 
@@ -91,7 +157,7 @@ impl Worker {
         width: u32,
         height: u32,
     ) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
-        Self::start(&Job::Glance {
+        Self::start(Job::Glance {
             screens,
             windows,
             width,
@@ -107,15 +173,20 @@ impl Worker {
         deafened: bool,
         volume: f32,
     ) -> Result<(Self, Frames, mpsc::UnboundedReceiver<Report>)> {
-        let frames = Frames::create(WATCH_WIDTH, WATCH_HEIGHT)?;
+        let transport = Transport::here()?;
+        let Pictures {
+            frames,
+            path,
+            writer,
+        } = transport.pictures(WATCH_WIDTH, WATCH_HEIGHT)?;
         let display = icebreak_media_hw::display::get();
         // A window that said it draws on the CPU shows no video; one that
         // hasn't said, as in tests, gets the CPU's pictures.
         let sound_only = cfg!(target_os = "linux") && display.as_ref().is_some_and(|d| !d.gpu);
-        let gpu = window_gpu(display.filter(|_| !sound_only), &frames)?;
+        let gpu = window_gpu(&transport, display.filter(|_| !sound_only), &frames)?;
         let job = Job::Watch {
             server: server.clone(),
-            frames: frames.path().context("the video frames file has no name")?,
+            frames: path,
             width: WATCH_WIDTH,
             height: WATCH_HEIGHT,
             speakers,
@@ -124,7 +195,7 @@ impl Worker {
             gpu: gpu.as_ref().map(|(target, _)| target.clone()),
             sound_only,
         };
-        let (worker, reports) = Self::start_with(&job, |command| hand_gpu(command, gpu))?;
+        let (worker, reports) = Self::launch(transport, job, writer, gpu)?;
         Ok((worker, frames, reports))
     }
 
@@ -138,23 +209,41 @@ impl Worker {
         speakers: Option<String>,
         volume: f32,
     ) -> Result<(Self, Frames, mpsc::UnboundedReceiver<Report>)> {
+        let transport = Transport::here()?;
+        Self::play_on(transport, file, size, frame, speakers, volume)
+    }
+
+    /// [`Self::play`] on a worker that runs where `transport` says.
+    pub(super) fn play_on(
+        transport: Transport,
+        file: PathBuf,
+        size: Option<u64>,
+        frame: Option<(u32, u32)>,
+        speakers: Option<String>,
+        volume: f32,
+    ) -> Result<(Self, Frames, mpsc::UnboundedReceiver<Report>)> {
         // A sound file draws nothing, so its frames file holds a pixel.
         let (width, height) = frame.unwrap_or((1, 1));
-        let frames = match frame {
-            Some(_) => Frames::create(WATCH_WIDTH, WATCH_HEIGHT)?,
-            None => Frames::create(1, 1)?,
+        let held = match frame {
+            Some(_) => (WATCH_WIDTH, WATCH_HEIGHT),
+            None => (1, 1),
         };
+        let Pictures {
+            frames,
+            path,
+            writer,
+        } = transport.pictures(held.0, held.1)?;
         let job = Job::Play {
             file,
             size,
-            frames: frames.path().context("the video frames file has no name")?,
+            frames: path,
             width: width.min(WATCH_WIDTH),
             height: height.min(WATCH_HEIGHT),
             speakers,
             volume,
             audio: frame.is_none(),
         };
-        let (worker, reports) = Self::start(&job)?;
+        let (worker, reports) = Self::launch(transport, job, writer, None)?;
         Ok((worker, frames, reports))
     }
 
@@ -184,293 +273,62 @@ impl Worker {
     }
 
     pub(super) fn control(&mut self, control: &Control) -> Result<()> {
-        let line = serde_json::to_string(control)?;
-        let stdin = self
-            .stdin
-            .as_mut()
-            .context("the stream worker has stopped")?;
-        writeln!(stdin, "{line}").context("could not reach the stream worker")?;
-        Ok(())
+        match &mut self.0 {
+            Running::Process(process) => process.tell(control),
+            Running::Thread(thread) => thread.tell(control),
+        }
     }
 
-    pub(super) fn start(job: &Job) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
-        Self::start_with(job, |_| {})
+    /// Starts a worker for `job` where this system runs one.
+    pub(super) fn start(job: Job) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
+        Self::launch(Transport::here()?, job, None, None)
     }
 
-    /// As [`Self::start`], with `configure` adding to the worker's command.
-    fn start_with(
-        job: &Job,
-        configure: impl FnOnce(&mut Command),
+    /// Starts a worker for `job` where `transport` says, with the `writer`
+    /// of its frames where it runs on a thread, and the window's `gpu`
+    /// where it's a process.
+    pub(super) fn launch(
+        transport: Transport,
+        job: Job,
+        writer: Option<Writer>,
+        gpu: WindowGpu,
     ) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
-        // Tests run from their own binary, so they name Icebreak's.
-        let program = match std::env::var_os("ICEBREAK_STREAM_WORKER") {
-            Some(program) => PathBuf::from(program),
-            None => running_icebreak()?,
-        };
-        let mut command = Command::new(program);
-        command
-            .arg(ARGUMENT)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped());
-        if let Some(host) = HOST.get() {
-            (host.configure)(&mut command);
-        }
-        if icebreak_model::picture::wakes_for_frames() {
-            command.env(FRAME_LINES, "1");
-        }
-        configure(&mut command);
-        let spawned = command.spawn();
-        // The worker's ends of anything handed over close here with it.
-        drop(command);
-        let mut child = spawned.context("could not start the stream worker")?;
-        let mut stdin = child.stdin.take();
-        let stdout = child.stdout.take();
-        if let Some(stderr) = child.stderr.take()
-            && let Some(host) = HOST.get()
-        {
-            (host.forward_stderr)(stderr)
-                .context("could not read the stream worker's diagnostics")?;
-        }
-        let line = serde_json::to_string(job)?;
-        if let Some(stdin) = stdin.as_mut() {
-            writeln!(stdin, "{line}").context("could not reach the stream worker")?;
-        }
-        let (reports, receiver) = mpsc::unbounded_channel();
-        let unexpected = match job {
-            Job::Play { .. } => "The video stopped unexpectedly.",
-            _ => "Screen sharing stopped unexpectedly.",
-        };
-        let child = Arc::new(Mutex::new(child));
-        let mut last = Last::new(job);
-        // A share keeps what encodes it for the next, or forgets it if it fails.
-        let share_gpu = match job {
-            Job::Share { gpu, .. } => Some(gpu.clone()),
-            _ => None,
-        };
-        let waited = child.clone();
-        // The caller's, so a test's logger hears this thread too.
-        let dispatch = tracing::dispatcher::get_default(Clone::clone);
-        std::thread::Builder::new()
-            .name("icebreak-stream-reports".into())
-            .spawn(move || {
-                let _logging = tracing::dispatcher::set_default(&dispatch);
-                let mut ended = false;
-                for line in stdout
-                    .into_iter()
-                    .flat_map(|stdout| BufReader::new(stdout).lines().map_while(Result::ok))
-                {
-                    if line == icebreak_model::frames::FRAME_LINE {
-                        icebreak_model::picture::frame_made();
-                        continue;
-                    }
-                    match serde_json::from_str::<Report>(&line) {
-                        Ok(Report::Engines(found)) => {
-                            if let Some(gpu) = &share_gpu {
-                                engines::remember(gpu.clone(), found);
-                            }
-                        }
-                        Ok(report) => {
-                            if share_gpu.is_some()
-                                && matches!(report, Report::Ended { error: Some(_) })
-                            {
-                                engines::forget();
-                            }
-                            ended |= matches!(report, Report::Ended { .. });
-                            last.saw(&report);
-                            if reports.send(report).is_err() {
-                                return;
-                            }
-                        }
-                        Err(error) => tracing::warn!(%error, "unknown stream worker report"),
-                    }
-                }
-                if !ended {
-                    if share_gpu.is_some() {
-                        engines::forget();
-                    }
-                    last.log(exited(&waited));
-                    let _ = reports.send(Report::Ended {
-                        error: Some(unexpected.into()),
-                    });
-                }
-            })
-            .context("could not start the stream worker")?;
-        Ok((Self { child, stdin }, receiver))
-    }
-}
-
-/// The Icebreak that's running, to start as the worker. On Linux that's
-/// `/proc/self/exe`, which still opens after a rebuild or an update replaced
-/// Icebreak's file, where its path names a deleted file; it also keeps the worker
-/// the same version as the window it talks to.
-pub(super) fn running_icebreak() -> Result<PathBuf> {
-    if cfg!(target_os = "linux") {
-        return Ok(PathBuf::from("/proc/self/exe"));
-    }
-    std::env::current_exe().context("could not find Icebreak to start streaming")
-}
-
-/// What a worker's reports last said about its job, to log if it ends
-/// without saying why.
-pub(super) struct Last {
-    pub(super) job: &'static str,
-    /// The encoder's engine and codec, once a share reports how it goes out.
-    pub(super) encoder: Option<(String, String)>,
-    /// The size reported, or the size the job fits in until one is.
-    pub(super) size: (u32, u32),
-    pub(super) reported: bool,
-}
-
-impl Last {
-    pub(super) fn new(job: &Job) -> Self {
-        Self {
-            job: job.kind(),
-            encoder: None,
-            size: job.bounds(),
-            reported: false,
-        }
-    }
-
-    fn saw(&mut self, report: &Report) {
-        match report {
-            Report::Sharing { width, height } | Report::Opened { width, height, .. } => {
-                (self.size, self.reported) = ((*width, *height), true);
+        let (relay, reports) = Relay::new(&job);
+        let running = match transport {
+            Transport::Process(program) => {
+                Running::Process(process::start(program, &job, gpu, relay)?)
             }
-            Report::Sending(stats) => {
-                (self.size, self.reported) = ((stats.width, stats.height), true);
-                self.encoder = Some((stats.engine.clone(), stats.codec.clone()));
-            }
-            _ => {}
-        }
-    }
-
-    /// Warns that the worker ended without a [`Report::Ended`], and how.
-    /// What it wrote to standard error before that is already in the log,
-    /// through the host's `forward_stderr`.
-    pub(super) fn log(&self, exit: String) {
-        let (width, height) = self.size;
-        let (engine, codec) = self
-            .encoder
-            .as_ref()
-            .map_or(("unknown", "unknown"), |(engine, codec)| {
-                (engine.as_str(), codec.as_str())
-            });
-        let size = if self.reported {
-            format!("{width}x{height}")
-        } else {
-            format!("up to {width}x{height}")
+            Transport::Thread => Running::Thread(thread::start(job, writer, relay)?),
         };
-        tracing::warn!(
-            job = self.job,
-            engine,
-            codec,
-            size,
-            exit,
-            "the stream worker ended without saying why"
-        );
+        Ok((Self(running), reports))
+    }
+
+    /// A worker that runs `body` on a thread, for tests of how one ends.
+    #[cfg(test)]
+    pub(super) fn running(
+        job: &Job,
+        body: impl FnOnce(channel::Receiver<Control>, &AtomicBool, &mut dyn FnMut(Report))
+        + Send
+        + 'static,
+    ) -> Result<(Self, mpsc::UnboundedReceiver<Report>)> {
+        let (relay, reports) = Relay::new(job);
+        let thread = thread::run(relay, body)?;
+        Ok((Self(Running::Thread(thread)), reports))
     }
 }
 
-/// How the worker ended, once its output closed: it has exited by then, or
-/// is about to.
-pub(super) fn exited(child: &Mutex<Child>) -> String {
-    let deadline = Instant::now() + Duration::from_secs(1);
-    loop {
-        let waited = child.lock().map(|mut child| child.try_wait());
-        match waited {
-            Ok(Ok(Some(status))) => return how(status),
-            Ok(Ok(None)) if Instant::now() < deadline => {
-                std::thread::sleep(Duration::from_millis(10));
-            }
-            Ok(Ok(None)) => return "still running".into(),
-            Ok(Err(error)) => return format!("unknown ({error})"),
-            Err(_) => return "unknown".into(),
-        }
-    }
-}
-
-/// An exit status for the log: the signal that killed it on Unix, such as
-/// `signal=11 (SIGSEGV)`, or its exit code.
-pub(super) fn how(status: ExitStatus) -> String {
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::ExitStatusExt;
-        if let Some(signal) = status.signal() {
-            let core = if status.core_dumped() {
-                ", core dumped"
-            } else {
-                ""
-            };
-            return match signal_name(signal) {
-                Some(name) => format!("signal={signal} ({name}{core})"),
-                None => format!("signal={signal}{core}"),
-            };
-        }
-    }
-    match status.code() {
-        // Windows reports a crash as an NTSTATUS code, such as 0xC0000005
-        // for an access violation.
-        #[cfg(windows)]
-        Some(code) if code < 0 => format!("code={code} ({:#010X})", code as u32),
-        Some(code) => format!("code={code}"),
-        None => status.to_string(),
-    }
-}
-
-/// The name of a signal that commonly ends a process.
-#[cfg(unix)]
-pub(super) fn signal_name(signal: i32) -> Option<&'static str> {
-    Some(match signal {
-        1 => "SIGHUP",
-        2 => "SIGINT",
-        3 => "SIGQUIT",
-        4 => "SIGILL",
-        5 => "SIGTRAP",
-        6 => "SIGABRT",
-        #[cfg(target_os = "linux")]
-        7 => "SIGBUS",
-        #[cfg(not(target_os = "linux"))]
-        10 => "SIGBUS",
-        8 => "SIGFPE",
-        9 => "SIGKILL",
-        11 => "SIGSEGV",
-        13 => "SIGPIPE",
-        15 => "SIGTERM",
-        _ => return None,
-    })
-}
-
-impl Drop for Worker {
-    fn drop(&mut self) {
-        if let Some(mut stdin) = self.stdin.take() {
-            let _ = writeln!(stdin, "stop");
-        }
-        let Ok(mut child) = self.child.lock() else {
-            return;
-        };
-        // The worker checks for the stop between frames.
-        let deadline = Instant::now() + Duration::from_secs(2);
-        while Instant::now() < deadline {
-            if !matches!(child.try_wait(), Ok(None)) {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        tracing::warn!("the stream worker didn't stop; ending it");
-        let _ = child.kill();
-        let _ = child.wait();
-    }
-}
-
-/// The window's GPU, for a worker to decode or encode on, and the end of
-/// the socket the worker sends the window its pictures over; none where
-/// the window hasn't named its GPU, and off Linux.
+/// The window's GPU, for a worker process to decode or encode on, and the
+/// end of the socket the worker sends the window its pictures over; none
+/// where the window hasn't named its GPU, off Linux, and on a thread, which
+/// only systems without GPU video use.
 #[cfg(target_os = "linux")]
 fn window_gpu(
+    transport: &Transport,
     display: Option<icebreak_media_hw::display::Display>,
     frames: &Frames,
-) -> Result<Option<(GpuTarget, std::os::fd::OwnedFd)>> {
+) -> Result<WindowGpu> {
     display
+        .filter(|_| matches!(transport, Transport::Process(_)))
         .and_then(|display| Some((display.render_node?, display.formats)))
         .map(|(node, importable)| {
             let (receiver, worker_end) = icebreak_media_hw::linux::channel::pair()?;
@@ -486,25 +344,9 @@ fn window_gpu(
 
 #[cfg(not(target_os = "linux"))]
 fn window_gpu(
+    _: &Transport,
     _: Option<icebreak_media_hw::display::Display>,
     _: &Frames,
-) -> Result<Option<(GpuTarget, ())>> {
+) -> Result<WindowGpu> {
     Ok(None)
 }
-
-/// Hands the worker the window's GPU [`window_gpu`] found: names its libva
-/// driver, which a host may set for another GPU, and gives it its end of
-/// the socket.
-#[cfg(target_os = "linux")]
-fn hand_gpu(command: &mut Command, gpu: Option<(GpuTarget, std::os::fd::OwnedFd)>) {
-    if let Some((target, worker_end)) = gpu {
-        let node = icebreak_media_hw::linux::RenderNode::at(target.node);
-        if let Some(driver) = node.va_driver() {
-            command.env("LIBVA_DRIVER_NAME", driver);
-        }
-        icebreak_media_hw::linux::channel::hand_to_child(command, worker_end);
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-fn hand_gpu(_: &mut Command, _: Option<(GpuTarget, ())>) {}

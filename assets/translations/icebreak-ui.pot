@@ -640,6 +640,10 @@ msgstr ""
 msgid "Age-Restricted Channel"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr ""
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr ""
@@ -1712,6 +1716,10 @@ msgstr ""
 msgid "Cancel reply"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr ""
@@ -2056,6 +2064,10 @@ msgstr ""
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr ""
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr ""
@@ -2158,6 +2170,10 @@ msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
 msgstr ""
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
@@ -2582,6 +2598,10 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
 msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
@@ -3192,6 +3212,10 @@ msgstr ""
 msgid "Encode streams with the GPU"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr ""
@@ -3664,6 +3688,14 @@ msgstr ""
 msgid "Frame rate"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr ""
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr ""
@@ -3840,8 +3872,16 @@ msgstr ""
 msgid "Got It"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr ""
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
 msgstr ""
 
 #: crates/icebreak-rune-people/src/name_style.rs
@@ -4608,6 +4648,14 @@ msgstr ""
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr ""
@@ -4656,6 +4704,10 @@ msgstr ""
 msgid "Last {weekday} at {time}"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr ""
@@ -4702,6 +4754,10 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
 msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
@@ -6380,6 +6436,26 @@ msgstr ""
 msgid "Packets"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr ""
@@ -6498,8 +6574,16 @@ msgstr ""
 msgid "Picked in the system's dialog"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
 msgstr ""
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
@@ -6882,6 +6966,10 @@ msgstr ""
 msgid "Reason (optional)"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr ""
@@ -7178,6 +7266,10 @@ msgstr ""
 msgid "Resolution"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr ""
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr ""
@@ -7344,6 +7436,18 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
 msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
@@ -7610,6 +7714,10 @@ msgstr ""
 msgid "Sending..."
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr ""
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr ""
@@ -7768,6 +7876,14 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
 msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
@@ -8266,6 +8382,10 @@ msgstr ""
 msgid "Started by "
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr ""
@@ -8676,6 +8796,14 @@ msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -9094,6 +9222,10 @@ msgstr ""
 msgid "This stream's video can't be decoded on this computer."
 msgstr ""
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr ""
@@ -9418,7 +9550,7 @@ msgstr ""
 msgid "Uninstall"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr ""
 
@@ -9896,6 +10028,10 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
+msgstr ""
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
 msgstr ""
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
@@ -10636,6 +10772,10 @@ msgstr ""
 msgid "{0}:{1}:{2} elapsed"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr ""
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr ""
@@ -10922,12 +11062,28 @@ msgstr ""
 msgid "{} min"
 msgstr ""
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr ""
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr ""
 
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr ""
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
 msgstr ""
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs

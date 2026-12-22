@@ -25,6 +25,9 @@ fn previews_what_it_sends_at_a_smaller_size() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     // A 1080p picture, mid-grey: luma and chroma halfway.
     let (share_width, share_height) = Resolution::P1080.bounds();
@@ -102,6 +105,9 @@ fn previews_only_what_the_window_takes() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     let mut grey = |level: u8| {
         let mut picture = I420Buffer::new(PREVIEW_WIDTH, PREVIEW_HEIGHT);
@@ -151,6 +157,9 @@ fn changes_stream_audio_without_switching_or_stopping_video() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     for audio in [StreamAudio::Off, StreamAudio::Window(42), StreamAudio::All] {
         controls.send(Control::Audio(audio.clone())).unwrap();
@@ -195,6 +204,9 @@ fn previews_a_stream_once_its_picture_shows() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     let (share_width, share_height) = Resolution::P1080.bounds();
     let mut picture = I420Buffer::new(share_width, share_height);

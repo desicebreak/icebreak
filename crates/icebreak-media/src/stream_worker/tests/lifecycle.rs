@@ -92,7 +92,7 @@ fn a_worker_that_dies_says_how() {
 fn start_written(job: &Job) -> (Worker, mpsc::UnboundedReceiver<Report>) {
     const TEXT_FILE_BUSY: i32 = 26;
     for _ in 0..200 {
-        match Worker::start(job) {
+        match Worker::start(job.clone()) {
             Ok(started) => return started,
             Err(error)
                 if error
@@ -111,7 +111,7 @@ fn start_written(job: &Job) -> (Worker, mpsc::UnboundedReceiver<Report>) {
 
 /// Collects a test's log.
 #[cfg(unix)]
-pub(super) struct Logged(Arc<Mutex<Vec<u8>>>);
+pub(super) struct Logged(pub(super) Arc<Mutex<Vec<u8>>>);
 
 #[cfg(unix)]
 impl Write for Logged {
@@ -129,6 +129,7 @@ impl Write for Logged {
 #[test]
 fn says_which_signal_ended_it() {
     use std::os::unix::process::ExitStatusExt;
+    use std::process::ExitStatus;
     assert_eq!(how(ExitStatus::from_raw(11)), "signal=11 (SIGSEGV)");
     assert_eq!(
         how(ExitStatus::from_raw(6 | 0x80)),
@@ -183,6 +184,9 @@ fn switches_to_the_last_source_asked_for() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     let mut report = |_| {};
     assert_eq!(sink.check(&mut report).unwrap(), None);
@@ -221,6 +225,9 @@ fn offers_the_gpus_codecs_first() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     let black = I420Buffer::new(320, 180);
     let (offers, encoder) = sink.offers(&InMemory(&black)).unwrap();
