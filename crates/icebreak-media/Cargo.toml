@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "dep:windows-capture", "dep:rune-audio", "gpu"]
+discord = ["icebreak-audio/discord", "icebreak-media-hw/d3d11va", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "dep:windows-capture", "dep:rune-audio", "gpu"]
 # Video on the GPU on Linux: cameras filmed through PipeWire and encoded,
 # one picture or simulcast layers, through Vulkan Video or VA-API
 # (`camera::gpu`), and a screen on X11. Discord's calls and Matrix's on the

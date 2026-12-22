@@ -106,8 +106,9 @@ pub use worker::{
 mod desktop_capture;
 
 #[cfg_attr(target_os = "linux", path = "stream_worker/gpu_watch.rs")]
+#[cfg_attr(d3d11va, path = "stream_worker/d3d11_watch.rs")]
 #[cfg_attr(
-    not(target_os = "linux"),
+    not(any(target_os = "linux", d3d11va)),
     path = "stream_worker/unsupported_gpu_watch.rs"
 )]
 mod gpu_watch;
