@@ -2,10 +2,10 @@
 
 The [Fluxer crate](../../crates/icebreak-fluxer) handles instance discovery,
 sign-in, the HTTP API, Gateway sessions, voice grants and per-account state.
-Enable the optional `fluxer` feature to use Fluxer alongside Discord in Rune.
+Fluxer, Matrix and Discord are available together in the default Rune build.
 
 ```sh
-nix develop path:./nix --command cargo run --locked --profile fast -p icebreak --features fluxer
+nix develop path:./nix --command cargo run --locked --profile fast -p icebreak
 ```
 
 Select Fluxer, check the instance address and enter your email or username

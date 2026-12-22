@@ -239,7 +239,7 @@ fn dependencies(manifest: Option<&PluginManifest>) -> Vec<Dependency> {
         .unwrap_or_default()
 }
 
-/// Reads a plugin from a file on this computer: a `.luau` file, or the
+/// Reads a plugin from a file on this computer: a `.js` file, or the
 /// `icebreak-plugin.toml` beside it, for trying one without a repository.
 ///
 /// The manifest is what the plugin is — its id, its commands, its settings,
@@ -275,7 +275,7 @@ fn read_plugin(path: &Path) -> Result<Fetched, String> {
         .map_err(|error| format!("{} can't be used: {error}", manifest_path.display()))?;
     // The manifest decides which module runs. A plugin that names none is one
     // that only changes settings or the interface; if the person picked a
-    // `.luau` file beside it, that file is still read as the module.
+    // `.js` file beside it, that file is still read as the module.
     let module_path = match &manifest.entry {
         Some(entry) => Some(folder.join(entry)),
         None if path == manifest_path => None,
@@ -297,7 +297,7 @@ fn read_plugin(path: &Path) -> Result<Fetched, String> {
                 .map_err(|error| format!("could not read {}: {error}", module_path.display()))?;
             if bytes.contains(&0) || std::str::from_utf8(&bytes).is_err() {
                 return Err(format!(
-                    "{} isn't a Luau source module: it isn't valid UTF-8 text",
+                    "{} isn't a script: it isn't valid UTF-8 text",
                     module_path.display()
                 ));
             }
@@ -373,7 +373,7 @@ fn missing_manifest(picked: &Path) -> String {
     format!(
         "There's no icebreak-plugin.toml for {} — not in its folder, and not in the folders above it. \
          The manifest is what says what a plugin is called, which commands it answers and what it may \
-         reach, so a module on its own can't be one. Choose the plugin.luau in the folder that holds \
+         reach, so a module on its own can't be one. Choose the plugin.js in the folder that holds \
          its icebreak-plugin.toml.",
         picked.display()
     )
@@ -466,7 +466,7 @@ fn remove_scratch(file: &str) {
         .file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| name.starts_with(".icebreak-plugin-"))
-        || directory.join("plugin.luau").exists()
+        || directory.join("plugin.js").exists()
         || directory.join("icebreak-plugin.toml").exists()
     {
         let _ = std::fs::remove_dir_all(directory);
@@ -489,7 +489,7 @@ mod tests {
 id = "dev.local.echo"
 name = "Echo"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 limits = { memory_pages = 64 }
 
 [permissions]
@@ -497,7 +497,7 @@ capabilities = ["messages.read"]
 network = ["api.example.com"]
 "#
             .to_owned(),
-            module: Some(b"return {}".to_vec()),
+            module: Some(b"icebreak.register({});".to_vec()),
             icon: None,
             assets: Vec::new(),
         };
@@ -512,7 +512,7 @@ network = ["api.example.com"]
         assert_eq!(review.path, "plugins/echo");
         let package = fetched.into_package();
         assert_eq!(package.path, "plugins/echo");
-        assert_eq!(package.module.len(), 9);
+        assert_eq!(package.module, b"icebreak.register({});");
     }
 
     #[test]

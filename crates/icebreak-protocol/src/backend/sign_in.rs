@@ -4,6 +4,8 @@
 //! English, marked with `later` for the window to translate as it draws.
 
 use icebreak_model::network::Network;
+pub use icebreak_model::sign_in::{Factor, SignInChallenge};
+use zeroize::Zeroize;
 
 /// How a network adds an account: what the screen says, and the ways in.
 #[derive(Debug)]
@@ -45,11 +47,17 @@ pub enum SignInStep {
         submit: &'static str,
         /// Under the form.
         note: Option<&'static str>,
+        /// A page of the network's, opened in the browser from under the
+        /// form, such as where to reset a password.
+        link: Option<SignInLink>,
     },
     /// A code another device scans. Its button sends [`QR`] as the answer;
     /// the session then reports [`SignInProgress::Code`] and
     /// [`SignInProgress::Scanned`], and makes a new code when one expires.
     Qr {
+        /// Above the button on a wide window where a form comes first, to say
+        /// what the button is for.
+        lead: Option<&'static str>,
         /// The button that asks for a code, and asks again after a failure.
         start: &'static str,
         again: &'static str,
@@ -73,6 +81,13 @@ pub enum SignInStep {
     },
 }
 
+/// A link under a [`SignInStep::Form`].
+#[derive(Debug)]
+pub struct SignInLink {
+    pub label: &'static str,
+    pub url: &'static str,
+}
+
 /// A field of a [`SignInStep::Form`].
 #[derive(Debug)]
 pub struct SignInField {
@@ -89,13 +104,22 @@ pub struct SignInField {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldKind {
     Text,
+    /// Who signs in, such as an email address or phone number: a password
+    /// manager fills it beside the password.
+    Login,
     /// Hidden as it's typed, and sent untrimmed.
     Password,
     Url,
 }
 
-/// Only this answer is sent when a session requests an authenticator code.
-pub const AUTHENTICATOR: &str = "authenticator";
+/// Only this answer is sent to a [`SignInProgress::Challenge`]: the code
+/// typed.
+pub const CODE: &str = "code";
+
+/// Only this answer is sent to a [`SignInProgress::Challenge`] that offers
+/// another way to confirm, by its [`Factor::key`]: the session switches to
+/// it, sending or resending its code.
+pub const FACTOR: &str = "factor";
 
 /// The answer a [`SignInStep::Qr`] button sends.
 pub const QR: (&str, &str) = ("method", "qr");
@@ -105,7 +129,8 @@ pub const QR: (&str, &str) = ("method", "qr");
 pub const IN_FILE: (&str, &str) = ("storage", "file");
 
 /// What the person gave a network's sign-in, by the keys its flow asked
-/// for.
+/// for. Its answers, a password among them, are wiped from memory as it
+/// drops.
 #[derive(Clone)]
 pub struct SignInAnswers {
     pub network: Network,
@@ -121,7 +146,20 @@ impl std::fmt::Debug for SignInAnswers {
     }
 }
 
+impl Drop for SignInAnswers {
+    fn drop(&mut self) {
+        for (_, answer) in &mut self.answers {
+            answer.zeroize();
+        }
+    }
+}
+
 impl SignInAnswers {
+    /// Whether these answer a challenge: a code, or another way to confirm.
+    pub fn answers_challenge(&self) -> bool {
+        matches!(self.answers.as_slice(), [(CODE | FACTOR, _)])
+    }
+
     /// The answer to the field `key`; empty if it wasn't asked.
     pub fn get(&self, key: &str) -> &str {
         self.answers
@@ -139,8 +177,8 @@ impl SignInAnswers {
 /// How a sign-in under way goes, as the session reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SignInProgress {
-    /// The session holds a ticket. An optional error explains a refused code.
-    Authenticator(Option<String>),
+    /// The session holds a ticket, and waits for a code before it signs in.
+    Challenge(SignInChallenge),
     /// The code to show, as the address it carries.
     Code(String),
     /// Someone scanned it, by their name, and confirms on their device.
@@ -155,4 +193,26 @@ pub enum SignInProgress {
     /// keep it in a file, with [`IN_FILE`].
     NoKeyring,
     Failed(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The commands that carry answers have no `Debug`; the answers' own
+    /// says nothing of them.
+    #[test]
+    fn answers_never_print_a_password() {
+        let answers = SignInAnswers {
+            network: Network::Discord,
+            answers: vec![
+                ("account", "alice@example.com".into()),
+                ("password", "made-up-password".into()),
+            ],
+        };
+        for printed in [format!("{answers:?}"), format!("{answers:#?}")] {
+            assert!(!printed.contains("made-up-password"), "{printed}");
+            assert!(!printed.contains("alice@example.com"), "{printed}");
+        }
+    }
 }

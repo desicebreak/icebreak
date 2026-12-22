@@ -2,7 +2,6 @@ use super::*;
 use icebreak_app_conversation::default_thread_name;
 
 #[test]
-#[cfg(feature = "discord")]
 fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready;
@@ -115,7 +114,6 @@ fn forum_post_edits_validate_permissions_and_only_change_the_selected_field() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn reopening_a_public_thread_checks_send_permissions_and_lock_instead_of_membership() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{
@@ -175,7 +173,6 @@ fn a_threads_default_name_is_discords() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_forum_shows_its_posts_as_discords_client_does() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{self, permission};

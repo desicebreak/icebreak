@@ -355,7 +355,7 @@ fn an_entry_pins_a_commit_and_a_hash() {
 fn a_tampered_commit_or_hash_is_refused() {
     let catalog = registry(&["com.example.word-filter"]);
     let entry = catalog.entry("com.example.word-filter").expect("an entry");
-    let module = b"return {}".to_vec();
+    let module = b"icebreak.register({});".to_vec();
     let honest = Fetched {
         id: PluginId::parse("com.example.word-filter").expect("an id"),
         source: entry.repo.clone(),

@@ -177,7 +177,6 @@ fn menus_offer_what_fits_their_conversation_or_server() {
 
     // A Discord channel's people and messages offer its apps' user and
     // message commands under Apps, once a menu opening asked for its index.
-    #[cfg(feature = "discord")]
     {
         use icebreak_discord_api::commands::CommandIndex;
         const GENERAL: &str = "discord:10:11";
@@ -301,7 +300,6 @@ fn menus_offer_what_fits_their_conversation_or_server() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
     use MenuChoice::*;
     use icebreak_discord_api::service::{BlockedUser, Friend, Snapshot, Status};

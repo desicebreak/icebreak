@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[cfg(feature = "discord")]
 fn the_picker_finds_every_emoji_by_id_and_says_which_it_may_use() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Emoji, Server};
@@ -31,7 +30,6 @@ fn the_picker_finds_every_emoji_by_id_and_says_which_it_may_use() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn an_emoji_names_the_server_that_lists_it() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Emoji, Server};
@@ -61,7 +59,6 @@ fn an_emoji_names_the_server_that_lists_it() {
     assert_eq!(app.emoji_server("78"), None, "no server lists it");
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn a_start_asks_for_the_gif_pickers_home_and_favourites_once() {
     let asks = |effects: &[Effect]| {
@@ -106,13 +103,19 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
         favorite("old", "old.webp"),
     ])));
     assert!(kept.is_empty());
-    // Each picture once.
-    let effects = app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(vec![
+    // Each picture once, even when the gateway and settings request agree.
+    let favorites = vec![
         favorite("one", "one.webp"),
         favorite("again", "one.webp"),
         favorite("two", "two.webp"),
         favorite("none", ""),
-    ]))));
+    ];
+    let came = |list| Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(list)));
+    let effects = app.apply(came(favorites.clone()));
+    let version = app.state.favorite_gifs_changed;
+    assert!(app.apply(came(favorites)).is_empty());
+    assert_eq!(app.state.favorite_gifs_changed, version);
+    assert!(!app.apply(came(vec![])).is_empty());
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
@@ -133,7 +136,6 @@ fn no_favourite_gifs_left_still_lets_go_of_those_kept() {
     ));
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     use icebreak_model::chat::{FavoriteGif, Gif};
@@ -262,7 +264,6 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
     assert!(backend(app.dispatch(Action::Picker(PickerAction::LoadFavoriteGifs))).is_empty());
 }
 
-#[cfg(feature = "discord")]
 #[test]
 fn the_gif_picker_searches_sends_and_keeps_favorites() {
     use icebreak_discord_proto::ready::{Channel, Server};

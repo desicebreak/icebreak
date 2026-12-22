@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_group_dms_creator_is_its_owner_and_a_dm_has_none() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = connected();
@@ -29,7 +28,6 @@ fn a_group_dms_creator_is_its_owner_and_a_dm_has_none() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_discord_dms_menu_manages_its_person_and_notifications() {
     use MenuChoice::*;
     use icebreak_discord_api::service::{BlockedUser, Conversation, Friend, Snapshot, Status};

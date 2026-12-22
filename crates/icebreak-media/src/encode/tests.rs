@@ -364,3 +364,25 @@ fn encoded_frames_are_send() {
     send::<Encoded>();
     send::<Frame>();
 }
+
+/// The FFmpeg wrapper should neither delay a frame nor reset the stream
+/// when the bandwidth estimate changes between requested keyframes.
+#[cfg(all(x264, hwenc))]
+#[test]
+fn software_h264_tracks_bitrate_without_extra_keyframes() {
+    for effort in [Effort::Light, Effort::High] {
+        let mut encoder = test_encoder(Codec::H264, effort, (64, 36), None).unwrap();
+        let mut pixels = vec![0; 64 * 36 * 4];
+        for index in 0..20u8 {
+            pixels.fill(30 + index);
+            if index == 6 {
+                encoder.set_bitrate(250).unwrap();
+            }
+            let frame = encoder
+                .encode(&pixels, u64::from(index) * 3000, index == 10)
+                .unwrap()
+                .expect("one frame per input");
+            assert_eq!(frame.keyframe, matches!(index, 0 | 10), "frame {index}");
+        }
+    }
+}

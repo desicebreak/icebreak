@@ -1,24 +1,31 @@
 # {{project-name}}
 
-This Luau plugin adds `/hello`. Edit `plugin.luau` and its manifest in
-`icebreak-plugin.toml`.
+This plugin adds `/hello`. Its source is `plugin.ts`, and its manifest is
+`icebreak-plugin.toml`. Icebreak runs `plugin.js`, which is built from the source.
 
 ## Running
 
-No compiler or build step is needed. Add this project's root folder in
-**Settings → Plugins → Advanced → Load development folder**, then try
-`/hello name: Ada`. Icebreak reloads the plugin automatically whenever
-`plugin.luau` or `icebreak-plugin.toml` changes.
+You need [Bun](https://bun.sh/), and nothing to install in this folder.
 
-To distribute via Git, commit `icebreak-plugin.toml`, `plugin.luau`, and any
-declared icons or assets.
+```sh
+bun run dev      # builds plugin.js now and on every save
+bun run check    # type-checks plugin.ts
+```
+
+Add this folder in **Settings → Plugins → Advanced → Load development folder**,
+then try `/hello name: Ada`. Icebreak reloads the plugin whenever `plugin.js` or
+`icebreak-plugin.toml` changes.
+
+To distribute it via Git, commit `icebreak-plugin.toml`, `plugin.ts`, `plugin.js`
+and any icons or assets the manifest names. Icebreak builds nothing at install.
 
 ## Types and documentation
 
-Luau type definitions for the Icebreak host globals and exported handlers live
-in `luau/icebreak.d.luau`.
+`icebreak.d.ts` declares `icebreak`, `console`, every handler and every host
+method. There is no DOM, no `fetch` and no Node: a plugin asks Icebreak for
+everything, with `icebreak.call`.
 
-Icebreak can evict an idle instance between calls. Use plugin storage
-(`storage.get` / `storage.set` via `ib_call`) for state that must survive.
-Read about permissions and the plugin interface in
+Icebreak can evict an idle instance between calls. Keep what must survive in the
+plugin's storage (`storage.get`, `storage.set`). Read about permissions and the
+plugin interface in
 [Writing a plugin](https://github.com/desicebreak/icebreak/blob/main/docs/plugins/plugin-kit.md).

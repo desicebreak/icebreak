@@ -2,6 +2,7 @@
 //! rooms go, and the other networks' accounts run on. The sign-in screen
 //! comes back only when no account is left.
 
+use crate::application::network_taps::with_network;
 use crate::application::prelude::*;
 use icebreak_app_conversation::prelude::*;
 use icebreak_app_state::prelude::*;
@@ -104,22 +105,19 @@ trait WindowTaking {
 }
 
 impl WindowTaking for Application {
-    #[cfg(feature = "discord")]
     fn take_window(&mut self) {
         if !self.state.discord().linked {
             return;
         }
+        let storage = with_network(Network::Discord, |network| network.login_storage());
         self.signed_in(
             Network::Discord,
             "Discord".into(),
             true,
-            icebreak_discord_text::network::login_storage(),
+            storage.unwrap_or_default(),
         );
         if let Some(view) = self.state.discord().view.clone() {
             self.show_discord_card(&view);
         }
     }
-
-    #[cfg(not(feature = "discord"))]
-    fn take_window(&mut self) {}
 }

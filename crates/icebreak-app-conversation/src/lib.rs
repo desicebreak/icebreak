@@ -41,7 +41,6 @@ pub use report::can_report;
 pub use speech::spoken_text;
 
 pub use preview::{preview_members, sample_actions};
-pub use remembered::shelved;
 pub use threads::default_thread_name;
 
 /// The area's traits.

@@ -287,7 +287,7 @@ impl Fixture {
             return Err(FetchError::NoManifest);
         }
         if tail.ends_with("/lfs") {
-            return Err(FetchError::LfsPointer("plugin.luau".into()));
+            return Err(FetchError::LfsPointer("plugin.js".into()));
         }
         if tail.ends_with("/huge") {
             return Err(FetchError::TooLarge);

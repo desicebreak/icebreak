@@ -288,7 +288,6 @@ impl OpenChannel {
                 && message.pinned != pinned
             {
                 message.pinned = pinned;
-                self.dirty = true;
             }
         }
         self.rendered.remove(&order);
@@ -297,10 +296,8 @@ impl OpenChannel {
     pub fn deleted(&mut self, id: &str) {
         let order = id.parse().unwrap_or_default();
         self.deleted.insert(order);
-        let latest = self
-            .latest
-            .as_mut()
-            .is_some_and(|latest| latest.messages.remove(&order).is_some());
-        self.dirty |= self.shown.messages.remove(&order).is_some() || latest;
+        for run in std::iter::once(&mut self.shown).chain(self.latest.as_mut()) {
+            run.messages.remove(&order);
+        }
     }
 }

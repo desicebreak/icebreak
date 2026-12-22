@@ -365,7 +365,6 @@ fn a_picture_with_an_address_is_copied_to_the_clipboard() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn asks_once_for_the_pictures_on_screen() {
     use icebreak_discord_api::service::{Snapshot, Status, VoiceMember};
     use icebreak_discord_proto::ready::{Channel, Server};
@@ -476,7 +475,6 @@ fn a_closed_avatar_viewer_releases_its_picture_and_ignores_late_downloads() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn voice_recording_starts_tracks_progress_cancels_and_sends() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{self, permission};

@@ -1,0 +1,4 @@
+{
+    "extends": "../plugin-kit/tsconfig.json",
+    "include": ["*/plugin.ts", "../plugin-kit/icebreak.d.ts"]
+}

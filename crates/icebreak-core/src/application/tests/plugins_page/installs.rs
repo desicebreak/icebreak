@@ -12,16 +12,16 @@ fn the_page_without_a_runtime_has_no_plugins() {
     assert!(matches!(view.helper, Helper::Stopped | Helper::Missing));
 }
 
-/// A picked `.luau` becomes a row: installed, not enabled, and drawn again
+/// A picked `.js` becomes a row: installed, not enabled, and drawn again
 /// at once.
 #[test]
 fn a_picked_file_shows_up_installed_and_off() {
     let directory = tempfile::tempdir().expect("a data directory");
     let source = tempfile::tempdir().expect("a folder to pick from");
-    let module = source.path().join("echo.luau");
+    let module = source.path().join("echo.js");
     std::fs::copy(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../testing/plugins/bad_answer.luau"),
+            .join("../../testing/plugins/bad_answer.js"),
         &module,
     )
     .expect("a module");
@@ -30,7 +30,7 @@ fn a_picked_file_shows_up_installed_and_off() {
     std::fs::write(
         source.path().join("icebreak-plugin.toml"),
         "api = 1\nid = \"local.echo\"\nname = \"Echo\"\nversion = \"0.1.0\"\n\
-         entry = \"echo.luau\"\n[limits]\nmemory_pages = 64\n\
+         entry = \"echo.js\"\n[limits]\nmemory_pages = 64\n\
          [permissions]\ncapabilities = []\nnetwork = []\n",
     )
     .expect("its manifest");
@@ -260,7 +260,7 @@ fn importing_skips_an_installed_copy_outside_the_review() {
             "revision" => fetched.rev = "b".repeat(40),
             "module" => {
                 fetched.module =
-                    Some(include_bytes!("../../../../../../testing/plugins/echo.luau").to_vec());
+                    Some(include_bytes!("../../../../../../testing/plugins/echo.js").to_vec());
             }
             "permissions" | "powerful" => {
                 fetched.manifest = fetched

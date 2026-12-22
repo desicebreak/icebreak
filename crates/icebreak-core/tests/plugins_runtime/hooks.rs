@@ -16,7 +16,7 @@ fn install_interceptor(store: &mut Store, id: &str, fixture: &str) -> PluginId {
 id = "{id}"
 name = "Interceptor"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [limits]
 memory_pages = 64
@@ -142,7 +142,7 @@ fn a_filter_rewrites_the_text_a_send_goes_out_with() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
-    let plugin = install_interceptor(&mut store, "dev.local.filter", "filter.luau");
+    let plugin = install_interceptor(&mut store, "dev.local.filter", "filter.js");
     drop(store);
 
     let (mut state, notices) = open_started(directory.path());
@@ -179,7 +179,7 @@ fn a_plugin_that_hangs_in_a_hook_costs_the_chain_s_budget_and_not_the_send() {
 
     let directory = tempfile::tempdir().expect("a temporary directory");
     let mut store = Store::open(directory.path()).expect("a store");
-    let plugin = install_interceptor(&mut store, "dev.local.spin", "spin_hook.luau");
+    let plugin = install_interceptor(&mut store, "dev.local.spin", "spin_hook.js");
     drop(store);
 
     let (mut state, notices) = open_started(directory.path());

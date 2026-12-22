@@ -113,16 +113,20 @@ const BADGE_SIZE: u32 = 40;
 const EFFECT_SIZE: (u32, u32) = (340, 680);
 /// Pictures downloading at once. They have turns of their own, apart from
 /// the previews' (see `Api::download`), so neither waits behind the other.
-const PARALLEL_DOWNLOADS: usize = 8;
+const PARALLEL_DOWNLOADS: usize = if icebreak_discord_api::media_policy::PHONE {
+    6
+} else {
+    14
+};
 /// Pictures decoding at once, from disk or the network.
 const PARALLEL_DECODES: usize = 4;
 /// Encoded pictures held while downloading or decoding. Keeping room for
-/// both preserves the eight network slots without reading an unbounded
+/// both preserves the network slots without reading an unbounded
 /// number of cached pictures ahead of the four decoders.
 const PARALLEL_BUFFERS: usize = PARALLEL_DOWNLOADS + PARALLEL_DECODES;
 /// Background cache-fill workers, shared across every prefetch call, enough
-/// to use all network slots when no foreground picture is waiting.
-const PREFETCH_WORKERS: usize = PARALLEL_DOWNLOADS;
+/// to keep at least two network slots free for visible pictures.
+const PREFETCH_WORKERS: usize = icebreak_discord_api::media_policy::PICTURE_WORKERS;
 /// Tries per picture whose download may work later, before its initial
 /// shows for good.
 const PICTURE_TRIES: u32 = 6;

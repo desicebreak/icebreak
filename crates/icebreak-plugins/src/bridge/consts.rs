@@ -20,7 +20,7 @@ pub(super) const BATCH_MAX_BYTES: usize = 256 << 10;
 pub(super) const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long an activation gets. It carries the module, so this covers compiling
-/// the Luau source and then `ib_activate`, which the helper also cancels itself
+/// the script and then `ib_activate`, which the helper also cancels itself
 /// if it runs long. This is the budget for the whole phase.
 pub(super) const ACTIVATE_TIMEOUT: Duration = Duration::from_secs(30);
 

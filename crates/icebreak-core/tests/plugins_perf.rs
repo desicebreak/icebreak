@@ -235,21 +235,21 @@ fn install_three(store: &mut Store) -> (PluginId, PluginId) {
     let filter = install(
         store,
         "dev.local.filter",
-        "filter.luau",
+        "filter.js",
         "capabilities = [\"messages.intercept\"]\nnetwork = []",
         None,
     );
     let _typing = install(
         store,
         "dev.local.typing",
-        "echo.luau",
+        "echo.js",
         "capabilities = [\"typing.intercept\"]\nnetwork = []",
         None,
     );
     let reader = install(
         store,
         "dev.local.reader",
-        "bad_answer.luau",
+        "bad_answer.js",
         "capabilities = [\"messages.read\"]\nnetwork = []",
         Some("on = [\"event:message_create\", \"decorate\"]"),
     );
@@ -377,7 +377,7 @@ fn install(
 id = "{id}"
 name = "Perf"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [limits]
 memory_pages = 64

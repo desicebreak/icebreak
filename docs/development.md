@@ -206,8 +206,8 @@ For development on Windows, build and run natively with Cargo as shown
 To produce the release packages from Linux, use the Nix cross-build:
 
 ```sh
-nix develop path:./nix#windows --command scripts/build-windows        # Discord release
-nix develop path:./nix#windows --command scripts/build-windows full   # full preview
+nix develop path:./nix#windows --command scripts/build-windows discord  # Discord release
+nix develop path:./nix#windows --command scripts/build-windows          # full preview
 ```
 
 The ZIP and an installer appear in `target/dist/discord` or

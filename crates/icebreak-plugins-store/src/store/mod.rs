@@ -7,7 +7,7 @@
 //! lock.toml            what is installed, and which plugins are on
 //! grants.toml          what the person allowed; read by `permissions`
 //! kv.db/               every plugin's key-value storage (fjall)
-//! store/<sha256>/      manifest.toml and plugin.luau, content-addressed; the
+//! store/<sha256>/      manifest.toml and plugin.js, content-addressed; the
 //!                      current version and the one a roll back returns to
 //! data/<id>/           a plugin's settings (`settings.toml`)
 //! cache/               reserved for helper scratch; safe to delete
@@ -65,7 +65,7 @@ const MANIFEST_FILE: &str = "manifest.toml";
 const STORE: &str = "store";
 
 /// Where a module and an icon go when the manifest names neither.
-const MODULE_FILE: &str = "plugin.luau";
+const MODULE_FILE: &str = "plugin.js";
 
 const ICON_FILE: &str = "icon.png";
 
@@ -99,7 +99,7 @@ pub struct Package {
     pub rev: String,
     /// The manifest's text, written as `manifest.toml`.
     pub manifest: String,
-    /// The module, written as `plugin.luau`.
+    /// The module, written as `plugin.js`.
     pub module: Vec<u8>,
     /// `icon.png`, when the manifest names one.
     pub icon: Option<Vec<u8>>,

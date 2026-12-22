@@ -12,7 +12,7 @@ license = "GPL-3.0-or-later"
 members = ["crates/*", "testing/hosts"]
 default-members = [".", "crates/icebreak-plugin-host"]
 exclude = ["vendor/matrix-rtc-livekit", "vendor/cros-libva", "vendor/webrtc-sys", "vendor/webrtc-sys-build", "vendor/davey", "vendor/deep_filter", "vendor/x264-src", "vendor/ffmpeg-src", "vendor/rune-text-fonts", "vendor/rune-gpu", "vendor/rune-media-surface", "vendor/ssip-client", "plugin-kit"]
-# icebreak-plugin-host links Luau (mlua) and gix for a helper that only runs
+# icebreak-plugin-host links QuickJS (rquickjs) and gix for a helper that only runs
 # while a plugin does. It is a default member because the plugin system is on
 # by default: a build without the helper has the feature and can't run a plugin
 # through it.
@@ -52,18 +52,15 @@ semicolon_if_nothing_returned = "warn"
 workspace = true
 
 [features]
-# The release's features: the window, with Discord. Matrix is optional beside
-# it; scripts/check --matrix checks the builds with Matrix.
-default = ["desktop", "discord", "plugins"]
+# All three networks share the desktop window. The Rust Matrix call engine
+# stays selected unless the legacy backend is explicitly requested.
+default = ["desktop", "discord", "fluxer", "matrix", "plugins"]
 matrix = ["dep:icebreak-matrix"]
 fluxer = ["dep:icebreak-fluxer"]
 # Retain the optional libwebrtc engine until the Rust engine covers all calls.
 matrix-libwebrtc = ["matrix", "icebreak-matrix/matrix-libwebrtc"]
-# icebreak-core/default too, though it adds only discord: --workspace selects
-# icebreak-core with its default features, and without them here a plain
-# cargo build would have a feature set of its own and compile icebreak-core,
-# the window and the binary again beside scripts/check's build.
-discord = ["icebreak-core/discord", "icebreak-core/default", "dep:icebreak-discord-text"]
+# Discord, one of the networks the program registers, and its stream worker.
+discord = ["dep:icebreak-discord-text", "dep:icebreak-media", "icebreak-media/discord"]
 # The window (crates/icebreak-rune, which shows Discord in every build) and
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
@@ -73,7 +70,7 @@ desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-rune-kit", "dep:icebrea
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
 # and a build with the feature off carries none of it.
-plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins"]
+plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins", "icebreak-discord-text?/plugins"]
 
 [dependencies]
 anyhow.workspace = true
@@ -87,6 +84,8 @@ icebreak-app-state = { path = "crates/icebreak-app-state" }
 icebreak-discord-text = { path = "crates/icebreak-discord-text", optional = true }
 icebreak-audio = { path = "crates/icebreak-audio" }
 icebreak-matrix = { path = "crates/icebreak-matrix", optional = true }
+# The stream worker's process, which the program hosts.
+icebreak-media = { path = "crates/icebreak-media", optional = true }
 icebreak-fluxer = { path = "crates/icebreak-fluxer", optional = true }
 icebreak-protocol = { path = "crates/icebreak-protocol" }
 icebreak-text = { path = "crates/icebreak-text" }
@@ -177,8 +176,9 @@ matrix-rtc-livekit = { path = "vendor/matrix-rtc-livekit", features = ["matrix-s
 matrix-rtc-core = { git = "https://github.com/element-hq/matrix-rust-rtc", rev = "5831af899f1e1744c21332613cdc9578a98c604f" }
 matrix-rtc-media = { git = "https://github.com/element-hq/matrix-rust-rtc", rev = "5831af899f1e1744c21332613cdc9578a98c604f" }
 rustls = { version = "0.23", features = ["aws_lc_rs"] }
-# Sandboxed Luau VM for the plugin helper (docs/plugins/luau.md).
-mlua = { version = "0.12.2", default-features = false, features = ["luau", "serde", "send"] }
+# QuickJS for the plugin helper (docs/plugins/runtime.md). It builds from C
+# source the crate carries, and interprets bytecode with no JIT.
+rquickjs = { version = "0.15.0", default-features = false, features = ["std", "parallel", "allocator", "array-buffer"] }
 # Shallow git fetches for plugin installs, in the helper's `fetch` subcommand.
 # reqwest over rustls matches the TLS stack the rest of Icebreak uses.
 gix = { version = "0.91", default-features = false, features = ["blocking-http-transport-reqwest-rust-tls", "revision", "sha1"] }
@@ -195,6 +195,8 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = "0.3"
 uuid = { version = "1", features = ["v4", "serde"] }
 url = "2"
+# Wipes passwords from memory as they drop.
+zeroize = "1"
 
 # Cargo does not inherit the SDK's patches through a git dependency.
 [patch.crates-io]

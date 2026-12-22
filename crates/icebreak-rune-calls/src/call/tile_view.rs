@@ -176,14 +176,6 @@ pub fn tile(
     let stage = call_stage(w);
     let calls = &w.areas.calls;
     let (width, height) = (bounds.width, bounds.height);
-    let frame = |pixels: &rune::Pixels| {
-        let framed = el().pixels_fit(pixels, SurfaceFit::Fit).size(width, height);
-        if large && calls.zoom > 1.0 {
-            framed.scale(calls.zoom)
-        } else {
-            framed
-        }
-    };
     let stream_frame = |picture: &StreamPicture| {
         let framed = picture.fill(el().size(width, height), SurfaceFit::Fit);
         if large && calls.zoom > 1.0 {
@@ -285,8 +277,8 @@ pub fn tile(
             let filmed = stage_layout_camera(w, person)
                 .then(|| w.call_video.participant_frames.get(&person.id))
                 .flatten();
-            let content = if let Some(pixels) = filmed {
-                frame(pixels)
+            let content = if let Some(picture) = filmed {
+                stream_frame(picture)
             } else if let Some(watching) = streaming {
                 stop = Some(person.id.clone());
                 match w.call_video.watching_frames.get(&person.id) {

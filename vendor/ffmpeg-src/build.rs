@@ -1,5 +1,5 @@
 //! Builds FFmpeg's libavcodec and libavutil from ffmpeg/, as update.sh
-//! configured them for the target: its hardware encoders and HEVC decoder
+//! configured them for the target: its video encoders and HEVC decoder
 //! and what they use, with the x86-64 assembly, which NASM assembles ($NASM,
 //! or nasm on the PATH). gen/<target>/ holds configure's output: the files
 //! to compile and assemble, its defines, include folders and system
@@ -56,6 +56,10 @@ fn main() {
         // Encoders on a GPU leave the processor little to do.
         .opt_level(2)
         .warnings(false);
+    // x264 also exports a config.h. FFmpeg must see its own first.
+    if let Some(include) = env::var_os("DEP_X264_INCLUDE") {
+        build.include(include);
+    }
     for define in lines("defines.txt") {
         match define.split_once('=') {
             Some((name, value)) => build.define(name, value),

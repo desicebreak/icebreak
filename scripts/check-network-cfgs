@@ -1,18 +1,17 @@
 #!/usr/bin/env bash
 # Fails when a crate that names no network cfg-gates code on one: `feature =
-# "discord"` or `feature = "matrix"` in the app crates, the model, protocol or
-# a window crate. Core and the networks' own crates are left out: core's uses
-# are counted against a baseline by scripts/crate-graph (docs/architecture.md,
-# "Guard rails"). Plain grep, so CI and scripts/check run the same command.
+# "discord"` or `feature = "matrix"` in core, the app crates, the model,
+# protocol or a window crate. The networks' own crates are left out
+# (docs/architecture.md, "Guard rails"). Plain grep, so CI and scripts/check run the same command.
 # Usage: scripts/check-network-cfgs
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 found=$(grep -rnE --include='*.rs' --exclude-dir=target 'feature = "(discord|matrix|fluxer)"' \
-  crates/icebreak-app-* crates/icebreak-model crates/icebreak-protocol crates/icebreak-rune*)
+  crates/icebreak-core crates/icebreak-app-* crates/icebreak-model crates/icebreak-protocol crates/icebreak-rune*)
 if [[ -n $found ]]; then
   printf '%s\n' "$found"
   echo "check-network-cfgs: these crates name no network; a network reaches them through the Network trait" >&2
   exit 1
 fi
-echo "check-network-cfgs: no network feature cfg outside core and the networks"
+echo "check-network-cfgs: no network feature cfg outside the networks"

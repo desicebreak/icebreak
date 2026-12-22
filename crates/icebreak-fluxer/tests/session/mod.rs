@@ -72,14 +72,14 @@ fn run(mfa: bool) {
         })
     };
     if mfa {
-        use icebreak_protocol::backend::AUTHENTICATOR;
+        use icebreak_protocol::backend::{CODE, SignInChallenge};
         let send = |code: &str| {
             session
                 .commands
                 .send(
                     AccountCommand::SignIn(SignInAnswers {
                         network: Network::Fluxer,
-                        answers: vec![(AUTHENTICATOR, code.to_owned())],
+                        answers: vec![(CODE, code.to_owned())],
                     })
                     .into(),
                 )
@@ -89,7 +89,10 @@ fn run(mfa: bool) {
             next(),
             Event::Account(
                 Network::Fluxer,
-                AccountEvent::SignIn(SignInProgress::Authenticator(None))
+                AccountEvent::SignIn(SignInProgress::Challenge(SignInChallenge {
+                    error: None,
+                    ..
+                }))
             )
         ));
         send("000000");
@@ -97,7 +100,10 @@ fn run(mfa: bool) {
             next(),
             Event::Account(
                 Network::Fluxer,
-                AccountEvent::SignIn(SignInProgress::Authenticator(Some(_)))
+                AccountEvent::SignIn(SignInProgress::Challenge(SignInChallenge {
+                    error: Some(_),
+                    ..
+                }))
             )
         ));
         send("123456");

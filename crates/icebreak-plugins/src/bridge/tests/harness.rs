@@ -92,7 +92,7 @@ pub(super) fn message(frame: &Frame) -> ToHelper {
     serde_json::from_slice(&frame.payload).expect("the frame carries a message")
 }
 
-/// These sessions never execute Luau. Use each manifest's bytes as its
+/// These sessions never execute QuickJS. Use each manifest's bytes as its
 /// placeholder module so different plugins get distinct store directories.
 pub(super) fn install_all(directory: &Path, manifests: &[&str]) -> Vec<PluginId> {
     let root = directory.join("plugins");
@@ -105,7 +105,7 @@ pub(super) fn install_all(directory: &Path, manifests: &[&str]) -> Vec<PluginId>
         let stored = root.join("store").join(&sha);
         std::fs::create_dir_all(&stored).expect("a store directory");
         std::fs::write(stored.join("manifest.toml"), manifest).expect("a manifest");
-        std::fs::write(stored.join("plugin.luau"), module).expect("a module");
+        std::fs::write(stored.join("plugin.js"), module).expect("a module");
         entries.insert(
             plugin.to_string(),
             serde_json::json!({"module_sha256": sha, "enabled": true}),

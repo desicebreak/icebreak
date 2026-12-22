@@ -127,7 +127,7 @@ impl Dave {
 
     /// Whether frames leave end-to-end encrypted.
     pub fn encrypting(&self) -> bool {
-        self.version != 0 && self.session.as_ref().is_some_and(DaveSession::is_ready)
+        self.version != 0 && self.session.as_ref().is_some_and(DaveSession::can_encrypt)
     }
 
     /// The group's voice privacy code, 30 digits, which Discord's clients
@@ -173,19 +173,11 @@ impl Dave {
                     version = event.protocol_version,
                     "DAVE prepares a transition"
                 );
-                self.pending
-                    .insert(event.transition_id, event.protocol_version);
-                if event.transition_id == 0 {
-                    self.execute(event.transition_id);
-                    vec![]
-                } else {
-                    if event.protocol_version == 0
-                        && let Some(session) = self.session.as_mut()
-                    {
-                        session.set_passthrough_mode(true, Some(120));
-                    }
-                    vec![self.ready(event.transition_id, event.protocol_version)]
-                }
+                self.prepare(event.transition_id, event.protocol_version)
+                    .unwrap_or_else(|error| {
+                        tracing::warn!(%error, "could not prepare DAVE transition");
+                        vec![]
+                    })
             }
             Event::DaveExecuteTransition(event) => {
                 self.execute(event.transition_id);
@@ -255,39 +247,26 @@ impl Dave {
             }
             Event::DaveMlsAnnounceCommitTransition(event) => {
                 self.follow(message_group(&event.commit_message));
-                // Before Icebreak has a group, or has committed to its pending
-                // one, a commit is for a group a welcome will bring it
-                // into. libdave ignores it; refusing it would start over
-                // and lose the key package that welcome is sealed to.
-                if !self.session.as_ref().is_some_and(|session| {
-                    matches!(
-                        session.status(),
-                        SessionStatus::AWAITING_RESPONSE | SessionStatus::ACTIVE
-                    )
-                }) {
-                    tracing::info!(
-                        transition_id = event.transition_id,
-                        "a DAVE commit before Icebreak is in the group; waiting for its welcome"
-                    );
+                let Some(session) = self.session.as_mut() else {
                     return vec![];
+                };
+                match session.process_commit(&event.commit_message) {
+                    Ok(false) => vec![],
+                    result => self.joined(
+                        event.transition_id,
+                        result.map(|_| ()).map_err(|error| error.to_string()),
+                    ),
                 }
-                let result = self
-                    .session
-                    .as_mut()
-                    .map(|session| session.process_commit(&event.commit_message));
-                self.joined(
-                    event.transition_id,
-                    result.map(|result| result.map_err(|error| format!("{error:?}"))),
-                )
             }
             Event::DaveMlsWelcome(event) => {
-                let result = self
-                    .session
-                    .as_mut()
-                    .map(|session| session.process_welcome(&event.welcome));
+                let Some(session) = self.session.as_mut() else {
+                    return vec![];
+                };
+                let users = self.users.iter().copied().collect::<Vec<_>>();
+                let result = session.process_welcome(&event.welcome, Some(&users));
                 self.joined(
                     event.transition_id,
-                    result.map(|result| result.map_err(|error| format!("{error:?}"))),
+                    result.map_err(|error| error.to_string()),
                 )
             }
             _ => vec![],
@@ -314,24 +293,10 @@ impl Dave {
     }
 
     /// After a commit or welcome: ready for the transition, or start over.
-    pub(super) fn joined(
-        &mut self,
-        transition_id: u16,
-        result: Option<Result<(), String>>,
-    ) -> Vec<Out> {
-        if let Some(Ok(())) = result {
-            tracing::info!(
-                transition_id,
-                dave = self.status(),
-                "applied a DAVE commit or welcome"
-            );
-        }
-        match result {
-            Some(Ok(())) if transition_id != 0 => {
-                self.pending.insert(transition_id, self.version);
-                vec![self.ready(transition_id, self.version)]
-            }
-            Some(Err(error)) => {
+    pub(super) fn joined(&mut self, transition_id: u16, result: Result<(), String>) -> Vec<Out> {
+        match result.and_then(|()| self.prepare(transition_id, self.version)) {
+            Ok(messages) => messages,
+            Err(error) => {
                 tracing::warn!(%error, "MLS commit or welcome failed");
                 let mut out = vec![Out::Json(Event::from(DaveMlsInvalidCommitWelcome {
                     transition_id,
@@ -339,7 +304,22 @@ impl Dave {
                 out.extend(self.reinit());
                 out
             }
-            _ => vec![],
+        }
+    }
+
+    fn prepare(&mut self, id: u16, version: u16) -> Result<Vec<Out>, String> {
+        if let Some(session) = self.session.as_mut() {
+            session
+                .prepare_transition(id, version)
+                .map_err(|error| error.to_string())?;
+        }
+        // Transition zero takes effect inside prepare_transition.
+        if id == 0 {
+            self.version = version;
+            Ok(vec![])
+        } else {
+            self.pending.insert(id, version);
+            Ok(vec![self.ready(id, version)])
         }
     }
 
@@ -351,6 +331,7 @@ impl Dave {
     }
 
     pub(super) fn reinit(&mut self) -> Vec<Out> {
+        self.pending.clear();
         let Some(version) = NonZeroU16::new(self.version) else {
             if let Some(session) = self.session.as_mut() {
                 if let Err(error) = session.reset() {
@@ -395,6 +376,12 @@ impl Dave {
             tracing::warn!(transition_id, "DAVE transition to an unknown id");
             return;
         };
+        if let Some(session) = self.session.as_mut()
+            && !matches!(session.execute_transition(transition_id), Ok(true))
+        {
+            tracing::warn!(transition_id, "could not execute DAVE transition");
+            return;
+        }
         let old = std::mem::replace(&mut self.version, version);
         // Upgraded from transport-only encryption: unencrypted frames pass
         // for libdave's transition expiry, 10 s, while senders switch. In

@@ -1,6 +1,6 @@
 # Plugins
 
-A plugin is a [Luau](https://luau.org/) module (`plugin.luau`) and a manifest,
+A plugin is a script written in TypeScript, built to one file (`plugin.js`), and a manifest,
 `icebreak-plugin.toml`, read from a git repository and pinned there to one
 commit. Icebreak runs the module in a helper process of its own,
 [`icebreak-plugins`](../../crates/icebreak-plugin-host), and talks to it over a
@@ -12,7 +12,7 @@ in its manifest and agreed to at install, line by line:
 
 Plugins are behind a Cargo feature, `plugins`, which is on in a plain build, and
 the helper is a separate binary, so a build with the feature off links neither
-Luau nor `gix`, and carries no plugin state.
+QuickJS nor `gix`, and carries no plugin state.
 
 ## The documents here
 
@@ -22,14 +22,14 @@ Luau nor `gix`, and carries no plugin state.
 | [`interface.md`](interface.md) | What a plugin changes in the interface: slots, widgets, named parts |
 | [`settings.md`](settings.md) | A plugin's own settings: declaring them, the page that draws them |
 | [`manifest.md`](manifest.md) | Every field of `icebreak-plugin.toml` |
-| [`abi.md`](abi.md) | The frames on the pipe, and the five exports a guest has |
+| [`abi.md`](abi.md) | The frames on the pipe, and the handlers a guest has |
 | [`host.md`](host.md) | The helper: its threads, lanes, deadlines, faults and sandbox |
 | [`permissions.md`](permissions.md) | Capabilities, consent, and the network gate |
 | [`examples/mcp-bridge`](../../examples/mcp-bridge/README.md), [`examples/media-picker`](../../examples/media-picker/README.md) | Two plugins the powerful tier was made for, as manifests and designs |
 | [`audio-processing.md`](audio-processing.md) | The microphone stage a voice changer or a soundboard would use: a design, not yet built |
 | [`marketplace.md`](marketplace.md) | The registry repository: entries, icons, review and CI, browsing and updates |
-| [`plugin-kit.md`](plugin-kit.md) | Writing a plugin: Luau starter, type declarations, exports, host calls and eviction contract |
-| [`luau.md`](luau.md) | The Luau runtime architecture and guest module contract |
+| [`plugin-kit.md`](plugin-kit.md) | Writing a plugin: the TypeScript starter, type declarations, handlers, host calls and eviction contract |
+| [`runtime.md`](runtime.md) | The QuickJS runtime: one VM per plugin, its limits and its sandbox |
 | [`testing.md`](testing.md) | Fixtures, fake Discord, and the measurements |
 
 ## The lifecycle
@@ -38,7 +38,7 @@ Luau nor `gix`, and carries no plugin state.
 | --- | --- |
 | Installed | Files under `store/`, and a line in the lock file. Nothing in memory. |
 | Enabled | One registry entry in the parent: the manifest's contributions, its permissions and its subscription bits. The helper needn't be running. |
-| Active | A sandboxed Luau VM in the helper, capped at the pages of memory its manifest asked for. |
+| Active | A QuickJS VM of its own in the helper, capped at the pages of memory its manifest asked for. |
 | Faulted | It errored, ran out of memory or missed a deadline. Its instance is gone and it is re-instantiated on its next trigger. |
 | Suspended | Three faults in a minute. It stays off until the person presses Restart on its row or page, or turns it off and on. |
 
@@ -65,7 +65,7 @@ says `startup`.
 
 **The helper exists only while an instance does.** The parent starts it on the
 first activation, and it exits when the last instance is evicted, so the helper
-and its Luau VMs never outlive the plugins that needed them. With no plugin
+and its VMs never outlive the plugins that needed them. With no plugin
 store or development folder, the window waits until the first request from
 Settings to open the store and its event stream. An existing store is checked
 at startup for crash recovery even when every plugin is off. The hang watchdog
@@ -100,8 +100,8 @@ there to keep its footprint at nothing while nobody uses it:
   quarter of a second, so a burst arrives as one call carrying several events.
 - **Share rather than clone.** A read answers from the `Arc<Snapshot>` and the
   `Arc<ChatMessage>` the app already holds, serialized while borrowed.
-- **Evict.** An idle instance goes, and its VM memory with it, while Luau's
-  garbage collector already reclaims temporary spikes between calls
+- **Evict.** An idle instance goes, and its VM memory with it, while a
+  value nothing refers to is freed at once in between
   ([the lifecycle](#the-lifecycle)).
 - **Stream to files.** A fetch is written to disk as it arrives, and the largest
   payload a plugin handles is capped rather than grown to fit ([the network
@@ -127,7 +127,7 @@ follow from them.
 | Where the marketplace lives | A repository in the Icebreak organization, merged by a maintainer who read the source ([the marketplace](marketplace.md)) |
 | What a listing promises | An OSI-approved license and a public `source` link; a URL install promises neither |
 | Which network first | Discord's events. Every payload carries its network, so Matrix can follow without changing the ABI |
-| Which language | [Luau](luau.md): single-file `.luau` source compiled in-memory by the pure VM (no JIT, no build toolchain, tiny embed, fast crossings, in-place GC reclamation — [writing a plugin](plugin-kit.md), [the numbers](../measurements/README.md#extism-rust-assemblyscript-and-luau)) |
+| Which language | TypeScript, built to a script that runs on [QuickJS](runtime.md), an interpreter: each plugin has a VM, a heap and a worker of its own while it runs, so one never waits for another ([writing a plugin](plugin-kit.md)) |
 | Which platforms | Linux and Windows. The macOS code paths are written and no macOS build ships: nobody has an Apple machine to test one on ([the README](../../README.md#macos)) |
 | A hook that fails or runs late | The message goes as it was, unless the manifest asked to block it ([fail-open hooks](host.md#fail-open-hooks)) |
 | Updates | Asked for, never taken: a URL install always, a marketplace one until someone builds the setting ([the marketplace](marketplace.md#what-is-not-there-yet)) |
@@ -158,7 +158,7 @@ and won't be, whatever a plugin asks for:
   does, and a client that fakes what it is gets every Icebreak user's account
   treated as suspect. `discord.com` and its hosts are refused by the network gate
   for the same reason ([the gate](permissions.md#the-network-gate)).
-- **Native code.** A plugin is sandboxed Luau bytecode in a helper process with
+- **Native code.** A plugin is a script in a helper process with
   no filesystem, no socket and no syscalls of its own, under an OS sandbox
   where the platform has one ([the helper](host.md#the-os-sandbox)). A native
   library, a shell command or a second process would be outside every one of
@@ -245,7 +245,7 @@ Everything is in the data directory (the one `--data-dir` names), under
 <data>/plugins/
   lock.toml               what is installed, with its pinned commit and hashes
   grants.toml             what the person allowed, per plugin and per host
-  store/<sha256>/         content-addressed: plugin.luau and manifest.toml
+  store/<sha256>/         content-addressed: plugin.js and manifest.toml
   kv.db/                  every plugin's key-value storage (fjall)
   data/<id>/              the plugin's own settings.toml
 <data>/plugins-http/      a response body too big for one answer, one file each
@@ -258,7 +258,7 @@ can't be confused with a plugin from a repository. Its saves reload it; see
 
 `store/` is content-addressed because a git object name is a SHA-1 of the commit,
 not of the bytes that run: the lock file records the commit it was installed
-from, the SHA-256 of the `.luau` module (`module_sha256`) and the SHA-256 of the
+from, the SHA-256 of the `.js` module (`module_sha256`) and the SHA-256 of the
 manifest it was reviewed with, and the module is hashed before its path is
 handed to anything. The current and previous version of each plugin stay in
 `store/`, so a rollback needs no fetch. With no plugin enabled, none of it
@@ -273,16 +273,16 @@ before.
 | [ABI](abi.md) | The pipe frames, the guest's exports and host globals, and the JSON each one carries |
 | [Permissions](permissions.md) | Every capability and its sentence, the network gate, grants and revoking them |
 | [The helper](host.md) | The helper's threads, lanes, deadlines, faults, eviction, sandbox and crashes |
-| [Writing a plugin](plugin-kit.md) | The Luau starter, type declarations, a plugin end to end, and the eviction contract |
-| [Testing](testing.md) | The `.luau` fixtures, the helper and gate tests, and measuring memory |
+| [Writing a plugin](plugin-kit.md) | The TypeScript starter, type declarations, a plugin end to end, and the eviction contract |
+| [Testing](testing.md) | The `.js` fixtures, the helper and gate tests, and measuring memory |
 
 ## What isn't wired yet
 
-The core is in place: the helper and its scheduler, the Luau runtime, the bridge
+The core is in place: the helper and its scheduler, the QuickJS runtime, the bridge
 with its registry and store, the content-addressed store and the `fetch`
 subcommand, permissions, the network gate and the dialog that asks about a host,
 grants and the page that revokes them, the application's actions and taps, the
-Luau starter and type declarations, and the fixtures and tests for all of it.
+TypeScript starter and type declarations, and the fixtures and tests for all of it.
 
 For large HTTP responses, use the `body_id` with `http.read` and `http.release`
 as described in [the ABI](abi.md).
@@ -322,9 +322,9 @@ build hears the microphone for a plugin.
 
 The hooks are `message.pre_send`, `message.pre_edit`, `typing.pre_send`,
 `attachment.pre_upload`, and the two the interface asks, `link_open` and
-`switcher_rank`; `message.decorate` draws through `ib_decorate`,
-`identity.decorate` answers through `ib_identity` once per (person, server), and
-`code_block.render` through `ib_code_block` once per block — and a plugin's
+`switcher_rank`; `message.decorate` draws through `decorate`,
+`identity.decorate` answers through `identity` once per (person, server), and
+`code_block.render` through `code_block` once per block — and a plugin's
 colours for a block are kept, though nothing draws them yet.
 `activity.pre_publish` runs before the Discord session publishes the account's
 activities: the session asks a filter the application installs
@@ -346,7 +346,7 @@ a manifest names comes back refused.
 | Discord's terms on client modification and automation | The same position other clients take. Automated sending is a capability of its own, reviewed against, and its consent line says what it can cost |
 | A hostile plugin in the marketplace | The pin, the module's hash, a maintainer who read the source, the capability list at install, delisting with a reason, and a guest that never holds a token |
 | A URL install that talked someone into it | *Unreviewed source* before anything runs, and every row and widget a plugin draws saying whose it is |
-| A flaw in Luau or `mlua` | Pure VM (no JIT, no RWX pages, Windows ACG enabled), `mlua` pinned in `Cargo.lock`, the helper separate from the client, and no network, filesystem or token in a guest's reach |
+| A flaw in QuickJS or `rquickjs` | An interpreter (no JIT, no RWX pages, Windows ACG enabled), `rquickjs` pinned in `Cargo.lock`, the helper separate from the client, and no network, filesystem or token in a guest's reach |
 | A plugin wanting a widget the set doesn't have | The widget set grows by request, so a plugin that needs a new kind gets one for everyone rather than an escape hatch |
 | Hiding or disguising something important | The parts a plugin can hide are a short list, its rows are locked out of the danger tone, every change is listed at review and on the plugin's page, and `--no-plugins` turns it all off |
 | A row that reflows when a late decoration arrives | The row draws plain until the answer comes, which is bounded at 16 ms, so what moves is one row and not the timeline |

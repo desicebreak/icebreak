@@ -35,7 +35,7 @@ icebreak-text = { path = "../icebreak-text" }
 # Rune"); bump them together. The kit picks Rune's features by platform, and
 # Cargo takes the union.
 rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
-icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-core = { path = "../icebreak-core", default-features = false }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
 icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
 icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }

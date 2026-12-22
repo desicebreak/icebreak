@@ -2,7 +2,5 @@
 
 use super::*;
 
-#[cfg(feature = "discord")]
 mod channel_edits;
-#[cfg(feature = "discord")]
 mod pins_and_follows;

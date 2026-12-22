@@ -54,7 +54,7 @@ api = 1
 id = "com.example.alerts"
 name = "Alerts"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["notifications"] }
 "#,
     );
@@ -112,7 +112,7 @@ api = 1
 id = "com.example.gate"
 name = "Gate"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["notifications.intercept"] }
 "#;
@@ -179,7 +179,7 @@ api = 1
 id = "com.example.gate"
 name = "Gate"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["notifications.intercept"] }
 "#;
@@ -250,7 +250,7 @@ api = 1
 id = "com.example.timer"
 name = "Timer"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = [] }
 "#;
     const GATE: &str = r#"
@@ -258,7 +258,7 @@ api = 1
 id = "com.example.gate"
 name = "Gate"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["notifications.intercept"] }
 "#;
@@ -445,7 +445,7 @@ api = 1
 id = "com.example.gate"
 name = "Gate"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["notifications.intercept"] }
 "#;

@@ -60,7 +60,7 @@ const PROGRAM: &str = if cfg!(windows) {
 };
 
 /// What the job object's commit limit allows the helper above the plugin
-/// budget: the Luau runtime, the pipe's buffers and the helper's own heap.
+/// budget: the QuickJS runtime, the pipe's buffers and the helper's own heap.
 /// 256 MiB, which a helper running 128 plugins stays well under; the budget
 /// itself counts only the guests' heaps.
 pub const JOB_HEADROOM_BYTES: u64 = 256 << 20;

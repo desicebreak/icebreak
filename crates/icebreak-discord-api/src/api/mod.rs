@@ -41,10 +41,12 @@ mod profile;
 mod read_json;
 mod reporting;
 mod saved_messages;
+mod sign_in;
 mod top_emojis;
 
 pub(crate) use game_list::*;
 pub use read_json::*;
+pub use sign_in::Rejected;
 
 const API: &str = "https://discord.com/api/v9";
 

@@ -37,7 +37,7 @@ pub struct PluginManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub networks: Option<Vec<String>>,
 
-    /// The Luau module, relative to the manifest. Absent for a plugin
+    /// The script, relative to the manifest. Absent for a plugin
     /// that only sets named points or changes the interface.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entry: Option<PathBuf>,

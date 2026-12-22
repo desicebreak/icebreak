@@ -4,7 +4,7 @@
 use icebreak_app_state::SignInPhase;
 use icebreak_model::network::Network;
 use icebreak_protocol::{
-    backend::SignInProgress,
+    backend::{Factor, SignInChallenge, SignInProgress},
     chat::{AccountEvent, Event},
 };
 use rune::Runtime;
@@ -52,14 +52,114 @@ fn token_field_waits_for_use_a_token() {
 }
 
 #[test]
-fn discords_way_in_shows_its_warning_and_both_buttons() {
+fn discords_way_in_shows_its_form_and_both_buttons() {
     let runtime = on_discord();
-    assert!(runtime.find("signin/code").is_some());
-    assert!(runtime.find("signin/use-token").is_some());
+    for key in [
+        "signin/account",
+        "signin/password",
+        "signin/login",
+        "signin/forgot",
+        "signin/code",
+        "signin/use-token",
+    ] {
+        assert!(runtime.find(key).is_some(), "{key}");
+    }
+}
+
+/// What the window holds typed under `key`.
+fn typed(runtime: &Runtime<Window>, key: &str) -> String {
+    let fields = &runtime.state.areas.servers.sign_in;
+    fields.text(Network::Discord, key).to_owned()
+}
+
+fn phase(runtime: &Runtime<Window>) -> Option<SignInPhase> {
+    runtime.state.client.state().discord().sign_in.clone()
+}
+
+/// The sign-in screen with its form filled in and sent. A sign-in already
+/// runs, so what's sent goes to it: the tests reach no network.
+fn sent_a_password() -> Runtime<Window> {
+    let mut runtime = on_discord();
+    runtime.state.client.app.state.sign_in_backend = true;
+    for (key, words) in [
+        ("signin/account", "alice@example.com"),
+        ("signin/password", "made-up-password"),
+    ] {
+        press(&mut runtime, key);
+        runtime.paste(words);
+        runtime.frame(1.0 / 60.0);
+    }
+    // A password's field to a screen reader, its words not in what it reads.
+    let read = format!("{:?}", runtime.accessibility_json());
+    assert!(read.contains("password-input"), "{read}");
+    assert!(!read.contains("made-up-password"), "{read}");
+    assert_eq!(typed(&runtime, "password"), "made-up-password");
+    press(&mut runtime, "signin/login");
+    settle(&mut runtime);
+    runtime
+}
+
+#[test]
+fn a_password_is_dropped_once_sent_and_its_sign_in_can_be_cancelled() {
+    let mut runtime = sent_a_password();
+    assert_eq!(phase(&runtime), Some(SignInPhase::Checking));
+    assert_eq!(typed(&runtime, "password"), "");
+    assert_eq!(typed(&runtime, "account"), "alice@example.com");
+    press(&mut runtime, "signin/cancel");
+    settle(&mut runtime);
+    assert_eq!(phase(&runtime), None);
+}
+
+#[test]
+fn the_challenge_panel_offers_the_other_ways_and_takes_a_code() {
+    let mut runtime = sent_a_password();
+    let asked = SignInChallenge {
+        factor: Factor::Authenticator,
+        others: vec![Factor::Backup, Factor::Sms(None)],
+        passkey: true,
+        error: Some("Wrong code.".into()),
+    };
+    progress(&mut runtime, SignInProgress::Challenge(asked));
+    for key in [
+        "signin/otp",
+        "signin/verify",
+        "signin/way/backup",
+        "signin/way/sms",
+        "signin/cancel",
+    ] {
+        assert!(runtime.find(key).is_some(), "{key}");
+    }
     assert!(
-        runtime.find("signin/login").is_none(),
-        "Discord has no form"
+        runtime.find("signin/resend").is_none(),
+        "nothing was texted"
     );
+    press(&mut runtime, "signin/otp");
+    runtime.paste("123456");
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "signin/verify");
+    settle(&mut runtime);
+    assert_eq!(phase(&runtime), Some(SignInPhase::CheckingCode));
+    assert!(runtime.find("signin/cancel").is_some());
+
+    let texted = SignInChallenge {
+        factor: Factor::Location("+1 ******0100".into()),
+        others: Vec::new(),
+        passkey: false,
+        error: None,
+    };
+    progress(&mut runtime, SignInProgress::Challenge(texted));
+    assert!(runtime.find("signin/resend").is_some());
+}
+
+#[test]
+fn keeping_the_login_in_a_file_asks_for_the_password_again() {
+    let mut runtime = sent_a_password();
+    progress(&mut runtime, SignInProgress::NoKeyring);
+    press(&mut runtime, "signin/file");
+    settle(&mut runtime);
+    assert_eq!(phase(&runtime), None);
+    assert!(runtime.state.areas.servers.sign_in.in_file);
+    assert!(runtime.find("signin/password").is_some());
 }
 
 #[test]

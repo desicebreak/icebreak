@@ -253,10 +253,10 @@ Discord, so a Matrix-only window is not a supported comparison. Prepare
 the two binaries on Linux before starting the harness:
 
 ```sh
-nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --no-default-features --features desktop,discord,plugins
 mkdir -p target/networks
 cp target/measure/icebreak target/networks/icebreak-discord
-nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --features matrix
+nix develop path:./nix --command cargo build --locked --profile measure --bin icebreak --no-default-features --features desktop,discord,matrix,plugins
 cp target/measure/icebreak target/networks/icebreak-combined
 ```
 
@@ -674,7 +674,7 @@ is, so a Go author can build against Extism's Go plugin kit directly if their pl
 fits, and these three bars give them a way to check before they ship it.
 
 These numbers are kept as the historical Wasm evaluation; Icebreak later moved
-plugins to Luau ([writing a plugin](../plugins/plugin-kit.md), [Extism and Luau](#extism-rust-assemblyscript-and-luau)).
+plugins to scripts ([the runtime](../plugins/runtime.md)).
 
 ## The other collected languages, measured the same way
 
@@ -832,7 +832,7 @@ binaries with Binaryen 133 on `PATH`, .NET SDK 8.0.404 with the
 ## Extism (Rust, AssemblyScript) and Luau
 
 **The question.** Keep Extism (with AssemblyScript or Rust plugin kits) or migrate
-the plugin helper to [Luau](../plugins/luau.md), given that multi-language
+the plugin helper to [Luau](https://luau.org/), given that multi-language
 Wasm plugin kits add little value when plugins are authored with LLMs and every
 guest pays Wasmtime's embed size, thread count, and non-shrinkable linear
 memory?
@@ -904,3 +904,30 @@ compatibility, and all chat/host-call latencies (2.6–65× faster). Pure Luau V
 only trails Wasm on dense per-pixel loops (2.48 ms vs 0.17–0.54 ms), which
 either belong in host Rust image primitives or a single selectively JIT-enabled
 VM if real-time DSP/pixel workloads ever need it.
+
+## Luau and QuickJS
+
+**The question.** Which engine keeps a person waiting least: Luau with a VM per
+plugin, Luau with one VM all plugins share, or [QuickJS](../plugins/runtime.md)
+with a VM per plugin?
+
+Measured in December 2026 on an Intel Core i7-14700K (20 cores, 28 threads),
+Linux `7.3.9-cachyos` x86_64, with `mlua 0.12.2` and `rquickjs 0.15.0` (QuickJS-NG
+0.18). Each engine ran a port of the same two plugins in the real helper, with the
+OS sandbox on, built with the `measure` profile. The times are p50 on the wall
+from the frame to its answer, in microseconds, each the best of five rounds.
+`crates/icebreak-plugin-host/tests/perf/waits.rs` is the workload:
+
+| | Luau, a VM each | Luau, one shared VM | QuickJS, a VM each |
+| --- | --- | --- | --- |
+| A send whose links are cleaned | 48 | 51 | 45 |
+| An event | 50 | 56 | 34 |
+| A click that redraws 100 rows | 637 | 681 | 585 |
+| A click while another plugin is busy for 15 ms | 104 | 12,087 | 121 |
+| The longest pause as it grows to 20,000 kept messages | 2,335 | 2,737 | 3,666 |
+| Memory, 50 small plugins | 10.1 MiB | 2.3 MiB | 8.0 MiB |
+
+A shared VM holds one lock, so a click waits out whatever any other plugin is
+doing; that is what it pays for its memory. QuickJS is level with Luau or ahead
+where a person waits, frees by reference counts rather than in collections, and
+runs what TypeScript builds to.

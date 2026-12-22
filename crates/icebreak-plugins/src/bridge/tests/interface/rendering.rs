@@ -196,7 +196,7 @@ api = 1
 id = "com.example.painter"
 name = "Painter"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 parts = [{ name = "digest", slot = "banner" }, { name = "ask", slot = "dialog" }]
 "#;
@@ -301,7 +301,7 @@ api = 1
 id = "com.example.cat"
 name = "Cat"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 assets = { cat = "cat.png" }
 permissions = { capabilities = ["overlay"] }
 "#,
@@ -314,7 +314,7 @@ api = 1
 id = "com.example.quiet"
 name = "Quiet"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 assets = { cat = "cat.png" }
 permissions = { capabilities = [] }
 "#,
@@ -384,7 +384,7 @@ api = 1
 id = "com.example.cat"
 name = "Cat"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 assets = { cat = "cat.png" }
 permissions = { capabilities = ["overlay"] }
 "#,
@@ -487,7 +487,7 @@ api = 1
 id = "com.example.cat"
 name = "Cat"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["overlay"] }
 "#,
     );

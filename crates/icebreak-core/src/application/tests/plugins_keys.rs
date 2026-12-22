@@ -12,7 +12,7 @@ fn installed(capabilities: &str) -> (tempfile::TempDir, Application) {
     let data = tempfile::tempdir().expect("a data folder");
     let id = icebreak_plugin_api::PluginId::parse("com.example.keys").expect("an id");
     let module = std::fs::read(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/echo.luau"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testing/plugins/echo.js"),
     )
     .expect("the fixture");
     let manifest = format!(
@@ -20,7 +20,7 @@ fn installed(capabilities: &str) -> (tempfile::TempDir, Application) {
 id = "{id}"
 name = "Keys"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [activation]
 on = ["event:key_down", "event:key_up"]

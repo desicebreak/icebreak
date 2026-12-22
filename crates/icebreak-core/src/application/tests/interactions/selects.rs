@@ -1,7 +1,6 @@
 use super::*;
 use icebreak_model::chat::{Card, CardRow};
 
-#[cfg(feature = "discord")]
 #[test]
 fn message_and_modal_channel_selects_only_offer_allowed_types() {
     use icebreak_discord_api::service::Snapshot;
@@ -124,7 +123,6 @@ fn message_and_modal_channel_selects_only_offer_allowed_types() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn nonce_uses_discord_snowflake_format() {
     let nonce = interaction_nonce().parse::<u64>().unwrap();
     let current = icebreak_discord_proto::message::nonce()

@@ -7,7 +7,7 @@ fn account_plugin(directory: &Path, capabilities: &[&str]) -> PluginId {
     let keybinds = capabilities.contains(&"keybinds");
     let sounds = capabilities.contains(&"sounds.replace");
     let manifest = format!(
-        "api = 1\nid = \"com.example.account\"\nname = \"Account\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\nassets = {{ beep = \"beep.wav\", logo = \"logo.png\" }}\n{}{}permissions = {{ capabilities = {declared} }}\n",
+        "api = 1\nid = \"com.example.account\"\nname = \"Account\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\nassets = {{ beep = \"beep.wav\", logo = \"logo.png\" }}\n{}{}permissions = {{ capabilities = {declared} }}\n",
         if keybinds {
             "keybinds = [{ action = \"next\", label = \"Next song\" }]\n"
         } else {

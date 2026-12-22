@@ -309,8 +309,8 @@ fn a_discord_voice_channels_chat_opens_without_joining_it() {
     assert!(!app.state.voice_chat && !app.state.can_write());
     assert!(opens(&app.dispatch(Action::ShowVoiceChat(true))));
     assert!(
-        app.state.voice_chat && app.state.room_ready,
-        "its messages stay"
+        app.state.voice_chat && !app.state.room_ready && app.state.messages.is_empty(),
+        "wait for current messages before showing the chat again"
     );
 
     app.state

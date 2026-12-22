@@ -19,7 +19,7 @@ fn repository(directory: &Path, path: &str) -> String {
     let folder = directory.join(path);
     std::fs::create_dir_all(&folder).expect("the plugin's folder");
     std::fs::write(folder.join("icebreak-plugin.toml"), manifest()).expect("its manifest");
-    std::fs::copy(fixture("bad_answer.luau"), folder.join("plugin.luau")).expect("its module");
+    std::fs::copy(fixture("bad_answer.js"), folder.join("plugin.js")).expect("its module");
     git::commit(directory);
     format!("file://{}#path={path}", directory.display())
 }
@@ -32,7 +32,7 @@ name = \"Echo\"
 version = \"0.1.0\"
 description = \"Answers every message with what it read.\"
 license = \"MIT\"
-entry = \"plugin.luau\"
+entry = \"plugin.js\"
 
 [limits]
 memory_pages = 64
@@ -108,11 +108,11 @@ fn a_plugin_is_fetched_reviewed_installed_rolled_back_and_removed() {
 /// installed plugin, off until the person turns it on, and the store is the one
 /// place that remembers they did.
 #[test]
-fn a_picked_luau_file_installs_and_waits_to_be_enabled() {
+fn a_picked_script_installs_and_waits_to_be_enabled() {
     let data = tempfile::tempdir().expect("a data directory");
     let source = tempfile::tempdir().expect("a folder to pick from");
-    let module = source.path().join("plugin.luau");
-    std::fs::copy(fixture("bad_answer.luau"), &module).expect("the module");
+    let module = source.path().join("plugin.js");
+    std::fs::copy(fixture("bad_answer.js"), &module).expect("the module");
     std::fs::write(source.path().join("icebreak-plugin.toml"), manifest()).expect("its manifest");
 
     let fetched = installing::from_file(&module).expect("the module and its manifest read");
@@ -150,15 +150,11 @@ fn a_picked_luau_file_installs_and_waits_to_be_enabled() {
 fn a_module_in_a_build_folder_finds_the_manifest_above_it() {
     let plugin = tempfile::tempdir().expect("the plugin's folder");
     std::fs::write(plugin.path().join("icebreak-plugin.toml"), manifest()).expect("its manifest");
-    std::fs::copy(
-        fixture("bad_answer.luau"),
-        plugin.path().join("plugin.luau"),
-    )
-    .expect("its module");
+    std::fs::copy(fixture("bad_answer.js"), plugin.path().join("plugin.js")).expect("its module");
     let nested = plugin.path().join("dist/out/release");
     std::fs::create_dir_all(&nested).expect("a nested folder");
-    let picked = nested.join("ping.luau");
-    std::fs::copy(fixture("bad_answer.luau"), &picked).expect("the nested module");
+    let picked = nested.join("ping.js");
+    std::fs::copy(fixture("bad_answer.js"), &picked).expect("the nested module");
 
     let fetched = installing::from_file(&picked).expect("the manifest above");
     assert_eq!(
@@ -183,8 +179,8 @@ fn a_module_in_a_build_folder_finds_the_manifest_above_it() {
 #[test]
 fn a_module_with_no_manifest_is_refused_with_a_sentence() {
     let folder = tempfile::tempdir().expect("a folder");
-    let module = folder.path().join("ping.luau");
-    std::fs::copy(fixture("bad_answer.luau"), &module).expect("a module");
+    let module = folder.path().join("ping.js");
+    std::fs::copy(fixture("bad_answer.js"), &module).expect("a module");
     let error = installing::from_file(&module).expect_err("there is no manifest");
     assert!(error.contains("icebreak-plugin.toml"), "{error}");
     assert!(
@@ -199,13 +195,9 @@ fn a_module_with_no_manifest_is_refused_with_a_sentence() {
 fn a_manifest_beside_the_file_is_what_the_plugin_is() {
     let folder = tempfile::tempdir().expect("a folder");
     std::fs::write(folder.path().join("icebreak-plugin.toml"), manifest()).expect("its manifest");
-    std::fs::copy(
-        fixture("bad_answer.luau"),
-        folder.path().join("plugin.luau"),
-    )
-    .expect("its module");
+    std::fs::copy(fixture("bad_answer.js"), folder.path().join("plugin.js")).expect("its module");
 
-    let fetched = installing::from_file(&folder.path().join("plugin.luau")).expect("it reads");
+    let fetched = installing::from_file(&folder.path().join("plugin.js")).expect("it reads");
     assert_eq!(fetched.id.to_string(), "dev.local.echo");
 }
 
@@ -213,10 +205,10 @@ fn a_manifest_beside_the_file_is_what_the_plugin_is() {
 fn a_file_that_is_not_a_module_is_refused_by_name() {
     let folder = tempfile::tempdir().expect("a folder");
     std::fs::write(folder.path().join("icebreak-plugin.toml"), manifest()).expect("its manifest");
-    let file = folder.path().join("plugin.luau");
+    let file = folder.path().join("plugin.js");
     std::fs::write(&file, b"\0binary\xff").expect("something else");
     let error = installing::from_file(&file).expect_err("that isn't a module");
-    assert!(error.contains("isn't a Luau source module"), "{error}");
+    assert!(error.contains("isn't a script"), "{error}");
 }
 
 #[test]

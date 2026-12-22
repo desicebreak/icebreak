@@ -24,7 +24,7 @@ impl GpuWatch {
         match self.0 {}
     }
 
-    pub(super) fn unseen(&self) -> bool {
+    pub(super) fn unseen(&mut self) -> bool {
         match self.0 {}
     }
 

@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod password_login;
 mod reports_a_rejected_qr;
 mod saved_messages;
 mod status_custom_status_and;

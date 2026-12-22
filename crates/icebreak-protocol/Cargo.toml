@@ -31,5 +31,6 @@ anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
+zeroize.workspace = true
 # The tray icon's artwork, written as a PNG.
 image = { version = "0.25", default-features = false, features = ["png"] }

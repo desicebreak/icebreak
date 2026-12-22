@@ -382,6 +382,17 @@
 // Add ?reject to reject the ticket after its challenges are answered.
 // Start Icebreak with ICEBREAK_DISCORD_TEST_UNLINKED=1 to link. POST
 // /auth/logout ends the session, and GET /_control/logouts counts them.
+// Signing in by password takes alice@example.com or +15555550100 with
+// "fake-password-for-tests": GET /experiments gives the fingerprint, POST
+// /auth/login answers with the login or what it asks for first, and
+// /auth/mfa/{totp,sms,sms/send,backup}, /phone-verifications/{verify,resend}
+// and /auth/authorize-ip finish it. Codes are 123456 (authenticator, which
+// also takes the backup code), 654321 (text), abcd1234 (backup) and 246810
+// (new location by phone). POST /_control/password-login takes
+// {mfa: [ways], webauthn, location: "email"|"phone", captcha, limit, limitCodes,
+// account: "suspended"|"disabled"|"deletion"|"blocked"} for the next tries;
+// /_control/password-login-email opens the emailed link, and GET
+// /_control/password-logins lists what was sent, without passwords.
 // A gateway session whose connection drops resumes with op 6, getting the
 // events it missed; a close with 1000 or 1001 ends it instead. POST
 // /_control/gateway-reconnect sends op 7, and GET /_control/sessions counts

@@ -38,7 +38,7 @@ icebreak-text = { path = "../icebreak-text" }
 # Rune"); bump them together.
 # Notifications, as Rune posts them on each platform; the same rev as above.
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
-icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-core = { path = "../icebreak-core", default-features = false }
 icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
 icebreak-plugin-api = { path = "../icebreak-plugin-api", optional = true }
 tokio.workspace = true

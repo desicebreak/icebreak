@@ -196,9 +196,11 @@ shell on Linux and natively on Windows.
 
 ## Memory and CPU
 
-Memory is a product goal. Share data held in two places (`Arc`, a borrow), make
-work that runs on every event or frame touch only what changed, and stream data
-to a file or socket as it's made.
+Responsiveness is the product goal, and it comes before memory. Where the two
+conflict, choose what makes a person wait less; a saving that adds waiting isn't
+an improvement. Where it costs no responsiveness, keep memory low too. Share data
+held in two places (`Arc`, a borrow), make work that runs on every event or frame
+touch only what changed, and stream data to a file or socket as it's made.
 
 A change that adds a cache, keeps more data in memory or bundles files gives its
 cost in the pull request: the heap measured as

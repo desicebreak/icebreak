@@ -5,7 +5,7 @@ api = 1
 id = "com.example.voice"
 name = "Voice Messages"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["microphone", "messages.send"] }
 "#;
 
@@ -96,7 +96,7 @@ api = 1
 id = "com.example.cameras"
 name = "Cameras"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["voice.control"] }
 "#;
 
@@ -106,7 +106,7 @@ api = 1
 id = "com.example.nocameras"
 name = "No cameras"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#;
 
 /// `voice.hide_video` takes everyone or people by id, bare or `discord:`,
@@ -241,7 +241,7 @@ api = 1
 id = "com.example.voiceonly"
 name = "Voice only"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["voice.control"] }
 "#;
 
@@ -251,7 +251,7 @@ api = 1
 id = "com.example.camera"
 name = "Camera"
 version = "1.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["voice.control", "voice.camera", "voice.screen"] }
 "#;
 

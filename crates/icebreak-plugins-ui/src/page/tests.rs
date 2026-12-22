@@ -344,8 +344,8 @@ fn statuses_and_errors_are_said_plainly() {
         "That repository has no icebreak-plugin.toml."
     );
     assert_eq!(
-        FetchError::LfsPointer("plugin.luau".into()).text(),
-        "plugin.luau is a Git LFS pointer; check in the file itself."
+        FetchError::LfsPointer("plugin.js".into()).text(),
+        "plugin.js is a Git LFS pointer; check in the file itself."
     );
     assert_eq!(
         memory(256),

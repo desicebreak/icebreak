@@ -238,21 +238,12 @@ pub fn command(
             tokio::time::sleep(MEMBERS_WAIT).await;
             let _ = waiting.send(Done::MembersLate { room: late });
         });
-        // Shown at once as it was kept. Its latest page loads again only
-        // when it may have missed live events since it closed.
+        // Only a channel that followed live events can skip the network.
         if let Some(mut channel) = channels.reopen(&room) {
             discord.view(&channel.guild, Some(&channel.channel));
             if !channel.synced {
                 channel.refresh(discord, done);
-            }
-            if channel.latest_due(discord) {
-                let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
-                    room: room.clone(),
-                    direction: Direction::Kept,
-                    history: channel.history(),
-                }));
-            }
-            if channel.loaded {
+            } else {
                 publish(&mut channel, discord, done, events);
             }
             if channel.synced {
@@ -269,10 +260,6 @@ pub fn command(
         match OpenChannel::open(discord, &room, false, done, channels.previews.clone()) {
             // The member list follows as Live::Members.
             Some(mut channel) => {
-                // Shown at once as it was kept on disk, while the latest page loads.
-                if channel.loaded {
-                    publish(&mut channel, discord, done, events);
-                }
                 send_topic(&mut channel, discord, events, true);
                 channels.open = Some(channel);
             }
@@ -476,8 +463,7 @@ fn aside(
     let (Some(room), Ok(discord)) = (room, discord) else {
         return;
     };
-    // Shown at once as it was kept, while the latest page loads, unless
-    // it kept up with live events since it closed.
+    // Only a thread that kept up with live events can show immediately.
     let channel = match channels.reopen(&room) {
         Some(mut channel) => {
             discord.beside(&channel.guild, Some(&channel.channel));
@@ -495,7 +481,7 @@ fn aside(
         }));
         return;
     };
-    if channel.loaded {
+    if channel.synced {
         publish(&mut channel, discord, done, events);
     }
     channels.aside = Some(channel);

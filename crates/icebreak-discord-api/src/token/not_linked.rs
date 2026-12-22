@@ -64,7 +64,7 @@ pub(super) fn with_vault<T>(run: impl FnOnce(&dyn Vault) -> Result<T>) -> Result
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     if icebreak_discord_proto::client::test_server().is_some() {
         run(test_vault())
-    } else if let Some(store) = crate::token_store::installed() {
+    } else if let Some(store) = icebreak_model::secrets::installed() {
         run(&Installed(store))
     } else if let Some(file) = InFile::chosen() {
         run(&file)
@@ -460,7 +460,7 @@ pub(crate) fn cache_key() -> Result<crate::cache::Key> {
     }
     // Without a keyring the key is in the file with the logins, beside what
     // it encrypts: the files are then as private as that one, no more.
-    if InFile::chosen().is_some() || crate::token_store::installed().is_some() {
+    if InFile::chosen().is_some() || icebreak_model::secrets::installed().is_some() {
         return with_vault(|vault| {
             if let Some(key) = vault
                 .read(CACHE_KEY)?

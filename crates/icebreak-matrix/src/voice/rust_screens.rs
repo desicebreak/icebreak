@@ -5,10 +5,8 @@
 //! transport turns into unsubscribing; watching turns them on. A watched
 //! share decodes on a thread of its own into a [`Frames`] like a stream
 //! worker's: on Linux on the GPU the window draws on, as Discord's streams
-//! do (`GpuWatch`), each picture handed to the window as a DMA-BUF; where
-//! that GPU doesn't decode the share's codec, or the window draws on the
-//! CPU, with the CPU decoder Discord's streams use, at the size the window
-//! draws it.
+//! do (`GpuWatch`), handing each picture to Rune as a DMA-BUF. VP8 can
+//! fall back to software on Linux. Other platforms use the CPU decoder.
 
 use std::sync::{
     Arc,
@@ -16,19 +14,18 @@ use std::sync::{
 };
 use std::{collections::HashSet, thread::JoinHandle};
 
-#[cfg(not(target_os = "linux"))]
-use anyhow::Context;
-use anyhow::Result;
+use anyhow::{Context, Result};
+#[cfg(target_os = "linux")]
+use icebreak_discord_voice_net::rtp::Codec;
+use icebreak_livekit::EncodedFrame;
 use icebreak_media::stream_worker::{WATCH_HEIGHT, WATCH_WIDTH};
-#[cfg(not(target_os = "linux"))]
-use icebreak_model::frames::Writer;
 use icebreak_model::{
-    frames::Frames,
+    frames::{Frames, Writer},
     voice::{Participant, Watching},
 };
 use matrix_rtc_livekit::Call;
 use matrix_rtc_media::{MediaConstraints, MediaStreamKind};
-use tokio::sync::Notify;
+use tokio::sync::{Notify, broadcast::Receiver};
 
 use crate::rust_webrtc::Remote;
 
@@ -144,7 +141,6 @@ impl Screens {
                 continue;
             }
             screen.sid = Some(track.sid().to_owned());
-            #[cfg(not(target_os = "linux"))]
             let writer = match screen
                 .frames
                 .path()
@@ -170,14 +166,20 @@ impl Screens {
                 .name("matrix-screen".into())
                 .spawn(move || {
                     #[cfg(target_os = "linux")]
-                    super::rust_gpu_screens::show(
+                    super::rust_gpu_video::show(
                         &track,
                         &frames,
                         (&showing, &undecodable),
                         &shown,
+                        (
+                            |codec| codec == Codec::Vp8,
+                            |track, frames, first| {
+                                show(track, Some((frames, first)), writer, &showing, &shown);
+                            },
+                        ),
                     );
                     #[cfg(not(target_os = "linux"))]
-                    show(&track, writer, &showing, &shown);
+                    show(&track, None, writer, &showing, &shown);
                 })
                 .ok();
         }
@@ -220,19 +222,25 @@ fn set_watched(call: &Call, member: &str, watched: bool) {
     }
 }
 
-/// Decodes a share on the CPU, off Linux, into `writer` until its frames end, each
+/// Decodes a share on the CPU, off Linux, or on it for VP8 where no GPU
+/// decodes that, into `writer` until its frames end (`from`: the frames
+/// the track gave, after a first, if one was taken already), each
 /// picture scaled to fit the size the window draws it at. Once the window
 /// stops taking them, pictures are decoded but not made.
-#[cfg(not(target_os = "linux"))]
 fn show(
     track: &icebreak_livekit::RemoteVideoTrack,
+    from: Option<(Receiver<EncodedFrame>, EncodedFrame)>,
     mut writer: Writer,
     showing: &AtomicBool,
     shown: &Notify,
 ) {
     let threads = std::thread::available_parallelism().map_or(1, |cores| cores.get().min(4));
     let mut scratch = Vec::new();
-    super::rust_video::decode(track, threads as u32, |picture| {
+    let (frames, first) = match from {
+        Some((frames, first)) => (frames, Some(first)),
+        None => (track.frames(), None),
+    };
+    super::rust_video::decode_from(track, frames, first, threads as u32, |picture| {
         let first = !showing.load(Ordering::Relaxed);
         if !first && writer.unseen() {
             return;

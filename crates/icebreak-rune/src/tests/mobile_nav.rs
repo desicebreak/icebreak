@@ -14,6 +14,11 @@ pub(super) fn phone() -> Runtime<Window> {
     let mut runtime = signed_out();
     runtime.set_viewport((390.0, 844.0), 1.0);
     runtime.frame(1.0 / 60.0);
+    // The sign-in screen's one column is taller than the window.
+    runtime.wheel(195.0, 400.0, -4000.0);
+    for _ in 0..30 {
+        runtime.frame(1.0 / 60.0);
+    }
     press(&mut runtime, "signin/preview");
     for _ in 0..6 {
         runtime.frame(1.0 / 60.0);

@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::Reacts;
 
 #[test]
@@ -68,7 +67,6 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Access, Channel, Server};
@@ -174,11 +172,10 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
         effects.as_slice(),
         [Effect::Backend(Command::Room(RoomCommand::React { room, .. }))] if room == "discord:10:22"
     ));
-    // Back to general: shown as it was left at once, while the backend
-    // sends it afresh.
+    // Returning restores the member list but waits for current messages.
     app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    assert!(app.state.room_ready);
-    assert_eq!(app.state.messages[0].body, "kept");
+    assert!(!app.state.room_ready);
+    assert!(app.state.messages.is_empty());
     assert_eq!(app.state.members, Some(Ok(Arc::new(vec![]))));
     app.apply(Event::Room(RoomEvent::Timeline {
         room: "discord:10:21".into(),
@@ -193,7 +190,6 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_dms_list_with_their_pictures_and_read_once_read() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = connected();
@@ -266,7 +262,6 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_friends_are_listed_and_messaged() {
     use icebreak_discord_api::service::{Conversation, Friend, Snapshot, Status};
     use icebreak_discord_proto::member_list::Presence as Discord;
@@ -401,7 +396,6 @@ fn discord_friends_are_listed_and_messaged() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_message_requests_are_answered_not_written_to() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let snapshot = |request: bool| Snapshot {

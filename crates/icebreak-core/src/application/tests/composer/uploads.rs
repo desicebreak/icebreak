@@ -157,7 +157,6 @@ fn uploads_name_their_destination_as_discord_does() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn attaching_files_respects_attach_files_permission() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::{
@@ -324,7 +323,6 @@ fn a_held_upload_stages_what_its_plugin_finished_with() {
 /// `@Name` goes back as `<@id>`, not as plain text. A name that only starts
 /// the same is left alone.
 #[test]
-#[cfg(feature = "discord")]
 fn an_edit_keeps_mentions_of_people_no_longer_suggested() {
     use icebreak_text::mention::{Mentioned, Target};
     let room = "discord:10:11";
@@ -354,7 +352,6 @@ fn an_edit_keeps_mentions_of_people_no_longer_suggested() {
 /// both show as `@Discord user`) can't be told apart in the edit's text, so
 /// neither is turned into a mention: the edit mustn't send `<@1>` twice.
 #[test]
-#[cfg(feature = "discord")]
 fn an_edit_leaves_a_name_two_mentioned_people_share_as_text() {
     use icebreak_text::mention::{Mentioned, Target};
     let room = "discord:10:11";

@@ -143,7 +143,7 @@ again the next time.
 
 The Advanced tab offers **Install a plugin** and **Load development
 folder**, alongside the memory budget and how long an idle plugin is kept.
-Installing a plugin opens the system's file picker filtered to `.luau`; loading
+Installing a plugin opens the system's file picker filtered to `.js`; loading
 a development folder opens its folder picker, so a local git repository can be
 used directly. A development folder is enabled and reloads when its manifest or
 plugin changes. The two runtime pickers offer the steps the plugin API names —
@@ -154,14 +154,14 @@ when the tab opens, and a helper that is running is told the new pair right
 away ([the helper](host.md#eviction-and-the-memory-budget)); one that starts
 later is given it right after its `Ready`. A choice that couldn't be written
 down still applies, and the page says so. Once a helper has started, the tab
-also says when it couldn't apply the OS sandbox here and runs under Luau's
+also says when it couldn't apply the OS sandbox here and runs under QuickJS's
 alone ([the helper](host.md#the-os-sandbox)).
 
 **The manifest is what a plugin is** — its name and id, the commands it answers,
 its settings, what it may reach and when it runs — so it is what an install
 reads, and it is looked for beside the picked file and then in the folders above
 it. A module with no manifest anywhere is refused rather than installed, with a
-sentence saying what the manifest is for and to choose the `plugin.luau` beside
+sentence saying what the manifest is for and to choose the `plugin.js` beside
 one — a module on its own would be a plugin nothing could call, which is exactly
 what a person installing one would then spend an hour puzzling over.
 
@@ -363,9 +363,9 @@ again each second while they show.
 The numbers are the helper's
 ([`usage.rs`](../../crates/icebreak-plugins-store/src/usage.rs) keeps them in the
 parent). It reads the worker thread's own clock around every call into a plugin
-(`CLOCK_THREAD_CPUTIME_ID` on Linux, the wall clock elsewhere) and counts the
+(the wall clock where a thread has none to read) and counts the
 call, which is two clock reads and an add. Memory is reported directly from
-each plugin's Luau VM (`lua.used_memory()`), giving exact per-plugin byte
+each plugin's VM, whose allocator counts it, giving exact per-plugin byte
 accounting on every platform. Each plugin's totals reach the parent at most
 once a second (`FromHelper::Usage`), and once more within a second of its last
 call or of its instance going, so a plugin that stops is seen to stop.

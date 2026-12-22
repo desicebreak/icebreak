@@ -300,7 +300,6 @@ pub struct Seeking {
 
 pub struct Shown {
     pub room: String,
-    pub messages: Arc<Vec<Arc<ChatMessage>>>,
     pub members: Option<Result<Arc<Vec<ChatMember>>, &'static str>>,
     pub member_rows: Option<Arc<MemberRows>>,
 }

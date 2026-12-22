@@ -41,7 +41,7 @@ anyhow.workspace = true
 # Its scan code tables, for the keys keybinds hold in the window: the same
 # crate Rune's own windowing is, at the same rev.
 rune-window = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
-icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-core = { path = "../icebreak-core", default-features = false }
 icebreak-themes = { path = "../icebreak-themes", default-features = false, features = ["discord"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
 icebreak-rune-timeline = { path = "../icebreak-rune-timeline", default-features = false }
@@ -82,7 +82,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 chrono.workspace = true
 # A Discord snapshot shown as the session would show it, for the tests
 # that open a Discord server.
-icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord", "test-fixtures"] }
+icebreak-core = { path = "../icebreak-core", default-features = false, features = ["test-fixtures"] }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false, features = ["testing"] }
 icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false, features = ["testing"] }
 icebreak-rune-settings = { path = "../icebreak-rune-settings", default-features = false, features = ["testing"] }

@@ -4,16 +4,17 @@
 
 use std::ops::ControlFlow;
 
-use tokio::{sync::mpsc::UnboundedReceiver, task::JoinHandle};
+use tokio::sync::mpsc::UnboundedReceiver;
 
 use icebreak_protocol::{
-    backend::{SessionContext, SignInAnswers, Which},
+    backend::{SessionContext, SignInAnswers, SignInProgress, Which},
     chat::{AccountCommand, AccountEvent, Command, Route},
 };
 
 use super::{
     accounts::{Accounts, end_other_session},
-    linking::{self, Linked},
+    linking::{self, Attempt, Linked},
+    password,
 };
 use crate::discord_text::{self, NOT_LINKED, Wake};
 
@@ -29,11 +30,11 @@ enum Woke {
 }
 
 /// The session's state beside its accounts: whether the window signs in
-/// with it, and the login under way, with the answers it started with.
+/// with it, and the login under way.
 struct Session {
     accounts: Accounts,
     signs_in_window: bool,
-    linking: Option<(JoinHandle<Linked>, SignInAnswers)>,
+    linking: Option<Attempt>,
 }
 
 /// Runs the session until its commands end, or, as the window's account,
@@ -88,7 +89,7 @@ pub(super) async fn run(
             };
             let linked = async {
                 match linking.as_mut() {
-                    Some((task, _)) => task.await.unwrap_or(Linked::Ended),
+                    Some(attempt) => (&mut attempt.task).await.unwrap_or(Linked::Ended),
                     None => std::future::pending().await,
                 }
             };
@@ -121,24 +122,45 @@ impl Session {
     /// under way.
     fn link(&mut self, answers: SignInAnswers) {
         self.stop_linking();
-        let task = linking::start(&answers, &self.accounts.events);
-        self.linking = Some((task, answers));
+        self.linking = Some(linking::start(&answers, &self.accounts.events));
+    }
+
+    /// Passes what the person did with a challenge to the sign-in waiting
+    /// on it.
+    fn reply(&self, answers: &SignInAnswers) {
+        let waiting = self
+            .linking
+            .as_ref()
+            .and_then(|attempt| attempt.replies.as_ref());
+        let sent = waiting
+            .zip(password::reply(answers))
+            .is_some_and(|(waiting, reply)| waiting.send(reply).is_ok());
+        if !sent {
+            self.accounts
+                .send(AccountEvent::SignIn(SignInProgress::Failed(
+                    "That sign-in ended. Sign in again.".into(),
+                )));
+        }
     }
 
     fn stop_linking(&mut self) {
-        if let Some((task, _)) = self.linking.take() {
-            task.abort();
+        if let Some(attempt) = self.linking.take() {
+            attempt.task.abort();
         }
     }
 
     /// A login ended: a new code replaces one that expired, and a linked
     /// account connects in place of the one running.
     fn linked(&mut self, linked: Linked) {
-        let Some((_, answers)) = self.linking.take() else {
+        let Some(attempt) = self.linking.take() else {
             return;
         };
         match linked {
-            Linked::Expired => self.link(answers),
+            Linked::Expired => {
+                if let Some(again) = attempt.again {
+                    self.link(again);
+                }
+            }
             Linked::Ended => {}
             Linked::Done => {
                 let replacing = self.accounts.chat.is_some();
@@ -171,7 +193,13 @@ impl Session {
     /// left.
     fn command(&mut self, command: Command) -> ControlFlow<()> {
         match command {
-            Command::Account(AccountCommand::SignIn(answers)) => self.link(answers),
+            Command::Account(AccountCommand::SignIn(answers)) => {
+                if answers.answers_challenge() {
+                    self.reply(&answers);
+                } else {
+                    self.link(answers);
+                }
+            }
             Command::Account(AccountCommand::CancelSignIn(_)) => {
                 self.stop_linking();
                 if self.signs_in_window && self.accounts.chat.is_none() {

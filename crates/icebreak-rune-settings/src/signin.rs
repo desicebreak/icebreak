@@ -5,19 +5,24 @@
 //! same panel to add an account beside those signed in. The words are in
 //! the catalogs under their English text.
 
-mod authenticator;
+mod challenge;
+mod fields;
+mod waiting;
 
-use icebreak_app_state::{Action, SettingsAction, SignInPhase, state::network_taps};
+use icebreak_app_state::{Action, SignInPhase, state::network_taps};
 use icebreak_model::network::Network;
-use icebreak_protocol::backend::{IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInStep};
-use icebreak_text::i18n::{self, tr};
-use rune::{Align, El, col, el, row, text, text_input};
+use icebreak_protocol::backend::{SignInAnswers, SignInFlow, SignInStep};
+use icebreak_text::i18n::tr;
+use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
+use icebreak_rune_kit::mobile::TAP;
 use icebreak_rune_kit::widgets::{Kind, button, button_with, line};
 use icebreak_rune_kit::{
     look::{Look, type_},
     window::Window,
 };
+
+pub(super) use fields::{form_fields, show_code, submit_token, token_field};
 
 /// How `network` adds an account, where this build has it.
 pub fn flow(network: Network) -> Option<&'static SignInFlow> {
@@ -68,7 +73,18 @@ pub fn view(w: &Window) -> El {
         .child(form)
         .child(el().w(1.0).self_stretch().fill(look.line))
         .child(preview);
-    col().w_full().h_full().center().fill(look.rail).child(card)
+    // Centred, and scrolled to where the window is shorter than the card.
+    col()
+        .w_full()
+        .h_full()
+        .items_center()
+        .fill(look.rail)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(el().grow(1.0))
+        .child(card)
+        .child(el().grow(1.0))
 }
 
 /// The screen's side that signs in: the network to sign in to, where
@@ -153,68 +169,50 @@ fn chooser(w: &Window, shown: Network) -> Option<El> {
     Some(chooser)
 }
 
-/// `network`'s way in, phase by phase.
+/// `network`'s way in. Manage Accounts' dialog is only so tall, so there it
+/// scrolls.
 pub fn panel(w: &Window, network: Network) -> El {
+    let panel = phase_panel(w, network);
+    if w.client.state().manage_accounts.is_none() {
+        return panel;
+    }
+    col()
+        .key("signin/scroll")
+        .w_full()
+        .shrink()
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(panel)
+}
+
+/// The way in, phase by phase.
+fn phase_panel(w: &Window, network: Network) -> El {
     let look = &w.look;
     let state = w.client.state();
     let Some(flow) = flow(network) else {
         return el();
     };
     match state.account_on(network).sign_in.as_ref() {
-        Some(SignInPhase::Authenticator(error)) => authenticator::panel(w, network, error.as_deref()),
-        Some(SignInPhase::CheckingAuthenticator) => words(look, tr("Checking the code...")),
-        Some(SignInPhase::NoKeyring) => col()
+        Some(SignInPhase::Challenge(asked)) => challenge::panel(w, network, asked),
+        Some(SignInPhase::CheckingCode) => col()
+            .w_full()
             .gap(8.0)
-            .child(heading(look, tr("No keyring is running")))
-            .child(words(
-                look,
-                tr("Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."),
-            ))
-            .child(
-                row()
-                    .gap(8.0)
-                    .child(button_with(
-                        look,
-                        "signin/file",
-                        tr("Keep it in a file"),
-                        Kind::Primary,
-                        true,
-                        move |w| keep_in_file(w, network),
-                    ))
-                    .child(button(
-                        look,
-                        "signin/keyring",
-                        tr("Set up a keyring"),
-                        Kind::Plain,
-                        Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::OpenKeyringGuide))),
-                    )),
-            ),
+            .child(words(look, tr("Checking the code...")))
+            .child(cancel(w)),
+        Some(SignInPhase::NoKeyring) => waiting::no_keyring(w, network),
         None | Some(SignInPhase::Failed(_)) => start_panel(w, network, flow),
-        Some(SignInPhase::Checking) if has_form(flow) => start_panel(w, network, flow),
+        // A form stays up while it's checked, its button busy.
+        Some(SignInPhase::Checking) if has_form(flow) && w.areas.servers.sign_in.form_sent => col()
+            .w_full()
+            .gap(12.0)
+            .child(start_panel(w, network, flow))
+            .child(cancel(w)),
         Some(SignInPhase::Checking) => words(look, tr("Checking the token...")),
-        Some(SignInPhase::Captcha(page)) => {
-            let page = page.clone();
-            col()
-                .gap(8.0)
-                .child(heading(look, tr("Solve the captcha in your browser")))
-                .child(words(
-                    look,
-                    &i18n::fill(
-                        tr("{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."),
-                        &[&network.info().name],
-                    ),
-                ))
-                .child(button_with(
-                    look,
-                    "signin/captcha",
-                    tr("Open it again"),
-                    Kind::Plain,
-                    true,
-                    move |w| w.client.queue_open_url(page.clone()),
-                ))
-        }
-        Some(SignInPhase::Starting | SignInPhase::Code(_)) => code_panel(w, flow, None),
-        Some(SignInPhase::Scanned(name)) => code_panel(w, flow, Some(name)),
+        Some(SignInPhase::Captcha(page)) => waiting::captcha(w, network, page),
+        Some(SignInPhase::Starting | SignInPhase::Code(_)) => waiting::code(w, flow, None),
+        Some(SignInPhase::Scanned(name)) => waiting::code(w, flow, Some(name)),
     }
 }
 
@@ -222,6 +220,29 @@ fn has_form(flow: &SignInFlow) -> bool {
     flow.steps
         .iter()
         .any(|step| matches!(step, SignInStep::Form { .. }))
+}
+
+/// A button as tall as a finger needs, across a phone's column.
+fn finger(w: &Window, button: El) -> El {
+    if w.compact() {
+        button.w_full().h(TAP)
+    } else {
+        button
+    }
+}
+
+/// Stops the sign-in under way.
+fn cancel(w: &Window) -> El {
+    finger(
+        w,
+        button(
+            &w.look,
+            "signin/cancel",
+            tr("Cancel"),
+            Kind::Plain,
+            Some(|w: &mut Window| w.dispatch(Action::CancelSignIn)),
+        ),
+    )
 }
 
 /// Before signing in, or after it failed: what the network warns of, and
@@ -238,8 +259,10 @@ fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
         panel = panel.child(above);
     }
     let token_open = w.areas.servers.sign_in.token_open;
+    let has_form = has_form(flow);
     let mut buttons = row().gap(8.0);
     let mut has_buttons = false;
+    let mut lead_in = None;
     let mut after = Vec::new();
     for step in flow.steps {
         match step {
@@ -247,15 +270,24 @@ fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
                 fields,
                 submit,
                 note,
+                link,
             } => {
-                panel = panel.child(form_fields(w, network, fields, submit));
-                after.extend(note.map(|note| small(look, tr(note))));
+                panel = panel.child(form_fields(w, network, fields, submit, link.as_ref()));
+                if let Some(note) = note {
+                    panel = panel.child(small(look, tr(note)));
+                }
             }
             SignInStep::Qr {
-                start, again, note, ..
+                lead,
+                start,
+                again,
+                note,
+                ..
             } => {
-                let retry = account.sign_in.is_some() && !token_open;
-                let kind = if token_open {
+                lead_in = *lead;
+                let retry = account.sign_in.is_some() && !token_open && !has_form;
+                // A form's button leads where there is one.
+                let kind = if token_open || has_form {
                     Kind::Plain
                 } else {
                     Kind::Primary
@@ -267,7 +299,7 @@ fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
                     tr(if retry { again } else { start }),
                     kind,
                     true,
-                    move |w| answer(w, network, vec![answer_of(QR)]),
+                    move |w| show_code(w, network),
                 ));
                 after.extend(note.map(|note| words(look, tr(note))));
             }
@@ -303,6 +335,12 @@ fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
         }
     }
     if has_buttons {
+        if has_form {
+            panel = panel.child(line(look));
+            if let Some(lead) = lead_in {
+                panel = panel.child(words(look, tr(lead)));
+            }
+        }
         panel = panel.child(buttons);
     }
     for part in after {
@@ -312,7 +350,8 @@ fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
 }
 
 /// What a start panel shows above its ways in: why a login was kept,
-/// the network's warning, and why the last try failed.
+/// the network's warning, that the login goes to a file, and why the last
+/// try failed.
 pub(super) fn above(w: &Window, network: Network, flow: &SignInFlow) -> Vec<El> {
     let look = &w.look;
     let account = w.client.state().account_on(network);
@@ -332,6 +371,12 @@ pub(super) fn above(w: &Window, network: Network, flow: &SignInFlow) -> Vec<El> 
                 .child(words(look, tr(warning))),
         );
     }
+    if w.areas.servers.sign_in.in_file {
+        above.push(words(
+            look,
+            tr("Icebreak will keep your login in a file that only your user can read. Enter your password again."),
+        ));
+    }
     if let Some(SignInPhase::Failed(note)) = &account.sign_in {
         above.push(
             text(note.clone())
@@ -344,223 +389,12 @@ pub(super) fn above(w: &Window, network: Network, flow: &SignInFlow) -> Vec<El> 
     above
 }
 
-/// A form's fields, each under its label, and its button.
-pub(super) fn form_fields(
-    w: &Window,
-    network: Network,
-    fields: &'static [SignInField],
-    submit: &'static str,
-) -> El {
-    let look = &w.look;
-    let state = w.client.state();
-    let mut form = col().gap(8.0).w_full();
-    for (at, field) in fields.iter().enumerate() {
-        let Some(edit) = w.areas.servers.sign_in.get(network, field.key) else {
-            continue;
-        };
-        let key = field.key;
-        let mut input = text_input(edit, type_::BODY)
-            .key(format!("signin/{key}"))
-            .label(tr(field.label))
-            .placeholder(tr(field.placeholder), look.faint)
-            .align_y(Align::Center)
-            .color(look.text)
-            .w_full()
-            .h(40.0)
-            .px(12.0)
-            .radius(8.0)
-            .fill(look.field)
-            .on_edit(move |w: &mut Window| w.areas.servers.sign_in.edit(network, key));
-        if at + 1 == fields.len() {
-            input = input.on_submit(move |w: &mut Window, _| submit_form(w, network));
-        }
-        form = form
-            .child(
-                text(tr(field.label))
-                    .font(type_::HEADING)
-                    .color(look.secondary),
-            )
-            .child(input);
-    }
-    form.child(button_with(
-        look,
-        "signin/login",
-        if state.busy {
-            tr("Connecting...")
-        } else {
-            tr(submit)
-        },
-        Kind::Primary,
-        !state.busy,
-        move |w| submit_form(w, network),
-    ))
-}
-
-/// The field a token is pasted into.
-pub(super) fn token_field(
-    w: &Window,
-    network: Network,
-    key: &'static str,
-    label: &'static str,
-) -> El {
-    let look = &w.look;
-    let Some(edit) = w.areas.servers.sign_in.get(network, key) else {
-        return el();
-    };
-    text_input(edit, type_::BODY)
-        .key("signin/token")
-        .label(tr(label))
-        .placeholder(tr(label), look.faint)
-        .align_y(Align::Center)
-        .color(look.text)
-        .px(12.0)
-        .radius(8.0)
-        .fill(look.field)
-        .on_edit(move |w: &mut Window| w.areas.servers.sign_in.edit(network, key))
-        .on_submit(move |w: &mut Window, _| send_token(w, network, key))
-}
-
-/// The token's button, which sends it once something is pasted.
-pub(super) fn submit_token(
-    w: &Window,
-    network: Network,
-    key: &'static str,
-    submit: &'static str,
-) -> El {
-    button_with(
-        &w.look,
-        "signin/link",
-        tr(submit),
-        Kind::Primary,
-        !w.areas.servers.sign_in.text(network, key).is_empty(),
-        move |w| send_token(w, network, key),
-    )
-}
-
-/// The code to scan, or word that it was scanned.
-fn code_panel(w: &Window, flow: &SignInFlow, scanned: Option<&str>) -> El {
-    let look = &w.look;
-    let Some(SignInStep::Qr {
-        title,
-        hint,
-        confirm,
-        ..
-    }) = flow
-        .steps
-        .iter()
-        .find(|step| matches!(step, SignInStep::Qr { .. }))
-    else {
-        return el();
-    };
-    let square = match scanned {
-        Some(_) => el()
-            .size(184.0, 184.0)
-            .radius(12.0)
-            .fill(look.raised)
-            .center()
-            .child(text(tr("Scanned")).font(type_::TITLE).color(look.text)),
-        None if w.qr.shown() => w.qr.view(184.0),
-        None => el()
-            .size(184.0, 184.0)
-            .radius(12.0)
-            .fill(look.raised)
-            .center()
-            .child(
-                text(tr("Getting a code..."))
-                    .font(type_::BODY)
-                    .color(look.muted),
-            ),
-    };
-    let (title, hint) = match scanned {
-        Some(name) => (
-            tr("Confirm on your phone"),
-            i18n::fill(tr(confirm), &[&name]),
-        ),
-        None => (tr(title), tr(hint).to_owned()),
-    };
-    let caption = col()
-        .grow(1.0)
-        .shrink()
-        .gap(8.0)
-        .child(heading(look, title))
-        .child(words(look, &hint));
-    // The code is for another device's camera: above its words on a phone.
-    if w.compact() {
-        col().gap(16.0).items_center().child(square).child(caption)
-    } else {
-        row().gap(16.0).items_center().child(square).child(caption)
-    }
-}
-
 pub(super) fn answer_of((key, answer): (&'static str, &str)) -> (&'static str, String) {
     (key, answer.to_owned())
 }
 
 pub(super) fn answer(w: &mut Window, network: Network, answers: Vec<(&'static str, String)>) {
     w.dispatch(Action::SignInAnswer(SignInAnswers { network, answers }));
-}
-
-/// The answers a form asks for, as typed.
-fn form_answers(w: &Window, network: Network) -> Vec<(&'static str, String)> {
-    let typed = &w.areas.servers.sign_in;
-    let Some(flow) = flow(network) else {
-        return Vec::new();
-    };
-    flow.steps
-        .iter()
-        .flat_map(|step| match step {
-            SignInStep::Form { fields, .. } => *fields,
-            _ => &[],
-        })
-        .map(|field| (field.key, typed.text(network, field.key).to_owned()))
-        .collect()
-}
-
-/// Signs in with what the form holds; the password goes once it's on its
-/// way.
-fn submit_form(w: &mut Window, network: Network) {
-    let answers = form_answers(w, network);
-    let busy = w.client.state().busy;
-    answer(w, network, answers);
-    if !busy
-        && (w.client.state().busy
-            || matches!(
-                w.client.state().account_on(network).sign_in,
-                Some(SignInPhase::Checking)
-            ))
-    {
-        w.areas.servers.sign_in.drop_secrets();
-    }
-}
-
-pub(super) fn send_token(w: &mut Window, network: Network, key: &'static str) {
-    let token = w.areas.servers.sign_in.text(network, key).trim().to_owned();
-    if !token.is_empty() {
-        answer(w, network, vec![(key, token)]);
-    }
-}
-
-/// The sign-in goes on as it was started, its login kept in a file: with
-/// the form's answers, or the token if one was pasted, else the code.
-fn keep_in_file(w: &mut Window, network: Network) {
-    let Some(flow) = flow(network) else {
-        return;
-    };
-    let typed = &w.areas.servers.sign_in;
-    let token = flow.steps.iter().find_map(|step| match step {
-        SignInStep::PasteToken { key, .. } if typed.token_open || w.compact() => {
-            let token = typed.text(network, key).trim();
-            (!token.is_empty()).then(|| (*key, token.to_owned()))
-        }
-        _ => None,
-    });
-    let mut answers = if has_form(flow) {
-        form_answers(w, network)
-    } else {
-        vec![token.unwrap_or_else(|| answer_of(QR))]
-    };
-    answers.push(answer_of(IN_FILE));
-    answer(w, network, answers);
 }
 
 fn heading(look: &Look, words: &str) -> El {

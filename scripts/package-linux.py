@@ -27,7 +27,7 @@ from release_package import (
 
 # The release's Cargo features, as nix/package.nix builds them, and the
 # flake's AppDir.
-FEATURES = ["--no-default-features", "--features", "desktop,discord"]
+FEATURES = ["--no-default-features", "--features", "desktop,discord,fluxer,matrix,plugins"]
 APPDIR = ".#appdir"
 
 
@@ -80,8 +80,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="icebreak-linux-package-") as temporary:
         temporary = Path(temporary)
         rtc = source_snapshot(metadata, base, temporary, source_path)
-        if rtc:
-            raise SystemExit("The AppImage holds no flavour with AGPL dependencies")
+        if not rtc:
+            raise SystemExit("The default package must include the MatrixRTC source")
 
         appdir = temporary / "AppDir"
         shutil.copytree(parts / "AppDir", appdir, symlinks=True)
@@ -119,7 +119,7 @@ def main():
         lock = json.loads((ROOT / "flake.lock").read_text())["nodes"]["nixpkgs"]["locked"]
         build = {
             "version": version,
-            "flavour": "discord",
+            "flavour": "full",
             "target": target,
             "cargo_features": " ".join(FEATURES),
             "built_by": f"nix build {APPDIR}",

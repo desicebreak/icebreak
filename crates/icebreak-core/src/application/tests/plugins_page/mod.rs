@@ -21,7 +21,7 @@ api = 1
 id = \"local.settings\"
 name = \"Settings\"
 version = \"0.1.0\"
-entry = \"plugin.luau\"
+entry = \"plugin.js\"
 
 [limits]
 memory_pages = 64
@@ -99,8 +99,8 @@ fn fetched_plugin(id: &str, name: &str, capabilities: &[&str]) -> installing::Fe
     let source = tempfile::tempdir().expect("a folder");
     std::fs::copy(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../testing/plugins/bad_answer.luau"),
-        source.path().join("plugin.luau"),
+            .join("../../testing/plugins/bad_answer.js"),
+        source.path().join("plugin.js"),
     )
     .expect("a module");
     let capabilities = serde_json::json!(capabilities);
@@ -108,7 +108,7 @@ fn fetched_plugin(id: &str, name: &str, capabilities: &[&str]) -> installing::Fe
         source.path().join("icebreak-plugin.toml"),
         value_to_toml(&serde_json::json!({
             "api": 1, "id": id, "name": name, "version": "1.0.0",
-            "entry": "plugin.luau", "limits": { "memory_pages": 64 },
+            "entry": "plugin.js", "limits": { "memory_pages": 64 },
             "permissions": { "capabilities": capabilities, "network": [] }
         })),
     )

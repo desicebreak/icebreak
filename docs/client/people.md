@@ -249,22 +249,30 @@ glyph cache. The card shows if the restore fails.
   can (Discord) gets them as `AccountCommand::SignIn`. The core keeps the
   step as the account's `sign_in` phase, and stopping (`CancelSignIn`) stops
   the session's sign-in, or the backend that ran only for it.
-- Discord: "Show the code" asks for a code, and the screen shows it (drawn
+- Discord: the form takes an email address or phone number and a password
+  ([Signing in with a password](../discord/sign-in.md)), with a line on what
+  Discord may do about it and "Forgot your password?", which opens the
+  browser. While it is checked the form stays with its button busy and Cancel.
+  A code Discord asks for gets its own panel: the field, Verify, "Resend Code"
+  for a texted one, the other ways it takes, and Cancel; the password isn't
+  asked again. "Show the code" asks for a code, and the screen shows it (drawn
   once per code, whole pixels per module), who scanned it, the captcha's
   notice with "Open it again", or the error with "Try again"; a code that
   expires makes way for a new one. "Use a token" opens the field instead;
   Link checks it with Discord. Under the buttons, a note says a pasted token
   can make Discord sign its app out, and that the QR code is the safe way.
   Without a keyring, the panel offers to keep the login in a file, which
-  sends the answers again. After unlinking or signing out of the last
+  sends the answers again; after a password it shows the form again, to type
+  the password once more. After unlinking or signing out of the last
   account when it was a pasted token's (the account's `session_kept` in the
   core's `AccountState`), the panel says Icebreak forgot the login and that
   the app a pasted token came from is still signed in, until signing in
   starts again. In the compact layout
   (`crates/icebreak-rune-settings/src/signin_compact.rs`) the screen is one
-  scrolling column under the safe area, its buttons 48 points tall, and a
-  token's field and Link come first: a phone can't scan its own screen, so
-  the code, still there, is for another device. The warning and the notes
+  scrolling column under the safe area, its fields and buttons at least 44
+  points tall, and the form comes first, then a token's field and Link: a
+  phone can't scan its own screen, so the code, still there, is for another
+  device. The warning and the notes
   are the same words; "Just looking?" and its button follow. A refused token
   stays to fix. A linked account starts the workspace. Manage Accounts' "Add
   an account" and Settings' Discord page show the same panel over the

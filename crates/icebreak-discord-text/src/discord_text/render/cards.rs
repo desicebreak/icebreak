@@ -338,7 +338,7 @@ pub(in super::super) fn publish(
 ) {
     // The timeline stays as it is while the messages around one jumped to
     // are on their way.
-    if channel.focusing {
+    if channel.focusing || !channel.loaded {
         return;
     }
     let messages = channel.publish(discord, done);

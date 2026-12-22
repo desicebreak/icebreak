@@ -1,10 +1,10 @@
 [package]
 name = "ffmpeg-src"
-version = "9.0.2"
+version = "9.1.0"
 edition = "2024"
 publish = false
-license = "LGPL-2.1-or-later AND MIT"
-description = "FFmpeg's hardware video encoders, built from the source in ffmpeg/"
+license = "GPL-2.0-or-later AND MIT"
+description = "FFmpeg's video codecs, built from the source in ffmpeg/"
 repository = "https://git.ffmpeg.org/ffmpeg.git"
 # Hands dependents the folders to include, and the header renaming FFmpeg's
 # symbols, as DEP_FFMPEG_*.
@@ -12,6 +12,9 @@ links = "ffmpeg"
 
 [lib]
 path = "src/lib.rs"
+
+[target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
+x264-src = { path = "../x264-src" }
 
 [build-dependencies]
 cc = "1.2"

@@ -2,7 +2,9 @@
 //! depends on the codec, so the SFU and the depacketizer can still read the
 //! frame: H264 keeps everything up to and including the first slice's NAL
 //! header and one byte more, and escapes its ciphertext as RBSP so no start
-//! code appears in it; AV1 keeps nothing.
+//! code appears in it; AV1 keeps nothing; VP8 keeps its frame tag and, on a
+//! keyframe, the start code, size and dimensions after it: ten bytes, or
+//! three on any other frame.
 //!
 //! Receivers authenticate the clear part as their depacketizer hands it
 //! over, which isn't byte for byte what an encoder wrote: each NAL unit
@@ -102,13 +104,20 @@ pub(crate) fn decrypt_video(
     keys: &KeyRing,
     identity: &str,
     codec: VideoCodec,
+    keyframe: bool,
     frame: &[u8],
 ) -> Result<Vec<u8>, EncryptionState> {
     match codec {
         VideoCodec::H264 => open(keys, identity, frame, h264_clear_bytes(frame), true),
         VideoCodec::Av1 => open(keys, identity, frame, 0, false),
+        VideoCodec::Vp8 => open(keys, identity, frame, vp8_clear_bytes(keyframe), false),
         VideoCodec::H265 => Err(EncryptionState::DecryptionFailed),
     }
+}
+
+/// The bytes a VP8 frame keeps in the clear, as libwebrtc's cryptor does.
+fn vp8_clear_bytes(keyframe: bool) -> usize {
+    if keyframe { 10 } else { 3 }
 }
 
 /// An H264 frame as a depacketizer gives it back, up to its first slice and
@@ -264,7 +273,7 @@ mod tests {
                 !sealed[12..].windows(3).any(|window| window == [0, 0, 1]),
                 "no start code in the ciphertext"
             );
-            let opened = decrypt_video(&keys, "alice", VideoCodec::H264, &sealed).unwrap();
+            let opened = decrypt_video(&keys, "alice", VideoCodec::H264, true, &sealed).unwrap();
             assert_eq!(opened, frame);
         }
         assert!(
@@ -272,6 +281,27 @@ mod tests {
                 .encrypt_video(&keys, VideoCodec::Av1, 0, &frame)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn vp8_keeps_its_first_bytes_clear() {
+        let keys = KeyRing::default();
+        keys.set_local_identity("alice");
+        keys.set_key("alice", 0, b"alice's key material");
+        let encryptor = FrameEncryptor::new();
+        for keyframe in [true, false] {
+            let frame: Vec<u8> = (0..400).map(|at| (at * 7 % 251) as u8).collect();
+            let clear = vp8_clear_bytes(keyframe);
+            let sealed = encryptor
+                .seal(&keys, &frame, clear, [3; IV_LENGTH])
+                .unwrap();
+            assert_eq!(&sealed[..clear], &frame[..clear]);
+            assert_ne!(&sealed[clear..frame.len()], &frame[clear..]);
+            let opened = decrypt_video(&keys, "alice", VideoCodec::Vp8, keyframe, &sealed).unwrap();
+            assert_eq!(opened, frame);
+            // The wrong kind of frame fails to authenticate.
+            assert!(decrypt_video(&keys, "alice", VideoCodec::Vp8, !keyframe, &sealed).is_err());
+        }
     }
 
     #[test]

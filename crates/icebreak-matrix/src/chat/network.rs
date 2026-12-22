@@ -56,6 +56,7 @@ static SIGN_IN: SignInFlow = SignInFlow {
         note: Some(later(
             "Sign in with your Matrix password. Single sign-on isn't available yet.",
         )),
+        link: None,
     }],
 };
 

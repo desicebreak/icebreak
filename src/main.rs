@@ -23,6 +23,8 @@ mod legacy;
 mod relaunch;
 #[cfg(feature = "desktop")]
 mod rune_window;
+#[cfg(feature = "discord")]
+mod stream_worker;
 
 /// The window's app ID on Linux, and the name of its desktop entry and
 /// icon; keybinds' portal session goes by it too.
@@ -66,9 +68,9 @@ fn main() -> Result<()> {
     unsafe { icebreak_core::legacy::adopt_environment() };
     // A stream worker starts nothing else: no UI, runtime or TLS.
     #[cfg(feature = "discord")]
-    if std::env::args().nth(1).as_deref() == Some(icebreak_core::stream_worker::ARGUMENT) {
+    if std::env::args().nth(1).as_deref() == Some(stream_worker::ARGUMENT) {
         logging::init_to_stderr();
-        return icebreak_core::stream_worker::run();
+        return stream_worker::run();
     }
     icebreak_core::chat::register(networks());
     let mut arguments: Vec<_> = std::env::args().skip(1).collect();
@@ -164,10 +166,15 @@ fn main() -> Result<()> {
         [argument] if argument == "--smoke-test" => {
             runtime.block_on(runtime.spawn(icebreak_core::check_build()))?;
             println!(
-                "Icebreak {}: Tokio, LiveKit{}{} build check passed.",
+                "Icebreak {}: Tokio{}{}{} build check passed.",
                 env!("CARGO_PKG_VERSION"),
                 if cfg!(feature = "matrix") {
-                    ", Matrix SDK, MatrixRTC"
+                    ", Matrix SDK, MatrixRTC, LiveKit"
+                } else {
+                    ""
+                },
+                if cfg!(feature = "fluxer") {
+                    ", Fluxer"
                 } else {
                     ""
                 },
@@ -401,6 +408,7 @@ fn launch(
         .and_then(|level| level.try_into().ok());
     // Before the single-instance check, so what it says is kept.
     logging::init_desktop(&root, start.console, log_level);
+    stream_worker::install();
     log_link_notice(link_notice);
     // The preview never claims the folder.
     if !preview && !rune_window::claim(&root, !multiple_windows) {

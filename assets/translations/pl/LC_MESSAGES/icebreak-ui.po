@@ -4288,8 +4288,8 @@ msgid "Input sensitivity"
 msgstr "Czułość wejściowa"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
-msgid "Install .luau…"
-msgstr "Zainstaluj .luau…"
+msgid "Install .js…"
+msgstr "Zainstaluj .js…"
 
 #: crates/icebreak-rune-settings/src/settings/catalog/mod.rs
 msgid "Install a theme from its GitHub repository."
@@ -6284,8 +6284,8 @@ msgid "Original message was deleted"
 msgstr "Oryginalna wiadomość została usunięta"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
-msgid "OS sandbox is unavailable here; plugins run under Luau isolation only."
-msgstr "Piaskownica systemu operacyjnego jest tu niedostępna; wtyczki działają tylko w izolacji Luau."
+msgid "OS sandbox is unavailable here; plugins run under QuickJS isolation only."
+msgstr "Piaskownica systemu operacyjnego jest tu niedostępna; wtyczki działają tylko w izolacji QuickJS."
 
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Other people's profiles"

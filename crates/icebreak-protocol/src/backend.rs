@@ -16,6 +16,9 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use icebreak_model::network::NetworkInfo;
 
+#[cfg(feature = "plugins")]
+use crate::chat::PickedPicture;
+
 use crate::{
     chat::{Command, Event},
     runtime::{BackgroundRuntime, BackgroundTask},
@@ -30,8 +33,8 @@ pub use calls::{CallContext, CallOffer, CallProvider, CallRegistry, LocalBoxFutu
 pub use link::{LinkTarget, Linked};
 pub use settings::{SettingKind, SettingSpec, SettingValue};
 pub use sign_in::{
-    AUTHENTICATOR, FieldKind, IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInProgress,
-    SignInStep,
+    CODE, FACTOR, Factor, FieldKind, IN_FILE, QR, SignInAnswers, SignInChallenge, SignInField,
+    SignInFlow, SignInLink, SignInProgress, SignInStep,
 };
 
 /// One per network a build carries, registered as the program starts and
@@ -76,7 +79,57 @@ pub trait Network: Send + Sync + 'static {
     /// Checks the network's native libraries link and work, with no
     /// session, request or device; panics if they don't.
     fn check_build(&self) {}
+    /// Where the network keeps a sign-in on this device, as Settings says:
+    /// English, translated where it shows.
+    fn login_storage(&self) -> &'static str {
+        ""
+    }
+    /// Whether the network keeps the picture at `url` on disk, so it needn't
+    /// be fetched ahead.
+    fn picture_is_kept(&self, url: &str) -> bool {
+        let _ = url;
+        false
+    }
+    /// The invite code in what someone typed or pasted into Join a Server,
+    /// if it is one of this network's.
+    fn invite_code<'a>(&self, typed: &'a str) -> Option<&'a str> {
+        let _ = typed;
+        None
+    }
+    /// Whether an invite lookup's `error` says the invite is to a friend or
+    /// a group, rather than a server.
+    fn not_a_server(&self, error: &str) -> bool {
+        let _ = error;
+        false
+    }
+    /// Whether `url` is a page on the network's own web hosts, such as where
+    /// it sends someone after authorizing an app.
+    fn on_own_site(&self, url: &str) -> bool {
+        let _ = url;
+        false
+    }
+    /// Says whether a plugin watches the network's messages, and which
+    /// kinds, as the plugin bridge's one-bit-per-kind mask.
+    #[cfg(feature = "plugins")]
+    fn watch_messages(&self, watching: bool, kinds: u64) {
+        let _ = (watching, kinds);
+    }
+    /// What reads a picture as an emoji the network takes, if it takes any.
+    #[cfg(feature = "plugins")]
+    fn emoji_reader(&self) -> Option<ReadPicture> {
+        None
+    }
+    /// What reads a picture as a sticker the network takes, if it takes any.
+    #[cfg(feature = "plugins")]
+    fn sticker_reader(&self) -> Option<ReadPicture> {
+        None
+    }
 }
+
+/// Reads the file at a path as a picture to upload; why it can't be, if it
+/// can't.
+#[cfg(feature = "plugins")]
+pub type ReadPicture = fn(&Path) -> Result<PickedPicture, String>;
 
 /// An account saved on this device.
 #[derive(Clone, Debug, PartialEq, Eq)]

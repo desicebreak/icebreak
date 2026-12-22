@@ -12,7 +12,6 @@ use icebreak_plugins_ui::ui::PluginName;
 /// picked sticker goes through the hook as a draft of its own, its answer's
 /// text sent in its place. Reactions keep Discord's rule.
 #[test]
-#[cfg(feature = "discord")]
 fn a_plugin_has_locked_emoji_and_stickers_offered_and_named_to_its_hook() {
     use icebreak_discord_proto::ready::{Channel, Emoji, Server};
     use icebreak_plugins_ui::prefs::{PickerOptions, Pref};

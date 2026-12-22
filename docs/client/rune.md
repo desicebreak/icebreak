@@ -322,8 +322,8 @@ Saved by Settings and not read by the Rune window yet, with why:
 
 ## What it does so far
 
-- Sign-in: linking Discord by QR code (drawn from the core's address once
-  per code), a pasted token behind "Use a token", the keyring question,
+- Sign-in: linking Discord by a password form and the code it asks for, by
+  QR code (drawn from the core's address once per code), a pasted token behind "Use a token", the keyring question,
   the captcha, and the local preview, each drawn from the network's sign-in
   flow. Where Matrix is registered the screen offers its form (homeserver,
   Matrix ID, password) too, with the device-verify banner above a
@@ -350,7 +350,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
   notification bell with its mute and levels, Pinned messages, Add friends
   to the DM or group, member list (a group's with its count), profile, Search in the
-  server or room, Inbox, Help; a group's name opens Edit Group); global status
+  server or room, Inbox; a group's name opens Edit Group); global status
   banners (Discord stopped /
   relink, dismissible notices, voice errors); grouped messages, replies,
   reactions, "(edited)", author avatars, inline attachment previews,

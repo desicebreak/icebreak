@@ -7,7 +7,7 @@ api = 1
 id = "com.example.watcher"
 name = "Watcher"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["people.read", "voice.read"] }
 activation = { on = ["event:presence", "event:speaking"] }
 "#;
@@ -116,7 +116,7 @@ api = 1
 id = "com.example.keys"
 name = "Keys"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["keys.read", "audio.play"] }
 activation = { on = ["event:key_down", "event:key_up"] }
 "#;
@@ -127,7 +127,7 @@ api = 1
 id = "com.example.deaf"
 name = "Deaf"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["audio.play"] }
 activation = { on = ["event:key_down"] }
 "#;

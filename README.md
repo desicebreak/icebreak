@@ -319,8 +319,7 @@ Then link your account with the QR code, as on Windows.
 
 <br>
 
-It's one command (pretty sure, anyway :D), and you get the same Discord-only
-app the releases ship, in your launcher:
+Install Icebreak in your launcher with one command.
 
 ```sh
 nix profile add github:blockgameentity/pkgs#icebreak
@@ -376,8 +375,8 @@ They're untested between releases, so expect the odd rough edge.
 
 Icebreak started as a [Matrix](https://matrix.org) client, and Matrix still
 works: encrypted rooms, Spaces as servers, and voice channels over MatrixRTC, in
-the same window as Discord. The release is Discord-only for now, so
-[build it yourself](#build-it-yourself) to get both.
+the same window as Discord and Fluxer. All three are enabled in the
+[default build](#build-it-yourself).
 
 After that I'd like Telegram, Signal, WhatsApp, Instagram and Messenger in there
 too. No clue when, but hopefully at some point :p
@@ -466,11 +465,11 @@ the right Rust, Clang and native libraries. From the project folder:
 # Try the UI without an account
 nix develop path:./nix --command cargo run --locked --profile fast -- --preview
 
-# Run it for real: Discord only, like the release
+# Run with Discord, Fluxer and Matrix
 nix develop path:./nix --command cargo run --locked --profile fast
 
-# With Matrix too
-nix develop path:./nix --command cargo run --locked --profile fast --features matrix
+# Discord alone
+nix develop path:./nix --command cargo run --locked --profile fast --no-default-features --features desktop,plugins
 
 # Windows installer and ZIP, cross-built from Linux, into target/dist
 nix develop path:./nix#windows --command scripts/build-windows
