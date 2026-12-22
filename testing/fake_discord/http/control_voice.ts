@@ -65,6 +65,8 @@ export async function voiceControls(req: Request, path: string, origin: string, 
   if (path === "/_control/voice-identifies") return Response.json(voiceIdentifies);
   if (path === "/_control/voice-primes") return Response.json(voicePrimes);
   if (path === "/_control/voice-changes") return Response.json(voiceChanges);
+  // Who is in which voice channel, and whether muted or deafened.
+  if (path === "/_control/voice-states") return Response.json(Object.fromEntries(voice));
   if (path === "/_control/channel-info") return Response.json(channelInfoRequests);
   if (req.method === "POST" && path === "/_control/hidden-voice") {
     if (!leadsRoomMade) {

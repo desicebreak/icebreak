@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs Icebreak on a headless Android emulator against testing/fake_discord.ts:
 # sign in with the test token, open a server, send a message, press Back,
-# reopen the app, play a video.
+# reopen the app, play a video, and hold a voice call with the phone locked.
 # Usage: scripts/test-android [--apk PATH] [--out DIR]
 # Without --apk it first builds the test APK (scripts/build-android --test
 # x86_64). Screenshots, report.json and the logs go to target/android-test/.

@@ -1,11 +1,13 @@
 """A headless Android emulator, and Icebreak's test APK on it, for testing/android_session.py.
 
-The emulator has a phone's screen (1080x2400 at 420 dpi) and no network of its
-own: testing/fake_discord.ts reaches it through `adb reverse`, so nothing the
-app does can leave the machine. The screen is read through Rune's inspect
+The emulator has a phone's screen (1080x2400 at 420 dpi) and a network that
+reaches this machine alone: a firewall in the guest rejects everything but
+loopback, which `adb reverse` carries testing/fake_discord.ts over, and UDP to
+the emulator's name for this machine, which carries a call's voice. So nothing
+the app does can leave the machine. The screen is read through Rune's inspect
 socket, which only a `scripts/build-android --test` APK opens, and driven with
 `adb shell input`: taps and swipes, keys of Android's keyboard, and hardware key
-events.
+events. Android's own screens are read with `uiautomator`.
 """
 import contextlib
 import json
@@ -14,6 +16,7 @@ import re
 import shutil
 import signal
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -37,6 +40,17 @@ LIMIT = '3G'
 FLOOR_MIB = 5 * 1024
 INSPECT = 'icebreak-inspect'
 KEY_BACK, KEY_HOME, KEY_ENTER, KEY_SHIFT = 4, 3, 66, 59
+KEY_SLEEP, KEY_WAKEUP = 223, 224
+# The emulator's name, in the guest, for this machine's loopback.
+HOST = '10.0.2.2'
+# What the guest may send, in order: nothing else leaves it.
+FIREWALL = (
+    'iptables -w -A OUTPUT -o lo -j ACCEPT',
+    f'iptables -w -A OUTPUT -d {HOST} -p udp -j ACCEPT',
+    'iptables -w -A OUTPUT -j REJECT',
+    'ip6tables -w -A OUTPUT -o lo -j ACCEPT',
+    'ip6tables -w -A OUTPUT -j REJECT',
+)
 # Where Android's own keyboard has its keys on this screen, in pixels: each
 # row's letters with the first one's centre, one key apart; then the space bar,
 # and the key at the lower right: Return, or Next or Go.
@@ -201,10 +215,21 @@ class Device:
         self.shell('settings', 'put', 'global', 'hide_error_dialogs', '1')
         self.shell('svc', 'wifi', 'disable')
         self.shell('svc', 'data', 'disable')
+        self.open_to_this_machine()
         self.shell('wm', 'dismiss-keyguard', check=False)
         size, density = self.shell('wm', 'size'), self.shell('wm', 'density')
         if f'{WIDTH}x{HEIGHT}' not in size or str(DENSITY) not in density:
             raise Failure(f'the screen is not {WIDTH}x{HEIGHT} at {DENSITY} dpi: {size}; {density}')
+
+    def open_to_this_machine(self):
+        """Puts the guest on its network, behind a firewall that lets only
+        this machine be reached."""
+        self.adb('root')
+        self.adb('wait-for-device')
+        for rule in FIREWALL:
+            self.shell(*rule.split())
+        self.shell('svc', 'wifi', 'enable')
+        until('the guest on its network', lambda: 'wlan0' in self.shell('ip', 'route', 'get', HOST, check=False), 60, 2)
 
     def measure(self):
         while self.emulator and self.emulator.poll() is None:
@@ -214,7 +239,8 @@ class Device:
     def start_fake(self):
         port = free_port()
         self.fake_url = f'http://127.0.0.1:{port}'
-        self.fake = subprocess.Popen(['bun', str(ROOT / 'testing/fake_discord.ts'), '--port', str(port)],
+        self.fake = subprocess.Popen(['bun', str(ROOT / 'testing/fake_discord.ts'), '--port', str(port),
+                                      '--voice-address', HOST],
                                      stdout=(self.out / 'fake.log').open('wb'), stderr=subprocess.STDOUT,
                                      start_new_session=True)
 
@@ -361,6 +387,51 @@ class Device:
         windows = self.shell('dumpsys', 'window', 'windows').split('Window #')
         ours = ''.join(window for window in windows if f'package={package}' in window)
         return 'LIGHT_STATUS_BARS' in ours and 'LIGHT_NAVIGATION_BARS' in ours
+
+    def fake_get(self, path):
+        with urllib.request.urlopen(f'{self.fake_url}{path}', timeout=10) as answer:
+            return json.load(answer)
+
+    def system_find(self, *words):
+        """Where on Android's own screen (a prompt, the notification shade)
+        something says one of `words`, in any case; none while nothing does."""
+        self.shell('uiautomator', 'dump', '/sdcard/window.xml', check=False)
+        tree = self.shell('cat', '/sdcard/window.xml', check=False)
+        wanted = {word.lower() for word in words}
+        for node in re.findall(r'<node [^>]*>', tree):
+            said = re.findall(r' (?:text|content-desc)="([^"]*)"', node)
+            bounds = re.search(r' bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+            if bounds and any(word.lower() in wanted for word in said):
+                left, top, right, bottom = map(int, bounds.groups())
+                return (left + right) // 2, (top + bottom) // 2
+        return None
+
+    def system_tap(self, what, *words, seconds=40):
+        at = until(what, lambda: self.system_find(*words), seconds, 1)
+        self.shell('input', 'tap', *map(str, at))
+
+    def hang_up_button(self):
+        """Where the call notification's red Hang up is, in pixels, found by
+        its colour: `uiautomator` never sees a shade with a call's ticking
+        clock as idle, so it can't be asked."""
+        raw = self.adb('exec-out', 'screencap')
+        if len(raw) < 16:
+            return None
+        width, height = struct.unpack_from('<II', raw)
+        # A screen still waking gives less than a whole picture.
+        if len(raw) < 16 + width * height * 4:
+            return None
+        pixels = raw[len(raw) - width * height * 4:]
+        columns, rows = [], []
+        for y in range(0, height, 4):
+            line = pixels[y * width * 4:(y + 1) * width * 4]
+            red = [x for x in range(0, width // 2, 4)
+                   if line[x * 4] > 180 and line[x * 4 + 1] < 80 and line[x * 4 + 2] < 80]
+            # Wider than any badge or icon.
+            if len(red) * 4 > width // 5:
+                columns += red
+                rows.append(y)
+        return ((min(columns) + max(columns)) // 2, (min(rows) + max(rows)) // 2) if rows else None
 
     def shot(self, name, settle=1.5):
         """A screenshot, after what's moving has had `settle` seconds."""
