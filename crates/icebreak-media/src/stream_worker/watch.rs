@@ -1,4 +1,5 @@
 use super::{cpu_watch::CpuWatch, gpu_watch::GpuWatch, types::GpuTarget, *};
+use icebreak_discord_voice_net::av_timing::LatePictures;
 
 /// What a watched stream shows, and where it decodes.
 pub(super) struct Shows {
@@ -48,12 +49,14 @@ pub(super) fn watch(
         undecodable = true;
     }
     let mut receiver = StreamReceiver::start(server, decodes)?;
+    let clocks = receiver.clocks();
     let _player = receiver.take_sounds().and_then(|sounds| {
         stream_audio::Player::start(
             sounds,
             sound.speakers,
             sound.hearing.clone(),
             sound.volume.clone(),
+            clocks.clone(),
         )
         .inspect_err(|error| tracing::warn!(error = format!("{error:#}"), "watching without sound"))
         .ok()
@@ -70,6 +73,11 @@ pub(super) fn watch(
     let (mut decoded, mut size) = (0u32, (0, 0));
     // The codec of the last picture, and whether the GPU decoded it.
     let mut last: Option<(Codec, bool)> = None;
+    // Pictures the sound has passed, and those left unshown for it.
+    let (mut late, mut skipped) = (LatePictures::default(), 0u64);
+    // How far the last picture was from the sound, in microseconds: positive
+    // ahead of it, `None` while unknown.
+    let mut skew = None;
     while !stop.load(Ordering::Relaxed) {
         while let Ok(control) = sound.controls.try_recv() {
             match control {
@@ -103,6 +111,13 @@ pub(super) fn watch(
             }));
             measured = (now, received);
             decoded = 0;
+            if let Some(skew) = skew.take() {
+                tracing::debug!(
+                    skew_ms = skew / 1000,
+                    skipped,
+                    "the stream's picture against its sound"
+                );
+            }
         }
         if let Link::Ended(reason) = receiver.link() {
             bail!("Lost the stream: {reason}");
@@ -138,7 +153,14 @@ pub(super) fn watch(
         }
         // Decoded all the same until the decoder rests, since the frames
         // after it build on it, but not shown while nothing shows them.
-        let show = waiting.is_some() || !unseen(&writer, gpu.as_mut());
+        let mut show = waiting.is_some() || !unseen(&writer, gpu.as_mut());
+        // Nor the ones the sound has passed, once a first one shows.
+        let at = Instant::now();
+        skew = clocks.skew(frame.ssrc, frame.timestamp, at);
+        if waiting.is_none() && late.drops(skew, at) {
+            skipped += u64::from(show);
+            show = false;
+        }
         let on_gpu = gpu.as_ref().is_some_and(|gpu| gpu.takes(frame.codec));
         let made = match (gpu.as_mut(), cpu.as_mut()) {
             (Some(gpu), _) if on_gpu => {

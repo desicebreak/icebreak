@@ -532,9 +532,35 @@ leaves out, so a stream you watch never reaches one you share. Watching a
 stream from Discord's own client works: H264 with DAVE. Discord's client shows
 Icebreak's stream at 1080p with its sound, without the call's.
 
+A watched stream's sound leads and its picture follows. Each SSRC's RTCP sender
+report says what its RTP clock read at a wall-clock (NTP) time, which puts the
+90 kHz picture and the 48 kHz sound on one timeline
+(`av_timing::StreamClocks`). After each 20 ms turn the player says which sample
+will be heard when, counting what's still queued for the speakers. For each
+picture the worker reads its skew against the sound audible then: positive is
+the picture ahead. One more than 80 ms behind is decoded, which the ones after
+it need, but not shown. No picture is held back for the sound. A run of late
+pictures is skipped for at most a second: skipping is for a clump that came
+through at once after a lost packet, and pictures still late after that are how
+the stream arrives (a sender whose picture trails its sound, say), so they're
+shown until one is in time again, rather than freezing the stream. A skipped
+picture isn't shown later: if the sender then sends none for a while, the one
+before stays up. The skew is unknown, and nothing is skipped, while either SSRC
+has sent no report in 5 s, while no sound has played for 250 ms (a silent
+stream, being deafened, the volume at zero) or while the two clocks are over 10
+s apart, as after one began again. Reports are kept by SSRC, so a new SSRC is
+unknown until it reports. The first picture always shows. Icebreak's own stream
+reports the timestamp of the frame it sent last as the time of the report, so
+its picture reads as ahead by that frame's encoding and pacing time: the error
+shows a late picture rather than skips one. With `ICEBREAK_LOG=debug` the
+worker logs the skew and the pictures skipped (`the stream's picture against
+its sound`). How this looks on a real stream, and whether the lips match,
+hasn't been checked.
+
 The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
-DAVE, and streams its recordings to viewers; its header lists the controls
-that add a viewer or change a stream's codec.
+DAVE, and streams its recordings to viewers, with sender reports for their
+picture and sound; its header lists the controls that add a viewer, change a
+stream's codec or make its picture lag its sound.
 
 ## Choosing the H264 encoder
 

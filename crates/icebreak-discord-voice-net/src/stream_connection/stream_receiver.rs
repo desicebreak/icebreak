@@ -45,6 +45,13 @@ impl StreamReceiver {
         self.sounds.take()
     }
 
+    /// The stream's clocks: the sender reports that came, for its sound's
+    /// player to say what's audible and for [`StreamClocks::skew`] to place
+    /// each picture against it.
+    pub fn clocks(&self) -> Arc<StreamClocks> {
+        self.shared.clocks.clone()
+    }
+
     /// Stops the transport-wide feedback, to measure a viewer without it.
     #[cfg(test)]
     pub(crate) fn without_feedback(&self) {

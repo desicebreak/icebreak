@@ -19,8 +19,23 @@ impl Playout {
             packet: 0,
             dropped: None,
             surplus: Surplus::default(),
+            clocks: None,
             counts: Counts::default(),
         })
+    }
+
+    /// Tells the stream's clocks that the last turn written is heard
+    /// `latency` from now: its timestamp is where the next turn begins.
+    pub(crate) fn tell(&self, latency: impl FnOnce() -> Option<Duration>) {
+        let (Some(clocks), Some(ssrc), Some(expected)) = (&self.clocks, self.ssrc, self.expected)
+        else {
+            return;
+        };
+        // What's left of a long packet hasn't been written yet.
+        let end = expected.wrapping_sub((self.left.len() / CHANNELS) as u32);
+        if let Some(latency) = latency() {
+            clocks.heard(ssrc, end, Instant::now() + latency);
+        }
     }
 
     /// Queues a frame that came at `now`.

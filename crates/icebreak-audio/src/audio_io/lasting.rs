@@ -168,6 +168,16 @@ impl<S: Sample> LastingOutput<S> {
         }
     }
 
+    /// How long until what's written now is heard, as [`Output::latency`];
+    /// `None` while no speakers are open.
+    #[cfg_attr(
+        not(feature = "discord"),
+        allow(dead_code, reason = "only Discord uses it")
+    )]
+    pub fn latency(&self) -> Option<Duration> {
+        self.lasting.stream.as_ref().map(Output::latency)
+    }
+
     /// Waits until everything queued has played.
     pub fn drain(&mut self) {
         if let Some(stream) = self.lasting.stream.as_mut() {

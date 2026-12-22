@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod clocks;
 mod ordering;
 mod skipping;
 mod timing;
@@ -31,6 +32,7 @@ fn plays_a_streams_sound_until_it_ends() {
         None,
         Arc::new(AtomicBool::new(true)),
         Arc::new(Volume::new(1.0)),
+        Arc::default(),
     )
     .unwrap();
     player.thread.take().unwrap().join().unwrap();
