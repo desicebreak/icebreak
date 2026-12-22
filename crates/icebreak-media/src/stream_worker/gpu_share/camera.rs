@@ -43,8 +43,11 @@ impl GpuShare {
         let writer = &mut self.sink.writer;
         let mut take =
             |rgba: &[u8]| writer.write(size.0, size.1, |pixels| pixels.copy_from_slice(rgba));
-        if let Err(error) = encoder.preview_uploaded(size, &mut take) {
-            tracing::debug!(error = format!("{error:#}"), "no preview read back");
+        match encoder.preview_uploaded(size, &mut take) {
+            Ok(()) => self.sink.delivery = Some(Delivery::Copies),
+            Err(error) => {
+                tracing::debug!(error = format!("{error:#}"), "no preview read back");
+            }
         }
     }
 }

@@ -11,7 +11,7 @@ use std::{
     collections::{HashMap, VecDeque},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     thread::JoinHandle,
     time::{Duration, Instant},
@@ -24,6 +24,7 @@ use icebreak_discord_voice_net::{
     stream_connection::{ReceivedSound, Sound, SoundSender},
     voice::Surplus,
 };
+use icebreak_model::voice::SoundStats;
 
 use crate::audio_io::{Heard, LastingOutput, RATE};
 
@@ -93,8 +94,9 @@ struct Input {
 impl Input {
     /// Adds sound to the backlog, keeping only the newest [`BACKLOG`]
     /// samples: the oldest go first, so a long callback's chunk needs no more
-    /// room than its last [`BACKLOG`] samples ever take.
-    fn push(&mut self, samples: impl IntoIterator<Item = f32>) {
+    /// room than its last [`BACKLOG`] samples ever take. How many went.
+    fn push(&mut self, samples: impl IntoIterator<Item = f32>) -> u64 {
+        let mut dropped = 0;
         for sample in samples {
             // A driver that lost its place can hand over a number that isn't
             // one, and the mix would carry it: a clamp returns a NaN as it
@@ -103,9 +105,11 @@ impl Input {
             let sample = if sample.is_finite() { sample } else { 0.0 };
             if self.samples.len() >= BACKLOG {
                 self.samples.pop_front();
+                dropped += 1;
             }
             self.samples.push_back(sample);
         }
+        dropped
     }
 }
 
@@ -158,6 +162,7 @@ fn mix(inputs: &mut HashMap<u32, Input>, out: &mut [f32]) -> bool {
 /// Hears the other applications into `inputs` until `stop`.
 fn listen(
     inputs: Inputs,
+    dropped: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     audio: icebreak_model::voice::StreamAudio,
 ) -> Result<JoinHandle<()>> {
@@ -177,7 +182,7 @@ fn listen(
             }
             Heard::Samples { source, samples } => {
                 if let Some(input) = inputs.get_mut(&source) {
-                    input.push(samples.iter().copied());
+                    dropped.fetch_add(input.push(samples.iter().copied()), Ordering::Relaxed);
                 }
             }
             Heard::Stopped { source } => {
@@ -208,6 +213,9 @@ fn listen(
 pub struct Capture {
     stop: Arc<AtomicBool>,
     threads: Vec<JoinHandle<()>>,
+    inputs: Inputs,
+    /// Samples of every channel dropped, here or at the connection.
+    dropped: Arc<AtomicU64>,
 }
 
 impl Capture {
@@ -216,11 +224,14 @@ impl Capture {
         let inputs = Inputs::default();
         let stop = Arc::new(AtomicBool::new(false));
         let mut encoder = opus::Encoder::new(2, opus::Application::Audio, BITRATE)?;
-        let capture = listen(inputs.clone(), stop.clone(), audio)?;
+        let dropped = Arc::new(AtomicU64::new(0));
+        let capture = listen(inputs.clone(), dropped.clone(), stop.clone(), audio)?;
         let stopping = stop.clone();
         let mut capture = Self {
             stop,
             threads: vec![capture],
+            inputs: inputs.clone(),
+            dropped: dropped.clone(),
         };
         let mixer = std::thread::Builder::new()
             .name("icebreak-stream-sound".into())
@@ -244,10 +255,15 @@ impl Capture {
                     );
                     if heard {
                         match encoder.encode_float(&frame, &mut opus) {
-                            Ok(size) => sound.send(Sound {
-                                opus: opus[..size].to_vec(),
-                                timestamp,
-                            }),
+                            Ok(size) => {
+                                let sent = sound.send(Sound {
+                                    opus: opus[..size].to_vec(),
+                                    timestamp,
+                                });
+                                if !sent {
+                                    dropped.fetch_add(FRAME as u64, Ordering::Relaxed);
+                                }
+                            }
                             Err(error) => {
                                 tracing::warn!(%error, "could not encode the stream's sound");
                             }
@@ -259,6 +275,29 @@ impl Capture {
             .context("could not start mixing the stream's sound")?;
         capture.threads.push(mixer);
         Ok(capture)
+    }
+}
+
+impl Capture {
+    /// The sound waiting and dropped, for the call's details.
+    pub fn levels(&self) -> SoundStats {
+        let waiting = self
+            .inputs
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .values()
+            .map(|input| input.samples.len())
+            .max()
+            .unwrap_or_default();
+        stats(waiting, self.dropped.load(Ordering::Relaxed))
+    }
+}
+
+fn stats(waiting: usize, dropped: u64) -> SoundStats {
+    let millisecond = u64::from(RATE / 1000) * CHANNELS as u64;
+    SoundStats {
+        waiting_ms: (waiting as u64 / millisecond) as u32,
+        dropped_ms: dropped / millisecond,
     }
 }
 

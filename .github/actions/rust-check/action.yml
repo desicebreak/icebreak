@@ -35,6 +35,14 @@ runs:
       env:
         NIX_CONFIG: access-tokens = github.com=${{ github.token }}
       run: nix develop path:./nix --command cargo test --locked --profile fast -p icebreak-core --no-default-features --features plugins --no-run
+    # The phone crates, which nothing above compiles. On the Clippy job's
+    # runner, which finishes well before the tests' does.
+    - name: Type-check the Android crates
+      if: inputs.task == 'clippy'
+      shell: bash
+      env:
+        NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+      run: scripts/check-android aarch64
     - name: packaging font notices test
       if: inputs.task == 'tests'
       shell: bash

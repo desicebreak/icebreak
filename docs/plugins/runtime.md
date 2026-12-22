@@ -36,6 +36,8 @@ its deadline and its globals. Three things follow:
   own machinery answers one with a rejection, and a full heap has no room for the
   error. So once the flag is set the VM is given no stack for another call and
   room for that one error (`stop.rs`), and no further promise job starts.
+  Without that room QuickJS would also call `abort`, taking the whole helper,
+  when the interrupt landed as an async function finished in a full heap.
 - **Stack.** 512 KiB, a quarter of the worker thread's, so endless recursion is an
   error the plugin gets and not a crash.
 - **Loading.** The helper runs a script's top level once with no host behind it,

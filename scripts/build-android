@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Builds Icebreak's debug-signed Android APK, one for each ABI, into dist/android/.
-# Usage: scripts/build-android [--final] [arm64-v8a|x86_64]...
-# With no ABI it builds both. It enters the `android` Nix shell, builds Rune's
+# Usage: scripts/build-android [--final | --test] [arm64-v8a|x86_64]...
+# With no ABI it builds both. --test makes the APK scripts/test-android drives,
+# named -test: debuggable, so it takes the fake server's address as an intent
+# extra, and with Rune's inspect socket (its `tooling` feature). No other build
+# has either. It enters the `android` Nix shell, builds Rune's
 # packager once into target/rune-cli, and runs `rune android build` for
 # crates/icebreak-mobile: it compiles the crate, dexes the Kotlin host and
 # `android/src`, then aligns and signs the APK. The Java halves of libwebrtc
@@ -27,16 +30,20 @@ if [[ -z "${ICEBREAK_ANDROID_WEBRTC_AARCH64:-}" ]]; then
   exec nix develop path:./nix#android --command "$0" "$@"
 fi
 
+usage="usage: scripts/build-android [--final | --test] [arm64-v8a|x86_64]..."
 final=
+test_build=
 abis=()
 for argument in "$@"; do
   case $argument in
     --final) final=1 ;;
+    --test) test_build=1 ;;
     arm64-v8a | x86_64) abis+=("$argument") ;;
-    *) echo "usage: scripts/build-android [--final] [arm64-v8a|x86_64]..." >&2; exit 2 ;;
+    *) echo "$usage" >&2; exit 2 ;;
   esac
 done
 [[ ${#abis[@]} -gt 0 ]] || abis=(arm64-v8a x86_64)
+[[ -z $final || -z $test_build ]] || { echo "$usage" >&2; exit 2; }
 
 if ! grep -q "rev = \"$rune_revision\"" crates/icebreak-rune/Cargo.toml; then
   echo "scripts/build-android: crates/icebreak-rune/Cargo.toml's Rune revision moved; update rune_revision here" >&2
@@ -72,16 +79,28 @@ for abi in "${abis[@]}"; do
   profile=()
   [[ -n $final ]] || profile=(env CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=256 CARGO_PROFILE_RELEASE_INCREMENTAL=true)
   echo "=== $abi"
+  extra=()
+  suffix=
+  if [[ -n $test_build ]]; then
+    mkdir -p "$target_dir"
+    manifest=$target_dir/AndroidManifest.test.xml
+    sed 's/<application$/<application android:debuggable="true"/' \
+      crates/icebreak-mobile/AndroidManifest.xml > "$manifest"
+    grep -q 'android:debuggable="true"' "$manifest" ||
+      { echo "scripts/build-android: could not make the manifest debuggable" >&2; exit 1; }
+    extra=(--features rune/tooling --android-manifest "$manifest")
+    suffix=-test
+  fi
   LK_CUSTOM_WEBRTC=$webrtc "${profile[@]}" "$rune" android build --release \
     --abi "$abi" --package icebreak-mobile --manifest-path crates/icebreak-mobile/Cargo.toml \
-    --target-dir "$target_dir" --out-dir "$target_dir/apk" --min-sdk "$min_sdk"
+    --target-dir "$target_dir" --out-dir "$target_dir/apk" --min-sdk "$min_sdk" "${extra[@]}"
   apk=$(ls "$target_dir"/apk/*.apk)
   packaging/android/add_dex.py "$build_tools/d8" "$android_jar" "$min_sdk" \
     "$webrtc/libwebrtc.jar" "$apk" "$target_dir/with-webrtc.apk"
   packaging/android/add_dex.py "$build_tools/d8" "$android_jar" "$min_sdk" \
     "$verifier" "$target_dir/with-webrtc.apk" "$target_dir/with-jars.apk"
   "$build_tools/zipalign" -f -P 16 4 "$target_dir/with-jars.apk" "$target_dir/aligned.apk"
-  out=dist/android/icebreak-$(grep -m1 '^version' crates/icebreak-mobile/Cargo.toml | cut -d'"' -f2)-android-$abi.apk
+  out=dist/android/icebreak-$(grep -m1 '^version' crates/icebreak-mobile/Cargo.toml | cut -d'"' -f2)-android-$abi$suffix.apk
   RUNE_APKSIGNER_KS_PASS=android RUNE_APKSIGNER_KEY_PASS=android \
     "$build_tools/apksigner" sign --v4-signing-enabled false --ks "$target_dir/android/debug.keystore" --ks-key-alias androiddebugkey \
     --ks-pass env:RUNE_APKSIGNER_KS_PASS --key-pass env:RUNE_APKSIGNER_KEY_PASS --out "$out" "$target_dir/aligned.apk"

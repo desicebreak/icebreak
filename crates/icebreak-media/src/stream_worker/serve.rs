@@ -159,6 +159,9 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 thumbnail: None,
                 lost: None,
                 captured: None,
+                left_card: None,
+                delivery: None,
+                adapter: None,
             };
             report(Report::Ready);
             // On Linux everything shared encodes on a GPU, or not at all.

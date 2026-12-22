@@ -58,6 +58,7 @@ impl Sink {
                 read = converter.read(size, pixels);
             });
             read?;
+            self.delivery = Some(Delivery::Copies);
         }
         if self.thumbnail_due() {
             let size = fit(width, height, (THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT));

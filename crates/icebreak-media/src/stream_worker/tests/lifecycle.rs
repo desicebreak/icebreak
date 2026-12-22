@@ -183,6 +183,9 @@ fn switches_to_the_last_source_asked_for() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     let mut report = |_| {};
     assert_eq!(sink.check(&mut report).unwrap(), None);
@@ -221,6 +224,9 @@ fn offers_the_gpus_codecs_first() {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     let black = I420Buffer::new(320, 180);
     let (offers, encoder) = sink.offers(&InMemory(&black)).unwrap();

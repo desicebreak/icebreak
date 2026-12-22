@@ -25,6 +25,8 @@ pub struct LinkStats {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct StreamStats {
     pub engine: String,
+    /// Whether that encoder is the GPU's.
+    pub hardware: bool,
     pub codec: String,
     /// What's shared and its size before it's scaled to fit the stream:
     /// "2560×1440 screen".
@@ -43,6 +45,14 @@ pub struct StreamStats {
     /// those waiting to go out being full.
     #[serde(default)]
     pub skipped: u64,
+    /// Why the share is off the graphics card's path, once a step there
+    /// failed (Windows; Linux shares on the card or not at all).
+    pub left_card: Option<LeftCard>,
+    /// How the window gets the pictures of the share's own preview, once it
+    /// has had one.
+    pub preview: Option<Delivery>,
+    /// The sound shared with the picture, while some is.
+    pub sound: Option<SoundStats>,
 }
 
 /// How a stream this account watches comes in and shows, as its worker
@@ -55,6 +65,8 @@ pub struct StreamStats {
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 pub struct WatchStats {
     pub decoder: String,
+    /// Whether that decoder is the GPU's.
+    pub hardware: bool,
     pub codec: String,
     pub width: u32,
     pub height: u32,
@@ -65,6 +77,48 @@ pub struct WatchStats {
     pub repaired: u64,
     pub keyframe_requests: u64,
     pub dropped: u64,
+    /// How far the last picture was from the sound audible then, in
+    /// milliseconds: positive is a picture ahead of it. None while that
+    /// can't be known.
+    pub skew_ms: Option<i32>,
+    /// The pictures not shown since watching began, the sound having passed
+    /// them.
+    pub late: u64,
+}
+
+/// Why a share left the graphics card's path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeftCard {
+    /// The screen or window's capture didn't start.
+    Capture,
+    /// The capture gave no picture.
+    NoPicture,
+    /// The capture failed or stopped.
+    CaptureStopped,
+    /// The GPU couldn't convert the picture.
+    Convert,
+    /// The GPU's encoder didn't take it.
+    Encoder,
+}
+
+/// How pictures get from the stream's worker to the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Delivery {
+    /// As the GPU's own buffers, with no copy.
+    Buffers,
+    /// Copied through memory.
+    Copies,
+}
+
+/// A share's sound since it was last (re)started: the longest any
+/// application's sound waits to be mixed now, and the sound dropped because
+/// too much waited or the connection couldn't take it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+pub struct SoundStats {
+    pub waiting_ms: u32,
+    pub dropped_ms: u64,
 }
 
 /// Reads the call's [`LinkStats`], which the call measures all along and
