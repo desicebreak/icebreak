@@ -1491,6 +1491,10 @@ msgstr "Codice di riserva"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "I codici di riserva possono essere utilizzati solo una volta e servono per l'accesso d'emergenza al tuo account!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Banna"
@@ -3547,8 +3551,20 @@ msgstr "Per un microfono che usi con EasyEffects e simili. Disattiva l'annullame
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Per un microfono elaborato con Equalizer APO e simili. Disattiva la cancellazione dell'eco, la soppressione del rumore, il controllo automatico del volume, l'equalizzazione della voce e il gate vocale, in modo che l'attività vocale venga inviata costantemente. Il push-to-talk funziona comunque. Abilitarlo fa anche funzionare gli effetti di Windows, necessari a Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr ""
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -4546,6 +4562,10 @@ msgstr "Ultima latenza:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} della scorsa settimana alle {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7584,6 +7604,10 @@ msgstr "Condividi schermo"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Condivisione"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

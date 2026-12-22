@@ -14,6 +14,7 @@ pub(super) async fn streams_av1_with_viewer_fallback_and_encoder_withdrawal(
         180,
         30,
         vec![Codec::Av1, Codec::H265, Codec::H264],
+        BALANCED,
     )
     .unwrap();
     let chosen = |codec| {

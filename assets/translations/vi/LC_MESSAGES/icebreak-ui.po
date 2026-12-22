@@ -1489,6 +1489,10 @@ msgstr "Mã dự phòng"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Các mã dự phòng chỉ được sử dụng một lần và dùng để truy cập tài khoản trong trường hợp khẩn cấp!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Cấm"
@@ -3543,8 +3547,20 @@ msgstr "Với loa bạn sử dụng cùng EasyEffects và các công cụ tươn
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Với loa bạn sử dụng cùng Equalizer APO và các công cụ tương tự. Tắt chức năng loại bỏ tiếng vang, ức chế tiếng ồn, điều chỉnh độ lớn tự động, làm đều giọng nói và cổng giọng, nên giọng nói sẽ được truyền liên tục. Chức năng nói một lần vẫn hoạt động. Khi bật tính năng này, các hiệu ứng của Windows cũng sẽ chạy, điều mà Equalizer APO cần."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr ""
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -4542,6 +4558,10 @@ msgstr "Trễ lần cuối:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} tuần trước lúc {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7579,6 +7599,10 @@ msgstr "Chia Sẻ Màn Hình"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Chia sẻ"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

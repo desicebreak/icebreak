@@ -1493,6 +1493,10 @@ msgstr "Код рэзервовы"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Рэзервовыя коды можна выкарыстаць толькі адзін раз кожны, і яны прызначаны для аварыйнага доступу да вашага ўліковага запісу!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr ""
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Замежаванне"
@@ -3551,8 +3555,20 @@ msgstr "Для мікрафона, які вы апрацоўваеце праз
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Для мікрафона, які вы апрацоўваеце праз Equalizer APO і падобныя праграмы. Выключае эхападаўленне, шумапрыгнечанне, аўтаматычную рэгулёўку ўзмацнення, выраўноўванне голасу і галасавыя вароты, таму галасавая актыўнасць перадае гук заўсёды. Рэжым «Націсніце, каб гаварыць» працуе па-ранейшаму. Уключэнне таксама дазваляе працаваць эфектам Windows, якія патрэбны Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr ""
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -4550,6 +4566,10 @@ msgstr "Апошні пінг:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "Апошні {weekday} на {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7589,6 +7609,10 @@ msgstr "Абагуліць экран"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Абагульванне"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

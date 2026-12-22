@@ -24,6 +24,7 @@ use super::{sink::Video, *};
 
 mod camera;
 mod casting;
+mod send;
 pub(super) use casting::{Capture, Casting};
 
 /// The longest a still screen goes without a frame sent: PipeWire sends
@@ -148,6 +149,9 @@ pub(super) struct GpuShare {
     /// The buffers the window was sent, which it forgets when they go.
     shown: std::collections::HashSet<u64>,
     sent: Option<Instant>,
+    /// A picture wasn't encoded, the sender being backed up, and is still to
+    /// go.
+    owed: bool,
     /// The Vulkan instance the probes made, kept until the first encoder
     /// opens, which takes it up rather than load the drivers again.
     vulkan: Option<vulkan::Keep>,
@@ -167,6 +171,7 @@ impl GpuShare {
             last: None,
             shown: std::collections::HashSet::new(),
             sent: None,
+            owed: false,
             vulkan: None,
         }
     }
@@ -385,7 +390,12 @@ impl GpuShare {
             }
             Last::Memory(frame) => {
                 let size = fit(frame.width, frame.height, bounds);
-                (size, camera::uploaded(encoder, size)?)
+                // An encoder just opened has nothing uploaded while the
+                // sender is backed up: the preview waits for its first.
+                let Ok(rgba) = camera::uploaded(encoder, size) else {
+                    return Ok(());
+                };
+                (size, rgba)
             }
         };
         // A screen is black before what's shared draws.
@@ -403,121 +413,6 @@ impl GpuShare {
             Err(error) => tracing::warn!(error = format!("{error:#}"), "could not make a preview"),
         }
         self.sink.preview_due = Some(Instant::now() + THUMBNAIL_EVERY);
-        Ok(())
-    }
-
-    /// Encodes the picture at `size` and sends it, once the stream has a
-    /// server: each new picture, a still one now and then, and one a viewer
-    /// asks a keyframe of.
-    fn send(&mut self, size: (u32, u32), fresh: bool) -> Result<()> {
-        if let Some(server) = self.sink.server.take() {
-            self.encoder = None;
-            // Each codec an engine encodes; Discord picks the first every
-            // viewer decodes.
-            let offers: Vec<Codec> = CODECS
-                .iter()
-                .filter(|(_, codec)| {
-                    self.engines
-                        .iter()
-                        .any(|engine| engine.codecs.contains(codec))
-                })
-                .map(|&(offer, _)| offer)
-                .collect();
-            let sender = StreamSender::start(server, size.0, size.1, self.sink.fps, offers)?;
-            let sound = self.sink.stream_sound(&sender);
-            self.sink.video = Some(Video {
-                sender,
-                encoder: None,
-                gpu_used: true,
-                cpu_fallback: false,
-                sound,
-                measured: (Instant::now(), 0),
-            });
-        }
-        let fps = self.sink.fps;
-        let Some(video) = self.sink.video.as_mut() else {
-            return Ok(());
-        };
-        let Some(codec) = video.sender.codec() else {
-            return Ok(());
-        };
-        let Some(&(_, wanted)) = CODECS.iter().find(|(offer, _)| *offer == codec) else {
-            video.sender.withdraw(codec);
-            return Ok(());
-        };
-        let cap = stream_connection::max_bitrate(size.1);
-        let kbps = (video.sender.target().min(cap.into()) / 1000) as u32;
-        if self.encoder.as_ref().is_none_or(|(encoder, running, _)| {
-            (encoder.codec(), *running) != (wanted, (size.0, size.1, fps))
-        }) {
-            self.encoder = None;
-            let format = match self.last.as_ref().expect("a picture") {
-                Last::Gpu(buffer, _) => Some((buffer.fourcc, buffer.modifier())),
-                Last::Memory(_) => None,
-            };
-            let Some(encoder) = share::open(&self.engines, format, wanted, size, fps, kbps) else {
-                if codec == stream_connection::SEND_CODEC {
-                    bail!(NO_HARDWARE_ENCODING);
-                }
-                // Discord picks another, H264 at last.
-                video.sender.withdraw(codec);
-                return Ok(());
-            };
-            self.encoder = Some((encoder, (size.0, size.1, fps), kbps));
-            self.vulkan = None;
-        }
-        let (encoder, _, aimed) = self.encoder.as_mut().expect("opened above");
-        if kbps.abs_diff(*aimed) > *aimed / 10 {
-            encoder.set_bitrate(kbps);
-            *aimed = kbps;
-        }
-        let keyframe = video.sender.take_keyframe_request();
-        let still = self.sent.is_none_or(|sent| sent.elapsed() >= STILL_EVERY);
-        if !(fresh || keyframe || still) {
-            return Ok(());
-        }
-        let mut data = Vec::new();
-        let keyframe = match self.last.as_ref().expect("a picture") {
-            Last::Gpu(buffer, _) => {
-                let frame = GpuFrame::Dmabuf(DmabufFrame {
-                    buffer: buffer.clone(),
-                    orientation: Orientation::default(),
-                    hold: Hold::none(),
-                });
-                encoder.encode(&frame, keyframe, &mut data)?
-            }
-            Last::Memory(frame) => {
-                let picture = Shared {
-                    fourcc: frame.fourcc,
-                    width: frame.width,
-                    height: frame.height,
-                    stride: frame.stride,
-                    bytes: frame.bytes(),
-                };
-                encoder.encode_shared(&picture, keyframe, &mut data)?
-            }
-        };
-        if self.sent.is_none() {
-            let after_ms = self.sink.started.elapsed().as_millis() as u64;
-            tracing::info!(
-                after_ms,
-                bytes = data.len(),
-                "the share's first frame went out"
-            );
-        }
-        self.sent = Some(Instant::now());
-        let pts = self.sink.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;
-        video.sender.send_at(
-            stream_connection::Frame {
-                data: data.into(),
-                codec,
-                timestamp: pts as u32,
-                keyframe,
-            },
-            size.0,
-            size.1,
-            fps,
-        );
         Ok(())
     }
 

@@ -92,9 +92,9 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   available cameras, which scroll past two rows of previews. The preview
   worker exits when it finishes or the menu closes. Under them, always in
   view, each setting is one row that names what's chosen (Audio,
-  Resolution, Frame rate), then Higher quality's checkbox and the action
-  button. Click a row to open its choices, or point at Resolution or
-  Frame rate. The list opens beside its row with the current choice
+  Resolution, Frame rate, Bitrate), then Higher quality's checkbox and the
+  action button. Click a row to open its choices, or point at Resolution,
+  Frame rate or Bitrate. The list opens beside its row with the current choice
   ticked. Like a context submenu, it opens on the
   right or the left, wherever it fits. The menu stays in place and keeps its size.
   One list shows at a time; a choice is taken and its list closes, as it
@@ -105,6 +105,8 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   falls back to Source for the current stream. To share text, choose
   Source and set Frame rate to 5 fps. This keeps the original resolution
   up to 4K while sending fewer frames.
+  Bitrate (Lean, Balanced or Sharp) is the most a Discord stream may take
+  ([Go Live](../discord/go-live.md)); a stream already live keeps its own.
   Higher quality controls the encoder selected in Advanced. CPU and GPU
   quality preferences are remembered independently.
   Click Audio to open or close its choices. The audio chosen is the call's at once

@@ -5,7 +5,7 @@ impl StreamReceiver {
     /// most wanted first.
     pub fn start(server: StreamServer, decodes: Vec<Codec>) -> Result<Self> {
         let (user, channel, streamer) = ids(&server)?;
-        let shared = Shared::new((0, 0));
+        let shared = Shared::new((0, 0), 0.0);
         *lock(&shared.offers) = decodes;
         // Frames waiting to be decoded; more means decoding can't keep up.
         let (frames, receiver) = channel::sync_channel(DECODE_QUEUE);
@@ -72,6 +72,7 @@ pub(crate) fn video_attributes(
     rtx: u32,
     (width, height): (u32, u32),
     fps: u32,
+    max_bitrate: u64,
 ) -> Value {
     json!({
         "audio_ssrc": ssrc,
@@ -84,7 +85,7 @@ pub(crate) fn video_attributes(
             "active": true,
             "quality": 100,
             "rtx_ssrc": rtx,
-            "max_bitrate": max_bitrate(height),
+            "max_bitrate": max_bitrate,
             "max_framerate": fps,
             "max_resolution": {"type": "fixed", "width": width, "height": height},
         }],

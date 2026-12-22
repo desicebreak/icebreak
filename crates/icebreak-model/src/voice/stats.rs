@@ -39,6 +39,10 @@ pub struct StreamStats {
     /// those sent again: what `resent` is a share of.
     pub packets: u64,
     pub resent: u64,
+    /// The pictures not encoded since the stream started, the queue of
+    /// those waiting to go out being full.
+    #[serde(default)]
+    pub skipped: u64,
 }
 
 /// How a stream this account watches comes in and shows, as its worker

@@ -140,7 +140,7 @@ impl ShareAudio for State {
 mod tests {
     use super::*;
     use icebreak_audio::audio_io::listing::device_id;
-    use icebreak_model::voice::Resolution;
+    use icebreak_model::voice::{Ceiling, Resolution};
 
     #[test]
     fn devices_without_a_guid_are_known_by_name_and_choices_stay_on_disk() {
@@ -158,6 +158,7 @@ mod tests {
                 fps: 60,
                 high_quality: true,
                 gpu_high_quality: true,
+                ceiling: Ceiling::Sharp,
             },
             ..Default::default()
         };
@@ -175,6 +176,7 @@ mod tests {
         let before_gpu: StreamQuality =
             toml::from_str("resolution = \"p1080\"\nfps = 30\nhigh_quality = true\n").unwrap();
         assert!(before_gpu.high_quality && !before_gpu.gpu_high_quality);
+        assert_eq!(before_gpu.ceiling, Ceiling::Balanced);
         std::fs::write(&path, b"not = [toml").unwrap();
         assert!(Chosen::read(&path).speaker.is_none());
     }
