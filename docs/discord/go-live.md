@@ -160,7 +160,7 @@ encryption. Icebreak offers H264, and AV1 then H265 before it where the GPU
 encodes them ([Encoding on the GPU](#encoding-on-the-gpu)), and announces its
 size with op 12, again whenever someone connects. Off Linux, H264 frames come from x264 (`vendor/x264-src`,
 built from source) through FFmpeg on Windows x64 and through `native/h264.c`
-on other platforms where no GPU encodes, with a keyframe at least every 3 s
+on other platforms where no GPU encodes, with a keyframe at least every 30 s
 and whenever RTCP asks for one, at most one a half second: every viewer who
 lost the same packet asks at once, and a keyframe is many times a frame, so a
 run of them at a rate that just dropped would be lost in its turn; [Choosing the H264
@@ -730,7 +730,7 @@ and the Arch package lists it as optional.
 
 The settings match x264's where they can: low-latency tuning (NVENC's p4
 preset, `ll`; AMF's `lowlatency` usage and balanced preset), no B-frames, a
-frame out for each frame in, Main profile, keyframes every 3 seconds and when
+frame out for each frame in, Main profile, keyframes every 30 seconds and when
 asked, and variable bitrate capped at the target over half a second, which
 leaves a calm screen below the cap rather than padding it. NVENC and AMF
 change their bitrate as they run, without the IDR frame FFmpeg would
