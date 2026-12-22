@@ -246,7 +246,9 @@ class Device:
 
     def start_app(self):
         """Starts the app against the fake, signed out, with its inspect socket open."""
+        # An emulator has software video decoders only.
         self.launch(ICEBREAK_DISCORD_TEST_SERVER=self.fake_url, ICEBREAK_DISCORD_TEST_UNLINKED='1',
+                    ICEBREAK_ANDROID_SOFTWARE_VIDEO='1',
                     **{'dev.rune.INSPECT_SOCKET': f'localabstract:{INSPECT}'})
         answer = self.adb('forward', 'tcp:0', f'localabstract:{INSPECT}')
         self.inspect_port = int(answer.decode().strip())

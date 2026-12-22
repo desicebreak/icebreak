@@ -725,7 +725,10 @@ on-screen keyboard's Go), opening a server, sending two lines from the
 on-screen keyboard with the send button, sending from a hardware keyboard with
 Shift+Enter and Enter while the on-screen one is up, leaving the channel with
 two presses of Back, choosing the light theme and reopening the app as a new
-activity in the same process. It checks that the token's field and the composer
+activity in the same process, and last playing the fake's video clip, in the
+column and full screen, with the emulator's software decoders, which the run
+allows (its picture stays blank: the emulator's Vulkan can't import a
+decoder's buffers). It checks that the token's field and the composer
 are above the keyboard, that the window is at 100% zoom and that the log holds
 no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to

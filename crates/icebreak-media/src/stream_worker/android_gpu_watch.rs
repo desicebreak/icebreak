@@ -134,3 +134,55 @@ impl GpuWatch {
         Ok(Some(size))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use icebreak_media_hw::{
+        VideoCodec,
+        android::SOFTWARE,
+        color::Color,
+        display::{self, Display},
+        fixtures::units,
+    };
+    use icebreak_model::frames::Frames;
+
+    use super::*;
+
+    /// A watched H264 recording through the phone's decoder to the window's
+    /// end. An emulator has software decoders alone, allowed here.
+    #[test]
+    fn watched_frames_reach_the_window_as_hardware_buffers() {
+        // SAFETY: the device tests run on one thread.
+        unsafe { std::env::set_var(SOFTWARE, "1") };
+        display::set(Display {
+            gpu: true,
+            ..Display::default()
+        });
+        let (frames, mut writer) = Frames::shared(1280, 720, None).unwrap();
+        let mut watch = GpuWatch::open(None, &mut writer).expect("a decoder");
+        assert!(watch.takes(Codec::H264));
+        assert_eq!(watch.decodes().last(), Some(&Codec::Vp8));
+        let recording = include_bytes!("../../../../testing/fixtures/stream-h264-greys.h264");
+        let mut pictures = 0;
+        // Over again, for a decoder that holds some pictures back.
+        for unit in units(VideoCodec::H264, recording)
+            .into_iter()
+            .cycle()
+            .take(60)
+        {
+            watch
+                .decode(Codec::H264, unit, Orientation::default(), true)
+                .unwrap();
+            if let Some(picture) = frames.take_gpu() {
+                // 8-bit SDR, whatever the stream says.
+                assert_eq!(picture.color, Color::BT601);
+                pictures += 1;
+            }
+        }
+        assert!(pictures > 0, "no picture reached the window");
+        frames.set_hidden(true);
+        assert!(watch.hidden() && watch.unseen());
+        watch.rest();
+        assert_eq!(watch.engine(), "");
+    }
+}
