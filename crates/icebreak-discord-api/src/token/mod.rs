@@ -74,6 +74,8 @@ const CACHE_KEY: &str = "discord-cache-key";
 pub enum Origin {
     /// Icebreak's own login, by QR code: a session of its own.
     Qr,
+    /// Icebreak's own login, by password: a session of its own.
+    Password,
     /// A token the person pasted: the session of the app or browser it was
     /// copied from.
     Pasted,
@@ -86,13 +88,14 @@ impl Origin {
     /// own login. Ending a pasted token's session signs out the app it came
     /// from, so an unknown one is left as a pasted one is.
     pub fn ends_session(self) -> bool {
-        self == Self::Qr
+        matches!(self, Self::Qr | Self::Password)
     }
 
     /// As an account's credential keeps it: empty for [`Origin::Unknown`].
     fn name(self) -> &'static str {
         match self {
             Self::Qr => "qr",
+            Self::Password => "password",
             Self::Pasted => "pasted",
             Self::Unknown => "",
         }
@@ -102,6 +105,7 @@ impl Origin {
     fn named(name: &str) -> Self {
         match name {
             "qr" => Self::Qr,
+            "password" => Self::Password,
             "pasted" => Self::Pasted,
             _ => Self::Unknown,
         }

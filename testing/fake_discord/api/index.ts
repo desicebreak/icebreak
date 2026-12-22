@@ -13,6 +13,7 @@ import { channelRoutes } from "./channels.ts";
 import { moderationRoutes } from "./moderation.ts";
 import { callAndInviteRoutes } from "./calls_invites.ts";
 import { eventAndCommandRoutes } from "./events_commands.ts";
+import { signInRoutes } from "./sign_in.ts";
 
 export async function api(req: Request, path: string, origin: string): Promise<Response> {
   // A Rich Presence application and its images. Games leave out their name
@@ -49,6 +50,8 @@ export async function api(req: Request, path: string, origin: string): Promise<R
     if (ticket.reject) return invalidRemoteTicket();
     return json({ encrypted_token: await seal(ticket.key, TOKEN) });
   }
+  const signingIn = await signInRoutes(req, path);
+  if (signingIn) return signingIn;
   const login = req.headers.get("authorization");
   if (login !== apiToken && login !== SECOND_TOKEN) {
     return json({ message: "401: Unauthorized", code: 0 }, 401);

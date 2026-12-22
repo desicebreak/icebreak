@@ -163,15 +163,91 @@ fn signs_in_by_qr_code_in_its_session_and_connects() {
     });
 }
 
+/// The session takes a password, then the code it asks for, and connects the
+/// account; a cancelled sign-in takes no code.
+#[test]
+#[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
+fn signs_in_by_password_in_its_session_and_can_be_cancelled() {
+    use icebreak_protocol::backend::{CODE, Factor, SignInAnswers, SignInProgress};
+    let (runtime, _calls, session, mut events) = start(false);
+    let discord = icebreak_model::network::Network::Discord;
+    let commands = session.commands.clone();
+    let send = move |answers: Vec<(&'static str, &str)>| {
+        let answers = answers
+            .into_iter()
+            .map(|(key, answer)| (key, answer.to_owned()))
+            .collect();
+        let answers = SignInAnswers {
+            network: discord,
+            answers,
+        };
+        commands
+            .send(Command::Account(AccountCommand::SignIn(answers)))
+            .unwrap();
+    };
+    let password = [
+        ("account", "alice@example.com"),
+        ("password", "fake-password-for-tests"),
+    ];
+    let asks = |event: &Event| {
+        matches!(
+            event,
+            Event::Account(_, AccountEvent::SignIn(SignInProgress::Challenge(asked)))
+                if asked.factor == Factor::Authenticator
+        )
+    };
+    runtime.block_on(async {
+        control_with("password-login", r#"{"mfa":["totp"]}"#).await;
+        send(password.to_vec());
+        until(&mut events, asks).await;
+        session
+            .commands
+            .send(Command::Account(AccountCommand::CancelSignIn(discord)))
+            .unwrap();
+        send(vec![(CODE, "123456")]);
+        until(&mut events, |event| {
+            matches!(
+                event,
+                Event::Account(_, AccountEvent::SignIn(SignInProgress::Failed(why)))
+                    if why == "That sign-in ended. Sign in again."
+            )
+        })
+        .await;
+
+        send(password.to_vec());
+        until(&mut events, asks).await;
+        send(vec![(CODE, "123456")]);
+        until(&mut events, |event| {
+            matches!(
+                event,
+                Event::Account(_, AccountEvent::SignIn(SignInProgress::Done))
+            )
+        })
+        .await;
+        drop(send);
+        drop(session.commands);
+        tokio::time::timeout(Duration::from_secs(10), session.task)
+            .await
+            .expect("the session ends")
+            .unwrap();
+    });
+}
+
 /// Asks the fake to act as a phone would: `qr-scan`, `qr-confirm`.
 async fn control(what: &str) {
+    control_with(what, "").await;
+}
+
+/// Posts `body` to one of the fake's controls.
+async fn control_with(what: &str, body: &str) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut control = tokio::net::TcpStream::connect(address).await.unwrap();
     let request = format!(
         "POST /_control/{what} HTTP/1.1\r\nHost: {address}\r\n\
-         Content-Length: 0\r\nConnection: close\r\n\r\n"
+         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
     );
     control.write_all(request.as_bytes()).await.unwrap();
     let mut answer = String::new();

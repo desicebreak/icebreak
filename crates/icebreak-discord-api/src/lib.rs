@@ -15,6 +15,7 @@ pub mod interactions;
 pub mod media_policy;
 pub mod mfa;
 pub mod own_activity;
+pub mod password_login;
 pub mod plugin_activity;
 pub mod presence_filter;
 pub mod remote_auth;

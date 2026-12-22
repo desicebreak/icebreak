@@ -195,6 +195,8 @@ tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = "0.3"
 uuid = { version = "1", features = ["v4", "serde"] }
 url = "2"
+# Wipes passwords from memory as they drop.
+zeroize = "1"
 
 # Cargo does not inherit the SDK's patches through a git dependency.
 [patch.crates-io]

@@ -511,7 +511,8 @@ What a network is, in the trait's methods:
 - `sign_in`: how to add an account, a `SignInFlow` (`backend/sign_in.rs`): the
   intro and warning, and the `SignInStep`s offered together (a form of
   `SignInField`s, a QR code, a pasted token). The window draws it with
-  its own widgets and sends back `SignInAnswers`.
+  its own widgets and sends back `SignInAnswers`, also for a code the
+  sign-in then asks for (`SignInProgress::Challenge`).
 - `settings` and `apply`: what the person can set for it, a `SettingSpec` each
   (`backend/settings.rs`: a toggle, text or a choice), which Settings →
   Networks draws and keeps as `networks.<id>.<key>`. `apply` takes a value as
