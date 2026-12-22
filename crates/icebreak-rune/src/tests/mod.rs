@@ -41,6 +41,7 @@ mod mobile_nav;
 mod mobile_pages;
 mod mobile_settings;
 mod mobile_signin;
+mod mobile_typing;
 mod name_fonts;
 mod peek;
 mod people;
