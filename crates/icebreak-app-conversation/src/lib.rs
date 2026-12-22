@@ -37,7 +37,6 @@ pub use compose::has_markdown;
 pub use emoji_card::{custom_link, emoji_for, pack_sticker, sticker, unicode_link};
 
 pub use preview::{preview_members, sample_actions};
-pub use remembered::shelved;
 pub use threads::default_thread_name;
 
 /// The area's traits.

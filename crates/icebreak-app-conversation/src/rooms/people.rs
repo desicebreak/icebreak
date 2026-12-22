@@ -54,6 +54,13 @@ impl RoomsPeopleActions for Application {
             text,
             shown: false,
         });
+        if self
+            .state
+            .dm_with(&user)
+            .is_some_and(|dm| self.state.selected.as_ref() == Some(&dm.id))
+        {
+            return self.send_pending_message();
+        }
         self.message_person(user)
     }
 

@@ -64,15 +64,15 @@ edits, deletions and reactions while it's kept. Opening it again shows those
 without asking Discord, as long as it kept up: its latest page came, and no
 live event went by without it since, as when the connection drops for a new
 session (a resume replays what was missed) or Icebreak falls behind on
-events. Otherwise it loads the latest page in the background and fits it
-in: messages kept within the page's
-span that it lacks were deleted meanwhile, and when a full page starts after
-everything kept, more came than a page holds, so only the page stays. The UI
-keeps the same 40 channels' last timeline and member list, so going back shows
-them before the chat side answers, without "Loading messages...". Channels also
-go to disk, as the startup cache below describes, so a channel opened after a
-restart shows its saved messages while the latest page loads and fits in the
-same way.
+events. Otherwise it waits for a new page before showing messages; those
+still being sent, or that failed to send, stay with it. The UI remembers
+member lists but drops message rows when a room closes. After connecting,
+desktop clients fetch the newest page of up to six recent DMs and four
+readable, unmuted, unread text channels, including those it holds that missed
+events. Requests and spam are skipped. Opening a conversation shares its
+pending request. These background reads neither select the conversation nor
+acknowledge messages. A reply from a previous connection cannot replace a
+newer request.
 
 All channels share one 8 MiB cache for decoded preview pixels, with least
 recently used eviction. Only messages in or near the timeline viewport
@@ -132,13 +132,9 @@ divider finds its place even when the last read message was deleted. When
 every loaded message is unread, the 50 around the last read one load in
 place of the newest, as a window of older messages that opens at the
 divider; when even those are all newer, the divider goes above the oldest.
-An unread channel that shows nothing yet, neither kept in memory nor on
-disk, asks for the 50 around the last read one together with the newest 50,
-so it opens at the divider after one round trip rather than two. When the
-messages kept on disk reach back to the last read one, they're what shows
-around it, at once, and only the newest page is asked for. The divider waits
-for that page, which may bring newer messages, and until then nothing reads
-the channel; offline, it goes in from what's kept. A page around it with
+An unread channel asks for the 50 around the last read message alongside
+the newest 50. A live channel that already reaches the marker can answer
+from memory. A page around it with
 fewer than half a page from it on reaches the newest message, as Discord's
 client takes it, so it shows as the newest rather than as a window.
 The open text channel lists its members on the right as Discord's sidebar
@@ -183,16 +179,14 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   learned most lately and forgets a quarter of them, those learned longest
   ago, once there are more. It's written at most every 20
   seconds while connected. Calls and who is in voice aren't saved. On the
-  next start Icebreak shows it all at once, identifies with the saved status, and
-  READY replaces it. A saved member list shows at once, even before Icebreak
+  next start Icebreak restores the account and identifies with the saved status.
+  The DM list waits for READY so its ordering and request previews are current.
+  A saved member list shows at once, even before Icebreak
   connects, and Discord's sync replaces it. The list on screen is kept with
   them when the connection drops, so it shows again at once after
   reconnecting.
-- `discord-messages/` holds, for each channel shown lately, its newest 100
-  messages, written within 20 seconds of a change, when the channel leaves
-  the 40 kept in memory, and when Icebreak closes. The 300 channels used last are
-  kept. Opening a channel shows its saved messages, and the latest page fits
-  in as it does for a channel kept in memory.
+- Message history isn't kept on disk: after a restart, a channel shows once
+  its latest page comes.
 - `discord-pictures/` holds public avatars, server icons, emoji and stickers.
   Discord gives each version its own address. The decoder maps public
   pictures of 64 KiB or more into memory when loading avatars and icons.
@@ -209,7 +203,7 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   and reads the page meanwhile, keeping what it finds for the next start;
   without it, the page is read before connecting.
 
-Icebreak encrypts the account, messages, profiles, favourite GIFs and
+Icebreak encrypts the account, profiles, favourite GIFs and
 previews with a key kept beside the token in the system credential store. The
 media folders (`discord-pictures/`, `discord-previews/`, `discord-gifs/`,
 `discord-gif-home/` and `discord-videos/`) are made readable only by their
@@ -218,8 +212,7 @@ The encrypted files identify their login by a hash of the token. Another
 linked account starts empty, and unlinking deletes the files. Each write
 creates a file beside the old one and swaps it in. If the folder has gone,
 the write creates it again. While Discord is
-unreachable, an open channel shows what was saved, waits, and loads once
-Icebreak is back, rather than showing an error.
+unreachable, a newly opened channel waits for a connection before loading history.
 
 - Discord servers appear in the server rail with a Discord badge, and Discord
   DMs appear in the DM list with the same badge. A build without Matrix leaves
