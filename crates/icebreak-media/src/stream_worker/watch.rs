@@ -44,7 +44,7 @@ pub(super) fn watch(
     // Whether the window was told no decoder here takes the video.
     let mut undecodable = false;
     if decodes.is_empty() && !shows.sound_only {
-        tracing::warn!("no GPU here decodes video: only the sound plays");
+        tracing::warn!("nothing here decodes video: only the sound plays");
         report(Report::Undecodable);
         undecodable = true;
     }

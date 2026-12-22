@@ -1,3 +1,5 @@
+use icebreak_text::i18n::tr;
+
 use super::*;
 
 impl Chat {
@@ -124,6 +126,14 @@ impl Chat {
             return;
         };
         video.audio = audio;
+        // Said before downloading a video that would only fail.
+        if !audio && !icebreak_media::video_player::PLAYS_VIDEOS {
+            video.loading = false;
+            video.playing = false;
+            video.error = Some(tr("Videos can't play on phones yet.").into());
+            let _ = events.send(Event::Media(MediaEvent::Video(Some(video))));
+            return;
+        }
         let directory = icebreak_discord_api::cache::videos()
             .unwrap_or_else(|| std::env::temp_dir().join("icebreak-videos"));
         let discord = self.discord.clone();

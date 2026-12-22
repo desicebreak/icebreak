@@ -9221,6 +9221,10 @@ msgstr "Ce paramètre a été désactivé automatiquement à cause de votre rég
 msgid "This stream's video can't be decoded on this computer."
 msgstr "La vidéo de ce stream ne peut pas être décodée sur cet ordinateur."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "La vidéo de ce stream ne peut pas encore être lue sur les téléphones."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Ceci prend effet au prochain démarrage d'Icebreak."
@@ -10024,6 +10028,10 @@ msgstr "Vidéo et streams"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "La vidéo nécessite le moteur de rendu GPU. Activez « Rendu avec le GPU » dans Paramètres → Avancé."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Les vidéos ne peuvent pas encore être lues sur les téléphones."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

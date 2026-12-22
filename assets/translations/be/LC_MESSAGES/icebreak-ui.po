@@ -9226,6 +9226,10 @@ msgstr "Гэтая ўстаноўка была аўтаматычна адклю
 msgid "This stream's video can't be decoded on this computer."
 msgstr "Відэа гэтай трансляцыі не ўдаецца дэкадаваць на гэтым камп'ютары."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "Відэа гэтай трансляцыі пакуль не прайграецца на тэлефонах."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Змена пачне дзейнічаць пасля перазапуску Icebreak."
@@ -10029,6 +10033,10 @@ msgstr "Відэа і трансляцыі"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "Для відэа патрэбна адмалёўка на GPU. Уключыце «Рэндэр з GPU» ў раздзеле «Налады → Пашыраныя налады»."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Відэа пакуль не прайграецца на тэлефонах."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

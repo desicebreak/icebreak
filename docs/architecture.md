@@ -198,7 +198,8 @@ network's own format; Discord's (`room_id`, `parse_room`, `DM_GUILD`…) are
 Media is in `crates/icebreak-media/src/`: `playback.rs` is the video playing in
 the conversation view, which `video_player.rs` plays in the stream worker.
 `stream_worker.rs` runs Go Live and video playback in a child process,
-`icebreak --stream-worker`, so their memory goes when they stop; it asks the
+`icebreak --stream-worker`, so their memory goes when they stop, and on
+Android and iOS, which start no such process, on a thread; it asks the
 program for its TLS provider and log through `stream_worker::set_host`, which
 `src/stream_worker.rs` supplies. `video.rs` reads video files, `sound_file.rs`
 a sound file for the soundboard and a plugin's sounds, `encode.rs` encodes Go Live and the

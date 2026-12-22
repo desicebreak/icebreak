@@ -9241,6 +9241,10 @@ msgstr "تم تعطيل هذا الإعداد تلقائيًا بسبب إعدا
 msgid "This stream's video can't be decoded on this computer."
 msgstr "لا يمكن فك ترميز فيديو هذا البث على هذا الجهاز."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "لا يمكن تشغيل فيديو هذا البث على الهواتف بعد."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "يسري هذا عند تشغيل Icebreak من جديد."
@@ -10044,6 +10048,10 @@ msgstr "فيديو و البث"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "يحتاج الفيديو إلى العرض بمعالج الرسومات. فعّل «عرض باستخدام وحدة المعالجة الرسومية» من الإعدادات ← متقدم."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "لا يمكن تشغيل مقاطع الفيديو على الهواتف بعد."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

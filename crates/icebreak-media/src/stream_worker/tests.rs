@@ -1,15 +1,16 @@
 use super::*;
 use super::{
+    process::{how, running_icebreak},
     serve::serve,
     sink::Sink,
     types::wayland_session,
-    worker::{how, running_icebreak},
 };
 use icebreak_model::voice::Resolution;
 
 #[cfg(target_os = "linux")]
 mod gpu_share;
 mod lifecycle;
+mod transport;
 // The CPU share's preview, which Linux, sharing on a GPU only, hasn't.
 #[cfg(not(target_os = "linux"))]
 mod preview;

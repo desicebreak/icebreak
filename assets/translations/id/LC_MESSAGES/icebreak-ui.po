@@ -9216,6 +9216,10 @@ msgstr "Pengaturan ini secara otomatis dinonaktifkan karena pengaturan Reduced M
 msgid "This stream's video can't be decoded on this computer."
 msgstr "Video siaran ini tidak bisa didekode di komputer ini."
 
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This stream's video can't play on phones yet."
+msgstr "Video siaran ini belum bisa diputar di ponsel."
+
 #: crates/icebreak-rune-settings/src/settings/network.rs
 msgid "This takes effect when Icebreak starts again."
 msgstr "Ini berlaku saat Icebreak dijalankan lagi."
@@ -10019,6 +10023,10 @@ msgstr "Video dan stream"
 #: crates/icebreak-rune-calls/src/call/tile_view.rs
 msgid "Video needs the GPU renderer. Turn on Render with the GPU in Settings → Advanced."
 msgstr "Video memerlukan perender GPU. Aktifkan Tampilkan dengan GPU di Pengaturan → Lanjutan."
+
+#: crates/icebreak-discord-text/src/discord_text/playback.rs
+msgid "Videos can't play on phones yet."
+msgstr "Video belum bisa diputar di ponsel."
 
 #: crates/icebreak-rune-nav/src/browse.rs crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs
 msgid "View"

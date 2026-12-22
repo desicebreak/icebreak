@@ -64,8 +64,23 @@ names a deleted file once a rebuild or update replaces it. Frames reach the UI t
 file in the runtime directory. The file is unlinked once the worker opens it.
 Windows won't delete a mapped file, so there it's a temporary file that
 Windows deletes once both processes close it.
-The worker's standard error goes to Icebreak's log file. If its output ends
-without an `ended` report, as when it crashes, the popup says "Screen sharing
+
+Android and iOS don't let an app start its own program again, so there the
+same job (`serve::work`) runs on a thread (`stream_worker::thread`): the job,
+the controls and the reports cross channels, and the frames are an anonymous
+mapping both sides hold, with nothing copied or written to disk. A thread
+can't be killed. A dropped `Worker` tells it to stop and closes its controls,
+and the job looks between frames; after 2 s (`STOP_WAIT`) the thread is left
+to finish by itself, with a warning. A job that panics fails as a process
+that dies does: the same message shows, the warning says `panicked: …`, and
+Icebreak goes on. Memory a job frees stays with Icebreak's allocator rather
+than going back to the system at once, as a process's does.
+`ICEBREAK_STREAM_WORKER=thread` runs a desktop this way, which the tests in
+`stream_worker/tests/transport.rs` do. What a phone plays is in
+[video](../client/video.md#on-a-phone).
+
+A worker process's standard error goes to Icebreak's log file. If its output
+ends without an `ended` report, as when it crashes, the popup says "Screen sharing
 stopped unexpectedly." and Icebreak logs a warning, "the stream worker ended
 without saying why", with how it exited (`exit="signal=11 (SIGSEGV)"` on Unix,
 the exit code on Windows), the job (`share`, `watch`, `play` or `glance`), the

@@ -1,4 +1,4 @@
-use super::{decode::stereo, player::Clock};
+use super::{decode::stereo, player, player::Clock};
 use std::path::Path;
 
 use super::*;
@@ -521,4 +521,37 @@ fn opens_from_an_index_at_the_end() {
     }
     stop.store(true, Ordering::Relaxed);
     player.join().unwrap().unwrap();
+}
+
+/// A decoder that panics fails the job rather than leaving it waiting, and
+/// the job's threads still end.
+#[test]
+fn a_panicking_thread_fails_the_video_and_all_end() {
+    let shared = Arc::new(Shared::new((1, 1), 1.0, Arc::new(AtomicBool::new(false))));
+    let mut threads = player::Threads {
+        shared: shared.clone(),
+        running: Vec::new(),
+    };
+    // One that only a stop ends, as the decoder waits for room.
+    threads
+        .start("test-waits", |shared| {
+            let mut state = shared.lock();
+            while !state.stop {
+                state = shared
+                    .changed
+                    .wait(state)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
+        })
+        .unwrap();
+    threads
+        .start("test-panics", |_| panic!("a decoder gave up"))
+        .unwrap();
+    let started = Instant::now();
+    while shared.lock().failed.is_none() {
+        assert!(started.elapsed() < Duration::from_secs(5), "it says so");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    drop(threads);
+    assert_eq!(Arc::strong_count(&shared), 1, "both ended");
 }
