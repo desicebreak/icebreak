@@ -487,7 +487,7 @@ msgstr "إضافة نمط من رابط (URL)"
 msgid "Add an account"
 msgstr "إضافة حساب"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Add an emoji"
 msgstr "أضف علامة تعبيرية"
 
@@ -1339,7 +1339,7 @@ msgstr "تطبيق المرشحات"
 msgid "Apply, update or remove the themes you have."
 msgstr "تطبيقات وروبوتات مسموحة باستخدام حسابك في Discord."
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Apps"
 msgstr "التطبيقات"
 
@@ -3979,7 +3979,7 @@ msgstr "إخفاء القنوات المُستمع إليها"
 msgid "Hide post guidelines"
 msgstr "إخفاء قواعد المنشور"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Hide preview"
 msgstr "إخفاء المعاينة"
 
@@ -6331,7 +6331,7 @@ msgstr "فتح المحادثة"
 msgid "Open Discord links in Icebreak"
 msgstr "فتح روابط Discord في Icebreak"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open GIF picker"
 msgstr "فتح مُختَّار GIF"
 
@@ -6371,7 +6371,7 @@ msgstr "فتح الخادم"
 msgid "Open Soundboard"
 msgstr "فتح لوحة الصوت"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open sticker picker"
 msgstr "فتح مُختَّار الملصقات"
 
@@ -6765,7 +6765,7 @@ msgstr "أعتقد أنك لا ترغب في القيام بذلك"
 msgid "Preview"
 msgstr "معاينة"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Preview formatting"
 msgstr "عرض التنسيق"
 
@@ -7401,7 +7401,7 @@ msgstr "إعدادات الأمان"
 msgid "Sakura"
 msgstr "ساكو"
 
-#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Save"
 msgstr "حفظ"
 
@@ -7657,7 +7657,7 @@ msgstr "اختر المكان الذي ترغب في مشاركته."
 msgid "Select…"
 msgstr "اختر…"
 
-#: crates/icebreak-rune-composer/src/forward.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-kit/src/window_mobile.rs
 msgid "Send"
 msgstr "إرسال"
 

@@ -19,6 +19,16 @@ use icebreak_rune_plugins_ui::look::Surface;
 
 const WIDTH: f32 = 222.0;
 
+/// What a phone's + holds for the desktop's buttons beside the field.
+fn phone_rows(w: &Window) -> Vec<crate::chrome::phone::Row> {
+    w.client
+        .state()
+        .selected_room()
+        .filter(|_| w.compact())
+        .map(|room| crate::chrome::phone::rows(w, room))
+        .unwrap_or_default()
+}
+
 /// Whether the + has anything to offer in the open room.
 pub fn offers(w: &Window) -> bool {
     w.client.state().can_attach() || offers_more(w)
@@ -27,7 +37,8 @@ pub fn offers(w: &Window) -> bool {
 /// Whether it offers something beside a file.
 fn offers_more(w: &Window) -> bool {
     let app = &w.client.app;
-    app.can_start_threads()
+    !phone_rows(w).is_empty()
+        || app.can_start_threads()
         || app.can_create_polls()
         || app.can_record_voice_messages()
         || app
@@ -96,6 +107,16 @@ pub fn view(w: &Window) -> El {
             |w, _| w.dispatch(Action::StartVoiceRecording),
         ));
     }
+    for row in phone_rows(w) {
+        list = list.child(entry(
+            w,
+            row.key,
+            row.label,
+            None,
+            Some(row.icon),
+            move |w, _| (row.press)(w),
+        ));
+    }
     // What plugins add, each named with its plugin.
     if let Some(room) = app.state.selected.as_deref() {
         let added = w.plugin_surface_rows(Surface::Attach, room);
@@ -147,7 +168,7 @@ fn entry(
         .label(label)
         .focusable(true)
         .w_full()
-        .min_h(36.0)
+        .min_h(w.tap(36.0))
         .px(8.0)
         .gap(8.0)
         .items_center()

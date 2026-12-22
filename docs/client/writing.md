@@ -19,6 +19,18 @@ emoji picker, Ctrl+G the GIFs. In the composer, the edit, a thread's and a post'
 click with Shift held extends the selection and the field that took the
 keys last, by any button, holds them alone.
 
+On a phone (the compact layout) the row is the +, the field and the emoji
+button, each 44 points. Once there is a draft, a staged file or a slash
+command, a round Send button follows them, which sends and leaves the keyboard
+up. GIFs, stickers, apps and the preview, buttons beside the field on the
+desktop, are rows of the + menu. Return on the on-screen keyboard adds a line,
+as Discord's phone app does, and the field grows to 144 points before it
+scrolls. A hardware keyboard's Enter still sends, and Shift+Enter still adds a
+line, also while the on-screen keyboard is up. The thread beside has the same
+Send button, and an edit has Cancel and Save buttons in place of the words
+about Escape and Enter. Sentences start with a capital in every field a message
+is written in (`Window::message_input`), and in no other field.
+
 When replying to a message with an attached image, the reply bar shows
 an image icon in place of the reply arrow and keeps any caption.
 
