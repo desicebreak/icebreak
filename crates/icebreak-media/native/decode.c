@@ -1,11 +1,14 @@
 /* Decoding Go Live video someone else streams: VP8 through libvpx and H264
  * through FFmpeg. Pictures come out
- * as I420 planes that stay valid until the next call on the decoder. */
+ * as I420 planes that stay valid until the next call on the decoder.
+ * iOS builds it without FFmpeg (ICEBREAK_NO_FFMPEG), for VP8 alone. */
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef ICEBREAK_NO_FFMPEG
 #include "libavcodec/avcodec.h"
+#endif
 #include "vpx/vp8dx.h"
 #include "vpx/vpx_decoder.h"
 
@@ -18,11 +21,13 @@ enum { MAX_SIDE = 8192 };
 struct icebreak_decoder {
   int codec;
   vpx_codec_ctx_t vpx;
+#ifndef ICEBREAK_NO_FFMPEG
   AVCodecContext *context;
   AVPacket *packet;
   AVFrame *frame;
   unsigned char *padded;
   size_t padded_size;
+#endif
 };
 
 struct icebreak_picture {
@@ -40,18 +45,23 @@ void icebreak_decoder_free(struct icebreak_decoder *decoder) {
   if (!decoder) return;
   if (decoder->codec == ICEBREAK_VP8) {
     vpx_codec_destroy(&decoder->vpx);
-  } else {
+  }
+#ifndef ICEBREAK_NO_FFMPEG
+  if (decoder->codec == ICEBREAK_H264) {
     avcodec_free_context(&decoder->context);
     av_packet_free(&decoder->packet);
     av_frame_free(&decoder->frame);
     free(decoder->padded);
   }
+#endif
   free(decoder);
 }
 
 struct icebreak_decoder *icebreak_decoder_new(int codec, unsigned threads) {
+#ifndef ICEBREAK_NO_FFMPEG
   /* The caller reports decode errors through Icebreak's logger. */
   av_log_set_level(AV_LOG_QUIET);
+#endif
   struct icebreak_decoder *decoder = calloc(1, sizeof *decoder);
   if (!decoder) return NULL;
   decoder->codec = codec;
@@ -63,6 +73,10 @@ struct icebreak_decoder *icebreak_decoder_new(int codec, unsigned threads) {
     }
     return decoder;
   }
+#ifdef ICEBREAK_NO_FFMPEG
+  free(decoder);
+  return NULL;
+#else
   if (codec != ICEBREAK_H264) {
     free(decoder);
     return NULL;
@@ -84,14 +98,15 @@ struct icebreak_decoder *icebreak_decoder_new(int codec, unsigned threads) {
     return NULL;
   }
   return decoder;
+#endif
 }
 
 /* Decodes one frame. Returns 1 with a picture, 0 when the decoder has none
  * yet, or a negative number when the frame couldn't be decoded. */
 int icebreak_decoder_decode(struct icebreak_decoder *decoder, const unsigned char *data,
                         size_t size, struct icebreak_picture *picture) {
-  if (size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE) return -1;
   if (decoder->codec == ICEBREAK_VP8) {
+    if (size > INT_MAX) return -1;
     if (vpx_codec_decode(&decoder->vpx, data, (unsigned int)size, NULL, 0)) return -1;
     vpx_codec_iter_t iter = NULL;
     vpx_image_t *image = vpx_codec_get_frame(&decoder->vpx, &iter);
@@ -108,6 +123,10 @@ int icebreak_decoder_decode(struct icebreak_decoder *decoder, const unsigned cha
     picture->v_stride = image->stride[VPX_PLANE_V];
     return 1;
   }
+#ifdef ICEBREAK_NO_FFMPEG
+  return -1;
+#else
+  if (size > INT_MAX - AV_INPUT_BUFFER_PADDING_SIZE) return -1;
   /* FFmpeg's parsers may read a little past the end. */
   size_t needed = size + AV_INPUT_BUFFER_PADDING_SIZE;
   if (decoder->padded_size < needed) {
@@ -137,4 +156,5 @@ int icebreak_decoder_decode(struct icebreak_decoder *decoder, const unsigned cha
   picture->u_stride = frame->linesize[1];
   picture->v_stride = frame->linesize[2];
   return 1;
+#endif
 }

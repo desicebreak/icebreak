@@ -483,7 +483,8 @@ stream at rid "100", at most 1280×720 and 30 frames a second. Discord's
 clients offer a second layer at quality 50; Icebreak sends one, as its Go Live
 does. Turning it off sends op 12 again with a video SSRC of 0 and no
 streams. Icebreak offers H264 to encode, as for Go Live, and both H264 and VP8 to
-decode. The camera's pictures are encoded on the camera's own thread at
+decode; an iOS build, with no H264 codec ([iOS](../building.md#ios)), offers
+only VP8, to decode. The camera's pictures are encoded on the camera's own thread at
 1.5 Mbit/s: on Linux by a GPU, which also scales the self-view, and nothing
 else (see [Cameras on Linux](../client/video.md#cameras-on-linux)); elsewhere
 by x264 at Go Live's lighter effort. Each frame goes to the call's thread, which encrypts it with DAVE

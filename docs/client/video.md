@@ -345,7 +345,8 @@ pictures as DMA-BUFs, isn't used yet.
 - Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
-- Windows, macOS, Android and iOS, which have no GPU decoding yet.
+- Windows, macOS, Android and iOS, which have no GPU decoding yet. iOS
+  decodes VP8 alone on the CPU ([iOS](../building.md#ios)).
 
 ## Known gaps
 

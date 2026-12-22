@@ -77,11 +77,14 @@ windows = { version = "0.62", features = [
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 livekit.workspace = true
 webrtc-sys = "=0.3.35"
-# Go Live's and the camera's H264 encoder off Linux, built from source; see
-# native/h264.c. Linux encodes video on a GPU only.
+
+# Phones encode and decode video in hardware, and only VP8 in software, so iOS
+# builds neither of these; Linux encodes video on a GPU only.
+[target.'cfg(not(any(target_os = "linux", target_os = "ios")))'.dependencies]
+# Go Live's and the camera's H264 encoder, built from source; see
+# native/h264.c.
 x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders off Linux, FFmpeg's, built from source; see
-# native/hwenc.c.
+# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
 ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]

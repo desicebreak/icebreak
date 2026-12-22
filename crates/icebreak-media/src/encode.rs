@@ -489,6 +489,9 @@ fn open_software(
         #[cfg(not(x264))]
         Codec::H264 => {
             let _ = effort;
+            if cfg!(target_os = "ios") {
+                bail!("this build of Icebreak can't encode H264");
+            }
             bail!("H264 encodes only on a GPU on Linux, through icebreak-media-hw")
         }
         Codec::H265 | Codec::Av1 => bail!(

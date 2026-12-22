@@ -4966,6 +4966,7 @@ name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "apple-native-keyring-store",
  "icebreak-audio",
  "icebreak-core",
  "icebreak-discord-api",
