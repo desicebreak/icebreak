@@ -747,12 +747,16 @@ SIMCTL_CHILD_ICEBREAK_DISCORD_TEST_SERVER=http://127.0.0.1:18400 \
 xcrun simctl io booted screenshot shot.png
 ```
 
-A phone encodes and decodes video in hardware, and only VP8 in software, so the
-iOS build has neither x264 nor dav1d, and no hardware codecs yet: its only video
-codec is libvpx's VP8. It tells Discord so, offering to receive VP8 alone, and
-`icebreak-media` builds `native/decode.c` without FFmpeg
+A phone encodes and decodes video in hardware, and only VP8 in software, so
+Icebreak builds neither x264 nor dav1d for iOS, and has no hardware codecs there
+yet: its only video codec is libvpx's VP8. It tells Discord so, offering to
+receive VP8 alone, and `icebreak-media` builds `native/decode.c` without FFmpeg
 (`native/no_ffmpeg.c` has the video file reader's functions, which read
 nothing). There is no screen or camera capture, so a call offers neither.
+
+The program still contains a dav1d: LiveKit's iOS libwebrtc compiles one in, and
+its Objective-C AV1 decoder refers to it, so the linker keeps it. Nothing in
+Icebreak calls it. Leaving it out takes a libwebrtc built without it.
 
 What isn't there yet: watched streams and video files, which run in a worker
 process iOS doesn't allow; the `AVAudioSession` a microphone needs; and
