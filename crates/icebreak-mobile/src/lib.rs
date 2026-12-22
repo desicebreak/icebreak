@@ -14,6 +14,8 @@ mod android;
 pub mod ios;
 mod phone;
 mod secrets;
+#[cfg(target_os = "android")]
+mod share;
 
 use std::{path::PathBuf, sync::Arc};
 

@@ -3,6 +3,7 @@ package dev.icebreak
 import android.Manifest
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
@@ -48,6 +49,7 @@ class IcebreakActivity : RuneActivity() {
         // Loads the library, which Rune would do next; its start then finds
         // the folder set.
         System.loadLibrary(nativeLibraryName())
+        Share.attach(this)
         initialize(applicationContext, this, filesDir.absolutePath)
         networkCost(connectivity.isActiveNetworkMetered)
         connectivity.registerDefaultNetworkCallback(cost)
@@ -58,6 +60,7 @@ class IcebreakActivity : RuneActivity() {
     override fun onDestroy() {
         connectivity.unregisterNetworkCallback(cost)
         activityGone()
+        Share.detach(this)
         if (current === this) current = null
         super.onDestroy()
     }
@@ -68,7 +71,19 @@ class IcebreakActivity : RuneActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (Share.permissionResult(requestCode, grantResults)) return
         permissionResult(requestCode, arrayOf(*permissions), grantResults)
+    }
+
+    /** Rune reads what another app shared once it's screened. */
+    override fun dispatchShareIntent(intent: Intent?): Boolean =
+        super.dispatchShareIntent(Share.screen(this, intent))
+
+    @Deprecated("The activity has no AndroidX result contracts.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (Share.result(this, requestCode, resultCode, data)) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
     }
 
     private external fun initialize(context: Context, activity: Activity, files: String)
