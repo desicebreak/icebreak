@@ -20,7 +20,7 @@ use super::{
     record::{barriers, image_barrier},
 };
 use crate::{
-    frame::{DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane},
+    frame::{Color, DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane},
     linux::{
         nodes::RenderNode,
         test_screen::{HEIGHT, QUARTERS, WIDTH, quarter},
@@ -86,6 +86,7 @@ impl TestPicture {
                     fourcc: DRM_FORMAT_XRGB8888,
                     width,
                     height,
+                    color: Color::SRGB,
                     planes: Vec::new(),
                 }),
             };
@@ -127,6 +128,7 @@ impl TestPicture {
                 fourcc: DRM_FORMAT_XRGB8888,
                 width,
                 height,
+                color: Color::SRGB,
                 planes: vec![DmabufPlane {
                     fd,
                     offset: u32::try_from(layout.offset)?,

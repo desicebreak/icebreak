@@ -5,7 +5,7 @@
 use anyhow::{Context, Result, bail};
 use libva::Surface;
 
-use crate::frame::{DRM_FORMAT_MOD_INVALID, DRM_FORMAT_NV12, DmabufBuffer, DmabufPlane};
+use crate::frame::{Color, DRM_FORMAT_MOD_INVALID, DRM_FORMAT_NV12, DmabufBuffer, DmabufPlane};
 
 /// DRM's one-channel and two-channel 8-bit formats: NV12's planes when a
 /// driver exports them as layers of their own. Intel's driver names the
@@ -71,6 +71,7 @@ pub(super) fn export(surface: &Surface<()>, shown: (u32, u32), id: u64) -> Resul
         fourcc: DRM_FORMAT_NV12,
         width: shown.0,
         height: shown.1,
+        color: Color::BT601,
         planes,
     })
 }

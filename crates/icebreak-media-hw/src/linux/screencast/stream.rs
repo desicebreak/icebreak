@@ -28,7 +28,7 @@ use pipewire::{
 };
 
 use super::pod::{self, Chosen, Format, Offer};
-use crate::frame::{DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientation};
+use crate::frame::{Color, DmabufBuffer, DmabufFrame, DmabufPlane, Hold, Orientation};
 
 /// A captured picture.
 #[derive(Debug)]
@@ -455,6 +455,7 @@ unsafe fn picture(state: &State, buffer: *mut pw::sys::pw_buffer) -> Option<Pict
                 fourcc: format.fourcc,
                 width: format.width,
                 height: format.height,
+                color: Color::of(format.fourcc),
                 planes,
             }));
         }

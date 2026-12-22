@@ -30,6 +30,7 @@ mod linux {
     use std::{os::fd::OwnedFd, sync::Arc};
 
     use super::Orientation;
+    pub use crate::color::Color;
 
     /// DRM's fourcc for NV12: a Y plane, then interleaved U and V at half
     /// size. What VA-API decodes 8-bit 4:2:0 video into.
@@ -74,6 +75,9 @@ mod linux {
         /// decoder's coded size is.
         pub width: u32,
         pub height: u32,
+        /// What its numbers mean. It holds for the buffer's life: a
+        /// producer whose colours change makes new buffers.
+        pub color: Color,
         pub planes: Vec<DmabufPlane>,
     }
 
