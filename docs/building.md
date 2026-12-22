@@ -260,7 +260,7 @@ files named here are in `crates/icebreak-media/native/`.
   enabled on targets where this library is built (currently Windows).
 - `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
   Go Live and the camera.
-- FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264 and VP9 on
+- FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264, VP9 and VP8 on
   the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
   feature ([video on the GPU](client/video.md)). It links `libva` and
   `libva-drm`, which the development shell names with
@@ -278,6 +278,8 @@ files named here are in `crates/icebreak-media/native/`.
 
 For the standard Linux executable, the following lists no libwebrtc
 bindings. Workspace tests and the optional legacy Matrix engine still use them.
+The Linux Nix shell prefixes the SDK archive’s FFmpeg and PipeWire symbols
+so a test peer cannot override Icebreak’s hardware decoders or camera discovery.
 
 ```sh
 cargo tree --locked -p icebreak --edges normal,build | grep -E 'libwebrtc|webrtc-sys'

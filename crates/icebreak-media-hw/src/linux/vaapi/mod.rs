@@ -45,6 +45,7 @@ const PROFILES: &[(VideoCodec, &[VAProfile::Type])] = &[
     (VideoCodec::H265, &[VAProfile::VAProfileHEVCMain]),
     (VideoCodec::Av1, &[VAProfile::VAProfileAV1Profile0]),
     (VideoCodec::Vp9, &[VAProfile::VAProfileVP9Profile0]),
+    (VideoCodec::Vp8, &[VAProfile::VAProfileVP8Version0_3]),
 ];
 
 /// Opens the VA-API display of `node`, with whatever driver libva picks.
@@ -69,9 +70,7 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
         ..Capabilities::default()
     };
     for &(codec, wanted) in PROFILES {
-        let Some(support) = capabilities.support_mut(codec) else {
-            continue;
-        };
+        let support = capabilities.support_mut(codec);
         for &profile in wanted.iter().filter(|profile| profiles.contains(profile)) {
             let entrypoints = display
                 .query_config_entrypoints(profile)
@@ -85,6 +84,9 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
             });
         }
     }
+    // The stream worker never publishes VP8 or VP9 through VA-API.
+    capabilities.vp8.encode = false;
+    capabilities.vp9.encode = false;
     // nvidia-vaapi-driver parses each VP9 frame's header again with one
     // GStreamer parser for the whole process, for what NVDEC wants beside
     // VA-API's parameters; its pictures drift from the first inter frame.
@@ -113,9 +115,7 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
             "VA-API decodes, but not into buffers the window can show"
         );
         for codec in VideoCodec::ALL {
-            if let Some(support) = capabilities.support_mut(codec) {
-                support.decode = false;
-            }
+            capabilities.support_mut(codec).decode = false;
         }
     }
     Ok(capabilities)

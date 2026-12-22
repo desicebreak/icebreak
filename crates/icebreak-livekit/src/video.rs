@@ -1,6 +1,6 @@
 //! Subscribed video: whole encoded frames, decrypted, for the program's own
-//! decoder. str0m depacketizes H264, H265 and AV1; VP8 and VP9 aren't
-//! offered, so a publisher sending only those isn't received. A gap in the
+//! decoder. str0m depacketizes H264, H265, AV1 and VP8; VP9 isn't offered,
+//! so a publisher sending only that isn't received. A gap in the
 //! stream drops frames until the next keyframe and asks the sender for one.
 //! Until someone listens, the latest keyframe and up to a second of frames
 //! after it wait for them: the server sends its first keyframe as soon as
@@ -28,6 +28,9 @@ pub enum VideoCodec {
     H264,
     H265,
     Av1,
+    /// Received only: Element Call and LiveKit's SDKs publish cameras in it
+    /// unless told otherwise, and nothing here encodes it.
+    Vp8,
 }
 
 impl VideoCodec {
@@ -36,13 +39,14 @@ impl VideoCodec {
             str0m::format::Codec::H264 => Some(Self::H264),
             str0m::format::Codec::H265 => Some(Self::H265),
             str0m::format::Codec::Av1 => Some(Self::Av1),
+            str0m::format::Codec::Vp8 => Some(Self::Vp8),
             _ => None,
         }
     }
 }
 
 /// One whole encoded frame, as its publisher's encoder made it: Annex B for
-/// H264 and H265, OBUs for AV1. Shared by every listener of the track.
+/// H264 and H265, OBUs for AV1, a VP8 frame for VP8. Shared by every listener of the track.
 #[derive(Clone, Debug)]
 pub struct EncodedFrame {
     pub codec: VideoCodec,
@@ -286,7 +290,13 @@ async fn receive(inner: Arc<Inner>, mut incoming: mpsc::Receiver<Incoming>) {
         let data = match &inner.keys {
             None => frame.data,
             Some((keys, verdict)) => {
-                let opened = decrypt_video(keys, &inner.participant, frame.codec, &frame.data);
+                let opened = decrypt_video(
+                    keys,
+                    &inner.participant,
+                    frame.codec,
+                    frame.keyframe,
+                    &frame.data,
+                );
                 verdict.report(&opened);
                 match opened {
                     Ok(data) => data.into(),

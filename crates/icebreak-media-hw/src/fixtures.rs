@@ -11,7 +11,7 @@ pub fn recording(codec: VideoCodec) -> Vec<u8> {
         VideoCodec::H265 => "stream-h265.h265",
         VideoCodec::Av1 => "stream-av1.obu",
         VideoCodec::Vp9 => "stream-vp9.ivf",
-        other => panic!("no {other:?} recording"),
+        VideoCodec::Vp8 => "stream-vp8.ivf",
     })
 }
 
@@ -35,7 +35,7 @@ pub fn units(codec: VideoCodec, recording: &[u8]) -> Vec<&[u8]> {
     match codec {
         VideoCodec::H264 => access_units(recording, 9),
         VideoCodec::H265 => access_units(recording, 35 << 1),
-        VideoCodec::Vp9 => ivf_frames(recording),
+        VideoCodec::Vp9 | VideoCodec::Vp8 => ivf_frames(recording),
         _ => temporal_units(recording),
     }
 }

@@ -2,8 +2,8 @@
 
 Video is meant to stay on the GPU from decoder to screen, and from capture
 to encoder: AV1, H265 and H264 decoded and encoded only in hardware, a GPU
-without a codec not offering it, and VP9 decoded in hardware where the GPU
-has it. On Linux, watched Go Live streams decode that way today, and
+without a codec not offering it, and VP8 and VP9 decoded in hardware where the GPU
+has them. On Linux, watched Go Live streams decode that way today, and
 nothing decodes them on the CPU: a stream no GPU here decodes plays only
 its sound. What still runs on the CPU is listed under
 [Still on the CPU](#still-on-the-cpu).
@@ -45,11 +45,11 @@ tied to a service:
    256×64 test surface exported as DMA-BUFs; a driver that can't export
    decodes nothing, and one whose NV12 modifiers the window doesn't import
    decodes nothing for it). The worker tells Discord it decodes those of
-   AV1, H265, H264 and VP9 the GPU has, most wanted first. With none, or
+   AV1, H265, H264, VP9 and VP8 the GPU has, most wanted first. With none, or
    no GPU to probe, it declares no video codec, plays only the sound, and
    reports `Undecodable`: the tile says "This stream's video can't be
-   decoded on this computer" (`tile_view::watch_status`). Intel's iHD decodes
-   all four, and NVIDIA's nvidia-vaapi-driver all but VP9: it parses each
+   decoded on this computer" (`tile_view::watch_status`). The tested Intel Gen12 GPU decodes
+   all but VP8. Icebreak disables VP9 on NVIDIA because its driver parses each
    VP9 frame's header again, with one GStreamer parser for the whole
    process, for what NVDEC wants beside VA-API's parameters, and its
    pictures drift from the first inter frame. Before a display opens on

@@ -230,8 +230,12 @@ impl FrameSender {
     }
 
     /// Whether the window has left a picture untaken for a while: nothing
-    /// shows the stream, so decoding may rest until it takes one again.
-    pub fn unseen(&self) -> bool {
+    /// shows the stream, so decoding may rest until it takes one again. It
+    /// hears which pictures the window let go first: a stream that sends
+    /// none while it rests would never learn the window took them.
+    pub fn unseen(&mut self) -> bool {
+        // A closed socket shows at the next send.
+        let _ = self.poll();
         self.held.len() >= MOST_HELD
             && self
                 .held

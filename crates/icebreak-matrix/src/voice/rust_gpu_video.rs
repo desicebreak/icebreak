@@ -1,36 +1,40 @@
-//! A watched screen share decoded on the GPU the window draws on, on
-//! Linux, as Discord's streams are (`icebreak_media::stream_worker::GpuWatch`):
-//! VA-API decodes each frame into a DMA-BUF the window shows as it is, over
-//! a socket pair the share's [`Frames`] keeps the window's end of. Nothing
-//! is scaled or copied on the CPU.
+//! Decode Matrix cameras and shares on the GPU that Rune uses. VA-API
+//! exports DMA-BUFs over a socket pair without copying pixels to the CPU.
+//! Cameras allow software decoding for small tiles. Screen shares allow
+//! software decoding only for VP8 on Linux.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use icebreak_discord_voice_net::rtp::{Codec, Orientation};
-use icebreak_livekit::{RemoteVideoTrack, VideoCodec};
+use icebreak_livekit::{EncodedFrame, RemoteVideoTrack, VideoCodec};
 use icebreak_media::stream_worker::GpuWatch;
 use icebreak_model::frames::Frames;
-use tokio::sync::{Notify, broadcast::error::RecvError};
+use tokio::sync::{
+    Notify,
+    broadcast::{Receiver, error::RecvError},
+};
 
-/// Decodes `track` on the GPU until its frames end. Where the window's GPU
-/// decodes none of the codecs, or from a frame on that it can't decode,
-/// nothing here does, as on Linux video decodes only on the GPU: the share
-/// is `undecodable` and the window says so.
+/// If the GPU lacks the codec, hand the first frame and the subscription
+/// to the CPU decoder when allowed. Otherwise notify the window that the
+/// track cannot be decoded.
 pub(crate) fn show(
     track: &RemoteVideoTrack,
     frames: &Frames,
     (showing, undecodable): (&AtomicBool, &AtomicBool),
     shown: &Notify,
+    (cpu_takes, cpu): (
+        fn(Codec) -> bool,
+        impl FnOnce(&RemoteVideoTrack, Receiver<EncodedFrame>, EncodedFrame),
+    ),
 ) {
     let cannot = || {
         undecodable.store(true, Ordering::Relaxed);
         shown.notify_one();
     };
-    let Some(mut gpu) = GpuWatch::for_window(frames) else {
-        tracing::warn!("no GPU here decodes video: a screen share shows only its sound");
-        cannot();
-        return;
-    };
+    let mut gpu = GpuWatch::for_window(frames);
+    if gpu.is_none() {
+        tracing::warn!("no GPU here decodes video");
+    }
     let mut received = track.frames();
     // Until a keyframe starts the picture.
     let mut started = false;
@@ -45,11 +49,16 @@ pub(crate) fn show(
             Err(RecvError::Closed) => return,
         };
         let codec = codec(frame.codec);
-        if !gpu.takes(codec) {
-            tracing::warn!(?codec, "nothing here decodes a screen share's video");
-            cannot();
+        let Some(gpu) = gpu.as_mut().filter(|gpu| gpu.takes(codec)) else {
+            if cpu_takes(codec) {
+                tracing::info!(?codec, "the CPU decodes a video no GPU here does");
+                cpu(track, received, frame);
+            } else {
+                tracing::warn!(?codec, "nothing here decodes this video");
+                cannot();
+            }
             return;
-        }
+        };
         if !started {
             if !frame.keyframe {
                 track.request_keyframe();
@@ -58,19 +67,15 @@ pub(crate) fn show(
             started = true;
         }
         let first = !showing.load(Ordering::Relaxed);
-        match gpu.decode(
-            codec,
-            &frame.data,
-            Orientation::default(),
-            first || !gpu.unseen(),
-        ) {
+        let show = first || !gpu.unseen();
+        match gpu.decode(codec, &frame.data, Orientation::default(), show) {
             Ok(Some((width, height))) => {
                 if first {
                     tracing::info!(
                         width,
                         height,
                         engine = gpu.engine(),
-                        "showing a screen share"
+                        "showing a received video"
                     );
                     showing.store(true, Ordering::Relaxed);
                     shown.notify_one();
@@ -80,7 +85,7 @@ pub(crate) fn show(
             Err(error) => {
                 tracing::debug!(
                     error = format!("{error:#}"),
-                    "a screen share's frame didn't decode"
+                    "a received video's frame didn't decode"
                 );
                 started = false;
                 track.request_keyframe();
@@ -94,5 +99,6 @@ fn codec(codec: VideoCodec) -> Codec {
         VideoCodec::H264 => Codec::H264,
         VideoCodec::H265 => Codec::H265,
         VideoCodec::Av1 => Codec::Av1,
+        VideoCodec::Vp8 => Codec::Vp8,
     }
 }

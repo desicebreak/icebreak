@@ -168,6 +168,7 @@ fn video_pt<'a>(
         VideoCodec::H264 => Codec::H264,
         VideoCodec::H265 => Codec::H265,
         VideoCodec::Av1 => Codec::Av1,
+        VideoCodec::Vp8 => Codec::Vp8,
     };
     let mut best: Option<(bool, str0m::media::Pt)> = None;
     for params in params.filter(|params| params.spec().codec == wanted) {

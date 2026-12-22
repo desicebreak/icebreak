@@ -15,9 +15,10 @@ const WIDTH: u32 = 640;
 const HEIGHT: u32 = 360;
 
 /// Joins the voice demo's call as Bob, on libwebrtc, and films a moving
-/// picture in H264 with simulcast, as a camera, for as long as
-/// `ICEBREAK_TEST_FILM_SECONDS` says (a minute by default); or, with
-/// `ICEBREAK_TEST_FILM_SOURCE=screen`, shares it as a screen. The Rust
+/// picture in H264 with simulcast (VP8, with `ICEBREAK_TEST_FILM_CODEC=vp8`),
+/// as a camera, for as long as `ICEBREAK_TEST_FILM_SECONDS` says (a minute
+/// by default); or, with `ICEBREAK_TEST_FILM_SOURCE=screen`, shares it as a
+/// screen. The Rust
 /// engine's test runs it as a child; run by hand beside
 /// `scripts/ui-session start --matrix rust-webrtc`, it gives the call a
 /// camera to show (docs/matrix/rust-webrtc.md).
@@ -32,6 +33,11 @@ fn filming_participant() {
         .and_then(|seconds| seconds.parse().ok())
         .unwrap_or(60);
     let screen = std::env::var("ICEBREAK_TEST_FILM_SOURCE").is_ok_and(|source| source == "screen");
+    let codec = if std::env::var("ICEBREAK_TEST_FILM_CODEC").is_ok_and(|codec| codec == "vp8") {
+        VideoCodec::VP8
+    } else {
+        VideoCodec::H264
+    };
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     // The call keeps tasks that aren't Send, as the voice worker's does.
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -76,7 +82,7 @@ fn filming_participant() {
                     } else {
                         TrackSource::Camera
                     },
-                    video_codec: VideoCodec::H264,
+                    video_codec: codec,
                     // A share in layers too: Matrix calls publish with
                     // dynacast, and this SDK turns a single layer off.
                     simulcast: true,
@@ -103,10 +109,89 @@ fn filming_participant() {
 }
 
 /// Alice, on the pure-Rust engine, sees Bob's camera: his tile gets a feed,
-/// and once it shows, pictures at its size, decoded from H264 he encrypts.
+/// and once it shows, pictures at its size, decoded from the H264 he encrypts.
 #[test]
 #[ignore = "requires scripts/test-stack up"]
 fn rust_engine_shows_a_remote_camera() {
+    a_camera_shows("h264", false);
+}
+
+/// The same with Bob's camera in VP8, as Element Call publishes it: it
+/// decodes with libvpx where no GPU here decodes VP8.
+#[test]
+#[ignore = "requires scripts/test-stack up"]
+fn rust_engine_shows_a_vp8_camera() {
+    a_camera_shows("vp8", false);
+}
+
+/// The same on Linux with the window on a GPU that decodes H264: the
+/// camera's pictures stay on it, as DMA-BUFs. Not tested where none does.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires scripts/test-stack up"]
+fn rust_engine_shows_a_camera_on_the_gpu() {
+    if let Some(_window) = Window::on_a_gpu_decoding(icebreak_media_hw::VideoCodec::H264) {
+        a_camera_shows("h264", true);
+    }
+}
+
+/// And Bob's VP8 camera on a GPU that decodes VP8 through VA-API.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "requires scripts/test-stack up"]
+fn rust_engine_shows_a_vp8_camera_on_the_gpu() {
+    if let Some(_window) = Window::on_a_gpu_decoding(icebreak_media_hw::VideoCodec::Vp8) {
+        a_camera_shows("vp8", true);
+    }
+}
+
+/// The window drawing on a GPU, as far as the call's decoders know it.
+#[cfg(target_os = "linux")]
+struct Window;
+
+#[cfg(target_os = "linux")]
+impl Window {
+    /// Tells the decoders the window draws on the first GPU that decodes
+    /// `codec` through VA-API, if there's one.
+    fn on_a_gpu_decoding(codec: icebreak_media_hw::VideoCodec) -> Option<Self> {
+        use icebreak_media_hw::{Direction, display, linux::render_nodes, probe};
+        let Some(node) = render_nodes()
+            .into_iter()
+            .find(|node| probe(node, &[]).has(codec, Direction::Decode))
+        else {
+            eprintln!("no GPU decodes {codec:?} through VA-API: the GPU's decoding isn't tested");
+            return None;
+        };
+        println!("the window draws on {}", node.label());
+        display::set(display::Display {
+            gpu: true,
+            render_node: Some(node.path.display().to_string()),
+            formats: Vec::new(),
+        });
+        Some(Self)
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Window {
+    fn drop(&mut self) {
+        icebreak_media_hw::display::set(icebreak_media_hw::display::Display::default());
+    }
+}
+
+/// The camera's next picture's size: from the GPU's frames, or the feed.
+fn next_picture(feed: &icebreak_model::picture::Feed, gpu: bool) -> Option<(u32, u32)> {
+    #[cfg(target_os = "linux")]
+    if gpu {
+        let picture = feed.gpu_frames()?.take_gpu()?;
+        return Some((picture.buffer.width, picture.buffer.height));
+    }
+    let _ = gpu;
+    feed.take(|frame| frame.size())
+}
+
+fn a_camera_shows(codec: &str, gpu: bool) {
+    crate::test_support::logging();
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let runtime = icebreak_protocol::runtime::BackgroundRuntime::new().unwrap();
     runtime.block_on(async {
@@ -119,7 +204,7 @@ fn rust_engine_shows_a_remote_camera() {
         let mut controller = Controller::start(alice.lease()).unwrap();
         controller.command(Command::Join(manifest["voice"].as_str().unwrap().into()));
         wait(&mut controller, |state| state.phase == Phase::Connected).await;
-        let _bob = film(&root, 40, "camera");
+        let _bob = film_in(&root, 40, "camera", codec);
         let state = wait(&mut controller, |state| {
             state
                 .participants
@@ -142,19 +227,22 @@ fn rust_engine_shows_a_remote_camera() {
                 "only {} pictures in 20 s",
                 sizes.len()
             );
-            if let Some(size) = feed.take(|frame| frame.size()) {
+            if let Some(size) = next_picture(&feed, gpu) {
                 sizes.push(size);
             }
             tokio::time::sleep(Duration::from_millis(30)).await;
         }
         println!(
-            "Bob's camera: first picture after {:?}, sizes {sizes:?}",
+            "Bob's camera: ten pictures in {:?}, sizes {sizes:?}",
             started.elapsed()
         );
+        // The CPU makes them at the tile's size; the GPU decodes the layer
+        // the server sends, in whole macroblocks.
+        let most = if gpu { (640, 368) } else { (320, 180) };
         assert!(
             sizes
                 .iter()
-                .all(|&(width, height)| width <= 320 && height <= 180 && width > 0),
+                .all(|&(width, height)| width <= most.0 && height <= most.1 && width > 0),
             "pictures are made at the tile's size"
         );
         controller.command(Command::Leave);
@@ -213,7 +301,9 @@ fn a_crashed_participant_loses_their_tile() {
 
 /// Alice, on the pure-Rust engine, watches Bob's screen share as Discord's
 /// streams are watched: his tile offers it, watching shows it, stopping
-/// stops it, and watching again shows it again.
+/// stops it, and watching again shows it again. On Linux Bob shares in VP8,
+/// which decodes on the CPU where no GPU here does: the window here has no
+/// GPU, and H264 decodes only on one (`share_tests`).
 #[test]
 #[ignore = "requires scripts/test-stack up"]
 fn rust_engine_watches_a_screen_share() {
@@ -230,7 +320,12 @@ fn rust_engine_watches_a_screen_share() {
         let mut controller = Controller::start(alice.lease()).unwrap();
         controller.command(Command::Join(manifest["voice"].as_str().unwrap().into()));
         wait(&mut controller, |state| state.phase == Phase::Connected).await;
-        let _bob = film(&root, 60, "screen");
+        let codec = if cfg!(target_os = "linux") {
+            "vp8"
+        } else {
+            "h264"
+        };
+        let _bob = film_in(&root, 60, "screen", codec);
         let state = wait(&mut controller, |state| {
             state.participants.iter().any(|person| person.streaming)
         })
@@ -286,6 +381,11 @@ fn rust_engine_watches_a_screen_share() {
 /// Runs [`filming_participant`] as a child process for `seconds`, filming
 /// a `source`: "camera" or "screen".
 fn film(root: &std::path::Path, seconds: u32, source: &str) -> ReceiverProcess {
+    film_in(root, seconds, source, "h264")
+}
+
+/// As [`film`], in `codec`: "h264" or "vp8".
+fn film_in(root: &std::path::Path, seconds: u32, source: &str, codec: &str) -> ReceiverProcess {
     ReceiverProcess(
         std::process::Command::new(std::env::current_exe().unwrap())
             .args([
@@ -297,6 +397,7 @@ fn film(root: &std::path::Path, seconds: u32, source: &str) -> ReceiverProcess {
             .env("ICEBREAK_TEST_VOICE_ROOT", root)
             .env("ICEBREAK_TEST_FILM_SECONDS", seconds.to_string())
             .env("ICEBREAK_TEST_FILM_SOURCE", source)
+            .env("ICEBREAK_TEST_FILM_CODEC", codec)
             .spawn()
             .unwrap(),
     )
