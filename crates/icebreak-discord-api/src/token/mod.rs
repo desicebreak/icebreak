@@ -211,7 +211,7 @@ pub fn check() -> Result<()> {
             _ => Ok(()),
         };
     }
-    if crate::token_store::installed().is_some() {
+    if icebreak_model::secrets::installed().is_some() {
         return Ok(());
     }
     match InFile::chosen() {
@@ -342,7 +342,7 @@ trait Vault {
 }
 
 /// The store the app installed, where the OS has none `keyring` reaches.
-struct Installed(&'static dyn crate::token_store::Secrets);
+struct Installed(&'static dyn icebreak_model::secrets::Secrets);
 
 impl Vault for Installed {
     fn read(&self, name: &str) -> Result<Option<String>> {

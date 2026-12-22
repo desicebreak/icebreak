@@ -4809,6 +4809,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "icebreak-fluxer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "chrono",
+ "futures-util",
+ "hex",
+ "icebreak-model",
+ "icebreak-protocol",
+ "icebreak-text",
+ "percent-encoding",
+ "reqwest 0.13.5",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite 0.26.2",
+ "url",
+ "uuid",
+ "zstd 0.13.6",
+]
+
+[[package]]
 name = "icebreak-livekit"
 version = "0.1.0"
 dependencies = [
@@ -4836,32 +4862,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
-]
-
-[[package]]
-name = "icebreak-fluxer"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "aws-lc-rs",
- "base64 0.23.1",
- "chrono",
- "futures-util",
- "hex",
- "icebreak-model",
- "icebreak-protocol",
- "icebreak-text",
- "percent-encoding",
- "reqwest 0.13.5",
- "rustls",
- "rustls-platform-verifier",
- "serde",
- "serde_json",
- "tokio",
- "tokio-tungstenite 0.26.2",
- "url",
- "uuid",
- "zstd 0.13.6",
 ]
 
 [[package]]
@@ -4972,6 +4972,7 @@ dependencies = [
  "icebreak-discord-text",
  "icebreak-fluxer",
  "icebreak-matrix",
+ "icebreak-model",
  "icebreak-protocol",
  "icebreak-rune",
  "jni 0.21.1",

@@ -114,7 +114,7 @@ rustPlatform.buildRustPackage {
   meta = {
     description = "Native Discord client that stays light on memory";
     homepage = "https://github.com/desicebreak/icebreak";
-    license = lib.licenses.gpl3Plus;
+    license = [ lib.licenses.gpl3Plus lib.licenses.agpl3Only ];
     mainProgram = "icebreak";
     platforms = [ "x86_64-linux" "aarch64-linux" ];
   };

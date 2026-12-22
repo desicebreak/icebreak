@@ -27,7 +27,7 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
     ]));
     let runtime = Arc::new(BackgroundRuntime::new().context("could not start background workers")?);
     // Before anything reads a login: `keyring` has no store on Android.
-    icebreak_discord_api::token_store::install(Box::new(secrets::Keystore::system()));
+    icebreak_model::secrets::install(Box::new(secrets::Keystore::system()));
     icebreak_core::prepare(&root);
     let version = env!("CARGO_PKG_VERSION");
     icebreak_rune::run(

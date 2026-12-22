@@ -317,13 +317,14 @@ features enabled by other workspace members. The [CI jobs](../CONTRIBUTING.md#pu
 split those checks across two runners. See [the measurement method](measurements/README.md#the-plugin-helper)
 for the separate plugin benchmarks.
 
-`scripts/check --matrix` adds the builds with Matrix, after those and one at
-a time, as two compiles at once can run a machine out of memory: Clippy and
-the tests with Matrix beside Discord; then, in `target/check-combinations/`
-so their binary doesn't replace the desktop one, the builds without the
+`scripts/check --matrix` adds more after those, one at a time, as two compiles
+at once can run a machine out of memory: the tests with Matrix listed, and
+Clippy for Matrix's libwebrtc engine; then, in `target/check-combinations/`
+so their binary doesn't replace the desktop one, Clippy for the window with
+Discord alone, which the Windows release ships, and the builds without the
 window: Clippy with Matrix alone, in the program and the core, and the
-headless build's Clippy and smoke test with both networks. Run it before a
-release and after a change to code that Matrix shares. Its tests run with
+headless build's Clippy and smoke test with Matrix and Discord. Run it before
+a release and after a change to code that Matrix shares. Its tests run with
 `ICEBREAK_TEST_NETWORKS=discord,matrix`: where no program registers its
 networks, as in core's and the window's tests, the tests list the networks
 it names by id, and Discord alone without it. Each
@@ -394,13 +395,13 @@ scripts/ui-session relaunch   # rebuild and restart Icebreak on the same display
 scripts/ui-session stop
 ```
 
-`start` builds the default build, the release's, into `target/fast/icebreak`
+`start` builds the default build into `target/fast/icebreak`
 and runs a copy of it: on the preview, or with `--discord` against the fake
 Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
 the session's bus; see [the tray](tray.md#testing).
 
-`start --matrix` builds with Matrix and signs in to the local stack
+`start --matrix` signs in to the local Matrix stack
 (`scripts/test-stack up`) as a disposable account, Alice, which Icebreak's
 `--voice-demo` makes with Bob, a Space ("Icebreak voice test") and its voice
 room Lounge; its calls run on the pure-Rust engine
@@ -458,7 +459,9 @@ timings come from its frame trace (`ICEBREAK_LOG=debug`, target
 ## Networks
 
 The default desktop and phone builds register Discord, Fluxer and Matrix.
-The desktop window needs Discord. Matrix uses its Rust call engine. The
+The Windows release is the exception, with Discord alone
+([packaging](packaging.md#windows-zips-and-installer)). The desktop window
+needs Discord. Matrix uses its Rust call engine. The
 `matrix-libwebrtc` feature selects its legacy call engine for comparison.
 The Linux package includes the MatrixRTC source in its source archive.
 An explicit Discord-only desktop build remains available.
@@ -527,9 +530,10 @@ The Linux cross-build supplies the matching x64 or ARM64 Windows WebRTC
 archive through the Windows Nix shell. The executable uses static CRT linkage
 to match LiveKit. See [Windows ZIPs and installer](packaging.md#windows-zips-and-installer)
 for the steps to package both architectures.
-`scripts/build-windows [discord|full] [options]` builds the Discord-only release,
-the default, or the full preview with Matrix, and passes the options to
-`scripts/package-windows.py`, such as `--no-installer`.
+`scripts/build-windows [discord|full] [options]` builds the full preview, the
+default build with every network, or with `discord` the Discord-only release,
+and passes the options to `scripts/package-windows.py`, such as
+`--no-installer`.
 `scripts/package-windows.py`, which `scripts/build-windows` runs, makes the
 flavour's portable ZIP. On x64 it also compiles the Inno Setup installer,
 `packaging/windows/icebreak.iss`, with Wine. The first run downloads Inno Setup's installer,
@@ -664,8 +668,10 @@ desktop's; `--final` uses the release profile itself.
 `rune android build` makes the debug key in `target/android-<abi>/android/`, so
 APKs built on two machines don't install over each other.
 
-`icebreak-mobile` builds without plugins, whose helper process can't start on
-Android, and without the desktop: `icebreak_rune::Options::desktop` is
+`icebreak-mobile` registers Discord, Fluxer and Matrix. It hands the networks
+the Android Keystore for their logins (`icebreak_model::secrets`), since
+`keyring` has no store there. It builds without plugins, whose helper process
+can't start on Android, and without the desktop: `icebreak_rune::Options::desktop` is
 `Nothing`. Both it and `icebreak-rune` leave out the features of Rune a
 phone has no use for (X11, Wayland, the browser, spell checking, devtools; the
 list is in `icebreak-rune`'s `Cargo.toml`, and Cargo unions features, so each

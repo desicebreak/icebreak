@@ -51,7 +51,9 @@ files are 0600. The root and newly prepared store directories reject broad
 permissions. Final-path symbolic links are rejected for the root, metadata,
 credential files and newly prepared store directories. A saved keyring session
 remains bound to that backend if it later
-becomes unavailable. Windows has no plaintext-file fallback.
+becomes unavailable. Windows has no plaintext-file fallback. On Android,
+where `keyring` has no store, both go to the Android Keystore, as
+Discord's login does (below).
 
 The pinned SDK receives the same password for its state, crypto, event-cache and
 media SQLite stores. Its store code encrypts private values, including cached
@@ -67,7 +69,7 @@ file being there is the choice, so it stays in use after a keyring is
 installed, until the file is deleted.
 On Android the store is Rune's: the Android Keystore holds an AES-GCM key the
 app can use but not read, and the values, encrypted with it, are in the app's
-private preferences. `icebreak-mobile` hands it to `icebreak_discord_api::token_store`
+private preferences. `icebreak-mobile` hands it to `icebreak_model::secrets`
 before anything reads a login, so the file and `keyring` aren't used there. The key then sits beside the files it
 encrypts, so they are only as private as that file. What Icebreak keeps is the
 account, recent messages, profiles, favourite GIFs and the previews of

@@ -45,7 +45,7 @@ own layer or below it, with the exceptions listed under the table. `cargo tree
 | Window | [`rune-kit`](../crates/icebreak-rune-kit) | what the window's areas share: `Window` and the state each area keeps, the client and pump under it, the preferences and the look, the widgets every screen is built from |
 | | [`rune-plugins-ui`](../crates/icebreak-rune-plugins-ui), [`-people`](../crates/icebreak-rune-people), [`-calls`](../crates/icebreak-rune-calls), [`-composer`](../crates/icebreak-rune-composer), [`-server-admin`](../crates/icebreak-rune-server-admin), [`-settings`](../crates/icebreak-rune-settings), [`-nav`](../crates/icebreak-rune-nav), [`-timeline`](../crates/icebreak-rune-timeline) | the screens, one crate for each group of areas, in the order each only names the ones before it; [how the client is built](client/structure.md#the-areas-order) lists what is in each |
 | | [`rune`](../crates/icebreak-rune) | the assembler of the window, written in [Rune](https://github.com/anomalyco/rune): `view`, `setup` and `poll`, the desktop around it, and the Escape chain, sync and overlays of every area; see [the client](client/README.md) |
-| Programs | root `icebreak`, [`mobile`](../crates/icebreak-mobile) | the executable; and that window on a phone, the entry point Android loads, with Discord and no desktop around it (see [Android](building.md#android)) |
+| Programs | root `icebreak`, [`mobile`](../crates/icebreak-mobile) | the executable; and that window on a phone, the entry point Android loads, with Discord, Fluxer and Matrix and no desktop around it (see [Android](building.md#android)) |
 
 The rules `scripts/crate-graph --check` enforces on every edge, `scripts/check`
 runs it, and each says what to do instead:
@@ -92,7 +92,8 @@ state type rebuilds everything above it.
   name no network's crate (`scripts/crate-graph --check` fails on one): what a
   network says reaches them through the account's view, its `Directory` and
   the tables core fills.
-- `matrix` adds Matrix alongside Discord. The program registers
+- `matrix` adds Matrix alongside Discord, and `fluxer` adds Fluxer; both are
+  default features. The program registers
   `icebreak-matrix` and the tests use `ICEBREAK_TEST_NETWORKS` to select
   the networks. Matrix calls use `icebreak-livekit` by default. The
   `matrix-libwebrtc` feature selects the older libwebrtc engine.

@@ -44,7 +44,7 @@ fn a_missing_or_locked_keyring_says_what_to_do_on_linux() {
 #[derive(Default)]
 struct Mine(Memory);
 
-impl crate::token_store::Secrets for Mine {
+impl icebreak_model::secrets::Secrets for Mine {
     fn read(&self, name: &str) -> Result<Option<String>> {
         self.0.read(name)
     }

@@ -10,7 +10,8 @@ _id=io.github.desicebreak.Icebreak
 pkgdesc='Native Discord, Fluxer and Matrix client that stays light on memory'
 arch=(x86_64)
 url='https://github.com/desicebreak/icebreak'
-license=(GPL-3.0-or-later)
+# MatrixRTC, which the Matrix calls build on, is AGPL.
+license=(GPL-3.0-or-later AGPL-3.0-only)
 # The package this one replaces, from before the project was renamed.
 # keep-yapfast
 replaces=(yapfast)

@@ -25,6 +25,7 @@ icebreak-core = { path = "../icebreak-core", default-features = false, features 
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-rune = { path = "../icebreak-rune", default-features = false }
 

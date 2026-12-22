@@ -10,6 +10,7 @@ use matrix_sdk::authentication::matrix::MatrixSession;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use icebreak_model::secrets::{self, Secrets};
 use icebreak_text::i18n::later;
 
 const SERVICE: &str = "io.github.desicebreak.Icebreak";
@@ -50,6 +51,9 @@ pub struct SavedSession {
 /// The process lock covers the entire lifetime of the SDK client and its stores.
 pub struct SessionStore {
     root: PathBuf,
+    /// The credential store the app brought, used in place of `keyring`,
+    /// which has none on Android.
+    installed: Option<&'static dyn Secrets>,
     _lock: File,
 }
 
@@ -70,7 +74,11 @@ impl SessionStore {
             .context("could not open the session lock")?;
         lock.try_lock()
             .context("another Icebreak process is using this session directory")?;
-        Ok(Self { root, _lock: lock })
+        Ok(Self {
+            root,
+            installed: secrets::installed(),
+            _lock: lock,
+        })
     }
 
     pub fn load(&self) -> Result<Option<(Uuid, SecretStorage, SavedSession)>> {
@@ -93,7 +101,7 @@ impl SessionStore {
             carry(SERVICE, &format!("{}-store-key", active.id), Kind::Password);
         }
         let bytes = match active.storage {
-            SecretStorage::Keyring => entry(active.id)?.get_secret().map_err(|_| anyhow::anyhow!("session credentials are unavailable in the OS credential store; unlock it and retry"))?,
+            SecretStorage::Keyring => self.kept_secret(active.id)?,
             SecretStorage::PrivateFile => {
                 #[cfg(not(target_os = "linux"))]
                 bail!("private-file credentials are supported only on Linux");
@@ -122,7 +130,7 @@ impl SessionStore {
     }
 
     pub fn choose_storage(&self) -> Result<SecretStorage> {
-        if Entry::store_status().is_ok() {
+        if self.installed.is_some() || Entry::store_status().is_ok() {
             return Ok(SecretStorage::Keyring);
         }
         #[cfg(target_os = "linux")]
@@ -150,13 +158,20 @@ impl SessionStore {
     /// Retain the store password separately from revocable login credentials.
     pub fn save_store_key(&self, id: Uuid, storage: SecretStorage, passphrase: &str) -> Result<()> {
         match storage {
-            SecretStorage::Keyring => Entry::new(SERVICE, &format!("{id}-store-key"))
-                .and_then(|entry| entry.set_password(passphrase))
+            SecretStorage::Keyring => {
+                let name = format!("{id}-store-key");
+                match self.installed {
+                    Some(store) => store.write(&name, passphrase),
+                    None => Entry::new(SERVICE, &name)
+                        .and_then(|entry| entry.set_password(passphrase))
+                        .map_err(anyhow::Error::from),
+                }
                 .map_err(|_| {
                     anyhow::anyhow!(
                         "could not preserve the crypto store password in the OS credential store"
                     )
-                })?,
+                })?;
+            }
             SecretStorage::PrivateFile => {
                 #[cfg(not(target_os = "linux"))]
                 bail!("private-file credentials are supported only on Linux");
@@ -181,7 +196,11 @@ impl SessionStore {
             toml::to_string_pretty(saved).context("could not encode session credentials")?;
         let bytes = encoded.as_bytes();
         match storage {
-            SecretStorage::Keyring => entry(id)?.set_secret(bytes).map_err(|_| {
+            SecretStorage::Keyring => match self.installed {
+                Some(store) => store.write(&id.to_string(), &encoded),
+                None => entry(id)?.set_secret(bytes).map_err(anyhow::Error::from),
+            }
+            .map_err(|_| {
                 anyhow::anyhow!("could not save credentials in the OS credential store")
             })?,
             SecretStorage::PrivateFile => {
@@ -203,12 +222,7 @@ impl SessionStore {
     pub fn clear(&self, id: Uuid, storage: SecretStorage) -> Result<()> {
         // Remove credentials first so a failed deletion can be retried using metadata.
         match storage {
-            SecretStorage::Keyring => match entry(id)?.delete_credential() {
-                Ok(()) | Err(keyring::Error::NoEntry) => {}
-                Err(_) => {
-                    bail!("could not remove session credentials from the OS credential store")
-                }
-            },
+            SecretStorage::Keyring => self.forget_secret(id)?,
             SecretStorage::PrivateFile => match fs::remove_file(self.secret_path(id)) {
                 Ok(()) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -217,6 +231,37 @@ impl SessionStore {
         }
         fs::remove_file(self.root.join("active.toml"))
             .context("could not clear active session metadata")
+    }
+}
+
+impl SessionStore {
+    /// The session's secret from the installed store or the OS's.
+    fn kept_secret(&self, id: Uuid) -> Result<Vec<u8>> {
+        let found = match self.installed {
+            Some(store) => store
+                .read(&id.to_string())
+                .ok()
+                .flatten()
+                .map(String::into_bytes),
+            None => entry(id)?.get_secret().ok(),
+        };
+        found.context(
+            "session credentials are unavailable in the OS credential store; unlock it and retry",
+        )
+    }
+
+    fn forget_secret(&self, id: Uuid) -> Result<()> {
+        let gone = match self.installed {
+            Some(store) => store.delete(&id.to_string()).is_ok(),
+            None => matches!(
+                entry(id)?.delete_credential(),
+                Ok(()) | Err(keyring::Error::NoEntry)
+            ),
+        };
+        if !gone {
+            bail!("could not remove session credentials from the OS credential store")
+        }
+        Ok(())
     }
 }
 
@@ -295,15 +340,9 @@ mod tests {
         drop(store);
         assert!(SessionStore::open(root).is_ok());
     }
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn private_session_round_trip_keeps_tokens_out_of_metadata() {
+    fn saved() -> SavedSession {
         use matrix_sdk::{SessionMeta, authentication::SessionTokens, ruma::user_id};
-        let dir = tempfile::tempdir().unwrap();
-        let store = SessionStore::open(dir.path().join("session")).unwrap();
-        let id = Uuid::new_v4();
-        store.prepare_sdk_store(id).unwrap();
-        let saved = SavedSession {
+        SavedSession {
             homeserver: "http://localhost:18008".into(),
             passphrase: "test-store-password".into(),
             session: MatrixSession {
@@ -316,7 +355,60 @@ mod tests {
                     refresh_token: None,
                 },
             },
-        };
+        }
+    }
+
+    #[derive(Default)]
+    struct Memory(std::sync::Mutex<std::collections::HashMap<String, String>>);
+
+    impl Secrets for Memory {
+        fn read(&self, name: &str) -> Result<Option<String>> {
+            Ok(self.0.lock().unwrap().get(name).cloned())
+        }
+        fn write(&self, name: &str, value: &str) -> Result<()> {
+            self.0.lock().unwrap().insert(name.into(), value.into());
+            Ok(())
+        }
+        fn delete(&self, name: &str) -> Result<()> {
+            self.0.lock().unwrap().remove(name);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_session_is_kept_in_the_store_the_app_installed() {
+        let memory: &'static Memory = Box::leak(Box::default());
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = SessionStore::open(dir.path().join("session")).unwrap();
+        store.installed = Some(memory);
+        assert!(matches!(
+            store.choose_storage().unwrap(),
+            SecretStorage::Keyring
+        ));
+        let id = Uuid::new_v4();
+        store.prepare_sdk_store(id).unwrap();
+        let saved = saved();
+        store.save(id, SecretStorage::Keyring, &saved).unwrap();
+        assert!(!store.secret_path(id).exists());
+        let (_, _, restored) = store.load().unwrap().unwrap();
+        assert_eq!(restored.session, saved.session);
+        assert_eq!(
+            memory.read(&format!("{id}-store-key")).unwrap(),
+            Some(saved.passphrase)
+        );
+        store.clear(id, SecretStorage::Keyring).unwrap();
+        assert!(memory.read(&id.to_string()).unwrap().is_none());
+        assert!(store.load().unwrap().is_none());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn private_session_round_trip_keeps_tokens_out_of_metadata() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = SessionStore::open(dir.path().join("session")).unwrap();
+        let id = Uuid::new_v4();
+        store.prepare_sdk_store(id).unwrap();
+        let saved = saved();
         store.save(id, SecretStorage::PrivateFile, &saved).unwrap();
         let metadata = fs::read_to_string(store.root.join("active.toml")).unwrap();
         assert!(!metadata.contains("test-access-token"));
