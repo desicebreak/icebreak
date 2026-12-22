@@ -1474,8 +1474,8 @@ msgid "Back"
 msgstr "Назад"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Назад и вперёд, где вы находитесь, Инбокс и Помощь, как показывает Discord"
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Назад и вперёд, где вы находитесь, Инбокс, как показывает Discord"
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3811,10 +3811,6 @@ msgstr "Головой бьёт"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Жёсткие анимации остаются статичными, остальные работают до 30 кадров в секунду и останавливаются, когда Icebreak неактивен."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Помощь"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "Вот ссылка "
@@ -5948,8 +5944,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Выключено, списки меню открываются и сворачиваются сразу"
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Выключено, узкая панель содержит только кнопки окна, а Inbox и Help перемещаются в заголовок канала."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Выключено, узкая панель содержит только кнопки окна, а Inbox перемещается в заголовок канала."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5972,12 +5968,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Выключено, текст сохраняет тень и контур и требует меньше рисования."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Выключено, только строка заголовка десктопа, а Inbox и Help находятся в заголовке канала."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Выключено, только строка заголовка десктопа, а Inbox находится в заголовке канала."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Выключено, Inbox и Помощь перемещаются в заголовок канала."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Выключено, Inbox перемещается в заголовок канала."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."

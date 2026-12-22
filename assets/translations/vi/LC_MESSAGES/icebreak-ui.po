@@ -1470,8 +1470,8 @@ msgid "Back"
 msgstr "Trở lại"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Quay lại và Tiến tới, vị trí hiện tại, Thư mục và Hỗ trợ, như ứng dụng Discord hiển thị."
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Quay lại và Tiến tới, vị trí hiện tại, Thư mục, như ứng dụng Discord hiển thị."
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3803,10 +3803,6 @@ msgstr "Headbang"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Các hiệu ứng nặng vẫn đứng yên, phần còn lại chạy ở tốc độ tối đa 30 khung mỗi giây và tạm dừng khi Icebreak không được tập trung."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Trợ giúp"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "Đây là một liên kết "
@@ -5940,8 +5936,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Tắt, các danh sách trong menu mở và thu gọn ngay lập tức."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Tắt, thanh mỏng chỉ giữ nút cửa sổ, Thư thoại và Trợ giúp chuyển sang tiêu đề kênh."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Tắt, thanh mỏng chỉ giữ nút cửa sổ, Thư thoại chuyển sang tiêu đề kênh."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5964,12 +5960,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Tắt, văn bản giữ bóng và viền, và tốn ít hơn khi vẽ."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Tắt, thanh tiêu đề máy tính duy nhất, Thư thoại và Trợ giúp ở tiêu đề kênh."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Tắt, thanh tiêu đề máy tính duy nhất, Thư thoại ở tiêu đề kênh."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Tắt, Thư mục và Trợ giúp chuyển sang tiêu đề kênh."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Tắt, Thư mục chuyển sang tiêu đề kênh."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."

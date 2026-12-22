@@ -509,13 +509,13 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
 The window opens 1120×760, and can be made as small as 360×480, where it
 shows one page at a time (see [the Rune window](client/rune.md)). It always
 has the desktop's title bar, and zooms from 50% to 200% with Ctrl and +, - or 0 or the
-wheel. The Inbox and Help are in
+wheel. The Inbox is in
 the conversation's header, and Alt+Left and Alt+Right walk the places
 visited: a place is a conversation, a screen
 of the direct messages (Friends, or the requests) or a server's Browse
 Channels, as in Discord's client; the settings open over the window and are
-not one. A thread beside a channel isn't one either. Help opens Discord's
-support site. Inbox opens a popout with Discord's first two tabs: Unreads, the
+not one. A thread beside a channel isn't one either. Inbox opens a popout with
+Discord's first two tabs: Unreads, the
 channels and conversations with unread messages, muted ones only for a
 mention, and Mentions, those that mention this account, each with its count.
 A row opens its conversation, and clicking outside or Escape closes it.

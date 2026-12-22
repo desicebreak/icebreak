@@ -1472,8 +1472,8 @@ msgid "Back"
 msgstr "Atrás"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Atrás y adelante, tu ubicación, el correo y Ayuda, como los muestra la app de Discord."
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Atrás y adelante, tu ubicación, el correo, como los muestra la app de Discord."
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3807,10 +3807,6 @@ msgstr "Headbang"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Animaciones intensas se mantienen quietas, el resto corren hasta 30 cuadros por segundo y se pausan cuando no se esté usando Icebreak."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Ayuda"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "aquí hay un enlace "
@@ -5944,8 +5940,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Apagado, las listas del menú se abren y cierran inmediatamente."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Apagado, una barra delgada que muestra solo los botones de la ventana, y el Inbox y Ayuda en el encabezado del canal."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Apagado, una barra delgada que muestra solo los botones de la ventana, y el Inbox en el encabezado del canal."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5968,12 +5964,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Apagado, el texto mantiene su sombra y contorno y requiere menos dibujo."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Apagado, solo la barra del título de la pantalla, y el Inbox y Ayuda en el encabezado del canal."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Apagado, solo la barra del título de la pantalla, y el Inbox en el encabezado del canal."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Apagado, el Correo y Ayuda van al encabezado del canal."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Apagado, el Correo va al encabezado del canal."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."

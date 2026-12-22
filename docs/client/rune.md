@@ -299,7 +299,7 @@ asks Rune for nothing.
 | Transparency (`see_through`) | `Prefs::refresh` reads it again on a change, so the window turns transparent, and the desktop blurs behind it, at once (`Tx::set_window_transparent`, `set_window_backdrop`), and at start in `WindowOptions`. It stays solid where the CPU draws or the desktop has no protocol |
 | App icon (`application_icon`) | `rune::set_app_icon` on change, which Rune puts on windows opened after it (a window closed into the tray comes back with it) |
 | Tray icon (`tray_icon`, `tray_uses_application_icon`) | `Tray::set_icon` on change, with the unread dot kept |
-| Title bar (`system_title_bar`, `discord_bar`) | `titlebar.rs` reads `system_title_bar` once at start: with it off (the default where the desktop draws none, and on Windows) the window opens without the desktop's frame (`App::titlebar(Titlebar::new(h).own_frame(true))`) and `view/title_bar.rs` draws the band, which Rune adds the window's buttons to. A switch of the frame shows from the next start, as the frame is chosen when the window is made. `discord_bar` follows at once (`Cx::titlebar_height`): the bar holds Back, Forward, the place, the Inbox and Help (32 pt), or, in an own frame, a slim band (22 pt) with them in the conversation's header; under the desktop's frame Discord's bar sits under it, or none. Full screen, a video or call stage over the window, and the compact layout hide it |
+| Title bar (`system_title_bar`, `discord_bar`) | `titlebar.rs` reads `system_title_bar` once at start: with it off (the default where the desktop draws none, and on Windows) the window opens without the desktop's frame (`App::titlebar(Titlebar::new(h).own_frame(true))`) and `view/title_bar.rs` draws the band, which Rune adds the window's buttons to. A switch of the frame shows from the next start, as the frame is chosen when the window is made. `discord_bar` follows at once (`Cx::titlebar_height`): the bar holds Back, Forward, the place, the Inbox (32 pt), or, in an own frame, a slim band (22 pt) with them in the conversation's header; under the desktop's frame Discord's bar sits under it, or none. Full screen, a video or call stage over the window, and the compact layout hide it |
 | Scroll speed (`scroll_speed`) | `App::wheel_line` at start, from Rune's 120 points a notch on Linux (40 elsewhere; Windows asks the system, which isn't known here, so a speed other than 100% there starts from 40). Rune has no way to change it while running, so a new speed shows from the next start |
 
 Saved by Settings and not read by the Rune window yet, with why:
@@ -345,7 +345,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
   notification bell with its mute and levels, Pinned messages, Add friends
   to the DM or group, member list (a group's with its count), profile, Search in the
-  server or room, Inbox, Help; a group's name opens Edit Group); global status
+  server or room, Inbox; a group's name opens Edit Group); global status
   banners (Discord stopped /
   relink, dismissible notices, voice errors); grouped messages, replies,
   reactions, "(edited)", author avatars, inline attachment previews,

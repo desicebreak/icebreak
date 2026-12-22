@@ -267,8 +267,8 @@ catalog! {
     SystemTitleBar in TitleBar: later("Use the system title bar"),
         later("Your desktop draws the window's title bar and buttons. Off, Icebreak draws its own."), "", "decorations";
     DiscordBar in TitleBar: later("Show Discord's bar"),
-        later("Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."),
-        later("Off, the Inbox and Help go to the channel's header."), "";
+        later("Back and Forward, where you are, and the Inbox, as Discord's app shows them."),
+        later("Off, the Inbox goes to the channel's header."), "";
     SeeThrough in SeeThrough: later("See-through window"),
         later("How much of your desktop shows through the window's background."),
         later("Text, menus and popouts stay solid."), "transparent blur frosted glass acrylic mica";

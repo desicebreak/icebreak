@@ -1,5 +1,5 @@
 //! Headless tests for the title bar: Icebreak's own, Discord's under the
-//! desktop's, and the Inbox and Help moving between the bar and the header.
+//! desktop's, and the Inbox moving between the bar and the header.
 
 use icebreak_app_state::Action;
 use rune::Runtime;
@@ -40,7 +40,7 @@ fn the_desktops_frame_alone_has_no_bar() {
 }
 
 #[test]
-fn discords_bar_holds_the_arrows_the_inbox_and_help() {
+fn discords_bar_holds_the_arrows_and_inbox() {
     for own in [true, false] {
         let mut runtime = with_bar(own, true);
         assert!(runtime.find("title-bar").is_some(), "own: {own}");
@@ -49,10 +49,10 @@ fn discords_bar_holds_the_arrows_the_inbox_and_help() {
             assert!(runtime.find(key).is_some(), "{key}");
         }
         assert!(runtime.find("title-bar/inbox").is_some());
-        assert!(runtime.find("title-bar/help").is_some());
+        assert!(runtime.find("title-bar/help").is_none());
         assert!(
             runtime.find("help/open").is_none(),
-            "the header leaves Help to the bar"
+            "the header has no external support shortcut"
         );
     }
 }
@@ -64,7 +64,7 @@ fn an_own_frame_without_discords_bar_is_slim_and_the_header_has_the_tools() {
     assert!(runtime.find("title-bar/back").is_none());
     assert_page_under(&mut runtime, titlebar::SLIM);
     assert!(runtime.find("inbox/toggle").is_some());
-    assert!(runtime.find("help/open").is_some());
+    assert!(runtime.find("help/open").is_none());
 }
 
 #[test]
@@ -100,12 +100,12 @@ fn the_bars_inbox_opens_the_inbox_and_back_goes_back() {
 #[test]
 fn a_window_made_for_the_desktops_frame_has_no_bar_unless_discords_is_shown() {
     // Discord's switch follows at once: off, the bar goes and the header
-    // takes the Inbox and Help.
+    // takes the Inbox.
     let mut runtime = with_bar(false, true);
     assert!(runtime.find("title-bar").is_some());
     runtime.state.prefs.put("discord_bar", &false);
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
     assert!(runtime.find("title-bar").is_none());
-    assert!(runtime.find("help/open").is_some());
+    assert!(runtime.find("help/open").is_none());
 }
