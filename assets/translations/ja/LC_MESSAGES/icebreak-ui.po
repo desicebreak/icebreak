@@ -2565,7 +2565,7 @@ msgstr "日付、作成者タイプ、その他"
 msgid "Day/Month/Year"
 msgstr "日/月/年"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "スピーカーミュート"
 
@@ -4735,7 +4735,7 @@ msgstr "このデバイス上でこのアカウントを残す"
 msgid "Leave Thread"
 msgstr "スレッドを退出"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "ボイスチャンネルを退出"
 
@@ -5403,7 +5403,7 @@ msgstr "その他アクション"
 msgid "More channels with mentions"
 msgstr "メンション付きのチャンネルをさらに表示"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "他のオプション"
 
@@ -5475,7 +5475,7 @@ msgstr "メール認証がされているアカウントのみ"
 msgid "Must have a verified phone on their Discord account."
 msgstr "電話認証がされているアカウントのみ"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "ミュート"
 
@@ -6363,7 +6363,7 @@ msgstr "リンクを開く"
 msgid "Open Server"
 msgstr "サーバーを開く"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "サウンドボードを開く"
 
@@ -7316,6 +7316,10 @@ msgstr "保存されたセッションを再試行"
 msgid "Return to Icebreak"
 msgstr "Icebreak に戻る"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "通話に戻る"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "戻す"
@@ -7892,7 +7896,7 @@ msgstr "活動を共有"
 msgid "Share the game you play"
 msgstr "ゲームの共有"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "画面を共有する"
 
@@ -8332,7 +8336,7 @@ msgstr "スピーカー"
 msgid "Speaking"
 msgstr "発言中"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "このチャンネルでは発話が制限されています"
 
@@ -8416,7 +8420,7 @@ msgstr "開始中"
 msgid "Starting and closing"
 msgstr "開始と終了"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "カメラを開始中..."
 
@@ -8512,7 +8516,7 @@ msgstr "視聴を中止"
 msgid "Stream"
 msgstr "配信する"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "配信設定"
 
@@ -9480,7 +9484,7 @@ msgstr "すべてオフにする"
 msgid "Turn all plugins off"
 msgstr "すべてのプラグインをオフにする"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "カメラをオフ"
 
@@ -9500,7 +9504,7 @@ msgstr "テーマをオフ"
 msgid "Turn on automatically while sharing screen"
 msgstr "画面共有中に自動でオンにする"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "カメラをオン"
 
@@ -9572,7 +9576,7 @@ msgstr "メンバーのBANを解除"
 msgid "Unblock"
 msgstr "ブロックを解除"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "スピーカーミュート解除"
 
@@ -9636,7 +9640,7 @@ msgstr "レベル2で解錠"
 msgid "Unlocks at Level {}"
 msgstr "レベル {} で解禁"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "ミュート解除"
 

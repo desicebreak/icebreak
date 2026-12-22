@@ -123,7 +123,7 @@ pub fn menu(w: &Window, input: bool) -> El {
             .unwrap_or_else(|| tr("System default").to_owned())
     };
     let mut menu = col().w_full().padding(6.0).gap(4.0).child(popup_row(
-        look,
+        w,
         "call/device-list",
         &i18n::fill(tr("{} Device"), &[&kind]),
         Some(subtitle),
@@ -151,7 +151,7 @@ pub fn menu(w: &Window, input: bool) -> El {
                     choose_device(w, input, index);
                 });
                 list = list.child(popup_row(
-                    look,
+                    w,
                     format!("call/device/{index}"),
                     label,
                     None,
@@ -194,7 +194,7 @@ pub fn menu(w: &Window, input: bool) -> El {
         }
     }
     menu.child(line(look)).child(popup_row(
-        look,
+        w,
         "call/voice-settings-device",
         tr("Voice Settings"),
         None,
@@ -250,7 +250,7 @@ fn noise_choices(w: &Window) -> El {
                 .label(label)
                 .focusable(true)
                 .grow(1.0)
-                .h(28.0)
+                .h(w.tap(28.0))
                 .center()
                 .radius(6.0)
                 .fill(if current == kind {

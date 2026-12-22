@@ -53,6 +53,7 @@ pub fn full_overlay(w: &Window) -> Option<El> {
 /// it's full screen, when [`full_overlay`] draws it), and the controls.
 pub fn panel(w: &Window) -> El {
     let look = &w.look;
+    let compact = w.compact();
     let description = stage::description(w);
     let hint = [tr(CALL_HINT), tr(VOICE_HINT)].contains(&description.as_str());
     let mut words = row()
@@ -71,7 +72,7 @@ pub fn panel(w: &Window) -> El {
                     .role("button")
                     .label(tr("Don't show again"))
                     .focusable(true)
-                    .size(20.0, 20.0)
+                    .size(w.tap(20.0), w.tap(20.0))
                     .center()
                     .radius(4.0)
                     .hover(look.hover)
@@ -103,10 +104,15 @@ pub fn panel(w: &Window) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
+        .children(compact.then(|| super::stage_compact::status(w)))
         .child(words)
         .child(middle)
         .child(line(look))
-        .child(super::stage_controls::controls(w))
+        .child(if compact {
+            super::stage_compact::controls(w)
+        } else {
+            super::stage_controls::controls(w)
+        })
 }
 
 /// A voice channel this account isn't in: what it is, and a way to join.
@@ -164,7 +170,7 @@ fn join_view(w: &Window, room: &ChatRoom) -> El {
                 .then(|| pressing(move |w| w.dispatch(Action::RequestJoinVoice(id.clone()))))
                 .flatten(),
         )
-        .h(36.0)
+        .h(w.tap(36.0))
         .px(16.0),
     );
     col().w_full().grow(1.0).min_h(0.0).center().child(panel)
@@ -224,7 +230,7 @@ fn stage_el(w: &Window) -> El {
             .map(|(_, bounds)| bounds.y)
     {
         // In the band between the large tile and the strip.
-        let y = (top - (MEMBERS_BAND + MEMBERS.1) / 2.0).max(0.0);
+        let y = (top - (MEMBERS_BAND + w.tap(MEMBERS.1)) / 2.0).max(0.0);
         layer =
             layer.child(members_toggle(w).absolute(((size.width - MEMBERS.0) / 2.0).max(0.0), y));
     }
@@ -266,7 +272,7 @@ fn members_toggle(w: &Window) -> El {
         .role("button")
         .label(label)
         .focusable(true)
-        .size(MEMBERS.0, MEMBERS.1)
+        .size(MEMBERS.0, w.tap(MEMBERS.1))
         .center()
         .radius(MEMBERS.1 / 2.0)
         .fill(look.hover)

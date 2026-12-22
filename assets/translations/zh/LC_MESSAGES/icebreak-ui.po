@@ -2565,7 +2565,7 @@ msgstr "日期、作者类型和更多内容"
 msgid "Day/Month/Year"
 msgstr "日/月/年"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "耳机静音"
 
@@ -4735,7 +4735,7 @@ msgstr "保留此账号在本设备上"
 msgid "Leave Thread"
 msgstr "离开子区"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "退出语音"
 
@@ -5403,7 +5403,7 @@ msgstr "更多操作"
 msgid "More channels with mentions"
 msgstr "更多带提及的频道"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "更多选项"
 
@@ -5475,7 +5475,7 @@ msgstr "他们的Discord账号上必须绑定一个已验证的电子邮件地�
 msgid "Must have a verified phone on their Discord account."
 msgstr "他们的 Discord 账号上必须绑定一台已验证的手机。"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "静音"
 
@@ -6363,7 +6363,7 @@ msgstr "打开链接"
 msgid "Open Server"
 msgstr "打开服务器"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "打开声音板"
 
@@ -7316,6 +7316,10 @@ msgstr "重试已保存的会话"
 msgid "Return to Icebreak"
 msgstr "返回 Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "返回通话"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "撤销"
@@ -7892,7 +7896,7 @@ msgstr "共享我的活动"
 msgid "Share the game you play"
 msgstr "共享你正在玩的游戏"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "共享您的屏幕"
 
@@ -8332,7 +8336,7 @@ msgstr "扬声器"
 msgid "Speaking"
 msgstr "发言中"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "该频道禁用语音"
 
@@ -8416,7 +8420,7 @@ msgstr "正在启动"
 msgid "Starting and closing"
 msgstr "启动与关闭"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "正在启动摄像头..."
 
@@ -8512,7 +8516,7 @@ msgstr "停止观看"
 msgid "Stream"
 msgstr "直播"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "直播设置"
 
@@ -9480,7 +9484,7 @@ msgstr "全部关闭"
 msgid "Turn all plugins off"
 msgstr "关闭所有插件"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "关闭相机"
 
@@ -9500,7 +9504,7 @@ msgstr "关闭主题"
 msgid "Turn on automatically while sharing screen"
 msgstr "共享屏幕时自动开启"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "打开相机"
 
@@ -9572,7 +9576,7 @@ msgstr "解封成员"
 msgid "Unblock"
 msgstr "解除屏蔽"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "取消耳机静音"
 
@@ -9636,7 +9640,7 @@ msgstr "2级解锁"
 msgid "Unlocks at Level {}"
 msgstr "等级达到 {} 后解锁"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "取消静音"
 

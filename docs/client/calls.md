@@ -246,6 +246,28 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   (told by its scan code) types nothing into the composer it would go
   to; every other key types as ever, held or not.
 
+## On a phone
+
+In the compact layout ([rune.md](rune.md#compact-layout)) the call is one
+column a thumb can work: the connection's line with noise suppression on top
+(`stage_compact::status`), the tiles, and at the bottom round 56 px buttons
+that wrap onto a second row (mute, deafen, camera, soundboard, More, the
+plugins' and Leave). Every other button of the call is at least 44 points
+each way (`Window::tap`, `Window::tapped`). The device menus, Go Live, the
+soundboard, More Options and someone's volumes are sheets from the bottom
+(`mobile::bottom_sheet`); the soundboard lists one sound a row there, and the
+card beside a sidebar row isn't shown. A DM's call takes six tenths of the
+room between the system's bars.
+
+A tile can't pop out, as a phone has no second window, so nothing offers it
+or Stay On Top. Android and iOS can't capture a camera or a screen yet, so
+they offer neither the camera nor Go Live, and a DM's header has no video
+call.
+
+While there's a call that the page doesn't show, a green bar across the top
+of the page (`bar.rs`) says what the call is doing, where and for how long,
+and a press goes back to it. Home shows the dock instead.
+
 ## Files
 
 `crates/icebreak-rune-calls/src/call/` draws the call; `crates/icebreak-rune-calls/src/area/calls.rs` holds
@@ -258,8 +280,8 @@ previews, the connection card's stats, the input meter) and `overlays`.
   room, noise and leave, the soundboard/camera/share/streamer mode icons and, with `dock_people` on,
   the people (eight, then "and N more"). `stage_view.rs` is a voice
   channel's Join or its stage; `tile_view.rs` the tiles, `stage_controls.rs`
-  the controls under them, and `stage_layout.rs` places tiles without a
-  window.
+  the controls under them (`stage_compact.rs` a phone's status line and
+  controls), and `stage_layout.rs` places tiles without a window.
 - `popups/` opens above the control that asked for it (`.above(key)`), with
   a backdrop that closes it: the device lists with their volume sliders,
   input level and noise suppression, Go Live (`share.rs` holds its
@@ -278,6 +300,7 @@ previews, the connection card's stats, the input meter) and `overlays`.
   Icebreak (closes it) and Stay On Top / Remove From Top (the window's level,
   `WindowHandle::set_always_on_top`). Closing it, however, returns the tile
   to the stage (`on_close`), and the call ending closes it.
+- `bar.rs` is a phone's way back to the call from other pages.
 - `corner.rs` is the call while it isn't on screen: the stream watched, this
   account's screen or someone's camera in a corner (a click returns to the
   call, a drag to another corner moves it, its grip resizes it and

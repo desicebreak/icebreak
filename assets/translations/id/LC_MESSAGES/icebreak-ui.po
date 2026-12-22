@@ -2565,7 +2565,7 @@ msgstr "tanggal, tipe penulis, dan lainnya"
 msgid "Day/Month/Year"
 msgstr "Hari/Bulan/Tahun"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Matikan suara"
 
@@ -4735,7 +4735,7 @@ msgstr "Biarkan akun ini tetap di perangkat ini."
 msgid "Leave Thread"
 msgstr "Keluar dari thread"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "Tinggalkan suara"
 
@@ -5403,7 +5403,7 @@ msgstr "Aksi lainnya"
 msgid "More channels with mentions"
 msgstr "Lebih banyak saluran dengan disebutkan"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "Opsi Lebih Lanjut"
 
@@ -5475,7 +5475,7 @@ msgstr "Harus memiliki email terverifikasi di akun Discord mereka."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Harus memiliki nomor telepon yang terverifikasi di akun Discord mereka."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Bisukan mikrofon"
 
@@ -6363,7 +6363,7 @@ msgstr "Buka tautan"
 msgid "Open Server"
 msgstr "Buka Server"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "Buka Soundboard"
 
@@ -7316,6 +7316,10 @@ msgstr "Coba sesi yang disimpan"
 msgid "Return to Icebreak"
 msgstr "Kembali ke Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "Kembali ke panggilan"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "Kembalikan"
@@ -7892,7 +7896,7 @@ msgstr "Bagikan aktivitas saya"
 msgid "Share the game you play"
 msgstr "Bagikan game yang kamu mainkan"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Bagikan layar Anda"
 
@@ -8332,7 +8336,7 @@ msgstr "Speaker"
 msgid "Speaking"
 msgstr "Sedang berbicara"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "Berbicara terbatas di saluran ini"
 
@@ -8416,7 +8420,7 @@ msgstr "Memulai"
 msgid "Starting and closing"
 msgstr "Mulai dan tutup"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "Memulai kamera..."
 
@@ -8512,7 +8516,7 @@ msgstr "Hentikan menonton"
 msgid "Stream"
 msgstr "Aliran"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "Pengaturan Stream"
 
@@ -9480,7 +9484,7 @@ msgstr "Matikan semua"
 msgid "Turn all plugins off"
 msgstr "Matikan semua plugin"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "Matikan kamera"
 
@@ -9500,7 +9504,7 @@ msgstr "Matikan tema"
 msgid "Turn on automatically while sharing screen"
 msgstr "Nyalakan otomatis saat berbagi layar"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "Nyalakan kamera"
 
@@ -9572,7 +9576,7 @@ msgstr "Unban Anggota"
 msgid "Unblock"
 msgstr "Buka blokir"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Aktifkan suara"
 
@@ -9636,7 +9640,7 @@ msgstr "Dibuka pada Tingkat 2"
 msgid "Unlocks at Level {}"
 msgstr "Dibuka pada Tingkat {}"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Aktifkan mikrofon"
 

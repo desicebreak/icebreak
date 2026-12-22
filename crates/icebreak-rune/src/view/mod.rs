@@ -160,7 +160,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .child(mobile::home(w, navigation))
         .child(frame::top(w, main))
         .children(panel.map(|panel| frame::top(w, panel)));
-    let workspace = mobile::frame(w, workspace);
+    let workspace = mobile::frame(w, icebreak_rune_calls::call::bar::view(w), workspace);
     let server_menu_id = w
         .servers_ui
         .server_menu_open

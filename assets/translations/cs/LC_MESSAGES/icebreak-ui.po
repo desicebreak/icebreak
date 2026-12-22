@@ -2569,7 +2569,7 @@ msgstr "data, typ autora a další"
 msgid "Day/Month/Year"
 msgstr "Den/Měsíc/Rok"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Vypnout zvuk"
 
@@ -4743,7 +4743,7 @@ msgstr "Zůstaňte v tomto účtu na tomto zařízení"
 msgid "Leave Thread"
 msgstr "Opustit vlákno"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "Opustit hlasový kanál"
 
@@ -5411,7 +5411,7 @@ msgstr "Více akcí"
 msgid "More channels with mentions"
 msgstr "Více kanálů s zmínkami"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "Další možnosti"
 
@@ -5483,7 +5483,7 @@ msgstr "Musí mít ověřený e-mail ke svému Discord účtu."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Musí mít ověřený telefon na svém Discord účtu."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Vypnout mikrofon"
 
@@ -6371,7 +6371,7 @@ msgstr "Otevřít odkaz"
 msgid "Open Server"
 msgstr "Otevřít server"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "Otevřít Soundboard"
 
@@ -7326,6 +7326,10 @@ msgstr "Zkus znovu uloženou sesi"
 msgid "Return to Icebreak"
 msgstr "Vrátit se do Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "Zpět k hovoru"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "Zpět"
@@ -7902,7 +7906,7 @@ msgstr "Sdílet moji aktivitu"
 msgid "Share the game you play"
 msgstr "Sdílejte hru, kterou hráte"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Sdílet obrazovku"
 
@@ -8342,7 +8346,7 @@ msgstr "Hlasky"
 msgid "Speaking"
 msgstr "Mluvím"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "Řeč je omezena v tomto kanálu"
 
@@ -8426,7 +8430,7 @@ msgstr "Spouštění"
 msgid "Starting and closing"
 msgstr "Spuštění a ukončení"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "Spouštění kamery..."
 
@@ -8522,7 +8526,7 @@ msgstr "Přestat sledovat"
 msgid "Stream"
 msgstr "Stream"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "Nastavení streamu"
 
@@ -9490,7 +9494,7 @@ msgstr "Vypnout vše"
 msgid "Turn all plugins off"
 msgstr "Vypnout všechny pluginy"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "Vypnout kameru"
 
@@ -9510,7 +9514,7 @@ msgstr "Vypnout témata"
 msgid "Turn on automatically while sharing screen"
 msgstr "Zapnout automaticky při sdílení obrazovky"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "Zapnout kameru"
 
@@ -9582,7 +9586,7 @@ msgstr "Odbanovat člena"
 msgid "Unblock"
 msgstr "Odblokovat"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Zapnout zvuk"
 
@@ -9646,7 +9650,7 @@ msgstr "Otevře se na úrovni 2"
 msgid "Unlocks at Level {}"
 msgstr "Otevřeno na úrovni {}"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Zapnout mikrofon"
 

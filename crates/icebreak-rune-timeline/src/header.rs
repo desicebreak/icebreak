@@ -90,7 +90,9 @@ fn calls(w: &Window, room: &ChatRoom, out: &mut Vec<El>) {
             }
         },
     ));
-    if !going {
+    // No camera on a phone yet.
+    let camera = !cfg!(any(target_os = "android", target_os = "ios"));
+    if !going && camera {
         let id = room.id.clone();
         out.push(tool(
             w,

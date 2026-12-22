@@ -2565,7 +2565,7 @@ msgstr "ngày, loại tác giả, và nhiều thông tin khác"
 msgid "Day/Month/Year"
 msgstr "Ngày/Tháng/Năm"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Tắt tiếng"
 
@@ -4735,7 +4735,7 @@ msgstr "Giữ tài khoản này trên thiết bị này"
 msgid "Leave Thread"
 msgstr "Thoát Khỏi Chủ Đề"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "Rời trò chuyện thoại"
 
@@ -5403,7 +5403,7 @@ msgstr "Các hành động khác"
 msgid "More channels with mentions"
 msgstr "Các kênh khác có nhắc đến"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "Mở Thêm Tùy Chọn"
 
@@ -5475,7 +5475,7 @@ msgstr "Bạn cần xác nhận email đăng kí Discord."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Phải có số điện thoại đã được xác nhận trên tài khoản Discord."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Tắt âm"
 
@@ -6363,7 +6363,7 @@ msgstr "Mở liên kết"
 msgid "Open Server"
 msgstr "Mở Server"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "Mở Biểu Cảm Tiếng"
 
@@ -7316,6 +7316,10 @@ msgstr "Thử lại phiên bản đã lưu"
 msgid "Return to Icebreak"
 msgstr "Quay về Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "Quay lại cuộc gọi"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "Hủy bỏ"
@@ -7892,7 +7896,7 @@ msgstr "Chia sẻ hoạt động của tôi"
 msgid "Share the game you play"
 msgstr "Chia sẻ trò chơi bạn đang chơi"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Chia Sẻ Màn Hình"
 
@@ -8332,7 +8336,7 @@ msgstr "Loa"
 msgid "Speaking"
 msgstr "Đang nói"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "Việc nói chuyện bị hạn chế trong kênh này"
 
@@ -8416,7 +8420,7 @@ msgstr "Đang bắt đầu"
 msgid "Starting and closing"
 msgstr "Bắt đầu và đóng"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "Đang bật camera..."
 
@@ -8512,7 +8516,7 @@ msgstr "Ngừng xem"
 msgid "Stream"
 msgstr "Stream"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "Cài Đặt Stream"
 
@@ -9480,7 +9484,7 @@ msgstr "Tắt tất cả"
 msgid "Turn all plugins off"
 msgstr "Tắt tất cả plugin"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "Tắt Máy Ảnh"
 
@@ -9500,7 +9504,7 @@ msgstr "Tắt chủ đề"
 msgid "Turn on automatically while sharing screen"
 msgstr "Tự động bật khi chia sẻ màn hình"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "Bật Máy Ảnh"
 
@@ -9572,7 +9576,7 @@ msgstr "Bỏ Cấm Thành Viên"
 msgid "Unblock"
 msgstr "Bỏ chặn"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Bỏ tắt tiếng"
 
@@ -9636,7 +9640,7 @@ msgstr "Mở khóa ở cấp độ 2"
 msgid "Unlocks at Level {}"
 msgstr "Mở khóa ở cấp độ {}"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Bỏ tắt âm"
 

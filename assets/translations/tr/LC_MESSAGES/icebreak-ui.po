@@ -2567,7 +2567,7 @@ msgstr "tarihler, yazar tipi ve daha fazlası"
 msgid "Day/Month/Year"
 msgstr "Gün/Ay/Yıl"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Sağırlaştır"
 
@@ -4739,7 +4739,7 @@ msgstr "Bu cihazda bu hesabını kalıcı olarak bırakın"
 msgid "Leave Thread"
 msgstr "Alt Başlıktan Ayrıl"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "Ses kanalından ayrıl"
 
@@ -5407,7 +5407,7 @@ msgstr "Daha fazla eylem"
 msgid "More channels with mentions"
 msgstr "İfade etmelerle daha fazla kanal"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "Daha Fazla Seçenek"
 
@@ -5479,7 +5479,7 @@ msgstr "Discord hesapları e-posta ile doğrulanmalıdır."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Discord hesabında doğrulanmış bir telefonu bulunmalı."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Sustur"
 
@@ -6367,7 +6367,7 @@ msgstr "Bağlantıyı aç"
 msgid "Open Server"
 msgstr "Sunucuyu Aç"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "Ses Panelini Aç"
 
@@ -7321,6 +7321,10 @@ msgstr "Kaydedilen oturumu tekrar dene"
 msgid "Return to Icebreak"
 msgstr "Icebreak'a Dön"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "Aramaya dön"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "Geri al"
@@ -7897,7 +7901,7 @@ msgstr "Aktiviteyi Paylaş"
 msgid "Share the game you play"
 msgstr "Oynadığınız oyunu paylaşın"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Ekranını Paylaş"
 
@@ -8337,7 +8341,7 @@ msgstr "Ses cihazları"
 msgid "Speaking"
 msgstr "Konuşuyor"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "Bu kanalda konuşma engellenmiştir"
 
@@ -8421,7 +8425,7 @@ msgstr "Başlatılıyor"
 msgid "Starting and closing"
 msgstr "Başlatma ve kapatma"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "Kamera başlatılıyor..."
 
@@ -8517,7 +8521,7 @@ msgstr "İzlemeyi bırak"
 msgid "Stream"
 msgstr "Yayın yap"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "Yayın Ayarları"
 
@@ -9485,7 +9489,7 @@ msgstr "Tümünü kapat"
 msgid "Turn all plugins off"
 msgstr "Tüm eklentileri kapat"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "Kamerayı Kapat"
 
@@ -9505,7 +9509,7 @@ msgstr "Temayı kapat"
 msgid "Turn on automatically while sharing screen"
 msgstr "Ekran paylaşırken otomatik olarak aç"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "Kamerayı Aç"
 
@@ -9577,7 +9581,7 @@ msgstr "Üyenin Yasağını Kaldır"
 msgid "Unblock"
 msgstr "Engeli kaldır"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Sağırlığı Kaldır"
 
@@ -9641,7 +9645,7 @@ msgstr "Seviye 2'ye ulaşınca açılır"
 msgid "Unlocks at Level {}"
 msgstr "Seviye {}’da açılır"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Susturmayı Kaldır"
 

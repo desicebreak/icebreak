@@ -2575,7 +2575,7 @@ msgstr "التواريخ، نوع المُنشئ، وآخَر"
 msgid "Day/Month/Year"
 msgstr "يوم/شهر/سنة"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "كتم الصوت"
 
@@ -4755,7 +4755,7 @@ msgstr "احتفظ بهذا الحساب على هذا الجهاز"
 msgid "Leave Thread"
 msgstr "الخروج من المحادثة"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "مغادرة الصوت"
 
@@ -5423,7 +5423,7 @@ msgstr "المزيد من الإجراءات"
 msgid "More channels with mentions"
 msgstr "قنوات إضافية تحتوي على تلميحات"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "خيارات إضافية"
 
@@ -5495,7 +5495,7 @@ msgstr "يجب أن يكون لديهم بريد إلكتروني مُعتمد �
 msgid "Must have a verified phone on their Discord account."
 msgstr "يجب أن يكون لديهم هاتف مُعتمد على حسابهم في Discord."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "كتم الميكروفون"
 
@@ -6383,7 +6383,7 @@ msgstr "فتح الرابط"
 msgid "Open Server"
 msgstr "فتح الخادم"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "فتح لوحة الصوت"
 
@@ -7341,6 +7341,10 @@ msgstr "محاولة جلسة محفوظة مجددًا"
 msgid "Return to Icebreak"
 msgstr "العودة إلى Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "العودة إلى المكالمة"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "التراجع"
@@ -7917,7 +7921,7 @@ msgstr "مشاركة نشاطي"
 msgid "Share the game you play"
 msgstr "مشاركة اللعبة التي تلعبها"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "مشاركة الشاشة"
 
@@ -8357,7 +8361,7 @@ msgstr "أجهزة الصوت"
 msgid "Speaking"
 msgstr "يتحدث"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "لا يمكن التحدث في هذا القناة"
 
@@ -8441,7 +8445,7 @@ msgstr "جارٍ البدء"
 msgid "Starting and closing"
 msgstr "البدء والإغلاق"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "بدء الكاميرا..."
 
@@ -8537,7 +8541,7 @@ msgstr "إيقاف المراقبة"
 msgid "Stream"
 msgstr "البث"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "إعدادات البث"
 
@@ -9505,7 +9509,7 @@ msgstr "إيقاف الكل"
 msgid "Turn all plugins off"
 msgstr "إيقاف جميع الإضافات"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "إيقاف الكاميرا"
 
@@ -9525,7 +9529,7 @@ msgstr "إيقاف المظهر"
 msgid "Turn on automatically while sharing screen"
 msgstr "التشغيل تلقائيًا أثناء مشاركة الشاشة"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "تفعيل الكاميرا"
 
@@ -9597,7 +9601,7 @@ msgstr "إلغاء حظر العضو"
 msgid "Unblock"
 msgstr "إلغاء الحظر"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "تشغيل الصوت"
 
@@ -9661,7 +9665,7 @@ msgstr "يُفتح عند المستوى 2"
 msgid "Unlocks at Level {}"
 msgstr "يُفتح عند المستوى {}"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "تشغيل الميكروفون"
 

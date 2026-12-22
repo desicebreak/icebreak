@@ -97,11 +97,12 @@ pub fn menu(w: &Window, share: &Share) -> El {
             .padding(16.0)
             .child(text(tr("Loading...")).font(type_::SMALL).color(look.muted));
     }
-    let width = if share.screens.is_empty() && share.windows.is_empty() {
+    // Across the window in a phone's sheet.
+    let width = w.side(if share.screens.is_empty() && share.windows.is_empty() {
         super::share::NARROW
     } else {
         super::share::WIDTH
-    };
+    });
     let mut choices = col().w_full().gap(2.0);
     let card_width = (width - 16.0) / 2.0;
     for (label, sources, first, prefix) in [
@@ -134,7 +135,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
     let dialog_index = share.screens.len() + share.windows.len();
     if share.dialog {
         choices = choices.child(heading(look, tr("SCREEN"))).child(popup_row(
-            look,
+            w,
             "call/share-dialog",
             tr("Screen or window"),
             Some(tr("Picked in the system's dialog").to_owned()),
@@ -148,7 +149,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
         for (index, title) in share.cameras.iter().enumerate() {
             let at = first + index;
             choices = choices.child(popup_row(
-                look,
+                w,
                 format!("call/share-camera/{index}"),
                 title,
                 None,
@@ -170,7 +171,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
         let next = (setting != Setting::Audio || share.side != Some(setting)).then_some(setting);
         settings = settings.child(
             popup_row(
-                look,
+                w,
                 key_of(setting),
                 label,
                 Some(share.value(setting)),
@@ -193,7 +194,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
     let on_cpu = !cfg!(target_os = "linux") && !w.prefs.voice.gpu_encoding.unwrap_or(true);
     if on_cpu && !share.switching {
         settings = settings.child(popup_row(
-            look,
+            w,
             "call/share-quality",
             tr("Higher quality"),
             Some(tr("Sharper, at twice the CPU").to_owned()),
@@ -225,8 +226,25 @@ pub fn menu(w: &Window, share: &Share) -> El {
         )))
 }
 
-/// The open setting's choices, the one chosen ticked, beside its row.
+/// [`side_choices`] on a card beside its setting's row.
 pub fn side_list(w: &Window, share: &Share) -> Option<El> {
+    let setting = share.side?;
+    let rows = side_choices(w, share)?;
+    Some(
+        super::panel(
+            &w.look,
+            "call/share-side",
+            250.0,
+            rows.max_h(SIDE_TALLEST).scroll(ScrollSpec {
+                stick_bottom: false,
+            }),
+        )
+        .anchored(key_of(setting), rune::Side::Right, Align::Start, 4.0),
+    )
+}
+
+/// The open setting's choices, the one chosen ticked.
+pub fn side_choices(w: &Window, share: &Share) -> Option<El> {
     let setting = share.side?;
     let look = &w.look;
     let mut rows = col().w_full().padding(6.0).gap(2.0);
@@ -247,7 +265,7 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
                 let audio = audio.clone();
                 let chosen = audio == share.audio;
                 rows = rows.child(popup_row(
-                    look,
+                    w,
                     format!("call/share-audio/{index}"),
                     title,
                     subtitle,
@@ -261,7 +279,7 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
                 let label = share.resolution_label(resolution);
                 let supported = share.supports(resolution);
                 rows = rows.child(popup_row(
-                    look,
+                    w,
                     format!("call/share-resolution/{label}"),
                     &label,
                     None,
@@ -275,7 +293,7 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
         Setting::FrameRate => {
             for fps in StreamQuality::FRAME_RATES {
                 rows = rows.child(popup_row(
-                    look,
+                    w,
                     format!("call/share-fps/{fps}"),
                     &i18n::fill(tr("{} fps"), &[&fps]),
                     None,
@@ -288,7 +306,7 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
             for (at, choice) in Ceiling::ALL.into_iter().enumerate() {
                 let (name, hint) = ceiling(choice);
                 rows = rows.child(popup_row(
-                    look,
+                    w,
                     format!("call/share-bitrate/{at}"),
                     tr(name),
                     Some(tr(hint).to_owned()),
@@ -298,15 +316,5 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
             }
         }
     }
-    Some(
-        super::panel(
-            look,
-            "call/share-side",
-            250.0,
-            rows.max_h(SIDE_TALLEST).scroll(ScrollSpec {
-                stick_bottom: false,
-            }),
-        )
-        .anchored(key_of(setting), rune::Side::Right, Align::Start, 4.0),
-    )
+    Some(rows)
 }
