@@ -218,3 +218,20 @@ fn the_results_filters_button_opens_the_dialog_on_the_search() {
     press(&mut runtime, "search/filters/close");
     assert!(runtime.find("search/filters").is_none());
 }
+
+#[test]
+fn the_search_action_stays_inside_the_box_when_typing_and_clearing() {
+    let mut rt = preview();
+    let input = settled(&mut rt, "search/input");
+    let action = settled(&mut rt, "search/magnifier");
+    press(&mut rt, "search/magnifier");
+    settled(&mut rt, "search/popout");
+    press(&mut rt, "search/popout/0");
+    assert!(!rt.state.search_input.text.is_empty());
+    assert_eq!(settled(&mut rt, "search/clear"), action);
+    assert_eq!(rt.find("search/input"), Some(input));
+    press(&mut rt, "search/clear");
+    assert!(rt.state.search_input.text.is_empty());
+    assert_eq!(settled(&mut rt, "search/magnifier"), action);
+    assert_eq!(rt.find("search/input"), Some(input));
+}
