@@ -97,6 +97,24 @@ fn stops_sending_to_a_window_that_takes_nothing() {
     assert!(!sender.unseen());
 }
 
+/// The window lets go of every picture while the stream rests, which sends
+/// none to learn it: the stream isn't unseen, though what it held is old.
+#[test]
+fn a_resting_stream_hears_the_window_took_its_pictures() {
+    let (receiver, worker) = pair().unwrap();
+    let mut sender = FrameSender::new(worker);
+    let released = Arc::new(AtomicUsize::new(0));
+    let a = buffer(5);
+    for _ in 0..MOST_HELD {
+        assert!(sender.send(frame(&a, &released)).unwrap());
+    }
+    std::thread::sleep(UNSEEN_AFTER);
+    // The window takes the newest, which lets the others go.
+    drop(receiver.take().unwrap());
+    assert!(!sender.unseen(), "the window took them");
+    assert_eq!(sender.held(), 0);
+}
+
 #[test]
 fn forgets_buffers_and_notices_the_worker_go() {
     let (receiver, worker) = pair().unwrap();

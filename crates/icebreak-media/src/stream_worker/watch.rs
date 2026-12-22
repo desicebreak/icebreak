@@ -116,7 +116,7 @@ pub(super) fn watch(
         // Once nothing has shown the stream for a while, its frames aren't
         // decoded either. When the window takes its last picture again, the
         // decoder starts again at a keyframe, which it asks for.
-        if waiting.is_none() && unseen(&writer, gpu.as_ref()) {
+        if waiting.is_none() && unseen(&writer, gpu.as_mut()) {
             let since = *unseen_since.get_or_insert_with(Instant::now);
             if !resting && since.elapsed() >= REST_AFTER {
                 tracing::info!("nothing shows the stream; decoding stops until something does");
@@ -138,7 +138,7 @@ pub(super) fn watch(
         }
         // Decoded all the same until the decoder rests, since the frames
         // after it build on it, but not shown while nothing shows them.
-        let show = waiting.is_some() || !unseen(&writer, gpu.as_ref());
+        let show = waiting.is_some() || !unseen(&writer, gpu.as_mut());
         let on_gpu = gpu.as_ref().is_some_and(|gpu| gpu.takes(frame.codec));
         let made = match (gpu.as_mut(), cpu.as_mut()) {
             (Some(gpu), _) if on_gpu => {
@@ -192,7 +192,7 @@ pub(super) fn watch(
 
 /// Whether nothing has taken the stream's pictures for a while, those the
 /// CPU decodes off Linux or those the GPU does.
-fn unseen(writer: &Writer, gpu: Option<&GpuWatch>) -> bool {
+fn unseen(writer: &Writer, gpu: Option<&mut GpuWatch>) -> bool {
     writer.unseen() || gpu.is_some_and(GpuWatch::unseen)
 }
 

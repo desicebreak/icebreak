@@ -95,7 +95,7 @@ impl GpuWatch {
     }
 
     /// Whether the window has left its pictures untaken for a while.
-    pub fn unseen(&self) -> bool {
+    pub fn unseen(&mut self) -> bool {
         self.sender.unseen()
     }
 

@@ -67,12 +67,8 @@ pub(crate) fn show(
             started = true;
         }
         let first = !showing.load(Ordering::Relaxed);
-        match gpu.decode(
-            codec,
-            &frame.data,
-            Orientation::default(),
-            first || !gpu.unseen(),
-        ) {
+        let show = first || !gpu.unseen();
+        match gpu.decode(codec, &frame.data, Orientation::default(), show) {
             Ok(Some((width, height))) => {
                 if first {
                     tracing::info!(
