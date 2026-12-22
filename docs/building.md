@@ -695,26 +695,100 @@ so `IcebreakActivity` passes `filesDir` to `icebreak_core::set_default_directory
 before anything asks for `default_directory`; `pictures_directory` is `None`
 there.
 
-To try an APK, `nix develop path:./nix#android-emulator` adds the emulator and
-an x86_64 Android 35 system image. Make an AVD under `target/`, boot it without a
-window, and name the emulator for `adb -s`, since a phone on the bench is
-another device:
+Android can make the app a new activity in a process that is still running:
+after Back on Android 11 and older, or when it reclaims only the screen. Both
+`IcebreakActivity.initialize` and the app's start run again then, so what a
+process takes once (`ndk-context` and the TLS provider) is set the first time
+only.
 
-```sh
-export ANDROID_USER_HOME=$PWD/target/android-avd ANDROID_AVD_HOME=$PWD/target/android-avd/avd
-mkdir -p "$ANDROID_AVD_HOME"
-avdmanager create avd -n icebreak -k "system-images;android-35;google_apis;x86_64" -d pixel_6
-emulator -avd icebreak -no-window -no-audio -no-snapshot -gpu swiftshader_indirect &
-adb -s emulator-5554 wait-for-device
-adb -s emulator-5554 install dist/android/icebreak-*-android-x86_64.apk
-adb -s emulator-5554 shell am start -n dev.icebreak.mobile/dev.icebreak.IcebreakActivity
-adb -s emulator-5554 exec-out screencap -p > shot.png
-```
+`scripts/test-android [--apk PATH] [--out DIR]` runs the app on a headless
+emulator against `testing/fake_discord.ts`. It builds the test APK (unless
+`--apk` names one), enters `nix develop path:./nix#android-emulator` (the
+emulator, an x86_64 Android 35 AOSP system image and Bun), makes an AVD under
+`target/android-avd` with a phone's screen (1080x2400 at 420 dpi), installs the
+APK and walks it through signing in with the fake's token, opening a server,
+sending a message, pressing Back and reopening the app as a new activity in the
+same process. It types the message on the on-screen keyboard but sends it with a
+hardware keyboard's Enter: the on-screen keyboard's doesn't send yet. It checks
+that the window is at 100% zoom and that the log holds no crash, and writes a
+screenshot of each step,
+`report.json`, the logcat, the fake's log and the emulator's to
+`target/android-test/` (on a failure also `failure-tree.json`, what was on
+screen). It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
+`systemd-run --user` works, is held to 3 GiB of memory (it swaps past that). It is shut down when the
+run ends. The guest's Wi-Fi and data are off and the fake reaches it through
+`adb reverse`, so nothing leaves the machine.
+
+`scripts/build-android --test` makes that APK, named `-test`: the manifest is
+made debuggable and Rune's `tooling` feature is on. `IcebreakActivity` takes
+`ICEBREAK_DISCORD_TEST_SERVER` and `ICEBREAK_DISCORD_TEST_UNLINKED` (start
+signed out) as string extras and sets them as environment variables before the
+library loads, and Rune's inspect socket opens with the extra
+`dev.rune.INSPECT_SOCKET`, which is how `testing/android_session.py` reads the
+screen. It taps (the on-screen keyboard's keys for the message) and types with
+`adb shell input`. The extras and the socket do nothing in an APK that isn't
+debuggable, which every other build is, and such a build has no inspect socket
+in it at all.
+
+CI type-checks the Android crates for aarch64 (`scripts/check-android
+aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
 What isn't there yet: the app does nothing in the background. Logins are kept
 in the Android Keystore through Rune's credential store (`docs/sessions.md`),
 which is part of Rune's `desktop-shell` feature, so a phone's build keeps that
 on; the lean feature set leaves out the rest.
+
+## iOS
+
+The iOS app is `crates/icebreak-mobile` as a program of its own: `src/main.rs`
+calls `ios::start`, which hands the main thread to Rune's UIKit shell. It is
+the same window as Android's, with the same lean set of Rune's features, and it
+keeps its data in its sandbox's `Library/Application Support` and its logins in
+the Keychain, through Rune's credential store.
+
+`scripts/build-ios [--final] [device|sim]...` builds it on a Mac that has Xcode
+and rustup's `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets, into
+`dist/ios/<target>/Icebreak.app`, for both without arguments. It downloads
+LiveKit's iOS libwebrtc into `target/ios/webrtc/`, checked against a SHA-256,
+builds the `icebreak-ios` program (behind the `ios-app` feature, so no other
+platform's build links it) with the `fast` profile, or the release one with
+`--final`, and bundles it with the pinned Rune's `scripts/ios-app` and
+`crates/icebreak-mobile/ios/Info.plist`, whose minimum is iOS 15. The device app
+is unsigned: it installs on an iPhone only once something signs it. The
+simulator's is signed ad hoc, with no account.
+
+The simulator needs an Apple silicon Mac: libwebrtc has no x86_64 simulator
+build. It needs a GPU for Metal as well, so a virtual machine without one can
+build the app and not run it. To run it against the fake Discord, boot a
+simulator and start the app with the fake's address, which the simulator
+reaches on the Mac's loopback:
+
+```sh
+bun testing/fake_discord.ts --port 18400 &
+scripts/build-ios sim
+xcrun simctl boot "iPhone 17"
+xcrun simctl install booted dist/ios/sim/Icebreak.app
+SIMCTL_CHILD_ICEBREAK_DISCORD_TEST_SERVER=http://127.0.0.1:18400 \
+  xcrun simctl launch --console-pty booted io.github.desicebreak.Icebreak
+xcrun simctl io booted screenshot shot.png
+```
+
+A phone encodes and decodes video in hardware, and only VP8 in software, so
+Icebreak builds neither x264 nor dav1d for iOS, and has no hardware codecs there
+yet: its only video codec is libvpx's VP8. It tells Discord so, offering to
+receive VP8 alone, and `icebreak-media` builds `native/decode.c` without FFmpeg
+(`native/no_ffmpeg.c` has the video file reader's functions, which read
+nothing). There is no screen or camera capture, so a call offers neither.
+
+The program still contains a dav1d: LiveKit's iOS libwebrtc compiles one in, and
+its Objective-C AV1 decoder refers to it, so the linker keeps it. Nothing in
+Icebreak calls it. Leaving it out takes a libwebrtc built without it.
+
+What isn't there yet: watched streams and video files, which run in a worker
+process iOS doesn't allow; the `AVAudioSession` a microphone needs; and
+anything in the background.
+
+`.github/workflows/ios.yml` runs by hand.
 
 ## macOS
 

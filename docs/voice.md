@@ -347,8 +347,9 @@ as Discord's do, with the same processing chain. Only a build with
 which then also holds the echo canceller. On Android, `icebreak_core::initialize_android` gives
 cpal the Java VM and the application's context from the app's entry point, which
 Rune's own JNI layer doesn't, and, in a build with `matrix-libwebrtc`,
-libwebrtc the same for its Java classes; on iOS the app configures its `AVAudioSession`
-(play and record) before a stream opens.
+libwebrtc the same for its Java classes. On iOS an app has to set its
+`AVAudioSession` to play and record before a microphone opens, which Icebreak
+doesn't yet.
 
 ## Run the local demo
 

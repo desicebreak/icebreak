@@ -10,7 +10,8 @@ pub(super) async fn streams_gpu_codec_until_a_viewer_cant_decode_it(
     mine: &icebreak_discord_proto::stream::StreamServer,
     gpu: Codec,
 ) {
-    let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![gpu, SEND_CODEC]).unwrap();
+    let sender =
+        StreamSender::start(mine.clone(), 320, 180, 30, vec![gpu, SEND_CODEC], BALANCED).unwrap();
     let chosen = |codec| {
         let sender = &sender;
         timeout(WAIT, async move {
@@ -142,7 +143,8 @@ pub(super) async fn a_stream_comes_back_when_its_server_drops_it(
     server: &str,
     mine: &icebreak_discord_proto::stream::StreamServer,
 ) {
-    let sender = StreamSender::start(mine.clone(), 320, 180, 30, vec![SEND_CODEC]).unwrap();
+    let sender =
+        StreamSender::start(mine.clone(), 320, 180, 30, vec![SEND_CODEC], BALANCED).unwrap();
     let recovered = |resumes: u64, identifies: u64, wait: Duration| {
         let sender = &sender;
         timeout(wait, async move {

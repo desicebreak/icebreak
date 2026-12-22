@@ -1477,6 +1477,10 @@ msgstr "kode cadangan"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Kode cadangan hanya bisa digunakan sekali dan digunakan untuk akses darurat akun Anda!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Seimbang"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Larang bergabung"
@@ -1529,7 +1533,7 @@ msgstr "Sebelum Anda bisa berbicara di sini..."
 msgid "Bio"
 msgstr "Bio"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Bitrate"
 
@@ -2268,6 +2272,10 @@ msgstr "Tidak bisa membaca file yang dipilih. {}"
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
 msgstr "Gagal menghapus suara. {}"
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr "Gagal menyimpan file."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
@@ -3587,6 +3595,10 @@ msgstr "Untuk mikrofon yang diproses dengan EasyEffects dan sejenisnya. Menonakt
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Untuk mikrofon yang diproses dengan Equalizer APO dan sejenisnya. Menonaktifkan penangkal gema, penekanan kebisingan, peningkatan gain otomatis, penyesuaian suara, dan gerbang suara, sehingga aktivitas suara terus dikirim. Fitur push-to-talk tetap berfungsi. Mematikannya juga memungkinkan efek Windows berjalan, yang dibutuhkan oleh Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Untuk koneksi lambat"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Untuk pesan, gambar, dan captcha Discord serta koneksi yang memulai panggilan: http://, socks5://, atau socks5h://, dengan login jika diperlukan. Suara dan video panggilan tidak melewatinya. Gunakan hanya proxy yang Anda percayai. socks5h:// membuat proxy yang mencari alamat Discord, jika pencarian di jaringan Anda diblokir. Kosong berarti terhubung langsung."
@@ -3594,6 +3606,14 @@ msgstr "Untuk pesan, gambar, dan captcha Discord serta koneksi yang memulai pang
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "Untuk Nanti"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Untuk sebagian besar berbagi"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Untuk gerakan, memakai lebih banyak koneksi"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4630,6 +4650,10 @@ msgstr "Latensi terakhir:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} lalu pukul {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Hemat"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -6784,10 +6808,6 @@ msgstr "Waktu penundaan pelepasan push to talk"
 msgid "Quality of Service high packet priority"
 msgstr "Kualitas Layanan prioritas paket tinggi"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Preset kualitas untuk enkoder GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "PERTANYAAN"
@@ -7747,6 +7767,10 @@ msgstr "Bagikan layar Anda"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Berbagi"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Tajam"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

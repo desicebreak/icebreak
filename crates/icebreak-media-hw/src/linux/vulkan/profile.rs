@@ -12,6 +12,7 @@ use vulkanalia::{
 use super::{
     codec::{CodecCapabilities, CodecProfile},
     context::Context,
+    settings::Settings,
 };
 use crate::VideoCodec;
 
@@ -25,8 +26,18 @@ pub(super) struct Profile {
 }
 
 impl Profile {
-    pub fn new(codec: VideoCodec) -> Result<Box<Self>> {
+    pub fn new(codec: VideoCodec, settings: &Settings) -> Result<Box<Self>> {
         let codec = CodecProfile::new(codec)?;
+        let content = if settings.desktop {
+            vk::VideoEncodeContentFlagsKHR::DESKTOP
+        } else {
+            vk::VideoEncodeContentFlagsKHR::DEFAULT
+        };
+        let tuning = if settings.ultra_low_latency {
+            vk::VideoEncodeTuningModeKHR::ULTRA_LOW_LATENCY
+        } else {
+            vk::VideoEncodeTuningModeKHR::LOW_LATENCY
+        };
         let mut profile = Box::new(Self {
             info: vk::VideoProfileInfoKHR::builder()
                 .video_codec_operation(codec.operation())
@@ -37,8 +48,8 @@ impl Profile {
             list: vk::VideoProfileListInfoKHR::default(),
             usage: vk::VideoEncodeUsageInfoKHR::builder()
                 .video_usage_hints(vk::VideoEncodeUsageFlagsKHR::STREAMING)
-                .video_content_hints(vk::VideoEncodeContentFlagsKHR::DESKTOP)
-                .tuning_mode(vk::VideoEncodeTuningModeKHR::LOW_LATENCY)
+                .video_content_hints(content)
+                .tuning_mode(tuning)
                 .build(),
             codec,
         });

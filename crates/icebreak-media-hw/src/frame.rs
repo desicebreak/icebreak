@@ -30,6 +30,7 @@ mod linux {
     use std::{os::fd::OwnedFd, sync::Arc};
 
     use super::Orientation;
+    pub use crate::color::Color;
 
     /// DRM's fourcc for NV12: a Y plane, then interleaved U and V at half
     /// size. What VA-API decodes 8-bit 4:2:0 video into.
@@ -48,6 +49,12 @@ mod linux {
     pub const DRM_FORMAT_ARGB8888: u32 = u32::from_le_bytes(*b"AR24");
     pub const DRM_FORMAT_XBGR8888: u32 = u32::from_le_bytes(*b"XB24");
     pub const DRM_FORMAT_ABGR8888: u32 = u32::from_le_bytes(*b"AB24");
+    /// The same at 10 bits a channel and 2 unused, which an HDR or 10-bit
+    /// screen is drawn in: XRGB2101010 has blue in the low bits.
+    pub const DRM_FORMAT_XRGB2101010: u32 = u32::from_le_bytes(*b"XR30");
+    pub const DRM_FORMAT_ARGB2101010: u32 = u32::from_le_bytes(*b"AR30");
+    pub const DRM_FORMAT_XBGR2101010: u32 = u32::from_le_bytes(*b"XB30");
+    pub const DRM_FORMAT_ABGR2101010: u32 = u32::from_le_bytes(*b"AB30");
     /// Rows of pixels one after another, untiled.
     pub const DRM_FORMAT_MOD_LINEAR: u64 = 0;
     /// A modifier no one may import by: Rune refuses it.
@@ -74,6 +81,9 @@ mod linux {
         /// decoder's coded size is.
         pub width: u32,
         pub height: u32,
+        /// What its numbers mean. It holds for the buffer's life: a
+        /// producer whose colours change makes new buffers.
+        pub color: Color,
         pub planes: Vec<DmabufPlane>,
     }
 

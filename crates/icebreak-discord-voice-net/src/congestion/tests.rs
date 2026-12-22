@@ -177,7 +177,7 @@ fn backs_off_on_loss_and_holds_on_a_little() {
     let before = uplink.target();
     assert_eq!(uplink.busy(1, Some(ms(50)), 10), [None], "4%: holds");
     assert_eq!(uplink.target(), before);
-    assert_eq!(uplink.busy(1, Some(ms(50)), 40), [Some(Reason::Loss)]);
+    assert_eq!(uplink.busy(1, Some(ms(90)), 40), [Some(Reason::Loss)]);
     assert!(
         near(uplink.target(), before * 85 / 100),
         "{}",
@@ -188,6 +188,31 @@ fn backs_off_on_loss_and_holds_on_a_little() {
         [Some(Reason::Loss)],
         "without a round trip too"
     );
+}
+
+#[test]
+fn climbs_back_from_a_burst_lost_on_a_short_round_trip() {
+    let mut uplink = Uplink::new(CAP);
+    uplink.busy(10, Some(ms(5)), 0);
+    let before = uplink.target();
+    // Two thirds lost and no queue: half that is cut, not what didn't arrive.
+    uplink.send(Duration::from_secs(1), before, before / 3);
+    assert_eq!(uplink.report(Some(ms(5)), 172), Some(Reason::Loss));
+    assert!(
+        near(uplink.target(), before * 340 / 512),
+        "{}",
+        uplink.target()
+    );
+    uplink.busy(15, Some(ms(5)), 0);
+    assert!(
+        uplink.target() >= before * 9 / 10,
+        "{} of {before}",
+        uplink.target()
+    );
+    // A path that keeps dropping is cut again each report.
+    let before = uplink.target();
+    uplink.busy(4, Some(ms(5)), 60);
+    assert!(uplink.target() < before * 65 / 100, "{}", uplink.target());
 }
 
 #[test]
@@ -468,4 +493,35 @@ fn a_viewers_slower_round_trip_is_not_a_queue() {
         "the viewer's longer path cut the target: {}",
         controller.target()
     );
+}
+
+#[test]
+fn a_share_at_the_cap_still_backs_off_what_the_uplink_cant_carry() {
+    let cap = u64::from(crate::stream_connection::MOST_BITRATE);
+    let mut uplink = Uplink::new(cap);
+    uplink.busy(40, Some(ms(40)), 0);
+    assert_eq!(uplink.target(), cap);
+    // The uplink carries 12 Mbit/s of it, and its queue grows.
+    for _ in 0..3 {
+        uplink.send(Duration::from_secs(1), cap, 12_000_000);
+        uplink.report(Some(ms(200)), 40);
+    }
+    assert!(uplink.target() <= 12_000_000, "{}", uplink.target());
+}
+
+#[test]
+fn bursts_half_as_far_past_the_target_after_a_packet_asked_for_again() {
+    let mut controller = Controller::new(CAP);
+    let at = Instant::now();
+    assert_eq!(controller.burst(at), PACE);
+    controller.repaired(at);
+    assert_eq!(controller.burst(at), SLOW_PACE);
+    assert_eq!(controller.burst(at + SETTLED - ms(1)), SLOW_PACE);
+    assert_eq!(
+        controller.burst(at + SETTLED),
+        PACE,
+        "a clean stretch gets the burst back"
+    );
+    controller.repaired(at + SETTLED);
+    assert_eq!(controller.burst(at + SETTLED + ms(1)), SLOW_PACE);
 }

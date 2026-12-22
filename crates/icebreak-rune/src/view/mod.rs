@@ -167,7 +167,10 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
     let area_overlays = crate::area::overlays(w);
+    // A phone's panels take the page, so a link's question stands over all.
+    let leaving = w.leaving.as_deref().filter(|_| w.compact());
     let has_overlay = pin_overlay.is_some()
+        || leaving.is_some()
         || drop_card.is_some()
         || video_full.is_some()
         || !area_overlays.is_empty()
@@ -279,6 +282,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     if let Some(card) = drop_card {
         root = root.child(card);
+    }
+    if let Some(link) = leaving {
+        root = root.child(icebreak_rune_kit::link_tip::leaving_dialog(w, link));
     }
     w.plugin_overlays(root)
 }

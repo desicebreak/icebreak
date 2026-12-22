@@ -380,7 +380,7 @@ place leads to the page and no further.
   pictures hold still until someone is back. A build that can't ask the
   system counts the window's input alone. While nobody is using the computer, the system's idle time is read every
   10 s, as Discord's client reads it, to see who is back.
-- Game Activity: sharing the game played (Discord keeps it), the games
+- Game Activity (not on a phone): sharing the game played (Discord keeps it), the games
   named by hand, added, edited and removed, and the programs never shown as
   a game, added, removed and switched off to allow one again
   (`blocked_games`), which detection takes at once,

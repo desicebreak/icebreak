@@ -225,7 +225,7 @@ fn event(w: &Window) -> Option<El> {
     );
     body.extend(rest);
     let panel = modal::panel(w, "link/event", prompt.title, body, buttons);
-    Some(modal::backdrop("link/event", panel, |w| {
+    Some(modal::backdrop("link/event", w.clear(panel), |w| {
         w.dispatch(Action::Place(PlaceAction::CloseEvent));
     }))
 }
@@ -261,7 +261,7 @@ fn gift(w: &Window) -> Option<El> {
     );
     body.extend(rest);
     let panel = modal::panel(w, "link/gift", prompt.title, body, buttons);
-    Some(modal::backdrop("link/gift", panel, |w| {
+    Some(modal::backdrop("link/gift", w.clear(panel), |w| {
         w.dispatch(Action::Place(PlaceAction::CloseGift));
     }))
 }
@@ -354,7 +354,7 @@ fn oauth(w: &Window) -> Option<El> {
     );
     body.extend(rest);
     let panel = modal::panel(w, "link/oauth", &prompt.title, body, buttons);
-    Some(modal::backdrop("link/oauth", panel, |w| {
+    Some(modal::backdrop("link/oauth", w.clear(panel), |w| {
         w.dispatch(Action::Place(PlaceAction::CloseOAuth));
     }))
 }

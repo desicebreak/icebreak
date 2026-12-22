@@ -174,3 +174,35 @@ fn encodes_h264_from_a_cameras_pictures() {
         }
     }
 }
+
+/// VA-API can't tone map, so an HDR screen's picture isn't encoded as if it
+/// were SDR: it fails and says why.
+#[test]
+fn an_hdr_picture_fails_and_says_why() {
+    for (node, capabilities) in gpus() {
+        if !capabilities.has(VideoCodec::H264, Direction::Encode) {
+            continue;
+        }
+        let display = open(&node).unwrap();
+        let (_source, buffer) = test_screen::picture(&display);
+        let mut buffer = std::sync::Arc::into_inner(buffer).unwrap();
+        buffer.color = crate::color::Color::pq(None);
+        let frame = GpuFrame::Dmabuf(DmabufFrame {
+            buffer: std::sync::Arc::new(buffer),
+            orientation: Orientation::default(),
+            hold: Hold::none(),
+        });
+        let mut encoder =
+            VaapiEncoder::new(&node, VideoCodec::H264, (WIDTH, HEIGHT), 30, 2000).unwrap();
+        let error = encoder
+            .encode(&frame, true, &mut Vec::new())
+            .expect_err("an HDR picture encoded");
+        let error = format!("{error:#}");
+        assert!(
+            error.contains("can't tone map"),
+            "{}: {error}",
+            node.label()
+        );
+        eprintln!("{}: {error}", node.label());
+    }
+}

@@ -2,7 +2,13 @@
 //! [`Java_dev_icebreak_IcebreakActivity_initialize`] with what only Java has,
 //! then runs [`start`] when its view is ready.
 
-use std::{mem::ManuallyDrop, path::PathBuf, sync::OnceLock};
+use std::{
+    fs::Permissions,
+    mem::ManuallyDrop,
+    os::unix::fs::PermissionsExt,
+    path::PathBuf,
+    sync::{Once, OnceLock},
+};
 
 use jni::{
     JNIEnv, JavaVM,
@@ -78,6 +84,11 @@ fn start() {
             return;
         }
     };
+    // Android makes `filesDir` 0771, and the Matrix session store takes only
+    // a folder its owner alone can open.
+    if let Err(error) = std::fs::set_permissions(&root, Permissions::from_mode(0o700)) {
+        tracing::warn!(%error, "could not make the data folder private");
+    }
     if let Err(error) = crate::run(root) {
         tracing::error!("Icebreak stopped: {error:#}");
     }
@@ -120,16 +131,21 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
     {
         let _ = BRIDGE.set(Bridge { vm, class });
     }
-    // Lives as long as the process: the libraries keep the pointers.
-    let context = Box::leak(Box::new(context));
-    // SAFETY: the VM and the global reference, which is never dropped, are
-    // valid for as long as the process runs.
-    unsafe {
-        icebreak_audio::audio_io::initialize_android(
-            vm.get_java_vm_pointer().cast(),
-            context.as_obj().as_raw().cast(),
-        );
-    }
+    // Once a process: Android can make a new activity in a running one, and
+    // `ndk-context` takes the context only the first time.
+    static AUDIO: Once = Once::new();
+    AUDIO.call_once(|| {
+        // Lives as long as the process: the libraries keep the pointers.
+        let context = Box::leak(Box::new(context));
+        // SAFETY: the VM and the global reference, which is never dropped, are
+        // valid for as long as the process runs.
+        unsafe {
+            icebreak_audio::audio_io::initialize_android(
+                vm.get_java_vm_pointer().cast(),
+                context.as_obj().as_raw().cast(),
+            );
+        }
+    });
 }
 
 /// Gives `rustls-platform-verifier` the application's context, so a TLS

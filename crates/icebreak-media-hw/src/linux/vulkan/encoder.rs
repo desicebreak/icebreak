@@ -11,11 +11,12 @@ use vulkanalia::{prelude::v1_3::*, vk};
 use super::{
     codec::Frame,
     context::{Context, Want},
-    convert::{Converter, Sampled},
+    convert::{Converter, Sampled, Tone},
     import::Importer,
     preview::Readback,
     record::{self, Encode, Rate},
     session::{SLOTS, Session},
+    settings::Settings,
     upload::Upload,
 };
 use crate::{GpuFrame, HwEncoder, VideoCodec, frame::Shared, linux::nodes::RenderNode};
@@ -48,6 +49,10 @@ pub struct VulkanEncoder {
     fresh: bool,
     applied: Option<Rate>,
     wanted: Rate,
+    /// When the last picture's convert pass was done, to time its encode
+    /// apart from it.
+    #[cfg(feature = "fixtures")]
+    pub(super) converted: std::cell::Cell<Option<std::time::Instant>>,
 }
 
 impl VulkanEncoder {
@@ -66,7 +71,7 @@ impl VulkanEncoder {
             .file_name()
             .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
         let engine = format!("Vulkan Video ({name}, {})", context.name);
-        Self::on(context, engine, codec, size, fps, kbps)
+        Self::on(context, engine, codec, size, fps, kbps, Settings::STREAM)
     }
 
     /// Another encoder on this one's device, of `size` pictures at `fps`
@@ -80,27 +85,21 @@ impl VulkanEncoder {
             size,
             fps,
             kbps,
+            self.session.settings,
         )
     }
 
-    fn on(
+    pub(super) fn on(
         context: Arc<Context>,
         engine: String,
         codec: VideoCodec,
         size: (u32, u32),
         fps: u32,
         kbps: u32,
+        settings: Settings,
     ) -> Result<Self> {
-        let session = Session::new(context.clone(), codec, size)?;
+        let session = Session::new(context.clone(), codec, size, settings)?;
         let converter = Converter::new(context.clone())?;
-        let modes = session.capabilities.encode.rate_control_modes;
-        let mode = [
-            vk::VideoEncodeRateControlModeFlagsKHR::CBR,
-            vk::VideoEncodeRateControlModeFlagsKHR::VBR,
-        ]
-        .into_iter()
-        .find(|mode| modes.contains(*mode))
-        .unwrap_or(vk::VideoEncodeRateControlModeFlagsKHR::DEFAULT);
         Ok(Self {
             codec,
             engine,
@@ -115,11 +114,12 @@ impl VulkanEncoder {
             slot: 0,
             fresh: true,
             applied: None,
+            #[cfg(feature = "fixtures")]
+            converted: Default::default(),
             wanted: Rate {
                 kbps,
                 fps: fps.max(1),
                 gop: KEYFRAME_EVERY,
-                mode,
             },
         })
     }
@@ -264,7 +264,7 @@ impl VulkanEncoder {
             device.reset_fences(&[compute.done, coder.done])?;
             begin(context, compute.buffer)?;
             let (image, sampled, imported) = match source {
-                Source::Imported(image, view) => (image, Sampled::rgb(view), true),
+                Source::Imported(image, view, tone) => (image, Sampled::rgb(view, tone), true),
                 Source::Uploaded(upload, picture) => {
                     if let Some(picture) = picture {
                         upload.record(compute.buffer, picture)?;
@@ -278,7 +278,7 @@ impl VulkanEncoder {
                 compute.buffer,
                 (image, sampled),
                 imported,
-            );
+            )?;
             device
                 .end_command_buffer(compute.buffer)
                 .context("Vulkan didn't record the convert pass")?;
@@ -324,6 +324,8 @@ impl VulkanEncoder {
                 let _ = device.queue_wait_idle(context.encode_queue);
             }
             device.wait_for_fences(&[compute.done], true, u64::MAX)?;
+            #[cfg(feature = "fixtures")]
+            self.converted.set(Some(std::time::Instant::now()));
             sent?;
             device.wait_for_fences(&[coder.done], true, u64::MAX)?;
             // The feedback: where the bitstream starts in the buffer, how long
@@ -362,8 +364,8 @@ impl VulkanEncoder {
 
 /// Where a frame's picture comes from.
 enum Source<'a> {
-    /// A captured DMA-BUF, imported: its image and view.
-    Imported(vk::Image, vk::ImageView),
+    /// A captured DMA-BUF, imported: its image, view and tone mapping.
+    Imported(vk::Image, vk::ImageView, Option<Tone>),
     /// Where a picture in shared memory is uploaded to, and the picture
     /// when it's still to be copied there.
     Uploaded(&'a Upload, Option<&'a Shared<'a>>),
@@ -423,7 +425,7 @@ impl HwEncoder for VulkanEncoder {
     fn encode(&mut self, frame: &GpuFrame, keyframe: bool, out: &mut Vec<u8>) -> Result<bool> {
         let GpuFrame::Dmabuf(frame) = frame;
         let imported = self.importer.get(&frame.buffer)?;
-        let source = Source::Imported(imported.image, imported.view);
+        let source = Source::Imported(imported.image, imported.view, imported.tone);
         self.run(source, keyframe, out)
     }
 

@@ -14,9 +14,13 @@ mod encoder;
 mod formats;
 mod h264;
 mod h265;
+#[cfg(all(test, feature = "vaapi"))]
+pub(crate) mod hdr_tests;
 mod import;
 mod instance;
 mod layers;
+#[cfg(feature = "fixtures")]
+mod measure;
 mod memory;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 mod picture;
@@ -24,6 +28,7 @@ mod preview;
 mod profile;
 mod record;
 mod session;
+mod settings;
 #[cfg(all(test, feature = "vaapi"))]
 mod tests;
 mod upload;
@@ -34,8 +39,12 @@ pub use context::integrated;
 pub use encoder::VulkanEncoder;
 pub use instance::{Keep, keep};
 pub use layers::VulkanLayers;
+#[cfg(feature = "fixtures")]
+pub use measure::offered;
 #[cfg(all(any(test, feature = "fixtures"), feature = "vaapi"))]
 pub use picture::TestPicture;
+#[cfg(feature = "fixtures")]
+pub use settings::Settings;
 
 use crate::{VideoCodec, linux::nodes::RenderNode};
 

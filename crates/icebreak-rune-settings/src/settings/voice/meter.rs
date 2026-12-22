@@ -59,8 +59,11 @@ fn meter_gate(w: &mut Window) {
     let voice = &w.prefs.voice;
     let slider = super::linked(w) && !voice.push_to_talk() && voice.voice_modules.processed();
     let wanted = AVAILABLE || slider || w.areas.settings.mic_test.testing;
+    let testing = w.areas.settings.mic_test.testing;
     match (wanted, w.areas.settings.gate.is_some()) {
-        (true, false) => {
+        // Only the test asks for the microphone; the meter alone waits for
+        // the permission to be there.
+        (true, false) if testing || w.around.desktop().microphone_allowed() => {
             let state = &w.client.state().voice;
             let meter = GateMeter::start(
                 state.microphone.as_deref(),
@@ -92,6 +95,10 @@ pub(super) fn device_changed(w: &mut Window, prefix: &str, _tx: &mut Tx) {
 /// Starts the mic test, as Discord's does: a connected call is deafened
 /// (and so muted) while it runs, unless it already is.
 fn start_test(w: &mut Window) {
+    w.with_microphone(begin_test);
+}
+
+fn begin_test(w: &mut Window) {
     let ready = voice_ready(w);
     let deafened = w.client.state().voice.deafened;
     let test = &mut w.areas.settings.mic_test;

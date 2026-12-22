@@ -69,7 +69,9 @@
             includeNDK = true;
             includeEmulator = emulator;
             includeSystemImages = emulator;
-            systemImageTypes = [ "google_apis" ];
+            # The plain AOSP image: Google's services alone outgrow the little memory
+            # scripts/test-android gives the guest.
+            systemImageTypes = [ "default" ];
             abiVersions = [ "x86_64" ];
           };
           sdkRoot = "${sdk.androidsdk}/libexec/android-sdk";
@@ -114,7 +116,9 @@
             nasm
             # What rune android build runs: Kotlin, and a JDK for keytool.
             jdk17 kotlin
-          ]) ++ [ sdk.androidsdk ];
+          ]) ++ [ sdk.androidsdk ]
+            # Runs testing/fake_discord.ts for scripts/test-android.
+            ++ pkgs.lib.optionals emulator [ pkgs.bun ];
           # Build scripts and proc macros run on the host, with the host's clang.
           CC = "clang";
           CXX = "clang++";

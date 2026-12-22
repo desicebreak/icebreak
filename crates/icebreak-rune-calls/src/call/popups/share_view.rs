@@ -2,7 +2,7 @@
 //! settings' rows and the Go Live or Switch button, which stay in view;
 //! the open setting's choices beside the menu.
 
-use icebreak_model::voice::{StreamAudio, StreamQuality};
+use icebreak_model::voice::{Ceiling, StreamAudio, StreamQuality};
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, SurfaceFit, col, el, row, text};
 
@@ -12,6 +12,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     look::{Look, type_},
+    ui::call::ceiling,
     widgets::{Kind, button, line},
     window::Window,
 };
@@ -37,6 +38,7 @@ fn key_of(setting: Setting) -> &'static str {
         Setting::Audio => "call/share-audio",
         Setting::Resolution => "call/share-resolution",
         Setting::FrameRate => "call/share-fps",
+        Setting::Bitrate => "call/share-bitrate",
     }
 }
 
@@ -163,6 +165,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
             Setting::Audio => tr("Audio"),
             Setting::Resolution => tr("Resolution"),
             Setting::FrameRate => tr("Frame rate"),
+            Setting::Bitrate => tr("Bitrate"),
         };
         let next = (setting != Setting::Audio || share.side != Some(setting)).then_some(setting);
         settings = settings.child(
@@ -186,21 +189,15 @@ pub fn menu(w: &Window, share: &Share) -> El {
             }),
         );
     }
-    if !share.switching {
-        let (hint, quality) = if w.prefs.voice.gpu_encoding.unwrap_or(true) {
-            (
-                tr("Quality preset for the GPU encoder"),
-                share.quality.gpu_high_quality,
-            )
-        } else {
-            (tr("Sharper, at twice the CPU"), share.quality.high_quality)
-        };
+    // A GPU's encoder has one setting. Linux builds always encode on it.
+    let on_cpu = !cfg!(target_os = "linux") && !w.prefs.voice.gpu_encoding.unwrap_or(true);
+    if on_cpu && !share.switching {
         settings = settings.child(popup_row(
             look,
             "call/share-quality",
             tr("Higher quality"),
-            Some(hint.to_owned()),
-            Some(quality),
+            Some(tr("Sharper, at twice the CPU").to_owned()),
+            Some(share.quality.high_quality),
             Some(|w: &mut Window| event(w, Event::HighQuality)),
         ));
     }
@@ -284,6 +281,19 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
                     None,
                     Some(fps == share.quality.fps),
                     Some(move |w: &mut Window| event(w, Event::Fps(fps))),
+                ));
+            }
+        }
+        Setting::Bitrate => {
+            for (at, choice) in Ceiling::ALL.into_iter().enumerate() {
+                let (name, hint) = ceiling(choice);
+                rows = rows.child(popup_row(
+                    look,
+                    format!("call/share-bitrate/{at}"),
+                    tr(name),
+                    Some(tr(hint).to_owned()),
+                    Some(choice == share.quality.ceiling),
+                    Some(move |w: &mut Window| event(w, Event::Bitrate(choice))),
                 ));
             }
         }

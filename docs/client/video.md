@@ -102,17 +102,48 @@ a screen or window through the system's own APIs, without libwebrtc
    picks it and opens a PipeWire remote that has only its stream.
 2. `Stream::connect` takes that node's pictures on a thread running
    PipeWire's loop (the `pipewire` crate). It offers XRGB8888, ARGB8888,
-   XBGR8888 and ABGR8888 as DMA-BUFs in the modifiers the encoder imports
-   (`capture_formats`: Intel's Y and X tiling and rows; rows on other
-   drivers), each a choice the compositor fixates, as PipeWire's DMA-BUF
-   negotiation goes; then the same formats in shared memory, which a
-   compositor takes only when it has no DMA-BUF to give.
+   XBGR8888 and ABGR8888, and their 10-bit forms (XR30, AR30, XB30, AB30),
+   as DMA-BUFs in the modifiers the encoder imports (`capture_formats`:
+   Intel's Y and X tiling and rows; rows on other drivers), each a choice
+   the compositor fixates, as PipeWire's DMA-BUF negotiation goes; then the
+   8-bit formats in shared memory, which a compositor takes only when it has
+   no DMA-BUF to give. Each 10-bit format is offered twice: first asking the
+   compositor to say its transfer and primaries, then without.
 3. Each buffer the compositor fills stays dequeued while it's held: only
    the newest waits for the encoder, and one it replaces, or one the
    encoder lets go of, goes back to the compositor. A DMA-BUF's files are
    copied once per buffer, so the encoder's import of it stays valid.
    Buffers that carry only the cursor, or are marked damaged, go straight
    back.
+
+### HDR screens
+
+Viewers see an SDR picture of an HDR screen: a capture in PQ is tone mapped
+as it's converted, on the GPU, from the captured DMA-BUF (Vulkan Video's
+`tonemap.wgsl`; an SDR capture goes through the pass without it). Light up
+to 0.9 of SDR white (203 cd/m², ITU-R BT.2408) is shown as it is, BT.2020's
+primaries become BT.709's, and what's brighter rolls off along a shoulder
+that reaches white at the content's peak (the output's, or 1000 cd/m² where
+unknown), scaling all three channels together so the hue stays. A Windows
+share on the card follows [the same curve](../discord/go-live.md#sharing-on-the-graphics-card-on-windows),
+counting from the SDR white Windows gives.
+
+Every captured buffer says its colours (`DmabufBuffer::color`), decided once,
+when the format is negotiated (`screencast/colour.rs`):
+
+- Where the compositor says the format's transfer, that stands: PQ is tone
+  mapped, anything else isn't. HLG isn't tone mapped, and is logged.
+- Where it says nothing, a 10-bit DMA-BUF of a whole screen is taken for PQ
+  if that screen shows HDR: compositors such as Hyprland send an HDR
+  screen's PQ without a label. The screen is the output the portal's pick
+  matches, by name, else by place and size, else by pixels where every
+  output of that size agrees, and it shows HDR where the Wayland color
+  management protocol (`wp_color_manager_v1`) describes it as PQ
+  (`screencast/wayland.rs`).
+- Anything else is SDR: an 8-bit capture (a compositor that converts for the
+  screencast, as KWin does, sends SDR in 8 bits), a window, shared memory, a
+  compositor without color management, or an output that can't be told
+  apart. The log says which and why.
 
 A camera is a PipeWire node too. `cameras` lists the nodes the session
 manager makes for V4L2 and libcamera devices (`Video/Source`, role
@@ -192,6 +223,11 @@ test instead.
 `VaapiEncoder` encodes H264 from a screen capture's DMA-BUF through the
 GPU's VA-API driver, with no pixel on the CPU:
 
+An HDR screen can't go this way: video processing tone maps HDR10 video in
+P010, not an RGB screen. A PQ or HLG buffer fails the share, and a screen a
+compositor gives only in 10 bits finds no format offered; both say that
+only Vulkan Video shares such a screen.
+
 1. `prime::import` hands the captured buffer to the driver as a DRM PRIME
    surface: one plane of XRGB8888, ARGB8888, XBGR8888 or ABGR8888 with an
    explicit modifier, imported once per buffer (`Converter` keeps the last
@@ -217,9 +253,25 @@ vulkanalia's bindings (ash's last release predates AV1 encode), on the
 Vulkan device whose render node is the GPU's (`VK_EXT_physical_device_drm`).
 `codec.rs` holds what the codecs share; `h264.rs`, `h265.rs` and `av1.rs`
 each fill in its profile, parameters, rate control and picture information.
-Rate control keeps a 500 ms buffer, as x264's VBV does, so a keyframe takes
-at most half a second of the bitrate: one asked for as a link narrows must
-fit the queue in front of it.
+
+`settings.rs` holds what a share asks of the driver, the same for every GPU,
+with a level or a mode only ever one the driver says it has:
+
+- the first quality level. NVIDIA counts five to seven; the higher ones take
+  up to three times as long for a gain too small to see;
+- low latency tuning, not ultra low, which NVIDIA takes about twice as long
+  over, with bigger keyframes; and the desktop content hint;
+- variable bitrate capped at the target, or constant where the driver has no
+  variable one, or else the driver's own rate control;
+- a 250 ms buffer, half full at the start. A keyframe asked for as a link
+  narrows must fit the queue in front of it, and NVIDIA's bursts at 250 ms
+  are about the size NVENC's are at 500;
+- for AV1, no quantizer index under 8. NVIDIA (620.85.02) can write a key
+  frame at index 1 that no decoder reads, and the lowest indices add bits to
+  what already looks the same.
+
+`testing/measure_vulkan_encode.py` compares other settings with these
+([measuring](../measurements/README.md#the-vulkan-video-encoder)).
 
 1. Each captured buffer is imported once as an image of its DRM modifier
    (`VK_EXT_image_drm_format_modifier`, `VK_EXT_external_memory_dma_buf`),
@@ -230,14 +282,14 @@ fit the queue in front of it.
    after.
 2. A compute pass (`convert.wgsl`, compiled to SPIR-V at build time by
    Rune's WGSL compiler) samples it to the stream's size and writes BT.601
-   NV12 of video's range into a buffer, the columns and rows past the
+   NV12 of video's range into a buffer (a PQ capture tone mapped on the
+   way, as [HDR screens](#hdr-screens) says), the columns and rows past the
    picture repeating its edge to whole 16-pixel blocks; a copy puts the
    planes in the encoder's input picture. A semaphore hands that to the
    encode queue.
 3. The encode queue encodes it: Main profile, each picture after a
-   keyframe predicting from the one before, at a constant bitrate
-   (variable where the driver has no constant one), changed on the next
-   frame without a keyframe; a keyframe every 360 frames and whenever
+   keyframe predicting from the one before, at the bitrate asked, changed on
+   the next frame without a keyframe; a keyframe every 360 frames and whenever
    Discord asks, each after the parameters the driver writes: H264's SPS
    and PPS (CABAC, one slice), H265's VPS, SPS and PPS (one slice segment,
    the largest coding and transform blocks the driver offers, the previous
@@ -325,15 +377,30 @@ pictures as DMA-BUFs, isn't used yet.
 - Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
   FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
 - Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
-  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
+  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`), but for a screen or
+  window Windows x64 shares with NVENC, which stays on the card
+  (`stream_worker/windows_share`).
 - Everyone else's camera in a Discord call, on Linux too: FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video.rs`).
 - Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
-- Windows, macOS, Android and iOS, which have no GPU decoding yet.
+- Windows, macOS, Android and iOS, which have no GPU decoding yet. iOS
+  decodes VP8 alone on the CPU ([iOS](../building.md#ios)).
 
 ## Known gaps
+
+- The HDR share is tested with a test screen giving known PQ values, not with
+  a compositor's own HDR capture.
+- A capture's colours are decided when its format is negotiated: a screen
+  switched into or out of HDR during a share is seen only when the compositor
+  negotiates the format again, or the share restarts.
+- SDR white on an HDR screen is taken to be 203 cd/m², whatever the
+  compositor draws SDR windows at.
+- A compositor that draws HDR into an 8-bit capture without saying so isn't
+  tone mapped.
+- Where the window imports the captured buffers it shows them as they are, so
+  the sharer's own tile of an HDR screen isn't tone mapped.
 
 - NVIDIA decodes no VP9: nvidia-vaapi-driver's pictures drift (step 3),
   and its Vulkan driver's VP9 decoder (`VK_KHR_video_decode_vp9`) isn't

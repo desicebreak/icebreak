@@ -19,7 +19,7 @@ use tokio::{sync::mpsc, time::Instant};
 
 use crate::{
     rtp::{self, Assembler, Codec, Orientation, Packetizer},
-    stream_connection::{Frame, SEND_CODEC, video_attributes},
+    stream_connection::{Frame, SEND_CODEC, client_max_bitrate, video_attributes},
     voice_connection::{Connection, send_json},
 };
 
@@ -120,7 +120,14 @@ impl Sending {
         send_json(
             &mut connection.ws,
             12,
-            video_attributes(ssrc, video, rtx, self.camera.size, self.camera.fps),
+            video_attributes(
+                ssrc,
+                video,
+                rtx,
+                self.camera.size,
+                self.camera.fps,
+                client_max_bitrate(self.camera.size.1).into(),
+            ),
         )
         .await
     }

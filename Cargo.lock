@@ -4951,6 +4951,7 @@ dependencies = [
  "tracing-subscriber",
  "webrtc-sys",
  "windows 0.62.2",
+ "windows-capture",
  "x264-src",
 ]
 
@@ -4972,6 +4973,9 @@ dependencies = [
  "serde_json",
  "tracing",
  "vulkanalia",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-server",
  "x11rb",
 ]
 
@@ -4980,6 +4984,7 @@ name = "icebreak-mobile"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "apple-native-keyring-store",
  "icebreak-audio",
  "icebreak-core",
  "icebreak-discord-api",
@@ -12755,6 +12760,7 @@ dependencies = [
  "wayland-backend",
  "wayland-client",
  "wayland-scanner",
+ "wayland-server",
 ]
 
 [[package]]
@@ -12766,6 +12772,19 @@ dependencies = [
  "proc-macro2",
  "quick-xml",
  "quote",
+]
+
+[[package]]
+name = "wayland-server"
+version = "0.31.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0dde9c29be0f723a573977de51ee455bf3dfa03652730a74f9dd3b337e374d75"
+dependencies = [
+ "bitflags 2.13.2",
+ "downcast-rs 1.2.1",
+ "rustix",
+ "wayland-backend",
+ "wayland-scanner",
 ]
 
 [[package]]
@@ -12937,6 +12956,19 @@ dependencies = [
  "windows-core 0.62.2",
  "windows-future",
  "windows-numerics",
+]
+
+[[package]]
+name = "windows-capture"
+version = "2.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09046acbe9b6d039cde50e8c8178d95bb0f9b33ed7feccc4465dadc5404b31b4"
+dependencies = [
+ "parking_lot 0.12.5",
+ "rayon",
+ "thiserror 2.0.21",
+ "windows 0.62.2",
+ "windows-future",
 ]
 
 [[package]]

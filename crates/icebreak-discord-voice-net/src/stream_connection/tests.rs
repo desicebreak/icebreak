@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn h265_failure_falls_back_to_h264_even_when_av1_was_offered() {
     let size = (320, 180);
-    let shared = Shared::new(size);
+    let shared = Shared::new(size, 0.07);
     let (frames, _) = mpsc::channel(1);
     let (sounds, _) = mpsc::channel(1);
     let sender = StreamSender {
@@ -158,11 +158,54 @@ fn the_encoder_gets_what_resends_leave() {
 #[test]
 fn paces_frames_by_the_target() {
     // A 40 kB frame at 4 Mbit/s goes out at 10 Mbit/s, in 32 ms.
-    assert_eq!(pacing_rate(4_000_000, 40_000, 30), 10_000_000);
+    assert_eq!(pacing_rate(4_000_000, 250, 40_000, 30), 10_000_000);
     // A 200 kB keyframe goes out within two frames, 67 ms at 30 fps,
     // not 160 ms at 2.5 times the target.
-    assert_eq!(pacing_rate(4_000_000, 200_000, 30), 24_000_000);
-    assert_eq!(pacing_rate(4_000_000, 200_000, 60), 48_000_000);
+    assert_eq!(pacing_rate(4_000_000, 250, 200_000, 30), 24_000_000);
+    assert_eq!(pacing_rate(4_000_000, 250, 200_000, 60), 48_000_000);
+    // After a repaired loss, at half that far past the target, but a frame
+    // still goes out within two.
+    assert_eq!(pacing_rate(4_000_000, 125, 10_000, 30), 5_000_000);
+    assert_eq!(pacing_rate(4_000_000, 125, 200_000, 30), 24_000_000);
+    // At the cap, a frame of average size at 60 fps.
+    assert_eq!(pacing_rate(35_000_000, 250, 73_000, 60), 87_500_000);
+    // A 4K keyframe isn't hurried past 100 Mbit/s, where two frames' time
+    // would take 360.
+    assert_eq!(pacing_rate(20_000_000, 250, 1_500_000, 60), 100_000_000);
+}
+
+#[test]
+fn a_backed_up_sender_says_so_and_asks_for_no_keyframe() {
+    let (frames, mut queued) = mpsc::channel(4);
+    let (sounds, _) = mpsc::channel(1);
+    let sender = StreamSender {
+        frames,
+        initial: ((320, 180), 30),
+        sounds,
+        shared: Shared::new((320, 180), 0.07),
+    };
+    let frame = |timestamp| Frame {
+        data: vec![0, 0, 0, 1, 0x41].into(),
+        codec: Codec::H264,
+        timestamp,
+        keyframe: false,
+    };
+    assert!(sender.take_keyframe_request(), "a stream starts with one");
+    for index in 0..4 {
+        assert!(!sender.backed_up(), "{index} frames fit");
+        sender.send(frame(index));
+    }
+    assert!(sender.backed_up());
+    assert!(
+        !sender.take_keyframe_request(),
+        "a picture skipped for the queue leaves nothing missing"
+    );
+    assert!(queued.try_recv().is_ok());
+    assert!(!sender.backed_up(), "and room came back");
+    sender.send(frame(4));
+    // A frame encoded and then dropped leaves those after it broken.
+    sender.send(frame(5));
+    assert!(sender.take_keyframe_request());
 }
 
 #[test]

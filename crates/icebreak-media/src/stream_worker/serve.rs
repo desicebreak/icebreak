@@ -107,6 +107,9 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
         }
         stopper.store(true, Ordering::Relaxed);
     });
+    // While it shares or watches, Windows must not park this process, and its
+    // timer has to wake the pacing every millisecond rather than every 15.6.
+    let _full_speed = icebreak_audio::audio_io::FullSpeed::hold();
     let result = job.and_then(|job| match job {
         Job::Share {
             source,
@@ -116,18 +119,18 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             width,
             height,
             fps,
+            ceiling,
             effort,
             hardware,
-            gpu_effort,
             enhanced_preview,
             gpu,
             engines: found,
         } => {
             #[cfg(not(target_os = "linux"))]
             let _ = (&gpu, found);
-            // Linux encodes on a GPU only, at its own effort.
+            // Linux encodes on a GPU only, which has one setting.
             #[cfg(target_os = "linux")]
-            let _ = (effort, hardware, gpu_effort);
+            let _ = (effort, hardware);
             let fps = share_fps(fps);
             let sink = Sink {
                 writer: Writer::open(&frames)?,
@@ -142,10 +145,11 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 video: None,
                 bounds: (width, height),
                 fps,
+                ceiling,
                 #[cfg(not(target_os = "linux"))]
                 effort,
                 #[cfg(not(target_os = "linux"))]
-                hardware: hardware.then_some(gpu_effort),
+                hardware,
                 enhanced_preview,
                 next_local_preview: None,
                 preview_scratch: Vec::new(),
@@ -171,7 +175,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             #[cfg(not(target_os = "linux"))]
             let shared = match source {
                 Source::TestPattern => test_pattern(sink, &stop, report),
-                source => capture_screen(source, sink, hide_cursor, &stop, report),
+                source => share_screen(source, sink, hide_cursor, &stop, report),
             };
             shared
         }

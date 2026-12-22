@@ -9,10 +9,15 @@ mod dropping;
 mod goes_live_from_the_gpu;
 mod streams_av1_with_viewer;
 mod streams_gpu_codec_until;
+mod streams_in_step;
 
 use dropping::*;
 use streams_av1_with_viewer::*;
 use streams_gpu_codec_until::*;
+
+/// The bits a pixel a frame the streams these tests send take: a share's
+/// Balanced bitrate.
+const BALANCED: f64 = 0.07;
 
 /// A call's audio: the loudest sample heard from each user.
 #[derive(Default)]
