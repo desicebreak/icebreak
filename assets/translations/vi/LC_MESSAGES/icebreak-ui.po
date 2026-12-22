@@ -2269,6 +2269,10 @@ msgstr "Không thể đọc tập tin đã chọn. {}"
 msgid "Couldn't remove the sound. {}"
 msgstr "Không thể xóa âm thanh. {}"
 
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
 msgstr "Không thể lưu âm thanh. {}"

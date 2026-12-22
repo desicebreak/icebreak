@@ -5,7 +5,8 @@
 //! dialog, one at a time. What is chosen comes back as handles, as the
 //! platforms with no paths give them; [`Staging`] gives a handle without a
 //! path a copy, off the window's thread, and what the core does with a
-//! path goes on from there through the pump.
+//! path goes on from there through the pump. A save to such a handle goes
+//! the other way (`saving.rs`).
 
 use std::{collections::VecDeque, path::PathBuf, sync::Arc};
 
@@ -193,6 +194,8 @@ pub struct Dialogs {
     /// Ctrl+V asked for a paste into this composer.
     pub paste: Option<Place>,
     pub staging: Arc<Staging>,
+    /// Attachments being written for handles with no path (`saving.rs`).
+    pub saving: Vec<crate::saving::Saving>,
 }
 
 impl Window {
@@ -253,26 +256,6 @@ impl Window {
             }),
             Ok(None) => {}
             Err(error) => tracing::warn!(%error, "could not show the file dialog"),
-        }
-    }
-
-    /// Where an attachment is to be saved: the backend writes to a path, so
-    /// a place with none (a document provider's) can't take it yet.
-    fn saved_attachment(&mut self, result: FileHandleResult, item: String, index: usize) {
-        self.answered();
-        match result {
-            Ok(Some(handle)) => match handle.path() {
-                Some(path) => {
-                    let path = path.to_owned();
-                    self.dispatch(Action::SaveAttachment { item, index, path });
-                }
-                None => tracing::warn!(
-                    name = handle.name(),
-                    "saving an attachment needs a place with a path"
-                ),
-            },
-            Ok(None) => {}
-            Err(error) => tracing::warn!(%error, "could not show the save dialog"),
         }
     }
 
@@ -340,9 +323,9 @@ pub fn show_settings(ask: SettingsAsk, tx: &mut Tx) {
             match result {
                 Ok(Some(handle)) => match handle.path() {
                     Some(path) => picked(w, purpose, &[path.to_owned()]),
-                    None => {
-                        tracing::warn!(name = handle.name(), "saving needs a place with a path");
-                    }
+                    None => w.save_settings_file(purpose, handle, move |w, path| {
+                        picked(w, purpose, &[path.to_owned()]);
+                    }),
                 },
                 Ok(None) => {}
                 Err(error) => tracing::warn!(%error, "could not show the save dialog"),

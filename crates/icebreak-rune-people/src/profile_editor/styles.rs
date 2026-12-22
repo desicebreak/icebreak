@@ -253,6 +253,14 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
             tr("Profile Effect & Frame"),
             tiles(effect, frame),
         ));
+    // A phone shows them under the card, in its scroll.
+    if w.compact() {
+        return col()
+            .key("profile-editor/styles")
+            .w_full()
+            .fill(look.sidebar)
+            .child(list);
+    }
     col()
         .key("profile-editor/styles")
         .w(SIDE)

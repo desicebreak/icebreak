@@ -97,36 +97,36 @@ pub fn leaving(w: &Window, id: &str) -> El {
     let look = &w.look;
     let address = links::masked(id).unwrap_or(id);
     let report = report(id);
+    let compact = w.compact();
     let mut card = col()
         .key("leaving")
         .w_full()
         .gap(6.0)
         .padding(12.0)
-        .fill(look.raised)
-        .child(
-            text(tr("Leaving Icebreak"))
-                .font(type_::TITLE)
-                .color(look.text),
+        .fill(look.raised);
+    if compact {
+        card = card.w(w.card_width(440.0)).radius(12.0);
+    }
+    let mut parts = vec![
+        text(tr("Leaving Icebreak"))
+            .font(type_::TITLE)
+            .color(look.text),
+        text(tr("This link goes to"))
+            .font(type_::SMALL)
+            .color(look.secondary),
+        text(
+            report
+                .as_ref()
+                .map_or_else(|| links::host(address).to_owned(), |r| r.host.clone()),
         )
-        .child(
-            text(tr("This link goes to"))
-                .font(type_::SMALL)
-                .color(look.secondary),
-        )
-        .child(
-            text(
-                report
-                    .as_ref()
-                    .map_or_else(|| links::host(address).to_owned(), |r| r.host.clone()),
-            )
-            .key("leaving/host")
-            .font(type_::NAME)
-            .color(look.text)
-            .wrap()
-            .selectable(true),
-        );
+        .key("leaving/host")
+        .font(type_::NAME)
+        .color(look.text)
+        .wrap()
+        .selectable(true),
+    ];
     for (index, warning) in report.iter().flat_map(|r| &r.warnings).enumerate() {
-        card = card.child(
+        parts.push(
             text(format!("⚠ {warning}"))
                 .key(format!("leaving/warning/{index}"))
                 .font(type_::NAME)
@@ -138,15 +138,17 @@ pub fn leaving(w: &Window, id: &str) -> El {
                 .radius(6.0),
         );
     }
-    card.child(
-        text(address.to_owned())
-            .font(type_::SMALL)
-            .color(look.secondary)
-            .truncate()
-            .selectable(true)
-            .help(address),
-    )
-    .child(
+    let shown = text(address.to_owned())
+        .font(type_::SMALL)
+        .color(look.secondary)
+        .selectable(true);
+    // With no pointer to hover, a phone shows all of the address.
+    parts.push(if compact {
+        shown.w_full().wrap()
+    } else {
+        shown.truncate().help(address)
+    });
+    w.scrolling(card, "leaving", parts).child(
         rune::row()
             .gap(8.0)
             .child(button(
@@ -172,6 +174,12 @@ pub fn leaving(w: &Window, id: &str) -> El {
                 }),
             )),
     )
+}
+
+/// The question as a phone asks it: a dialog over whatever shows.
+pub fn leaving_dialog(w: &Window, id: &str) -> El {
+    let card = w.clear(leaving(w, id));
+    crate::chrome::modal::backdrop("leaving-over", card, |w| w.leaving = None)
 }
 
 #[cfg(test)]

@@ -138,5 +138,7 @@ pub fn modal(w: &Window, dm: &NewDm) -> El {
             .child(list),
     );
 
-    icebreak_rune_kit::chrome::modal::backdrop("new-dm", modal, |w| w.dispatch(Action::CloseNewDm))
+    icebreak_rune_kit::chrome::modal::backdrop("new-dm", w.clear(modal), |w| {
+        w.dispatch(Action::CloseNewDm)
+    })
 }

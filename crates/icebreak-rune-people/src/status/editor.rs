@@ -177,6 +177,7 @@ pub fn dialog(w: &Window) -> Option<El> {
         ));
     parts.push(foot);
     Some(modal(
+        w,
         "status/dialog",
         460.0,
         panel(

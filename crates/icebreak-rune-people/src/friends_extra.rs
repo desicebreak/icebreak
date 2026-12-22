@@ -231,7 +231,7 @@ pub fn dialog(w: &Window) -> Option<rune::El> {
     );
     Some(icebreak_rune_kit::chrome::modal::backdrop(
         "friends/dialog",
-        panel,
+        w.clear(panel),
         |w| {
             w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
         },

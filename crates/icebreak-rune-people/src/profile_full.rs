@@ -16,7 +16,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     form,
-    profile_kit::modal,
+    profile_kit::{self, modal},
     profile_look,
     profile_look::{Tab, friend_found, mutuals_known, tab_label, tabs, wishlist_note},
     widgets::{Kind, avatar, line, small_button},
@@ -97,6 +97,52 @@ pub fn escape(w: &mut Window) -> bool {
     true
 }
 
+/// The full profile on a phone: Close over one column that scrolls, the
+/// person's card above the tabs.
+fn compact(w: &Window, banner: El, details: El, heads: El, page: El) -> El {
+    let look = &w.look;
+    let card = col()
+        .key("profile-full/card")
+        .w_full()
+        .fill(look.sidebar)
+        .radius(12.0)
+        .clip_rounded(12.0)
+        .child(banner)
+        .child(details);
+    let head = row()
+        .w_full()
+        .px(12.0)
+        .py(8.0)
+        .justify_end()
+        .child(small_button(
+            look,
+            "profile-full/close",
+            tr("Close"),
+            Kind::Plain,
+            close,
+        ));
+    let scrolled = col()
+        .key("profile-full/page")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(
+            col()
+                .w_full()
+                .padding(12.0)
+                .gap(12.0)
+                .child(card)
+                .child(heads)
+                .child(line(look))
+                .child(page),
+        );
+    let body = col().w_full().grow(1.0).min_h(0.0);
+    profile_kit::page(w, "profile-full", body.child(head).child(scrolled))
+}
+
 /// The full profile over the dimmed window, while it's the one open.
 pub fn overlays(w: &Window, out: &mut Vec<El>) {
     let Some(view) = w.client.state().profile.as_ref().filter(|view| view.large) else {
@@ -104,25 +150,6 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     };
     let look = &w.look;
     let (banner, details) = profile::parts(w, view);
-    let side = col()
-        .key("profile-full/card")
-        .w(SIDE)
-        .h_full()
-        .min_h(0.0)
-        .fill(look.sidebar)
-        .radius(12.0)
-        .clip_rounded(12.0)
-        .child(banner)
-        .child(
-            col()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(details),
-        );
     let tab = shown(w, view);
     let known = mutuals_known(view);
     let mut heads = row().w_full().gap(16.0).flex_wrap();
@@ -152,6 +179,29 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
                 })),
         );
     }
+    if w.compact() {
+        out.push(compact(w, banner, details, heads, page(w, view, tab)));
+        return;
+    }
+    let side = col()
+        .key("profile-full/card")
+        .w(SIDE)
+        .h_full()
+        .min_h(0.0)
+        .fill(look.sidebar)
+        .radius(12.0)
+        .clip_rounded(12.0)
+        .child(banner)
+        .child(
+            col()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(details),
+        );
     let right = col()
         .w_full()
         .grow(1.0)
@@ -184,6 +234,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
                 .child(page(w, view, tab)),
         );
     out.push(modal(
+        w,
         "profile-full",
         WIDTH,
         row()

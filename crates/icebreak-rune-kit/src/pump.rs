@@ -57,6 +57,9 @@ pub enum Inbound {
     ModalFiles(usize, Vec<PathBuf>),
     /// Files a Settings page's dialog opened, by what it asked them for.
     SettingsFiles(crate::ui::settings::Purpose, Vec<PathBuf>),
+    /// A file a Settings page saved couldn't be written to where it was
+    /// asked, and why.
+    SettingsSaveFailed(crate::ui::settings::Purpose, String),
     /// A picture ready for the clipboard, as the PNG that Copy puts there.
     CopyPicture(rune::ClipboardImage),
     /// A staged image's thumbnail preview finished decoding.

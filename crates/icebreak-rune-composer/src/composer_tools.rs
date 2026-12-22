@@ -405,7 +405,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 )),
         );
 
-    backdrop("poll-draft", modal, |w| {
+    backdrop("poll-draft", w.clear(modal), |w| {
         w.dispatch(Action::ClosePollDraft);
     })
 }

@@ -138,7 +138,7 @@ pub fn select_modal(w: &Window, menu: &SelectMenu) -> El {
         .child(line(look))
         .child(footer);
 
-    backdrop("select", modal, |w| {
+    backdrop("select", w.clear(modal), |w| {
         w.dispatch(Action::Overlay(OverlayAction::CloseSelect));
     })
 }
@@ -224,7 +224,7 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
                     }),
                 )),
         );
-    backdrop("bot-modal", box_el, |w| {
+    backdrop("bot-modal", w.clear(box_el), |w| {
         w.dispatch(Action::Overlay(OverlayAction::CloseModal));
     })
 }

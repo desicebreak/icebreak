@@ -487,19 +487,28 @@ The pages, from the bottom:
   `panel_open` too. Each panel's own titled header
   starts with Back (`.children(w.back_lead())`, nothing on the desktop); a new
   panel header does the same.
-- **A dialog** shows as a card over the page on the desktop and as a page
-  when its card comes from `kit::modal_card`: the window under the safe area.
-  Dialogs with a fixed size use `kit::modal_card` (the new-DM, poll, select,
-  bot-form and add-people dialogs); the others are cards narrowed to the window
-  (`Window::card_width` and `card_height`): the picker, reactions, the
-  switcher, Forward, MFA, the person dialog, and the server and channel
-  settings' dialogs. A new dialog uses one or the other.
+- **A dialog** never draws wider than the window, scrolls where it is taller
+  than what shows, and can be closed without a keyboard. It takes one of
+  these forms, and a new dialog uses one of them:
+  - a page under the safe area: `kit::modal_card` (the new-DM, poll, select,
+    bot-form and add-people dialogs), or `profile_kit::page`, which
+    `profile_kit::modal` becomes on a phone (Manage Accounts, the username,
+    status and name-style dialogs) and which Edit Profile and the full
+    profile lay out in one column with Close over it;
+  - a card narrowed to the window (`Window::card_width`, `card_height`),
+    its middle scrolling between the title and the buttons
+    (`Window::scrolling`, as `modal::panel` and the server dialogs' frame
+    do) and kept clear of the system's bars and keyboard (`Window::clear`).
+
+  A link's question (`link_tip::leaving`) takes the composer's place on the
+  desktop; on a phone, where a panel may have the page, it is a dialog over
+  everything, with the whole address shown.
 - **Settings, Server Settings and Channel Settings** are two pages under a Back
   bar (`view::mobile::sections`): the list of sections, then the chosen
   section's page. A section row sets `mobile.detail` (`show_section` for
   Settings), and Back returns to the list through each screen's own Escape
-  (`mobile_detail_back`), then closes the screen. Keybinds and Window are not
-  listed on a phone. A server's unsaved changes stay in its draft while its
+  (`mobile_detail_back`), then closes the screen. Keybinds, Window and Games
+  are not listed on a phone. A server's unsaved changes stay in its draft while its
   list shows, and leaving still nudges the bar once the list is left.
 - **A menu** (`crates/icebreak-rune-people/src/menu`) is a sheet from the bottom with the rows across the
   window, 44 points high; a row's submenu replaces the rows under a Back row,
@@ -528,19 +537,27 @@ declines: Android hands the system's Back to Rune only when the window has a
 handler, and a declined gesture falls back to Escape.
 
 **Permissions** (`permissions.rs`). On a phone the microphone's is asked
-before the first call: the actions that join or unmute, a click on a voice
-channel and calling someone included (`Window::opens_microphone`), wait in
-`Window::dispatch` while `Desktop::ask_microphone` shows the system's
-prompt, then go ahead on `Heard::Microphone`, allowed or not, since the core
-already says "Check permissions" when the microphone won't open. Notifications'
+before it is first opened: the actions that join or unmute, a click on a
+voice channel and calling someone included, and recording a voice message
+(`Window::opens_microphone`), wait in `Window::dispatch`, and the mic test in
+`Window::with_microphone`, while `Desktop::ask_microphone` shows the system's
+prompt. They go ahead on `Heard::Microphone`, allowed or not, since the core
+and the Voice page already say when the microphone won't open. The Voice
+page's meter alone asks nothing and waits until it is allowed. Notifications'
 (Android 13 and later) is asked once an account is linked, through
 `rune_notify::request_permission`. `icebreak-mobile` implements the prompt in
 `IcebreakActivity` and forwards the answers; `rune_notify` asks through the
 activity, which `initialize` hands it (`rune_notify::android::init`) and
 `onDestroy` takes back, and without it no dialog shows.
 
-Tests are in `src/tests/mobile_*.rs`, at 390×844. Screenshots at that size:
-`ICEBREAK_RUNE_ARGS="--snap shot.png --settle --size 390x844"
+**Saving.** A phone's file picker may give a handle with no path (Android's
+documents). An attachment or an exported theme is then written into the
+window's staging folder and streamed into the handle (`saving.rs`).
+
+Tests are in `src/tests/mobile_*.rs` and `mobile_fit/`, at 390×844:
+`mobile_fit` opens the dialogs and pages and fails on whatever hangs past an
+edge or can't be closed. A new dialog gets a case there. Screenshots at
+that size: `ICEBREAK_RUNE_ARGS="--snap shot.png --settle --size 390x844"
 ./target/fast/icebreak --preview`, in a build with `icebreak-rune/tooling`.
 
 ## Still to port

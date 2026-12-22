@@ -2269,6 +2269,10 @@ msgstr "選択したファイルを読み込めません。{}"
 msgid "Couldn't remove the sound. {}"
 msgstr "音を削除できませんでした。{}"
 
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
 msgstr "音を保存できませんでした。{}"

@@ -138,6 +138,10 @@ impl WindowKeys for Window {
         if self.plugin_escape() || self.escape_video_fullscreen() {
             return true;
         }
+        // A phone's link question is over everything, so it goes first.
+        if self.compact() && self.leaving.take().is_some() {
+            return true;
+        }
         if std::mem::take(&mut self.friends.menu_open) {
             return true;
         }

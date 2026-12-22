@@ -42,17 +42,17 @@ pub fn panel(w: &Window, key: &str, title: &str, body: Vec<El>, buttons: Vec<El>
         .radius(12.0)
         .fill(look.raised)
         .child(text(title.to_owned()).font(type_::TITLE).color(look.text));
-    for part in body {
-        card = card.child(part);
+    card = w.scrolling(card, key, body);
+    let mut foot = row()
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(el().grow(1.0))
+        .children(buttons);
+    if w.compact() {
+        foot = foot.flex_wrap();
     }
-    card.child(
-        row()
-            .w_full()
-            .gap(8.0)
-            .items_center()
-            .child(el().grow(1.0))
-            .children(buttons),
-    )
+    card.child(foot)
 }
 
 /// A paragraph of a dialog.

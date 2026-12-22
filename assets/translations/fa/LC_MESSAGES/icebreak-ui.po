@@ -2271,6 +2271,10 @@ msgstr "نمی‌توان فایل انتخاب‌شده را خواند. {}"
 msgid "Couldn't remove the sound. {}"
 msgstr "نمی‌توان صدا را حذف کرد. {}"
 
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
 msgstr "نمی‌توان صدا را ذخیره کرد. {}"

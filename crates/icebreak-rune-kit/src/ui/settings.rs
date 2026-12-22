@@ -115,7 +115,9 @@ impl Section {
                     !(icebreak_app_state::state::network_taps().settings)(Network::of_info(info))
                         .is_empty()
                 }),
-            Self::Discord | Self::Games | Self::ConnectedApps => !state.preview,
+            Self::Discord | Self::ConnectedApps => !state.preview,
+            // Nor does it run the games this page finds.
+            Self::Games => !state.preview && !w.compact(),
             Self::Profiles => {
                 !state.preview
                     && (state.discord().linked || state.servers.iter().any(|s| s.discord))

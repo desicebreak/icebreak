@@ -114,7 +114,7 @@ pub fn view(w: &Window) -> Option<El> {
         format!("Clear Filters ({count})")
     };
     let changed = filters.changed(in_server);
-    let foot = row()
+    let mut foot = row()
         .w_full()
         .gap(8.0)
         .items_center()
@@ -140,6 +140,9 @@ pub fn view(w: &Window) -> Option<El> {
             Kind::Primary,
             changed.then_some(Window::apply_filters as fn(&mut Window)),
         ));
+    if w.compact() {
+        foot = foot.flex_wrap();
+    }
     let head = row()
         .w_full()
         .items_center()
@@ -163,10 +166,10 @@ pub fn view(w: &Window) -> Option<El> {
                 .child(rune::icon(&icons::X, 18.0).color(look.secondary))
                 .on_press(close),
         );
-    let card = col()
+    let mut card = col()
         .key("search/filters")
-        .w(WIDTH)
-        .padding(24.0)
+        .w(w.card_width(WIDTH))
+        .padding(if w.compact() { 16.0 } else { 24.0 })
         .gap(20.0)
         .radius(12.0)
         .fill(look.raised)
@@ -182,13 +185,17 @@ pub fn view(w: &Window) -> Option<El> {
                 .child(fields),
         )
         .child(foot);
-    let dialog = modal::backdrop("search/filters", card, close);
+    // A phone's card is no taller than what shows: the fields scroll.
+    if w.compact() {
+        card = card.max_h(w.card_height(f32::MAX)).min_h(0.0);
+    }
+    let dialog = modal::backdrop("search/filters", w.clear(card), close);
     if !filters.too_long {
         return Some(dialog);
     }
     let note = col()
         .key("search/filters/long")
-        .w(440.0)
+        .w(w.card_width(440.0))
         .padding(24.0)
         .gap(12.0)
         .radius(12.0)
@@ -214,7 +221,7 @@ pub fn view(w: &Window) -> Option<El> {
             .h_full()
             .absolute(0.0, 0.0)
             .child(dialog)
-            .child(modal::backdrop("search/filters/long", note, |w| {
+            .child(modal::backdrop("search/filters/long", w.clear(note), |w| {
                 w.filters_event(Event::Back);
             })),
     )
