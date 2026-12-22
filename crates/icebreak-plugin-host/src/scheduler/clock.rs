@@ -10,6 +10,9 @@ use std::time::Instant;
 /// nobody a core, and the parent stops waiting for a hook at its own deadline.
 const STARVED: u32 = 10;
 
+/// The shortest wait before a call out of wall time is looked at again.
+const SOONEST: Duration = Duration::from_millis(1);
+
 impl Running {
     /// When the watchdog next looks at this call, which is in the past when it
     /// is overdue, or `None` while it hasn't started.
@@ -31,13 +34,15 @@ impl Running {
         if left.is_zero() || last <= now {
             return Some(due);
         }
-        Some((now + left).min(last))
+        // Never sooner than this: a call preempted with a sliver of its budget
+        // left would otherwise have the watchdog spin until it runs again.
+        Some((now + left.max(SOONEST)).min(last))
     }
 }
 
 /// The processor time one thread takes, readable from any other: what it had
 /// taken when this was made, and where to look again.
-pub(super) struct ThreadClock {
+pub(crate) struct ThreadClock {
     source: Source,
     started: Duration,
 }
@@ -45,7 +50,7 @@ pub(super) struct ThreadClock {
 impl ThreadClock {
     /// The calling thread's, or `None` where a thread's time can't be read from
     /// another: the wall clock is then all there is.
-    pub(super) fn current() -> Option<ThreadClock> {
+    pub(crate) fn current() -> Option<ThreadClock> {
         let source = Source::current()?;
         let started = source.read()?;
         Some(ThreadClock { source, started })
@@ -53,7 +58,7 @@ impl ThreadClock {
 
     /// What the thread has taken since. A thread that can't be read any more
     /// reads as having used up everything, so a deadline still ends its call.
-    pub(super) fn used(&self) -> Duration {
+    pub(crate) fn used(&self) -> Duration {
         self.source
             .read()
             .map_or(Duration::MAX, |now| now.saturating_sub(self.started))

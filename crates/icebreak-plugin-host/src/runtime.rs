@@ -12,6 +12,7 @@ mod heap;
 pub(crate) mod host;
 pub(crate) mod kept;
 pub(crate) mod settle;
+mod stop;
 #[cfg(test)]
 mod tests;
 mod vm;

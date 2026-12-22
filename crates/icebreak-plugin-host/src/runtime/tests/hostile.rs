@@ -12,6 +12,15 @@ use icebreak_plugin_api::message::{Fault, FaultKind, FromHelper};
 use super::super::JsBackend;
 use crate::backend::{Backend, LoadSpec};
 
+/// What `run` answers, or a failure naming the script that never came back.
+fn within<T: Send + 'static>(name: &str, run: impl FnOnce() -> T + Send + 'static) -> T {
+    let (done, answered) = mpsc::channel();
+    thread::spawn(move || done.send(run()));
+    answered
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap_or_else(|_| panic!("{name} never came back"))
+}
+
 struct Rig {
     dir: TempDir,
     backend: Arc<JsBackend>,
@@ -57,7 +66,10 @@ impl Rig {
             }
         });
         let started = Instant::now();
-        let answer = self.backend.invoke(&plugin, "go", b"");
+        // On a thread of its own: a script that gets past its deadline fails
+        // here rather than hanging the tests.
+        let backend = Arc::clone(&self.backend);
+        let answer = within(name, move || backend.invoke(&plugin, "go", b""));
         let took = started.elapsed();
         let _ = done.send(());
         timer.join().unwrap();
@@ -97,12 +109,59 @@ fn runaway_code_stops_at_its_deadline() {
     }
 }
 
+/// QuickJS answers an interrupt raised inside a promise's own machinery with a
+/// rejection, and a full heap leaves no room for the error that says stop.
+#[test]
+fn no_script_swallows_its_deadline() {
+    let rig = Rig::new();
+    for (name, body) in [
+        ("executor", "for (;;) new Promise(() => { for (;;) {} })"),
+        (
+            "hidden-executor",
+            "const P = (async () => {})().constructor; for (;;) new P(() => { for (;;) {} })",
+        ),
+        (
+            "thenable",
+            "for (;;) Promise.resolve({ get then() { for (;;) {} } })",
+        ),
+        (
+            "thenable-jobs",
+            "const t = { then(resolve) { resolve(t); for (;;) {} } }; Promise.resolve(t)",
+        ),
+        (
+            "iterable",
+            "for (;;) Promise.all({ [Symbol.iterator]() { for (;;) {} } })",
+        ),
+        (
+            "caught-executor",
+            "for (;;) try { new Promise(() => { for (;;) {} }) } catch {}",
+        ),
+        (
+            "full-heap",
+            "let held = null;
+             try { for (;;) held = { held } } catch {}
+             try { for (;;) held = [held] } catch {}
+             for (;;) { try { for (;;) {} } catch {} }",
+        ),
+    ] {
+        let (answer, took) = rig.run(name, body);
+        assert!(took < Duration::from_secs(1), "{name} took {took:?}");
+        assert!(answer.is_err(), "{name}: {answer:?}");
+    }
+}
+
 #[test]
 fn a_script_that_never_finishes_loading_is_refused() {
-    let started = Instant::now();
-    let fault = Rig::new().load("endless", "for (;;) {}").unwrap_err();
-    assert_eq!(fault.kind, FaultKind::BadModule, "{fault:?}");
-    assert!(started.elapsed() < Duration::from_secs(1));
+    for (name, source) in [
+        ("endless", "for (;;) {}"),
+        (
+            "endless-executor",
+            "for (;;) new Promise(() => { for (;;) {} })",
+        ),
+    ] {
+        let fault = within(name, move || Rig::new().load(name, source).unwrap_err());
+        assert_eq!(fault.kind, FaultKind::BadModule, "{name}: {fault:?}");
+    }
 }
 
 #[test]

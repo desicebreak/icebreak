@@ -255,7 +255,7 @@ impl Store {
             .with_context(|| format!("could not create {}", store.display()))?;
         let directory = store.join(address);
         // At the names its manifest gives them, not names of this side's
-        // choosing: `module` reads `manifest.js` beside `manifest.toml`, so a
+        // choosing: `module` reads the entry beside `manifest.toml`, so a
         // plugin whose module is `ping.js` has to find a `ping.js` there.
         let (module_name, icon_name) = names(package);
         if directory.join(MANIFEST_FILE).is_file()

@@ -32,11 +32,15 @@ its deadline and its globals. Three things follow:
   [its own processor time](host.md#the-two-lanes). One built-in call, such as a
   search through a huge string, runs to its end before the flag is seen: it can
   hold that plugin's worker, and nothing else.
+- **No way past it.** A `catch` or `finally` takes no interrupt, but a promise's
+  own machinery answers one with a rejection, and a full heap has no room for the
+  error. So once the flag is set the VM is given no stack for another call and
+  room for that one error (`stop.rs`), and no further promise job starts.
 - **Stack.** 512 KiB, a quarter of the worker thread's, so endless recursion is an
   error the plugin gets and not a crash.
 - **Loading.** The helper runs a script's top level once with no host behind it,
-  to learn which handlers it registers, and stops it after 250 ms. Host calls made
-  there answer `"unsupported"`: work belongs in `activate`.
+  to learn which handlers it registers, and stops it after 250 ms of processor
+  time. Host calls made there answer `"unsupported"`: work belongs in `activate`.
 
 An install only parses a script (`check_syntax`). None of it runs before the
 person has turned the plugin on.

@@ -6,11 +6,30 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rquickjs::allocator::{Allocator, RustAllocator};
 
+/// What a full heap is given for the error an interrupt throws and its
+/// backtrace.
+const ERROR_BYTES: usize = 64 * 1024;
+
 /// Rust's allocator, counting what one runtime holds and refusing what would
 /// go past its limit: QuickJS's own limit is off beside a custom allocator.
 pub(super) struct Counted {
-    pub(super) held: Arc<AtomicUsize>,
-    pub(super) limit: usize,
+    held: Arc<AtomicUsize>,
+    limit: usize,
+    /// How far past the limit an interrupt has let it go.
+    ceiling: Arc<AtomicUsize>,
+}
+
+/// The way to give one runtime's heap room while the runtime owns its allocator.
+pub(super) struct Room {
+    held: Arc<AtomicUsize>,
+    ceiling: Arc<AtomicUsize>,
+}
+
+impl Room {
+    pub(super) fn for_the_error(&self) {
+        let ceiling = self.held.load(Ordering::Relaxed) + ERROR_BYTES;
+        self.ceiling.store(ceiling, Ordering::Relaxed);
+    }
 }
 
 // SAFETY: every operation is RustAllocator's own; only a count is kept beside.
@@ -59,8 +78,24 @@ unsafe impl Allocator for Counted {
 }
 
 impl Counted {
+    pub(super) fn new(held: Arc<AtomicUsize>, limit: usize) -> Counted {
+        Counted {
+            held,
+            limit,
+            ceiling: Arc::default(),
+        }
+    }
+
+    pub(super) fn room(&self) -> Room {
+        Room {
+            held: Arc::clone(&self.held),
+            ceiling: Arc::clone(&self.ceiling),
+        }
+    }
+
     fn fits(&self, more: usize) -> bool {
-        self.held.load(Ordering::Relaxed).saturating_add(more) <= self.limit
+        let limit = self.limit.max(self.ceiling.load(Ordering::Relaxed));
+        self.held.load(Ordering::Relaxed).saturating_add(more) <= limit
     }
     fn took(&self, ptr: *mut u8) -> *mut u8 {
         if !ptr.is_null() {

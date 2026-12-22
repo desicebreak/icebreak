@@ -4,7 +4,6 @@
 use std::ffi::CString;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
 
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::HostCall;
@@ -14,7 +13,7 @@ use rquickjs::{Runtime, TypedArray, context::EvalOptions, qjs};
 
 use super::answer::{bad_module, shown, summarize};
 use super::heap::Counted;
-use super::host;
+use super::{host, stop};
 use crate::backend::LoadSpec;
 
 const PRELUDE: &str = include_str!("prelude.js");
@@ -24,10 +23,6 @@ const DISPATCH: &str = "__icebreak_dispatch";
 
 /// What a runaway recursion may use of a worker's 2 MiB stack.
 const STACK_BYTES: usize = 512 * 1024;
-
-/// How long a script's top level may run while loading, where no watchdog
-/// times it.
-const LOAD_TIME: Duration = Duration::from_millis(250);
 
 pub(super) struct Instance {
     pub(super) first_call: u64,
@@ -83,21 +78,18 @@ impl Instance {
         let plugin = &spec.plugin;
         let first_call = host::first_unissued_call();
         let made = |error: rquickjs::Error| bad_module(format!("`{plugin}` got no VM: {error}"));
-        let runtime = Runtime::new_with_alloc(Counted {
-            held: Arc::clone(held),
-            limit: spec.memory_pages as usize * 65_536,
-        })
-        .map_err(made)?;
+        let heap = Counted::new(Arc::clone(held), spec.memory_pages as usize * 65_536);
+        let room = heap.room();
+        let runtime = Runtime::new_with_alloc(heap).map_err(made)?;
         runtime.set_max_stack_size(STACK_BYTES);
-        let stop = Arc::clone(&cancel);
-        let until = channel.is_none().then(|| Instant::now() + LOAD_TIME);
-        runtime.set_interrupt_handler(Some(Box::new(move || {
-            if until.is_some_and(|until| Instant::now() >= until) {
-                stop.store(true, Ordering::Relaxed);
-            }
-            stop.load(Ordering::Relaxed)
-        })));
         let context = Context::full(&runtime).map_err(made)?;
+        stop::install(
+            &runtime,
+            &context,
+            Arc::clone(&cancel),
+            room,
+            channel.is_none(),
+        );
         context.with(|ctx| {
             let run = || -> rquickjs::Result<()> {
                 let calls = channel.cloned();
@@ -136,6 +128,10 @@ impl Instance {
                 let mut options = EvalOptions::default();
                 options.filename = Some("plugin.js".to_owned());
                 ctx.eval_with_options::<(), _>(source, options)?;
+                // A promise may have answered the cancel with a rejection.
+                if cancel.load(Ordering::Relaxed) {
+                    return Err(thrown(&ctx, "out of time"));
+                }
                 // A script that replaces it breaks only itself.
                 ctx.globals().set(DISPATCH, dispatch)
             };
@@ -164,7 +160,7 @@ impl Instance {
                     .get::<_, Function<'_>>(DISPATCH)?
                     .call((export, text))?;
                 // Work a promise left: the call isn't over until it ran.
-                let _ = ctx.drain_jobs();
+                stop::run_jobs(&ctx, &self.cancel);
                 if self.cancel.load(Ordering::Relaxed) {
                     return Err(thrown(&ctx, "out of time"));
                 }

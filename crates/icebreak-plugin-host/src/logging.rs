@@ -34,7 +34,7 @@ use icebreak_plugin_api::message::{FromHelper, LogLevel, LogRecord};
 /// that logged in large print would pin the frame on its way to the parent and
 /// the parent's ring: hundreds of megabytes for a page that shows a few dozen
 /// short lines. The text is cut where each record is made, from a tracing event
-/// here and from a `icebreak.post` in the runtime. The rest of the record travels as
+/// here and from an `icebreak.post` in the runtime. The rest of the record travels as
 /// it was.
 pub const MAX_LINE_BYTES: usize = 4 << 10;
 

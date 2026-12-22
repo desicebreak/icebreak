@@ -53,7 +53,7 @@ mod resume;
 mod shared;
 mod state;
 
-use clock::ThreadClock;
+pub(crate) use clock::ThreadClock;
 use job::*;
 use shared::*;
 pub use state::*;

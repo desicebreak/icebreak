@@ -123,7 +123,7 @@ pub enum Report {
         rev: String,
         /// `icebreak-plugin.toml`'s text, exactly as the repository holds it.
         manifest: String,
-        /// The QuickJS entry module, written under the temporary directory; `null`
+        /// The entry module, written under the temporary directory; `null`
         /// for a plugin that only sets tweaks, commands or settings.
         entry: Option<String>,
         /// The icon, when the manifest names one and it was read.
