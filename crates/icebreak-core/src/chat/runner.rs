@@ -106,6 +106,22 @@ pub async fn run(
     mut commands: UnboundedReceiver<Command>,
     events: UnboundedSender<Event>,
 ) {
+    serve(runtime, root, networks, which, &mut commands, &events).await;
+    // Refuse commands before the events end: whoever sees them end, on another
+    // thread, can't have a command still taken. Left to drop, a parameter
+    // declared later goes first, so the events would end first.
+    commands.close();
+}
+
+/// Runs the sessions until the window drops its commands or all have ended.
+async fn serve(
+    runtime: Arc<BackgroundRuntime>,
+    root: PathBuf,
+    networks: Networks,
+    which: Which,
+    commands: &mut UnboundedReceiver<Command>,
+    events: &UnboundedSender<Event>,
+) {
     // The network the window signs in with: the one signing in, or the
     // first with an account to restore.
     let window = match &which {

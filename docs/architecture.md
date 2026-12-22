@@ -583,7 +583,8 @@ network's session signs out: the others run on. In the app
 and what was under way in them; where it was the window's account, the Discord
 account linked beside it takes the window and its card. Only once no account is
 left does the state reset to the sign-in screen. The backend ends once every
-session has ended, signed out or failed, and then the voice thread stops.
+session has ended, signed out or failed; then the voice thread stops, and it
+refuses further commands before its events end.
 Discord's session beside another network's doesn't end as it signs out; it
 waits for an account to be linked.
 
