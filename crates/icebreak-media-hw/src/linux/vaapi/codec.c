@@ -125,8 +125,6 @@ void ice_va_release(AVFrame* frame) {
     av_frame_free(&frame);
 }
 
-/* One complete RTP access unit. FFmpeg needs zero padding beyond the
- * packet and may retain a reference after this call returns. */
 static void signal_of(const AVFrame* frame, IceSignal* signal) {
     signal->transfer = frame->color_trc;
     signal->primaries = frame->color_primaries;
@@ -144,6 +142,8 @@ static void signal_of(const AVFrame* frame, IceSignal* signal) {
     }
 }
 
+/* One complete RTP access unit. FFmpeg needs zero padding beyond the
+ * packet and may retain a reference after this call returns. */
 int ice_va_decode(IceCodec* c, const uint8_t* bytes, int len, AVFrame** out, uint32_t* surface, uint32_t* dims,
                   int* changed, IceSignal* signal) {
     c->refused = NULL;
