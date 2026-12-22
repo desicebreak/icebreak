@@ -9,7 +9,7 @@ use icebreak_model::emoji;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, Key, KeyEvent, Tx, col, row, text};
 
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{emoji_fonts, look::type_, window::Window};
 
 /// The most emoji a `:name` suggests.
 const MOST: usize = 10;
@@ -47,7 +47,7 @@ impl WindowChromeEmojiSuggest for Window {
             return true;
         };
         let sets = self.client.app.chat_usable_emoji();
-        let found = emoji::suggestions(&name, &sets, |_| true, MOST);
+        let found = emoji::suggestions(&name, &sets, emoji_fonts::draws, MOST);
         let pictures: Vec<Option<String>> = found
             .iter()
             .map(|found| {

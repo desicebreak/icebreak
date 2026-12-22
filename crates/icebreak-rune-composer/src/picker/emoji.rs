@@ -7,6 +7,7 @@ use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, PickerAction};
 use icebreak_model::{chat::CustomEmoji, emoji as names, ids};
 use icebreak_rune_kit::{
+    emoji_fonts::{self, draws},
     icons,
     look::{Look, type_},
     pictures,
@@ -34,7 +35,7 @@ pub fn view(w: &Window) -> (El, El) {
     );
     let tone = w.prefs.get::<u8>("emoji_skin_tone").unwrap_or_default();
     let search = super::tools::emoji_bar(w, search, tone);
-    let query = w.picker.emoji_query.text.trim().to_ascii_lowercase();
+    let query = w.picker.emoji_query.text.trim().to_lowercase();
     let sets = w.client.app.emoji_sets();
     let by_id: HashMap<_, _> = sets
         .iter()
@@ -108,7 +109,10 @@ pub fn view(w: &Window) -> (El, El) {
             let mut shown = false;
             for key in &keys {
                 let tile = if let Some(glyph) = names::unicode_glyph(key) {
-                    first.get_or_insert_with(|| describe(names::with_tone(glyph, tone), None));
+                    if !draws(glyph) {
+                        continue;
+                    }
+                    first.get_or_insert_with(|| describe(emoji_fonts::toned(glyph, tone)));
                     unicode_tile(look, glyph, glyph, &favorites, prefix, tone)
                 } else if let Some(e) = key.rsplit_once(':').and_then(|(_, id)| by_id.get(id)) {
                     first.get_or_insert_with(|| format!("custom/{}", e.id));
@@ -160,15 +164,13 @@ pub fn view(w: &Window) -> (El, El) {
     let mut sections = Vec::new();
     let mut count = 0;
     let before = grid.sections();
-    for (at, group) in names::picker::groups().iter().enumerate() {
+    for (at, group) in names::picker::groups(draws).iter().enumerate() {
         let entries = group.matching(&query);
         if entries.is_empty() {
             continue;
         }
         if let Some(entry) = entries.first() {
-            first.get_or_insert_with(|| {
-                describe(names::with_tone(entry.glyph, tone), Some(entry.name))
-            });
+            first.get_or_insert_with(|| describe(emoji_fonts::toned(entry.glyph(), tone)));
         }
         let icon = icons::draw(grid::category_icon(at), grid::ICON, grid.ink(w));
         grid = grid.shortcut(w, tr(group.title), icon, format!("picker/unicode/{count}"));
@@ -205,9 +207,9 @@ pub fn view(w: &Window) -> (El, El) {
                     let mut line = row().w_full().h(48.);
                     let offset = (index - start - 1) * columns;
                     for e in entries.iter().skip(offset).take(columns) {
-                        line = line.child(unicode_tile(
-                            &w.look, e.glyph, e.name, &favorites, "uni", tone,
-                        ));
+                        let (glyph, name) = (e.glyph(), e.name());
+                        line =
+                            line.child(unicode_tile(&w.look, glyph, name, &favorites, "uni", tone));
                     }
                     line
                 },
@@ -294,12 +296,12 @@ fn unicode_tile(
     tone: u8,
 ) -> El {
     let stored = favorites.get(glyph).cloned();
-    let unnamed = name == glyph;
-    let glyph = names::with_tone(glyph, tone);
+    let glyph = emoji_fonts::toned(glyph, tone);
+    let shown = names::shortcode(glyph);
     let button = row()
         .key(format!("picker/emoji/{prefix}/{name}"))
-        .label(name)
-        .help(name)
+        .label(shown.as_str())
+        .help(shown.as_str())
         .focusable(true)
         .on_press(move |w: &mut Window, tx: &mut Tx| w.pick_emoji(glyph, tx))
         .child(
@@ -321,21 +323,12 @@ fn unicode_tile(
             }
         },
     );
-    tile(
-        look,
-        button,
-        star,
-        describe(glyph, (!unnamed).then_some(name)),
-    )
+    tile(look, button, star, describe(glyph))
 }
 
-/// What the footer says of a Unicode emoji: its glyph, then its name, which
-/// is looked up where the tile has none.
-fn describe(glyph: &str, name: Option<&str>) -> String {
-    match name {
-        Some(name) => format!("{glyph}  :{name}:"),
-        None => format!("{glyph}  {}", names::shortcode(glyph)),
-    }
+/// What the footer says of a Unicode emoji: its glyph, then its name.
+fn describe(glyph: &str) -> String {
+    format!("{glyph}  {}", names::shortcode(glyph))
 }
 
 fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str) -> El {

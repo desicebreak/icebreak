@@ -183,8 +183,8 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   picture in the text's line: its run keeps the picture's room, so the text
   wraps and selects round it, and the picture is drawn there. A picture is
   drawn 22px in the message text and 48px in the large text a message of
-  emoji alone shows. A `:shortcode:` sent without
-  taking its completion draws as its emoji. A link is underlined only while
+  emoji alone shows. A `:name:` of a Unicode emoji typed out and sent without
+  taking its completion goes out as the emoji. A link is underlined only while
   the pointer is
   on it, as in Discord's client. An emoji is a link, but one whose text is the
   picture alone is never underlined: the line would show across the bottom of
@@ -226,9 +226,8 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   there yet, as after a restart, rather than the picker's own, which goes when
   the picker closes. The icons have tooltips and accessible
   names. Add reaction opens a picker with a search field, favourite emoji,
-  frequently used emoji and every category of the `emojis` crate up to
-  Unicode 15.0, which Noto Color
-  Emoji and Windows 11 draw; Enter picks the first match. Clicking an existing
+  frequently used emoji and Discord's eight categories, by Discord's
+  [names](discord/messages.md#emoji-names); Enter picks the first match. Clicking an existing
   reaction adds or removes yours. A message's reactions wrap onto as many
   lines as its width needs, as in Discord's client.
 - Holding Shift turns the toolbar into quick actions, as in Discord's

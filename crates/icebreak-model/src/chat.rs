@@ -1,6 +1,6 @@
 //! What the chat is about: rooms, servers, members, messages, pictures and the
 //! small values around them. The protocol that carries them is `protocol`.
-use std::{fmt::Write as _, num::NonZeroU64, path::PathBuf, sync::Arc};
+use std::{num::NonZeroU64, path::PathBuf, sync::Arc};
 
 use crate::{capability::RoomCapabilities, network::Network};
 
@@ -21,6 +21,7 @@ mod snippets;
 mod threads;
 mod uploads;
 
+pub use crate::emoji::wire_emoji;
 pub use channels::{
     BrowsedChannel, BrowsedKind, ChannelFacts, ChannelLayout, ChannelOverwrite, FollowChange,
     ForumInfo, LayoutEntry, LayoutKind, ListFollow, ReadMarks, ThreadRights,
@@ -64,7 +65,7 @@ pub use rooms::{
 pub use saved::SavedMessage;
 pub use search::{
     EMOJI_PICTURE_SIZE, EmojiSet, MOST_FAVORITE_EMOJIS, MentionsQuery, Reaction, Reactor,
-    SearchHit, SearchSort, Searched, Topic, UnreadPage, wire_emoji,
+    SearchHit, SearchSort, Searched, Topic, UnreadPage,
 };
 pub use servers::{
     ChannelFavorite, ChannelKind, ChannelPlacement, ChannelSettings, ChatServer, ListedCategory,

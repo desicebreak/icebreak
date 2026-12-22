@@ -130,7 +130,7 @@ fn add_reaction_opens_the_emoji_picker_and_a_pick_reacts() {
     press(&mut runtime, "picker/emoji/search");
     runtime.paste("thumbsup");
     runtime.frame(1.0 / 60.0);
-    press(&mut runtime, "picker/emoji/uni/+1");
+    press(&mut runtime, "picker/emoji/uni/thumbsup");
     assert!(!runtime.state.picker.open);
 }
 

@@ -14,6 +14,7 @@ pub mod code;
 pub mod control_file;
 pub mod custom_sounds;
 pub mod device_menu;
+pub mod emoji_fonts;
 /// Discord's lists, ids and links, as `icebreak-discord-text` has them, for the
 /// window crates that show Discord's own.
 pub use icebreak_discord_text::discord;

@@ -128,9 +128,11 @@ impl SessionActions for Application {
         let reset_version = self.state.reset_version.wrapping_add(1);
         let people_changes = self.state.people_changes.wrapping_add(1);
         let reaction_uses = std::mem::take(&mut self.reaction_uses);
+        let emoji_drawn = self.emoji_drawn;
         let pinned = std::mem::take(&mut self.state.pinned);
         *self = Self::default();
         self.reaction_uses = reaction_uses;
+        self.emoji_drawn = emoji_drawn;
         self.state.pinned = pinned;
         self.state.selection_version = selection_version;
         self.state.reset_version = reset_version;

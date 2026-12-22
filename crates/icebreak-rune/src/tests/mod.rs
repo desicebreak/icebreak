@@ -384,7 +384,7 @@ fn deleting_requires_confirmation_and_reactions_toggle() {
     press(&mut runtime, "message-menu/add-reaction");
     press(&mut runtime, "picker/emoji/search");
     runtime.paste("thumbsup");
-    press(&mut runtime, "picker/emoji/uni/+1");
+    press(&mut runtime, "picker/emoji/uni/thumbsup");
     assert!(
         runtime
             .state

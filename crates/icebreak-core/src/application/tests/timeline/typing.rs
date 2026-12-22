@@ -274,6 +274,8 @@ fn discord_rooms_offer_the_accounts_reactions_as_discord_does() {
         .emojis
         .reactions
         .insert(0, "4242".into());
+    // So would a newer emoji no font has.
+    app.emoji_drawn = Some(|glyph| glyph != "🫩");
     app.remember_reaction_uses(HashMap::from([
         ("gone:4243".into(), 9),
         ("🔥".into(), 2),

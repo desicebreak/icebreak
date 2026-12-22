@@ -604,7 +604,9 @@ Icebreak is back, rather than showing an error.
   keeps the picture's room, so the text wraps round it; until the picture
   loads, its `:name:` shows. Selecting and copying pass the picture by. A message's Unicode emoji are text, drawn in
   the Twemoji font. A
-  `:shortcode:` sent without taking its completion draws as its emoji. A
+  `:name:` of a Unicode emoji typed out and sent without taking its completion
+  goes out as the emoji, `:wave::skin-tone-2:` too ([emoji
+  names](#emoji-names)). A
   picture is 22px in the 16px text, and 48px in the large text a message of
   emoji alone shows.
   A click on an emoji, custom or Unicode, opens its card: its name
@@ -643,10 +645,7 @@ Icebreak is back, rather than showing an error.
   place's. This computer's reaction counts follow them. The settings name a
   custom emoji by its id, shown greyed if it's locked here and not at all if
   the account has left its server, and a Unicode emoji by Discord's name, such
-  as `slight_smile`; `crates/icebreak-model/src/emoji/names.rs` and its `names/` parts, which
-  `scripts/discord-emoji-names` writes from emojibase-data (MIT, whose licence
-  packages carry), holds those that differ from GitHub's shortcodes, which the
-  `emojis` crate knows. A flag comes from its country's two letters. Icebreak
+  as `slight_smile` ([emoji names](#emoji-names)). Icebreak
   doesn't change them yet.
 - Stickers show as pictures 160px square, as Discord draws them, whatever size
   their picture came at: the 160px one the CDN gives, decoded at that size
@@ -756,6 +755,31 @@ Icebreak is back, rather than showing an error.
   as when another device clears it or it runs out there. Each session shows the status to others itself, so Icebreak sends it with
   opcode 3 once connected, whenever the settings change, and clears it when
   it ends. A custom emoji in a status needs Nitro.
+
+## Emoji names
+
+A Unicode emoji's names, its order, its categories and its skin tones are those
+of Discord's own client, from the list in the public script `vnd-emoji.*.js`
+that https://discord.com/app loads; the list is Discord's, and only the names,
+order and emoji are taken from it. `scripts/discord-emoji-names` writes it to
+`crates/icebreak-model/src/emoji/discord.txt`, a line an emoji, which the model
+embeds and indexes once by position (`emoji/table.rs`). Run it again to follow
+Discord.
+
+The first name is the one shown: in the picker, a reaction's tooltip, an
+emoji's card and the `:name` suggestions. Every name finds the emoji. Names are
+compared as written, all lowercase; `piñata` and `pinata` are one emoji. A skin
+tone is `name_tone1` (light) to `name_tone5` (dark), or
+`name::skin-tone-1` as typed; an emoji with two people has names for each
+pair. The account's settings keep a favourite by the first name without a tone,
+and a used emoji by the name of what was used. Sending turns `:name:` into the
+emoji outside code, links and `<…>` markup, and after a `\` it stays; a
+server's own emoji of the same name is sent instead.
+
+An emoji newer than Unicode 14, the bundled Twemoji's, is marked in the list,
+and offered only where the system's emoji font draws it as one emoji. A newer
+joined sequence whose parts Twemoji has, such as `lime`, is drawn as those
+parts whatever the system has, so it isn't offered.
 
 ## Unread messages in the inbox
 

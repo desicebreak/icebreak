@@ -73,10 +73,12 @@ impl ForDesktop {
 
 impl Client {
     pub fn new(runtime: Arc<BackgroundRuntime>, root: PathBuf) -> Self {
+        let mut app = new_application();
+        app.emoji_drawn = Some(crate::emoji_fonts::draws);
         Self {
             runtime,
             root,
-            app: new_application(),
+            app,
             share_typing: true,
             backend: None,
             events: None,

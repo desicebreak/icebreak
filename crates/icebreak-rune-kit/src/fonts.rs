@@ -30,7 +30,7 @@ const DM_SANS_ITALIC: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/fonts/dm-sans/DMSans-Italic[opsz,wght].ttf"
 ));
-const TWEMOJI_FONT: &[u8] = include_bytes!(concat!(
+pub(crate) const TWEMOJI_FONT: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/fonts/twemoji-mozilla/TwemojiMozilla.ttf"
 ));

@@ -154,13 +154,13 @@ impl Grid {
 
 /// The picture of the `at`th group of Unicode emoji, in the catalogue's order.
 pub(super) fn category_icon(at: usize) -> &'static Icon {
-    const ICONS: [&Icon; 9] = [
+    // People, Nature, Food, Activities, Travel, Objects, Symbols, Flags.
+    const ICONS: [&Icon; 8] = [
         &icons::SMILE,
-        &icons::HAND,
         &icons::LEAF,
         &icons::CUP,
-        &icons::PLANE,
         &icons::GAMEPAD,
+        &icons::PLANE,
         &icons::BULB,
         &icons::HEART,
         &icons::FLAG,

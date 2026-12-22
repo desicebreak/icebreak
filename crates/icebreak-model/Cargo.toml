@@ -34,9 +34,6 @@ chrono.workspace = true
 # Capabilities and permissions as one-word sets of enums (`capability`,
 # `chat::Permissions`).
 enumset = "1.1"
-# Unicode's emoji, their names and shortcodes: what `:name` finds and the
-# names Discord's settings keep emoji by (`emoji.rs`).
-emojis = "0.9"
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
 

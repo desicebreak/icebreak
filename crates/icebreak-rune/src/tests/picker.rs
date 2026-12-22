@@ -222,7 +222,7 @@ fn category_jump_mounts_distant_rows_and_search_returns_to_the_top() {
     let shortcut = elements
         .iter()
         .find(|e| {
-            e.label.as_deref() == Some("Animals & nature")
+            e.label.as_deref() == Some("Nature")
                 && e.key
                     .as_deref()
                     .is_some_and(|k| k.starts_with("picker/category/"))
@@ -277,7 +277,7 @@ fn desktop_picker_tab_switches_move_input_to_the_new_search() {
 fn a_sections_head_folds_it_and_a_search_looks_in_it_still() {
     let mut rt = preview();
     press(&mut rt, "composer/emoji-toggle");
-    let title = icebreak_model::emoji::picker::groups()[0].title;
+    let title = icebreak_model::emoji::picker::groups(|_| true)[0].title;
     let shown = |rt: &Runtime<Window>| rt.find("picker/emoji/uni/grinning").is_some();
     assert!(shown(&rt));
     press(&mut rt, &format!("picker/fold/{title}"));
@@ -320,7 +320,7 @@ fn the_rail_marks_the_section_on_screen_and_follows_a_shortcut() {
         .elements()
         .iter()
         .find(|e| {
-            e.label.as_deref() == Some("Animals & nature")
+            e.label.as_deref() == Some("Nature")
                 && e.key
                     .as_deref()
                     .is_some_and(|k| k.starts_with("picker/category/"))

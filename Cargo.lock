@@ -4502,7 +4502,6 @@ dependencies = [
 name = "icebreak-app-conversation"
 version = "0.1.0"
 dependencies = [
- "emojis",
  "icebreak-app-state",
  "icebreak-audio",
  "icebreak-media",
@@ -4988,7 +4987,6 @@ dependencies = [
  "anyhow",
  "cc",
  "chrono",
- "emojis",
  "enumset",
  "futures-util",
  "icebreak-media-hw",
@@ -5254,6 +5252,7 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
+ "ttf-parser",
  "x11rb",
 ]
 

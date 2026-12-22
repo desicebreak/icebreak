@@ -334,11 +334,11 @@ the role's card beside it (`crates/icebreak-rune-kit/src/info_cards.rs`):
 the role in its colour, then who Icebreak has seen with it, each opening
 their card over it, or "Loading..." until Discord answers; Escape or a
 click outside closes their card first, then the role's. An emoji in a
-message's text is a link too (a shortcode sent unexpanded, such as
-`:sob:`, shows as its emoji), and a click on it, or on a message's
+message's text is a link too, and a click on it, or on a message's
 sticker, opens its card 4 px under it, or above it without room (worked
 out by the core's `application::emoji_card`): the emoji or sticker at 48 px,
-its name and what it is, and for one of a server's this account can reach
+its name (Discord's [name](../discord/messages.md#emoji-names) for a Unicode
+one) and what it is, and for one of a server's this account can reach
 the server it's from, whose card asks Discord how many are online there
 and what Discover says of it; a click on the server goes there. An emoji
 of a server out of reach says "Invite-Only Server" and no more. A

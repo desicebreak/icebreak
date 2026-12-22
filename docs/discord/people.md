@@ -574,7 +574,7 @@ was made. For a server Discord lists in Discover (`DISCOVERABLE` among the
 profile's `features`), its `custom_banner_hash` is a discovery splash across
 the card's top; without one, `brand_color_primary` fills it. Its `traits`,
 at most five, show as pills, each with the emoji its `emoji_name` names by
-shortcode; a custom emoji's `emoji_id` isn't drawn. The games Discord's card
+one of Discord's [emoji names](messages.md#emoji-names); a custom emoji's `emoji_id` isn't drawn. The games Discord's card
 also shows aren't.
 
 Discord shows the profile to the server's members, and to anyone for a

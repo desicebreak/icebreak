@@ -88,6 +88,12 @@ the emoji whose names hold it, a server's own first (`icebreak_core::emoji`). Up
 light one, Tab, Enter or a click takes it, Escape closes them until the
 word is left.
 
+Every name of a Unicode emoji is Discord's
+([emoji names](../discord/messages.md#emoji-names)). A suggestion matches any of
+an emoji's names, `:+1` or `:pinata` too, and is offered by the one Discord
+shows, `:thumbsup:` or `:piñata:`. A skin tone's name, such as
+`:thumbsup_tone2`, is suggested once it's typed in full.
+
 Apps' commands (`commands.rs`):
 `/` in a Discord channel opens the list of the commands that fit it over
 the composer (or says they're coming, or that none match), each with its
@@ -128,14 +134,18 @@ only Emoji in a 408 by 432 px panel. Both sizes shrink to fit the window.
 In a server's room the emoji tab starts with "Top Emojis in" and the
 server's name, the server's most used custom emoji, but for a status. Then
 come account Favorites and Frequently Used, then
-server emoji and the nine Unicode groups. For reactions it uses the
+server emoji and Discord's eight categories of Unicode emoji, in its order:
+People, Nature, Food, Activities, Travel, Objects, Symbols and Flags. For reactions it uses the
 account's reaction history. The 48 px rail jumps to each group, and marks
 the section at the top of the view; the Unicode groups have icons there.
-Symbols ends with the standalone regional indicators from Z to A. The Unicode
+The standalone regional indicators are among Symbols. The Unicode
 rows share one virtual list, so scrolling into a group builds just the
 nearby rows. A section's head folds it until the window closes; a search looks
 in folded ones too. A custom emoji asks for its picture as its tile comes on
-screen, and past 120 loaded the ones out of sight are let go. Search accepts glyphs, names and shortcodes. Unavailable
+screen, and past 120 loaded the ones out of sight are let go. Search accepts glyphs and names. An emoji
+newer than the bundled Twemoji is listed only where the system's emoji font
+draws it (`crates/icebreak-rune-kit/src/emoji_fonts.rs`), so no tile is an
+empty box. Unavailable
 server emoji have a lock and cannot be picked.
 
 Hovering over a tile shows it in the footer and reveals a star. Until one
