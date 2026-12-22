@@ -16,6 +16,10 @@ use icebreak_rune_kit::window::Window;
 /// True when this area closed something at `layer`.
 pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
+        Layer::Dialog if w.client.state().confirm_delete.is_some() => {
+            w.dispatch(Action::CancelDelete);
+            true
+        }
         Layer::Dialog if w.client.state().add_people.is_some() => {
             w.dispatch(Action::Place(PlaceAction::CloseAddPeople));
             true
@@ -65,6 +69,14 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
 
 /// Pushes this area's overlays over the workspace.
 pub fn overlays(w: &Window, out: &mut Vec<El>) {
+    let state = w.client.state();
+    if let Some(message) = state
+        .confirm_delete
+        .as_deref()
+        .and_then(|item| state.message(item))
+    {
+        out.push(crate::actions::delete_prompt(w, message));
+    }
     if let Some(menu) = &w.areas.messages.menu {
         out.push(message_menu::view(w, menu));
     }

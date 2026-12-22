@@ -13,6 +13,7 @@ use crate::chat::{CustomEmoji, EmojiSet};
 use icebreak_text::i18n::later;
 
 pub mod names;
+pub mod picker;
 
 /// Windows 11 and the Noto Color Emoji builds Icebreak is tested with draw Unicode
 /// 15.0; newer emoji would show as empty boxes.

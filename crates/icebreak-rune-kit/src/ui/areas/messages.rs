@@ -7,6 +7,8 @@ use rune::TextEdit;
 /// What this area keeps between frames.
 #[derive(Default)]
 pub struct Ui {
+    /// The desktop row under the pointer and its three quick reactions.
+    pub hovered: Option<(String, Vec<crate::ui::message_quick::Quick>)>,
     /// The message menu, while it's open.
     pub menu: Option<message_menu::Menu>,
     /// The menu of a picture or video, while it's open.

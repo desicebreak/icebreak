@@ -107,7 +107,7 @@ fn the_search_heading_counts_the_results() {
 fn the_delete_question_carries_the_shift_protip() {
     let mut runtime = preview();
     super::menu(&mut runtime, "general-3");
-    press(&mut runtime, "action/delete");
+    press(&mut runtime, "message-menu/delete");
     assert!(runtime.find("delete/prompt").is_some());
     assert!(runtime.find("delete/tip").is_some());
     press(&mut runtime, "delete/cancel");

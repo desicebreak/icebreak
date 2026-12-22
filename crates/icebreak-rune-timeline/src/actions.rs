@@ -1,6 +1,8 @@
 //! Message actions live on the row they affect. The core owns the reply,
 //! pending deletion and edit. Rune's edit field is separate from the draft.
 
+mod toolbar;
+
 use crate::message_menu::WindowMessageMenu;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, Compose, PickerAction};
@@ -17,51 +19,106 @@ use icebreak_rune_kit::widgets::{Kind, button};
 use icebreak_rune_kit::{look::type_, window::Window};
 use icebreak_rune_plugins_ui::look::Part;
 
+pub(crate) fn delete_prompt(w: &Window, message: &ChatMessage) -> El {
+    let look = &w.look;
+    let avatar = w
+        .icon(message.avatar.as_deref(), 36., 18.)
+        .unwrap_or_else(|| icebreak_rune_kit::widgets::initials(look, &message.author, 36.));
+    let preview = row()
+        .w_full()
+        .gap(12.)
+        .padding(12.)
+        .radius(8.)
+        .fill(look.chat)
+        .child(avatar)
+        .child(
+            col()
+                .grow(1.)
+                .min_w(0.)
+                .gap(4.)
+                .child(
+                    text(message.author.clone())
+                        .font(type_::NAME)
+                        .color(look.text)
+                        .truncate(),
+                )
+                .child(
+                    text(message.body.as_str())
+                        .font(type_::ROW)
+                        .color(look.text)
+                        .wrap(),
+                ),
+        );
+    let prompt = col()
+        .key("delete/prompt")
+        .w(w.card_width(440.))
+        .h(w.card_height(300.))
+        .padding(18.)
+        .gap(12.)
+        .modal(true, |w: &mut Window| w.dispatch(Action::CancelDelete))
+        .radius(12.)
+        .border(1., look.line)
+        .fill(look.raised)
+        .child(
+            text(tr("Delete Message"))
+                .font(type_::TITLE)
+                .color(look.text),
+        )
+        .child(
+            col()
+                .grow(1.)
+                .min_h(0.)
+                .w_full()
+                .gap(12.)
+                .scroll(rune::ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(
+                    text(tr("Are you sure you want to delete this message?"))
+                        .font(type_::ROW)
+                        .color(look.secondary)
+                        .wrap(),
+                )
+                .child(preview)
+                .child(icebreak_rune_kit::chrome::dialogs::delete_tip(w)),
+        )
+        .child(
+            row()
+                .w_full()
+                .justify_end()
+                .items_center()
+                .gap(8.)
+                .child(button(
+                    look,
+                    "delete/cancel",
+                    tr("Cancel"),
+                    Kind::Plain,
+                    Some(|w| w.dispatch(Action::CancelDelete)),
+                ))
+                .child(
+                    button(
+                        look,
+                        "delete/confirm",
+                        tr("Delete"),
+                        Kind::Plain,
+                        Some(|w| w.dispatch(Action::ConfirmDelete)),
+                    )
+                    .fill(look.danger),
+                ),
+        );
+    col()
+        .absolute(0., 0.)
+        .w_full()
+        .h_full()
+        .center()
+        .fill(icebreak_rune_kit::look::rgb(0).alpha(0.6))
+        .child(prompt)
+}
+
 pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> El {
     let state = w.client.state();
     let item = &message.item;
     let look = &w.look;
-    if state.confirm_delete.as_ref() == Some(item) {
-        let prompt = col()
-            .key("delete/prompt")
-            .w(w.card_width(380.0))
-            .gap(6.0)
-            .child(
-                text(tr("Delete Message"))
-                    .font(type_::NAME)
-                    .color(look.text),
-            )
-            .child(
-                text(tr("Are you sure you want to delete this message?"))
-                    .font(type_::ROW)
-                    .color(look.secondary)
-                    .wrap(),
-            )
-            .child(icebreak_rune_kit::chrome::dialogs::delete_tip(w))
-            .child(
-                row()
-                    .items_center()
-                    .gap(8.0)
-                    .child(button(
-                        look,
-                        "delete/cancel",
-                        tr("Cancel"),
-                        Kind::Plain,
-                        Some(|w| w.dispatch(Action::CancelDelete)),
-                    ))
-                    .child(
-                        button(
-                            look,
-                            "delete/confirm",
-                            tr("Delete"),
-                            Kind::Plain,
-                            Some(|w| w.dispatch(Action::ConfirmDelete)),
-                        )
-                        .fill(look.danger),
-                    ),
-            );
-        return row_el.child(body.child(prompt));
-    }
     if message.deleted
         || !(message.can_edit
             || message.can_reply
@@ -173,8 +230,14 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         body = body.child(actions);
     }
     let id: std::rc::Rc<str> = item.as_str().into();
-    let id_menu = item.clone();
-    let toggle = move |w: &mut Window| {
+    let id_menu = id.clone();
+    let toggle = move |w: &mut Window, tx: &mut Tx| {
+        if !w.compact()
+            && let Some(point) = tx.press_point()
+        {
+            w.open_message_menu(&id, (point.window_x, point.window_y));
+            return;
+        }
         w.menu = if w.menu.as_deref() == Some(id.as_ref()) {
             None
         } else {
@@ -199,7 +262,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
             1.0,
         )
         .child(rune::icon(&icons::ELLIPSIS, 18.0).color(look.secondary))
-        .on_press(toggle.clone());
+        .on_press(toggle);
     let row_el = row_el
         .hover_group()
         .on_secondary_press(move |w: &mut Window, press, _| {
@@ -208,8 +271,10 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         .child(body);
     if w.plugin_hides(Part::MessageMore) {
         row_el
-    } else {
+    } else if w.compact() {
         row_el.child(more)
+    } else {
+        toolbar::attach(w, message, row_el, more)
     }
 }
 

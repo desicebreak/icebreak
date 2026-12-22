@@ -2,10 +2,10 @@
 //! (Frequently Used, Favorites, server stickers, default packs), locked
 //! indicators for unavailable external stickers, and starring.
 
+use super::grid::{self, Grid};
 use crate::picker::WindowPicker;
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, AppState, PickerAction, StickerPicture};
-use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, col, row, text, text_input};
 
@@ -13,7 +13,7 @@ use super::placeholder_box;
 use icebreak_rune_kit::{
     look::{Look, type_},
     pictures,
-    widgets::Kind,
+    widgets::initials,
     window::Window,
 };
 
@@ -37,22 +37,20 @@ pub fn wanted_pictures(state: &AppState, nitro: bool, limit: usize) -> Vec<Strin
 pub fn view(w: &Window) -> (El, El) {
     let look = &w.look;
     let state = w.client.state();
-    let search = text_input(&w.picker.sticker_query, type_::ROW)
-        .key("picker/sticker/search")
-        .label(tr("Find the perfect sticker"))
-        .placeholder(tr("Find the perfect sticker"), look.faint)
-        .align_y(Align::Center)
-        .color(look.text)
-        .w_full()
-        .h(34.0)
-        .px(10.0)
-        .radius(6.0)
-        .fill(look.field)
-        .on_edit(|w: &mut Window| &mut w.picker.sticker_query);
+    let search = super::search(
+        w,
+        text_input(&w.picker.sticker_query, type_::ROW)
+            .key("picker/sticker/search")
+            .label(tr("Find the perfect sticker"))
+            .placeholder(tr("Find the perfect sticker"), look.faint)
+            .align_y(Align::Center)
+            .color(look.text)
+            .on_edit(|w: &mut Window| &mut w.picker.sticker_query),
+    );
 
     let nitro = w.client.app.discord_nitro();
     let collections = state.stickers.listed(nitro);
-    let mut sections = col().w_full().gap(12.0);
+    let mut sections = col().w_full().grow(1.).min_h(0.);
     if let Some(err) = &state.stickers.error {
         sections = sections.child(text(err.clone()).font(type_::SMALL).color(look.danger));
     }
@@ -73,6 +71,7 @@ pub fn view(w: &Window) -> (El, El) {
         );
     }
 
+    let mut groups = Grid::new(w);
     for collection in collections {
         let mut grid = row().w_full().gap(8.0).flex_wrap();
         for (sticker, usable) in collection.stickers {
@@ -92,25 +91,17 @@ pub fn view(w: &Window) -> (El, El) {
                 pic,
             ));
         }
-        sections = sections.child(
-            col()
-                .w_full()
-                .gap(6.0)
-                .child(
-                    text(collection.name.to_owned())
-                        .font(type_::HEADING)
-                        .color(look.muted),
-                )
-                .child(grid),
+        groups = groups.add(
+            w,
+            collection.name,
+            initials(look, collection.name, 32.),
+            grid,
         );
     }
-
-    sections = sections.child(
-        text(tr("Click a sticker to send it."))
-            .font(type_::SMALL)
-            .color(look.muted),
-    );
-    (search, sections)
+    (
+        search,
+        sections.child(groups.finish(w, tr("Click a sticker to send it."))),
+    )
 }
 
 fn sticker_tile(
@@ -136,9 +127,10 @@ fn sticker_tile(
         .key(format!("picker/sticker/item/{id}"))
         .role("button")
         .label(name)
-        .focusable(true)
-        .items_center()
-        .padding(4.0)
+        .focusable(usable)
+        .help(&label)
+        .size(TILE, TILE)
+        .center()
         .radius(6.0)
         .hover(look.hover)
         .child(preview);
@@ -147,51 +139,25 @@ fn sticker_tile(
             w.dispatch(Action::Picker(PickerAction::PickSticker(send_id.clone())));
             w.close_picker();
         });
+    } else {
+        click = click.child(text("🔒").absolute(4., 4.));
     }
     col()
-        .w(TILE)
-        .radius(8.0)
-        .fill(look.raised)
+        .size(TILE, TILE)
+        .hover_group()
+        .on_hover_change(grid::describe(label))
         .child(click)
         .child(
-            row()
-                .w_full()
-                .px(4.0)
-                .pb(4.0)
-                .items_center()
-                .child(
-                    text(name.to_owned())
-                        .font(type_::SMALL)
-                        .color(if usable { look.text } else { look.muted })
-                        .grow(1.0)
-                        .truncate(),
-                )
-                .child(
-                    icons::icon_button(
-                        look,
-                        format!("picker/sticker/star/{id}"),
-                        if is_fav {
-                            &icons::STAR_FILLED
-                        } else {
-                            &icons::STAR
-                        },
-                        if is_fav {
-                            tr("Remove from Favorites")
-                        } else {
-                            tr("Add to Favorites")
-                        },
-                        Kind::Plain,
-                        move |w| {
-                            w.dispatch(Action::Picker(PickerAction::FavoriteSticker(
-                                fav_id.clone(),
-                            )));
-                        },
-                    )
-                    .label(if is_fav {
-                        tr("Remove from Favorites")
-                    } else {
-                        tr("Add to Favorites")
-                    }),
-                ),
+            grid::favorite(
+                look,
+                format!("picker/sticker/star/{id}"),
+                is_fav,
+                move |w| {
+                    w.dispatch(Action::Picker(PickerAction::FavoriteSticker(
+                        fav_id.clone(),
+                    )));
+                },
+            )
+            .absolute(TILE - 18., 0.),
         )
 }

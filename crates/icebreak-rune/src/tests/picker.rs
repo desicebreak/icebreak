@@ -63,7 +63,7 @@ fn emoji_picker_opens_inserts_emoji_and_closes_on_escape() {
 }
 
 #[test]
-fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
+fn gif_picker_browses_categories_and_shift_inserts_a_favorite() {
     let mut rt = discord_room();
     press(&mut rt, "composer/emoji-toggle");
     assert!(rt.find("picker/tab/gifs").is_some());
@@ -74,7 +74,7 @@ fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
     let (left, y) = rt.find("picker/gif/favorites").expect("favorites");
     let (right, second_y) = rt.find("picker/gif/trending").expect("trending");
     assert_eq!(y, second_y);
-    assert_eq!(right - left, 238.0);
+    assert_eq!(right - left, 242.0);
 
     {
         rt.state.client.app.state.favorite_gifs = Some(Vec::new());
@@ -110,6 +110,17 @@ fn gif_picker_tab_shows_home_categories_results_and_sends_gif() {
     press(&mut rt, "picker/gif/back");
     assert_eq!(rt.state.client.state().gifs.view, GifView::Home);
     assert!(rt.find("picker/gif/cat/0").is_some());
+    press(&mut rt, "picker/gif/favorites");
+    rt.physical_input(rune::PhysicalInput::Modifiers(Mods {
+        shift: true,
+        ..Mods::default()
+    }));
+    press(&mut rt, "picker/gif/item/0");
+    assert!(!rt.state.picker.open);
+    assert_eq!(
+        rt.state.client.state().draft(),
+        "https://tenor.com/view/cat-1"
+    );
 }
 
 #[test]
@@ -148,4 +159,77 @@ fn sticker_picker_tab_lists_server_stickers_and_favorites() {
     press(&mut rt, "picker/sticker/item/s1");
     assert!(!rt.state.client.state().stickers.open);
     assert!(rt.find("picker/modal").is_none());
+}
+
+#[test]
+fn emoji_favorites_use_account_names_and_search_reaches_the_full_catalog() {
+    let mut rt = discord_room();
+    rt.state.client.app.state.discord_mut().emojis.favorites = vec!["fire".to_owned()];
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "picker/emoji/star/fav/🔥");
+    assert!(
+        rt.state
+            .client
+            .state()
+            .discord()
+            .emojis
+            .favorites
+            .is_empty()
+    );
+    assert!(rt.state.composer.text.is_empty());
+    press(&mut rt, "picker/emoji/search");
+    rt.paste("octopus");
+    press(&mut rt, "picker/emoji/star/uni/octopus");
+    assert_eq!(
+        rt.state.client.state().discord().emojis.favorites,
+        ["octopus"]
+    );
+    rt.physical_input(rune::PhysicalInput::Modifiers(Mods {
+        shift: true,
+        ..Mods::default()
+    }));
+    press(&mut rt, "picker/emoji/uni/octopus");
+    assert_eq!(rt.state.composer.text, "🐙");
+    assert!(rt.state.picker.open);
+    rt.physical_input(rune::PhysicalInput::Modifiers(Mods::default()));
+    press(&mut rt, "picker/emoji/uni/octopus");
+    assert_eq!(rt.state.composer.text, "🐙🐙");
+    assert!(!rt.state.picker.open);
+}
+
+#[test]
+fn category_jump_mounts_distant_rows_and_search_returns_to_the_top() {
+    let mut rt = preview();
+    press(&mut rt, "composer/emoji-toggle");
+    super::settled(&mut rt, "picker/scroll");
+    let elements = rt.elements();
+    let mounted = elements
+        .iter()
+        .filter(|e| {
+            e.key
+                .as_deref()
+                .is_some_and(|k| k.starts_with("picker/emoji/uni/"))
+        })
+        .count();
+    assert!(mounted < 200, "mounted {mounted} Unicode tiles");
+    let shortcut = elements
+        .iter()
+        .find(|e| {
+            e.label.as_deref() == Some("Animals & nature")
+                && e.key
+                    .as_deref()
+                    .is_some_and(|k| k.starts_with("picker/category/"))
+        })
+        .unwrap()
+        .key
+        .clone()
+        .unwrap();
+    press(&mut rt, &shortcut);
+    let (_, y) = super::settled(&mut rt, "picker/emoji/uni/monkey_face");
+    let (_, mid) = rt.find("picker/scroll").unwrap();
+    assert!((y - mid).abs() < 160.);
+    press(&mut rt, "picker/emoji/search");
+    rt.paste("fire");
+    press(&mut rt, "picker/emoji/uni/fire");
+    assert_eq!(rt.state.composer.text, "🔥");
 }

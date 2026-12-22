@@ -127,7 +127,10 @@ fn add_reaction_opens_the_emoji_picker_and_a_pick_reacts() {
     settle(&mut runtime);
     assert!(runtime.state.picker.open);
     assert!(shows(&runtime, "Pick an emoji to react with."));
-    press(&mut runtime, "picker/emoji/uni/thumbsup");
+    press(&mut runtime, "picker/emoji/search");
+    runtime.paste("thumbsup");
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "picker/emoji/uni/+1");
     assert!(!runtime.state.picker.open);
 }
 
@@ -341,4 +344,20 @@ fn a_long_message_folds_to_twelve_lines_and_unfolds() {
     press(&mut runtime, &key);
     settle(&mut runtime);
     assert!(words(&runtime), "whole, with Show less");
+}
+
+#[test]
+fn desktop_hover_offers_reply_without_moving_the_row() {
+    let mut rt = preview();
+    let message = last(&mut rt);
+    message.can_reply = true;
+    message.can_edit = false;
+    let key = format!("more/{}", message.item);
+    settle(&mut rt);
+    let (x, y) = super::settled(&mut rt, &key);
+    rt.pointer_move(x, y);
+    let (after_x, after_y) = super::settled(&mut rt, &key);
+    assert!((x - after_x).abs() < 1. && (y - after_y).abs() < 1.);
+    press(&mut rt, "message/toolbar/reply");
+    assert!(rt.state.client.state().compose().is_some());
 }

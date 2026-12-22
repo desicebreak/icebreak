@@ -482,7 +482,12 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
                 tx.copy(&id);
             }
         }
-        Act::Delete => w.dispatch(Action::RequestDelete(item)),
+        Act::Delete => {
+            w.dispatch(Action::RequestDelete(item));
+            if tx.mods().shift {
+                w.dispatch(Action::ConfirmDelete);
+            }
+        }
         Act::Apps | Act::Plugin => {}
     }
 }

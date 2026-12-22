@@ -33,6 +33,7 @@ pub struct PickerUi {
     /// The emoji the picker gave the custom status.
     pub status_emoji: Option<String>,
     pub tab: PickerTab,
+    pub hovered: Option<String>,
     pub emoji_query: TextEdit,
     pub gif_query: TextEdit,
     pub told_gif_query: String,
@@ -51,6 +52,7 @@ impl Default for PickerUi {
             target: PickerTarget::Composer,
             status_emoji: None,
             tab: PickerTab::Emoji,
+            hovered: None,
             emoji_query: TextEdit::new(""),
             gif_query: TextEdit::new(""),
             told_gif_query: String::new(),

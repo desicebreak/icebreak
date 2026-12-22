@@ -239,21 +239,11 @@ slash command, where one may write, is written in the composer
   lines with Show more. Rune measures the body as it is laid out (`crates/icebreak-rune-timeline/src/fold.rs`):
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.
-- Under the pointer a message shows its hover bar: the three reactions
-  this device uses most, Add reaction, Edit (one's own) or Reply, Forward,
-  and More, which opens the message's menu. Holding Shift swaps the
-  reactions for Pin, Create Thread (where one may start and the message
-  has none; not in the thread beside) and (one's own) Reply, and More for
-  a Delete that doesn't ask, as Discord's client does, unless its menu or
-  picker is open. The bar reaches over the row above; the pointer on it
-  stays on its message. It stays while what it opened is open, its menu,
-  its picker or the question whether to delete it, wherever the pointer
-  goes (`hover_bar::kept`), and so does the row's look under the pointer:
-  its tint, a follow-up's time beside it and a bubble's or mention's
-  lit tint (`hover_bar::lit`). While a drag selects text the bar steps
-  aside, unless what it opened keeps it, so the line under it, a grouped
-  message's only one, shows its selection; it comes back when the button
-  is let go. A bubble's bar, beside it, stays.
+- On desktop a floating toolbar shows up to three frequent reactions,
+  Add reaction, Edit or Reply, Forward and More where available. More
+  opens the same menu as a right click. The toolbar sits outside the text
+  layout so moving the pointer cannot rewrap a message. Compact layouts
+  keep the single More button and inline actions.
 - A message's reaction chips are 30 px
   tall and wrap onto as
   many lines as its width asks; after the last one, Discord's add
@@ -282,11 +272,10 @@ slash command, where one may write, is written in the composer
   anyone's, comes off from its row.
   Forward opens Discord's dialog (`forward.rs`): up to five conversations
   the core finds, an optional message, the slowmode warning, Send.
-  Delete Message opens a confirmation with the author's avatar, name and
-  time above the rendered message text and link previews. Long previews
-  scroll between the question and the action buttons. Close and Cancel
-  dismiss it. Holding Shift while clicking Delete Message skips confirmation.
-  Holding Delete and left-clicking a message you can delete also skips it.
+  Delete Message opens a centered confirmation with the author's avatar,
+  name and message text. Long previews scroll above the action buttons.
+  Escape and Cancel dismiss it. Shift-clicking Delete Message skips the
+  confirmation.
 - The keyboard steps through messages: Alt+Up from the
   composer lands on the newest, lit with its hover bar and a 3 px
   marigold edge down its left; the arrows, Page

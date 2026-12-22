@@ -1,0 +1,157 @@
+//! Collection shortcuts and the shared scrolling area for expressions.
+use icebreak_rune_kit::{icons, look::type_, window::Window};
+use icebreak_text::i18n::tr;
+use rune::{El, ScrollSpec, Tx, col, row, text};
+
+pub(super) struct Grid {
+    rail: El,
+    groups: El,
+    count: usize,
+}
+
+impl Grid {
+    pub fn new(w: &Window) -> Self {
+        Self {
+            rail: col()
+                .key("picker/rail")
+                .w(48.0)
+                .h_full()
+                .items_center()
+                .py(6.0)
+                .gap(4.0)
+                .fill(w.look.chat)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                }),
+            groups: col().w_full().gap(12.0).px(10.0).pb(8.0),
+            count: 0,
+        }
+    }
+
+    pub fn add(mut self, w: &Window, title: &str, face: El, body: El) -> Self {
+        let look = &w.look;
+        let key = format!("picker/section/{}", self.count);
+        self.groups = self.groups.child(
+            col()
+                .w_full()
+                .key(key.clone())
+                .child(
+                    row().w_full().h(36.0).items_center().child(
+                        text(title)
+                            .font(type_::MENU)
+                            .color(look.secondary)
+                            .truncate(),
+                    ),
+                )
+                .child(body),
+        );
+        self.shortcut(w, title, face, key)
+    }
+
+    pub fn append(mut self, body: El) -> Self {
+        self.groups = self.groups.child(body);
+        self
+    }
+
+    pub fn shortcut(mut self, w: &Window, title: &str, face: El, key: String) -> Self {
+        let look = &w.look;
+        self.rail = self.rail.child(
+            row()
+                .key(format!("picker/category/{}", self.count))
+                .label(title)
+                .help(title)
+                .role("button")
+                .focusable(true)
+                .size(36.0, 36.0)
+                .center()
+                .radius(10.0)
+                .hover(look.active)
+                .child(face)
+                .on_hover_change(describe(title.to_owned()))
+                .on_press(move |_: &mut Window, tx: &mut Tx| tx.scroll_key_to(key.clone(), 0.0)),
+        );
+        self.count += 1;
+        self
+    }
+
+    pub fn finish(self, w: &Window, footer: &str) -> El {
+        let look = &w.look;
+        row().w_full().grow(1.0).min_h(0.0).child(self.rail).child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .h_full()
+                .child(
+                    col()
+                        .key("picker/scroll")
+                        .w_full()
+                        .grow(1.0)
+                        .min_h(0.0)
+                        .scroll(ScrollSpec {
+                            stick_bottom: false,
+                        })
+                        .child(self.groups),
+                )
+                .child(
+                    row()
+                        .key("picker/footer")
+                        .w_full()
+                        .h(48.0)
+                        .px(12.0)
+                        .items_center()
+                        .fill(look.chat)
+                        .child(
+                            text(w.picker.hovered.as_deref().unwrap_or(footer))
+                                .font(type_::MENU)
+                                .color(look.secondary)
+                                .truncate(),
+                        ),
+                ),
+        )
+    }
+}
+
+pub(super) fn favorite(
+    w: &icebreak_rune_kit::look::Look,
+    key: String,
+    active: bool,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    let label = if active {
+        tr("Remove from Favorites")
+    } else {
+        tr("Add to Favorites")
+    };
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .help(label)
+        .focusable(true)
+        .size(18.0, 18.0)
+        .center()
+        .radius(5.0)
+        .fill(w.panel)
+        .hover(w.active)
+        .group_opacity(if active { 1.0 } else { 0.0 }, 1.0)
+        .child(icons::draw(
+            if active {
+                &icons::STAR_FILLED
+            } else {
+                &icons::STAR
+            },
+            14.0,
+            if active { w.accent } else { w.text },
+        ))
+        .on_press(press)
+}
+
+pub fn describe(name: String) -> impl Fn(&mut Window, bool, &mut Tx) {
+    move |w, inside, _| {
+        if inside {
+            w.picker.hovered = Some(name.clone());
+        } else if w.picker.hovered.as_ref() == Some(&name) {
+            w.picker.hovered = None;
+        }
+    }
+}

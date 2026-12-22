@@ -4,6 +4,7 @@
 
 mod emoji;
 mod gifs;
+mod grid;
 mod stickers;
 
 use icebreak_app_account::prelude::*;
@@ -14,7 +15,7 @@ use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::picker::PickerTab;
 pub use icebreak_rune_kit::ui::picker::PickerTarget;
-use icebreak_rune_kit::widgets::{Kind, line, small_button};
+use icebreak_rune_kit::widgets::Kind;
 use icebreak_rune_kit::{
     look::{rgb, type_},
     window::Window,
@@ -55,6 +56,7 @@ impl WindowPicker for Window {
     }
 
     fn switch_picker_tab(&mut self, tab: PickerTab) {
+        self.picker.hovered = None;
         self.picker.tab = tab;
         match tab {
             PickerTab::Emoji => {
@@ -97,6 +99,8 @@ impl WindowPicker for Window {
             return;
         }
         self.picker.open = false;
+        self.picker.hovered = None;
+        self.picker.emoji_query = TextEdit::new("");
         self.picker.target = PickerTarget::Composer;
         if self.client.state().gifs.open {
             self.dispatch(Action::Picker(PickerAction::CloseGifs));
@@ -203,19 +207,24 @@ impl WindowPicker for Window {
     }
 }
 
+fn panel_width(w: &Window) -> f32 {
+    let max = if w.picker.target == PickerTarget::Composer {
+        MODAL_W
+    } else {
+        408.
+    };
+    w.card_width(max)
+        .min((w.mobile.layout().width - 16.).max(0.))
+}
+
 /// Modal dialog hosting the Emoji, GIFs, and Stickers tabs.
 pub fn modal(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let tab = w.picker.tab;
-    let mut tabs = row().gap(6.0).items_center().grow(1.0).child(tab_button(
-        w,
-        "picker/tab/emoji",
-        tr("Emoji"),
-        tab == PickerTab::Emoji,
-        PickerTab::Emoji,
-    ));
-    if state.can_pick_gifs() || state.gifs.open {
+    let composer = w.picker.target == PickerTarget::Composer;
+    let mut tabs = row().gap(4.0).items_center().grow(1.0);
+    if composer && (state.can_pick_gifs() || state.gifs.open) {
         tabs = tabs.child(tab_button(
             w,
             "picker/tab/gifs",
@@ -224,7 +233,7 @@ pub fn modal(w: &Window) -> El {
             PickerTab::Gifs,
         ));
     }
-    if state.can_pick_stickers() || state.stickers.open {
+    if composer && (state.can_pick_stickers() || state.stickers.open) {
         tabs = tabs.child(tab_button(
             w,
             "picker/tab/stickers",
@@ -234,10 +243,17 @@ pub fn modal(w: &Window) -> El {
         ));
     }
 
+    tabs = tabs.child(tab_button(
+        w,
+        "picker/tab/emoji",
+        tr("Emoji"),
+        tab == PickerTab::Emoji,
+        PickerTab::Emoji,
+    ));
     let header = row()
         .w_full()
-        .h(44.0)
-        .px(12.0)
+        .h(56.0)
+        .px(16.0)
         .gap(8.0)
         .items_center()
         .child(tabs)
@@ -264,9 +280,9 @@ pub fn modal(w: &Window) -> El {
         .picker
         .composer_bounds
         .filter(|_| !w.compact() && w.picker.target == PickerTarget::Composer);
-    let width = w.card_width(MODAL_W).min((layout.width - 16.0).max(0.0));
+    let width = panel_width(w);
     let height = w
-        .card_height(MODAL_H)
+        .card_height(if composer { MODAL_H } else { 432. })
         .min((layout.height - bar - 16.0).max(0.0));
     let card = col()
         .key("picker/modal")
@@ -275,28 +291,23 @@ pub fn modal(w: &Window) -> El {
         .h(height)
         .border(1.0, look.line)
         .radius(12.0)
-        .fill(look.sidebar)
+        .fill(look.raised)
         .child(header)
-        .child(line(look))
-        .child(
+        .child(row().w_full().px(12.).pb(12.).child(body.0))
+        .child(if tab == PickerTab::Gifs {
             col()
+                .key("picker/gif/scroll")
+                .grow(1.)
+                .min_h(0.)
                 .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .padding(12.0)
-                .gap(10.0)
-                .child(body.0)
-                .child(
-                    col()
-                        .w_full()
-                        .grow(1.0)
-                        .min_h(0.0)
-                        .scroll(ScrollSpec {
-                            stick_bottom: false,
-                        })
-                        .child(body.1),
-                ),
-        );
+                .px(12.)
+                .scroll(ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(body.1)
+        } else {
+            body.1
+        });
 
     el().w_full()
         .h_full()
@@ -318,19 +329,58 @@ pub fn modal(w: &Window) -> El {
 
 fn tab_button(w: &Window, key: &str, label: &str, active: bool, tab: PickerTab) -> El {
     let look = &w.look;
-    small_button(
-        look,
-        key,
-        label,
-        if active { Kind::Primary } else { Kind::Plain },
-        move |w| w.switch_picker_tab(tab),
-    )
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .h(32.)
+        .px(match tab {
+            PickerTab::Gifs => 14.,
+            PickerTab::Stickers => 10.,
+            PickerTab::Emoji => 12.,
+        })
+        .center()
+        .radius(8.)
+        .fill(if active { look.active } else { look.raised })
+        .hover(look.hover)
+        .on_press(move |w: &mut Window| w.switch_picker_tab(tab))
+        .child(
+            text(label)
+                .font(type_::MENU)
+                .color(if active { look.text } else { look.secondary }),
+        )
+}
+
+fn search(w: &Window, field: El) -> El {
+    let look = &w.look;
+    row()
+        .grow(1.)
+        .min_w(0.)
+        .h(44.)
+        .border(1., look.line)
+        .fill(look.field)
+        .radius(8.)
+        .items_center()
+        .gap(8.)
+        .px(10.)
+        .child(icons::draw(&icons::SEARCH, 20., look.secondary))
+        .child(field.grow(1.).min_w(0.).h(42.))
 }
 
 pub(super) fn gif_pic(state: &icebreak_app_state::AppState, url: &str) -> Option<El> {
     match state.gifs.pictures.get(url).map(|p| &p.picture) {
         Some(GifPicture::Shown(picture)) => {
-            icebreak_rune_kit::pictures::image_as(picture, icebreak_rune_kit::pictures::Kind::Gif)
+            let fit = if state.gifs.view == icebreak_app_state::GifView::Home {
+                rune::SurfaceFit::Fill
+            } else {
+                rune::SurfaceFit::Fit
+            };
+            icebreak_rune_kit::pictures::image_kind(
+                picture,
+                fit,
+                icebreak_rune_kit::pictures::Kind::Gif,
+            )
         }
         _ => None,
     }
@@ -375,10 +425,18 @@ impl WindowPicker2 for Window {
     }
 
     fn pick_emoji(&mut self, key: &str, tx: &mut rune::Tx) {
-        match std::mem::take(&mut self.picker.target) {
+        let keep_open = tx.mods().shift && self.picker.target != PickerTarget::Status;
+        let target = if keep_open {
+            self.picker.target.clone()
+        } else {
+            std::mem::take(&mut self.picker.target)
+        };
+        match target {
             PickerTarget::Composer => {
                 self.insert_emoji_text(&icebreak_model::emoji::composer_text(key));
-                tx.focus_when_shown("composer", false);
+                if !keep_open {
+                    tx.focus_when_shown("composer", false);
+                }
             }
             PickerTarget::React(item) => self.dispatch(Action::React {
                 item,
@@ -386,6 +444,8 @@ impl WindowPicker2 for Window {
             }),
             PickerTarget::Status => self.picker.status_emoji = Some(key.to_owned()),
         }
-        self.close_picker();
+        if !keep_open {
+            self.close_picker();
+        }
     }
 }

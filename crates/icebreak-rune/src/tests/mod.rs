@@ -347,10 +347,10 @@ fn reply_and_edit_leave_the_draft_in_place() {
         .item
         .clone();
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/reply");
+    press(&mut runtime, "message-menu/reply");
     assert!(runtime.state.client.state().compose().is_some());
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/edit");
+    press(&mut runtime, "message-menu/edit");
     runtime.state.editor.replace_text("corrected".to_owned());
     press(&mut runtime, "edit/save");
     let state = runtime.state.client.state();
@@ -375,7 +375,10 @@ fn deleting_requires_confirmation_and_reactions_toggle() {
         .item
         .clone();
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/like");
+    press(&mut runtime, "message-menu/add-reaction");
+    press(&mut runtime, "picker/emoji/search");
+    runtime.paste("thumbsup");
+    press(&mut runtime, "picker/emoji/uni/+1");
     assert!(
         runtime
             .state
@@ -398,11 +401,11 @@ fn deleting_requires_confirmation_and_reactions_toggle() {
             .is_empty()
     );
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/delete");
+    press(&mut runtime, "message-menu/delete");
     press(&mut runtime, "delete/cancel");
     assert!(!runtime.state.client.state().message(&own).unwrap().deleted);
     menu(&mut runtime, &own);
-    press(&mut runtime, "action/delete");
+    press(&mut runtime, "message-menu/delete");
     press(&mut runtime, "delete/confirm");
     assert!(runtime.state.client.state().message(&own).unwrap().deleted);
 }

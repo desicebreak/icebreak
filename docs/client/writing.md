@@ -107,41 +107,31 @@ Rune reserves a line for typing above the composer so the input stays put.
 Its desktop expression picker opens 8 px above the input with its right edge
 inset 24 px. Reactions, status and compact layouts use a centered picker.
 
-The expression picker (`picker/`): in a Discord
-room the composer's GIF, sticker and emoji buttons open one panel of three
-tabs over them (498 by 486; its left edge drags it wider, up to 8 px
-right of the server rail or the window's edge, its grids following, the
-width kept in `layout.toml` as `picker_width`, and a double click puts it
-back); elsewhere, and for the edit or a reaction,
-the emoji alone at the reaction popup's size (408 by 432). The emoji tab
-lists the Discord account's Favorites, its Frequently Used (for a
-reaction, the emoji it reacts with most), each server's custom emoji
-(those this account may not use here greyed with a lock), then Unicode's
-categories (Symbols ending as Discord's does with the 26 lone letters,
-`:regional_indicator_z:` to `:regional_indicator_a:`); the rail jumps
-between them, a search lists the matches, the foot names the emoji
-pointed at (or the rail's section, by its mark and name), and each
-emoji's star keeps it among the
-favourites as Discord's settings do. A click puts the emoji in and closes
-the picker; Shift and a click puts it in and keeps the picker open, as in
-Discord's client, for the composer, the edit and a reaction (a status or a
-poll answer takes one, so it closes). The GIFs tab is Discord's over Klipy:
-a home of Favorites, Trending GIFs and the trending terms, a search a
-quarter second after typing pauses, suggested terms under a search that
-found few, the GIFs in a masonry of columns about 200 px wide; a click
-sends one, Shift and a click puts it in the composer, its star ("Add to
-Favorites", "Remove from Favorites") keeps it, Back goes home,
-Escape goes home and then closes, and Ctrl+G closes: the one-line search
-passes Ctrl+G on, and the window's keys take it first. In Trending the search stays under the title, out of sight, so
-typing still searches, and a search, which changes the header, asks for
-the keys to stay in its field. The stickers tab lists Favorites,
-Frequently Used, every server's own (the open server's first) and
-Discord's packs in 96 px tiles; the foot names the sticker pointed at, or
-the collection on the rail. A click anywhere in the picker leaves the keys
-with its search, so typing goes on searching. Each tab holds
-its layout while it shows and lets go of it, and of the pictures it made,
-when another shows or the picker closes, and the GIFs' and stickers'
-pictures are asked of the core only for the tiles in sight. GIF preview
+In a Discord room the desktop expression picker is 498 by 486 px. GIFs,
+Stickers and Emoji share a 44 px search field. Reactions and status open
+only Emoji in a 408 by 432 px panel. Both sizes shrink to fit the window.
+
+The emoji tab starts with account Favorites and Frequently Used, then
+server emoji and the nine Unicode groups. For reactions it uses the
+account's reaction history. The 48 px rail jumps to each group. Symbols
+ends with the standalone regional indicators from Z to A. The Unicode
+rows share one virtual list, so scrolling into a group builds just the
+nearby rows. Search accepts glyphs, names and shortcodes. Unavailable
+server emoji have a lock and cannot be picked.
+
+Hovering over a tile shows its name in the footer and reveals a star.
+A star changes Favorites without picking the item. Icebreak keeps the
+account's original name or custom emoji ID when removing a favorite.
+Picking an emoji inserts it, reacts or sets the status emoji, then closes
+the picker. Shift-click keeps the picker open for another insertion or
+reaction. Closing clears the emoji search.
+
+The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
+230 by 110 px cards. Search results and favorites have separate grids.
+Back returns to the categories. Picking a GIF or an available sticker
+sends it and closes the picker. Shift-click inserts a GIF link into the
+draft. Stickers are grouped by collection in
+96 px tiles with the same rail and hover controls as emoji. GIF preview
 loads run four at a time. Scrolling past a tile or closing the picker cancels
 its waiting work, including a favourite waiting for a thumbnail encoder.
 Downloads already started may finish, and obsolete results are discarded.
