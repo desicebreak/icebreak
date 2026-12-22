@@ -494,6 +494,8 @@ pub fn tile(
                 .role("button")
                 .label(tr("Watch stream"))
                 .focusable(true)
+                // Its words in the middle where a finger makes it taller.
+                .center()
         };
         top = top.child(w.tapped(button).on_press(move |w: &mut Window| {
             w.areas.calls.focus = Some(Focus::Stream(user.clone()));

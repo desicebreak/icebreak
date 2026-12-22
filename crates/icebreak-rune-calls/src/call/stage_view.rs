@@ -64,7 +64,12 @@ pub fn panel(w: &Window) -> El {
         .pt(12.0)
         .px(16.0);
     if !(hint && w.prefs.value::<bool>("hide_voice_hint").unwrap_or(false)) {
-        words = words.child(text(description).font(type_::ROW).color(look.muted).wrap());
+        let mut said = text(description).font(type_::ROW).color(look.muted).wrap();
+        // On a phone it's wider than the window unless it may give way.
+        if compact {
+            said = said.shrink().min_w(0.0);
+        }
+        words = words.child(said);
         if hint {
             words = words.child(
                 row()
