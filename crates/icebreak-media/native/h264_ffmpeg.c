@@ -44,7 +44,7 @@ struct icebreak_h264 *icebreak_h264_new(unsigned width, unsigned height, unsigne
   ctx->time_base = (AVRational){1, 90000};
   ctx->framerate = (AVRational){(int)fps, 1};
   ctx->thread_count = (int)threads;
-  ctx->gop_size = (int)fps * 3;
+  ctx->gop_size = (int)fps * 30;
   ctx->max_b_frames = 0;
   ctx->color_range = AVCOL_RANGE_MPEG;
   ctx->color_primaries = AVCOL_PRI_SMPTE170M;

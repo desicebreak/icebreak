@@ -71,7 +71,8 @@ static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, 
         ctx->height = h;
         ctx->framerate = (AVRational){fps, 1};
         ctx->time_base = (AVRational){1, fps};
-        ctx->gop_size = 360;
+        /* Keyframes are asked for; this is for a request that got lost. */
+        ctx->gop_size = fps * 30;
         ctx->max_b_frames = 0;
         ctx->bit_rate = ctx->rc_max_rate = (int64_t)kbps * 1000;
         ctx->rc_buffer_size = kbps * 1000;

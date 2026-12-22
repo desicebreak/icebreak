@@ -637,6 +637,10 @@ msgstr "未使用 Icebreak 10 分钟后，如同 Discord"
 msgid "Age-Restricted Channel"
 msgstr "有年龄限制的频道"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr "目标码率："
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "全部"
@@ -1709,6 +1713,10 @@ msgstr "取消好友请求"
 msgid "Cancel reply"
 msgstr "取消回复"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr "捕获内容："
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr "消息中的链接、视频和机器人卡片。关联图片仍会显示"
@@ -2053,6 +2061,10 @@ msgstr "关闭 {}"
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr "关闭窗口后，Icebreak将持续在系统托盘中运行，保持通话状态"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr "编解码器："
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr "折叠"
@@ -2156,6 +2168,10 @@ msgstr "已复制"
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
 msgstr "已将主题复制到剪贴板。"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
+msgstr "经内存复制"
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copy"
@@ -2580,6 +2596,10 @@ msgstr "正在取消授权..."
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
 msgstr "拒绝"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
+msgstr "解码器："
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "DeepFilterNet"
@@ -3189,6 +3209,10 @@ msgstr "已开启"
 msgid "Encode streams with the GPU"
 msgstr "使用GPU编码流"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr "编码器："
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr "立即结束投票"
@@ -3659,6 +3683,14 @@ msgstr "已转发"
 msgid "Frame rate"
 msgstr "帧率"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr "丢弃的帧："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr "跳过的帧（发送拥塞）："
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr "免费槽位"
@@ -3835,9 +3867,17 @@ msgstr "前往设置"
 msgid "Got It"
 msgstr "收到"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr "GPU 缓冲区"
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
 msgstr "该直播不支持 GPU 编码，正在使用 CPU 上的 H.264。"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
+msgstr "GPU："
 
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Gradient"
@@ -4603,6 +4643,14 @@ msgstr "快捷键"
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr "快捷键可静音、禁言或在任何应用中发言。添加一个，选择其功能，然后记录对应的按键。"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr "已请求的关键帧："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr "观众请求的关键帧："
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr "踢除"
@@ -4651,6 +4699,10 @@ msgstr "最后延迟："
 msgid "Last {weekday} at {time}"
 msgstr "上{weekday} {time}"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr "跳过的迟到画面："
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "节省"
@@ -4698,6 +4750,10 @@ msgstr "离开 Icebreak"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
 msgstr "正在离开语音..."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
+msgstr "已离开 GPU 路径："
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
 msgid "Less"
@@ -6375,6 +6431,26 @@ msgstr "概况"
 msgid "Packets"
 msgstr "数据包"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr "丢失的数据包："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr "收到的数据包："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr "向你重发的数据包："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr "重发的数据包："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr "发送的数据包："
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "第 {0} 页，共 {1} 页"
@@ -6492,9 +6568,17 @@ msgstr "选择一个 emoji 进行反应"
 msgid "Picked in the system's dialog"
 msgstr "系统对话框中选择"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr "画面相对声音："
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
 msgstr "图片"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
+msgstr "传给窗口的画面："
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Pin"
@@ -6876,6 +6960,10 @@ msgstr "开始语音通话吗？"
 msgid "Reason (optional)"
 msgstr "原因（可选）"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr "接收："
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr "最新动态"
@@ -7172,6 +7260,10 @@ msgstr "重置为默认设置"
 msgid "Resolution"
 msgstr "分辨率"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr "分辨率："
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr "处理邀请中"
@@ -7339,6 +7431,18 @@ msgstr "科学与技术"
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
 msgstr "屏幕"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr "屏幕捕获未能启动"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr "屏幕捕获没有给出画面"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
+msgstr "屏幕捕获已停止"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
@@ -7604,6 +7708,10 @@ msgstr "发送功能在设备验证前将被锁定。"
 msgid "Sending..."
 msgstr "发送..."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr "发送："
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr "正在发送…"
@@ -7763,6 +7871,14 @@ msgstr "共享你正在玩的游戏"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "共享您的屏幕"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr "丢弃的共享声音："
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
+msgstr "等待中的共享声音："
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
@@ -8260,6 +8376,10 @@ msgstr "开始观看多个直播"
 msgid "Started by "
 msgstr "由以下用户发起 "
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr "正在启动"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr "启动与关闭"
@@ -8671,6 +8791,14 @@ msgstr "一些人放在个人资料卡片周围的边框"
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
 msgstr "冰霜的光芒洒落在模糊之上。"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr "GPU 无法转换画面"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
+msgstr "GPU 编码器出错"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
@@ -9416,7 +9544,7 @@ msgstr "取消忽略"
 msgid "Uninstall"
 msgstr "卸载"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr "不明"
 
@@ -10637,6 +10765,10 @@ msgstr "{0}/{1} 提升"
 msgid "{0}:{1}:{2} elapsed"
 msgstr "{0}:{1}:{2} 已经过"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr "{0}×{1}，{2} 帧/秒"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr "{day} {time}"
@@ -10896,6 +11028,14 @@ msgstr "{} 成员"
 msgid "{} min"
 msgstr "{} 分钟"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr "超前 {} 毫秒"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr "滞后 {} 毫秒"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr "{} 条新消息"
@@ -10903,6 +11043,14 @@ msgstr "{} 条新消息"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
 msgstr "{} 条新消息"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr "CPU 上的 {}"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
+msgstr "GPU 上的 {}"
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "{} Online"

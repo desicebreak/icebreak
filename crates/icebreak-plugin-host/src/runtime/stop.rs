@@ -10,6 +10,10 @@
 //! left, since nothing more can be entered: each can swallow one interrupt at
 //! most, and the next lands where nothing does. Work a promise left runs a job
 //! at a time, and none starts after the cancel.
+//!
+//! The room for the error also keeps the helper alive. Where settling an async
+//! function fails with an error a `catch` takes, QuickJS calls `abort`, and an
+//! interrupt in a full heap is how that happens (`tests/heap_full.rs`).
 
 use std::ptr::{self, NonNull};
 use std::sync::Arc;

@@ -637,6 +637,10 @@ msgstr "Sau 10 phút không sử dụng Icebreak, như trong Discord"
 msgid "Age-Restricted Channel"
 msgstr "Kênh giới hạn độ tuổi"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr "Mục tiêu:"
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "Tất cả"
@@ -1709,6 +1713,10 @@ msgstr "Hủy Yêu Cầu Kết Bạn"
 msgid "Cancel reply"
 msgstr "Hủy phản hồi"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr "Đang ghi:"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr "Các thẻ cho liên kết, video và bot dưới các tin nhắn. Ảnh liên kết vẫn hiển thị."
@@ -2053,6 +2061,10 @@ msgstr "Đóng {}"
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr "Đóng cửa sổ sẽ giữ Icebreak chạy trong thanh hệ thống, với bất kỳ cuộc gọi nào"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr "Codec:"
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr "Thu gọn"
@@ -2156,6 +2168,10 @@ msgstr "Đã sao chép"
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
 msgstr "Đã sao chép chủ đề vào bộ nhớ tạm."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
+msgstr "Sao chép qua bộ nhớ"
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copy"
@@ -2580,6 +2596,10 @@ msgstr "Đang huỷ ủy quyền..."
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
 msgstr "Từ chối"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
+msgstr "Bộ giải mã:"
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "DeepFilterNet"
@@ -3189,6 +3209,10 @@ msgstr "Đã kích hoạt"
 msgid "Encode streams with the GPU"
 msgstr "Mã hóa luồng bằng card đồ họa"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr "Bộ mã hóa:"
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr "Kết thúc khảo sát ngay"
@@ -3659,6 +3683,14 @@ msgstr "Đã chuyển tiếp"
 msgid "Frame rate"
 msgstr "Tỷ Lệ Khung Hình"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr "Khung hình bị bỏ:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr "Khung hình bị bỏ qua (gửi bị ùn):"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr "Ô miễn phí"
@@ -3835,9 +3867,17 @@ msgstr "Đi tới Cài đặt"
 msgid "Got It"
 msgstr "Được rồi"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr "Bộ đệm GPU"
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
 msgstr "Mã hóa GPU không khả dụng cho dòng phát sóng này. Sử dụng H.264 trên CPU."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
+msgstr "GPU:"
 
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Gradient"
@@ -4603,6 +4643,14 @@ msgstr "Các phím nóng"
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr "Phím tắt có thể tắt âm thanh, ngưng âm thanh hoặc nói từ bất kỳ ứng dụng nào. Thêm một phím tắt, chọn hành động cần thực hiện và ghi lại phím."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr "Khung hình chính đã yêu cầu:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr "Khung hình chính người xem yêu cầu:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr "Khai trừ"
@@ -4651,6 +4699,10 @@ msgstr "Trễ lần cuối:"
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} tuần trước lúc {time}"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr "Ảnh đến muộn bị bỏ qua:"
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "Tiết kiệm"
@@ -4698,6 +4750,10 @@ msgstr "Đang rời khỏi Icebreak"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
 msgstr "Đang rời khỏi âm thanh..."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
+msgstr "Đã rời đường xử lý GPU:"
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
 msgid "Less"
@@ -6375,6 +6431,26 @@ msgstr "Tổng quan"
 msgid "Packets"
 msgstr "Gói tin"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr "Gói tin bị mất:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr "Gói tin đã nhận:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr "Gói tin gửi lại cho bạn:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr "Gói tin gửi lại:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr "Gói tin đã gửi:"
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Trang {0}/{1}"
@@ -6492,9 +6568,17 @@ msgstr "Chọn biểu tượng để phản hồi."
 msgid "Picked in the system's dialog"
 msgstr "Đã chọn trong hộp thoại của hệ thống"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr "Hình so với tiếng:"
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
 msgstr "Ảnh"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
+msgstr "Hình đến cửa sổ:"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Pin"
@@ -6876,6 +6960,10 @@ msgstr "Sẵn sàng bắt đầu cuộc gọi?"
 msgid "Reason (optional)"
 msgstr "Lý do (tùy chọn)"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr "Đang nhận:"
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr "Hoạt động gần đây"
@@ -7172,6 +7260,10 @@ msgstr "Đặt lại về mặc định"
 msgid "Resolution"
 msgstr "Độ phân giải"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr "Độ phân giải:"
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr "ĐANG GIẢI QUYẾT MÃ MỜI"
@@ -7339,6 +7431,18 @@ msgstr "Khoa Học & Công Nghệ"
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
 msgstr "Màn hình"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr "Không bắt đầu được việc ghi màn hình"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr "Ghi màn hình không cho ra hình"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
+msgstr "Việc ghi màn hình đã dừng"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
@@ -7604,6 +7708,10 @@ msgstr "Việc gửi bị khóa cho đến khi thiết bị này được xác m
 msgid "Sending..."
 msgstr "Đang gửi..."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr "Đang gửi:"
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr "Đang gửi…"
@@ -7763,6 +7871,14 @@ msgstr "Chia sẻ trò chơi bạn đang chơi"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Chia Sẻ Màn Hình"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr "Âm thanh chia sẻ bị bỏ:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
+msgstr "Âm thanh chia sẻ đang chờ:"
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
@@ -8260,6 +8376,10 @@ msgstr "Bắt đầu xem nhiều stream khác nhau"
 msgid "Started by "
 msgstr "Bắt đầu bởi "
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr "Đang bắt đầu"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr "Bắt đầu và đóng"
@@ -8671,6 +8791,14 @@ msgstr "Các khung một số người đặt quanh thẻ hồ sơ của họ."
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
 msgstr "Ánh sáng của tuyết phủ lên lớp mờ."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr "GPU không chuyển đổi được hình"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
+msgstr "Bộ mã hóa của GPU bị lỗi"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
@@ -9416,7 +9544,7 @@ msgstr "Hủy bỏ qua"
 msgid "Uninstall"
 msgstr "Gỡ cài đặt"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr "Không xác định"
 
@@ -10637,6 +10765,10 @@ msgstr "{0}/{1} Tăng cấp"
 msgid "{0}:{1}:{2} elapsed"
 msgstr "{0}:{1}:{2} đã trôi qua"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr "{0}×{1} ở {2} fps"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr "{day} lúc {time}"
@@ -10896,6 +11028,14 @@ msgstr "{} thành viên"
 msgid "{} min"
 msgstr "{} phút"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr "nhanh hơn {} ms"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr "chậm hơn {} ms"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr "{} tin nhắn mới"
@@ -10903,6 +11043,14 @@ msgstr "{} tin nhắn mới"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
 msgstr "{} tin nhắn mới"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr "{} trên CPU"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
+msgstr "{} trên GPU"
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "{} Online"

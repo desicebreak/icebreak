@@ -637,6 +637,10 @@ msgstr "Setelah 10 menit tidak menggunakan Icebreak, seperti di Discord"
 msgid "Age-Restricted Channel"
 msgstr "Saluran dengan Batasan Usia"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr "Target:"
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "Semua"
@@ -1709,6 +1713,10 @@ msgstr "Batalkan permintaan teman"
 msgid "Cancel reply"
 msgstr "Batal merespons"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr "Yang ditangkap:"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr "Kartu untuk tautan, video, dan bot di bawah pesan. Gambar terkait tetap muncul."
@@ -2053,6 +2061,10 @@ msgstr "Tutup {}"
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr "Menutup jendela tetap menjalankan Icebreak di tray sistem, dengan semua panggilan"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr "Codec:"
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr "Lipat"
@@ -2156,6 +2168,10 @@ msgstr "Disalin"
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
 msgstr "Tema telah disalin ke clipboard."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
+msgstr "Disalin lewat memori"
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copy"
@@ -2580,6 +2596,10 @@ msgstr "Dihapus izin..."
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
 msgstr "Tolak"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
+msgstr "Dekoder:"
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "DeepFilterNet"
@@ -3189,6 +3209,10 @@ msgstr "Aktif"
 msgid "Encode streams with the GPU"
 msgstr "Enkodkan aliran dengan GPU"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr "Enkoder:"
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr "Selesaikan Poll Sekarang"
@@ -3659,6 +3683,14 @@ msgstr "Diteruskan"
 msgid "Frame rate"
 msgstr "Frekuensi frame"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr "Frame terbuang:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr "Frame dilewati (pengiriman tersendat):"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr "Slot Gratis"
@@ -3835,9 +3867,17 @@ msgstr "Akses Pengaturan"
 msgid "Got It"
 msgstr "Paham"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr "Buffer GPU"
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
 msgstr "Enkoding GPU tidak tersedia untuk stream ini. Menggunakan H.264 di CPU."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
+msgstr "GPU:"
 
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Gradient"
@@ -4603,6 +4643,14 @@ msgstr "Pintasan keyboard"
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr "Matikan, diamkan, atau berbicara dari aplikasi apa pun. Tambahkan satu, pilih tindakan yang diinginkan, dan catat tombolnya."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr "Keyframe yang diminta:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr "Keyframe yang diminta penonton:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr "Keluarkan"
@@ -4651,6 +4699,10 @@ msgstr "Latensi terakhir:"
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} lalu pukul {time}"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr "Gambar terlambat yang dilewati:"
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "Hemat"
@@ -4698,6 +4750,10 @@ msgstr "Keluar dari Icebreak"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
 msgstr "Meninggalkan suara..."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
+msgstr "Keluar dari jalur GPU:"
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
 msgid "Less"
@@ -6375,6 +6431,26 @@ msgstr "Ringkasan"
 msgid "Packets"
 msgstr "Paket"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr "Paket hilang:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr "Paket diterima:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr "Paket yang dikirim ulang kepadamu:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr "Paket dikirim ulang:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr "Paket terkirim:"
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Halaman {0} dari {1}"
@@ -6492,9 +6568,17 @@ msgstr "Pilih emoji untuk bereaksi."
 msgid "Picked in the system's dialog"
 msgstr "Dipilih dalam dialog sistem"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr "Gambar terhadap suara:"
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
 msgstr "Gambar"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
+msgstr "Gambar ke jendela:"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Pin"
@@ -6876,6 +6960,10 @@ msgstr "Siap mulai panggilan?"
 msgid "Reason (optional)"
 msgstr "Alasan (opsional)"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr "Menerima:"
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr "Aktivitas terbaru"
@@ -7172,6 +7260,10 @@ msgstr "Kembalikan ke default"
 msgid "Resolution"
 msgstr "Resolusi"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr "Resolusi:"
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr "MEMRESOLVIKAN INVITASI"
@@ -7339,6 +7431,18 @@ msgstr "Ilmu & Teknologi"
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
 msgstr "LAYAR"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr "Perekaman layar tidak dimulai"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr "Perekaman layar tidak menghasilkan gambar"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
+msgstr "Perekaman layar berhenti"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
@@ -7604,6 +7708,10 @@ msgstr "Pengiriman terkunci sampai perangkat ini diverifikasi."
 msgid "Sending..."
 msgstr "Sedang dikirim..."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr "Mengirim:"
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr "Mengirim…"
@@ -7763,6 +7871,14 @@ msgstr "Bagikan game yang kamu mainkan"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Bagikan layar Anda"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr "Suara yang dibagikan terbuang:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
+msgstr "Suara yang dibagikan menunggu:"
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
@@ -8260,6 +8376,10 @@ msgstr "Mulai mengawasi beberapa stream"
 msgid "Started by "
 msgstr "Dimulai oleh "
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr "Memulai"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr "Mulai dan tutup"
@@ -8671,6 +8791,14 @@ msgstr "Bingkai yang beberapa orang letakkan di sekitar kartu profil mereka."
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
 msgstr "Cahaya es menyentuh ke kabur."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr "GPU tidak dapat mengonversi gambar"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
+msgstr "Enkoder GPU gagal"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
@@ -9416,7 +9544,7 @@ msgstr "Berhenti mengabaikan"
 msgid "Uninstall"
 msgstr "Copot pemasangan"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr "Tidak diketahui"
 
@@ -10637,6 +10765,10 @@ msgstr "{0}/{1} Boost"
 msgid "{0}:{1}:{2} elapsed"
 msgstr "{0}:{1}:{2} telah berlalu"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr "{0}×{1} pada {2} fps"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr "{day} pukul {time}"
@@ -10896,6 +11028,14 @@ msgstr "{} anggota"
 msgid "{} min"
 msgstr "{} min"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr "{} md lebih dulu"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr "{} md tertinggal"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr "{} pesan baru"
@@ -10903,6 +11043,14 @@ msgstr "{} pesan baru"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
 msgstr "{} pesan baru"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr "{} di CPU"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
+msgstr "{} di GPU"
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "{} Online"

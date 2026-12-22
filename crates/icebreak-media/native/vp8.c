@@ -60,8 +60,8 @@ struct icebreak_vp8 *icebreak_vp8_new(unsigned width, unsigned height, unsigned 
   config.rc_buf_optimal_sz = 600;
   config.rc_buf_sz = 1000;
   config.kf_mode = VPX_KF_AUTO;
-  /* A new viewer waits at most this long for a picture. */
-  config.kf_max_dist = fps * 3;
+  /* A new viewer asks for a keyframe; this is for a request that got lost. */
+  config.kf_max_dist = fps * 30;
 
   struct icebreak_vp8 *encoder = calloc(1, sizeof *encoder);
   if (!encoder) return NULL;

@@ -289,7 +289,7 @@ with a level or a mode only ever one the driver says it has:
    encode queue.
 3. The encode queue encodes it: Main profile, each picture after a
    keyframe predicting from the one before, at the bitrate asked, changed on
-   the next frame without a keyframe; a keyframe every 360 frames and whenever
+   the next frame without a keyframe; a keyframe every 30 seconds and whenever
    Discord asks, each after the parameters the driver writes: H264's SPS
    and PPS (CABAC, one slice), H265's VPS, SPS and PPS (one slice segment,
    the largest coding and transform blocks the driver offers, the previous

@@ -175,7 +175,7 @@ encryption. Icebreak offers H264, and AV1 then H265 before it where the GPU
 encodes them ([Encoding on the GPU](#encoding-on-the-gpu)), and announces its
 size with op 12, again whenever someone connects. Off Linux, H264 frames come from x264 (`vendor/x264-src`,
 built from source) through FFmpeg on Windows x64 and through `native/h264.c`
-on other platforms where no GPU encodes, with a keyframe at least every 3 s
+on other platforms where no GPU encodes, with a keyframe at least every 30 s
 and whenever RTCP asks for one, at most one a half second: every viewer who
 lost the same packet asks at once, and a keyframe is many times a frame, so a
 run of them at a rate that just dropped would be lost in its turn; [Choosing the H264
@@ -215,7 +215,8 @@ next frame is taken once the queue is empty.
 
 Four encoded frames wait for their turn at most. While they do, the stream
 isn't taking frames as fast as they're made, and the worker skips the next
-picture before encoding it, counting it (`StreamStats::skipped`). Nothing a
+picture before encoding it, counting it (the Stream tab's "Frames skipped
+(backed up)" row). Nothing a
 viewer gets is missing from it then, so no keyframe is made: one is bigger
 than the frames around it, and would back the queue up further. On Linux,
 where a still screen sends no new pictures, the newest one is encoded once
@@ -423,7 +424,10 @@ rather than clipping. The worker mixes them every 20 ms, waiting until an
 application has 40 ms queued and keeping the newest 200 ms of each, and
 encodes Opus at 64 kbit/s, what Discord's client gives a stream's sound. Frames go out
 as plain Opus RTP on the stream's audio SSRC, DAVE-encrypted, with sender
-reports, and op 5 marks them as shared sound (speaking flag 2). Nothing is
+reports, and op 5 marks them as shared sound (speaking flag 2). The Stream
+tab gives the longest any application's sound waits to be mixed now and the
+sound dropped since capture started, over the 200 ms or because the
+connection couldn't take it. Nothing is
 sent while no application plays. On Windows, WASAPI's process loopback hears
 everything but Icebreak's own process tree as one stream, from Windows 10's 2004
 update on; it can't leave other Discord clients out. Other systems share
@@ -609,8 +613,9 @@ reports the timestamp of the frame it sent last as the time of the report, so
 its picture reads as ahead by that frame's encoding and pacing time: the error
 shows a late picture rather than skips one. With `ICEBREAK_LOG=debug` the
 worker logs the skew and the pictures skipped (`the stream's picture against
-its sound`). How this looks on a real stream, and whether the lips match,
-hasn't been checked.
+its sound`), and the [call's Stream tab](../client/calls.md) shows the last
+picture's skew and the pictures skipped. How this looks on a real stream,
+and whether the lips match, hasn't been checked.
 
 The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
 DAVE, and streams its recordings to viewers, with sender reports for their
@@ -662,8 +667,11 @@ screen no picture within 3 s, an HDR screen gives no SDR white, the shaders or
 textures fail, the card goes away, or NVENC doesn't open on the capture's
 device for H264 (AMD and Intel cards, or a laptop whose capture runs on the
 integrated GPU) or fails while encoding it. A switch to a camera also goes to
-the CPU's path, and the share stays on it. The Stream tab's "Captured" row
-says "on the GPU", and "HDR" for an HDR source, while this path runs; the log
+the CPU's path, and the share stays on it. The Stream tab's "Left the
+GPU's path" row says which step failed (capture, no picture, converting or
+the encoder), with no error text. Its "Captured" row
+says "on the GPU", and "HDR" for an HDR source, while this path runs, and its
+"GPU" row names the card; the log
 names the card captured on ("capturing on the graphics card", `adapter`).
 
 The vendored FFmpeg has D3D11VA turned on for it (`vendor/ffmpeg-src/update.sh`).
@@ -737,7 +745,7 @@ and the Arch package lists it as optional.
 
 The settings match x264's where they can: low-latency tuning (NVENC's p4
 preset, `ll`; AMF's `lowlatency` usage and balanced preset), no B-frames, a
-frame out for each frame in, Main profile, keyframes every 3 seconds and when
+frame out for each frame in, Main profile, keyframes every 30 seconds and when
 asked, and variable bitrate capped at the target over half a second, which
 leaves a calm screen below the cap rather than padding it. NVENC and AMF
 change their bitrate as they run, without the IDR frame FFmpeg would
