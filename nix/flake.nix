@@ -114,7 +114,9 @@
             nasm
             # What rune android build runs: Kotlin, and a JDK for keytool.
             jdk17 kotlin
-          ]) ++ [ sdk.androidsdk ];
+          ]) ++ [ sdk.androidsdk ]
+            # Runs testing/fake_discord.ts for scripts/test-android.
+            ++ pkgs.lib.optionals emulator [ pkgs.bun ];
           # Build scripts and proc macros run on the host, with the host's clang.
           CC = "clang";
           CXX = "clang++";
