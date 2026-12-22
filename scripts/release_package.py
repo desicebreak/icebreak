@@ -206,7 +206,8 @@ def dependency_notices(metadata, package, licenses, webrtc):
                 "license_files": copied,
             }
         )
-    shutil.copy2(webrtc / "LICENSE.md", licenses / "libwebrtc-LICENSE.md")
+    if webrtc is not None:
+        shutil.copy2(webrtc / "LICENSE.md", licenses / "libwebrtc-LICENSE.md")
     twemoji_licenses = []
     for source, name in [
         (asset_licenses / "twemoji/LICENSE-GRAPHICS", "twemoji-LICENSE-GRAPHICS"),

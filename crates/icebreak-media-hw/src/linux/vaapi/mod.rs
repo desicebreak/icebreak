@@ -1,5 +1,5 @@
 //! VA-API on Linux: what a GPU's driver decodes and encodes, decoding
-//! through cros-codecs into DMA-BUFs the window imports, and encoding a
+//! through FFmpeg into DMA-BUFs the window imports, and encoding a
 //! capture's DMA-BUFs after converting them on the GPU.
 //!
 //! libva picks the driver from `LIBVA_DRIVER_NAME`, or from the kernel
@@ -9,13 +9,14 @@
 use std::rc::Rc;
 
 use anyhow::{Context, Result};
-use cros_codecs::libva::{
+use libva::{
     self, Display, UsageHint, VA_FOURCC_NV12, VA_RT_FORMAT_YUV420, VAEntrypoint, VAProfile,
 };
 
 use super::nodes::RenderNode;
 use crate::{Capabilities, VideoCodec, frame::DmabufBuffer};
 
+mod codec;
 mod convert;
 mod decoder;
 mod encoder;

@@ -35,6 +35,3 @@ tempfile.workspace = true
 # Go Live from the GPU: the test screen's PipeWire source, captured and
 # encoded on VA-API, for the fake to decode.
 icebreak-media-hw = { path = "../icebreak-media-hw", features = ["vaapi", "screencast", "vulkan", "fixtures"] }
-# libwebrtc, whose `pw_*` stubs stand in for libpipewire's in every program
-# that links it, as the app does: the test readies them as the app does.
-webrtc-sys = "=0.3.35"

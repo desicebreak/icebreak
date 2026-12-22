@@ -22,8 +22,8 @@ development and cross-builds:
   build tools, a JDK and Kotlin; see [Android](#android).
 
 The repository's own `flake.nix` builds no shell, only the package that
-`nix profile add github:desicebreak/icebreak#icebreak` installs: the Discord-only
-release build, from `nix/package.nix`. It shares libwebrtc and the
+`nix profile add github:desicebreak/icebreak#icebreak` installs, from
+`nix/package.nix`. It shares the codec and
 system libraries with the development shell through `nix/native.nix`. Both
 flakes pin the same revision of `nixos-unstable`. The nightly's Linux and
 Windows builds run on self-hosted NixOS runners with their own Nix. `nix build`
@@ -192,7 +192,7 @@ dependency in Cargo.toml:
 - `deep_filter`: libDF, DeepFilterNet's Rust implementation, from its
   repository at `d375b2d` (crates.io has only its 0.2.5), with the model it
   builds in, ported from tract 0.21 to tract 0.23.
-- `cros-libva`: cros-libva 0.0.12, the libva bindings cros-codecs drives,
+- `cros-libva`: cros-libva 0.0.13, the libva bindings used for surface sharing,
   building against libva 2.24, whose VP9 encoding parameters gained fields,
   with handles on surfaces it doesn't own, exports one layer per plane, and
   video processing, which converts a screen capture for the encoder.
@@ -203,10 +203,6 @@ dependency in Cargo.toml:
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros,
   each plane at its own modifier.
-- `cros-codecs`: cros-codecs 0.0.6, decoding on NVIDIA's VA-API driver,
-  showing each H264 and H265 picture once it's decoded, failing on an AV1
-  frame that would have panicked its parser, and making an IDR picture when
-  a keyframe is asked for.
 - `ssip-client`: ssip-client 0.10.2, Speech Dispatcher's protocol for Speak
   Message, without the `log` release limit that clashed with cros-libva's,
   and not logging the text it sends.
@@ -245,11 +241,15 @@ the short form of the revision pinned in Cargo.toml. libwebrtc's headers are in
 Three libraries decode and encode media, each for its own formats. The C
 files named here are in `crates/icebreak-media/native/`.
 
-- LiveKit's libwebrtc archive, `$LK_CUSTOM_WEBRTC` in the development shell,
-  holds libvpx, dav1d, libyuv and Chromium's FFmpeg, which has H264 and
-  common audio codecs but no HEVC decoder. `decode.c` decodes others'
-  cameras in calls, and off Linux watched VP8 and H264 streams, with it,
-  and `av1.c` AV1 with its dav1d.
+- Linux uses standalone libyuv, libvpx, dav1d and FFmpeg through pkg-config.
+  The Nix build in `nix/media-ffmpeg.nix` builds FFmpeg 9.1 with the file
+  demuxers, the software H264 and audio decoders, the VA-API H264 encoder
+  and H264, H265, AV1 and VP9 decoding, and the resampler needed by Opus.
+  Its patch, `nix/vaapi-bitrate-without-idr.patch`, lets the VA-API encoder
+  follow a new bitrate. Networking is off.
+  The development shell also provides full FFmpeg command-line tools for
+  fixtures. Other platforms get the codec headers from the LiveKit archive.
+  `decode.c` handles VP8 and H264. `av1.c` uses dav1d for AV1.
   `video.c` plays video files: libavformat demuxes, libavcodec decodes
   H264 and the sound, libvpx VP8 and VP9, dav1d AV1, and libyuv converts to
   RGBA. It also decodes the soundboard's MP3
@@ -264,7 +264,7 @@ files named here are in `crates/icebreak-media/native/`.
   enabled on targets where this library is built (currently Windows).
 - `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
   Go Live and the camera.
-- cros-codecs, a Rust crate on libva, decodes AV1, H265, H264 and VP9 on
+- FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264 and VP9 on
   the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
   feature ([video on the GPU](client/video.md)). It links `libva` and
   `libva-drm`, which the development shell names with
@@ -280,12 +280,11 @@ files named here are in `crates/icebreak-media/native/`.
   The feature's build script compiles the encoder's WGSL compute pass to
   SPIR-V with `rune-wgsl`, at the window's Rune rev.
 
-File demuxing and audio use libwebrtc's FFmpeg; HEVC pictures use the
-separate decoder. Only plain values cross between the two FFmpeg builds,
-whose structs and symbols must stay separate. Check a symbol in the archive:
+For the standard Linux executable, the following lists no libwebrtc
+bindings. Workspace tests and the optional legacy Matrix engine still use them.
 
 ```sh
-nm $LK_CUSTOM_WEBRTC/lib/libwebrtc.a | grep ' T avformat_open_input'
+cargo tree --locked -p icebreak --edges normal,build | grep -E 'libwebrtc|webrtc-sys'
 ```
 
 On NixOS, a binary run outside `nix develop` opens NVENC only with
@@ -480,10 +479,7 @@ rather than rely on the defaults. The Matrix tools, such as `--voice-demo`,
 A Discord-only build signs in by linking Discord by QR code, and connects with
 the account linked on the device from then on. Its voice needs no
 libwebrtc: Opus is ropus, echo cancellation and gain control are sonora, and
-devices are listed and opened by `audio_io` (cpal, libpulse, WASAPI). The
-build still links libwebrtc for `icebreak-media` (see [Media
-libraries](#media-libraries)) until the media work replaces it, and nothing
-else does: Matrix's calls run on a pure-Rust stack and open devices as
+devices are listed and opened by `audio_io` (cpal, libpulse, WASAPI). Matrix's calls run on a pure-Rust stack and open devices as
 Discord's do. Only `--features matrix-libwebrtc`, which puts them back on
 libwebrtc, builds the LiveKit SDK into `icebreak-matrix`, the vendored
 `matrix-rtc-livekit` and `icebreak-audio`, and lists devices through LiveKit,

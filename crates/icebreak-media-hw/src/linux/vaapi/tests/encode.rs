@@ -2,7 +2,7 @@
 //! picture in four colours, exported by VA-API as a compositor would share
 //! it, converted, scaled and encoded, then decoded again on the same GPU.
 
-use cros_codecs::libva::Image;
+use libva::Image;
 
 use super::*;
 use crate::{
@@ -53,6 +53,9 @@ fn encodes(codec: VideoCodec, size: (u32, u32)) {
                 orientation: Orientation::default(),
                 hold: Hold::none(),
             });
+            if index == 3 {
+                encoder.set_bitrate(1500);
+            }
             let keyframe = encoder.encode(&frame, index % 5 == 0, &mut out).unwrap();
             assert!(
                 !out.is_empty(),
@@ -60,6 +63,7 @@ fn encodes(codec: VideoCodec, size: (u32, u32)) {
                 node.label()
             );
             assert_eq!(keyframe, index % 5 == 0, "{codec:?} frame {index}");
+            assert_ne!(out.last(), Some(&0), "trailing CBR padding");
             if let Some(decoded) = decoder.decode(&out, Orientation::default()).unwrap() {
                 assert_eq!((decoded.width, decoded.height), size);
                 let crate::GpuFrame::Dmabuf(picture) = decoded.frame;

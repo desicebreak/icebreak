@@ -57,26 +57,13 @@ tied to a service:
    driver starts it from its ELF constructor, under the dynamic loader's
    lock, and another thread starting it at the same moment would leave
    each waiting on the other's lock and hang the process.
-4. `VaapiDecoder` decodes with cros-codecs' stateless VA-API decoders
-   ([vendored](../building.md#dependency-sources)) into surfaces its pool
-   keeps: the decoder's reference pictures plus four for the window, of
-   the stream's coded size. Each is exported once, with its first picture,
-   as NV12, each plane a layer of its own at its own explicit modifier:
-   NVIDIA's driver tiles the chroma of a picture up to about 160 rows tall
-   in shorter blocks than its luma. A picture the window holds stays out
-   of the pool. Each frame gives its picture as soon as it's decoded: H264
-   and H265 frames end with an access unit delimiter, which finishes the
-   picture, and H264 pictures leave the DPB once more wait than the
-   stream reorders. AV1 frames come from the RTP receiver with their last
-   OBU unsized, as DAVE leaves them, and get their sizes back before
-   cros-codecs' parser takes them. H264 and H265 frames lose the zero
-   bytes after their last NAL unit (`VideoCodec::unpadded`), which a
-   constant bitrate pads a still screen's frames with and the parser
-   fails on; the encoders leave them out of what they send for the same
-   reason. A frame that panics the parser is an error: the worker starts
-   a new decoder and asks for a keyframe. A picture the window can't
-   import (`Unshowable`) stops the GPU decoding, and the worker reports
-   `Undecodable` as in step 3.
+4. `VaapiDecoder` gives complete access units to FFmpeg on the selected
+   VA-API display. It restores missing AV1 OBU sizes and trims H264 and
+   H265 padding. Only hardware NV12 frames are accepted. Each surface is
+   exported once per pool as a DMA-BUF with explicit plane modifiers.
+   The worker retains the FFmpeg frame until the window releases it.
+   Pool changes retire the old buffer IDs even when the driver recycles
+   a surface number. A format Rune cannot import stops hardware decoding.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
@@ -214,11 +201,10 @@ GPU's VA-API driver, with no pixel on the CPU:
    be, and what libyuv gives the CPU's encoders off Linux), scaled to the stream's size, in the top left of
    a surface of the encoder's pool, whose size is the stream's rounded up
    to whole 16-pixel blocks.
-3. cros-codecs' stateless encoder ([vendored](../building.md#dependency-sources))
-   compresses it: Main profile at a constant bitrate, a keyframe every 360
-   frames and whenever Discord asks, each an IDR picture with its SPS and
-   PPS, and each start code four bytes long, which cros-codecs' own
-   decoder needs.
+3. FFmpeg's H264 VA-API encoder supplies NV12 surfaces on the same display.
+   The converter writes directly into each surface before FFmpeg submits
+   it to the driver. The encoder uses no B frames and sends an IDR on
+   request or after 360 frames. Only compressed bytes return to the CPU.
 
 Intel's iHD encodes H264 and H265, but not AV1, and a share drives H264
 through it; NVIDIA's VA-API driver encodes nothing.
@@ -340,8 +326,7 @@ pictures as DMA-BUFs, isn't used yet.
   FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
 - Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
   FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
-- Everyone else's camera in a Discord call, on Linux too: libwebrtc's
-  FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
+- Everyone else's camera in a Discord call, on Linux too: FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video.rs`).
 - Video files (`native/video.c`).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for

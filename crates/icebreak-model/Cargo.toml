@@ -43,11 +43,15 @@ icebreak-media-hw = { path = "../icebreak-media-hw" }
 
 [dev-dependencies]
 futures-util.workspace = true
-# The picture converter's libyuv is in libwebrtc's archive, which this crate's tests
-# link as the programs that use it do, through webrtc-sys.
-webrtc-sys = "=0.3.35"
 
 [build-dependencies]
-# The converter compiles against the libyuv headers in libwebrtc's archive.
 cc = "1"
+
+[target.'cfg(target_os = "linux")'.build-dependencies]
+pkg-config = "0.3"
+
+[target.'cfg(not(target_os = "linux"))'.build-dependencies]
 webrtc-sys-build = "=0.3.18"
+
+[target.'cfg(not(target_os = "linux"))'.dev-dependencies]
+webrtc-sys = "=0.3.35"

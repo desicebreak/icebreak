@@ -1,9 +1,5 @@
-//! Builds the Go Live codec shims, the GIF thumbnail encoder, the video file
-//! reader and the cameras against the libvpx, FFmpeg, dav1d, libyuv and
-//! WebRTC headers in the same libwebrtc archive webrtc-sys links, so they
-//! match its code, and off Linux the H264 encoder against x264
-//! (vendor/x264-src) and the GPU encoders and HEVC decoder against FFmpeg
-//! (vendor/ffmpeg-src).
+//! Linux uses standalone codec libraries. Other targets use the media
+//! headers exported by webrtc-sys, plus the vendored hardware codecs.
 
 #[path = "../icebreak-model/build/clang_cl.rs"]
 mod clang_cl;
@@ -27,17 +23,18 @@ fn main() {
     ] {
         println!("cargo:rerun-if-changed=native/{file}");
     }
-    let include = webrtc_sys_build::webrtc_dir().join("include");
-    let third_party = include.join("third_party");
+    let include = std::env::var_os("DEP_ICEBREAK_WEBRTC_INCLUDE").map(std::path::PathBuf::from);
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     // Windows captures through DirectShow, in the capture module of the
     // libwebrtc archive; Linux through PipeWire, in Rust.
     if target_os == "windows" {
+        let include = include.as_ref().expect("Windows camera headers");
+        let third_party = include.join("third_party");
         let mut camera = cc::Build::new();
         camera
             .cpp(true)
             .file("native/camera.cc")
-            .include(&include)
+            .include(include)
             .include(third_party.join("abseil-cpp"))
             .include(third_party.join("libyuv/include"))
             .std("c++20")
@@ -46,11 +43,11 @@ fn main() {
             .flag("-Wno-nullability-completeness")
             .warnings(true);
         use_clang_cl(&mut camera);
-        // The toolchain sets its own hardening mode.
-        for (key, value) in webrtc_sys_build::webrtc_defines() {
-            if key != "_LIBCPP_HARDENING_MODE" {
-                camera.define(&key, value.as_deref());
-            }
+        let definitions = std::env::var("DEP_ICEBREAK_WEBRTC_CAMERA_DEFINES").expect("camera ABI");
+        if camera.get_compiler().is_like_msvc() {
+            camera.flag(format!("/FI{definitions}"));
+        } else {
+            camera.flag("-include").flag(definitions);
         }
         camera.compile("icebreak_camera");
         // DirectShow's device list reads each camera's name and path as a
@@ -114,13 +111,28 @@ fn main() {
         .file("native/vp8.c")
         .file("native/clip.c")
         .file("native/av1.c")
-        .include(third_party.join("libvpx/source/libvpx"))
-        .include(third_party.join("ffmpeg"))
-        .include(third_party.join("dav1d/libdav1d/include"))
-        .include(third_party.join("libyuv/include"))
-        // FFmpeg's configuration for the Chrome build libwebrtc uses.
-        .include(third_party.join(format!("ffmpeg/chromium/config/Chrome/{os}/{arch}")))
         .warnings(true);
+    if target_os == "linux" {
+        for name in [
+            "vpx",
+            "dav1d",
+            "libyuv",
+            "libavformat",
+            "libavcodec",
+            "libavutil",
+        ] {
+            let library = pkg_config::probe_library(name).unwrap_or_else(|e| panic!("{name}: {e}"));
+            codecs.includes(library.include_paths);
+        }
+    } else {
+        let third_party = include.expect("media headers").join("third_party");
+        codecs
+            .include(third_party.join("libvpx/source/libvpx"))
+            .include(third_party.join("ffmpeg"))
+            .include(third_party.join("dav1d/libdav1d/include"))
+            .include(third_party.join("libyuv/include"))
+            .include(third_party.join(format!("ffmpeg/chromium/config/Chrome/{os}/{arch}")));
+    }
     use_clang_cl(&mut codecs);
     // Android's libwebrtc archive has no FFmpeg, which decode.c and video.c
     // call: no_ffmpeg.c has their functions, with nothing to decode or read.
