@@ -1479,7 +1479,7 @@ msgstr "Kode cadangan hanya bisa digunakan sekali dan digunakan untuk akses daru
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Balanced"
-msgstr ""
+msgstr "Seimbang"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
@@ -3593,7 +3593,7 @@ msgstr "Untuk mikrofon yang diproses dengan Equalizer APO dan sejenisnya. Menona
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For a slow connection"
-msgstr ""
+msgstr "Untuk koneksi lambat"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
@@ -3605,11 +3605,11 @@ msgstr "Untuk Nanti"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
-msgstr ""
+msgstr "Untuk sebagian besar berbagi"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For motion, using more of the connection"
-msgstr ""
+msgstr "Untuk gerakan, memakai lebih banyak koneksi"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4649,7 +4649,7 @@ msgstr "{weekday} lalu pukul {time}"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
-msgstr ""
+msgstr "Hemat"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7770,7 +7770,7 @@ msgstr "Berbagi"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Sharp"
-msgstr ""
+msgstr "Tajam"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

@@ -1479,7 +1479,7 @@ msgstr "备用验证码每次只能使用一次，用于紧急访问您的账户
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Balanced"
-msgstr ""
+msgstr "均衡"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
@@ -3593,7 +3593,7 @@ msgstr "用于通过 Equalizer APO 等进行音频处理的麦克风。关闭回
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For a slow connection"
-msgstr ""
+msgstr "适合较慢的网络"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
@@ -3605,11 +3605,11 @@ msgstr "稍后处理"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
-msgstr ""
+msgstr "适合大多数共享"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For motion, using more of the connection"
-msgstr ""
+msgstr "适合动态画面，占用更多带宽"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4649,7 +4649,7 @@ msgstr "上{weekday} {time}"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
-msgstr ""
+msgstr "节省"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7770,7 +7770,7 @@ msgstr "分享"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Sharp"
-msgstr ""
+msgstr "清晰"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

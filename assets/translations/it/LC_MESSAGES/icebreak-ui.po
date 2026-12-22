@@ -1481,7 +1481,7 @@ msgstr "I codici di riserva possono essere utilizzati solo una volta e servono p
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Balanced"
-msgstr ""
+msgstr "Bilanciata"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
@@ -3597,7 +3597,7 @@ msgstr "Per un microfono elaborato con Equalizer APO e simili. Disattiva la canc
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For a slow connection"
-msgstr ""
+msgstr "Per una connessione lenta"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
@@ -3609,11 +3609,11 @@ msgstr "Per dopo"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
-msgstr ""
+msgstr "Per la maggior parte delle condivisioni"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For motion, using more of the connection"
-msgstr ""
+msgstr "Per il movimento, usa di più la connessione"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4653,7 +4653,7 @@ msgstr "{weekday} della scorsa settimana alle {time}"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
-msgstr ""
+msgstr "Leggera"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7775,7 +7775,7 @@ msgstr "Condivisione"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Sharp"
-msgstr ""
+msgstr "Nitida"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

@@ -1481,7 +1481,7 @@ msgstr "کدهای پشتیبان فقط می‌توانند یک بار است�
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Balanced"
-msgstr ""
+msgstr "متعادل"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
@@ -3597,7 +3597,7 @@ msgstr "برای میکروفونی که با Equalizer APO و سایری پرد
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For a slow connection"
-msgstr ""
+msgstr "برای اتصال کند"
 
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
@@ -3609,11 +3609,11 @@ msgstr "برای بعد"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
-msgstr ""
+msgstr "برای بیشتر اشتراک‌گذاری‌ها"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For motion, using more of the connection"
-msgstr ""
+msgstr "برای تصاویر متحرک، با مصرف بیشتر از اتصال"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4653,7 +4653,7 @@ msgstr "{weekday} گذشته ساعت {time}"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
-msgstr ""
+msgstr "کم‌مصرف"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7775,7 +7775,7 @@ msgstr "به اشتراک گذاشتن"
 
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Sharp"
-msgstr ""
+msgstr "واضح"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"
