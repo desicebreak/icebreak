@@ -6833,10 +6833,6 @@ msgstr "تأخير إفراج \"الإرسال عند الضغط\""
 msgid "Quality of Service high packet priority"
 msgstr "أولوية حزم عالية للخدمة"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "جودة المُعدّل المُخصّص للجهاز الرئيسي"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "سؤال"

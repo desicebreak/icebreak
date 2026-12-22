@@ -272,7 +272,6 @@ pub enum Event {
 }
 
 pub fn event(w: &mut Window, event: Event) {
-    let gpu = w.prefs.voice.gpu_encoding.unwrap_or(true);
     let Some(share) = &mut w.areas.calls.share else {
         return;
     };
@@ -306,12 +305,7 @@ pub fn event(w: &mut Window, event: Event) {
             share.side = None;
         }
         Event::HighQuality => {
-            let quality = if gpu {
-                &mut share.quality.gpu_high_quality
-            } else {
-                &mut share.quality.high_quality
-            };
-            *quality = !*quality;
+            share.quality.high_quality = !share.quality.high_quality;
             share.side = None;
         }
         Event::Go => {

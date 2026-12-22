@@ -170,7 +170,6 @@ fn the_test_pattern_camera_switched_to_a_camera_goes_on() {
         ceiling: Default::default(),
         effort: Effort::Light,
         hardware: true,
-        gpu_effort: Effort::Light,
         enhanced_preview: false,
         gpu: None,
         engines: None,

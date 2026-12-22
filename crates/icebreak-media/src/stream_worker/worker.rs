@@ -55,13 +55,10 @@ impl Worker {
         // the window previews the same pictures.
         let display = icebreak_media_hw::display::get().filter(|display| hardware && display.gpu);
         let gpu = window_gpu(display, &frames)?;
-        // The menu shows the checkbox of the encoding Settings chose, so
-        // x264 standing in for a GPU without an encoder follows the GPU's.
-        let high_quality = if hardware {
-            quality.gpu_high_quality
-        } else {
-            quality.high_quality
-        };
+        // "Higher quality" is the CPU's encoder's, offered when Settings
+        // chose it: x264 standing in for a GPU without an encoder runs at
+        // its usual effort.
+        let high_quality = quality.high_quality && !hardware;
         let job = Job::Share {
             source,
             hide_cursor: HIDE_CURSOR.load(Ordering::Relaxed),
@@ -77,11 +74,6 @@ impl Worker {
                 Effort::Light
             },
             hardware,
-            gpu_effort: if quality.gpu_high_quality {
-                Effort::High
-            } else {
-                Effort::Light
-            },
             enhanced_preview,
             engines: engines::cached(gpu.as_ref().map(|(target, _)| target)),
             gpu: gpu.as_ref().map(|(target, _)| target.clone()),

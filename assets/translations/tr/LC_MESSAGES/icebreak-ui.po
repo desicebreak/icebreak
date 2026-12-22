@@ -6813,10 +6813,6 @@ msgstr "Bas-Konuş Gecikmesi"
 msgid "Quality of Service high packet priority"
 msgstr "Hizmet Kalitesi yüksek paket önceliği"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "GPU kodlayıcısı için kalite öncelikli ayarı"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Soru"

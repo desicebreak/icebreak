@@ -6813,10 +6813,6 @@ msgstr "Demora al soltar «Pulsar para hablar»"
 msgid "Quality of Service high packet priority"
 msgstr "Calidad de servicio: prioridad alta de paquetes"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Preestablecimiento de calidad para el codificador de GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "Pregunta"

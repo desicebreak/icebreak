@@ -92,13 +92,13 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   available cameras, which scroll past two rows of previews. The preview
   worker exits when it finishes or the menu closes. Under them, always in
   view, each setting is one row that names what's chosen (Audio,
-  Resolution, Frame rate, Bitrate), then Higher quality's checkbox and the
-  action button. Click a row to open its choices, or point at Resolution,
+  Resolution, Frame rate, Bitrate), then, when the CPU encodes, Higher
+  quality's checkbox, and the action button. Click a row to open its choices, or point at Resolution,
   Frame rate or Bitrate. The list opens beside its row with the current choice
   ticked. Like a context submenu, it opens on the
   right or the left, wherever it fits. The menu stays in place and keeps its size.
   One list shows at a time; a choice is taken and its list closes, as it
-  does with the pointer on Higher quality, a source picked, or Escape,
+  does with the pointer on that checkbox, a source picked, or Escape,
   which closes the menu only after. The audio's list scrolls where many
   windows are open. Source shows the selected screen's dimensions once known.
   Presets above its height are disabled. A saved preset above that height
@@ -107,8 +107,9 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   up to 4K while sending fewer frames.
   Bitrate (Lean, Balanced or Sharp) is the most a Discord stream may take
   ([Go Live](../discord/go-live.md)); a stream already live keeps its own.
-  Higher quality controls the encoder selected in Advanced. CPU and GPU
-  quality preferences are remembered independently.
+  "Higher quality" is x264's: the menu shows it off Linux with "Encode
+  streams with the GPU" off ([Voice & Video](settings.md)). The GPU's encoders
+  have one setting.
   Click Audio to open or close its choices. The audio chosen is the call's at once
   and is kept for the next start. On Linux the menu lists applications playing
   through PulseAudio or PipeWire's PulseAudio server when the menu opens.

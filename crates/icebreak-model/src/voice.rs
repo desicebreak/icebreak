@@ -156,13 +156,10 @@ pub struct StreamQuality {
     pub resolution: Resolution,
     /// Frames a second. Plugins can choose rates outside the menu presets.
     pub fps: u32,
-    /// A sharper picture from more of the encoder's work, at about twice
-    /// the CPU.
+    /// A sharper picture from more of the CPU encoder's work, at about twice
+    /// the CPU. A GPU's encoder has one setting.
     #[serde(default)]
     pub high_quality: bool,
-    /// A quality-oriented preset on the hardware encoder when available.
-    #[serde(default)]
-    pub gpu_high_quality: bool,
     /// The most the share may take from the uplink, for Discord's streams.
     #[serde(default)]
     pub ceiling: Ceiling,
@@ -207,7 +204,6 @@ impl Default for StreamQuality {
             resolution: Resolution::P1080,
             fps: 30,
             high_quality: false,
-            gpu_high_quality: false,
             ceiling: Ceiling::Balanced,
         }
     }

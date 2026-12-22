@@ -248,12 +248,11 @@ client keeps for its mobile performance preset. A plugin's `voice.go_live` takes
 frame rate from 1 to 120, and the worker shares at the one asked. A resolution
 taller than the screen picked is disabled, as scaling never enlarges, and a remembered one that is
 shares at Source for that stream. Its "Higher quality" checkbox, which
-Discord's client doesn't have, has the encoder work harder on each frame off
-Linux: x264 with "Encode streams with the GPU" off, and with it on the GPU's
-encoder, or x264 where the GPU has none. On Linux the GPU's encoders run at
-one effort. Icebreak remembers the choice, the checkbox apart
-for each, beside the chosen audio devices (`devices.toml`), and starts at
-1080p30 with both off.
+Discord's client doesn't have, has x264 work harder on each frame. The menu
+shows it only where x264 is chosen: off Linux, with "Encode streams with the
+GPU" off. The GPU's encoders have one setting, and x264 standing in where the
+GPU has no encoder runs without it. Icebreak remembers the choice beside the
+chosen audio devices (`devices.toml`), and starts at 1080p30 with it off.
 The menu lists every screen, window and camera, and is never taller than
 the window: where they don't all fit, as with many windows open or the window
 short or zoomed, they scroll above the settings and Go Live, which stay in
@@ -275,9 +274,12 @@ the frame rate as `max_framerate`. Discord documents no maximum for it
 (docs.discord.food, Voice Connections, Stream Structure). Its own client
 allows accounts without Nitro 720p30, and trials 1080p30 at 3.5 or 5 Mbit/s
 for them. The camera in a call keeps to the client's 3.5 Mbit/s up to 720p
-and 9 above. The worker converts captured
-frames to I420 with libyuv, scales them with libyuv's filtering scaler, and
-encodes those; the preview is the same picture scaled down to the size the
+and 9 above.
+Off the graphics card's path
+([on Windows](#sharing-on-the-graphics-card-on-windows)), the worker converts
+captured frames to I420 with libyuv, scales them with libyuv's filtering
+scaler, and encodes those; the preview is the same
+picture scaled down to the size the
 window draws it, at most 720p and 30 fps, or up to the stream's size and frame
 rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
 starts with the preview paused (`Frames::set_preview_paused`), and the window
@@ -600,6 +602,57 @@ DAVE, and streams its recordings to viewers, with sender reports for their
 picture and sound; its header lists the controls that add a viewer, change a
 stream's codec or make its picture lag its sound.
 
+## Sharing on the graphics card on Windows
+
+On Windows x64 with "Encode streams with the GPU" on, a shared screen or
+window stays on the graphics card (`stream_worker::windows_share`). Cameras,
+the test pattern, ARM64 and macOS go by the CPU's path above.
+
+Windows Graphics Capture, through the `windows-capture` crate, hands each
+picture over as a texture, copied on the card into one the share loop reads
+when its next frame is due. It takes BGRA8, or 16-bit float (scRGB) from a
+screen whose output is in HDR (`DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020`),
+Auto HDR included. The pointer follows Settings; Windows 11's yellow border
+is turned off where Windows allows it. Where Windows takes a shortest update
+interval, it's half the frame's time.
+
+Shaders (`shaders.hlsl`, constants from `curve.rs`) scale the picture to the
+stream's size, averaging enough bilinear taps to cover every source pixel, up
+to eight a side. An HDR picture is also tone mapped, along [the Linux share's
+curve](../client/video.md#hdr-screens): the light is counted from the screen's
+SDR white, what's brighter than 0.9 of it rolls off along a shoulder that
+reaches white at the screen's peak (DXGI's `MaxLuminance`, or 1000 nits where
+it says none), all three channels scaled together so the hue stays, and the
+result is encoded in sRGB. So SDR white comes out at 249 of 255 on a screen
+that peaks far above it. SDR white is `DISPLAYCONFIG_SDR_WHITE_LEVEL`, asked
+of the monitor's target path, found by matching its GDI name against each
+path's source. The screen is asked again every second: a moved SDR brightness
+slider applies from the next frame, and HDR turned on or off, or a window
+moved between an HDR and an SDR screen, starts the capture again in the other
+format. The shaders then write BT.601 limited-range luma and chroma into the
+two planes of an NV12 texture, which `native/hwenc_d3d11.c` hands to NVENC on
+the same Direct3D 11 device, with no copy to the processor's memory. The
+settings, rate control and offers of AV1, H265 and H264 are those of [Encoding
+on the GPU](#encoding-on-the-gpu). What goes out, and when, is one step for
+pictures on the card and in memory (`stream_worker::outgoing`): the codec
+offers, the cap, the encoder following the sender's target, and pictures
+skipped while the sender is backed up. The processor reads back only small
+copies: the window's preview when it shows, and Discord's still every 5
+minutes.
+
+The share leaves this path for the CPU's (libwebrtc's capturer, then NVENC or
+AMF from memory, or x264) and logs "sharing off the graphics card's path" with
+why, when a step fails: Windows Graphics Capture doesn't start or gives a
+screen no picture within 3 s, an HDR screen gives no SDR white, the shaders or
+textures fail, the card goes away, or NVENC doesn't open on the capture's
+device for H264 (AMD and Intel cards, or a laptop whose capture runs on the
+integrated GPU) or fails while encoding it. A switch to a camera also goes to
+the CPU's path, and the share stays on it. The Stream tab's "Captured" row
+says "on the GPU", and "HDR" for an HDR source, while this path runs; the log
+names the card captured on ("capturing on the graphics card", `adapter`).
+
+The vendored FFmpeg has D3D11VA turned on for it (`vendor/ffmpeg-src/update.sh`).
+
 ## Choosing the H264 encoder
 
 OpenH264, in libwebrtc's archive, doesn't suit Go Live: on anything that moves
@@ -667,10 +720,8 @@ asked, and variable bitrate capped at the target over half a second, which
 leaves a calm screen below the cap rather than padding it. NVENC and AMF
 change their bitrate as they run, without the IDR frame FFmpeg would
 insert, with a patch to FFmpeg for each (AMF's sets the target, peak and buffer
-on the running encoder). "Higher quality" asks NVENC for p5 and AMF for its
-quality preset, and opens the usual preset
-where that fails. NVENC's slowest preset looked no better than p4; p5 hasn't
-been compared.
+on the running encoder). That is the one setting a GPU's encoder has: NVENC's
+slowest preset looked no better than p4.
 
 Where the GPU's encoder encodes AV1 or H265, the stream offers them too,
 first, AV1 before H265, as Discord's client orders them: each looks better

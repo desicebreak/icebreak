@@ -20,7 +20,7 @@ use livekit::webrtc::{
     video_frame::{I420Buffer, VideoBuffer},
 };
 
-use super::{Captured, Shareable, Sink, Source, cpu_share::is_black};
+use super::{Captured, Shareable, Sink, Source, outgoing::is_black};
 use icebreak_model::picture::fit;
 
 /// How long [`glance_at`] waits for a picture of a screen that isn't black,
@@ -72,6 +72,14 @@ pub(super) fn screens_and_windows() -> Vec<Shareable> {
             program,
         });
     screens.chain(windows).collect()
+}
+
+/// The title the list gives the screen libwebrtc lists as `id`.
+#[cfg(d3d11enc)]
+pub(super) fn screen_title(id: u64) -> Option<String> {
+    let screens = sources(DesktopCaptureSourceType::Screen);
+    let index = screens.iter().position(|screen| screen.id() == id)?;
+    Some(display_title(index, screens.len()))
 }
 
 fn sources(kind: DesktopCaptureSourceType) -> Vec<CaptureSource> {

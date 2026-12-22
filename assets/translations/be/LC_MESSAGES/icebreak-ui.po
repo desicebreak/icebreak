@@ -6818,10 +6818,6 @@ msgstr "Дапусціць да размовы затрымкі выпуску"
 msgid "Quality of Service high packet priority"
 msgstr "Высокі прыярытэт пакетаў QoS"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Прадусталёўка якасці для кадавальніка GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "ПЫТАННЕ"
