@@ -9,6 +9,8 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use libva::{Display, Surface};
 
+use super::{Unsupported, colour::Signal};
+
 unsafe extern "C" {
     fn ice_va_open(
         out: *mut *mut c_void,
@@ -29,7 +31,9 @@ unsafe extern "C" {
         surface: *mut u32,
         dims: *mut u32,
         changed: *mut c_int,
+        signal: *mut Signal,
     ) -> c_int;
+    fn ice_va_refused(codec: *const c_void) -> *const c_char;
     fn ice_va_input(codec: *mut c_void, surface: *mut u32) -> c_int;
     fn ice_va_encode(codec: *mut c_void, key: c_int, bytes: *mut *const u8) -> c_int;
     fn ice_va_rate(codec: *mut c_void, kbps: c_int);
@@ -51,6 +55,8 @@ pub(super) struct Picture {
     pub surface: Surface<()>,
     pub shown: (u32, u32),
     pub changed: bool,
+    /// What the stream says of the picture's colours.
+    pub signal: Signal,
     _frame: Frame,
 }
 
@@ -107,9 +113,11 @@ impl Codec {
         let mut id = 0;
         let mut dims = [0; 4];
         let mut changed = 0;
+        let mut signal = Signal::default();
         let len = i32::try_from(data.len())?;
-        // SAFETY: the shim copies exactly len bytes and writes four dimensions
-        // and one value to each of the other output pointers on success.
+        // SAFETY: the shim copies exactly len bytes and writes four dimensions,
+        // one value to each of the other output pointers and `signal`, laid
+        // out as its struct, on success.
         let result = unsafe {
             ice_va_decode(
                 self.raw,
@@ -119,8 +127,12 @@ impl Codec {
                 &mut id,
                 dims.as_mut_ptr(),
                 &mut changed,
+                &mut signal,
             )
         };
+        if result < 0 {
+            self.check_refused()?;
+        }
         if check(result, "decode")? == 0 {
             return Ok(None);
         }
@@ -138,8 +150,26 @@ impl Codec {
             surface,
             shown: (w, h),
             changed: changed != 0,
+            signal,
             _frame: owner,
         }))
+    }
+
+    /// Fails with [`Unsupported`] if the last decode met a kind of video
+    /// this GPU doesn't decode.
+    fn check_refused(&self) -> Result<()> {
+        // SAFETY: the context is live, and the name is one of FFmpeg's
+        // static strings.
+        let name = unsafe { ice_va_refused(self.raw) };
+        if name.is_null() {
+            return Ok(());
+        }
+        // SAFETY: not null, so a C string that outlives the program.
+        let name = unsafe { CStr::from_ptr(name) };
+        Err(anyhow::Error::new(Unsupported(format!(
+            "this GPU doesn't decode this stream's {} video in hardware",
+            name.to_string_lossy()
+        ))))
     }
 
     // Only the converter may see this borrowed surface. The next input or

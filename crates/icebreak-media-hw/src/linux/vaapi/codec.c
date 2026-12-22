@@ -2,7 +2,9 @@
  * Icebreak's capture converter. The Rust owner outlives every frame. */
 #include <libavcodec/avcodec.h>
 #include <libavutil/hwcontext_vaapi.h>
+#include <libavutil/mastering_display_metadata.h>
 #include <libavutil/opt.h>
+#include <libavutil/pixdesc.h>
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
@@ -13,7 +15,16 @@ typedef struct {
     AVFrame* picture;
     AVBufferRef* generation;
     int64_t pts;
+    /* The pixel format of the last decode's stream, if this GPU can't make a
+     * picture of it the window shows. */
+    const char* refused;
 } IceCodec;
+
+/* What a decoded picture's stream says of its colours, in the H.273 codes
+ * FFmpeg keeps, and its HDR metadata in cd/m2, 0 where it has none. */
+typedef struct {
+    int transfer, primaries, matrix, range, max_cll, mastering_peak, ten_bit;
+} IceSignal;
 
 void ice_va_close(IceCodec* c) {
     if (!c)
@@ -25,12 +36,26 @@ void ice_va_close(IceCodec* c) {
     av_free(c);
 }
 
+/* 4:2:0 at 8 and 10 bits: what comes out as NV12 or P010. */
+static int shows(enum AVPixelFormat format) {
+    return format == AV_PIX_FMT_YUV420P || format == AV_PIX_FMT_YUVJ420P || format == AV_PIX_FMT_YUV420P10 ||
+           format == AV_PIX_FMT_NV12 || format == AV_PIX_FMT_P010;
+}
+
+/* FFmpeg leaves VA-API out of `formats` for a stream the driver has no
+ * profile for, and nothing decodes on the CPU instead. */
 static enum AVPixelFormat choose(AVCodecContext* ctx, const enum AVPixelFormat* formats) {
-    (void)ctx;
-    for (; *formats != AV_PIX_FMT_NONE; ++formats)
-        if (*formats == AV_PIX_FMT_VAAPI)
-            return *formats;
+    IceCodec* c = ctx->opaque;
+    if (shows(ctx->sw_pix_fmt))
+        for (; *formats != AV_PIX_FMT_NONE; ++formats)
+            if (*formats == AV_PIX_FMT_VAAPI)
+                return *formats;
+    c->refused = av_get_pix_fmt_name(ctx->sw_pix_fmt);
     return AV_PIX_FMT_NONE;
+}
+
+const char* ice_va_refused(const IceCodec* c) {
+    return c->refused;
 }
 
 static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, int fps, int kbps) {
@@ -54,6 +79,7 @@ static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, 
     ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
     if (!w) {
         ctx->get_format = choose;
+        ctx->opaque = c;
         ctx->extra_hw_frames = 5;
     } else {
         ctx->hw_frames_ctx = av_hwframe_ctx_alloc(ctx->hw_device_ctx);
@@ -101,8 +127,26 @@ void ice_va_release(AVFrame* frame) {
 
 /* One complete RTP access unit. FFmpeg needs zero padding beyond the
  * packet and may retain a reference after this call returns. */
+static void signal_of(const AVFrame* frame, IceSignal* signal) {
+    signal->transfer = frame->color_trc;
+    signal->primaries = frame->color_primaries;
+    signal->matrix = frame->colorspace;
+    signal->range = frame->color_range;
+    signal->max_cll = signal->mastering_peak = 0;
+    const AVFrameSideData* light = av_frame_get_side_data(frame, AV_FRAME_DATA_CONTENT_LIGHT_LEVEL);
+    if (light)
+        signal->max_cll = FFMIN(((const AVContentLightMetadata*)light->data)->MaxCLL, 10000);
+    const AVFrameSideData* screen = av_frame_get_side_data(frame, AV_FRAME_DATA_MASTERING_DISPLAY_METADATA);
+    if (screen) {
+        const AVMasteringDisplayMetadata* mastering = (const AVMasteringDisplayMetadata*)screen->data;
+        if (mastering->has_luminance && mastering->max_luminance.den > 0)
+            signal->mastering_peak = av_clip(av_q2d(mastering->max_luminance), 0, 10000);
+    }
+}
+
 int ice_va_decode(IceCodec* c, const uint8_t* bytes, int len, AVFrame** out, uint32_t* surface, uint32_t* dims,
-                  int* changed) {
+                  int* changed, IceSignal* signal) {
+    c->refused = NULL;
     AVPacket* pkt = c->packet;
     if (len <= 0)
         return AVERROR(EINVAL);
@@ -131,10 +175,12 @@ int ice_va_decode(IceCodec* c, const uint8_t* bytes, int len, AVFrame** out, uin
         av_frame_move_ref(last, c->picture);
     }
     if (!last)
-        return 0;
+        return c->refused ? AVERROR(ENOTSUP) : 0;
     AVHWFramesContext* pool = last->hw_frames_ctx ? (void*)last->hw_frames_ctx->data : NULL;
-    if (!pool || last->format != AV_PIX_FMT_VAAPI || pool->sw_format != AV_PIX_FMT_NV12 || last->width <= 0 ||
-        last->height <= 0 || last->width > pool->width || last->height > pool->height) {
+    if (pool && pool->sw_format != AV_PIX_FMT_NV12 && pool->sw_format != AV_PIX_FMT_P010)
+        c->refused = av_get_pix_fmt_name(pool->sw_format);
+    if (!pool || c->refused || last->format != AV_PIX_FMT_VAAPI || last->width <= 0 || last->height <= 0 ||
+        last->width > pool->width || last->height > pool->height) {
         av_frame_free(&last);
         return AVERROR(ENOTSUP);
     }
@@ -147,6 +193,8 @@ int ice_va_decode(IceCodec* c, const uint8_t* bytes, int len, AVFrame** out, uin
             return AVERROR(ENOMEM);
         }
     }
+    signal_of(last, signal);
+    signal->ten_bit = pool->sw_format == AV_PIX_FMT_P010;
     *surface = (uintptr_t)last->data[3];
     dims[0] = last->width;
     dims[1] = last->height;

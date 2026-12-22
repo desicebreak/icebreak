@@ -55,15 +55,26 @@ fn probes_each_gpu() {
     }
 }
 
+/// How a decoded picture's planes are laid out.
+#[derive(Clone, Copy)]
+enum Layout {
+    Nv12,
+    P010,
+}
+
 /// The picture in buffer `id`, read back through VA-API: its shown
-/// 320 by `height` rows of NV12, hashed with FNV-1a 64.
-fn hash_of(decoder: &VaapiDecoder, id: u64, height: usize) -> u64 {
+/// 320 by `height` rows of `layout`, hashed with FNV-1a 64.
+fn hash_of(decoder: &VaapiDecoder, id: u64, height: usize, layout: Layout) -> u64 {
+    let (fourcc, bytes_across) = match layout {
+        Layout::Nv12 => (VA_FOURCC_NV12, 320),
+        Layout::P010 => (libva::VA_FOURCC_P010, 640),
+    };
     let (display, surface) = decoder.pool().surface(id).unwrap();
     let format = display
         .query_image_formats()
         .unwrap()
         .into_iter()
-        .find(|format| format.fourcc == VA_FOURCC_NV12)
+        .find(|format| format.fourcc == fourcc)
         .unwrap();
     let image = libva::Image::create_from(surface, format, surface.size(), surface.size()).unwrap();
     let (va, bytes) = (image.image(), image.as_ref());
@@ -71,7 +82,7 @@ fn hash_of(decoder: &VaapiDecoder, id: u64, height: usize) -> u64 {
     for (plane, rows) in [(0, height), (1, height / 2)] {
         for row in 0..rows {
             let start = va.offsets[plane] as usize + row * va.pitches[plane] as usize;
-            for &byte in &bytes[start..start + 320] {
+            for &byte in &bytes[start..start + bytes_across] {
                 hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
             }
         }
@@ -119,12 +130,8 @@ fn decodes(codec: VideoCodec, height: u32, units: &[&[u8]], last: u64) {
         assert_eq!(pictures, units.len(), "{codec:?}");
         // Pictures go back to the pool once dropped: a few buffers serve all.
         assert!(buffers.len() <= 16, "{} buffers", buffers.len());
-        assert_eq!(
-            hash_of(&decoder, newest, height as usize),
-            last,
-            "{codec:?}: {:#x}",
-            hash_of(&decoder, newest, height as usize)
-        );
+        let hash = hash_of(&decoder, newest, height as usize, Layout::Nv12);
+        assert_eq!(hash, last, "{codec:?}: {hash:#x}");
     }
 }
 
@@ -231,3 +238,4 @@ fn decodes_av1_on_the_gpu() {
 #[cfg(feature = "screencast")]
 mod capture;
 mod encode;
+mod ten_bit;

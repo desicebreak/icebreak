@@ -490,7 +490,11 @@ connects as a viewer, offers the codecs it decodes, and asks for video with
 op 15. On Linux these are the AV1, H265, H264 and VP9 of the GPU the window
 draws on, decoded in hardware; a worker with none, or whose window draws on
 the CPU, offers no video and plays only the sound, and the tile says why
-([video on the GPU](../client/video.md)). Off Linux it offers AV1, H265,
+([video on the GPU](../client/video.md)). A 10-bit, PQ or HLG stream in
+those decodes the same way and is [tone mapped to
+SDR](../client/video.md#hdr-and-10-bit-streams); one of a kind the GPU
+doesn't decode, such as 10-bit H264, plays only its sound and the tile says
+so. Off Linux it offers AV1, H265,
 H264 and VP8, decoded on the CPU (H265 only where it's built with its
 assembly, on Windows x86-64; an iOS build offers VP8 alone). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
@@ -620,7 +624,8 @@ and whether the lips match, hasn't been checked.
 The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
 DAVE, and streams its recordings to viewers, with sender reports for their
 picture and sound; its header lists the controls that add a viewer, change a
-stream's codec or make its picture lag its sound.
+stream's codec or recording (such as a 10-bit HDR one) or make its picture
+lag its sound.
 
 ## Sharing on the graphics card on Windows
 
