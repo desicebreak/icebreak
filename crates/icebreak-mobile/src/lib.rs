@@ -14,6 +14,8 @@ mod android;
 pub mod ios;
 mod phone;
 mod secrets;
+#[cfg(any(target_os = "android", all(test, unix)))]
+mod tls_keys;
 
 use std::{path::PathBuf, sync::Arc};
 
