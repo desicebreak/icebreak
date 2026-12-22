@@ -155,7 +155,6 @@ fn native_voice_switch_is_explicit_and_rechecks_trust_before_leaving() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_dm_calls_start_ring_and_are_answered() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status, VoiceMember};
     let person = |id: &str, name: &str| VoiceMember {
@@ -251,7 +250,6 @@ fn discord_dm_calls_start_ring_and_are_answered() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn do_not_disturb_shows_a_call_without_notifying() {
     use icebreak_discord_api::service::{
         Conversation, DO_NOT_DISTURB, Snapshot, Status, VoiceMember,

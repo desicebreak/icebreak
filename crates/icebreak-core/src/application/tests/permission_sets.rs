@@ -88,7 +88,6 @@ fn assert_sets_answer_as_may(app: &Application, snapshot: &Snapshot) -> usize {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn the_sets_answer_as_may_does() {
     let mut app = discord_server();
     assert!(assert_sets_answer_as_may(&app, &made(&app)) > 3);
@@ -105,7 +104,6 @@ fn the_sets_answer_as_may_does() {
 }
 
 /// Posts to one of the fake's `/_control` endpoints.
-#[cfg(feature = "discord")]
 fn control(path: &str, body: &str) {
     use std::io::{Read, Write};
     let server = icebreak_discord_proto::client::test_server().unwrap();
@@ -123,7 +121,6 @@ fn control(path: &str, body: &str) {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 #[ignore = "needs testing/fake_discord.ts and ICEBREAK_DISCORD_TEST_SERVER"]
 fn the_sets_follow_roles_overwrites_and_timeouts_on_the_fake() {
     use crate::backend::Backend;

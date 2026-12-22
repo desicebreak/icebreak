@@ -4,7 +4,6 @@ use super::*;
 use icebreak_model::chat::Delivery;
 
 /// A Discord server channel open, "discord:10:21", with Bob to mention.
-#[cfg(feature = "discord")]
 fn in_discord_channel() -> (Application, String) {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Server};
@@ -44,7 +43,6 @@ fn in_discord_channel() -> (Application, String) {
 
 /// A command index in Discord's shape: Status Bot's commands, and a
 /// user-installed app's that only DMs take.
-#[cfg(feature = "discord")]
 fn command_index() -> Arc<icebreak_model::chat::CommandIndex> {
     let index = serde_json::json!({
         "version": "1",
@@ -80,7 +78,6 @@ fn command_index() -> Arc<icebreak_model::chat::CommandIndex> {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn typing_a_slash_offers_commands_that_fit_the_channel() {
     let (mut app, room) = in_discord_channel();
     let fetches = |effects: &[Effect]| {
@@ -164,7 +161,6 @@ fn typing_a_slash_offers_commands_that_fit_the_channel() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_command_with_missing_required_options_does_not_send() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::SetDraft("/".into()));
@@ -225,7 +221,6 @@ fn a_command_with_missing_required_options_does_not_send() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::SetDraft("/".into()));
@@ -313,7 +308,6 @@ fn a_sent_command_shows_until_its_answer_and_a_failed_one_retries() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
     let (mut app, room) = in_discord_channel();
     app.dispatch(Action::HideBlocked(true));
@@ -350,7 +344,6 @@ fn a_sent_command_keeps_hidden_blocked_messages_to_bring_back() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_user_option_takes_a_pasted_mention_and_asks_discord_for_names() {
     let (mut app, room) = in_discord_channel();
     let index = serde_json::json!({

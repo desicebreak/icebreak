@@ -2,7 +2,6 @@
 
 mod friends;
 mod linking;
-#[cfg(feature = "discord")]
 mod links;
 mod view;
 
@@ -10,8 +9,6 @@ mod view;
 pub mod traits {
     pub use super::friends::DiscordFriends;
     pub use super::linking::DiscordLinking;
-    #[cfg(feature = "discord")]
     pub use super::links::OpenLinks;
-    #[cfg(feature = "discord")]
     pub use super::view::DiscordViews;
 }

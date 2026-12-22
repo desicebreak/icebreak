@@ -59,11 +59,8 @@ matrix = ["dep:icebreak-matrix"]
 fluxer = ["dep:icebreak-fluxer"]
 # Retain the optional libwebrtc engine until the Rust engine covers all calls.
 matrix-libwebrtc = ["matrix", "icebreak-matrix/matrix-libwebrtc"]
-# icebreak-core/default too, though it adds only discord: --workspace selects
-# icebreak-core with its default features, and without them here a plain
-# cargo build would have a feature set of its own and compile icebreak-core,
-# the window and the binary again beside scripts/check's build.
-discord = ["icebreak-core/discord", "icebreak-core/default", "dep:icebreak-discord-text", "dep:icebreak-media", "icebreak-media/discord"]
+# Discord, one of the networks the program registers, and its stream worker.
+discord = ["dep:icebreak-discord-text", "dep:icebreak-media", "icebreak-media/discord"]
 # The window (crates/icebreak-rune, which shows Discord in every build) and
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
@@ -73,7 +70,7 @@ desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-rune-kit", "dep:icebrea
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
 # and a build with the feature off carries none of it.
-plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins"]
+plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins", "icebreak-discord-text?/plugins"]
 
 [dependencies]
 anyhow.workspace = true

@@ -1,5 +1,4 @@
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::Reacts;
 
 #[test]
@@ -68,7 +67,6 @@ fn new_dms_find_people_on_both_networks_and_open_once_listed() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Access, Channel, Server};
@@ -193,7 +191,6 @@ fn discord_text_channels_write_without_matrix_trust_and_read_once_read() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_dms_list_with_their_pictures_and_read_once_read() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = connected();
@@ -266,7 +263,6 @@ fn discord_dms_list_with_their_pictures_and_read_once_read() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_friends_are_listed_and_messaged() {
     use icebreak_discord_api::service::{Conversation, Friend, Snapshot, Status};
     use icebreak_discord_proto::member_list::Presence as Discord;
@@ -398,7 +394,6 @@ fn discord_friends_are_listed_and_messaged() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_message_requests_are_answered_not_written_to() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let snapshot = |request: bool| Snapshot {
