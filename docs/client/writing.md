@@ -28,7 +28,8 @@ as Discord's phone app does, and the field grows to 144 points before it
 scrolls. A hardware keyboard's Enter still sends, and Shift+Enter still adds a
 line, also while the on-screen keyboard is up. The thread beside has the same
 Send button, and an edit has Cancel and Save buttons in place of the words
-about Escape and Enter.
+about Escape and Enter. Sentences start with a capital in every field a message
+is written in (`Window::message_input`), and in no other field.
 
 When replying to a message with an attached image, the reply bar shows
 an image icon in place of the reply arrow and keeps any caption.

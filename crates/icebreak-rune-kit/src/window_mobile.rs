@@ -14,7 +14,7 @@
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_text::i18n::tr;
-use rune::{BackGestureEvent, El, EnterKeyHint, ScrollSpec, Tx, col, row};
+use rune::{Autocapitalize, BackGestureEvent, El, EnterKeyHint, ScrollSpec, Tx, col, row};
 
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Pane;
@@ -68,9 +68,11 @@ impl Window {
     }
 
     /// What the on-screen keyboard does in a field a message is written in:
-    /// on a phone Return adds a line, as Discord's phone app does, with a
-    /// button that sends. A hardware keyboard's Enter still sends.
+    /// sentences start with a capital, and on a phone Return adds a line, as
+    /// Discord's phone app does, with a button that sends. A hardware
+    /// keyboard's Enter still sends.
     pub fn message_input(&self, field: El) -> El {
+        let field = field.autocapitalize(Autocapitalize::Sentences);
         if self.compact() {
             field
                 .enter_key_hint(EnterKeyHint::Enter)
