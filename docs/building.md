@@ -695,21 +695,43 @@ so `IcebreakActivity` passes `filesDir` to `icebreak_core::set_default_directory
 before anything asks for `default_directory`; `pictures_directory` is `None`
 there.
 
-To try an APK, `nix develop path:./nix#android-emulator` adds the emulator and
-an x86_64 Android 35 system image. Make an AVD under `target/`, boot it without a
-window, and name the emulator for `adb -s`, since a phone on the bench is
-another device:
+Android can make the app a new activity in a process that is still running:
+after Back on Android 11 and older, or when it reclaims only the screen. Both
+`IcebreakActivity.initialize` and the app's start run again then, so what a
+process takes once (`ndk-context` and the TLS provider) is set the first time
+only.
 
-```sh
-export ANDROID_USER_HOME=$PWD/target/android-avd ANDROID_AVD_HOME=$PWD/target/android-avd/avd
-mkdir -p "$ANDROID_AVD_HOME"
-avdmanager create avd -n icebreak -k "system-images;android-35;google_apis;x86_64" -d pixel_6
-emulator -avd icebreak -no-window -no-audio -no-snapshot -gpu swiftshader_indirect &
-adb -s emulator-5554 wait-for-device
-adb -s emulator-5554 install dist/android/icebreak-*-android-x86_64.apk
-adb -s emulator-5554 shell am start -n dev.icebreak.mobile/dev.icebreak.IcebreakActivity
-adb -s emulator-5554 exec-out screencap -p > shot.png
-```
+`scripts/test-android [--apk PATH] [--out DIR]` runs the app on a headless
+emulator against `testing/fake_discord.ts`. It builds the test APK (unless
+`--apk` names one), enters `nix develop path:./nix#android-emulator` (the
+emulator, an x86_64 Android 35 AOSP system image and Bun), makes an AVD under
+`target/android-avd` with a phone's screen (1080x2400 at 420 dpi), installs the
+APK and walks it through signing in with the fake's token, opening a server,
+sending a message, pressing Back and reopening the app as a new activity in the
+same process. It types the message on the on-screen keyboard but sends it with a
+hardware keyboard's Enter: the on-screen keyboard's doesn't send yet. It checks
+that the window is at 100% zoom and that the log holds no crash, and writes a
+screenshot of each step,
+`report.json`, the logcat, the fake's log and the emulator's to
+`target/android-test/` (on a failure also `failure-tree.json`, what was on
+screen). It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
+`systemd-run --user` works, is held to 3 GiB of memory (it swaps past that). It is shut down when the
+run ends. The guest's Wi-Fi and data are off and the fake reaches it through
+`adb reverse`, so nothing leaves the machine.
+
+`scripts/build-android --test` makes that APK, named `-test`: the manifest is
+made debuggable and Rune's `tooling` feature is on. `IcebreakActivity` takes
+`ICEBREAK_DISCORD_TEST_SERVER` and `ICEBREAK_DISCORD_TEST_UNLINKED` (start
+signed out) as string extras and sets them as environment variables before the
+library loads, and Rune's inspect socket opens with the extra
+`dev.rune.INSPECT_SOCKET`, which is how `testing/android_session.py` reads the
+screen. It taps (the on-screen keyboard's keys for the message) and types with
+`adb shell input`. The extras and the socket do nothing in an APK that isn't
+debuggable, which every other build is, and such a build has no inspect socket
+in it at all.
+
+CI type-checks the Android crates for aarch64 (`scripts/check-android
+aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
 What isn't there yet: the app does nothing in the background. Logins are kept
 in the Android Keystore through Rune's credential store (`docs/sessions.md`),
