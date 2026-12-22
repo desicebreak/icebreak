@@ -77,6 +77,7 @@ mod download;
 mod member_presence;
 mod own_profile;
 mod save_roles;
+mod saved_messages;
 mod send;
 mod send_sound;
 mod start;
@@ -284,6 +285,14 @@ pub enum Live {
     ActivityFeedStale {
         refresh_after_ms: Option<u64>,
     },
+    /// SAVED_MESSAGE_CREATE: a message was bookmarked or its reminder set.
+    SavedMessage(Box<icebreak_discord_proto::saved::Saved>),
+    /// SAVED_MESSAGE_DELETE.
+    SavedMessageDeleted {
+        message: String,
+    },
+    /// A new gateway session, which may have missed saved messages changing.
+    SavedMessagesStale,
     Created(Message),
     /// A new message that should notify this account, by its notification settings,
     /// in a server or, with none, a DM.

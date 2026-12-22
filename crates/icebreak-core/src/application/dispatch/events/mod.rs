@@ -81,6 +81,7 @@ impl ApplierActions for Application {
             | Event::Room(RoomEvent::Peeked { .. })
             | Event::Room(RoomEvent::Unreads { .. })
             | Event::Room(RoomEvent::RecentMentions { .. })
+            | Event::Room(RoomEvent::Saved(..))
             | Event::Expressions(ExpressionEvent::GifCategories(..))
             | Event::Expressions(ExpressionEvent::Gifs { .. })
             | Event::Expressions(ExpressionEvent::GifSuggestions { .. })

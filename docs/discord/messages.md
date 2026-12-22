@@ -818,6 +818,39 @@ its `SET_RECENT_MENTIONS_FILTER` and `CHANNEL_SELECT` handlers, and
 `fetchRecentMentions`); which kind a ping in the open rooms is comes from
 the mentions its text shows, Icebreak's own reading.
 
+## Bookmarks and reminders
+
+For Later is Discord's saved messages (docs.discord.food, "Saved Message
+Structure"). A message's menu has Bookmark Message (Remove Bookmark once
+saved) and Create Reminder, whose times fold open beneath it: In 30 Minutes,
+In 1 Hour, In 4 Hours, Tomorrow (24 hours on) and Next Week (7 days on),
+with Remove Reminder once one is set. Neither shows for a message still to
+be sent, deleted, or seen only by this account. The times and their wording
+are Icebreak's own reading, not checked against Discord's client.
+
+Both save with `PUT /users/@me/saved-messages/{channel}/{message}` and
+`{"due_at": …}`, `null` for a bookmark: a reminder is a saved message with a
+`due_at`, so Remove Reminder puts `null` and keeps the bookmark. Removing a
+bookmark sends `DELETE` to the same path. Discord allows 200 without a
+reminder, and its refusal shows in the room. READY doesn't carry them, so
+Icebreak asks `GET /users/@me/saved-messages` when a session starts (a new
+one after a reconnect that couldn't resume, too), since a reminder must be
+waited for whether or not anything shows them, and again if a menu or the
+tab needs a list that didn't come. SAVED_MESSAGE_CREATE and
+SAVED_MESSAGE_DELETE keep it up to date.
+
+The inbox's For Later tab lists them, the newest saved first, each with its
+author, channel, text and when it is due or since when it is overdue. A
+press jumps to the message and the button removes it. A deleted message
+(`message` null) still lists, to be removed.
+
+A due reminder notifies while Icebreak runs, as a message does: Do Not
+Disturb holds it back, and no notification shows while the window is in
+front, only its sound. Each is told of once; one that came due while
+Icebreak was closed is told of when it next starts. The window arms one
+timer for the nearest, and remembers the last 500 told of (`reminded` in
+`layout.toml`).
+
 ## Bots' buttons, menus and forms
 
 A bot's buttons and select menus under its message work in the timeline and

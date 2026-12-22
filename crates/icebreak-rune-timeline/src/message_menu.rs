@@ -18,6 +18,8 @@ use icebreak_model::chat::{ChatMessage, Delivery, Reacts};
 use icebreak_text::i18n::tr;
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
+mod saved;
+
 use super::message_extras::{EPHEMERAL, LOADING};
 use icebreak_rune_composer::picker::PickerTarget;
 pub use icebreak_rune_kit::ui::message_menu::Menu;
@@ -37,6 +39,8 @@ enum Act {
     ViewThread,
     CopyText,
     CopySelection,
+    Bookmark,
+    Remind,
     EndPoll,
     Pin,
     Apps,
@@ -79,6 +83,8 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
             Act::Forward => Some(&icons::FORWARD),
             Act::NewThread | Act::ViewThread => Some(&icons::THREAD),
             Act::CopyText | Act::CopySelection => Some(&icons::COPY),
+            Act::Bookmark => Some(&icons::BOOKMARK),
+            Act::Remind => Some(&icons::CLOCK),
             Act::EndPoll => Some(&icons::CHART_BAR),
             Act::Pin => Some(&icons::PIN),
             Act::Apps => Some(&icons::BOT),
@@ -125,6 +131,8 @@ impl WindowMessageMenu for Window {
         self.areas.messages.menu = Some(menu);
         // Its Apps follow the permissions as they are now.
         self.dispatch(Action::Overlay(OverlayAction::AskAppCommands));
+        // Whether it's bookmarked, if that isn't known yet.
+        self.dispatch(Action::Saved(icebreak_app_state::SavedAction::Load));
     }
 }
 
@@ -188,6 +196,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             Some("C"),
         ));
     }
+    saved::rows(w, message, &mut rows);
     if w.areas
         .messages
         .menu
@@ -342,8 +351,8 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                             .truncate()
                     })),
             );
-        if matches!(act, Act::AddReaction | Act::Apps) {
-            let chevron = if act == Act::Apps && menu.apps {
+        if matches!(act, Act::AddReaction | Act::Apps | Act::Remind) {
+            let chevron = if act == Act::Apps && menu.apps || act == Act::Remind && menu.remind {
                 &icons::CHEVRON_DOWN
             } else {
                 &icons::CHEVRON_RIGHT
@@ -360,6 +369,9 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         }));
         if act == Act::Apps && menu.apps {
             list = list.child(app_rows(w, &menu.item));
+        }
+        if act == Act::Remind && menu.remind {
+            list = list.child(saved::reminder_rows(w, &menu.item));
         }
     }
     // Where it was opened, kept inside the window.
@@ -418,9 +430,14 @@ fn app_rows(w: &Window, item: &str) -> El {
 
 /// A row was pressed, or its key.
 fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
-    if act == Act::Apps {
+    if matches!(act, Act::Apps | Act::Remind) {
         if let Some(menu) = &mut w.areas.messages.menu {
-            menu.apps = !menu.apps;
+            let open = if act == Act::Apps {
+                &mut menu.apps
+            } else {
+                &mut menu.remind
+            };
+            *open = !*open;
         }
         return;
     }
@@ -477,6 +494,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
                 tx.copy(&selected);
             }
         }
+        Act::Bookmark => saved::bookmark(w, item),
         Act::EndPoll => w.dispatch(Action::AskEndPoll(item)),
         Act::Pin => w.dispatch(Action::PinMessage(item)),
         Act::MarkUnread => w.dispatch(Action::MarkUnread(item)),
@@ -496,7 +514,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
                 w.dispatch(Action::ConfirmDelete);
             }
         }
-        Act::Apps | Act::Plugin => {}
+        Act::Apps | Act::Remind | Act::Plugin => {}
     }
 }
 

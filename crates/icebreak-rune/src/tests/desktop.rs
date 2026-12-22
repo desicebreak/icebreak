@@ -19,19 +19,19 @@ use crate::{desktop::Around, window::Window};
 
 /// What the window asked of the fake desktop.
 #[derive(Default)]
-struct Seen {
+pub(super) struct Seen {
     tell: Option<Tell>,
     /// Each notification's room, and whether it said what the message says.
-    notified: Vec<(String, bool)>,
+    pub(super) notified: Vec<(String, bool)>,
     /// Each time the tray was told (unread, in a call).
     tray: Vec<(bool, bool)>,
 }
 
 #[derive(Clone, Default)]
-struct Fake(Arc<Mutex<Seen>>);
+pub(super) struct Fake(Arc<Mutex<Seen>>);
 
 impl Fake {
-    fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
+    pub(super) fn seen(&self) -> std::sync::MutexGuard<'_, Seen> {
         self.0.lock().unwrap()
     }
 }
@@ -71,7 +71,7 @@ impl Desktop for Fake {
 }
 
 /// The preview with the fake desktop around it.
-fn with_fake() -> (rune::Runtime<Window>, Fake) {
+pub(super) fn with_fake() -> (rune::Runtime<Window>, Fake) {
     let mut runtime = preview();
     let fake = Fake::default();
     runtime.state.around = Around::for_tests(Arc::new(fake.clone()));

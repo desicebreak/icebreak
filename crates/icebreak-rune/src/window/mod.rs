@@ -6,6 +6,7 @@
 
 use crate::away::WindowAway;
 use crate::desktop::WindowDesktop;
+use crate::reminders::WindowReminders;
 use crate::window::control::WindowControl;
 use icebreak_rune_calls::call_video::WindowCallVideo;
 use icebreak_rune_calls::playback::WindowPlayback;
@@ -174,6 +175,8 @@ impl WindowWindow for Window {
         self.sync_person_dialog();
         self.sync_profile_note();
         self.profile_pictures();
+        // Before the desktop, which shows what it asks to be told.
+        changed |= self.sync_reminders(now, tx);
         self.sync_desktop();
         self.sync_plugins(tx);
         self.run_dialogs(tx);

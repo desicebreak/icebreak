@@ -24,6 +24,7 @@ mod fold_off;
 #[cfg(desktop)]
 mod instance;
 mod keybinds_heard;
+mod reminders;
 mod shell;
 mod shortcuts;
 pub mod theme_cli;

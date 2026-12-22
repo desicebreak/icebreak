@@ -8,6 +8,7 @@ mod preferences;
 mod session;
 mod settings;
 
+use crate::application::discord_account::traits::DiscordSaved as _;
 use icebreak_app_state::state::prelude::*;
 use {
     messages::ActionsMessages, overlays::ActionsOverlays, pickers::ActionsPickers,
@@ -150,6 +151,7 @@ impl DispatcherActions for Application {
             | Action::UndoMarkRead { .. }
             | Action::ForgetUnreads
             | Action::LoadRecentMentions(..) => self.actions_session(action),
+            Action::Saved(action) => self.saved_action(action),
             Action::Picker(action) => self.actions_pickers(action),
             Action::Place(action) => self.actions_places(action),
             Action::Settings(action) => self.actions_settings(action),

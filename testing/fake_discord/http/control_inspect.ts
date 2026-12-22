@@ -1,6 +1,7 @@
 // Controls that report what tests ask about, and those for forums, polls and servers.
 import { ALICE, CREW, DM_BOB, EMOJI_TALK, FORUM, GENERAL, GUILD, LOUNGE, MODS } from "../base/config.ts";
 import { users } from "../base/users.ts";
+import { savedRequests } from "../api/saved_messages.ts";
 import { wireUser } from "../base/looks.ts";
 import { member } from "../chat/members.ts";
 import { byId, messages, post, type Poll } from "../chat/messages.ts";
@@ -48,6 +49,9 @@ export async function inspectControls(req: Request, path: string, origin: string
   }
   if (req.method === "GET" && path === "/_control/reactor-removals") {
     return Response.json(reactorRemovals);
+  }
+  if (req.method === "GET" && path === "/_control/saved-messages") {
+    return Response.json(savedRequests);
   }
   if (req.method === "GET" && path === "/_control/searches") {
     return Response.json(searches);

@@ -316,6 +316,8 @@ pub enum Action {
     /// Asks for this account's recent Discord mentions, as its Mentions
     /// inbox lists them under its filter.
     LoadRecentMentions(icebreak_model::chat::MentionsQuery),
+    /// Discord's For Later: bookmarks and reminders.
+    Saved(super::SavedAction),
     /// Pictures the picker draws that are not on screen, by address, which it
     /// shows once they come.
     WantedPictures(Vec<String>),

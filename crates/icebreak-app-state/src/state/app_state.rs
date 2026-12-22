@@ -390,6 +390,8 @@ pub struct AppState {
     pub recent_mentions: Arc<Vec<(String, Arc<ChatMessage>)>>,
     /// What they were last asked for, whose answer the list holds or will.
     pub recent_mentions_query: Option<icebreak_model::chat::MentionsQuery>,
+    /// Discord's saved messages; see [`super::saved`].
+    pub saved: super::saved::SavedState,
     /// The open Discord channel's list of its threads.
     pub threads: Option<ThreadList>,
     /// The Discord forum on screen.

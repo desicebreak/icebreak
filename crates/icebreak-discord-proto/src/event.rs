@@ -59,6 +59,10 @@ events! {
     MessageDeleteBulk = "MESSAGE_DELETE_BULK",
     /// This account read a channel, here or on another device.
     MessageAck = "MESSAGE_ACK",
+    /// This account bookmarked a message or set its reminder, or took it
+    /// back, here or on another device.
+    SavedMessageCreate = "SAVED_MESSAGE_CREATE",
+    SavedMessageDelete = "SAVED_MESSAGE_DELETE",
     MessageReactionAdd = "MESSAGE_REACTION_ADD",
     /// Reactions several people added within moments, in one event: the
     /// web client's capabilities, which Icebreak sends, ask for these in
@@ -182,6 +186,8 @@ mod tests {
             ("MESSAGE_DELETE", Event::MessageDelete),
             ("MESSAGE_DELETE_BULK", Event::MessageDeleteBulk),
             ("MESSAGE_ACK", Event::MessageAck),
+            ("SAVED_MESSAGE_CREATE", Event::SavedMessageCreate),
+            ("SAVED_MESSAGE_DELETE", Event::SavedMessageDelete),
             ("MESSAGE_REACTION_ADD", Event::MessageReactionAdd),
             ("MESSAGE_REACTION_ADD_MANY", Event::MessageReactionAddMany),
             ("MESSAGE_REACTION_REMOVE", Event::MessageReactionRemove),

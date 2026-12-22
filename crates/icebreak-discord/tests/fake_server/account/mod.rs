@@ -3,6 +3,7 @@
 use super::*;
 
 mod reports_a_rejected_qr;
+mod saved_messages;
 mod status_custom_status_and;
 
 use reports_a_rejected_qr::*;

@@ -190,6 +190,8 @@ pub enum RoomCommand {
     /// from the server the query asks for: Discord's Mentions inbox;
     /// [`RoomEvent::RecentMentions`] follows.
     RecentMentions(MentionsQuery),
+    /// Discord's saved messages: its bookmarks and reminders.
+    Saved(SavedCommand),
     /// A page of a Discord server channel's threads, by its room id, as its
     /// list of threads or forum shows them: the archived ones from the
     /// `offset`th, or with a `query`, those of any kind whose name it finds;

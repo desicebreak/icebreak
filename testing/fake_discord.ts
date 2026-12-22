@@ -132,7 +132,11 @@
 // GET /users/@me/mentions lists the messages that mentioned her, newest
 // first: 1 to 100 with `limit`, before a message with `before`, in one server
 // with `guild_id`, and with role and @everyone mentions as `roles` and
-// `everyone` say.
+// `everyone` say. GET /users/@me/saved-messages lists her bookmarks and
+// reminders, and PUT and DELETE /users/@me/saved-messages/{channel}/{message}
+// save one, with or without `due_at`, and forget it, with
+// SAVED_MESSAGE_CREATE and SAVED_MESSAGE_DELETE; GET /_control/saved-messages
+// lists what was sent.
 // GET /channels/{id}/messages/search finds a DM's messages by their text, 25 at
 // a time, and GET /guilds/{id}/messages/search a server's, in the channels
 // channel_id names or in all of them; both take author_id, mentions, has

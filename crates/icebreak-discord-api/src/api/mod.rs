@@ -39,6 +39,7 @@ mod incident_actions;
 mod new;
 mod profile;
 mod read_json;
+mod saved_messages;
 
 pub(crate) use game_list::*;
 pub use read_json::*;

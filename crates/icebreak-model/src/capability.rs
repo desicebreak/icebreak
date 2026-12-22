@@ -25,6 +25,8 @@ pub enum Capability {
     DmCalls,
     /// It lists its pinned messages.
     Pins,
+    /// Its messages can be bookmarked and reminded of, for For Later.
+    SavedMessages,
     /// Its messages can be searched.
     Search,
     /// Friends can be added to a DM, which makes a group of it.

@@ -42,6 +42,7 @@ pub mod profile_editor;
 pub mod profiles;
 pub mod reactions;
 pub mod rooms;
+pub mod saved;
 pub mod scheduled_event;
 pub mod server;
 pub mod server_settings;

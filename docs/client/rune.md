@@ -408,7 +408,7 @@ Saved by Settings and not read by the Rune window yet, with why:
 - People, Inbox, Settings & Security: virtualized member list, profile
   cards (bio, roles, badges, connections, mutuals, notes, block/friend
   actions), Friends & Requests screens, Inbox panel (Unreads & Recent
-  Mentions with filters), MFA verification prompt modal, and Settings
+  Mentions with filters, and For Later), MFA verification prompt modal, and Settings
   modal (`Ctrl+,`) persisting theme & layout preferences to `layout.toml`.
 - The desktop: the tray icon with its dot for unread mentions and direct
   messages, and its menu (Open Icebreak, Restart, Quit; Disconnect during a

@@ -162,6 +162,7 @@ pub static DISCORD: NetworkInfo = NetworkInfo {
             | Capability::Categories
             | Capability::DmCalls
             | Capability::Pins
+            | Capability::SavedMessages
             | Capability::Search
             | Capability::GroupDms
             | Capability::Threads

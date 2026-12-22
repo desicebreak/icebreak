@@ -40,6 +40,7 @@ pub mod plugins;
 pub mod plugins_parts;
 pub mod profile_editor;
 pub mod profile_full;
+pub mod reminders;
 pub mod search_filters;
 pub mod search_suggest;
 pub mod server_settings;

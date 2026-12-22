@@ -37,6 +37,8 @@ pub enum RoomEvent {
         query: MentionsQuery,
         result: Result<Vec<(String, ChatMessage)>, String>,
     },
+    /// The saved messages came, changed, or are to be listed again.
+    Saved(SavedEvent),
     /// [`RoomCommand::StartThread`]'s thread, by room id, in the channel
     /// `room`, or why it didn't start.
     ThreadStarted {

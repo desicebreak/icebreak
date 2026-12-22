@@ -186,6 +186,7 @@ impl DiscordLinking for Application {
         self.state.connected_apps = Default::default();
         self.state.recent_mentions = Arc::default();
         self.state.recent_mentions_query = None;
+        self.state.saved = Default::default();
         self.forget_activity_feed();
         self.forget_activity_links();
         self.state.person_dialog = None;

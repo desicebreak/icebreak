@@ -42,6 +42,12 @@ Privacy; a message's menu has Copy selection while words are selected in the
 timeline (`Ui::selected`, kept as the selection changes and carried by the menu
 as it opens).
 
+A message's menu is `message_menu.rs` of `icebreak-rune-timeline`. After
+Copy Text it has Bookmark Message and Create Reminder, which folds its times
+open in place as Apps does (`message_menu/saved.rs`; see [bookmarks and
+reminders](../discord/messages.md#bookmarks-and-reminders)). They show only
+where the room's network has saved messages.
+
 Plugin rows are in the place menus and a person's (see [Rune](rune.md)).
 
 Not ported: most of the rows' icons, plugin rows in the message, composer, picture
