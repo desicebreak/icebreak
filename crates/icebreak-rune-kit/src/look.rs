@@ -99,6 +99,10 @@ pub mod type_ {
     pub const HEADING: TextStyle = TextStyle::new(12.0, 600.0);
     pub const TITLE: TextStyle = TextStyle::new(16.0, 600.0);
     pub const HERO: TextStyle = TextStyle::new(24.0, 700.0);
+    /// A settings page's name in its head.
+    pub const HEAD: TextStyle = TextStyle::new(14.0, 600.0);
+    /// A group of settings' title, as Discord's settings head one.
+    pub const CARD: TextStyle = TextStyle::new(22.0, 500.0);
 }
 
 /// The type in messages: the scale above, at Accessibility's text size in

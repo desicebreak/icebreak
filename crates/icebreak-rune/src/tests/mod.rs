@@ -73,6 +73,7 @@ mod servers;
 mod servers_a;
 mod settings;
 mod settings_catalog;
+mod settings_frame;
 mod shortcuts;
 mod theme_art;
 mod themes;

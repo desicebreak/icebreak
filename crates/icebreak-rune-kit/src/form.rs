@@ -23,8 +23,12 @@ use crate::{
     window::Window,
 };
 
+/// A group's title over its parts, as Settings' cards have theirs.
 pub fn title(look: &Look, words: &str) -> El {
-    text(words.to_owned()).font(type_::HERO).color(look.text)
+    row()
+        .min_h(40.0)
+        .items_center()
+        .child(text(words.to_owned()).font(type_::CARD).color(look.text))
 }
 
 pub fn heading(look: &Look, words: &str) -> El {

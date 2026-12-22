@@ -3,9 +3,9 @@
 //! that matches opens its page at it, and each place opens its page.
 
 use crate::settings::WindowSettings2;
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, sheet};
 use icebreak_text::i18n::{self, later, tr};
-use rune::{El, col, el, row, text, text_input};
+use rune::{El, col, row, text, text_input};
 
 use super::{
     Section,
@@ -66,7 +66,7 @@ pub(super) fn field(w: &Window) -> El {
     row()
         .key("settings/search-box")
         .w_full()
-        .h(36.)
+        .h(40.)
         .px(10.)
         .gap(8.)
         .items_center()
@@ -76,7 +76,7 @@ pub(super) fn field(w: &Window) -> El {
         .child(
             text_input(&w.areas.settings.query, type_::MENU)
                 .key("settings/search")
-                .h(34.)
+                .h(38.)
                 .grow(1.)
                 .min_w(0.)
                 .align_y(rune::Align::Center)
@@ -96,15 +96,9 @@ pub(super) fn sections(w: &Window, nav: &mut Vec<El>, row_of: impl Fn(Section, b
     for (group, sections) in GROUPS {
         if query.is_empty() {
             if !nav.is_empty() {
-                nav.push(el().w_full().h(1.).my(8.).fill(look.line));
+                nav.push(sheet::nav_divider(look));
             }
-            nav.push(
-                text(tr(group))
-                    .font(type_::HEADING)
-                    .color(look.muted)
-                    .px(10.0)
-                    .py(4.0),
-            );
+            nav.push(sheet::nav_heading(look, tr(group)));
         }
         for &section in sections {
             if !section.shown(w) {

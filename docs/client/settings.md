@@ -1,9 +1,16 @@
 # Settings
 
 Settings opens over a dimmed workspace with a 40 px margin on desktop.
+Server Settings and Channel Settings use the same frame
+(`crates/icebreak-rune-kit/src/sheet.rs`): the sidebar, the page's name and
+Close over a line, and the page in one column at most 696 px wide.
 The 253 px sidebar shows the account avatar and name above search.
 Selecting the account opens My Account and clears the search. Each section
 has an icon and label. The section list scrolls independently of the page.
+The open page's groups are listed under its row where it has more than one:
+a press scrolls the page to that group, and the one being read is marked
+(`settings/anchors.rs`; Themes lists none). Pressing a page's row scrolls
+the list to show them.
 The title and Close Settings button stay above the page as it scrolls.
 On compact screens the section list and page open separately.
 
