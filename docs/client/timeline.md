@@ -242,7 +242,7 @@ slash command, where one may write, is written in the composer
   one over fifteen lines tall is cut to twelve at the next frame, Show less once it
   is shown whole.
 - On desktop a floating toolbar shows up to three frequent reactions,
-  Add reaction, Edit or Reply, Forward and More where available. More
+  Add Reaction, Edit or Reply, Forward and More where available. More
   opens the same menu as a right click. The toolbar sits outside the text
   layout so moving the pointer cannot rewrap a message. Compact layouts
   keep the single More button and inline actions.
@@ -259,8 +259,8 @@ slash command, where one may write, is written in the composer
   Reactions, the hover bar, the menu and the `+` key offer no new one.
 - Right-clicking a message or choosing More opens a 222 px wide menu.
   The menu scrolls when needed. Its actions include the
-  four reactions used most, Add reaction, View Reactions, Edit, Reply,
-  Forward, Copy text, Copy selection, End Poll Now (asked about in the poll's card), Pin or
+  four reactions used most, Add Reaction, View Reactions, Edit, Reply,
+  Forward, Copy Text, Copy Selection, End Poll Now (asked about in the poll's card), Pin or
   Unpin, Mark Unread, Copy Message Link, Delete and Copy Message ID.
   A double left click selects a word and a triple left click selects a
   line of text. Dragging with the left button selects across messages,

@@ -112,6 +112,19 @@ fn dm_activity_and_hover_close_work_without_channel_peeking() {
         rt.frame(1. / 60.);
     }
     let (x, y) = rt.find("row/status").expect("activity below the DM name");
+    let words = |rt: &rune::Runtime<crate::window::Window>, wanted: &str| {
+        rt.elements()
+            .iter()
+            .any(|e| e.text.as_deref() == Some(wanted))
+    };
+    assert!(words(&rt, "Playing a game"));
+    let rooms = &mut rt.state.client.app.state.rooms;
+    let room = rooms.iter_mut().find(|room| room.id == id).unwrap();
+    std::sync::Arc::make_mut(room).activity = Some("<:pog:5> back soon".into());
+    rt.state.client.app.state.list_changes += 1;
+    rt.invalidate();
+    rt.frame(1. / 60.);
+    assert!(words(&rt, "back soon"), "a custom emoji is no markup");
     assert!(rt.find("row/close").is_none());
     rt.pointer_move(x, y);
     rt.frame(1. / 60.);

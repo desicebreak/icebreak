@@ -26,7 +26,7 @@ that closes it, and closes it on Escape.
 - `notify.rs` has the mute times and the notification levels and switches a
   server's, folder's, category's and channel's menus share, and the
   Servers list of a folder's menu.
-- `choose.rs` carries out the chosen row. Copy ID and Copy link go to the
+- `choose.rs` carries out the chosen row. Copy ID and Copy Link go to the
   clipboard, and View Server Icon opens the large icon in the browser, on
   the next frame (`Ui::copy`, `Ui::open`).
 

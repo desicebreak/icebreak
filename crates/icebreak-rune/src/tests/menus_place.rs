@@ -68,7 +68,7 @@ fn a_right_click_on_a_server_opens_its_menu_and_escape_closes_it() {
         "the right click opened a menu"
     );
     assert!(runtime.find("menu/list").is_some(), "the menu draws");
-    assert!(labels(&runtime).contains(&"Mark as read".to_owned()));
+    assert!(labels(&runtime).contains(&"Mark as Read".to_owned()));
     escape(&mut runtime);
     assert!(runtime.find("menu/list").is_none(), "Escape closes it");
 }
@@ -120,7 +120,7 @@ fn rows_open_their_submenu_and_a_chosen_row_closes_the_menu() {
     };
     let switch = Row {
         check: Check::Box(true),
-        ..Row::plain(Act::Event, "Hide muted channels")
+        ..Row::plain(Act::Event, "Hide Muted Channels")
     };
     runtime.state.areas.menus.menu = Some(Menu::new((300.0, 200.0), &room, vec![mute, switch]));
     settle(&mut runtime);

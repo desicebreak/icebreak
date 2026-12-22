@@ -214,10 +214,10 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
     let lead = entry
         .icon
         .or(match entry.act {
-            Act::Place(MenuChoice::MarkRead) => Some(&icons::MARK_READ),
             Act::Place(MenuChoice::CopyId) => Some(&icons::ID),
-            Act::Place(MenuChoice::Invite) => Some(&icons::USER_PLUS),
-            Act::Place(MenuChoice::DeleteChannel) => Some(&icons::TRASH),
+            Act::Place(MenuChoice::AddFavorite | MenuChoice::RemoveFavorite) => {
+                Some(&icons::STAR_FILLED)
+            }
             _ => None,
         })
         .map(|icon| icons::draw(icon, 20.0, ink));

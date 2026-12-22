@@ -175,6 +175,34 @@ fn notifications_and_closing_into_the_tray_are_kept() {
 }
 
 #[test]
+fn a_long_status_leaves_the_panes_their_width() {
+    let mut runtime = super::title_bar::with_bar(false, true);
+    let state = &mut runtime.state.client.app.state;
+    // Out of the preview, which says "Local only" there.
+    state.preview = false;
+    state.primary_mut().signed_in = Some("1".to_owned());
+    state.online = true;
+    state.discord_mut().custom_status = Some(icebreak_model::chat::CustomStatus {
+        text: "a status much longer than the sidebar is wide ".repeat(6),
+        emoji: None,
+        emoji_id: None,
+        expires_at_ms: None,
+    });
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    let elements = runtime.elements();
+    let rect = |key: &str| {
+        elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap_or_else(|| panic!("missing {key}"))
+            .rect
+    };
+    assert_eq!(rect("navigation")[2], 376.0);
+    assert_eq!(rect("sidebar/account"), [8.0, 694.0, 360.0, 58.0]);
+}
+
+#[test]
 fn desktop_chat_and_overlays_align_with_the_window_and_input() {
     let mut runtime = super::title_bar::with_bar(false, true);
     let bounds = |rt: &rune::Runtime<crate::window::Window>, key: &str| {

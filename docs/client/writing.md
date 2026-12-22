@@ -33,7 +33,7 @@ or only blank space is replaced as in any paste; blank space around the words
 stays outside the brackets, and unpaired brackets in them are escaped. It is
 one edit, so one undo brings the plain selection back.
 
-The eye button (Preview formatting) by a composer shows its draft above
+The eye button (Preview formatting), by a composer with something written, shows its draft above
 it, laid out as the timeline will show the message, by Discord's rules; it follows the typing and closes when the
 draft empties. Enter sends the text as typed.
 
@@ -46,8 +46,8 @@ Rune, not the root crate: see [the Rune window](rune.md), `dialogs.rs` and
 
 Files go with the next message (`uploads.rs`) from the system's file
 dialog (the + where nothing else can start, or the + menu's "Upload a
-File", whose Create Thread shows greyed until threads come; its Create
-Poll opens Create a Poll, see [dialogs](dialogs.md)), from Ctrl+V in the
+File"; Create Thread, Create Poll and Record Voice Message follow it where the room takes them,
+then what plugins add, see [dialogs](dialogs.md)), from Ctrl+V in the
 channel's composer, the thread beside's, the New Thread form's or a new
 forum post's message (files
 copied in a file manager, or a picture, which
@@ -116,7 +116,9 @@ server emoji and the nine Unicode groups. For reactions it uses the
 account's reaction history. The 48 px rail jumps to each group. Symbols
 ends with the standalone regional indicators from Z to A. The Unicode
 rows share one virtual list, so scrolling into a group builds just the
-nearby rows. Search accepts glyphs, names and shortcodes. Unavailable
+nearby rows. A section's head folds it until the window closes; a search looks
+in folded ones too. A custom emoji asks for its picture as its tile comes on
+screen, and past 120 loaded the ones out of sight are let go. Search accepts glyphs, names and shortcodes. Unavailable
 server emoji have a lock and cannot be picked.
 
 Hovering over a tile shows its name in the footer and reveals a star.
@@ -190,7 +192,7 @@ answers). Escape, Cancel or a click outside closes it. What it holds is
 the core's; the window keeps only the paragraphs' editors and the text to
 read laid out, and lets go of them as it closes.
 
-A message's menu has Apps after Pin message where the room's apps have
+A message's menu has Apps after Pin Message where the room's apps have
 message commands: a submenu of them by name with their app's under it,
 the chosen one run on the message. The menu asks for the room's command
 index as it opens, and is built again with its Apps once the index comes.

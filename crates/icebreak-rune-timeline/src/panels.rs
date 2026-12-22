@@ -38,9 +38,9 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
         }
         Some(Ok(list)) if list.is_empty() => {
             let empty = if direct {
-                tr("This conversation doesn't have any pinned messages yet.")
+                tr("This conversation doesn't have any pinned messages... yet.")
             } else {
-                tr("This channel doesn't have any pinned messages yet.")
+                tr("This channel doesn't have any pinned messages... yet.")
             };
             body = col()
                 .w_full()
@@ -52,11 +52,8 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                         .gap(22.0)
                         .child(icons::draw(&icons::PIN, 96.0, look.secondary))
                         .child(
-                            text(empty)
-                                .font(type_::ROW)
-                                .color(look.secondary)
-                                .max_w(240.0)
-                                .wrap(),
+                            icebreak_rune_kit::widgets::centered(empty, type_::ROW, look.secondary)
+                                .max_w(220.0),
                         ),
                 )
                 .child(icebreak_rune_kit::chrome::dialogs::pin_tip(w));
@@ -80,22 +77,14 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
                 .items_center()
                 .gap(10.0)
                 .children(w.back_lead())
-                .child(icons::draw(&icons::PIN, 24.0, look.text))
+                .child(icons::draw(&icons::PIN, 24.0, look.secondary))
                 .child(
                     text(tr("Pinned Messages"))
                         .font(type_::TITLE)
                         .color(look.text)
                         .grow(1.0)
                         .truncate(),
-                )
-                .child(icons::icon_button(
-                    look,
-                    "pins/close",
-                    &icons::X,
-                    tr("Close"),
-                    Kind::Plain,
-                    |w| w.dispatch(Action::ShowPins(false)),
-                )),
+                ),
         )
         .child(line(look))
         .child(

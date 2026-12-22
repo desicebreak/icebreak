@@ -99,7 +99,7 @@ pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
                         kind: ChannelKind::Text,
                     }));
                 })
-                .child(icons::draw(&icons::PLUS, 16., look.secondary)),
+                .child(icons::draw(&icons::ADD, 16., look.secondary)),
         );
     }
     heading

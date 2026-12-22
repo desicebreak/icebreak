@@ -32,6 +32,22 @@ pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {
         )
 }
 
+/// A short text centred line by line. Rune wraps a text to the left, so its
+/// words are a wrapping row's.
+pub fn centered(words: &str, font: rune::TextStyle, ink: rune::Color) -> El {
+    row()
+        .w_full()
+        .label(words)
+        .flex_wrap()
+        .justify_center()
+        .gap(font.size * 0.27)
+        .children(
+            words
+                .split_whitespace()
+                .map(|word| text(word).font(font).color(ink)),
+        )
+}
+
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

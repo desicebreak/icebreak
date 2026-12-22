@@ -80,7 +80,7 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
             reacts,
             "reaction",
             "A",
-            tr("Add reaction"),
+            tr("Add Reaction"),
             &icons::SMILE_PLUS,
         ),
         (
@@ -94,7 +94,7 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
             message.can_edit,
             "edit",
             "E",
-            tr("Edit message"),
+            tr("Edit Message"),
             &icons::PENCIL,
         ),
         (

@@ -7,16 +7,23 @@ use icebreak_text::i18n::tr;
 use rune::{El, Span, col, rich, text};
 
 use super::modal;
-use crate::{look::type_, widgets::Kind, window::Window};
+use crate::{
+    look::{rgb, type_},
+    widgets::Kind,
+    window::Window,
+};
 
 /// Discord's protip under Delete's question, "delete message" in bold.
 pub fn delete_tip(w: &Window) -> El {
-    let look = &w.look;
     col()
         .key("delete/tip")
         .w_full()
         .gap(2.0)
-        .child(text(tr("Protip:")).font(type_::HEADING).color(look.accent))
+        .child(
+            text(tr("Protip:"))
+                .font(type_::HEADING)
+                .color(rgb(0x23a55a)),
+        )
         .child(sentence(w))
 }
 
@@ -104,13 +111,6 @@ pub fn pin_tip(w: &Window) -> El {
         .center()
         .fill(look.field)
         .gap(2.0)
-        .child(text(tr("Protip:")).font(type_::HEADING).color(look.accent))
-        .child(
-            text(tr(
-                "Users with the \"Pin Messages\" permission can pin a message from its context menu.",
-            ))
-            .font(type_::SMALL)
-            .color(look.text)
-            .wrap(),
-        )
+        .child(text(tr("Protip:")).font(type_::HEADING).color(rgb(0x23a55a)))
+        .child(crate::widgets::centered(tr("Users with the \"Pin Messages\" permission can pin a message from its context menu."), type_::SMALL, look.secondary))
 }

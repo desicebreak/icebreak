@@ -313,16 +313,13 @@ fn person(w: &Window, member: &ChatMember) -> El {
     let mut details = col().grow(1.0).shrink().min_w(0.0).child(name);
     if let Some(activity) = &member.activity {
         let plated = member.nameplate.is_some() && w.prefs.flag("nameplates", true);
-        let line = if activity.contains('\n') {
-            text(activity.replace('\n', " "))
-        } else {
-            text(activity)
-        };
+        let ink = if plated { look.secondary } else { look.muted };
         details = details.child(
-            line.font(type_::SMALL)
-                .color(if plated { look.secondary } else { look.muted })
-                .pr(if plated { 40. } else { 0. })
-                .truncate(),
+            icebreak_rune_kit::status_text::view(w, activity, ink).pr(if plated {
+                40.
+            } else {
+                0.
+            }),
         );
     }
     let user = member.id.clone();

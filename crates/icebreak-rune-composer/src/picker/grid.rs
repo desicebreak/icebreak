@@ -1,7 +1,11 @@
 //! Collection shortcuts and the shared scrolling area for expressions.
+use icebreak_rune_kit::ui::picker::PickerTab;
 use icebreak_rune_kit::{icons, look::type_, window::Window};
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, Tx, col, row, text};
+
+/// How large the rail draws a section's picture.
+pub(super) const RAIL: f32 = 32.0;
 
 pub(super) struct Grid {
     rail: El,
@@ -23,29 +27,22 @@ impl Grid {
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 }),
-            groups: col().w_full().gap(12.0).px(10.0).pb(8.0),
+            groups: col().w_full().gap(12.0).px(8.0).pb(8.0),
             count: 0,
         }
     }
 
-    pub fn add(mut self, w: &Window, title: &str, face: El, body: El) -> Self {
-        let look = &w.look;
+    /// A section and its button on the rail, which `face` draws at a size.
+    pub fn add(mut self, w: &Window, title: &str, face: impl Fn(f32) -> El, body: El) -> Self {
         let key = format!("picker/section/{}", self.count);
         self.groups = self.groups.child(
             col()
                 .w_full()
                 .key(key.clone())
-                .child(
-                    row().w_full().h(36.0).items_center().child(
-                        text(title)
-                            .font(type_::MENU)
-                            .color(look.secondary)
-                            .truncate(),
-                    ),
-                )
-                .child(body),
+                .child(heading(w, title, face(16.0)))
+                .children((!folded(w, title)).then_some(body)),
         );
-        self.shortcut(w, title, face, key)
+        self.shortcut(w, title, face(RAIL), key)
     }
 
     pub fn append(mut self, body: El) -> Self {
@@ -109,6 +106,54 @@ impl Grid {
                 ),
         )
     }
+}
+
+/// Whether a section is folded away. A search looks in them all.
+pub(super) fn folded(w: &Window, title: &str) -> bool {
+    let query = match w.picker.tab {
+        PickerTab::Emoji => &w.picker.emoji_query,
+        PickerTab::Gifs => &w.picker.gif_query,
+        PickerTab::Stickers => &w.picker.sticker_query,
+    };
+    query.text.trim().is_empty() && w.picker.folded.contains(title)
+}
+
+/// A section's head: its picture, its name and the chevron that folds it.
+pub(super) fn heading(w: &Window, title: &str, face: El) -> El {
+    let look = &w.look;
+    let name = title.to_owned();
+    row()
+        .key(format!("picker/fold/{title}"))
+        .role("button")
+        .label(title)
+        .focusable(true)
+        .w_full()
+        .h(36.0)
+        .gap(4.0)
+        .items_center()
+        .child(face)
+        .child(
+            text(title)
+                .font(type_::MENU)
+                .color(look.secondary)
+                .shrink()
+                .min_w(0.0)
+                .truncate(),
+        )
+        .child(icons::draw(
+            if folded(w, title) {
+                &icons::CHEVRON_RIGHT
+            } else {
+                &icons::CHEVRON_DOWN
+            },
+            14.0,
+            look.secondary,
+        ))
+        .on_press(move |w: &mut Window| {
+            if !w.picker.folded.remove(&name) {
+                w.picker.folded.insert(name.clone());
+            }
+        })
 }
 
 pub(super) fn favorite(

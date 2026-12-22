@@ -26,7 +26,8 @@ fn settle(runtime: &mut Runtime<Window>) {
 #[test]
 fn the_composer_has_a_tooltip_button_row() {
     let runtime = preview();
-    for key in ["composer/tools-toggle", "composer/emoji-toggle"] {
+    // The preview takes no files, threads or polls, so its + is greyed.
+    for key in ["composer/tools-disabled", "composer/emoji-toggle"] {
         assert!(runtime.find(key).is_some(), "{key} shows");
     }
     assert!(

@@ -8,3 +8,4 @@ pub mod header_popovers;
 pub mod link_dialogs;
 pub mod new_thread;
 pub mod picker;
+pub mod plus_menu;

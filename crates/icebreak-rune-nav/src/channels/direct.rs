@@ -93,7 +93,7 @@ pub(super) fn navigation(w: &Window) -> El {
                         .radius(8.)
                         .hover(look.hover)
                         .on_press(|w: &mut Window| w.dispatch(Action::OpenNewDm))
-                        .child(icons::draw(&icons::PLUS, 16., look.secondary)),
+                        .child(icons::draw(&icons::ADD, 16., look.secondary)),
                 ),
         )
 }
@@ -115,7 +115,8 @@ pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
     )
 }
 
-pub(super) fn caption(room: &ChatRoom, look: &Look, ink: rune::Color, unread: bool) -> El {
+pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: bool) -> El {
+    let look = &w.look;
     let name = text(&room.name)
         .font(rune::TextStyle::new(16., if unread { 600. } else { 500. }))
         .color(ink)
@@ -128,23 +129,27 @@ pub(super) fn caption(room: &ChatRoom, look: &Look, ink: rune::Color, unread: bo
             .capabilities
             .contains(icebreak_model::capability::Capability::GroupDms)
     {
-        Some(text(fill(tr("{} members"), &[&room.members])))
+        Some(
+            text(fill(tr("{} members"), &[&room.members]))
+                .font(type_::SMALL)
+                .color(look.secondary)
+                .truncate(),
+        )
     } else {
         room.activity
             .as_deref()
             .filter(|s| !s.trim().is_empty())
-            .map(|s| text(s.replace(['\n', '\r'], " ")))
+            .map(|s| icebreak_rune_kit::status_text::view(w, s, look.secondary))
     };
     let Some(status) = status else {
         return name.grow(1.);
     };
-    col().grow(1.).shrink().min_w(0.).child(name).child(
-        status
-            .key("row/status")
-            .font(type_::SMALL)
-            .color(look.secondary)
-            .truncate(),
-    )
+    col()
+        .grow(1.)
+        .shrink()
+        .min_w(0.)
+        .child(name)
+        .child(status.key("row/status"))
 }
 
 pub(super) fn close(w: &Window, room: &ChatRoom) -> Option<El> {

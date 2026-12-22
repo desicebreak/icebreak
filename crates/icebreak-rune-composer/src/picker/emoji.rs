@@ -1,6 +1,6 @@
 //! Unicode and server emoji share the same picker and account shortcuts.
 use super::{
-    PickerTarget, WindowPicker2,
+    PickerTarget, WindowPicker, WindowPicker2,
     grid::{self, Grid},
 };
 use icebreak_app_account::prelude::*;
@@ -14,7 +14,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 use icebreak_text::i18n::{self, tr};
-use rune::{Align, El, Tx, col, row, text, text_input};
+use rune::{Align, El, Tx, col, el, row, text, text_input};
 use std::{collections::HashMap, sync::Arc};
 
 type Favorites = HashMap<String, Arc<str>>;
@@ -74,21 +74,11 @@ pub fn view(w: &Window) -> (El, El) {
                 frequent.push(key);
             }
         }
-        for (prefix, title, keys, face) in [
-            (
-                "fav",
-                tr("Favorites"),
-                ordered,
-                icons::draw(&icons::STAR_FILLED, 20., look.secondary),
-            ),
-            (
-                "freq",
-                tr("Frequently Used"),
-                frequent,
-                text("🕘").font(type_::TITLE),
-            ),
+        for (prefix, title, keys, icon) in [
+            ("fav", tr("Favorites"), ordered, &icons::STAR_FILLED),
+            ("freq", tr("Frequently Used"), frequent, &icons::CLOCK),
         ] {
-            let mut cells = row().w_full().gap(4.).flex_wrap();
+            let mut cells = row().w_full().flex_wrap();
             let mut shown = false;
             for key in &keys {
                 let tile = if let Some(glyph) = names::unicode_glyph(key) {
@@ -102,14 +92,19 @@ pub fn view(w: &Window) -> (El, El) {
                 cells = cells.child(tile);
             }
             if shown {
-                grid = grid.add(w, title, face, cells);
+                grid = grid.add(
+                    w,
+                    title,
+                    |size| icons::draw(icon, size.min(20.), look.secondary),
+                    cells,
+                );
             }
         }
     }
 
     let mut matched = false;
     for set in &sets {
-        let mut cells = row().w_full().gap(4.).flex_wrap();
+        let mut cells = row().w_full().flex_wrap();
         let mut shown = false;
         for emoji in &set.emoji {
             if !query.is_empty() && !emoji.text.to_ascii_lowercase().contains(&query) {
@@ -123,14 +118,16 @@ pub fn view(w: &Window) -> (El, El) {
             grid = grid.add(
                 w,
                 &set.server,
-                w.icon(set.icon.as_deref(), 32., 16.)
-                    .unwrap_or_else(|| initials(look, &set.server, 32.)),
+                |size| {
+                    w.icon(set.icon.as_deref(), size, size / 2.)
+                        .unwrap_or_else(|| initials(look, &set.server, size))
+                },
                 cells,
             );
         }
     }
     let width = super::panel_width(w);
-    let columns = ((width - 48. - 20. + 4.) / 52.).floor().max(1.) as usize;
+    let columns = ((width - 2. - 48. - 16.) / 48.).floor().max(1.) as usize;
     let mut sections = Vec::new();
     let mut count = 0;
     for group in names::picker::groups() {
@@ -145,8 +142,11 @@ pub fn view(w: &Window) -> (El, El) {
             format!("picker/unicode/{count}"),
         );
         let start = count;
-        count += 1 + entries.len().div_ceil(columns);
-        sections.push((start, group.title, entries));
+        count += 1;
+        if !grid::folded(w, tr(group.title)) {
+            count += entries.len().div_ceil(columns);
+        }
+        sections.push((start, group, entries));
     }
     if count > 0 {
         matched = true;
@@ -157,19 +157,20 @@ pub fn view(w: &Window) -> (El, El) {
             .growth(rune::GrowthSpec::default())
             .virtual_rows(
                 count,
-                52.,
+                48.,
                 |_: &Window, index| format!("picker/unicode/{index}").into(),
                 move |w: &Window, index| {
                     let at = sections.partition_point(|(start, _, _)| *start <= index) - 1;
-                    let (start, title, entries) = &sections[at];
+                    let (start, group, entries) = &sections[at];
                     if *start == index {
-                        return row()
-                            .w_full()
-                            .h(36.)
-                            .items_center()
-                            .child(text(tr(title)).font(type_::MENU).color(w.look.secondary));
+                        // The list keys its rows itself, so the head sits in one.
+                        return row().w_full().child(grid::heading(
+                            w,
+                            tr(group.title),
+                            text(group.icon).font(type_::MENU),
+                        ));
                     }
-                    let mut line = row().w_full().h(52.).gap(4.);
+                    let mut line = row().w_full().h(48.);
                     let offset = (index - start - 1) * columns;
                     for e in entries.iter().skip(offset).take(columns) {
                         line = line.child(unicode_tile(
@@ -287,11 +288,9 @@ fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str)
         .get(&e.picture)
         .and_then(|p| pictures::image_as(p, pictures::Kind::Emoji));
     let face = match pic {
-        Some(img) => img.size(44., 44.),
-        None => text(e.text.clone())
-            .font(type_::SMALL)
-            .color(look.secondary)
-            .truncate(),
+        Some(img) => img.size(40., 40.),
+        // Blank until its picture comes, as Discord's is.
+        None => el(),
     };
     let mut button = row()
         .key(format!("picker/emoji/{prefix}/{}", e.id))
@@ -313,5 +312,7 @@ fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str)
             w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(id.clone())));
         },
     );
+    let picture = e.picture.clone();
     tile(look, button, star, format!("custom/{}", e.id))
+        .on_visible(move |w: &mut Window, shown, _| w.emoji_seen(&picture, shown))
 }

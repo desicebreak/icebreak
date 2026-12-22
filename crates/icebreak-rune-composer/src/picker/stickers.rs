@@ -75,26 +75,28 @@ pub fn view(w: &Window) -> (El, El) {
     let mut groups = Grid::new(w);
     let mut preview = None;
     for collection in collections {
-        let face = match collection.id {
-            "favorites" => icons::draw(&icons::STAR_FILLED, 20., look.secondary),
-            "frequent" => icons::draw(&icons::CLOCK, 20., look.secondary),
+        let face = |size: f32| match collection.id {
+            "favorites" => icons::draw(&icons::STAR_FILLED, size.min(20.), look.secondary),
+            "frequent" => icons::draw(&icons::CLOCK, size.min(20.), look.secondary),
             _ => state
                 .servers
                 .iter()
                 .find(|server| server.id == collection.id)
-                .and_then(|server| w.icon(server.icon.as_deref(), 32., 16.))
+                .and_then(|server| w.icon(server.icon.as_deref(), size, size / 2.))
                 .or_else(|| {
                     let (cover, _) = collection
                         .stickers
                         .iter()
                         .find(|(sticker, _)| sticker.id == collection.cover)
                         .or_else(|| collection.stickers.first())?;
-                    sticker_picture(state, &cover.picture).map(|img| img.size(32., 32.).radius(6.))
+                    sticker_picture(state, &cover.picture)
+                        .map(|img| img.size(size, size).radius(size / 5.))
                 })
-                .unwrap_or_else(|| initials(look, collection.name, 32.)),
+                .unwrap_or_else(|| initials(look, collection.name, size)),
         };
-        let mut grid = row().w_full().gap(14.).flex_wrap();
-        for (sticker, usable) in collection.stickers {
+        let mut grid = row().w_full().gap(16.).flex_wrap();
+        for (sticker, usable) in &collection.stickers {
+            let usable = *usable;
             let pic = sticker_picture(state, &sticker.picture);
             if w.picker.hovered.as_deref() == Some(sticker.id.as_str()) {
                 let origin =

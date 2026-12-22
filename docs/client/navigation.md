@@ -61,8 +61,8 @@ Desktop channel menus are 198 px wide. Check marks sit after the label,
 and the menu scrolls when the window cannot fit all the actions.
 
 A right click on a server, a folder or an unread DM opens its menu, the
-one its row in the sidebar opens. A folder's starts with Mark folder as
-read, greyed while none of its servers has anything to read, as Discord's;
+one its row in the sidebar opens. A folder's starts with Mark Folder as
+Read, greyed while none of its servers has anything to read, as Discord's;
 while Discord is connected and knows each server's settings, Mute folder
 (the server menu's times beside it, a click on the row itself muting until
 it's turned back on; Unmute folder once all are muted, with when the last
@@ -75,7 +75,7 @@ Unmute server, its levels and its two switches, which change that server
 alone and leave the menu open, a level or a switch checked in place.
 Close all folders comes last while a folder is open.
 A middle click on a server or a folder marks it all read, as its menu's
-Mark as read does.
+Mark as Read does.
 
 The DM sidebar (`crates/icebreak-rune-nav/src/channels/direct.rs` and
 `crates/icebreak-rune-nav/src/sidebar_top.rs`) opens the quick switcher
@@ -138,7 +138,7 @@ that ask first or need more opening their dialog (see
 [dialogs](dialogs.md)). A menu
 taller than the window scrolls, kept inside it. A
 DM's menu mutes it for a time and, for its person, offers what their own
-menu does, with Invite to server and Apps in submenus.
+menu does, with Invite to Server and Apps in submenus.
 
 A server's top: with a banner, the picture with a
 shade over its top and the name and chevron in white on it, the banner

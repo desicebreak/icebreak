@@ -86,13 +86,13 @@ pub fn unread_bar(w: &Window) -> Option<El> {
                 row()
                     .key("timeline/unread/mark")
                     .role("button")
-                    .label(tr("Mark as read"))
+                    .label(tr("Mark as Read"))
                     .focusable(true)
                     .h(34.0)
                     .px(16.0)
                     .items_center()
                     .child(
-                        text(tr("Mark as read"))
+                        text(tr("Mark as Read"))
                             .font(type_::NAME)
                             .color(look.on_accent),
                     )

@@ -473,7 +473,7 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   gone the next time once the conversation was read. Until the newest
   message has been in view, an accent banner across the top says how many
   messages are new and since when ("80 new messages since 14:44"); clicking
-  the text scrolls back to the divider, and "Mark as read" at its right end
+  the text scrolls back to the divider, and "Mark as Read" at its right end
   reads the conversation and takes the banner away, leaving the divider. A
   Discord channel places it by message order; when every loaded message is
   unread, it opens on a window of the messages around the last read one,
@@ -532,9 +532,9 @@ The window follows Discord's arrangement:
   it lists who is in which channel; see
   [Rail and sidebar](client/navigation.md) for what counts.
   Hovering shows the server's name. A right click on a server, or the Menu
-  key or Shift+F10 on a focused one, opens its menu: Mark as read when any of
-  its channels is unread, then Copy link and Copy ID. A Discord server's
-  menu also has, while Discord is connected, Invite to server where the
+  key or Shift+F10 on a focused one, opens its menu: Mark as Read when any of
+  its channels is unread, then Copy Link and Copy ID. A Discord server's
+  menu also has, while Discord is connected, Invite to Server where the
   account may invite; Mute server, which mutes until it's turned back on
   when clicked itself, with the DM menu's times in its submenu, or Unmute
   server with when the mute ends;
@@ -559,7 +559,7 @@ The window follows Discord's arrangement:
   channel list heads each category's channels with its name; a category
   without channels shows its heading alone, unless its permissions hide it.
   A right click on a heading, or the Menu key or Shift+F10 on it, opens the
-  category's menu: Mark as read when its channels have messages to read,
+  category's menu: Mark as Read when its channels have messages to read,
   its mute and notification settings (below), Edit category and Delete
   category where the account may manage it, and Copy ID. The heading
   names its first channel, or an empty category's own id, and Icebreak finds
@@ -585,11 +585,11 @@ The window follows Discord's arrangement:
   switch prompt asks, and the stream opens once the call connects and shows
   them sharing. Cancelling, leaving, a failed join or opening another room
   forgets it. A right click on a conversation, or
-  the Menu key or Shift+F10 on a focused one, opens its menu: Mark as read when
+  the Menu key or Shift+F10 on a focused one, opens its menu: Mark as Read when
   it's unread, Join voice for a voice channel you aren't in, Profile for a
   one-to-one DM, Pin or Unpin and Start call (Join call while people are in
-  it) for a DM, then Copy link and Copy
-  ID; a Discord channel's adds Invite to channel before Copy link, and
+  it) for a DM, then Copy Link and Copy
+  ID; a Discord channel's adds Invite to Channel before Copy Link, and
   where the account may manage it Edit channel, Duplicate channel, Create
   text (or voice) channel, which goes in its category, and Delete channel
   after it. A pinned
@@ -598,7 +598,7 @@ The window follows Discord's arrangement:
   Remove friend, Ignore and Block, each undone by its opposite, and Mute, whose
   submenu mutes for 15 minutes, 1, 3, 8 or 24 hours, or until unmuted, and
   which clicked itself mutes until it's turned back on. A Discord server's
-  text channel offers "Mute channel", with the same times and the same
+  text channel offers "Mute Channel", with the same times and the same
   click, or "Unmute channel", and "Notification settings", whose submenu
   picks which messages notify; a right click on a category's heading offers
   the same for the category. A muted DM or Discord channel shows faint, and a
@@ -689,7 +689,7 @@ The window follows Discord's arrangement:
   channel list; see
   [Discord](discord/servers.md#dragging-someone-to-another-voice-channel). Time out and Ban ask how long
   or how much in their dialog, and each asks a reason. In a one-to-one DM, the
-  other person's menu is the DM's own, less Mark as read and Copy link, and
+  other person's menu is the DM's own, less Mark as Read and Copy Link, and
   Copy ID copies theirs. Clicking an author's avatar or name, which underlines while
   pointed at, shows their card beside it.
 - Copy ID, in every menu that has it, shows only with Settings → Advanced →

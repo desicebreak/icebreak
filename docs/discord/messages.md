@@ -679,7 +679,7 @@ Icebreak is back, rather than showing an error.
   shades (the theme's menu ground, line and danger text), a
   255px minimum width (224px for a message's), icons only on the rows
   Discord gives them, and a greyed
-  "Mark as read" first row when there is nothing to read.
+  "Mark as Read" first row when there is nothing to read.
 - Desktop notifications follow the person's Discord settings: each channel's,
   category's or server's level (every message, mentions only or nothing),
   falling back to the server's default, with mutes leaving only mentions. DMs
@@ -1015,7 +1015,7 @@ The same rules decide which the person may use there as for slash commands.
   "Sending command…" row. It opens beside the menu on hover or a click, on
   the left near the window's right edge. A message in the thread beside the
   channel has none: Apps offers the open channel's commands.
-- A person's menu has it before Invite to server and friendship, in the open
+- A person's menu has it before Invite to Server and friendship, in the open
   server channel or DM; a DM's own menu in the list has it while that DM is
   open. Matrix people have none.
 - Opening either menu asks for the channel's index if it isn't kept, and
@@ -1465,14 +1465,14 @@ server's own.
 A server text channel and a category offer their own mute and level, as
 Discord's do, built alike in `crates/icebreak-rune-people/src/menu/notify.rs`:
 
-- The bell in the channel's header opens a menu of "Mute channel", whose
+- The bell in the channel's header opens a menu of "Mute Channel", whose
   submenu mutes for 15 minutes, 1, 3, 8 or 24 hours, or until unmuted, or
   "Unmute channel" with when the mute ends, then the levels: "Use category
   default", or "Use server default" outside a category, under which the
   level it follows shows, then All messages, Only @mentions and Nothing,
   the chosen one checked. The bell is slashed while the channel is muted,
   itself or through its category.
-- Right-clicking the channel offers the same: "Mute channel" with its times,
+- Right-clicking the channel offers the same: "Mute Channel" with its times,
   or "Unmute channel", and "Notification settings", whose second line is the
   level that applies and whose submenu lists the levels.
 - Right-clicking a category's heading, or the Menu key on it, offers "Mute
@@ -1492,8 +1492,8 @@ an end ends at the same moment for each. Discord answers with a
 USER_GUILD_SETTINGS_UPDATE for each server. A server right-clicked under
 Servers opens its own choices, which change that server alone with the
 same request its own menu sends.
-Mark folder as read marks every server's unread channels read, as each
-server's Mark as read does, which is what Discord's client does for a
+Mark Folder as Read marks every server's unread channels read, as each
+server's Mark as Read does, which is what Discord's client does for a
 folder.
 
 ## Writing without permission

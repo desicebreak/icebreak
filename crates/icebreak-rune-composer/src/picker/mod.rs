@@ -35,6 +35,9 @@ pub trait WindowPicker {
     fn switch_picker_tab(&mut self, tab: PickerTab);
     /// Close the expression picker and let go of fetched picker pictures.
     fn close_picker(&mut self);
+    /// A custom emoji's tile came on screen, which asks for its picture, or
+    /// left it. Past `MAX_KEPT_EMOJI`, the pictures out of sight go.
+    fn emoji_seen(&mut self, picture: &str, shown: bool);
     /// Insert `text` (a Unicode emoji or `:custom:` shortcode) into the composer.
     fn insert_emoji_text(&mut self, value: &str);
     /// Sync search inputs and ask the core for visible emoji, GIF, or sticker pictures.
@@ -57,6 +60,7 @@ impl WindowPicker for Window {
     }
 
     fn switch_picker_tab(&mut self, tab: PickerTab) {
+        self.picker.near_emoji.clear();
         self.picker.hovered = None;
         self.picker.tones_open = false;
         self.picker.tab = tab;
@@ -111,12 +115,32 @@ impl WindowPicker for Window {
         if self.client.state().stickers.open {
             self.dispatch(Action::Picker(PickerAction::CloseStickers));
         }
-        if !self.picker.kept_emoji.is_empty() {
-            self.picker.kept_emoji.clear();
+        self.picker.near_emoji.clear();
+        if self.picker.loaded_emoji > 0 {
+            self.picker.loaded_emoji = 0;
             self.dispatch(Action::UnloadEmojiPictures);
         }
         self.picker.shown_gifs.clear();
         self.picker.shown_stickers.clear();
+    }
+
+    fn emoji_seen(&mut self, picture: &str, shown: bool) {
+        let near = &mut self.picker.near_emoji;
+        if !shown {
+            if let Some(at) = near.iter().position(|url| url == picture) {
+                near.swap_remove(at);
+            }
+            return;
+        }
+        near.push(picture.to_owned());
+        let urls = self.missing(std::iter::once(picture));
+        self.picker.loaded_emoji += urls.len();
+        self.load(urls);
+        if self.picker.loaded_emoji > MAX_KEPT_EMOJI {
+            let near = self.picker.near_emoji.clone();
+            self.picker.loaded_emoji = near.len();
+            self.dispatch(Action::KeepEmojiPictures(near));
+        }
     }
 
     fn insert_emoji_text(&mut self, value: &str) {
@@ -146,31 +170,8 @@ impl WindowPicker for Window {
             return;
         }
         match self.picker.tab {
-            PickerTab::Emoji => {
-                let query = self.picker.emoji_query.text.trim().to_ascii_lowercase();
-                let sets = self.client.app.emoji_sets();
-                let mut urls = Vec::new();
-                for set in &sets {
-                    for emoji in &set.emoji {
-                        if !query.is_empty() && !emoji.text.to_ascii_lowercase().contains(&query) {
-                            continue;
-                        }
-                        if !emoji.picture.is_empty() && !urls.contains(&emoji.picture) {
-                            urls.push(emoji.picture.clone());
-                            if urls.len() >= MAX_KEPT_EMOJI {
-                                break;
-                            }
-                        }
-                    }
-                    if urls.len() >= MAX_KEPT_EMOJI {
-                        break;
-                    }
-                }
-                if urls != self.picker.kept_emoji {
-                    self.picker.kept_emoji.clone_from(&urls);
-                    self.client.dispatch(Action::KeepEmojiPictures(urls));
-                }
-            }
+            // Its tiles ask for their own pictures as they show.
+            PickerTab::Emoji => {}
             PickerTab::Gifs => {
                 if self.picker.gif_query.text != self.picker.told_gif_query {
                     let next = self.picker.gif_query.text.clone();

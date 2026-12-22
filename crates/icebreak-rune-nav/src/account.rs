@@ -35,8 +35,12 @@ fn words(w: &Window) -> String {
         .filter(|_| live)
         .and_then(|cs| {
             let trimmed = cs.text.trim();
-            match (&cs.emoji, trimmed.is_empty()) {
-                (Some(emoji), true) => Some(emoji.clone()),
+            let emoji = match (&cs.emoji, &cs.emoji_id) {
+                (Some(name), Some(id)) => Some(format!("<:{name}:{id}>")),
+                (emoji, _) => emoji.clone(),
+            };
+            match (emoji, trimmed.is_empty()) {
+                (Some(emoji), true) => Some(emoji),
                 (Some(emoji), false) => Some(format!("{emoji} {trimmed}")),
                 (None, false) => Some(trimmed.to_owned()),
                 (None, true) => None,
@@ -305,12 +309,9 @@ pub fn bar(w: &Window) -> El {
                 .grow(1.0)
                 .min_w(0.0)
                 .child(text(name).font(type_::NAME).color(look.text).truncate())
-                .child(
-                    text(subtitle)
-                        .font(type_::SMALL)
-                        .color(look.muted)
-                        .truncate(),
-                ),
+                .child(icebreak_rune_kit::status_text::view(
+                    w, &subtitle, look.muted,
+                )),
         );
     if linked || state.preview {
         identity = identity.on_press(|w: &mut Window| w.toggle_account_popover());

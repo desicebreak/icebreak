@@ -161,7 +161,7 @@ fn server_choices(server: &str, known: &ServerNotifications) -> Vec<Row> {
             subtitle: own.muted_until.map(|until| muted_until(until / 1000)),
             ..Row::plain(
                 Act::NotifyServer(NotificationChange::Mute(Muting::Off)),
-                tr("Unmute server"),
+                tr("Unmute Server"),
             )
         }]
     } else {

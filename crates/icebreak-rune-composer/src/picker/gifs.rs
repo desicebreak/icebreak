@@ -249,9 +249,12 @@ fn category_card(
     let mut overlay = row().w_full().h_full().radius(8.).center().gap(6.).px(8.);
     let white = rgb(0xffffff);
     overlay = match key {
-        "picker/gif/favorites" => overlay
-            .gradient(rgb(0x39439d).alpha(0.86), rgb(0x6974f3).alpha(0.92))
-            .child(icons::draw(&icons::STAR_FILLED, 18., white)),
+        "picker/gif/favorites" => overlay.fill(look.accent.alpha(0.86)),
+        "picker/gif/trending" => {
+            overlay
+                .fill(rgb(0).alpha(0.45))
+                .child(icons::draw(&icons::TRENDING_UP, 18., white))
+        }
         _ => overlay.fill(rgb(0).alpha(0.45)),
     };
     tile.child(overlay.child(text(label).font(type_::TITLE).color(white).truncate()))

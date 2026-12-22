@@ -280,7 +280,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
             w.open_place_menu(&menu_id, (at.x, at.y), false);
         })
         .child(lead)
-        .child(direct::caption(room, look, ink, unread));
+        .child(direct::caption(w, room, ink, unread));
     if open {
         item = item.fill(look.active).hover(look.active);
     }

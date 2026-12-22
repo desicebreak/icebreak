@@ -227,7 +227,7 @@ fn pins_panel_opens_shows_items_and_closes() {
     runtime.pointer_up(x + 24.0, y + height - 20.0);
     runtime.frame(1.0 / 60.0);
     assert!(runtime.state.client.state().pins.is_some());
-    press(&mut runtime, "pins/close");
+    press(&mut runtime, "pins/toggle");
     assert!(runtime.state.client.state().pins.is_none());
     assert!(runtime.find("pins").is_none());
     press(&mut runtime, "pins/toggle");

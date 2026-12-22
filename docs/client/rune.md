@@ -210,8 +210,7 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   `mfa.rs`, `person_dialog.rs` and the shared primitives in `kit.rs`. Right-click menus are described in [menus](menus.md).
   `chrome/` holds the pieces around the timeline that `area/chrome.rs` hooks
   in: the composer (its hint strip, request bar, icon buttons with tips
-  (+, attach, the eye, mic, GIF, sticker and emoji, as the iced composer
-  drew them) and
+  (+ and its menu, the eye, mic, GIF, sticker and emoji) and
   formatting preview), the Unreads tab and its Mark All as Read question
   and notification settings, the thread list, Select Friends, system
   notices, Active Now beside the friends list (wide windows only), the
@@ -359,7 +358,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   creator modal), forwarding modal, a pins popover and search results under the channel header, detached
   timeline Jump-to-Present bar, typing indicators, mention autocomplete
   (`@`/`#`), composer quick tools (`+`), and per-room drafts.
-- Around the messages: the unread banner (Mark as read, jump to first), the
+- Around the messages: the unread banner (Mark as Read, jump to first), the
   NEW marker, Earlier/Newer messages edges and the welcome blocks of a
   channel or DM; a right-click menu on a message (and, on a picture or
   video, Copy Image/Save/Copy Link/Open Link) with Del and letter

@@ -69,7 +69,7 @@ pub(super) fn view(w: &Window) -> El {
                 .hover(look.hover)
                 .child(icons::draw(&icons::USERS, 20., look.secondary))
                 .child(text(label).font(type_::TITLE).color(look.text))
-                .child(icons::draw(&icons::CHEVRON_DOWN, 12., look.secondary))
+                .child(el().size(4., 4.).ml(6.).radius(2.).fill(look.faint))
                 .on_press(|w: &mut Window| w.friends.menu_open = !w.friends.menu_open),
         );
     }

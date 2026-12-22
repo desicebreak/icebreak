@@ -53,6 +53,7 @@ pub mod see_through;
 pub mod sheet;
 pub mod sidebar_rows;
 pub mod staging;
+pub mod status_text;
 pub mod system_clock;
 pub mod theme_art;
 pub mod threads;

@@ -93,7 +93,9 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
                     Some((name, _)) => format!(":{name}:"),
                     None => entry.key.clone(),
                 };
-                text(glyph).font(type_::TITLE).color(look.text)
+                text(glyph)
+                    .font(rune::TextStyle::new(FACE, 400.0))
+                    .color(look.text)
             });
         let (item, key) = (item.to_owned(), entry.key.clone());
         let mut button = row()
@@ -104,8 +106,8 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
             .size(SIDE, SIDE)
             .center()
             .radius(6.0)
-            .fill(look.panel)
-            .hover(look.hover)
+            .fill(look.hover)
+            .hover(look.active)
             .child(face)
             .on_press(move |w: &mut Window, tx: &mut Tx| react(w, tx, &item, &key));
         if digits {

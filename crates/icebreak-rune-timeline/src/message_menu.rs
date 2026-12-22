@@ -1,5 +1,5 @@
 //! A right click on a message: what one may do with it, as Discord's menu
-//! lists it, with the keys that do each from the menu. Add reaction opens
+//! lists it, with the keys that do each from the menu. Add Reaction opens
 //! the emoji picker for it; View Reactions, who reacted.
 
 use crate::message_quick::WindowMessageQuick;
@@ -90,7 +90,7 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
         },
         shortcut,
         danger: false,
-        separated: matches!(act, Act::Reply | Act::CopyText | Act::Apps),
+        separated: matches!(act, Act::Reply | Act::CopyText),
     }
 }
 
@@ -142,7 +142,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         rows.push(row_of(
             Act::AddReaction,
             "add-reaction",
-            tr("Add reaction"),
+            tr("Add Reaction"),
             Some("A"),
         ));
     }
@@ -155,7 +155,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         ));
     }
     if message.can_edit && writes {
-        rows.push(row_of(Act::Edit, "edit", tr("Edit message"), Some("E")));
+        rows.push(row_of(Act::Edit, "edit", tr("Edit Message"), Some("E")));
     }
     if message.can_reply && writes {
         rows.push(row_of(Act::Reply, "reply", tr("Reply"), Some("R")));
@@ -184,7 +184,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         rows.push(row_of(
             Act::CopyText,
             "copy-text",
-            tr("Copy text"),
+            tr("Copy Text"),
             Some("C"),
         ));
     }
@@ -197,7 +197,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         rows.push(row_of(
             Act::CopySelection,
             "copy-selection",
-            tr("Copy selection"),
+            tr("Copy Selection"),
             None,
         ));
     }
@@ -209,9 +209,9 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             Act::Pin,
             "pin",
             if message.pinned {
-                tr("Unpin message")
+                tr("Unpin Message")
             } else {
-                tr("Pin message")
+                tr("Pin Message")
             },
             Some("P"),
         ));
@@ -245,7 +245,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         rows.push(Row {
             danger: true,
             separated: true,
-            ..row_of(Act::Delete, "delete", tr("Delete message"), Some(tr("Del")))
+            ..row_of(Act::Delete, "delete", tr("Delete Message"), Some(tr("Del")))
         });
     }
     // Last, as Discord's client puts it.
@@ -339,8 +339,13 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                             .truncate()
                     })),
             );
-        if let Some(shortcut) = entry.shortcut {
-            line = line.child(text(shortcut).font(type_::SMALL).color(look.muted));
+        if matches!(act, Act::AddReaction | Act::Apps) {
+            let chevron = if act == Act::Apps && menu.apps {
+                &icons::CHEVRON_DOWN
+            } else {
+                &icons::CHEVRON_RIGHT
+            };
+            line = line.child(icons::draw(chevron, 16.0, look.secondary));
         }
         list = list.child(line.on_press(move |w: &mut Window, tx: &mut Tx| {
             if act == Act::Plugin {
@@ -494,7 +499,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
 
 pub trait WindowMessageMenu2 {
     /// A key pressed while a message's menu is open does its row's shortcut:
-    /// a letter, or Delete or Backspace for Delete message. True when it did.
+    /// a letter, or Delete or Backspace for Delete Message. True when it did.
     fn message_menu_key(&mut self, event: &rune::KeyEvent, tx: &mut Tx) -> bool;
     /// Does the row of `item`'s menu whose key is `wanted`, as the menu's
     /// letter does, open or not. True when there was one.

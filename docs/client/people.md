@@ -50,7 +50,7 @@ offline a ring, and mobile-only a phone.
   Profile, Mention, Message, Call, Add Note,
   the friend and block choices, Mute, Timeout, Kick and Ban by name, Pin,
   and Copy ID, each row with its icon (one icon for a
-  choice in every menu that offers it). Roles, Invite to server, Mute and Apps open submenus built
+  choice in every menu that offers it). Roles, Invite to Server, Mute and Apps open submenus built
   as the menu opens: the server's roles this account may give or take
   (ticked where held, each tick sent at once with the menu kept open), the
   servers to invite them to, how long to mute their DM, and the open
@@ -280,3 +280,6 @@ glyph cache. The card shows if the restore fails.
   something else".
 
 Pages the core asks to open (the captcha) open in the browser, never from tests or the private test display.
+
+The line under a name (`status_text.rs`: members, friends, DMs and the account's
+card) draws the custom emoji a status starts with as its picture.

@@ -310,8 +310,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
     let status = friend
         .activity
         .as_deref()
-        .unwrap_or_else(|| presence_words(friend.presence))
-        .replace('\n', " ");
+        .unwrap_or_else(|| presence_words(friend.presence));
     let dm_id: Rc<str> = friend.id.as_str().into();
     let msg_id = dm_id.clone();
     let menu_id = dm_id.clone();
@@ -337,14 +336,9 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
                 .fill(look.line),
         )
         .child(face)
-        .child(
-            col().grow(1.).shrink().min_w(0.).child(title).child(
-                text(status)
-                    .font(type_::SMALL)
-                    .color(look.secondary)
-                    .truncate(),
-            ),
-        )
+        .child(col().grow(1.).shrink().min_w(0.).child(title).child(
+            icebreak_rune_kit::status_text::view(w, status, look.secondary),
+        ))
         .child(
             icons::ghost_button(
                 look,

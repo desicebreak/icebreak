@@ -326,11 +326,11 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
                     look,
                     format!("reaction-add/{item}"),
                     &icons::SMILE_PLUS,
-                    tr("Add reaction"),
+                    tr("Add Reaction"),
                     (30., 20.),
                     look.secondary,
                     Some(move |w: &mut Window| {
-                        w.open_emoji_picker_for(PickerTarget::React(item.clone()))
+                        w.open_emoji_picker_for(PickerTarget::React(item.clone()));
                     }),
                 )
                 .w(34.)

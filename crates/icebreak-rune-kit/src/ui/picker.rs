@@ -34,13 +34,18 @@ pub struct PickerUi {
     pub status_emoji: Option<String>,
     pub tab: PickerTab,
     pub hovered: Option<String>,
+    /// The titles of the sections folded away.
+    pub folded: std::collections::HashSet<String>,
     pub tones_open: bool,
     pub emoji_query: TextEdit,
     pub gif_query: TextEdit,
     pub told_gif_query: String,
     pub sticker_query: TextEdit,
     pub told_sticker_query: String,
-    pub kept_emoji: Vec<String>,
+    /// The pictures of the custom emoji on screen, one for each tile.
+    pub near_emoji: Vec<String>,
+    /// How many pictures the emoji tab has asked for and not let go of.
+    pub loaded_emoji: usize,
     pub shown_gifs: Vec<(String, u32, u32)>,
     pub shown_stickers: Vec<String>,
 }
@@ -54,13 +59,15 @@ impl Default for PickerUi {
             status_emoji: None,
             tab: PickerTab::Emoji,
             hovered: None,
+            folded: Default::default(),
             tones_open: false,
             emoji_query: TextEdit::new(""),
             gif_query: TextEdit::new(""),
             told_gif_query: String::new(),
             sticker_query: TextEdit::new(""),
             told_sticker_query: String::new(),
-            kept_emoji: Vec::new(),
+            near_emoji: Vec::new(),
+            loaded_emoji: 0,
             shown_gifs: Vec::new(),
             shown_stickers: Vec::new(),
         }
