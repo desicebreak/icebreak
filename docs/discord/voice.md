@@ -446,7 +446,8 @@ up past the microphone's buffer, which others hear as a robotic voice; see
 [Microphone](#microphone) for how it catches up when it's held up all the
 same. Each thread logs at info level, once as it starts, whether it was
 raised ("an audio thread raised its priority", with `thread` `call`,
-`speakers` or `microphone`) or why not. `ICEBREAK_VOICE_NO_PRIORITY` leaves
+`speakers`, `microphone` or, for a [watched stream's
+sound](go-live.md), `stream`) or why not. `ICEBREAK_VOICE_NO_PRIORITY` leaves
 them at normal priority (see [Troubleshooting](#troubleshooting)).
 
 While a call goes on, Icebreak holds `audio_io::FullSpeed`: on Windows the
@@ -989,9 +990,10 @@ held do; it's ignored, and runs by hand (see its comment).
 with, to tell without another build whether raising them is what makes a
 machine's calls worse: `1` or `all` for every one, or a comma-separated list
 of `call` (the call's thread, which sends the microphone and decodes and
-mixes everyone), `speakers` (the thread that plays the mix) and
+mixes everyone), `speakers` (the thread that plays the mix),
 `microphone` (the thread that reads the microphone and suppresses its
-noise). It's read as
+noise) and `stream` (the thread that plays a watched stream's sound). It's
+read as
 each thread starts, so it applies from the next call. On Windows, for a run
 from a command prompt:
 

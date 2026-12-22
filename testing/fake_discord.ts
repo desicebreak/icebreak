@@ -110,10 +110,12 @@
 // with op 15: VP8 or, after POST /_control/stream-codec with "h264", H264;
 // with "h265", "av1" or "vp9", that codec to viewers that decode it, and
 // H264 to the rest. The stream sends RTCP sender reports for its picture and
-// sound; POST /_control/stream-lag?ms=500 makes them say the pictures lag
-// the sound by that much. POST /_control/stream-recording with a file of
-// testing/fixtures, such as stream-h265-pq.h265, streams that one in its
-// codec instead, and an empty body the usual ones.
+// sound, which comes every 20 ms; POST /_control/stream-lag?ms=500 makes them
+// say the pictures lag the sound by that much, and POST
+// /_control/stream-jitter?ms=60 holds each sound packet back by up to that.
+// POST /_control/stream-recording with a file of testing/fixtures, such as
+// stream-h265-pq.h265, streams that one in its codec instead, and an empty
+// body the usual ones.
 // GET /reporting/menu/message is the menu a report of a message walks, and
 // POST /reporting/message files one, which GET /_control/reports lists;
 // POST /_control/report-refuse?count=N refuses the next N.

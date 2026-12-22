@@ -52,7 +52,12 @@ pub fn raise_priority(priority: super::Priority) -> Result<&'static str, String>
 #[cfg(feature = "discord")]
 pub fn full_speed(_: bool) {}
 
-pub struct Output(Simple);
+pub enum Output {
+    /// A queue set as it opens.
+    Fixed(Simple),
+    /// A queue that changes as it plays.
+    Adjustable(Box<playback::Playback>),
+}
 
 impl Output {
     pub fn open(
@@ -62,17 +67,7 @@ impl Output {
         queue: Option<Duration>,
     ) -> Result<Self> {
         let sink = sink(speaker)?;
-        let attributes = queue
-            .map(|queue| -> Result<BufferAttr> {
-                Ok(BufferAttr {
-                    maxlength: u32::MAX,
-                    tlength: u32::try_from(format.bytes(queue))?,
-                    prebuf: u32::MAX,
-                    minreq: u32::MAX,
-                    fragsize: u32::MAX,
-                })
-            })
-            .transpose()?;
+        let attributes = queue.map(|queue| attributes(format, queue)).transpose()?;
         open(
             Direction::Playback,
             sink.as_deref(),
@@ -80,25 +75,60 @@ impl Output {
             format,
             attributes.as_ref(),
         )
-        .map(Self)
+        .map(Self::Fixed)
     }
 
-    pub fn write(&self, bytes: &[u8]) -> Result<()> {
-        self.0.write(bytes).map_err(|error| anyhow!("{error}"))
+    /// As [`Self::open`] keeping `queue`, which [`Self::resize`] changes. The
+    /// server takes any size, so none is the most.
+    pub fn open_adjustable(
+        speaker: Option<&str>,
+        name: &'static str,
+        format: Format,
+        queue: Duration,
+        _most: Duration,
+    ) -> Result<Self> {
+        let sink = sink(speaker)?;
+        let playback = playback::Playback::open(sink.as_deref(), name, format, queue)?;
+        Ok(Self::Adjustable(Box::new(playback)))
     }
 
-    pub fn drain(&self) -> Result<()> {
-        self.0.drain().map_err(|error| anyhow!("{error}"))
+    pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
+        match self {
+            Self::Fixed(stream) => stream.write(bytes).map_err(|error| anyhow!("{error}")),
+            Self::Adjustable(stream) => stream.write(bytes),
+        }
     }
 
-    pub fn flush(&self) {
-        let _ = self.0.flush();
+    pub fn resize(&mut self, queue: Duration) -> Result<()> {
+        match self {
+            Self::Fixed(_) => Ok(()),
+            Self::Adjustable(stream) => stream.resize(queue),
+        }
+    }
+
+    pub fn drain(&mut self) -> Result<()> {
+        match self {
+            Self::Fixed(stream) => stream.drain().map_err(|error| anyhow!("{error}")),
+            Self::Adjustable(stream) => stream.drain(),
+        }
+    }
+
+    pub fn flush(&mut self) {
+        match self {
+            Self::Fixed(stream) => {
+                let _ = stream.flush();
+            }
+            Self::Adjustable(stream) => stream.flush(),
+        }
     }
 
     pub fn latency(&self) -> Duration {
-        self.0
-            .get_latency()
-            .map_or(Duration::ZERO, |latency| Duration::from_micros(latency.0))
+        match self {
+            Self::Fixed(stream) => stream
+                .get_latency()
+                .map_or(Duration::ZERO, |latency| Duration::from_micros(latency.0)),
+            Self::Adjustable(stream) => stream.latency(),
+        }
     }
 }
 
@@ -141,7 +171,15 @@ fn open(
     format: Format,
     attributes: Option<&BufferAttr>,
 ) -> Result<Simple> {
-    let spec = Spec {
+    let spec = spec(format)?;
+    Simple::new(
+        None, "Icebreak", direction, device, name, &spec, None, attributes,
+    )
+    .map_err(|error| anyhow!("{error}"))
+}
+
+fn spec(format: Format) -> Result<Spec> {
+    Ok(Spec {
         // The samples go as they are in memory.
         format: if format.float {
             PulseFormat::FLOAT32NE
@@ -150,11 +188,18 @@ fn open(
         },
         channels: u8::try_from(format.channels)?,
         rate: format.rate,
-    };
-    Simple::new(
-        None, "Icebreak", direction, device, name, &spec, None, attributes,
-    )
-    .map_err(|error| anyhow!("{error}"))
+    })
+}
+
+/// What a playback stream asks for to keep `queue` waiting.
+fn attributes(format: Format, queue: Duration) -> Result<BufferAttr> {
+    Ok(BufferAttr {
+        maxlength: u32::MAX,
+        tlength: u32::try_from(format.bytes(queue))?,
+        prebuf: u32::MAX,
+        minreq: u32::MAX,
+        fragsize: u32::MAX,
+    })
 }
 
 /// The PulseAudio source behind a WebRTC device: its first entry is the
@@ -300,3 +345,4 @@ pub use others::{others, playback_apps};
 /// What other applications play, for Go Live's sound.
 #[cfg(feature = "discord")]
 mod others;
+mod playback;

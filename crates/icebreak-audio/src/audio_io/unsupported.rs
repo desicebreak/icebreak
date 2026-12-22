@@ -23,6 +23,20 @@ impl Output {
         bail!(UNSUPPORTED)
     }
 
+    pub fn open_adjustable(
+        _: Option<&str>,
+        _: &'static str,
+        _: Format,
+        _: Duration,
+        _: Duration,
+    ) -> Result<Self> {
+        bail!(UNSUPPORTED)
+    }
+
+    pub fn resize(&mut self, _: Duration) -> Result<()> {
+        bail!(UNSUPPORTED)
+    }
+
     pub fn write(&mut self, _: &[u8]) -> Result<()> {
         bail!(UNSUPPORTED)
     }
