@@ -199,7 +199,8 @@ dependency in Cargo.toml:
   fonts from `/nix/store` instead of reading them into the heap.
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
   offers NV12, P010 and the 16-bit formats P010's planes are copied into, and
-  copies a plane, for the DMA-BUFs video decodes into.
+  copies a plane, for the DMA-BUFs video decodes into, and whose DirectX 12
+  backend offers the 16-bit formats, for the textures it decodes into on Windows.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 and P010 DMA-BUFs one plane per image, whose chroma Rune read
   as zeros, each plane at its own modifier, and tone mapping HDR to SDR as
