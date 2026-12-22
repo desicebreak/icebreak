@@ -14,8 +14,8 @@ use super::{
 use icebreak_rune_kit::{look::type_, window::Window};
 
 /// The popout's width, and a row's height.
-const WIDTH: f32 = 420.0;
-const ROW: f32 = 34.0;
+const WIDTH: f32 = 352.0;
+const ROW: f32 = 46.0;
 
 /// Opens the Filters dialog (More filters, Add search filters).
 pub fn open_dialog(w: &mut Window) {
@@ -32,6 +32,25 @@ fn row_face(w: &Window, found: &Row) -> El {
             .truncate()
     };
     let aside = |words: String| text(words).font(type_::SMALL).color(look.muted).truncate();
+    let filter = |icon: &'static rune::Icon, name: &str, hint: String| {
+        row()
+            .w_full()
+            .items_center()
+            .gap(12.0)
+            .child(icons::draw(icon, 20.0, look.secondary))
+            .child(
+                col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .child(
+                        text(name)
+                            .font(rune::TextStyle::new(14.0, 500.0))
+                            .color(look.text)
+                            .truncate(),
+                    )
+                    .child(aside(hint)),
+            )
+    };
     match found {
         Row::SearchFor(query) => row_of([
             text("Search for ").font(type_::ROW).color(look.text),
@@ -41,21 +60,26 @@ fn row_face(w: &Window, found: &Row) -> El {
             key,
             label: name,
             hint,
-        } => row_of([
-            label(name).grow(1.0),
-            text(format!("{key} {hint}"))
-                .font(type_::SMALL)
-                .color(look.muted),
-        ]),
+        } => filter(
+            match *key {
+                "from:" => &icons::USER,
+                "in:" => &icons::HASH,
+                "mentions:" => &icons::AT_SIGN,
+                _ => &icons::FILE,
+            },
+            name,
+            format!("{key} {hint}"),
+        ),
         Row::Turn { face, filter, .. } => face_view(w, face, Some(filter.key())),
         Row::Answer { face, value, .. } => match face {
             Face::Word => label(value),
             face => face_view(w, face, None),
         },
-        Row::MoreFilters => row_of([
-            label("More filters").grow(1.0),
-            aside(tr("dates, author type, and more").to_owned()),
-        ]),
+        Row::MoreFilters => filter(
+            &icons::FILTERS_HORIZONTAL,
+            "More filters",
+            tr("dates, author type, and more").to_owned(),
+        ),
         Row::AddFilters => row_of([
             text("+").font(type_::ROW).color(look.secondary),
             label("Add search filters"),
@@ -141,7 +165,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                     list = list.child(el().h(6.0));
                 }
                 if let Some(heading) = group.heading {
-                    let mut head = row().w_full().h(24.0).px(8.0).items_center().child(
+                    let mut head = row().w_full().h(36.0).px(8.0).items_center().child(
                         text(heading)
                             .font(type_::HEADING)
                             .color(look.secondary)
@@ -157,7 +181,7 @@ pub fn overlay(w: &Window) -> Option<El> {
                                 .focusable(true)
                                 .size(20.0, 20.0)
                                 .center()
-                                .radius(4.0)
+                                .radius(8.0)
                                 .hover(look.hover)
                                 .child(rune::icon(&icons::TRASH, 14.0).color(look.muted))
                                 .on_press(|w: &mut Window| {
@@ -216,12 +240,12 @@ pub fn overlay(w: &Window) -> Option<El> {
     Some(
         col()
             .key("search/popout")
-            .w(WIDTH)
+            .w(w.card_width(WIDTH))
             .padding(8.0)
             .radius(8.0)
             .fill(look.raised)
             .border(1.0, look.line)
             .child(body)
-            .anchored_fit("search/input", Side::Bottom, Align::End, 6.0),
+            .anchored_fit("search/input", Side::Bottom, Align::End, 10.0),
     )
 }

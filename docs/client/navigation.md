@@ -56,6 +56,10 @@ The icon rail builds rows near the visible area using the height and
 scroll position reported on redraw. The rail reports them even when all
 rows fit, so it can recover a stale viewport when the window reopens or
 a folder closes.
+
+Desktop channel menus are 198 px wide. Check marks sit after the label,
+and the menu scrolls when the window cannot fit all the actions.
+
 A right click on a server, a folder or an unread DM opens its menu, the
 one its row in the sidebar opens. A folder's starts with Mark folder as
 read, greyed while none of its servers has anything to read, as Discord's;

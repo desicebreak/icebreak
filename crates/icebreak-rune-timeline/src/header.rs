@@ -115,6 +115,11 @@ pub fn close_side_panels(w: &mut Window) {
     }
 }
 
+/// The same condition places the button and anchors its popover.
+pub(super) fn offers_pins(room: &ChatRoom) -> bool {
+    room.capabilities.contains(Capability::Pins) && !room.forum
+}
+
 /// The pins panel opens or closes.
 pub fn toggle_pins(w: &mut Window) {
     let open = w.client.state().pins.is_some();
@@ -246,7 +251,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
             |w, _| w.areas.messages.bell = !w.areas.messages.bell,
         ));
     }
-    if room.capabilities.contains(Capability::Pins) && !room.forum {
+    if offers_pins(room) {
         let open = state.pins.is_some();
         tools.push(tool(
             w,
@@ -285,10 +290,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         ));
     }
     if state.lists_members() {
-        let active = members
-            && state.profile.is_none()
-            && state.pins.is_none()
-            && state.search_shown().is_none();
+        let active = members && state.profile.is_none() && state.search_shown().is_none();
         let label = if active {
             tr("Hide member list")
         } else {

@@ -350,7 +350,7 @@ Saved by Settings and not read by the Rune window yet, with why:
   relink, dismissible notices, voice errors); grouped messages, replies,
   reactions, "(edited)", author avatars, inline attachment previews,
   image viewer lightbox, polls (voting + ending confirmation + poll
-  creator modal), forwarding modal, pins & search side panels, detached
+  creator modal), forwarding modal, a pins popover and search results under the channel header, detached
   timeline Jump-to-Present bar, typing indicators, mention autocomplete
   (`@`/`#`), composer quick tools (`+`), and per-room drafts.
 - Around the messages: the unread banner (Mark as read, jump to first), the

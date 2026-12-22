@@ -44,6 +44,29 @@ fn open_first_room(runtime: &mut Runtime<Window>) {
 }
 
 #[test]
+fn phone_pins_take_the_page_and_back_returns_to_chat() {
+    let mut runtime = phone();
+    open_first_room(&mut runtime);
+    let room = runtime.state.client.state().selected.clone().unwrap();
+    runtime.state.client.app.state.pins = Some(icebreak_app_state::Pins {
+        room,
+        messages: Some(Ok(Vec::new())),
+    });
+    runtime.invalidate();
+    super::settled(&mut runtime, "pins");
+    let bounds = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("pins"))
+        .unwrap()
+        .rect;
+    assert_eq!(bounds, [0.0, 0.0, 390.0, 844.0]);
+    assert!(!shows(&runtime, "composer"));
+    press(&mut runtime, "mobile/back");
+    assert!(shows(&runtime, "composer"));
+}
+
+#[test]
 fn a_phone_starts_on_home_with_the_rail_and_the_channels() {
     let runtime = phone();
     assert_eq!(runtime.state.mobile.pane, Pane::Home);

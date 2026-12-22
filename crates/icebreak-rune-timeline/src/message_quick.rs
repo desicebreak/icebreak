@@ -77,7 +77,12 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
     }
     let look = &w.look;
     let digits = w.prefs.flag("reaction_digits", false);
-    let mut line = row().key("message-menu/quick").w_full().gap(4.0).pb(4.0);
+    let mut line = row()
+        .key("message-menu/quick")
+        .w_full()
+        .justify_center()
+        .gap(8.0)
+        .py(8.0);
     for (place, entry) in quick.iter().enumerate() {
         let face = entry
             .picture
@@ -99,7 +104,7 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
             .size(SIDE, SIDE)
             .center()
             .radius(6.0)
-            .fill(look.field)
+            .fill(look.panel)
             .hover(look.hover)
             .child(face)
             .on_press(move |w: &mut Window, tx: &mut Tx| react(w, tx, &item, &key));

@@ -99,6 +99,10 @@ pub fn pin_tip(w: &Window) -> El {
     col()
         .key("pins/tip")
         .w_full()
+        .min_h(100.0)
+        .padding(12.0)
+        .center()
+        .fill(look.field)
         .gap(2.0)
         .child(text(tr("Protip:")).font(type_::HEADING).color(look.accent))
         .child(

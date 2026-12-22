@@ -14,6 +14,7 @@ pub struct Look {
     pub sidebar: Color,
     pub chat: Color,
     pub raised: Color,
+    pub panel: Color,
     pub field: Color,
     pub hover: Color,
     pub active: Color,
@@ -38,6 +39,7 @@ impl Look {
             sidebar: colour(theme.sidebar),
             chat: colour(theme.chat),
             raised: colour(theme.raised),
+            panel: colour(theme.panel),
             field: colour(theme.field),
             hover: colour(theme.hover),
             active: colour(theme.active),
@@ -86,6 +88,7 @@ pub mod type_ {
 
     pub const BODY: TextStyle = TextStyle::new(15.0, 400.0);
     pub const NAME: TextStyle = TextStyle::new(15.0, 600.0);
+    pub const MENU: TextStyle = TextStyle::new(14.0, 500.0);
     pub const ROW: TextStyle = TextStyle::new(15.0, 500.0);
     pub const SMALL: TextStyle = TextStyle::new(12.0, 500.0);
     pub const HEADING: TextStyle = TextStyle::new(12.0, 600.0);

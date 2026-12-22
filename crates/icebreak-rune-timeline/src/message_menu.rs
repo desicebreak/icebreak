@@ -21,9 +21,9 @@ use rune::{Align, El, Side, Tx, col, el, row, text};
 use super::message_extras::{EPHEMERAL, LOADING};
 use icebreak_rune_composer::picker::PickerTarget;
 pub use icebreak_rune_kit::ui::message_menu::Menu;
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{icons, look::type_, window::Window};
 
-const WIDTH: f32 = 232.0;
+const WIDTH: f32 = 222.0;
 
 /// What a row does.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -56,7 +56,7 @@ struct Row {
     subtitle: Option<String>,
     /// What a plugin's row tells its plugin (`Window::plugin_menu_row`).
     plugin: String,
-    /// One of the kit's icons a plugin's row is drawn with.
+    /// The built-in action icon or the icon supplied by a plugin.
     icon: Option<&'static rune::Icon>,
     /// The letter, or "Del", that does it from the menu.
     shortcut: Option<&'static str>,
@@ -71,10 +71,26 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
         label: label.into(),
         subtitle: None,
         plugin: String::new(),
-        icon: None,
+        icon: match act {
+            Act::AddReaction => Some(&icons::SMILE_PLUS),
+            Act::ViewReactions => Some(&icons::SMILE),
+            Act::Edit => Some(&icons::PENCIL),
+            Act::Reply => Some(&icons::REPLY),
+            Act::Forward => Some(&icons::FORWARD),
+            Act::NewThread | Act::ViewThread => Some(&icons::THREAD),
+            Act::CopyText | Act::CopySelection => Some(&icons::COPY),
+            Act::EndPoll => Some(&icons::CHART_BAR),
+            Act::Pin => Some(&icons::PIN),
+            Act::Apps => Some(&icons::BOT),
+            Act::MarkUnread => Some(&icons::INBOX),
+            Act::CopyLink => Some(&icons::CHAIN),
+            Act::Delete => Some(&icons::TRASH),
+            Act::CopyId => Some(&icons::ID),
+            Act::Plugin => None,
+        },
         shortcut,
         danger: false,
-        separated: false,
+        separated: matches!(act, Act::Reply | Act::CopyText | Act::Apps),
     }
 }
 
@@ -239,6 +255,11 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
             ..row_of(Act::CopyId, "copy-id", tr("Copy Message ID"), None)
         });
     }
+    if message.pinned
+        && let Some(pin) = rows.iter_mut().find(|r| r.act == Act::Pin)
+    {
+        pin.icon = Some(&icons::PIN_OFF);
+    }
     // What plugins change in it, and the rows they add, under a line.
     if !rows.is_empty() {
         let added = w.plugin_edit_message_rows(message, &mut rows);
@@ -273,19 +294,12 @@ pub fn view(w: &Window, menu: &Menu) -> El {
     let Some(message) = state.message(&menu.item) else {
         return el();
     };
-    let mut list = col()
-        .key("message-menu")
-        .w(WIDTH)
-        .padding(6.0)
-        .gap(2.0)
-        .radius(8.0)
-        .fill(look.sidebar)
-        .border(1.0, look.line);
+    let mut list = col().w_full();
     if let Some(quick) = super::message_quick::view(w, &menu.item, &menu.quick) {
         list = list.child(quick);
     }
-    for entry in rows(w, message) {
-        if entry.separated {
+    for (index, entry) in rows(w, message).into_iter().enumerate() {
+        if index > 0 && entry.separated {
             list = list.child(el().w_full().h(1.0).my(4.0).fill(look.line));
         }
         let (act, item) = (entry.act, menu.item.clone());
@@ -297,24 +311,24 @@ pub fn view(w: &Window, menu: &Menu) -> El {
             .label(entry.label.as_ref())
             .focusable(true)
             .w_full()
-            .h(32.0)
+            .min_h(36.0)
             .px(8.0)
             .items_center()
-            .radius(4.0)
+            .radius(8.0)
             .hover(if entry.danger {
                 look.danger.alpha(0.15)
             } else {
                 look.hover
             })
             .gap(8.0)
-            .children(entry.icon.map(|icon| rune::icon(icon, 16.0).color(ink)))
+            .children(entry.icon.map(|icon| rune::icon(icon, 20.0).color(ink)))
             .child(
                 col()
                     .grow(1.0)
                     .min_w(0.0)
                     .child(
                         text(entry.label.to_string())
-                            .font(type_::ROW)
+                            .font(type_::MENU)
                             .color(ink)
                             .truncate(),
                     )
@@ -341,6 +355,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         }
     }
     // Where it was opened, kept inside the window.
+    let list = icebreak_rune_kit::widgets::menu_panel(look, "message-menu", WIDTH, list);
     let at = menu.at;
     el().w_full()
         .h_full()

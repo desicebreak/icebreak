@@ -80,16 +80,29 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         && state.lists_members()
         && w.roster.open.unwrap_or(cx.window_size().0 >= 1000.0);
     let mut roster = None;
+    // Desktop pins float over whichever column is already open.
+    let pin_overlay = state
+        .pins
+        .as_ref()
+        .filter(|_| !w.compact() && !w.inbox_ui.open && !special_main)
+        .map(|pins| panels::pins(w, pins));
     let panel = if mobile::on_home(w) {
         None
     } else if w.inbox_ui.open {
         Some(inbox::panel(w))
     } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large) {
         Some(profile::view(w, profile))
-    } else if let Some(pins) = &state.pins {
+    } else if let Some(pins) = &state.pins
+        && w.compact()
+    {
         Some(panels::pins(w, pins))
     } else if let Some(search) = search {
-        Some(panels::search(w, search))
+        if w.compact() || special_main || state.selected_room().is_none() {
+            Some(panels::search(w, search))
+        } else {
+            roster = Some(panels::search(w, search));
+            None
+        }
     } else if let Some(form) = state.new_thread() {
         Some(new_thread::new_thread_panel(w, form))
     } else if state.aside.is_some() {
@@ -149,7 +162,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
     let area_overlays = crate::area::overlays(w);
-    let has_overlay = drop_card.is_some()
+    let has_overlay = pin_overlay.is_some()
+        || drop_card.is_some()
         || video_full.is_some()
         || !area_overlays.is_empty()
         || state.viewer.is_some()
@@ -178,7 +192,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     if !has_overlay {
         return workspace;
     }
-    let mut root = w.plugin_fold_overlays(el().w_full().h_full().child(workspace));
+    let mut root = w
+        .plugin_fold_overlays(el().w_full().h_full().child(workspace))
+        .children(pin_overlay);
     if let Some(server_id) = server_menu_id {
         root = root.child(servers::server_menu(w, server_id));
     }

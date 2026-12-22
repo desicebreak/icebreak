@@ -76,7 +76,14 @@ fn the_message_menu_opens_on_a_right_click_acts_and_closes_on_escape() {
     settle(&mut runtime);
     runtime.state.open_message_menu(&item, (300.0, 300.0));
     settle(&mut runtime);
-    assert!(runtime.find("message-menu").is_some());
+    let list = runtime
+        .elements()
+        .iter()
+        .find(|e| e.key.as_deref() == Some("message-menu"))
+        .unwrap()
+        .rect;
+    assert_eq!(list[2], 222.0);
+    assert!(list[3] >= 36.0);
     runtime.key(KeyEvent {
         key: Key::Escape,
         mods: Mods::default(),

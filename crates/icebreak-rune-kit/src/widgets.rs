@@ -9,6 +9,29 @@ use crate::{
     window::Window,
 };
 
+/// Rune sizes the outer menu to the room beside its anchor. Only the
+/// viewport shrinks, leaving every action at its natural height.
+pub fn menu_panel(look: &Look, key: &str, width: f32, rows: El) -> El {
+    col()
+        .key(key)
+        .w(width)
+        .padding(8.0)
+        .radius(12.0)
+        .fill(look.panel)
+        .border(1.0, look.line)
+        .child(
+            col()
+                .key(format!("{key}/scroll"))
+                .w_full()
+                .shrink()
+                .min_h(0.0)
+                .scroll(rune::ScrollSpec {
+                    stick_bottom: false,
+                })
+                .child(rows),
+        )
+}
+
 /// How a button looks.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {

@@ -18,10 +18,12 @@ crossed one while muted, the pin, a person with a plus, the people, with a
 group's count beside them, a person; the Inbox after the search),
 its words its tip and what a screen reader says.
 
-The header's popovers (`header_popovers.rs`) open under
-their button, its right edge level with theirs (each header button's
-place is noted as it's pressed), and close on Escape, a
-click outside or what they're for; a click on a channel's topic shows it
+On the desktop, Pinned Messages opens a 420 px wide popover under
+the pin button. The conversation and member list stay in place. Escape,
+a click outside or the close button dismisses it. On a phone it takes
+the full page, with Back returning to the conversation. Other header
+popovers open under their buttons and close on Escape or a click outside.
+Clicking a channel's topic shows it
 in full under its line, its left edge level with the line's, with its
 own line breaks, mentions and links, until Escape, a click outside or
 another room; the core says which is open, and the
@@ -39,11 +41,11 @@ Edit Group, a dialog (see [dialogs](dialogs.md)) rather than a popover.
 A thread open in its place has the header's More, its menu as the
 sidebar's.
 
-The search box (`crates/icebreak-rune-timeline/src/area/search.rs`, `crates/icebreak-rune-timeline/src/search_filters/`) is Discord's 244 by 32 px, in the
-dark theme's measured inks; it names where it looks, widens
-while it holds something and clears with its X; Enter searches the DM, or
-the channel's server. What it found shows beside the conversation in the
-member list's place (`search::view`), 420 px wide: how many, the newest
+The search box is 244 by 32 px when space permits. The 352 px filter
+popover aligns with its right edge and lists each filter above an example.
+Enter searches the DM or the channel's server. Results replace the member
+list below the header in a column up to 420 px wide. The box stays in
+place. The results show how many messages matched, the newest
 first as found cards, a server's under their channels' names, Show more
 for the next page, a click jumping to the message in its room. A right
 click on a result opens its menu: Copy Message
@@ -263,7 +265,8 @@ slash command, where one may write, is written in the composer
   (`reacts_in`): where it allows none, as while timed out, a chip takes
   no click; where it allows only reactions already there, as without Add
   Reactions, the hover bar, the menu and the `+` key offer no new one.
-- A message's menu, on a right click or More: the
+- Right-clicking a message or choosing More opens a 222 px wide menu.
+  The menu scrolls when needed. Its actions include the
   four reactions used most, Add reaction, View Reactions, Edit, Reply,
   Forward, Copy text, Copy selection, End Poll Now (asked about in the poll's card), Pin or
   Unpin, Mark Unread, Copy Message Link, Delete and Copy Message ID.

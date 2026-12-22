@@ -79,6 +79,19 @@ fn the_box_opens_a_popout_of_filters_and_escape_closes_it() {
     press(&mut runtime, "search/input");
     settled(&mut runtime, "search/popout");
     assert!(runtime.find("search/popout/0").is_some());
+    let bounds = |key: &str| {
+        runtime
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+            .rect
+    };
+    let [x, y, width, _] = bounds("search/popout");
+    let [left, top, w, h] = bounds("search/input");
+    assert_eq!(width, 352.0);
+    assert_eq!(x + width, left + w);
+    assert_eq!(y, top + h + 10.0);
     key(&mut runtime, Key::Escape);
     assert!(runtime.find("search/popout").is_none());
 }

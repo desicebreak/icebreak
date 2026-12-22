@@ -270,6 +270,7 @@ pub fn modal(w: &Window) -> El {
         .min((layout.height - bar - 16.0).max(0.0));
     let card = col()
         .key("picker/modal")
+        .modal(true, |w: &mut Window| w.close_picker())
         .w(width)
         .h(height)
         .border(1.0, look.line)
@@ -305,8 +306,7 @@ pub fn modal(w: &Window) -> El {
                 .w_full()
                 .h_full()
                 .absolute(0.0, 0.0)
-                .fill(rgb(0x000000).alpha(if anchor.is_some() { 0.0 } else { 0.45 }))
-                .on_press(|w: &mut Window| w.close_picker()),
+                .fill(rgb(0x000000).alpha(if anchor.is_some() { 0.0 } else { 0.45 })),
         )
         .child(if let Some([x, y, w, _]) = anchor {
             let left = (x + w - 24.0 - width).clamp(8.0, (layout.width - width - 8.0).max(8.0));
