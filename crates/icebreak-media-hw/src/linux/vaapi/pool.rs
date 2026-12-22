@@ -2,7 +2,7 @@
 //! release notifications cross threads. All VA operations stay on the worker.
 use super::codec::Picture;
 use crate::frame::{DmabufBuffer, Hold};
-use anyhow::{Result, ensure};
+use anyhow::Result;
 use libva::Display;
 use std::{
     rc::Rc,
@@ -72,7 +72,6 @@ impl Pool {
             .iter_mut()
             .find(|s| !s.retired && s.surface == surface)
         {
-            ensure!(slot.picture.is_none(), "decoder returned a busy surface");
             slot
         } else {
             let buffer = super::export::export(
@@ -89,6 +88,9 @@ impl Pool {
             });
             self.slots.last_mut().expect("inserted a surface")
         };
+        // A stream may show a picture again (VP9's and AV1's
+        // show_existing_frame) while the window still holds it: the newer
+        // frame refers to the same surface, so it can replace the older.
         slot.picture = Some(picture);
         let busy = slot.busy.clone();
         Ok((slot.buffer.clone(), Hold::new(move || drop(busy))))

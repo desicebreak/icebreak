@@ -157,6 +157,8 @@ Arch's toolchain, as `nix/package.nix` builds it: `cd packaging/arch && makepkg
 stable version, so run `scripts/set-version 0.2.0` before committing and
 tagging `v0.2.0`. The tag's commit holds the PKGBUILD, which can't hold its own
 checksum, so that source has none.
+It links Arch's FFmpeg, which lacks `nix/vaapi-bitrate-without-idr.patch`: a
+share encoded on VA-API keeps the bitrate it started with.
 Nothing builds this PKGBUILD automatically: build it in a clean
 `archlinux:base-devel` container before a release, about 6 minutes from cold.
 
