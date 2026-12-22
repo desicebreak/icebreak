@@ -170,7 +170,7 @@ impl Drop for Helper {
 
 /// What many plugins cost: 200 instances activated together (a start with a
 /// catalog's worth installed and on), one message decorated by 50 plugins at
-/// once, and the helper's idle cost with the 200 up. `echo.luau` answers at
+/// once, and the helper's idle cost with the 200 up. `echo.js` answers at
 /// once, so every number is the helper's own overhead per plugin.
 ///
 /// ```sh
@@ -186,7 +186,7 @@ pub(super) fn perf_many_plugins() {
     println!("load average: {}", load.trim());
     let cache = std::env::temp_dir().join("icebreak-plugins-perf/many-cache");
     let _ = std::fs::remove_dir_all(&cache);
-    let echo_entry = fixtures().join("echo.luau");
+    let echo_entry = fixtures().join("echo.js");
     let ids: Vec<PluginId> = (0..MANY)
         .map(|index| plugin(&format!("echo-{index:03}")))
         .collect();

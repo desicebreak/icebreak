@@ -1,7 +1,7 @@
 //! Logs, without touching stdout.
 //!
 //! The helper's own lines go to stderr, which the parent reads into its log.
-//! A plugin's lines are its own: [`GuestLogs`] takes the lines the Luau
+//! A plugin's lines are its own: [`GuestLogs`] takes the lines the QuickJS
 //! runtime's guest logging turns into tracing events, files each under the
 //! plugin the runtime stamps on it and sends it to the parent as a frame,
 //! which keeps the ring, so the Plugins page can show a plugin's recent lines
@@ -34,7 +34,7 @@ use icebreak_plugin_api::message::{FromHelper, LogLevel, LogRecord};
 /// that logged in large print would pin the frame on its way to the parent and
 /// the parent's ring: hundreds of megabytes for a page that shows a few dozen
 /// short lines. The text is cut where each record is made, from a tracing event
-/// here and from a `ib_post` in the runtime. The rest of the record travels as
+/// here and from a `icebreak.post` in the runtime. The rest of the record travels as
 /// it was.
 pub const MAX_LINE_BYTES: usize = 4 << 10;
 

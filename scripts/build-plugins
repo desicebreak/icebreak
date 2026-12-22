@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Type-checks the plugins in TypeScript, bundled ones and the kit's starter, and
+# builds each one's plugin.js, which is what Icebreak runs and is committed.
+#
+#   scripts/build-plugins           writes every plugin.js
+#   scripts/build-plugins --check   fails on one that isn't what its source builds
+#
+# It needs the Nix dev shell's bun and tsc: another bun may build other text.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+case "${1:-}" in
+  "") check=false ;;
+  --check) check=true ;;
+  *) echo "usage: scripts/build-plugins [--check]" >&2; exit 2 ;;
+esac
+
+tsc -p plugins
+tsc -p plugin-kit
+
+built=$(mktemp -d)
+trap 'rm -rf "$built"' EXIT
+status=0
+for source in plugins/*/plugin.ts plugin-kit/plugin.ts; do
+  script=${source%.ts}.js
+  bun build "$source" --outfile "$built/plugin.js" --format iife >/dev/null
+  if ! $check; then
+    cp "$built/plugin.js" "$script"
+  elif ! cmp -s "$built/plugin.js" "$script"; then
+    echo "error: $script isn't what $source builds; run scripts/build-plugins" >&2
+    status=1
+  fi
+done
+exit $status

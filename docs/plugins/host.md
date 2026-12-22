@@ -15,9 +15,9 @@ against the repository it pins, which is what a registry's CI runs
 ([`marketplace.md`](marketplace.md)).
 
 A separate process buys three things at once. Nothing of a plugin's outlives it,
-its Luau VMs and allocations included. A VM bug takes the helper down and not
+its VMs and allocations included. A VM bug takes the helper down and not
 the chat or the call. And the parent keeps the Discord token, the network stack
-and the consent dialogs, while the helper holds only Luau and its scheduler, so
+and the consent dialogs, while the helper holds only QuickJS and its scheduler, so
 no guest can reach what the parent never passes it. The parent starts the helper
 with an empty environment so an inherited environment can never hand it a
 Discord token or stray settings; only `ICEBREAK_LOG` is passed so its warnings
@@ -35,7 +35,7 @@ land in the app's log.
 | Load pool | up to 4, or the core count | Ends after a load batch |
 
 The number of plugins doesn't change how many threads run their work: every
-active plugin is a lightweight sandboxed Luau VM with zero background threads
+active plugin is a [QuickJS VM](runtime.md) of its own with no threads
 of its own. There is no pool of instances per CPU: a pool multiplies exactly
 the memory this design is trying to keep down, and each instance would carry
 its own copy of the plugin's globals, so a plugin's own state would disagree
@@ -69,7 +69,7 @@ consent prompt are all requests the parent answers later, and a guest that wants
 to wait returns instead, getting its answer in a later batch. A worker is
 therefore never asleep inside a guest's call. Answers that arrive while the
 plugin is busy ride together: they join the answer already queued at the back of
-its interactive lane, so K answers cost one `ib_event` rather than K.
+its interactive lane, so K answers cost one `event` rather than K.
 
 ## Deadlines
 
@@ -92,7 +92,7 @@ now rather than from the last look.
 | A batch of events | Background | 250 ms |
 | A command | Interactive | 2 s |
 | Loading a module | Interactive | 20 s |
-| `ib_activate`, `ib_deactivate` | Interactive | 2 s |
+| `activate`, `deactivate` | Interactive | 2 s |
 
 A hook's chain is run one plugin at a time, and each plugin has its own
 deadline as well as the chain having one: the plugin gets the smaller of its own
@@ -125,8 +125,9 @@ before the helper sees it is answered unchanged rather than given a fresh one.
 A cancel only lands while the runtime holds the call, so the watchdog fires a
 missed deadline again until the call comes back: within a millisecond at first,
 then at a quarter of how late it is, up to every 50 ms. A compile can't be
-interrupted at all, which is why loading has its own, longer budget rather than
-an activation's.
+interrupted at all, and neither can a single built-in call such as a search
+through a huge string, until it returns; that is why loading has its own, longer
+budget rather than an activation's.
 
 A missed deadline cancels the call at whatever point it reached, and the
 instance is therefore thrown away rather than reused: it stopped in the middle of
@@ -169,7 +170,7 @@ guards as the person wrote it.
 ## Faults and strikes
 
 An instance is discarded when it traps, goes past its page limit, misses a
-deadline, fails to instantiate, fails or is late in `ib_activate`, or answers
+deadline, fails to instantiate, fails or is late in `activate`, or answers
 something that isn't the ABI's shape. Each of those is a fault with a kind and a
 sentence for a person to read, such as `ran out of its 16 MiB`.
 
@@ -209,7 +210,7 @@ A plugin holding a timer or a request in flight isn't idle and isn't evicted
 under it, and neither is one whose manifest puts it in a hook chain (any of the
 capabilities `message_pre_send`, `typing_pre_send`, `attachment_pre_upload`,
 `link_open` or `switcher_rank` run for): a hook has tens of milliseconds, which
-a fresh instance, its `ib_activate` and its first reads would spend, so its
+a fresh instance, its `activate` and its first reads would spend, so its
 instance is kept for as long as it is enabled and only the memory budget, the
 window closing to the tray, or turning it off takes it away; one that is busy, waiting on an answer or holding a timer is never the
 instance a lowered budget gives up either. Shortening the idle timeout takes
@@ -227,19 +228,19 @@ live instances only — not the helper's own memory, and not the compiled module
 in its cache. The Plugins page shows the helper's actual total while it is
 open, sampled only then.
 
-The page limit itself is a ceiling, not a reservation. Only live Luau VM
-allocations cost memory, and Luau's garbage collector reclaims temporary spikes
-in place without evicting the instance. An instance that reaches its limit
+The page limit itself is a ceiling, not a reservation. Only what a VM has
+allocated costs memory, and it frees temporary spikes without evicting the
+instance. An instance that reaches its limit
 fails with `out_of_memory`, is discarded, and is replaced by a fresh one. The
 limit is per instance, from the manifest (`limits.memory_pages`, 64 KiB per
 page), and defaults to 256 pages (16 MiB). Each VM reports its exact live
-allocation via `lua.used_memory()` in `FromHelper::Usage` for the plugin's
+allocation, counted by its allocator, in `FromHelper::Usage` for the plugin's
 page and devtools, while the Plugins page also shows the helper's total
 resident size while open.
 
 ## The OS sandbox
 
-Luau's sandboxed VM keeps a guest away from files and sockets; the OS sandbox
+The VM keeps a guest away from files and sockets; the OS sandbox
 is the wall behind it, for a VM bug that lets guest code run as the helper.
 `run` applies it first thing, while it still has one thread, because Landlock
 binds only the calling thread and those it starts. The shape is the same on
@@ -302,8 +303,8 @@ suspended, puts it in its walls, then resumes it:
   **mitigation policies** no child process, no extension points, system and
   Microsoft-signed images only, no win32k system calls, and **Arbitrary Code
   Guard (ACG)** (`PROHIBIT_DYNAMIC_CODE_ALWAYS_ON` at process creation and
-  `ProcessDynamicCodePolicy` post-startup): because Luau runs pure bytecode
-  with no JIT, the helper never needs writable executable pages.
+  `ProcessDynamicCodePolicy` post-startup): because QuickJS interprets bytecode
+  and has no JIT, the helper never needs writable executable pages.
 - When the AppContainer can't be made (an older Windows, a folder whose ACL the
   person can't change), the helper is started the ordinary way and still put
   in the job after the fact; its first milliseconds run its own code, before
@@ -341,8 +342,8 @@ real start without the app. macOS isn't supported.
 
 ## Loading modules
 
-Luau modules are compiled from `.luau` source straight to bytecode in memory
-(~0.5 ms per plugin), so no on-disk compile cache is needed. `--cache` is still
+A module is compiled from its `.js` source to bytecode in memory each time it
+is loaded (about 0.5 ms for a small plugin), so there is no on-disk compile cache. `--cache` is still
 accepted on the CLI for compatibility, and unused by the runtime.
 
 ## When it crashes, or isn't there
@@ -384,7 +385,7 @@ What it found comes back as **one JSON object on stdout**, tagged by `kind`:
 ```json
 {"kind":"plugin","source":"https://codeberg.org/ada/word-filter","path":"",
  "reference":"main","rev":"051b765b…","manifest":"{…}",
- "entry":"/tmp/.icebreak-plugin-1-0/plugin.luau","icon":null}
+ "entry":"/tmp/.icebreak-plugin-1-0/plugin.js","icon":null}
 {"kind":"index","source":"https://codeberg.org/ada/plugins","paths":["plugins/word-filter"]}
 {"kind":"error","error":"That repository has no icebreak-plugin.toml at its root."}
 ```
@@ -411,7 +412,7 @@ running against nothing. `Bridge::refresh` works out the dependents from the
 registry that is running now, reads the store again, and sends one `Swap`:
 
 1. every dependent is stopped, outermost first;
-2. the plugin's own `ib_deactivate` says what it hands on, and its module is
+2. the plugin's own `deactivate` says what it hands on, and its module is
    forgotten;
 3. the new module is loaded and activated with that hand-off, so a plugin's
    state crosses the version change as it crosses an eviction;

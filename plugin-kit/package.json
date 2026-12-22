@@ -1,0 +1,9 @@
+{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "bun build plugin.ts --outfile plugin.js --format iife",
+        "dev": "bun build plugin.ts --outfile plugin.js --format iife --watch",
+        "check": "bunx --package typescript@7.0.2 tsc"
+    }
+}

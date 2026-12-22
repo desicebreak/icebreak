@@ -5,7 +5,7 @@ name = "Ping"
 version = "1.0.0"
 description = "Adds /ping, which answers pong to the person who typed it."
 license = "GPL-3.0-or-later"
-entry = "plugin.luau"
+entry = "plugin.js"
 limits = { memory_pages = 128 }
 activation = { on = ["command", "menu"] }
 permissions = { capabilities = [], network = [] }

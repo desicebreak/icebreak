@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Checks committed Luau plugin fixtures and bundled plugins.
+"""Checks committed plugin fixtures and bundled plugins.
 
-Every plugin module is a Luau source file (`.luau`), so there is no compiled
-artifact to drift out of sync with its source. This script verifies:
+`scripts/build-plugins --check` compares each bundled `plugin.js` with the
+TypeScript it is built from. This script verifies:
 
-- No stray `.wasm` or `.wat` files remain under `testing/plugins/` or `plugins/`.
-- Every top-level `testing/plugins/*.luau` fixture is non-empty valid UTF-8
+- No stray `.wasm`, `.wat` or `.luau` files remain under `testing/plugins/` or `plugins/`.
+- Every top-level `testing/plugins/*.js` fixture is non-empty valid UTF-8
   without NUL bytes and is not committed with executable permissions.
 - Every folder plugin under `testing/plugins/*/` and `plugins/*/` with a
   `icebreak-plugin.toml` has valid TOML, matches `API_VERSION`, and its declared
   `entry`, `icon`, and `assets` exist and are valid.
 - `plugins/ping` still declares `id == "com.example.ping"` and
-  `entry == "plugin.luau"`.
+  `entry == "plugin.js"`.
 
 Nothing here compiles anything and nothing here needs the network. Run it
 alone, or as the `fixtures` step of `scripts/check`.
@@ -29,7 +29,7 @@ BUNDLED = ROOT / "plugins"
 SAMPLE = BUNDLED / "ping"
 API_VERSION = ROOT / "crates" / "icebreak-plugin-api" / "src" / "lib.rs"
 SAMPLE_ID = "com.example.ping"
-SAMPLE_ENTRY = "plugin.luau"
+SAMPLE_ENTRY = "plugin.js"
 USAGE = "usage: scripts/check-plugin-fixtures"
 
 
@@ -41,8 +41,8 @@ def api_version():
     return int(found.group(1))
 
 
-def check_luau_file(path, problems):
-    """A Luau source module: exists, non-empty, NUL-free UTF-8, not executable."""
+def check_script(path, problems):
+    """A script: exists, non-empty, NUL-free UTF-8, not executable."""
     label = path.relative_to(ROOT)
     if not path.is_file():
         problems.append(f"error: {label} is missing")
@@ -52,7 +52,7 @@ def check_luau_file(path, problems):
         problems.append(f"error: {label} is empty")
         return
     if b"\0" in raw:
-        problems.append(f"error: {label} contains a NUL byte and is not Luau source")
+        problems.append(f"error: {label} contains a NUL byte and is not a script")
         return
     try:
         raw.decode("utf-8")
@@ -65,15 +65,15 @@ def check_luau_file(path, problems):
         )
 
 
-def check_stray_wasm(problems):
-    """No compiled WebAssembly fixtures or `.wat` sources remain."""
+def check_stray_modules(problems):
+    """No module for a runtime Icebreak no longer has remains."""
     for base in (FIXTURES, BUNDLED):
         if not base.exists():
             continue
-        for ext in ("*.wasm", "*.wat"):
+        for ext in ("*.wasm", "*.wat", "*.luau"):
             for path in sorted(base.rglob(ext)):
                 problems.append(
-                    f"error: {path.relative_to(ROOT)} is a legacy WebAssembly file; plugins use Luau"
+                    f"error: {path.relative_to(ROOT)} is for an older plugin runtime; plugins are scripts (`.js`)"
                 )
 
 
@@ -94,7 +94,7 @@ def check_folder_plugin(folder, speaking, problems):
         problems.append(f"error: {label} still uses legacy key `wasm`; use `entry`")
     entry = manifest.get("entry")
     if entry is not None:
-        check_luau_file(folder / entry, problems)
+        check_script(folder / entry, problems)
     icon = manifest.get("icon")
     if icon and not (folder / icon).is_file():
         problems.append(f"error: {label} names icon {icon!r}, which is missing")
@@ -123,13 +123,13 @@ def verify():
             f"{API_VERSION.relative_to(ROOT)}"
         )
 
-    check_stray_wasm(problems)
+    check_stray_modules(problems)
 
-    fixtures = sorted(FIXTURES.glob("*.luau"))
+    fixtures = sorted(FIXTURES.glob("*.js"))
     if not fixtures:
-        problems.append("error: no top-level `.luau` fixtures found in testing/plugins/")
+        problems.append("error: no top-level `.js` fixtures found in testing/plugins/")
     for path in fixtures:
-        check_luau_file(path, problems)
+        check_script(path, problems)
 
     folders = sorted(
         p.parent
@@ -144,7 +144,7 @@ def verify():
         print("\n".join(problems))
         return 1
     print(
-        f"testing/plugins: {len(fixtures)} Luau fixtures; "
+        f"testing/plugins: {len(fixtures)} script fixtures; "
         f"{len(folders)} folder plugins checked against api {speaking}"
     )
     return 0

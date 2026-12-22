@@ -1,6 +1,6 @@
 use std::sync::{Arc, mpsc};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde_json::json;
 use tempfile::TempDir;
@@ -14,11 +14,13 @@ use icebreak_plugin_api::message::{FaultKind, FromHelper, LogLevel};
 
 use crate::backend::{Backend, Events, LoadSpec, answers};
 
-use super::LuauBackend;
+use super::JsBackend;
+
+mod hostile;
 
 fn write_script(dir: &TempDir, name: &str, source: &str) -> std::path::PathBuf {
     let path = dir.path().join(name);
-    std::fs::write(&path, source).expect("write test luau script");
+    std::fs::write(&path, source).expect("write a script");
     path
 }
 
@@ -52,31 +54,20 @@ fn lifecycle_exports_and_handoff_round_trip() {
     let dir = TempDir::new().unwrap();
     let path = write_script(
         &dir,
-        "handoff.luau",
+        "handoff.js",
         r#"
-local seen = "none"
-return {
-    ib_activate = function(raw)
-        local payload = ib_json_decode(raw)
-        if payload.state ~= nil then
-            seen = payload.state
-        end
-    end,
-    ib_deactivate = function(_raw)
-        return ib_json_encode({ state = seen .. "+1" })
-    end,
-    ib_decorate = function(_raw)
-        return nil
-    end,
-    read_seen = function(_raw)
-        return seen
-    end,
-}
+let seen = "none";
+icebreak.register({
+    activate({ state }) { seen = state ?? seen; },
+    deactivate: () => ({ state: seen + "+1" }),
+    decorate() {},
+    exports: { read_seen: () => seen },
+});
 "#,
     );
 
     let (tx, _rx) = mpsc::channel();
-    let backend = LuauBackend::new(tx);
+    let backend = JsBackend::new(tx);
     let load_spec = spec("com.example.handoff", path, 64);
     let id = load_spec.plugin.clone();
 
@@ -118,35 +109,23 @@ fn hooks_commands_and_invoke_work() {
     let dir = TempDir::new().unwrap();
     let path = write_script(
         &dir,
-        "hooks.luau",
+        "hooks.js",
         r#"
-return {
-    ib_hook = function(raw)
-        local req = ib_json_decode(raw)
-        if req.hook == "message_pre_send" then
-            local draft = req.subject.draft
-            if draft.body == "forbidden" then
-                return ib_json_encode({ block = { reason = "nope" } })
-            elseif draft.body == "hello" then
-                draft.body = "HELLO!"
-                return ib_json_encode({ changed = { draft = draft } })
-            end
-        end
-        return nil
-    end,
-    ib_command = function(raw)
-        local cmd = ib_json_decode(raw)
-        return ib_json_encode({ notice = { text = "ran " .. cmd.name } })
-    end,
-    echo_bytes = function(raw)
-        return "echo:" .. raw
-    end,
-}
+icebreak.register({
+    hook({ hook, subject }) {
+        if (hook !== "message_pre_send") return;
+        const { draft } = subject;
+        if (draft.body === "forbidden") return { block: { reason: "nope" } };
+        if (draft.body === "hello") return { changed: { draft: { ...draft, body: "HELLO!" } } };
+    },
+    command: ({ name }) => ({ notice: { text: "ran " + name } }),
+    exports: { echo: text => "echo:" + text },
+});
 "#,
     );
 
     let (tx, _rx) = mpsc::channel();
-    let backend = LuauBackend::new(tx);
+    let backend = JsBackend::new(tx);
     let load_spec = spec("com.example.hooks", path, 64);
     let id = load_spec.plugin.clone();
     backend.load(load_spec).unwrap();
@@ -210,7 +189,7 @@ return {
     );
 
     assert_eq!(
-        backend.invoke(&id, "echo_bytes", b"abc\x00def").unwrap(),
+        backend.invoke(&id, "echo", b"abc\x00def").unwrap(),
         Some(b"echo:abc\x00def".to_vec())
     );
 }
@@ -220,44 +199,26 @@ fn host_calls_posts_events_and_answers_flow_through_shared_channel() {
     let dir = TempDir::new().unwrap();
     let path = write_script(
         &dir,
-        "host_io.luau",
+        "host_io.js",
         r#"
-local delivered = {}
-return {
-    ib_event = function(raw)
-        local batch = ib_json_decode(raw)
-        for _, ev in ipairs(batch.events or {}) do
-            table.insert(delivered, ev.kind)
-        end
-        for _, res in ipairs(batch.results or {}) do
-            table.insert(delivered, "ans:" .. tostring(res.call))
-        end
-        ib_post(ib_json_encode({
-            method = "log",
-            payload = { level = "info", target = "test", message = "handled" },
-        }))
-    end,
-    call_sync = function(_raw)
-        return ib_call(ib_json_encode({
-            method = "app.version",
-            payload = {},
-        }))
-    end,
-    call_unknown = function(_raw)
-        return ib_call(ib_json_encode({
-            method = "no.such.method",
-            payload = {},
-        }))
-    end,
-    snapshot = function(_raw)
-        return ib_json_encode(delivered)
-    end,
-}
+const delivered = [];
+icebreak.register({
+    event({ events, results }) {
+        for (const { kind } of events) delivered.push(kind);
+        for (const { call } of results) delivered.push("ans:" + call);
+        icebreak.post("log", { level: "info", target: "test", message: "handled" });
+    },
+    exports: {
+        call_sync: () => icebreak.call("app.version"),
+        call_unknown: () => JSON.stringify(icebreak.call("no.such.method", {})),
+        snapshot: () => delivered,
+    },
+});
 "#,
     );
 
     let (tx, rx) = mpsc::channel();
-    let backend = Arc::new(LuauBackend::new(tx));
+    let backend = Arc::new(JsBackend::new(tx));
     let load_spec = spec("com.example.hostio", path, 64);
     let id = load_spec.plugin.clone();
     backend.load(load_spec).unwrap();
@@ -268,7 +229,7 @@ return {
     assert_eq!(unknown_ret, HostReturn::Unsupported);
     assert!(rx.try_recv().is_err());
 
-    // Event batch + ib_post log.
+    // Event batch + a posted log line.
     let envelope = EventEnvelope {
         kind: EventKind::MessageCreate,
         network: Network::new("discord"),
@@ -328,24 +289,21 @@ return {
 }
 
 #[test]
-fn print_routes_to_log_channel_and_never_stdout() {
+fn the_console_goes_to_the_log_and_never_stdout() {
     let dir = TempDir::new().unwrap();
     let path = write_script(
         &dir,
-        "noisy.luau",
+        "noisy.js",
         r#"
-print("top-level-should-be-silent-on-probe")
-return {
-    speak = function(_raw)
-        print("hello", 42)
-        return "ok"
-    end,
-}
+console.log("while loading");
+icebreak.register({
+    exports: { speak() { console.warn("hello", 42, { a: 1 }); return "ok"; } },
+});
 "#,
     );
 
     let (tx, rx) = mpsc::channel();
-    let backend = LuauBackend::new(tx);
+    let backend = JsBackend::new(tx);
     let load_spec = spec("com.example.noisy", path, 64);
     let id = load_spec.plugin.clone();
     backend.load(load_spec).unwrap();
@@ -355,17 +313,14 @@ return {
         backend.invoke(&id, "speak", b"").unwrap(),
         Some(b"ok".to_vec())
     );
-    // First log is top-level print during VM instantiation, second is speak().
+    // The first from the top level, as the VM is made; the second from speak().
     let mut messages = Vec::new();
     while let Ok(FromHelper::Log { plugin, record }) = rx.try_recv() {
         assert_eq!(plugin, id);
-        assert_eq!(record.target, "print");
+        assert_eq!(record.target, "console");
         messages.push(record.message);
     }
-    assert_eq!(
-        messages,
-        vec!["top-level-should-be-silent-on-probe", "hello\t42"]
-    );
+    assert_eq!(messages, vec!["while loading", "hello 42 {\"a\":1}"]);
 }
 
 #[test]
@@ -373,18 +328,14 @@ fn activate_refusal_reports_activate_failed() {
     let dir = TempDir::new().unwrap();
     let path = write_script(
         &dir,
-        "refuse.luau",
+        "refuse.js",
         r#"
-return {
-    ib_activate = function(_raw)
-        return { error = "missing config" }
-    end,
-}
+icebreak.register({ activate: () => ({ error: "missing config" }) });
 "#,
     );
 
     let (tx, _rx) = mpsc::channel();
-    let backend = LuauBackend::new(tx);
+    let backend = JsBackend::new(tx);
     let load_spec = spec("com.example.refuse", path, 64);
     let id = load_spec.plugin.clone();
     backend.load(load_spec).unwrap();
@@ -394,152 +345,89 @@ return {
     assert!(backend.memory_pages(&id).is_none());
 }
 
+/// A post is answered to nobody, and the guest's own next read still sees it.
 #[test]
-fn infinite_loop_is_preempted_by_cancel_handle() {
+fn a_posted_write_is_read_back_at_once() {
     let dir = TempDir::new().unwrap();
     let path = write_script(
         &dir,
-        "spin.luau",
+        "keeps.js",
         r#"
-return {
-    spin = function(_raw)
-        while true do
-        end
-    end,
-}
+icebreak.register({
+    exports: {
+        write() {
+            icebreak.post("storage.set", { key: "a", value: 1 });
+            icebreak.post("storage.set", { key: "b", value: 2 });
+            icebreak.post("storage.delete", { key: "a" });
+            return ["a", "b"].map(key => icebreak.call("storage.get", { key }).ok);
+        },
+    },
+});
 "#,
     );
-
-    let (tx, _rx) = mpsc::channel();
-    let backend = Arc::new(LuauBackend::new(tx));
-    let load_spec = spec("com.example.spin", path, 64);
+    let (tx, rx) = mpsc::channel();
+    let backend = JsBackend::new(tx);
+    let load_spec = spec("com.example.keeps", path, 64);
     let id = load_spec.plugin.clone();
+    super::kept::keep(id.clone(), serde_json::Map::new(), Some(Default::default()));
     backend.load(load_spec).unwrap();
-    let cancel = backend.cancel_handle(&id).expect("cancel handle");
-
-    let canceller = thread::spawn(move || {
-        thread::sleep(Duration::from_millis(25));
-        cancel();
-    });
-
-    let started = Instant::now();
-    let fault = backend
-        .invoke(&id, "spin", b"")
-        .expect_err("infinite loop must be cancelled");
-    let elapsed = started.elapsed();
-    canceller.join().unwrap();
-
-    assert_eq!(fault.kind, FaultKind::Deadline, "got {fault:?}");
-    assert!(
-        elapsed < Duration::from_secs(2),
-        "cancellation took too long: {elapsed:?}"
-    );
-    // Instance was discarded after deadline cancellation.
-    assert!(backend.memory_pages(&id).is_none());
-    assert_eq!(backend.memory_bytes(&id), Some(0));
-}
-
-#[test]
-fn memory_limit_enforces_oom_and_gc_reclaims_spikes_in_place() {
-    let dir = TempDir::new().unwrap();
-    let path = write_script(
-        &dir,
-        "mem.luau",
-        r#"
-return {
-    spike = function(_raw)
-        local chunks = {}
-        local base = string.rep("x", 16384)
-        for i = 1, 64 do
-            chunks[i] = base .. tostring(i)
-        end
-        return tostring(#chunks)
-    end,
-    oom = function(_raw)
-        local chunks = {}
-        local base = string.rep("y", 65536)
-        for i = 1, 1024 do
-            chunks[i] = base .. tostring(i)
-        end
-        return "unreachable"
-    end,
-}
-"#,
-    );
-
-    let (tx, _rx) = mpsc::channel();
-    let backend = LuauBackend::new(tx);
-    // 64 pages = 4 MiB ceiling.
-    let load_spec = spec("com.example.mem", path, 64);
-    let id = load_spec.plugin.clone();
-    backend.load(load_spec).unwrap();
-    backend.activate(&id).unwrap();
-
-    let baseline = backend.memory_bytes(&id).unwrap();
-    // 1 MiB temporary spike succeeds and GC reclaims it in-place without eviction.
     assert_eq!(
-        backend.invoke(&id, "spike", b"").unwrap(),
-        Some(b"64".to_vec())
+        backend.invoke(&id, "write", b"").unwrap(),
+        Some(b"[null,2]".to_vec())
     );
-    let after_gc = backend.collect_garbage(&id).expect("instance still active");
-    assert!(
-        after_gc < baseline + 256 * 1024,
-        "expected GC to reclaim 1 MiB spike: baseline={baseline}, after_gc={after_gc}"
-    );
-
-    // 64 MiB allocation hits the 4 MiB cap cleanly and discards the instance.
-    let fault = backend
-        .invoke(&id, "oom", b"")
-        .expect_err("allocation above cap must OOM");
-    assert_eq!(fault.kind, FaultKind::OutOfMemory, "got {fault:?}");
-    assert!(backend.memory_pages(&id).is_none());
+    assert_eq!(rx.try_iter().count(), 3, "and all three went to the parent");
+    super::kept::forget(&id);
 }
 
 #[test]
-fn sandbox_and_module_load_validation_reject_bad_scripts() {
+fn what_is_not_a_plugin_is_refused_as_it_loads() {
     let dir = TempDir::new().unwrap();
     let (tx, _rx) = mpsc::channel();
-    let backend = LuauBackend::new(tx);
-
-    // Syntax error rejected at load.
-    let bad_syntax = write_script(&dir, "bad.luau", "return { broken = function( end }");
-    let fault = backend
-        .load(spec("com.example.syntax", bad_syntax, 64))
-        .expect_err("syntax error rejected");
-    assert_eq!(fault.kind, FaultKind::BadModule);
-
-    // Non-table return rejected at load.
-    let not_table = write_script(&dir, "scalar.luau", "return 42");
-    let fault = backend
-        .load(spec("com.example.scalar", not_table, 64))
-        .expect_err("non-table module rejected");
-    assert_eq!(fault.kind, FaultKind::BadModule);
-
-    // Top-level infinite loop rejected at load.
-    let hang_load = write_script(&dir, "hang.luau", "while true do end return {}");
-    let fault = backend
-        .load(spec("com.example.hang", hang_load, 64))
-        .expect_err("top-level infinite loop rejected");
-    assert_eq!(fault.kind, FaultKind::BadModule);
-
-    // Sandbox prevents mutating read-only standard library tables (e.g. string).
-    let mutate_stdlib = write_script(
-        &dir,
-        "sandbox.luau",
-        r#"
-return {
-    mutate = function(_raw)
-        string.evil = function() end
-        return "escaped"
-    end,
+    let backend = JsBackend::new(tx);
+    for (name, source, why) in [
+        ("syntax", "icebreak.register({ broken: ", "unexpected token"),
+        (
+            "silent",
+            "const nothing = 1;",
+            "never called icebreak.register",
+        ),
+        ("scalar", "icebreak.register(42);", "an object of handlers"),
+        (
+            "twice",
+            "icebreak.register({}); icebreak.register({});",
+            "registers once",
+        ),
+    ] {
+        let path = write_script(&dir, &format!("{name}.js"), source);
+        let fault = backend
+            .load(spec(&format!("com.example.{name}"), path, 64))
+            .expect_err(name);
+        assert_eq!(fault.kind, FaultKind::BadModule, "{name}: {fault:?}");
+        assert!(fault.reason.contains(why), "{name}: {fault:?}");
+    }
 }
-"#,
+
+#[test]
+fn a_promise_is_not_an_answer() {
+    let dir = TempDir::new().unwrap();
+    let path = write_script(
+        &dir,
+        "later.js",
+        "icebreak.register({ async event() {}, activate: () => false });",
     );
-    let s = spec("com.example.sandbox", mutate_stdlib, 64);
-    let id = s.plugin.clone();
-    backend.load(s).unwrap();
-    let fault = backend
-        .invoke(&id, "mutate", b"")
-        .expect_err("sandbox must block stdlib mutation");
+    let (tx, _rx) = mpsc::channel();
+    let backend = JsBackend::new(tx);
+    let load_spec = spec("com.example.later", path, 64);
+    let id = load_spec.plugin.clone();
+    backend.load(load_spec).unwrap();
+    let fault = backend.activate(&id).unwrap_err();
+    assert_eq!(fault.kind, FaultKind::ActivateFailed);
+
+    let path = write_script(&dir, "async.js", "icebreak.register({ async event() {} });");
+    let load_spec = spec("com.example.async", path, 64);
+    let id = load_spec.plugin.clone();
+    backend.load(load_spec).unwrap();
+    let fault = backend.event(&id, &Events::new(&[], &[])).unwrap_err();
     assert_eq!(fault.kind, FaultKind::Trap);
+    assert!(fault.reason.contains("a promise"), "{fault:?}");
 }

@@ -70,7 +70,7 @@ pub(super) fn a_ui_call_reaches_the_parent_rather_than_answering_unsupported() {
 pub(super) fn the_showcase_decorates_and_its_new_calls_reach_the_parent() {
     let mut helper = Helper::start("showcase");
     let showcase = plugin("showcase");
-    let module = fixtures().join("showcase").join("plugin.luau");
+    let module = fixtures().join("showcase").join("plugin.js");
     helper.activate_module(&showcase, &module, PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
@@ -172,7 +172,7 @@ pub(super) fn the_showcase_decorates_and_its_new_calls_reach_the_parent() {
 pub(super) fn the_controls_sample_turns_keys_and_buttons_into_its_calls() {
     let mut helper = Helper::start("controls");
     let controls = plugin("controls");
-    let module = fixtures().join("controls").join("plugin.luau");
+    let module = fixtures().join("controls").join("plugin.js");
     helper.activate_module(&controls, &module, PAGES);
     let mut drawn = Vec::new();
     for _ in 0..2 {

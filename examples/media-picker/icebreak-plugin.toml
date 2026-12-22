@@ -4,7 +4,7 @@ name = "Media Picker"
 version = "0.1.0"
 description = "A tab in the picker, like GIFs, for the pictures and videos in a folder you choose; picking one sends it."
 license = "GPL-3.0-or-later"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["command", "menu"] }
 
 [permissions]

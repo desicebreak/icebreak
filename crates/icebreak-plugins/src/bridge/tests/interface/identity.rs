@@ -7,7 +7,7 @@ api = 1
 id = "com.example.faces"
 name = "Faces"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["identity"] }
 permissions = { capabilities = ["people.read"] }
 "#;
@@ -104,7 +104,7 @@ api = 1
 id = "com.example.blind"
 name = "Blind"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["identity"] }
 "#,
     );
@@ -145,7 +145,7 @@ api = 1
 id = "com.example.reviews"
 name = "Reviews"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = [] }
 "#,
     );

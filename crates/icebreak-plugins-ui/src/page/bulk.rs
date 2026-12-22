@@ -117,7 +117,7 @@ pub struct Advanced {
     /// Minutes without calls before an instance is evicted.
     pub idle_minutes: u32,
     /// The helper can't apply the OS sandbox here, and runs under
-    /// Luau's alone.
+    /// QuickJS's alone.
     pub sandbox_unavailable: bool,
     /// What the helper reported of its sandbox, written out as lines, for the
     /// Sandbox check. Empty while no helper has started this session.
@@ -238,7 +238,7 @@ pub enum Request {
         id: String,
         value: String,
     },
-    /// Install a `.luau` file the person picked, with the manifest beside it.
+    /// Install a `.js` file the person picked, with the manifest beside it.
     /// It shows up installed and off: enabling it is the person's next choice.
     InstallFile(PathBuf),
     /// Load a plugin from a folder, and reload it when its files change. The

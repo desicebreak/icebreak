@@ -59,7 +59,8 @@
     },
     "entry": {
       "$ref": "#/$defs/relativePath",
-      "description": "The Luau plugin module, relative to the manifest. Absent for a plugin that only sets named points or changes the interface."
+      "pattern": "\\.js$",
+      "description": "The plugin's built script, a `.js` file, relative to the manifest. Absent for a plugin that only sets named points or changes the interface."
     },
     "icon": {
       "$ref": "#/$defs/relativePath"

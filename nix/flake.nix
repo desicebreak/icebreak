@@ -148,7 +148,8 @@
           # pasta, nftables and iproute2 isolate one voice test participant's network.
           passt nftables iproute2
           # Runs testing/fake_discord.ts, and its tests side by side.
-          bun cargo-nextest
+          # bun and typescript build the bundled plugins too (scripts/build-plugins).
+          bun typescript cargo-nextest
           # Reads and converts a fake environment's pictures and videos
           # (testing/fake_discord_env.ts). A host's own ffprobe can fail under
           # this shell's LD_LIBRARY_PATH, as Ubuntu's does.

@@ -8,7 +8,7 @@ api = 1
 id = "com.example.hook"
 name = "Hook"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.intercept", "storage", "messages.read"] }
 activation = { on = ["event:typing"] }
 "#;
@@ -19,7 +19,7 @@ api = 1
 id = "com.example.reader"
 name = "Reader"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.read", "people.read", "servers.read"] }
 "#;
 
@@ -29,7 +29,7 @@ api = 1
 id = "com.example.painter"
 name = "Painter"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
 
@@ -52,7 +52,7 @@ api = 1
 id = "com.example.upload"
 name = "Upload"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["uploads.intercept"] }
 "#;
 
@@ -106,7 +106,7 @@ pub(super) fn decorate_ask(
 pub(super) fn action_manifest(capabilities: &[&str]) -> String {
     let declared = serde_json::json!(capabilities);
     format!(
-        "api = 1\nid = \"com.example.actions\"\nname = \"Actions\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\n\n[permissions]\ncapabilities = {declared}\n",
+        "api = 1\nid = \"com.example.actions\"\nname = \"Actions\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\n\n[permissions]\ncapabilities = {declared}\n",
     )
 }
 
@@ -200,7 +200,7 @@ pub(super) fn install_assets(directory: &Path, manifest: &str) -> PluginId {
 pub(super) fn installed_with_assets(directory: &Path, capabilities: &[&str]) -> PluginId {
     let declared = serde_json::json!(capabilities);
     let manifest = format!(
-        "api = 1\nid = \"com.example.showcase\"\nname = \"Showcase\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\nassets = {{ beep = \"beep.wav\", logo = \"logo.png\" }}\nactivation = {{ on = [\"decorate\"] }}\npermissions = {{ capabilities = {declared} }}\n",
+        "api = 1\nid = \"com.example.showcase\"\nname = \"Showcase\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\nassets = {{ beep = \"beep.wav\", logo = \"logo.png\" }}\nactivation = {{ on = [\"decorate\"] }}\npermissions = {{ capabilities = {declared} }}\n",
     );
     install_assets(directory, &manifest)
 }

@@ -8,7 +8,7 @@ api = 1
 id = "com.example.strip"
 name = "Strip"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
 

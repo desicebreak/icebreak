@@ -11,7 +11,7 @@ api = 1
 id = "com.example.embeds"
 name = "Embeds"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.send", "messages.read", "network"], network = ["example.com"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(EMBEDDER);
@@ -76,7 +76,7 @@ api = 1
 id = "com.example.pinner"
 name = "Pinner"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.send"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(PINNER);
@@ -119,7 +119,7 @@ api = 1
 id = "com.example.reactions"
 name = "Reactions"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.read"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(READER);
@@ -165,7 +165,7 @@ api = 1
 id = "com.example.times"
 name = "Times"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(TIMES);
@@ -234,7 +234,7 @@ api = 1
 id = "com.example.reader"
 name = "Reader"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["messages.read"] }
 "#;
     const LISTED: &str = r#"
@@ -242,7 +242,7 @@ api = 1
 id = "com.example.listed"
 name = "Listed"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["network"], network = ["example.com", "*.cdn.example.com"] }
 "#;
     const ANYWHERE: &str = r#"
@@ -250,7 +250,7 @@ api = 1
 id = "com.example.anywhere"
 name = "Anywhere"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["net.any"] }
 "#;
     let unfurl = |urls: &[&str]| serde_json::json!({ "urls": urls });

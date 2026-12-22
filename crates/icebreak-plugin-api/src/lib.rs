@@ -16,6 +16,8 @@ pub mod assets;
 pub mod call;
 pub mod capability;
 pub mod code;
+#[cfg(test)]
+mod declarations;
 pub mod event;
 pub mod frame;
 pub mod graph;

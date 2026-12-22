@@ -218,7 +218,7 @@ pub(super) enum Purpose {
     Invocation {
         /// The plugin that made the call.
         caller: PluginId,
-        /// The number its `ib_call` answered `pending` with.
+        /// The number its `icebreak.call` answered `pending` with.
         call: u64,
         /// The export, for the sentence a timeout writes.
         function: String,

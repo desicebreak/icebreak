@@ -104,7 +104,7 @@ api = 1
 id = "com.example.other"
 name = "Other"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = [] }
 "#,
         ],
@@ -161,7 +161,7 @@ api = 1
 id = "com.example.locker"
 name = "Locker"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.lock"] }
 "#;
     let open = |lock: bool| {

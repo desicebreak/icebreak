@@ -1,376 +1,212 @@
-//! Luau VM construction, sandbox globals, bytecode probing, and fault mapping.
+//! One plugin's QuickJS VM: a runtime of its own, with its memory limit, its
+//! deadline and its heap, so a call on one never waits for another's.
 
-use std::collections::HashSet;
+use std::ffi::CString;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-
-use mlua::chunk::{ChunkMode, Compiler};
-use mlua::{Function, Lua, LuaSerdeExt, LuaString, RegistryKey, Table, Value, Variadic, VmState};
-use serde::Serialize;
-use serde::de::DeserializeOwned;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
 
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::HostCall;
 use icebreak_plugin_api::message::{Fault, FaultKind};
+use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Exception, Function};
+use rquickjs::{Runtime, TypedArray, context::EvalOptions, qjs};
 
+use super::answer::{bad_module, shown, summarize};
+use super::heap::Counted;
+use super::host;
 use crate::backend::LoadSpec;
-use crate::runtime::host;
 
-/// How much of an error message is kept for a fault.
-const MAX_REASON_BYTES: usize = 1024;
+const PRELUDE: &str = include_str!("prelude.js");
 
-/// Sentinel message raised from the Luau interrupt hook on a fired deadline.
-const CANCELLED: &str = "deadline expired";
+/// The global the prelude's dispatcher is kept under.
+const DISPATCH: &str = "__icebreak_dispatch";
 
-/// Maximum interrupt ticks permitted while probing a module's top-level chunk
-/// during load, preventing a runaway top-level loop from hanging module load.
-const PROBE_INTERRUPT_LIMIT: u32 = 10_000;
+/// What a runaway recursion may use of a worker's 2 MiB stack.
+const STACK_BYTES: usize = 512 * 1024;
 
-/// Per-instance deadline trigger shared with the backend's live map.
-#[derive(Default)]
-pub(super) struct Fired(AtomicBool);
+/// How long a script's top level may run while loading, where no watchdog
+/// times it.
+const LOAD_TIME: Duration = Duration::from_millis(250);
 
-impl Fired {
-    pub(super) fn set(&self) {
-        self.0.store(true, Ordering::Relaxed);
-    }
-
-    pub(super) fn is_set(&self) -> bool {
-        self.0.load(Ordering::Relaxed)
-    }
-
-    pub(super) fn begin(&self) {
-        self.0.store(false, Ordering::Relaxed);
-    }
-
-    pub(super) fn take(&self) -> bool {
-        self.0.swap(false, Ordering::Relaxed)
-    }
-}
-
-/// One live Luau VM instance for an active plugin.
 pub(super) struct Instance {
     pub(super) first_call: u64,
-    pub(super) lua: Lua,
-    pub(super) exports: RegistryKey,
-    pub(super) cancel: Arc<Fired>,
+    context: Context,
+    pub(super) cancel: Arc<AtomicBool>,
 }
 
-/// Compiles Luau source once at load time so re-activation skips parsing.
-pub(super) fn compile_source(plugin: &PluginId, source: &str) -> Result<Vec<u8>, Fault> {
-    Compiler::new()
-        .set_optimization_level(2)
-        .compile(source)
-        .map_err(|error| bad_module(format!("`{plugin}` didn't compile: {error}")))
-}
-
-/// Evaluates compiled bytecode once in a temporary sandboxed VM to verify that
-/// it returns an exports table and to record which function names it defines.
-pub(super) fn probe_exports(spec: &LoadSpec, bytecode: &[u8]) -> Result<HashSet<String>, Fault> {
-    let lua = Lua::new();
-    // Silence `print` before sandboxing so top-level `print(...)` during module
-    // probing can never write to the helper's stdout pipe.
-    lua.globals()
-        .set(
-            "print",
-            lua.create_function(|_, _args: Variadic<Value>| Ok(()))
-                .map_err(|error| {
-                    bad_module(format!(
-                        "`{}` failed to configure probe print: {error}",
-                        spec.plugin
-                    ))
-                })?,
-        )
-        .map_err(|error| {
-            bad_module(format!(
-                "`{}` failed to install probe print: {error}",
-                spec.plugin
-            ))
-        })?;
-    lua.sandbox(true).map_err(|error| {
-        bad_module(format!(
-            "`{}` failed to sandbox probe VM: {error}",
-            spec.plugin
-        ))
-    })?;
-    lua.set_memory_limit(memory_limit_bytes(spec.memory_pages))
-        .map_err(|error| {
-            bad_module(format!(
-                "`{}` failed to set probe memory limit: {error}",
-                spec.plugin
-            ))
-        })?;
-    let ticks = Arc::new(AtomicU64::new(0));
-    let counter = Arc::clone(&ticks);
-    lua.set_interrupt(move |_lua| {
-        if counter.fetch_add(1, Ordering::Relaxed) >= u64::from(PROBE_INTERRUPT_LIMIT) {
-            Err(mlua::Error::RuntimeError(
-                "module top-level exceeded load instruction limit".to_owned(),
-            ))
-        } else {
-            Ok(VmState::Continue)
-        }
-    });
-    let value: Value = lua
-        .load(bytecode)
-        .set_mode(ChunkMode::Binary)
-        .set_name(spec.plugin.as_str())
-        .eval()
-        .map_err(|error| {
-            bad_module(format!(
-                "`{}` failed to load module table: {error}",
-                spec.plugin
-            ))
-        })?;
-    let Value::Table(table) = value else {
-        return Err(bad_module(format!(
-            "`{}` must return a table of handler functions",
-            spec.plugin
-        )));
-    };
-    let mut exports = HashSet::new();
-    for pair in table.pairs::<Value, Value>() {
-        let (key, val) = pair.map_err(|error| {
-            bad_module(format!(
-                "`{}` export table could not be inspected: {error}",
-                spec.plugin
-            ))
-        })?;
-        if let (Value::String(name), Value::Function(_)) = (key, val)
-            && let Ok(text) = name.to_str()
-        {
-            exports.insert(text.to_owned());
-        }
-    }
-    Ok(exports)
-}
-
-/// Builds a fresh sandboxed VM with host globals, memory cap, and deadline
-/// interrupt installed.
-pub(super) fn build_vm(
-    spec: &LoadSpec,
-    channel: &Arc<host::Channel>,
-    memory: &Arc<AtomicU64>,
-    cancel: &Arc<Fired>,
-) -> Result<Lua, Fault> {
-    let lua = Lua::new();
-    register_globals(&lua, channel, memory).map_err(|error| {
-        bad_module(format!(
-            "`{}` failed to set up host globals: {error}",
-            spec.plugin
-        ))
-    })?;
-    lua.sandbox(true)
-        .map_err(|error| bad_module(format!("`{}` failed to sandbox VM: {error}", spec.plugin)))?;
-    lua.set_memory_limit(memory_limit_bytes(spec.memory_pages))
-        .map_err(|error| {
-            bad_module(format!(
-                "`{}` failed to set memory limit: {error}",
-                spec.plugin
-            ))
-        })?;
-    let interrupt_flag = Arc::clone(cancel);
-    lua.set_interrupt(move |_lua| {
-        if interrupt_flag.is_set() {
-            Err(mlua::Error::RuntimeError(CANCELLED.to_owned()))
-        } else {
-            Ok(VmState::Continue)
-        }
-    });
-    Ok(lua)
-}
-
-/// Calls one function from the plugin's exported table, passing `input` as a
-/// Luau byte string and accepting `nil`, a byte string, or a Lua table as JSON.
-pub(super) fn invoke_export(
-    instance: &Instance,
-    export: &str,
-    input: &[u8],
-) -> mlua::Result<Option<Vec<u8>>> {
-    let table: Table = instance.lua.registry_value(&instance.exports)?;
-    let func: Function = table.get(export)?;
-    let arg = instance.lua.create_string(input)?;
-    let returned: Value = func.call(arg)?;
-    match returned {
-        Value::Nil => Ok(None),
-        Value::String(text) => Ok(Some(text.as_bytes().to_vec())),
-        other => {
-            let encoded = serde_json::to_vec(&other).map_err(mlua::Error::external)?;
-            Ok(Some(encoded))
-        }
-    }
-}
-
-/// Registers `ib_call`, `ib_post`, `ib_json_decode`, `ib_json_encode`, and a
-/// pipe-safe `print` on the global table before [`Lua::sandbox`] freezes `_G`.
-fn register_globals(
-    lua: &Lua,
-    channel: &Arc<host::Channel>,
-    memory: &Arc<AtomicU64>,
-) -> mlua::Result<()> {
-    let globals = lua.globals();
-
-    let call_channel = Arc::clone(channel);
-    let call_memory = Arc::clone(memory);
-    globals.set(
-        "ib_call",
-        lua.create_function(move |lua, payload: LuaString| {
-            call_memory.store(lua.used_memory() as u64, Ordering::Relaxed);
-            call_channel.admit().map_err(mlua::Error::external)?;
-            let call = parse_host_call(&payload.as_bytes(), "ib_call")?;
-            let answer = host::called(&call_channel, call).map_err(mlua::Error::external)?;
-            serde_json::to_string(&answer).map_err(mlua::Error::external)
-        })?,
-    )?;
-
-    let post_channel = Arc::clone(channel);
-    let post_memory = Arc::clone(memory);
-    globals.set(
-        "ib_post",
-        lua.create_function(move |lua, payload: LuaString| {
-            post_memory.store(lua.used_memory() as u64, Ordering::Relaxed);
-            post_channel.admit().map_err(mlua::Error::external)?;
-            let post = parse_host_call(&payload.as_bytes(), "ib_post")?;
-            host::posted(&post_channel, post).map_err(mlua::Error::external)
-        })?,
-    )?;
-
-    globals.set(
-        "ib_json_decode",
-        lua.create_function(|lua, text: LuaString| {
-            let value: serde_json::Value =
-                serde_json::from_slice(&text.as_bytes()).map_err(mlua::Error::external)?;
-            lua.to_value(&value)
-        })?,
-    )?;
-
-    globals.set(
-        "ib_json_encode",
-        lua.create_function(|_lua, value: Value| {
-            serde_json::to_string(&value).map_err(mlua::Error::external)
-        })?,
-    )?;
-
-    // Route Luau's global `print` into the plugin's log stream instead of the
-    // process's stdout, which carries framed JSON to the parent.
-    let print_channel = Arc::clone(channel);
-    globals.set(
-        "print",
-        lua.create_function(move |_lua, args: Variadic<Value>| {
-            let mut parts = Vec::with_capacity(args.len());
-            for value in args {
-                parts.push(value.to_string()?);
-            }
-            host::log_print(&print_channel, parts.join("\t")).map_err(mlua::Error::external)
-        })?,
-    )?;
-
-    Ok(())
-}
-
-fn parse_host_call(bytes: &[u8], name: &str) -> mlua::Result<HostCall> {
-    if bytes.len() > host::MAX_HOST_CALL_BYTES {
-        return Err(mlua::Error::RuntimeError(format!(
-            "{name} was given {} bytes, and a host call is at most {}",
-            bytes.len(),
-            host::MAX_HOST_CALL_BYTES
-        )));
-    }
-    serde_json::from_slice(bytes).map_err(|error| {
-        mlua::Error::RuntimeError(format!(
-            "{name} was given something that is not a host call: {error}"
-        ))
-    })
-}
-
-fn memory_limit_bytes(memory_pages: u32) -> usize {
-    (memory_pages as usize).saturating_mul(65_536)
-}
-
-pub(super) fn classify(error: &mlua::Error, cancelled: bool) -> (FaultKind, bool) {
-    let kind = if cancelled || is_cancelled_error(error) {
+/// Why a call failed, as the ABI names it.
+fn fault(plugin: &PluginId, what: &str, error: CaughtError<'_>, cancel: &AtomicBool) -> Fault {
+    let kind = if cancel.load(Ordering::Relaxed) {
         FaultKind::Deadline
-    } else if is_memory_error(error) {
-        FaultKind::OutOfMemory
     } else {
-        FaultKind::Trap
+        match &error {
+            CaughtError::Exception(thrown)
+                if thrown.message().is_some_and(|text| text == "out of memory") =>
+            {
+                FaultKind::OutOfMemory
+            }
+            _ => FaultKind::Trap,
+        }
     };
-    let discard = matches!(kind, FaultKind::Deadline | FaultKind::OutOfMemory);
-    (kind, discard)
-}
-
-fn is_memory_error(error: &mlua::Error) -> bool {
-    match error {
-        mlua::Error::MemoryError(_) => true,
-        mlua::Error::CallbackError { cause, .. } => is_memory_error(cause),
-        _ => false,
-    }
-}
-
-fn is_cancelled_error(error: &mlua::Error) -> bool {
-    match error {
-        mlua::Error::RuntimeError(message) => message == CANCELLED,
-        mlua::Error::CallbackError { cause, .. } => is_cancelled_error(cause),
-        _ => false,
-    }
-}
-
-pub(super) fn read_answer<T: DeserializeOwned>(
-    plugin: &PluginId,
-    export: &str,
-    bytes: &[u8],
-    cap: usize,
-) -> Result<T, Fault> {
-    if bytes.len() > cap {
-        return Err(Fault {
-            kind: FaultKind::BadAnswer,
-            reason: format!(
-                "`{plugin}`'s {export} answered {} bytes, over its {cap}",
-                bytes.len()
-            ),
-        });
-    }
-    serde_json::from_slice(bytes).map_err(|error| Fault {
-        kind: FaultKind::BadAnswer,
-        reason: format!("`{plugin}`'s {export} answered something else than the ABI says: {error}"),
-    })
-}
-
-pub(super) fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, Fault> {
-    serde_json::to_vec(value).map_err(|error| Fault {
-        kind: FaultKind::BadAnswer,
-        reason: format!("a payload couldn't be written as JSON: {error}"),
-    })
-}
-
-pub(super) fn bad_module(reason: String) -> Fault {
     Fault {
-        kind: FaultKind::BadModule,
-        reason,
+        kind,
+        reason: summarize(format!("`{plugin}`'s {what}: {error}")),
     }
 }
 
-pub(super) fn not_loaded(plugin: &PluginId) -> Fault {
-    bad_module(format!("`{plugin}` was never loaded"))
+fn thrown(ctx: &Ctx<'_>, error: impl std::fmt::Display) -> rquickjs::Error {
+    Exception::throw_message(ctx, &error.to_string())
 }
 
-pub(super) fn cut(mut text: String, max: usize) -> String {
-    if text.len() <= max {
-        return text;
-    }
-    let mut end = max;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
-    text.truncate(end);
-    text
+fn to_bytes<'js>(ctx: Ctx<'js>, text: String) -> rquickjs::Result<TypedArray<'js, u8>> {
+    TypedArray::new(ctx, text.into_bytes())
 }
 
-pub(super) fn summarize(reason: String) -> String {
-    let truncated = reason.len() > MAX_REASON_BYTES;
-    let mut reason = cut(reason, MAX_REASON_BYTES);
-    if truncated {
-        reason.push('…');
+fn request(ctx: &Ctx<'_>, channel: &host::Channel, text: &str) -> rquickjs::Result<HostCall> {
+    channel.admit().map_err(|error| thrown(ctx, error))?;
+    if text.len() > host::MAX_HOST_CALL_BYTES {
+        return Err(thrown(ctx, "a host call past its size limit"));
     }
-    reason
+    serde_json::from_str(text).map_err(|error| thrown(ctx, error))
+}
+
+impl Instance {
+    /// A runtime with the script run in it, up to its `register`.
+    pub(super) fn new(
+        spec: &LoadSpec,
+        source: &str,
+        channel: Option<&Arc<host::Channel>>,
+        held: &Arc<AtomicUsize>,
+        cancel: Arc<AtomicBool>,
+    ) -> Result<Instance, Fault> {
+        let plugin = &spec.plugin;
+        let first_call = host::first_unissued_call();
+        let made = |error: rquickjs::Error| bad_module(format!("`{plugin}` got no VM: {error}"));
+        let runtime = Runtime::new_with_alloc(Counted {
+            held: Arc::clone(held),
+            limit: spec.memory_pages as usize * 65_536,
+        })
+        .map_err(made)?;
+        runtime.set_max_stack_size(STACK_BYTES);
+        let stop = Arc::clone(&cancel);
+        let until = channel.is_none().then(|| Instant::now() + LOAD_TIME);
+        runtime.set_interrupt_handler(Some(Box::new(move || {
+            if until.is_some_and(|until| Instant::now() >= until) {
+                stop.store(true, Ordering::Relaxed);
+            }
+            stop.load(Ordering::Relaxed)
+        })));
+        let context = Context::full(&runtime).map_err(made)?;
+        context.with(|ctx| {
+            let run = || -> rquickjs::Result<()> {
+                let calls = channel.cloned();
+                let call = Function::new(ctx.clone(), move |ctx: Ctx<'_>, text: String| {
+                    let Some(channel) = &calls else {
+                        return Ok("\"unsupported\"".to_owned());
+                    };
+                    let call = request(&ctx, channel, &text)?;
+                    let answer =
+                        host::called(channel, call).map_err(|error| thrown(&ctx, error))?;
+                    serde_json::to_string(&answer).map_err(|error| thrown(&ctx, error))
+                })?;
+                let posts = channel.cloned();
+                let post = Function::new(ctx.clone(), move |ctx: Ctx<'_>, text: String| {
+                    let Some(channel) = &posts else {
+                        return Ok(());
+                    };
+                    let post = request(&ctx, channel, &text)?;
+                    host::posted(channel, post).map_err(|error| thrown(&ctx, error))
+                })?;
+                let to_bytes = Function::new(ctx.clone(), to_bytes)?;
+                let to_text = Function::new(
+                    ctx.clone(),
+                    |bytes: TypedArray<'_, u8>, lossy: bool| -> Option<String> {
+                        // SAFETY: copied out before any script runs again.
+                        let bytes = unsafe { bytes.as_bytes() }?;
+                        if lossy {
+                            Some(String::from_utf8_lossy(bytes).into_owned())
+                        } else {
+                            std::str::from_utf8(bytes).ok().map(str::to_owned)
+                        }
+                    },
+                )?;
+                let prelude: Function<'_> = ctx.eval(PRELUDE)?;
+                let dispatch: Function<'_> = prelude.call((call, post, to_bytes, to_text))?;
+                let mut options = EvalOptions::default();
+                options.filename = Some("plugin.js".to_owned());
+                ctx.eval_with_options::<(), _>(source, options)?;
+                // A script that replaces it breaks only itself.
+                ctx.globals().set(DISPATCH, dispatch)
+            };
+            run()
+                .catch(&ctx)
+                .map_err(|error| fault(plugin, "script", error, &cancel))
+        })?;
+        Ok(Instance {
+            first_call,
+            context,
+            cancel,
+        })
+    }
+
+    pub(super) fn call(
+        &self,
+        plugin: &PluginId,
+        export: &str,
+        input: &[u8],
+    ) -> Result<Option<String>, Fault> {
+        self.context.with(|ctx| {
+            let run = || -> rquickjs::Result<Option<String>> {
+                let text = std::str::from_utf8(input).map_err(|error| thrown(&ctx, error))?;
+                let answer = ctx
+                    .globals()
+                    .get::<_, Function<'_>>(DISPATCH)?
+                    .call((export, text))?;
+                // Work a promise left: the call isn't over until it ran.
+                let _ = ctx.drain_jobs();
+                if self.cancel.load(Ordering::Relaxed) {
+                    return Err(thrown(&ctx, "out of time"));
+                }
+                Ok(answer)
+            };
+            run()
+                .catch(&ctx)
+                .map_err(|error| fault(plugin, shown(export), error, &self.cancel))
+        })
+    }
+}
+
+/// Refuses a source QuickJS can't parse. None of it runs: it is only compiled.
+pub(crate) fn check_syntax(source: &str) -> Result<(), String> {
+    let runtime = Runtime::new().map_err(|error| error.to_string())?;
+    runtime.set_max_stack_size(STACK_BYTES);
+    let context = Context::full(&runtime).map_err(|error| error.to_string())?;
+    let text = CString::new(source).map_err(|_| "it contains NUL bytes".to_owned())?;
+    context.with(|ctx| {
+        // SAFETY: `text` is NUL-terminated and outlives the call, its length is
+        // the source's own, and the value answered is owned and freed here.
+        let refused = unsafe {
+            let raw = ctx.as_raw().as_ptr();
+            let value = qjs::JS_Eval(
+                raw,
+                text.as_ptr(),
+                source.len() as _,
+                c"plugin.js".as_ptr(),
+                (qjs::JS_EVAL_TYPE_GLOBAL
+                    | qjs::JS_EVAL_FLAG_STRICT
+                    | qjs::JS_EVAL_FLAG_COMPILE_ONLY) as i32,
+            );
+            let refused = qjs::JS_IsException(value);
+            qjs::JS_FreeValue(raw, value);
+            refused
+        };
+        if !refused {
+            return Ok(());
+        }
+        Err(CaughtError::from_error(&ctx, rquickjs::Error::Exception)
+            .to_string()
+            .trim()
+            .to_owned())
+    })
 }
