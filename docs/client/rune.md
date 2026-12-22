@@ -555,7 +555,8 @@ voice channel and calling someone included, and recording a voice message
 (`Window::opens_microphone`), wait in `Window::dispatch`, and the mic test in
 `Window::with_microphone`, while `Desktop::ask_microphone` shows the system's
 prompt. They go ahead on `Heard::Microphone`, allowed or not, since the core
-and the Voice page already say when the microphone won't open. The Voice
+and the Voice page already say when the microphone won't open (a phone's call
+screen says it too, [calls.md](calls.md#in-the-background)). The Voice
 page's meter alone asks nothing and waits until it is allowed. Notifications'
 (Android 13 and later) is asked once an account is linked, through
 `rune_notify::request_permission`. `icebreak-mobile` implements the prompt in

@@ -1,5 +1,6 @@
 //! Tells the linker what libwebrtc asks of an iOS program, and sends the
-//! Android library's thread-local keys through `src/tls_keys.rs`.
+//! Android library's thread-local keys through `src/tls_keys.rs`, and its audio
+//! streams through `src/voice_streams.rs`.
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
@@ -15,5 +16,6 @@ fn main() {
         for call in ["key_create", "key_delete", "getspecific", "setspecific"] {
             println!("cargo:rustc-link-arg-cdylib=-Wl,--wrap=pthread_{call}");
         }
+        println!("cargo:rustc-link-arg-cdylib=-Wl,--wrap=AAudioStreamBuilder_openStream");
     }
 }

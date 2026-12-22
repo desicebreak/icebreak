@@ -7,6 +7,7 @@
 pub mod activation;
 pub mod appearance;
 pub mod apply;
+pub mod call_watch;
 pub mod chrome;
 pub mod client;
 pub mod clipboard;

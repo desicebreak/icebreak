@@ -2,10 +2,14 @@
 //! finger can hit, menus as bottom sheets, no window of their own, and the
 //! bar that leads back to the call from other pages.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use icebreak_app_state::Action;
 use icebreak_model::voice::{Participant, Phase};
+use icebreak_protocol::desktop::{
+    Desktop,
+    calls::{Ask, Call, Calls, Route, RouteKind, Routes},
+};
 use icebreak_rune_kit::window_mobile::Pane;
 use rune::Runtime;
 
@@ -13,7 +17,7 @@ use super::{
     mobile_nav::{back, phone},
     press,
 };
-use crate::window::Window;
+use crate::{desktop::Around, window::Window};
 
 const WIDE: f32 = 390.0;
 const HIGH: f32 = 844.0;
@@ -196,4 +200,103 @@ fn the_bar_goes_with_the_call() {
         .dispatch(Action::Voice(icebreak_model::voice::Command::Leave));
     settle(&mut runtime);
     assert!(runtime.find("call/bar").is_none());
+}
+
+/// A phone that runs the call's audio, with the notifications and the
+/// microphone refused.
+#[derive(Clone, Default)]
+struct Phone(Arc<Mutex<Option<i32>>>);
+
+impl Desktop for Phone {
+    fn microphone_allowed(&self) -> bool {
+        false
+    }
+
+    fn calls(&self) -> Option<Arc<dyn Calls>> {
+        Some(Arc::new(self.clone()))
+    }
+}
+
+impl Calls for Phone {
+    fn changed(&self, _call: Option<&Call>, _ask: &Ask) {}
+
+    fn routes(&self) -> Routes {
+        let route = |id, kind, name: &str| Route {
+            id,
+            kind,
+            name: name.into(),
+        };
+        Routes {
+            current: self.0.lock().unwrap().or(Some(2)),
+            all: vec![
+                route(1, RouteKind::Earpiece, "Pixel"),
+                route(2, RouteKind::Speaker, "Pixel"),
+                route(3, RouteKind::Bluetooth, "Buds"),
+            ],
+        }
+    }
+
+    fn choose_route(&self, id: i32) {
+        *self.0.lock().unwrap() = Some(id);
+    }
+
+    fn notification_allowed(&self) -> bool {
+        false
+    }
+}
+
+fn says(runtime: &Runtime<Window>, words: &str) -> bool {
+    runtime
+        .elements()
+        .iter()
+        .any(|e| e.text.as_deref().is_some_and(|text| text.contains(words)))
+}
+
+#[test]
+fn the_sound_goes_where_it_is_chosen_to() {
+    let (mut runtime, _) = in_call(&[]);
+    assert!(
+        runtime.find("stage/route").is_none(),
+        "no route to choose without the system's"
+    );
+    let phone = Phone::default();
+    runtime.state.around = Around::for_tests(Arc::new(phone.clone()));
+    settle(&mut runtime);
+    tappable(&runtime, "stage/route");
+    press(&mut runtime, "stage/route");
+    settle(&mut runtime);
+    tappable(&runtime, "call/route/1");
+    assert!(says(&runtime, "Buds"), "the headset is named");
+    press(&mut runtime, "call/route/3");
+    settle(&mut runtime);
+    assert_eq!(*phone.0.lock().unwrap(), Some(3));
+    assert!(runtime.find("call/popup").is_none(), "the sheet closes");
+}
+
+#[test]
+fn a_refused_permission_says_what_it_costs() {
+    let (mut runtime, _) = in_call(&[]);
+    assert!(!says(&runtime, "microphone"));
+    runtime.state.around = Around::for_tests(Arc::new(Phone::default()));
+    settle(&mut runtime);
+    assert!(says(&runtime, "others can't hear you"));
+    assert!(says(&runtime, "no mute or leave button"));
+    // The controls still fit under the words.
+    tappable(&runtime, "stage/leave");
+}
+
+#[test]
+fn nothing_on_the_call_runs_past_the_window() {
+    let (runtime, _) = in_call(&["Alice"]);
+    let past: Vec<String> = runtime
+        .elements()
+        .iter()
+        .filter(|e| !e.exiting && (e.key.is_some() || e.text.is_some()))
+        .filter(|e| {
+            let [x, _, w, h] = e.rect;
+            w > 0.0 && h > 0.0 && (x < -0.5 || x + w > WIDE + 0.5)
+        })
+        .map(|e| format!("{:?} {:?} {:?}", e.key, e.text, e.rect))
+        .collect();
+    assert!(past.is_empty(), "{past:#?}");
 }

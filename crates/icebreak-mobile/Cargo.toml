@@ -37,6 +37,8 @@ icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
+# What the call's notification says, in the window's language.
+icebreak-text = { path = "../icebreak-text" }
 icebreak-rune = { path = "../icebreak-rune", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]

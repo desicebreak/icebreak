@@ -268,6 +268,48 @@ While there's a call that the page doesn't show, a green bar across the top
 of the page (`bar.rs`) says what the call is doing, where and for how long,
 and a press goes back to it. Home shows the dock instead.
 
+## In the background
+
+A phone's window doesn't run while the screen is locked or another app is in
+front, but the call does: its connection and sound are the backend's. What the
+system has to show and hold for it is told as the backend reports the call
+(`icebreak_protocol::desktop::calls`, `Desktop::calls`), from the task that
+carries the backend's events (`call_watch.rs`) rather than by the window, and
+the system's side asks the backend itself to mute or leave. That task also
+keeps only the newest voice state for the window, so a long call behind a
+locked screen doesn't queue one for each time someone spoke.
+
+On Android, from joining until leaving:
+
+- A foreground service of the microphone's type (media playback's where the
+  microphone is refused) with a call notification: the channel's name, what the
+  call is doing, its time, Mute or Unmute, and Hang up; a tap returns to
+  Icebreak. Swiping Icebreak from the recent apps leaves the call, as does
+  anything else that destroys its activity: the window, and the connection
+  that carries the call, go with it, so the activity leaves first and waits
+  until the network has been told.
+- The communication audio mode and audio focus. The sound a call opens is
+  marked as voice communication (`voice_streams.rs`), so the volume keys
+  change the call's volume and the system keeps the mode: Android 12 and
+  later drops it within seconds from an app that plays and records only media.
+  While a phone call rings or
+  another use takes the sound for a while, the call is deafened and muted, and
+  comes back as it was. Another app that plays for good is left to play beside
+  the call.
+- The sound goes to a wired headset or Bluetooth where there is one, else to
+  the speaker; one plugged in or paired during the call takes it. Where there
+  is more than one place to hear it, a button on the call's screen lists them.
+  On the earpiece the proximity sensor turns the screen off at the ear.
+- A partial wake lock and a Wi-Fi lock. Android 14 and later hold a Wi-Fi
+  lock's low latency only with the screen on.
+
+All of it is let go the moment the call ends, and none of it exists outside
+one. Where the microphone or notifications are refused, the call's screen says
+what that costs.
+
+What waits for the window to come back: messages' and calls' notices, and the
+join and leave sounds. iOS has none of this yet.
+
 ## Files
 
 `crates/icebreak-rune-calls/src/call/` draws the call; `crates/icebreak-rune-calls/src/area/calls.rs` holds
@@ -287,7 +329,8 @@ previews, the connection card's stats, the input meter) and `overlays`.
   input level and noise suppression, Go Live (`share.rs` holds its
   state, `share_view.rs` the menu and the side lists), the soundboard,
   More Options (grid view, own camera, non-video people, the region) and
-  someone's volume, opened by a right click on their row or tile.
+  someone's volume, opened by a right click on their row or tile, and
+  where a phone's call is heard (`route.rs`).
 - `slider.rs` is the volume track (a drag; 0–400 %, the middle at 100 %).
 - `details.rs` is the connection card (Connection, Privacy, Stream tabs).
 - `dm.rs` shows a DM's call over its messages, the incoming card (a ring

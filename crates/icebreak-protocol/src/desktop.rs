@@ -7,6 +7,8 @@
 
 use std::{path::Path, sync::Arc};
 
+pub mod calls;
+
 use crate::{
     chat::Alert,
     keybinds::{Action, Status, Watched},
@@ -58,6 +60,8 @@ pub enum Heard {
     /// The person answered the microphone's permission prompt, which
     /// [`Desktop::ask_microphone`] showed: whether they allowed it.
     Microphone(bool),
+    /// Where the call can be heard changed ([`calls::Calls::routes`]).
+    CallAudio,
 }
 
 /// Hands what the desktop heard to the window's event loop.
@@ -244,6 +248,12 @@ pub trait Desktop: Send + Sync {
     /// Shows the system's prompt for the microphone, which a call can't be
     /// joined without. The answer comes as [`Heard::Microphone`].
     fn ask_microphone(&self) {}
+    /// What keeps a call going while the window doesn't run, where the
+    /// system needs that: a phone's. It isn't a method of the window's
+    /// thread like the rest, since that thread stops in the background.
+    fn calls(&self) -> Option<Arc<dyn calls::Calls>> {
+        None
+    }
     /// Gives back memory freed with the window.
     fn release_memory(&self) {}
     fn updates(&self) -> Option<&dyn Updates> {

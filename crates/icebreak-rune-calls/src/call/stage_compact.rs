@@ -9,7 +9,7 @@ use rune::{El, Icon, col, row, text};
 
 use super::{
     Press, dock,
-    popups::{Popup, open},
+    popups::{Popup, open, route},
     pressing, ready,
 };
 use icebreak_rune_kit::{
@@ -38,16 +38,36 @@ pub fn status(w: &Window) -> El {
     }
     let mut status = col().w_full().child(line);
     if let Some(warning) = &w.client.state().voice.warning {
-        status = status.child(
-            text(warning)
-                .font(type_::SMALL)
-                .color(w.look.accent)
-                .w_full()
-                .px(16.0)
-                .wrap(),
-        );
+        status = status.child(note(w, warning.clone()));
+    }
+    for refused in refused(w) {
+        status = status.child(note(w, refused.to_owned()));
     }
     status
+}
+
+fn note(w: &Window, words: String) -> El {
+    text(words)
+        .font(type_::SMALL)
+        .color(w.look.accent)
+        .w_full()
+        .px(16.0)
+        .wrap()
+}
+
+/// What a refused permission costs the call, in plain words.
+fn refused(w: &Window) -> impl Iterator<Item = &'static str> {
+    let desktop = w.around.desktop();
+    let microphone = (!desktop.microphone_allowed()).then(|| {
+        tr("Icebreak may not use the microphone, so others can't hear you. Allow it in the system's settings, then join again.")
+    });
+    let notification = desktop
+        .calls()
+        .is_some_and(|calls| !calls.notification_allowed())
+        .then(|| {
+            tr("Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings.")
+        });
+    microphone.into_iter().chain(notification)
 }
 
 /// One of the round buttons: lit while `on`, greyed without `press`, and
@@ -78,8 +98,8 @@ fn round(look: &Look, key: &str, icon: &'static Icon, label: &str, on: bool, pre
     button
 }
 
-/// Mute, deafen, the camera and Go Live where there are any, the
-/// soundboard, More Options and leave.
+/// Mute, deafen, the camera and Go Live where there are any, where it's
+/// heard, the soundboard, More Options and leave.
 pub fn controls(w: &Window) -> El {
     let look = &w.look;
     let voice = &w.client.state().voice;
@@ -169,6 +189,16 @@ pub fn controls(w: &Window) -> El {
             },
             sharing,
             ok.then(|| pressing(|w| open(w, Popup::Share))).flatten(),
+        ));
+    }
+    if let Some(routes) = route::routes(w) {
+        controls = controls.child(round(
+            look,
+            "stage/route",
+            route::icon(&routes),
+            tr("Sound output"),
+            w.areas.calls.popup == Some(Popup::Route),
+            pressing(|w| open(w, Popup::Route)),
         ));
     }
     if voice.soundboard.is_some() {

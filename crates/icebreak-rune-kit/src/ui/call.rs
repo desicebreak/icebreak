@@ -47,6 +47,8 @@ pub enum Popup {
     MoreOptions,
     /// The connection's details, from the signal.
     Link,
+    /// Where a phone's call is heard.
+    Route,
 }
 
 impl Popup {
@@ -59,6 +61,7 @@ impl Popup {
             Popup::Soundboard | Popup::SoundboardVolume => "voice/soundboard",
             Popup::MoreOptions => "stage/more",
             Popup::Link => "voice/status",
+            Popup::Route => "stage/route",
         }
     }
 
@@ -67,7 +70,7 @@ impl Popup {
             Popup::Input | Popup::Output | Popup::SoundboardVolume => DEVICE_WIDTH,
             Popup::Share => SHARE_WIDTH,
             Popup::Soundboard => SOUNDBOARD_WIDTH,
-            Popup::MoreOptions => 250.0,
+            Popup::MoreOptions | Popup::Route => 250.0,
             Popup::Link => DETAILS_WIDTH,
         }
     }

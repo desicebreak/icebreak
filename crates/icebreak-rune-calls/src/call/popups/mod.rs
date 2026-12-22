@@ -22,6 +22,7 @@ use icebreak_rune_kit::{
 
 pub mod device;
 pub mod person;
+pub mod route;
 pub mod share;
 mod share_view;
 pub mod soundboard;
@@ -60,7 +61,7 @@ pub fn open(w: &mut Window, popup: Popup) {
             w.areas.calls.share = Some(share::Share::open(w));
         }
         Popup::Link => crate::call::details::read_link(w),
-        Popup::SoundboardVolume | Popup::MoreOptions => {}
+        Popup::SoundboardVolume | Popup::MoreOptions | Popup::Route => {}
     }
     w.areas.calls.popup = Some(popup);
 }
@@ -98,6 +99,7 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         Popup::SoundboardVolume => Some(device::soundboard_slider(w)),
         Popup::Soundboard => Some(soundboard::soundboard(w)),
         Popup::Link => Some(crate::call::details::card(w)),
+        Popup::Route => route::menu(w),
     }) else {
         return;
     };

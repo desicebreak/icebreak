@@ -752,13 +752,20 @@ in it at all.
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
+A call goes on in the background and behind a locked screen
+([calls](client/calls.md#in-the-background)): `CallService.kt` is its
+foreground service and `CallAudio.kt` its audio, driven by
+`src/android_call.rs`. cpal can't say what its AAudio streams are for, so the
+library is linked with `--wrap=AAudioStreamBuilder_openStream`, and
+`src/voice_streams.rs` marks the streams a call opens as voice communication.
+
 A process has about 128 `pthread_key_t`s, Rust takes one for each
 `thread_local!` on Android, and a call with the microphone open passed that,
 which aborts the app (`out of TLS keys`). So the library is linked with
 `--wrap` for the four `pthread_key` calls (`build.rs`), and `src/tls_keys.rs`
 keeps every key made in it, Rust's and libwebrtc's, in one of the system's.
 
-What isn't there yet: the app does nothing in the
+What isn't there yet: outside a call the app does nothing in the
 background. Logins are kept in the Android Keystore through Rune's credential
 store (`docs/sessions.md`), which is part of Rune's `desktop-shell` feature, so
 a phone's build keeps that on; the lean feature set leaves out the rest.

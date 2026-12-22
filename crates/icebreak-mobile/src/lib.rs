@@ -10,12 +10,18 @@
 
 #[cfg(target_os = "android")]
 mod android;
+#[cfg(target_os = "android")]
+mod android_call;
+#[cfg(any(target_os = "android", test))]
+mod call_state;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod phone;
 mod secrets;
 #[cfg(any(target_os = "android", all(test, unix)))]
 mod tls_keys;
+#[cfg(target_os = "android")]
+mod voice_streams;
 
 use std::{path::PathBuf, sync::Arc};
 

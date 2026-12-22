@@ -19,29 +19,42 @@ use jni::{
 /// The request code of the microphone's prompt, as `IcebreakActivity.MICROPHONE`.
 const MICROPHONE: jint = 7101;
 
-/// The VM and the activity's class, kept from `initialize` since a class
-/// can't be looked up by name from Rune's own threads.
+/// The VM and the classes Rust calls, kept from `initialize` since a class
+/// can't be looked up by name from Rune's own threads or the backend's.
 struct Bridge {
     vm: JavaVM,
-    class: GlobalRef,
+    activity: GlobalRef,
+    calls: GlobalRef,
+}
+
+/// A Kotlin class of `android/src`.
+#[derive(Clone, Copy)]
+pub(crate) enum Class {
+    Activity,
+    Calls,
 }
 
 static BRIDGE: OnceLock<Bridge> = OnceLock::new();
 
-/// Runs `call` with the activity's class on any thread; a failure, with its
-/// Java exception, is logged and gives none.
-fn with_class<T>(
+/// Runs `call` with `class` on any thread; a failure, with its Java
+/// exception, is logged and gives none.
+pub(crate) fn with_class<T>(
+    class: Class,
     call: impl FnOnce(&mut JNIEnv<'_>, &JClass<'_>) -> jni::errors::Result<T>,
 ) -> Option<T> {
     let bridge = BRIDGE.get()?;
     let mut env = bridge.vm.attach_current_thread().ok()?;
+    let class = match class {
+        Class::Activity => &bridge.activity,
+        Class::Calls => &bridge.calls,
+    };
     // SAFETY: the class is a global reference that lives as long as `bridge`.
-    let class = unsafe { JClass::from_raw(bridge.class.as_obj().as_raw().cast()) };
+    let class = unsafe { JClass::from_raw(class.as_obj().as_raw().cast()) };
     match call(&mut env, &class) {
         Ok(value) => Some(value),
         Err(error) => {
             let _ = env.exception_clear();
-            tracing::warn!(%error, "IcebreakActivity could not be called");
+            tracing::warn!(%error, "Java could not be called");
             None
         }
     }
@@ -59,7 +72,7 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_networkCost(
 
 /// Whether the microphone may be recorded from.
 pub fn microphone_granted() -> bool {
-    with_class(|env, class| {
+    with_class(Class::Activity, |env, class| {
         env.call_static_method(class, "microphoneGranted", "()Z", &[])?
             .z()
     })
@@ -68,7 +81,7 @@ pub fn microphone_granted() -> bool {
 
 /// Shows the microphone's prompt.
 pub fn ask_microphone() {
-    let _ = with_class(|env, class| {
+    let _ = with_class(Class::Activity, |env, class| {
         env.call_static_method(class, "askMicrophone", "()V", &[])
             .map(drop)
     });
@@ -124,12 +137,20 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
         return;
     };
     // Looked up here, on a thread Java made, and kept for the others.
-    if let Ok(class) = env
-        .find_class("dev/icebreak/IcebreakActivity")
-        .and_then(|class| env.new_global_ref(class))
-        && let Ok(vm) = env.get_java_vm()
+    let mut find = |name: &str| {
+        env.find_class(name)
+            .and_then(|class| env.new_global_ref(class))
+    };
+    if let (Ok(activity), Ok(calls)) = (
+        find("dev/icebreak/IcebreakActivity"),
+        find("dev/icebreak/CallService"),
+    ) && let Ok(vm) = env.get_java_vm()
     {
-        let _ = BRIDGE.set(Bridge { vm, class });
+        let _ = BRIDGE.set(Bridge {
+            vm,
+            activity,
+            calls,
+        });
     }
     // Once a process: Android can make a new activity in a running one, and
     // `ndk-context` takes the context only the first time.
@@ -202,7 +223,9 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_permissionResult<'loca
     }
     if code == MICROPHONE {
         // PERMISSION_GRANTED is 0.
-        crate::phone::microphone_answered(granted.first() == Some(&0));
+        crate::phone::tell(icebreak_protocol::desktop::Heard::Microphone(
+            granted.first() == Some(&0),
+        ));
         return;
     }
     let count = env.get_array_length(&permissions).unwrap_or(0);

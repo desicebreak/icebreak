@@ -1575,6 +1575,10 @@ msgstr "کاربر مسدود شده"
 msgid "Blocking {} also removes them as a friend. Their messages show collapsed, and they can't message you."
 msgstr "بلوک کردن {} هم دوستی را حذف می‌کند. پیام‌های آنها کاهش یافته و نمی‌توانند به شما پیام بدهند."
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Bluetooth"
+msgstr "بلوتوث"
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Blurred"
 msgstr "محو شده"
@@ -1678,6 +1682,10 @@ msgstr "در حال تماس با {}..."
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Calling..."
 msgstr "در حال تماس..."
+
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Calls"
+msgstr "تماس‌ها"
 
 #: crates/icebreak-rune-calls/src/call/roster.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Camera"
@@ -2139,7 +2147,7 @@ msgstr "در یک کلاینت دیگر متصل است"
 msgid "Connecting to {}'s stream..."
 msgstr "وصل شدن به روند {}..."
 
-#: crates/icebreak-rune-settings/src/signin/fields.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "در حال اتصال..."
 
@@ -2575,7 +2583,7 @@ msgstr "قطع صدا"
 msgid "Deafen Members"
 msgstr "قطع صدای دریافتی اعضا"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
 msgid "Deafened"
 msgstr "صدای دریافتی قطع است"
 
@@ -3058,6 +3066,10 @@ msgstr "هر صدا"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Earlier messages"
 msgstr "پیام‌های قبلی"
+
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Earpiece"
+msgstr "گوشی"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Edit"
@@ -3931,6 +3943,10 @@ msgstr "تقویت سخت‌افزاری. خاموش، Icebreak روی پردا�
 msgid "Headbang"
 msgstr "چرخاندن سر"
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Headset"
+msgstr "هدست"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "متحرکات سنگین ثابت می‌مانند، بقیه با تا 30 فریم در ثانیه اجرا می‌شوند و در زمانی که Icebreak متمرکز نیستند، قطع می‌شوند."
@@ -4166,6 +4182,10 @@ msgstr "Icebreak بازی‌هایی را که در حال اجرا هستند،
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
 msgstr "Icebreak دیگر کلیدهای برنامه‌های دیگر را تشخیص نمی‌دهد"
+
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Icebreak may not use the microphone, so others can't hear you. Allow it in the system's settings, then join again."
+msgstr "Icebreak اجازه استفاده از میکروفون را ندارد، پس دیگران صدای شما را نمی‌شنوند. در تنظیمات سیستم اجازه دهید و دوباره بپیوندید."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4718,6 +4738,10 @@ msgstr "تصویرهای دیررسیدهٔ ردشده:"
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "کم‌مصرف"
+
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Leave"
+msgstr "خروج"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -5479,7 +5503,7 @@ msgstr "باید ایمیل تأییدشده‌ای در حساب دیسکورد
 msgid "Must have a verified phone on their Discord account."
 msgstr "باید شماره تلفن معتبری در حساب Discord داشته باشند."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "قطع میکروفون"
 
@@ -5535,7 +5559,7 @@ msgstr "بی‌صدا کردن {}"
 msgid "Mute, deafen or talk from any app."
 msgstr "خاموش کردن، بسته شدن یا گفتار از هر برنامه"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
 msgid "Muted"
 msgstr "بی‌صدا"
 
@@ -6130,6 +6154,10 @@ msgstr "صداهای اطلاعیه"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Notifications"
 msgstr "اعلان‌ها"
+
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
+msgstr "اعلان‌های Icebreak خاموش است، پس تلفنِ قفل‌شده دکمه بی‌صدا کردن یا خروج را نشان نمی‌دهد. در تنظیمات سیستم اجازه دهید."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
@@ -8265,6 +8293,10 @@ msgstr "نام صدا"
 msgid "Sound Name"
 msgstr "نام صدا"
 
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Sound output"
+msgstr "خروجی صدا"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Sound set"
 msgstr "تنظیم صدا"
@@ -8328,6 +8360,10 @@ msgstr "خواندن پیام در این کامپیوتر در دسترس نی�
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "Speak Message needs Speech Dispatcher, which isn't installed or couldn't start."
 msgstr "خواندن پیام به Speech Dispatcher نیاز دارد که نصب نشده یا اجرا نشد."
+
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Speaker"
+msgstr "بلندگو"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Speaker volume"
@@ -9645,7 +9681,7 @@ msgstr "در سطح 2 فعال می‌شود"
 msgid "Unlocks at Level {}"
 msgstr "در سطح {} باز می‌شود"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "وصل میکروفون"
 
@@ -10201,7 +10237,7 @@ msgstr "مجوزهای کانال صوتی"
 msgid "VOICE CHANNELS"
 msgstr "کانال‌های صوتی"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Voice connected"
 msgstr "اتصال صوتی"
 

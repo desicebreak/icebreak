@@ -76,6 +76,8 @@ impl WindowWindow for Window {
                         }
                     }
                 }
+                // `Pump::next` hands its state on as `Events`.
+                Inbound::Voice(_) => {}
                 Inbound::Stopped => self.client.stopped(),
                 Inbound::Picked(kind, path) => {
                     self.client

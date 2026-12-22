@@ -1,7 +1,8 @@
 //! What a phone gives the window in place of a desktop: nothing of the
 //! desktop's, but the permission prompts, which Android's activity shows
-//! (`android.rs`) and answers through the [`Tell`] the window hands over. iOS
-//! shows its own when the microphone is first opened.
+//! (`android.rs`) and answers through the [`Tell`] the window hands over, and
+//! Android's side of a call (`android_call.rs`). iOS shows its own prompt
+//! when the microphone is first opened, and has nothing for a call yet.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -11,13 +12,13 @@ use icebreak_protocol::desktop::{Desktop, Tell};
 /// makes another with each new activity of the same process.
 static TELL: Mutex<Option<Tell>> = Mutex::new(None);
 
-/// Tells the window the microphone's prompt was answered.
+/// Tells the window what the phone heard.
 #[cfg(any(target_os = "android", test))]
-pub fn microphone_answered(granted: bool) {
+pub fn tell(heard: icebreak_protocol::desktop::Heard) {
     // Cloned out, so the lock isn't held while the window is told.
     let tell = TELL.lock().unwrap_or_else(PoisonError::into_inner).clone();
     if let Some(tell) = tell {
-        tell(icebreak_protocol::desktop::Heard::Microphone(granted));
+        tell(heard);
     }
 }
 
@@ -41,6 +42,11 @@ impl Desktop for Phone {
         #[cfg(target_os = "android")]
         crate::android::ask_microphone();
     }
+
+    #[cfg(target_os = "android")]
+    fn calls(&self) -> Option<std::sync::Arc<dyn icebreak_protocol::desktop::calls::Calls>> {
+        Some(std::sync::Arc::new(crate::android_call::AndroidCalls))
+    }
 }
 
 #[cfg(test)]
@@ -49,6 +55,8 @@ mod tests {
         Arc,
         atomic::{AtomicUsize, Ordering},
     };
+
+    use icebreak_protocol::desktop::Heard;
 
     use super::*;
 
@@ -61,7 +69,7 @@ mod tests {
                 count.fetch_add(1, Ordering::Relaxed);
             }));
         }
-        microphone_answered(true);
+        tell(Heard::Microphone(true));
         assert_eq!(heard.map(|count| count.load(Ordering::Relaxed)), [0, 1]);
     }
 }

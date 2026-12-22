@@ -1573,6 +1573,10 @@ msgstr "Người dùng bị chặn"
 msgid "Blocking {} also removes them as a friend. Their messages show collapsed, and they can't message you."
 msgstr "Việc chặn {} cũng sẽ loại bỏ họ khỏi danh sách bạn bè. Tin nhắn của họ sẽ bị ẩn và họ không thể nhắn bạn."
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Blurred"
 msgstr "Mờ dần"
@@ -1676,6 +1680,10 @@ msgstr "Đang gọi {}..."
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Calling..."
 msgstr "Đang gọi..."
+
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Calls"
+msgstr "Cuộc gọi"
 
 #: crates/icebreak-rune-calls/src/call/roster.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Camera"
@@ -2137,7 +2145,7 @@ msgstr "Đã kết nối trên một thiết bị khác"
 msgid "Connecting to {}'s stream..."
 msgstr "Đang kết nối vào dòng truyền của {}..."
 
-#: crates/icebreak-rune-settings/src/signin/fields.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "Đang kết nối..."
 
@@ -2573,7 +2581,7 @@ msgstr "Tắt tiếng"
 msgid "Deafen Members"
 msgstr "Tắt nghe thành viên"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
 msgid "Deafened"
 msgstr "Bị Tắt Tiếng"
 
@@ -3056,6 +3064,10 @@ msgstr "Mỗi âm thanh"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Earlier messages"
 msgstr "Tin nhắn cũ"
+
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Earpiece"
+msgstr "Loa trong"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Edit"
@@ -3927,6 +3939,10 @@ msgstr "Tăng tốc phần cứng. Tắt, Icebreak vẽ trên bộ xử lý, s�
 msgid "Headbang"
 msgstr "Headbang"
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Headset"
+msgstr "Tai nghe có mic"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Các hiệu ứng nặng vẫn đứng yên, phần còn lại chạy ở tốc độ tối đa 30 khung mỗi giây và tạm dừng khi Icebreak không được tập trung."
@@ -4162,6 +4178,10 @@ msgstr "Icebreak tìm các trò chơi đang chạy trên hệ thống, và trên
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
 msgstr "Icebreak không còn nhận được phím từ các ứng dụng khác"
+
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Icebreak may not use the microphone, so others can't hear you. Allow it in the system's settings, then join again."
+msgstr "Icebreak không được dùng micro nên người khác không nghe thấy bạn. Hãy cho phép trong phần cài đặt của hệ thống rồi tham gia lại."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4714,6 +4734,10 @@ msgstr "Ảnh đến muộn bị bỏ qua:"
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "Tiết kiệm"
+
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Leave"
+msgstr "Rời đi"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -5475,7 +5499,7 @@ msgstr "Bạn cần xác nhận email đăng kí Discord."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Phải có số điện thoại đã được xác nhận trên tài khoản Discord."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Tắt âm"
 
@@ -5531,7 +5555,7 @@ msgstr "Tắt âm {}"
 msgid "Mute, deafen or talk from any app."
 msgstr "Tắt âm thanh, ngưng âm hoặc nói từ bất kỳ ứng dụng nào"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
 msgid "Muted"
 msgstr "Đã tắt âm"
 
@@ -6126,6 +6150,10 @@ msgstr "Tiếng báo thông báo"
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Notifications"
 msgstr "Thông báo"
+
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
+msgstr "Thông báo của Icebreak đang tắt nên điện thoại đã khóa không hiện nút tắt tiếng hay rời đi. Hãy cho phép trong phần cài đặt của hệ thống."
 
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
@@ -8260,6 +8288,10 @@ msgstr "Tên âm thanh"
 msgid "Sound Name"
 msgstr "Tên âm thanh"
 
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Sound output"
+msgstr "Đầu ra âm thanh"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Sound set"
 msgstr "Cài đặt âm thanh"
@@ -8323,6 +8355,10 @@ msgstr "Máy tính này không dùng được Đọc tin nhắn."
 #: crates/icebreak-app-conversation/src/speech.rs
 msgid "Speak Message needs Speech Dispatcher, which isn't installed or couldn't start."
 msgstr "Đọc tin nhắn cần Speech Dispatcher, nhưng nó chưa được cài hoặc không khởi động được."
+
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Speaker"
+msgstr "Loa ngoài"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Speaker volume"
@@ -9640,7 +9676,7 @@ msgstr "Mở khóa ở cấp độ 2"
 msgid "Unlocks at Level {}"
 msgstr "Mở khóa ở cấp độ {}"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Bỏ tắt âm"
 
@@ -10196,7 +10232,7 @@ msgstr "Quyền Kênh Thoại"
 msgid "VOICE CHANNELS"
 msgstr "KÊNH ÂM THANH"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Voice connected"
 msgstr "Đã Kết Nối Giọng Nói"
 

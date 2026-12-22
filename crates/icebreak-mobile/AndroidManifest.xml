@@ -14,6 +14,13 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A call in the background (CallService): its service, of the
+         microphone's type, or playback's where recording is refused, and the
+         locks it holds while there's a call. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:label="Icebreak"
@@ -36,6 +43,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name="dev.icebreak.CallService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaPlayback" />
         <provider
             android:name="dev.rune.RuneClipboardProvider"
             android:authorities="dev.icebreak.mobile.rune.clipboard"

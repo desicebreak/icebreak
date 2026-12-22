@@ -51,6 +51,12 @@ impl Backend {
         )
     }
 
+    /// Sends commands from any thread, for what has to act on a call while
+    /// the window doesn't run; a command after the backend went goes nowhere.
+    pub fn commands(&self) -> UnboundedSender<Command> {
+        self.commands.clone()
+    }
+
     /// Return the command on failure so the application can clear pending state.
     pub fn send(&self, command: Command) -> Result<(), Command> {
         self.commands.send(command).map_err(|error| error.0)
