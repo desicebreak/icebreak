@@ -71,7 +71,6 @@ def main():
     version = next(
         package["version"] for package in metadata["packages"] if package["name"] == "icebreak"
     )
-    webrtc = Path(os.environ["LK_CUSTOM_WEBRTC"])
     output = args.output or ROOT / "target/dist/linux"
     output.mkdir(parents=True, exist_ok=True)
     base = f"Icebreak-{version}"
@@ -112,7 +111,8 @@ def main():
             "holds every dependency's own license and notices.\n",
             encoding="utf-8",
         )
-        dependencies = dependency_notices(metadata, doc, doc / "licenses", webrtc)
+        dependencies = dependency_notices(metadata, doc, doc / "licenses", None)
+        shutil.copytree(parts / "notices", doc / "licenses/native")
         (doc / "THIRD-PARTY.json").write_text(
             json.dumps(dependencies, indent=2) + "\n", encoding="utf-8"
         )

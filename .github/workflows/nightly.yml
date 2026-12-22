@@ -145,7 +145,7 @@ jobs:
           docker run --rm -v "$PWD/target/dist/linux:/dist:ro" -e VERSION ubuntu:24.04 \
             bash -euo pipefail -c '
               apt-get update -qq
-              apt-get install -y -qq --no-install-recommends libglib2.0-0t64 libpulse0 > /dev/null
+              apt-get install -y -qq --no-install-recommends libglib2.0-0t64 libpulse0 libasound2t64 libpipewire-0.3-0t64 libva-drm2 > /dev/null
               "/dist/Icebreak-$VERSION-x86_64.AppImage" --appimage-extract-and-run --smoke-test
             '
 

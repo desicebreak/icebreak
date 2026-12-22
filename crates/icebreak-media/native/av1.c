@@ -1,5 +1,5 @@
-/* Decoding AV1 someone streams through Go Live, with the dav1d inside
- * Icebreak's libwebrtc archive, which video.c plays AV1 files with. The same
+/* Decoding AV1 someone streams through Go Live, with dav1d,
+ * which video.c plays AV1 files with. The same
  * interface as decode.c: whole temporal units in, I420 planes out, valid
  * until the next call on the decoder. A unit's last OBU may give no size,
  * as DAVE leaves it; dav1d reads it to the end of the unit. */

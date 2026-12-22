@@ -25,9 +25,10 @@ discord = ["icebreak-audio/discord", "dep:icebreak-discord-api", "dep:icebreak-d
 gpu = ["icebreak-media-hw/vaapi", "icebreak-media-hw/screencast", "icebreak-media-hw/vulkan", "icebreak-media-hw/x11"]
 # The decoders Matrix's pictures use.
 matrix = []
+legacy-pipewire = []
 
 # What turns bytes into pictures and video, and the C code that does it. The C
-# sources build against libwebrtc's headers, and off Linux x264 and FFmpeg,
+# sources build against standalone libraries on Linux and bundled ones elsewhere,
 # which is slow and changes rarely, so the crate sits apart from the code that
 # changes daily.
 [dependencies]
@@ -49,7 +50,6 @@ icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
 # Decodes watched streams on the GPU, where it can; see docs/client/video.md.
 icebreak-media-hw = { path = "../icebreak-media-hw" }
-livekit.workspace = true
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
 serde.workspace = true
@@ -60,15 +60,10 @@ tokio.workspace = true
 tracing.workspace = true
 # CPU rendering of Discord's Lottie stickers, without file access or expressions.
 thorvg-sys = { version = "0.4", default-features = false, features = ["vendored", "lottie", "threads"], optional = true }
-# Levels the voice in LiveKit's calls, and sends the camera from pooled
-# buffers, through Icebreak's patch to its WebRTC bindings.
-webrtc-sys = "=0.3.35"
 
 [build-dependencies]
-# The Go Live codec shims compile against the libvpx, OpenH264 and FFmpeg
-# headers in libwebrtc's archive.
 cc = "1"
-webrtc-sys-build = "=0.3.18"
+pkg-config = "0.3"
 
 [target.'cfg(windows)'.dependencies]
 # The stream worker reads real pixels, and finds its console window.
@@ -80,6 +75,8 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
+livekit.workspace = true
+webrtc-sys = "=0.3.35"
 # Go Live's and the camera's H264 encoder off Linux, built from source; see
 # native/h264.c. Linux encodes video on a GPU only.
 x264-src = { path = "../../vendor/x264-src", optional = true }
