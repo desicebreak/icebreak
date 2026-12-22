@@ -7,6 +7,8 @@ use crate::{
     linux::nodes::RenderNode,
 };
 use anyhow::Result;
+use libva::Display;
+use std::rc::Rc;
 pub struct VaapiDecoder {
     codec: VideoCodec,
     engine: String,
@@ -49,6 +51,17 @@ impl VaapiDecoder {
     /// Decodes `codec` on `node` into pictures in one of the window's
     /// `importable` `(fourcc, modifier)` pairs, or any when it's empty.
     pub fn new(node: &RenderNode, codec: VideoCodec, importable: &[(u32, u64)]) -> Result<Self> {
+        Self::on(super::open(node)?, node, codec, importable)
+    }
+
+    /// As [`Self::new`], on `display`, which [`super::open`] gave for
+    /// `node`: decoders of several streams share it.
+    pub fn on(
+        display: Rc<Display>,
+        node: &RenderNode,
+        codec: VideoCodec,
+        importable: &[(u32, u64)],
+    ) -> Result<Self> {
         let name = match codec {
             VideoCodec::H264 => c"h264",
             VideoCodec::H265 => c"hevc",
@@ -59,7 +72,7 @@ impl VaapiDecoder {
         Ok(Self {
             codec,
             engine: format!("FFmpeg VA-API ({})", node.label()),
-            decoder: Codec::open(super::open(node)?, name, (0, 0), 0, 0)?,
+            decoder: Codec::open(display, name, (0, 0), 0, 0)?,
             pool: Pool::default(),
             sized: Vec::new(),
             importable: importable.to_vec(),

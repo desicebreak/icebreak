@@ -118,6 +118,48 @@ fn a_resting_stream_hears_the_window_took_its_pictures() {
     assert_eq!(sender.held(), 0);
 }
 
+/// Several streams share a socket, such as a call's cameras: each takes its
+/// own newest picture, and one the window doesn't take stops alone.
+#[test]
+fn streams_share_a_socket_and_each_keeps_its_newest() {
+    let (receiver, worker) = pair().unwrap();
+    let (one, two) = (receiver.stream(1), receiver.stream(2));
+    let mut sender = FrameSender::new(worker);
+    let released = Arc::new(AtomicUsize::new(0));
+    let (a, b) = (buffer(1), buffer(2));
+    assert!(sender.send_in(1, frame(&a, &released)).unwrap());
+    assert!(sender.send_in(2, frame(&b, &released)).unwrap());
+    assert!(sender.send_in(2, frame(&b, &released)).unwrap());
+    // Taking one stream's picture reads the socket for all of them.
+    let first = one.take().unwrap().expect("stream 1's picture");
+    assert_eq!(first.buffer.id, 1);
+    assert!(one.take().unwrap().is_none());
+    let second = two.take().unwrap().expect("stream 2's newest");
+    assert_eq!(second.buffer.id, 2);
+    sender.poll().unwrap();
+    assert_eq!(released.load(Ordering::SeqCst), 1, "stream 2's older one");
+
+    // Stream 1 stops taking: only it is held back.
+    for _ in 0..MOST_HELD - 1 {
+        assert!(sender.send_in(1, frame(&a, &released)).unwrap());
+    }
+    assert!(!sender.send_in(1, frame(&a, &released)).unwrap());
+    assert!(sender.send_in(2, frame(&b, &released)).unwrap());
+    std::thread::sleep(UNSEEN_AFTER);
+    assert!(sender.unseen_in(1));
+    assert!(!sender.unseen_in(2));
+
+    // A stream's receiver that goes lets its waiting picture go.
+    drop(two.take().unwrap());
+    assert!(sender.send_in(2, frame(&b, &released)).unwrap());
+    assert!(one.take().unwrap().is_some());
+    sender.poll().unwrap();
+    let before = released.load(Ordering::SeqCst);
+    drop(two);
+    sender.poll().unwrap();
+    assert_eq!(released.load(Ordering::SeqCst), before + 1);
+}
+
 #[test]
 fn forgets_buffers_and_notices_the_worker_go() {
     let (receiver, worker) = pair().unwrap();

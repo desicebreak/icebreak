@@ -488,9 +488,17 @@ the camera with op 12, its video and RTX SSRCs (those op 2 assigned) and one
 stream at rid "100", at most 1280×720 and 30 frames a second. Discord's
 clients offer a second layer at quality 50; Icebreak sends one, as its Go Live
 does. Turning it off sends op 12 again with a video SSRC of 0 and no
-streams. Icebreak offers H264 to encode, as for Go Live, and both H264 and VP8 to
-decode; an iOS build, with no H264 codec ([iOS](../building.md#ios)), offers
-only VP8, to decode. The camera's pictures are encoded on the camera's own thread at
+streams. Icebreak offers H264 to encode, as for Go Live, and to decode what
+this computer decodes, so Discord has each camera sent in one of those: it
+picks a codec every viewer decodes. On Linux that is what the GPU the window
+draws on decodes of AV1, H265, H264 and VP9, most wanted first, then VP8,
+which the GPU decodes where it can and the CPU otherwise (see [everyone else's
+cameras](../client/video.md#everyone-elses-cameras-on-linux)). The first join
+asks the GPU while Discord answers it, and waits at most 100 ms longer: past
+that, the call offers H264 and VP8, and the next one what the GPU said. Elsewhere it
+is H264 and VP8, decoded on the CPU; an iOS build, with no H264 codec
+([iOS](../building.md#ios)), offers only VP8, to decode. The camera's
+pictures are encoded on the camera's own thread at
 1.5 Mbit/s: on Linux by a GPU, which also scales the self-view, and nothing
 else (see [Cameras on Linux](../client/video.md#cameras-on-linux)); elsewhere
 by x264 at Go Live's lighter effort. Each frame goes to the call's thread, which encrypts it with DAVE
@@ -513,11 +521,15 @@ larger call, the largest step at which they fit (90 for two cameras, 80
 for three). Any other camera, 0. Frames come together as Go Live's
 do (reordering, NACK, a PLI after a loss) and are decrypted with the
 sender's DAVE key. Whole frames go to one thread, `icebreak-discord-video`,
-up to 48 waiting, as a repaired gap hands on a second's frames at once,
-which keeps an FFmpeg H264 or libvpx VP8 decoder on one thread for each
-camera in sight, and writes each picture straight into the tile's feed at the
-tile's size. A tile that leaves the screen loses its decoder within a second,
-and its buffers at once; a new decoder starts from a keyframe. The others'
+up to 48 waiting, as a repaired gap hands on a second's frames at once. On
+Linux it hands them to a camera worker, which decodes on the GPU and sends
+each picture to the window as a DMA-BUF; elsewhere, and for VP8 a Linux GPU
+can't decode, the thread keeps a decoder on one thread for each camera in
+sight and writes each picture straight into the tile's feed at the tile's
+size. A camera is in sight while its tile is drawn on screen with no page over
+it, or popped out. A tile that leaves the screen loses its decoder within a
+second, and its buffers at once; a new decoder starts from a keyframe. The
+others'
 voice states say `self_video`, which marks them with a camera in the channel
 list and gives their tile a feed.
 
@@ -539,7 +551,9 @@ tile's image fits the upright picture, a portrait one with bars at its
 sides.
 
 `talks_to_the_fake_server` checks cameras both ways in a server's voice channel
-and in a DM call, against the fake's. `testing/measure_discord_cameras.py`
+and in a DM call, against the fake's, and
+`a_camera_in_a_call_decodes_on_the_gpu` checks a camera in each codec on each
+GPU. `testing/measure_discord_cameras.py`
 measures a call with cameras; see [measurements](../measurements/README.md).
 
 ## DM calls

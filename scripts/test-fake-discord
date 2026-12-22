@@ -6,7 +6,10 @@
 # Discord text, session and voice tests of icebreak-discord-text and
 # icebreak-discord-voice, and icebreak-core's sticker picker and permission tests, against
 # testing/fake_discord.ts, then crates/icebreak-discord/tests/fake_env.rs
-# against it with an environment.
+# against it with an environment. Then a_camera_in_a_call_decodes_on_the_gpu of
+# icebreak-discord-voice once for each GPU (`camera_pass`), with the icebreak
+# binary as the camera worker: a camera in a call decodes in every codec the
+# GPU does, and VP8 on the GPU or the CPU.
 # Usage: scripts/test-fake-discord [FILTER…], test names or parts of them
 # (`scripts/test-fake-discord forum`).
 # Each fake_server test starts a fake of its own, logging to
@@ -63,17 +66,25 @@ start_fake() {
   server="http://127.0.0.1:$port"
 }
 
-# Whether the filters, if any, pick a test that runs once for each GPU,
-# goes_live_from_the_gpu or watches_ten_bit_from_the_gpu.
-gpu_wanted() {
+# Whether the filters after the test names, if any, pick one of them: `$1`
+# holds the names.
+picks() {
+  local names=$1
+  shift
   [[ $# -eq 0 ]] && return 0
-  local filter
+  local filter name
   for filter in "$@"; do
-    [[ goes_live_from_the_gpu == *"$filter"* ]] && return 0
-    [[ watches_ten_bit_from_the_gpu == *"$filter"* ]] && return 0
+    for name in $names; do
+      [[ $name == *"$filter"* ]] && return 0
+    done
   done
   return 1
 }
+
+# The tests that run once for each GPU in the fake_server binary.
+gpu_wanted() { picks "goes_live_from_the_gpu watches_ten_bit_from_the_gpu" "$@"; }
+
+camera_wanted() { picks a_camera_in_a_call_decodes_on_the_gpu "$@"; }
 
 # Runs the GPU tests once for each GPU, with the VA-API driver its
 # kernel driver goes with, and Intel's Vulkan encoder on; the test fails
@@ -99,9 +110,21 @@ gpu_pass() {
         continue
         ;;
     esac
-    echo "Go Live from the GPU on $name ($driver)" >&2
+    echo "${pass:-Go Live from the GPU} on $name ($driver)" >&2
     env "${env[@]}" LIBVA_DRIVER_NAME="$va" "$@"
   done
+}
+
+# Runs a_camera_in_a_call_decodes_on_the_gpu once for each GPU, against a
+# fake of its own, with the icebreak binary as the camera worker: Bob's
+# camera in a call must decode on that GPU, VP8 included, which the CPU
+# decodes where the GPU can't.
+camera_pass() {
+  cargo build --locked --profile fast -p icebreak
+  start_fake target/fake-discord-camera.log
+  ICEBREAK_STREAM_WORKER=$PWD/target/fast/icebreak ICEBREAK_DISCORD_TEST_SERVER=$server \
+    pass="Call cameras on the GPU" gpu_pass cargo test --locked --profile fast -p icebreak-discord-voice --lib -- \
+    --ignored --exact discord_voice::gpu_camera_tests::a_camera_in_a_call_decodes_on_the_gpu
 }
 
 if command -v cargo-nextest >/dev/null; then
@@ -136,6 +159,9 @@ if command -v cargo-nextest >/dev/null; then
   start_fake target/fake-discord-env.log --env testing/envs/example.json
   ICEBREAK_DISCORD_TEST_SERVER=$server "${nextest[@]}" "${no_tests[@]}" \
     -E 'package(icebreak-discord) & binary(fake_env)' "$@"
+  if camera_wanted "$@"; then
+    camera_pass
+  fi
   exit 0
 fi
 
@@ -187,3 +213,6 @@ run_ignored icebreak-core application::tests::permission_sets::
 start_fake target/fake-discord-env.log --env testing/envs/example.json
 ICEBREAK_DISCORD_TEST_SERVER=$server \
   cargo test --locked --profile fast -p icebreak-discord --test fake_env -- --ignored "$@"
+if camera_wanted "$@"; then
+  camera_pass
+fi

@@ -315,7 +315,13 @@ The bitrates come from what anyone watches and what the link carries. The
 publisher's peer runs str0m's bandwidth estimate, Google's congestion
 control over transport-wide feedback, starting from 1 Mbit/s, and its
 pacer, which sends at the estimate. The subscriber's peer only gives the
-server its feedback. The estimate is shared as libwebrtc's simulcast
+server its feedback. A layer written faster than the pacer sends, as one is
+while the estimate still falls, queues what can't go, and a paused layer
+keeps sending that queue, ahead of the smaller layers. So once a layer's
+frames have waited over 250 ms in the pacer, the publisher drops its frames
+until it has caught up, then asks its encoder for a keyframe
+(`peer/backlog.rs`); for a second after, the layer's frames go however long
+they wait, since a keyframe can take the pacer longer than that. The estimate is shared as libwebrtc's simulcast
 allocator does (`local_video/bitrates.rs`):
 
 1. 64 kbit/s is set aside for sound.

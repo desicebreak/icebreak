@@ -301,9 +301,11 @@ rate with "Enhanced live preview quality" in Settings, Voice & Video. The worker
 starts with the preview paused (`Frames::set_preview_paused`), and the window
 un-pauses it only while it shows: while its view draws the stream's picture,
 in its tile or in the corner (`CallVideoUi::own_drawn`), Rune reports that
-picture on screen (`on_visible`, `own_visible`), and the window has the
-focus; or while it's popped out. It pauses it again as soon as the picture
-leaves the view, and while the window isn't focused, as Discord's client does
+picture on screen (`on_visible`, `own_visible`), the window has the
+focus, and no page covers it (Settings, a server's or a channel's settings, or
+a video in full screen, which draw over the call and leave its tile drawn);
+or while it's popped out. It pauses it again as soon as the picture
+leaves the view or a page covers the window, and while the window isn't focused, as Discord's client does
 by default (`pauseSelfStreamPreviewWhenUnfocused`). Once a frame has waited
 untaken for a quarter of a second the worker also makes no more until it's
 taken. A window that draws on the GPU takes the share's own buffers, as it

@@ -181,6 +181,7 @@ impl Playback {
                 Report::AudioError(_)
                 | Report::GpuEncodingFallback { .. }
                 | Report::Engines(_)
+                | Report::Decodes(_)
                 | Report::Sharing { .. }
                 | Report::SourceSize { .. }
                 | Report::SourceTitle(_)

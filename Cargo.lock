@@ -4787,6 +4787,7 @@ dependencies = [
  "icebreak-discord-proto",
  "icebreak-discord-voice-net",
  "icebreak-media",
+ "icebreak-media-hw",
  "icebreak-model",
  "icebreak-protocol",
  "rand 0.10.5",

@@ -109,14 +109,38 @@ pub struct Call {
 /// does: 33 at 30 fps.
 const VIDEO_BACKLOG: usize = 48;
 
+/// The codecs a call offers to receive cameras in where nothing better is
+/// known: H264 and VP8, VP8 alone on iOS, which has no H264 codec.
+pub fn default_decodes() -> Vec<rtp::Codec> {
+    use rtp::Codec::{H264, Vp8};
+    if cfg!(target_os = "ios") {
+        vec![Vp8]
+    } else {
+        vec![H264, Vp8]
+    }
+}
+
 impl Call {
     /// Connects to the voice server for a channel in `guild_id`, or with
-    /// [`PRIVATE`], for a DM or group DM call.
+    /// [`PRIVATE`], for a DM or group DM call, receiving cameras in
+    /// [`default_decodes`].
     pub async fn connect(
         server: &VoiceServer,
         guild_id: &str,
         channel_id: &str,
         listener: Arc<dyn Listener>,
+    ) -> Result<Self> {
+        Self::connect_decoding(server, guild_id, channel_id, listener, default_decodes()).await
+    }
+
+    /// As [`Self::connect`], offering to receive cameras in `decodes`, most
+    /// wanted first.
+    pub async fn connect_decoding(
+        server: &VoiceServer,
+        guild_id: &str,
+        channel_id: &str,
+        listener: Arc<dyn Listener>,
+        decodes: Vec<rtp::Codec>,
     ) -> Result<Self> {
         // A call identifies with its channel where a server's would its server.
         let server_id = if guild_id == PRIVATE {
@@ -130,7 +154,7 @@ impl Call {
         let stats = Arc::new(CallStats::default());
         let connected = Arc::new(Connected::default());
         let (orders, started) = call_connection::start(
-            identity,
+            (identity, decodes),
             listener,
             sending.clone(),
             frames,

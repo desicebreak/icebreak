@@ -9,7 +9,7 @@ use rune::{El, Pixels, SurfaceFit, Tx, col, el, text};
 use super::{
     share_status,
     stage::{self, Focus},
-    tile_view::watch_status,
+    tile_view::{camera_status, undecodable, watch_status},
 };
 use icebreak_rune_kit::{look::type_, ui::call_video::StreamPicture, window::Window};
 
@@ -127,10 +127,20 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
         }
         Focus::Person(id) => {
             let person = voice.participants.iter().find(|person| &person.id == id)?;
+            // A camera nothing here decodes says so where it would show.
+            let undecodable = undecodable(person);
             Some(Source {
-                picture: frames.participant_frames.get(id).map(Shown::Stream),
+                picture: frames
+                    .participant_frames
+                    .get(id)
+                    .filter(|_| !undecodable)
+                    .map(Shown::Stream),
                 title: person.user.clone(),
-                status: stage::status(person).to_owned(),
+                status: if undecodable {
+                    camera_status()
+                } else {
+                    stage::status(person).to_owned()
+                },
                 live: false,
                 viewers: None,
                 stop: None,
@@ -163,4 +173,24 @@ pub fn watch_own(w: &Window, picture: El) -> El {
     picture.on_visible(|w: &mut Window, on: bool, _: &mut rune::Tx| {
         w.call_video.own_visible = on;
     })
+}
+
+/// Someone else's camera `picture`, of participant `id`, telling the window
+/// it's drawn and, as Rune reports it, on screen, so only cameras someone
+/// sees are asked for and decoded (`sync_call_video`).
+pub fn watch_camera(w: &Window, id: &str, picture: El) -> El {
+    w.call_video
+        .cameras_drawn
+        .borrow_mut()
+        .insert(id.to_owned());
+    let id = id.to_owned();
+    el().key(format!("voice/camera/{id}"))
+        .child(picture)
+        .on_visible(move |w: &mut Window, on: bool, _: &mut rune::Tx| {
+            if on {
+                w.call_video.cameras_visible.insert(id.clone());
+            } else {
+                w.call_video.cameras_visible.remove(&id);
+            }
+        })
 }

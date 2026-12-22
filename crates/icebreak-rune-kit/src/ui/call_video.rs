@@ -26,6 +26,12 @@ pub struct CallVideoUi {
     /// reported it (`on_visible`). A picture taken out of the view doesn't
     /// report leaving, which [`Self::own_drawn`] covers.
     pub own_visible: bool,
+    /// Others' cameras the last view drew, in a tile or in the corner, by
+    /// participant id, as [`Self::own_drawn`] says of this account's stream.
+    pub cameras_drawn: std::cell::RefCell<HashSet<String>>,
+    /// Those of them Rune last reported on screen (`on_visible`): the only
+    /// cameras asked for and decoded, besides the popped-out ones.
+    pub cameras_visible: HashSet<String>,
     /// Live frames of watched remote streams keyed by participant ID.
     pub watching_frames: HashMap<String, StreamPicture>,
     /// The watched streams the last view drew: it clears them as it starts.

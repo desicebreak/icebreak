@@ -39,6 +39,7 @@ pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     w.call_video.own_drawn.set(false);
     w.playback.new_view();
     w.call_video.watched_drawn.borrow_mut().clear();
+    w.call_video.cameras_drawn.borrow_mut().clear();
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     let window = title_bar::wrap(w, cx, bar, page);

@@ -46,10 +46,12 @@ import { bobSpeaks } from "../voice/speakers.ts";
 import {
   callCameras,
   callChannel,
+  callCodecs,
   callWants,
   cameraRepairs,
   cameraWatchers,
   filmers,
+  forcedCamera,
   offerCamera,
   withdrawCamera,
 } from "../voice/cameras.ts";
@@ -92,6 +94,7 @@ export async function voiceControls(req: Request, path: string, origin: string, 
   if (path === "/_control/call-audio") return Response.json(Object.fromEntries(callAudio));
   if (path === "/_control/call-video") {
     return json({
+      decodes: Object.fromEntries([...callCodecs].map(([ssrc, { decodes }]) => [ssrc, decodes])),
       cameras: [...callCameras.values()].map(({ key: _, ...camera }) => camera),
       wants: Object.fromEntries(callWants),
       watchers: [...cameraWatchers.values()].map(({ timer: _, resend: _resend, repairs: _repairs, ...watcher }) => watcher),
@@ -104,6 +107,9 @@ export async function voiceControls(req: Request, path: string, origin: string, 
     const filmer = filmers[name];
     const state = filmer && voice.get(filmer.user);
     if (!filmer || !state) return new Response(`${name} isn't in a call\n`, { status: 409 });
+    // ?codec=vp8 sends every camera in that codec from now on, whatever a
+    // viewer decodes, as a sender that insists on it; ?codec= ends that.
+    if (query.has("codec")) forcedCamera.codec = query.get("codec") || undefined;
     state.self_video = !query.has("off");
     announce(filmer.user);
     const calls = [...voiceSockets].filter((ws) => !ws.data.stream && ws.data.callKey && callChannel(ws) === state.channel);

@@ -76,17 +76,22 @@ fn the_own_stream_is_live_in_the_call_once_it_is() {
 /// a time: they join as the same account, which sees another's join as
 /// joining elsewhere and ends its call, and the fake's voice controls are
 /// for every call.
-static CALLS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+pub(super) static CALLS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Posts to one of the fake Discord's controls.
-async fn control(path: &str) -> String {
+pub(super) async fn control(path: &str) -> String {
+    request("POST", path).await
+}
+
+/// Asks the fake Discord's control with `method`, for its whole answer.
+pub(super) async fn request(method: &str, path: &str) -> String {
     let server = icebreak_discord_proto::client::test_server().unwrap();
     let address = server.trim_start_matches("http://").trim_end_matches('/');
     let mut stream = tokio::net::TcpStream::connect(address).await.unwrap();
     stream
         .write_all(
             format!(
-                "POST {path} HTTP/1.1\r\nHost: {address}\r\n\
+                "{method} {path} HTTP/1.1\r\nHost: {address}\r\n\
                  Content-Length: 0\r\nConnection: close\r\n\r\n"
             )
             .as_bytes(),

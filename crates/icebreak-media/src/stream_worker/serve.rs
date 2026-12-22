@@ -101,6 +101,16 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             return;
         }
     };
+    // The cameras' frames follow on the input as they are, not as lines.
+    #[cfg(target_os = "linux")]
+    if let Job::Cameras { gpu } = &job {
+        report(Report::Ready);
+        let result = super::cameras::decode(&mut input, gpu, report);
+        report(Report::Ended {
+            error: result.err().map(|error| format!("{error:#}")),
+        });
+        return;
+    }
     let stop = Arc::new(AtomicBool::new(false));
     let stopper = stop.clone();
     let (controls, received) = channel::channel();
@@ -280,5 +290,7 @@ fn perform(
             glance(&screens, &windows, width, height, stop, report);
             Ok(())
         }
+        // Served by `serve`, whose input carries the cameras' frames.
+        Job::Cameras { .. } => Err(anyhow!("cameras decode only in a worker process on Linux")),
     }
 }

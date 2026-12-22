@@ -7,12 +7,14 @@ use icebreak_media_hw::{
     Direction, VideoCodec,
     display::{self, Unavailable},
 };
+use icebreak_model::picture::Feed;
 use icebreak_model::voice::{Command, SharePhase};
 use icebreak_model::voice::{Participant, Watching};
 use icebreak_text::i18n::{self, tr};
 use rune::{Color, El, Icon, PointerPress, SurfaceFit, col, el, row, text};
 
 use super::{
+    popout,
     popups::person,
     stage::{self, Focus, Rectangle, Slot, call_stage, focus_tile, status},
 };
@@ -141,6 +143,17 @@ fn video_unavailable() -> Option<String> {
     }
     let shown = display::get()?;
     (!shown.gpu).then(|| unavailable_words(Unavailable::NeedsGpuRenderer))
+}
+
+/// Whether nothing here decodes someone else's camera.
+pub fn undecodable(person: &Participant) -> bool {
+    !person.local && person.video.as_ref().is_some_and(Feed::undecodable)
+}
+
+/// What a camera nothing here decodes says in place of its picture.
+pub fn camera_status() -> String {
+    video_unavailable()
+        .unwrap_or_else(|| tr("This stream's video can't be decoded on this computer.").to_owned())
 }
 
 /// What the window says when video can't run one way; see
@@ -287,10 +300,14 @@ pub fn tile(
             menu = Some(person.id.clone());
             let streams_here = stage.stream_in_tile(person);
             let streaming = watched(&person.id).filter(|_| streams_here);
-            let filmed = stage_layout_camera(w, person)
+            let camera = stage_layout_camera(w, person);
+            let unseeable = camera && undecodable(person);
+            let filmed = (camera && !unseeable)
                 .then(|| w.call_video.participant_frames.get(&person.id))
                 .flatten();
-            let content = if let Some(picture) = filmed {
+            let content = if unseeable {
+                note(camera_status())
+            } else if let Some(picture) = filmed {
                 stream_frame(picture)
             } else if let Some(watching) = streaming {
                 stop = Some(person.id.clone());
@@ -321,7 +338,12 @@ pub fn tile(
                         look.raised,
                     ))
             };
-            let ground = if filmed.is_some() || streaming.is_some() {
+            let content = if camera && !person.local {
+                popout::watch_camera(w, &person.id, content)
+            } else {
+                content
+            };
+            let ground = if filmed.is_some() || unseeable || streaming.is_some() {
                 rgb(0x000000)
             } else {
                 look.raised

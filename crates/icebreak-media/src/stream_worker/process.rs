@@ -90,13 +90,14 @@ pub(super) fn start(
 }
 
 impl Process {
+    /// Its standard input, for a job that takes more than lines.
+    pub(super) fn input(&mut self) -> Result<&mut ChildStdin> {
+        self.stdin.as_mut().context("the stream worker has stopped")
+    }
+
     pub(super) fn tell(&mut self, control: &Control) -> Result<()> {
         let line = serde_json::to_string(control)?;
-        let stdin = self
-            .stdin
-            .as_mut()
-            .context("the stream worker has stopped")?;
-        writeln!(stdin, "{line}").context("could not reach the stream worker")?;
+        writeln!(self.input()?, "{line}").context("could not reach the stream worker")?;
         Ok(())
     }
 }
