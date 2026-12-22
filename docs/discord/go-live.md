@@ -562,19 +562,50 @@ sharing in another channel joins it first, once asked, and watches once the
 call is connected; Discord drops a watch sent before. The stream's sound, Opus
 on the streamer's audio SSRC, is DAVE-decrypted as audio and played by the
 worker through `audio_io.rs` on the call's speakers (`stream_audio::Player`),
-about 100 ms queued there. Before that a playout (`stream_audio/player/playout.rs`)
-puts the frames in sequence order, starting once 60 ms waits (or 100 ms after a
-lone frame), and plays 20 ms a turn: a missing packet is waited for 60 ms, then
-made up from the next packet's forward error correction or Opus's concealment,
-and after 100 ms missing in a row silence plays until sound comes again. It
-holds at most 200 ms of sound, so a stall or a sender running fast never turns
-into lasting delay: what waited through a stall is dropped, and with frames to
-spare for a second, one quiet frame goes unheard. A packet longer than 20 ms
-plays over as many turns as it takes. Being deafened silences it, which Icebreak tells the worker
-with a `hear` control. Icebreak's workers play as "Icebreak", which sharing
-leaves out, so a stream you watch never reaches one you share. Watching a
-stream from Discord's own client works: H264 with DAVE. Discord's client shows
-Icebreak's stream at 1080p with its sound, without the call's.
+on a thread raised as a [call's are](voice.md). Being deafened silences it,
+which Icebreak tells the worker with a `hear` control. Icebreak's workers
+play as "Icebreak", which sharing leaves out, so a stream you watch never
+reaches one you share. Watching a stream from Discord's own client works: H264
+with DAVE. Discord's client shows Icebreak's stream at 1080p with its sound,
+without the call's.
+
+A playout (`stream_audio/player/playout.rs`) puts the sound's frames in
+sequence order and plays 20 ms a turn into a short queue at the speakers. Both
+waits start low and follow the link and the machine:
+
+- The playout starts once 40 ms waits, or 100 ms after a lone frame. More than
+  80 ms waiting as it starts piled up while the speakers opened or while sound
+  had stopped, and all but the newest 40 ms is dropped.
+- A packet that isn't there is waited for as long as the speakers still hold
+  sound, to 10 ms before they run out. Then, if nothing has come, 20 ms is made
+  up with Opus's concealment and the playhead stays, as a call's playout does:
+  the packet still plays when it comes, and everything after it has that much
+  longer to. A packet with later ones waiting behind it is waited for 60 ms at
+  most, then made up from the next packet's forward error correction or by
+  concealment, and if it comes after that, one turn is stretched the same way.
+  After 100 ms missing in a row silence plays until sound comes again.
+- Once nothing has been stretched for 5 s and frames have kept coming more
+  than 20 ms before they were needed for a whole second, one quiet frame goes
+  unheard, or after 5 s more any frame, fading into the next over 5 ms. With
+  four or more frames to spare one goes each second at once.
+- The speakers are asked to keep 40 ms (`player/pacing.rs`). If they run dry,
+  which is this thread or the sound server being late rather than the link,
+  they keep 20 ms more, up to 100 ms, and after 30 s without that 20 ms less.
+  The stream stays open and nothing queued is dropped: PulseAudio takes the
+  new size on the live stream (`audio_io/pulse/playback.rs`), and on Windows
+  and through cpal it's how much the player fills. A queue fills only with
+  sound that's already there, so while they keep more, the playout leaves
+  that much more ahead of them before it counts a frame as to spare.
+- The playout holds at most 200 ms, so a stall or a sender running fast never
+  turns into lasting delay, and what waited through a stall of 300 ms is
+  dropped. A packet longer than 20 ms plays over as many turns as it takes.
+
+With `ICEBREAK_LOG=debug` the worker logs every 5 s what the sound did (`stream
+sound played`): the mean wait in the playout (`held_ms`) and at the speakers
+(`queued_ms`), the queue asked for, the times the speakers ran dry, and the
+frames made up, late and dropped. The ignored test `a_streams_sound_delay`
+(`player/tests/device.rs`) measures the delay on a private sound server
+against a recording of it.
 
 A watched stream's sound leads and its picture follows. Each SSRC's RTCP sender
 report says what its RTP clock read at a wall-clock (NTP) time, which puts the
@@ -582,9 +613,11 @@ report says what its RTP clock read at a wall-clock (NTP) time, which puts the
 (`av_timing::StreamClocks`). After each 20 ms turn the player says which sample
 will be heard when, counting what's still queued for the speakers. For each
 picture the worker reads its skew against the sound audible then: positive is
-the picture ahead. One more than 80 ms behind is decoded, which the ones after
-it need, but not shown when a newer one already waits. The last one always
-shows, so a screen that then stands still is never left at an older picture. No picture is held back for the sound. A run of late
+the picture ahead. It's read as the picture comes, so what's seen is ahead by
+less: by the time it takes to decode and show. One more than 80 ms behind is
+decoded, which the ones after it need, but not shown when a newer one already
+waits. The last one always shows, so a screen that then stands still is never
+left at an older picture. No picture is held back for the sound. A run of late
 pictures is skipped for at most a second: skipping is for a clump that came
 through at once after a lost packet, and pictures still late after that are how
 the stream arrives (a sender whose picture trails its sound, say), so they're

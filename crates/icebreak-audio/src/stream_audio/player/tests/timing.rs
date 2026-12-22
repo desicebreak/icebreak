@@ -39,12 +39,14 @@ fn keeps_at_most_most_frames_and_plays_the_newest() {
     push_tones(&mut playout, &opus, 0, 7, now);
     assert_eq!(playout.waiting.len(), MOST, "the oldest went");
     assert_eq!(playout.waiting.front().map(|frame| frame.sequence), Some(5));
+    // All of that piled up before sound started: only what starts it is kept,
+    // the newest.
     assert_eq!(playout.next(now), PLAYING);
     assert_eq!(
         playout.waiting.front().map(|frame| frame.sequence),
-        Some(6),
-        "and what plays is the newest ten"
+        Some((MOST + 5 - START + 1) as u16),
     );
+    assert_eq!(playout.counts.skipped, (MOST - START) as u64);
 }
 
 #[test]
@@ -184,9 +186,10 @@ fn a_bound_drops_the_sound_that_came_early_not_the_playhead() {
     let opus = tones(&mut encoder, MOST + 6);
     let mut playout = Playout::new().unwrap();
     let now = Instant::now();
-    push_tones(&mut playout, &opus[..MOST], 0, 7, now);
-    assert_eq!(playout.next(now), PLAYING, "ten frames start it");
+    push_tones(&mut playout, &opus[..START], 0, 7, now);
+    assert_eq!(playout.next(now), PLAYING, "two frames start it");
     assert_eq!(playout.next, Some(1), "and the playhead is at the second");
+    push_tones(&mut playout, &opus[START..MOST], START as u16, 7, now);
     // Six more come before its turn: the ones furthest ahead are the
     // sound that came too early to play in time, so they're the ones to
     // go, and the playhead's own packet is never one of them.

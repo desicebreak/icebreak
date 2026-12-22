@@ -8,7 +8,13 @@
 //! [`super::set_windows_effects`] changes. While no device opens at all, the
 //! stream keeps time with silence.
 
-use std::time::{Duration, Instant};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
 
 use anyhow::Result;
 
@@ -135,6 +141,9 @@ pub struct LastingOutput<S: Sample> {
     lasting: Lasting<Output<S>>,
     channels: u16,
     rate: u32,
+    /// What adjustable speakers keep queued, in microseconds, which they
+    /// open with again.
+    queue: Arc<AtomicU64>,
 }
 
 impl<S: Sample> LastingOutput<S> {
@@ -152,7 +161,51 @@ impl<S: Sample> LastingOutput<S> {
             lasting: Lasting::open(speaker, true, name, Box::new(open), super::endpoint)?,
             channels,
             rate,
+            queue: Arc::default(),
         })
+    }
+
+    /// As [`LastingOutput::open`] keeping `queue`, which
+    /// [`LastingOutput::resize`] changes while it plays, up to `most`.
+    #[cfg_attr(
+        not(feature = "discord"),
+        allow(dead_code, reason = "only Discord uses it")
+    )]
+    pub fn open_adjustable(
+        speaker: Option<&str>,
+        name: &'static str,
+        rate: u32,
+        channels: u16,
+        queue: Duration,
+        most: Duration,
+    ) -> Result<Self> {
+        let kept = Arc::new(AtomicU64::new(queue.as_micros() as u64));
+        let asked = kept.clone();
+        let open = move |speaker: Option<&str>| {
+            let queue = Duration::from_micros(asked.load(Ordering::Relaxed));
+            Output::open_adjustable(speaker, name, rate, channels, queue, most)
+        };
+        Ok(Self {
+            lasting: Lasting::open(speaker, true, name, Box::new(open), super::endpoint)?,
+            channels,
+            rate,
+            queue: kept,
+        })
+    }
+
+    /// Changes what adjustable speakers keep queued, as [`Output::resize`].
+    #[cfg_attr(
+        not(feature = "discord"),
+        allow(dead_code, reason = "only Discord uses it")
+    )]
+    pub fn resize(&mut self, queue: Duration) {
+        self.queue
+            .store(queue.as_micros() as u64, Ordering::Relaxed);
+        if let Some(stream) = self.lasting.stream.as_mut()
+            && let Err(error) = stream.resize(queue)
+        {
+            self.lasting.lost(&error);
+        }
     }
 
     /// Queues interleaved samples to play, as [`Output::write`]; while no

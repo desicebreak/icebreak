@@ -249,6 +249,12 @@ fn failing(queue: &Arc<Queue>) -> impl FnMut(cpal::Error) + Send + use<> {
     }
 }
 
+/// How much waits for a device that holds two periods itself, so the whole is
+/// `queue`.
+fn waiting(queue: Duration) -> Duration {
+    queue.saturating_sub(PERIOD * 2).max(PERIOD * 2)
+}
+
 pub struct Output {
     queue: Arc<Queue>,
     _stream: Stream,
@@ -263,11 +269,7 @@ impl Output {
         queue: Option<Duration>,
     ) -> Result<Self> {
         let (device, host) = device(speaker, true)?;
-        // The device holds two periods, so the whole is what was asked.
-        let waiting = queue.map_or(SOUND_QUEUE, |queue| {
-            queue.saturating_sub(PERIOD * 2).max(PERIOD * 2)
-        });
-        let queue = Arc::new(Queue::new(format, waiting));
+        let queue = Arc::new(Queue::new(format, queue.map_or(SOUND_QUEUE, waiting)));
         let stream = open_stream(format, PERIOD, |config, sample_format| {
             let failed = failing(&queue);
             let queue = queue.clone();
@@ -290,6 +292,26 @@ impl Output {
             _stream: stream,
             _host: host,
         })
+    }
+
+    /// As [`Self::open`] keeping `queue`, which [`Self::resize`] changes up
+    /// to `most`.
+    pub fn open_adjustable(
+        speaker: Option<&str>,
+        name: &'static str,
+        format: Format,
+        queue: Duration,
+        most: Duration,
+    ) -> Result<Self> {
+        let output = Self::open(speaker, name, format, Some(most))?;
+        output.resize(queue)?;
+        Ok(output)
+    }
+
+    /// Keeps `queue` queued from here on.
+    pub fn resize(&self, queue: Duration) -> Result<()> {
+        self.queue.keep(waiting(queue));
+        Ok(())
     }
 
     pub fn write(&self, bytes: &[u8]) -> Result<()> {

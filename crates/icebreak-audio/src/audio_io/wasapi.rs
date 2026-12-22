@@ -325,6 +325,27 @@ impl Output {
         })
     }
 
+    /// As [`Self::open`] keeping `queue`, which [`Self::resize`] changes up
+    /// to `most`.
+    pub fn open_adjustable(
+        speaker: Option<&str>,
+        name: &'static str,
+        format: Format,
+        queue: Duration,
+        most: Duration,
+    ) -> Result<Self> {
+        let mut output = Self::open(speaker, name, format, Some(most))?;
+        output.resize(queue)?;
+        Ok(output)
+    }
+
+    /// Keeps `queue` queued from here on: a shorter one plays down to it.
+    pub fn resize(&mut self, queue: Duration) -> Result<()> {
+        let frames = self.stream.format.bytes(queue) / self.stream.format.frame_bytes();
+        self.queue = (frames as u32).clamp(1, self.stream.buffer);
+        Ok(())
+    }
+
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
         com();
         let frame_bytes = self.stream.format.frame_bytes();

@@ -26,6 +26,8 @@ struct State {
     /// Where the oldest byte is.
     head: usize,
     len: usize,
+    /// The most that may wait to play, of what the ring has room for.
+    keep: usize,
     /// How long after the callback what it takes is heard.
     latency: Duration,
     /// Why the device's stream ended.
@@ -36,12 +38,14 @@ impl Queue {
     pub fn new(format: Format, capacity: Duration) -> Self {
         // Whole frames, and room for at least a couple.
         let frames = format.bytes(capacity) / format.frame_bytes();
+        let bytes = frames.max(2) * format.frame_bytes();
         Self {
             format,
             state: Mutex::new(State {
-                ring: vec![0; frames.max(2) * format.frame_bytes()].into(),
+                ring: vec![0; bytes].into(),
                 head: 0,
                 len: 0,
+                keep: bytes,
                 latency: Duration::ZERO,
                 failed: None,
             }),
@@ -79,14 +83,24 @@ impl Queue {
 
     // The caller's side of playback.
 
-    /// Queues `bytes`, waiting while the ring is full.
+    /// Keeps `queue` waiting to play from here on, up to the capacity: a
+    /// shorter one plays down to it.
+    pub fn keep(&self, queue: Duration) {
+        let frames = self.format.bytes(queue) / self.format.frame_bytes();
+        let mut state = self.lock();
+        state.keep = (frames.max(2) * self.format.frame_bytes()).min(state.ring.len());
+        drop(state);
+        self.changed.notify_all();
+    }
+
+    /// Queues `bytes`, waiting while the queue is full.
     pub fn write(&self, mut bytes: &[u8]) -> Result<()> {
         let mut state = self.lock();
         while !bytes.is_empty() {
             if let Some(why) = &state.failed {
                 bail!("{why}");
             }
-            let room = state.ring.len() - state.len;
+            let room = state.keep.saturating_sub(state.len);
             if room == 0 {
                 state = self.wait(state)?;
                 continue;

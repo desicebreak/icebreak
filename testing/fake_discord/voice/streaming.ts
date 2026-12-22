@@ -39,6 +39,13 @@ export function setStreamLag(ms: number) {
   streamLag = ms;
 }
 
+/** Each packet of a watched stream's sound is held back by up to this many
+ *  milliseconds, a different time each, as a link's jitter does. */
+let streamJitter = 0;
+export function setStreamJitter(ms: number) {
+  streamJitter = ms;
+}
+
 /** An RTCP sender report: `ssrc`'s clock read `rtp` at `at`, in Unix
  *  milliseconds. */
 function senderReport(ssrc: number, rtp: number, at: number) {
@@ -150,18 +157,30 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
   // testing/fixtures' recording goes at 10 frames a second, as tests
   // expect; a camera at 30, and an env's video at the rate it was made at.
   const fps = camera ? 30 : (watcher.recording?.fps ?? 10);
-  // Which 100 ms of sound comes next: one each tick at 10 frames a second.
+  // Which 20 ms frame of sound is timed next.
   let sound = 0;
   // When the stream's clocks read zero.
   const began = Date.now();
+  // A frame of Bob's sound, silence, as plain RTP like a call's audio.
+  const sendSound = (frame: number, number: number) => {
+    const header = Buffer.alloc(12);
+    header[0] = 0x80;
+    header[1] = 120;
+    header.writeUInt16BE(number & 0xffff, 2);
+    header.writeUInt32BE((frame * 960) >>> 0, 4);
+    header.writeUInt32BE(ssrc - 1, 8);
+    toViewer(sealRtp(Buffer.concat([header, OPUS_SILENCE]), key, counter++, 12));
+    watcher.soundsSent++;
+  };
   watcher.timer = setInterval(() => {
     const timestamp = frame * (90000 / fps);
-    // A stream's sender reports, one a second for its picture and its sound.
-    // Each tick's sound was heard in the 100 ms before it.
+    // A stream's sender reports, one a second for its picture and its sound:
+    // each says what its clock reads now, so a picture and the sound captured
+    // with it are stamped with the same time.
     if (watcher.stream !== "call" && frame % Math.round(fps) === 0) {
-      const picture = senderReport(ssrc, timestamp, began + (frame * 1000) / fps - streamLag);
-      toViewer(sealRtp(picture, key, counter++, 8));
-      toViewer(sealRtp(senderReport(ssrc - 1, sound * 5 * 960, began + sound * 100 - 100), key, counter++, 8));
+      const now = Date.now();
+      toViewer(sealRtp(senderReport(ssrc, timestamp, now - streamLag), key, counter++, 8));
+      toViewer(sealRtp(senderReport(ssrc - 1, (now - began) * 48, now), key, counter++, 8));
     }
     const recorded = watcher.recording ?? recordings;
     if (watcher.codec === "vp8") {
@@ -225,21 +244,13 @@ export function streamTo(ws: Socket, key: Buffer, ssrc: number, watcher = watche
       });
     }
     watcher.framesSent++;
-    // Each 100 ms of sound from Bob's audio SSRC, just before his video's:
-    // five Opus frames of silence, plain RTP as a call's audio goes, as the
-    // frames reach it. A camera has no sound of its own.
-    const due = watcher.stream === "call" ? 0 : Math.floor(((frame + 1) * 10) / fps) - sound;
-    for (let block = 0; block < due; block++, sound++) {
-      for (let index = 0; index < 5; index++) {
-        const header = Buffer.alloc(12);
-        header[0] = 0x80;
-        header[1] = 120;
-        header.writeUInt16BE(soundSequence++ & 0xffff, 2);
-        header.writeUInt32BE((sound * 5 + index) * 960, 4);
-        header.writeUInt32BE(ssrc - 1, 8);
-        toViewer(sealRtp(Buffer.concat([header, OPUS_SILENCE]), key, counter++, 12));
-        watcher.soundsSent++;
-      }
+    // Bob's audio SSRC sends a frame of sound every 20 ms, once the frame's
+    // sound is over: those of the next tick are timed here. A camera has no
+    // sound of its own.
+    const due = watcher.stream === "call" ? 0 : (Date.now() - began + 1000 / fps) / 20;
+    for (; sound + 1 <= due; sound++) {
+      const wait = began + (sound + 1) * 20 - Date.now() + Math.random() * streamJitter;
+      setTimeout(sendSound, Math.max(0, wait), sound, soundSequence++);
     }
     frame++;
   }, 1000 / fps);

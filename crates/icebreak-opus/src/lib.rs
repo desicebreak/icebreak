@@ -142,7 +142,7 @@ impl Decoder {
 pub mod playout;
 mod surplus;
 
-pub use playout::Playout;
+pub use playout::{Playout, SPLICE, splice};
 pub use surplus::Surplus;
 
 #[cfg(test)]

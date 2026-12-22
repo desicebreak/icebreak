@@ -32,6 +32,10 @@ impl Output {
         }
     }
 
+    pub fn resize(&mut self, queue: Duration) {
+        self.queue = queue;
+    }
+
     pub fn write(&mut self, bytes: &[u8]) {
         let now = Instant::now();
         self.played = self.played.max(now) + length(bytes.len(), self.format);
