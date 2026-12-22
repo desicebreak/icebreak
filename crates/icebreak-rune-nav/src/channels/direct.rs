@@ -118,16 +118,8 @@ pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
     with_presence(face, &w.look, 32., room.presence, ring)
 }
 
-/// A conversation's name, styled and tagged as its person has them.
-fn title(w: &Window, room: &ChatRoom, name: El) -> El {
-    let name = match room
-        .style
-        .as_ref()
-        .filter(|_| w.prefs.flag("name_styles", true))
-    {
-        Some(style) => styled(name, style.colors()),
-        None => name,
-    };
+/// A conversation's name with its person's server tag.
+fn tagged(w: &Window, room: &ChatRoom, name: El) -> El {
     let Some(tag) = room
         .tag
         .as_ref()
@@ -146,14 +138,23 @@ fn title(w: &Window, room: &ChatRoom, name: El) -> El {
 pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: bool) -> El {
     let look = &w.look;
     let size = if room.direct { 15. } else { 16. };
-    let name = text(&room.name)
-        .font(rune::TextStyle::new(size, if unread { 600. } else { 500. }))
+    let style = room
+        .style
+        .as_ref()
+        .filter(|_| room.direct && w.prefs.flag("name_styles", true));
+    let font = style.map_or(11, |style| style.font);
+    let type_style = rune::TextStyle::new(size, if unread { 600. } else { 500. });
+    let name = icebreak_rune_kit::fonts::name_text(font, &room.name, type_style)
         .color(ink)
         .truncate();
     if !room.direct {
         return name.grow(1.);
     }
-    let name = title(w, room, name);
+    let name = match style {
+        Some(style) => styled(name, style.colors()),
+        None => name,
+    };
+    let name = tagged(w, room, name);
     let status = if room.person.is_none()
         && room
             .capabilities
