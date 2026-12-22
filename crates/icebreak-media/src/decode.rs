@@ -2,6 +2,7 @@
 //! through native/decode.c; AV1 with
 //! dav1d, through native/av1.c; and H265 with the HEVC decoder of
 //! vendor/ffmpeg-src's FFmpeg, through native/hevc.c, where it's built.
+//! iOS decodes VP8 alone here.
 
 use std::ffi::{c_int, c_uchar, c_uint};
 
@@ -34,6 +35,10 @@ unsafe extern "C" {
         picture: *mut RawPicture,
     ) -> c_int;
     fn icebreak_decoder_free(decoder: *mut Raw);
+}
+
+#[cfg(dav1d)]
+unsafe extern "C" {
     fn icebreak_av1_new(threads: c_uint) -> *mut Raw;
     fn icebreak_av1_decode(
         decoder: *mut Raw,
@@ -63,9 +68,13 @@ type FreeFn = unsafe extern "C" fn(*mut Raw);
 /// everywhere, H265 only where FFmpeg's HEVC decoder is built in with its
 /// assembly, on Windows and Linux x86-64. aarch64's is built without, which
 /// makes H265 cost several times H264, so it plays only files there. Android
-/// has only AV1: its libwebrtc has no FFmpeg for the others.
+/// has only AV1: its libwebrtc has no FFmpeg for the others. iOS has only VP8:
+/// its libwebrtc has no FFmpeg either, and no codec but VP8 runs in software
+/// on a phone.
 pub const DECODES: &[Codec] = if cfg!(target_os = "android") {
     &[Codec::Av1]
+} else if cfg!(target_os = "ios") {
+    &[Codec::Vp8]
 } else if cfg!(all(hevcdec, not(target_arch = "aarch64"))) {
     &[Codec::Av1, Codec::H265, Codec::H264, Codec::Vp8]
 } else {
@@ -126,12 +135,15 @@ impl Decoder {
             // Not in DECODES, so Discord sends this viewer H264.
             #[cfg(not(hevcdec))]
             Codec::H265 => bail!("this build of Icebreak can't decode H265"),
+            #[cfg(dav1d)]
             Codec::Av1 => (
                 // SAFETY: plain values.
                 unsafe { icebreak_av1_new(threads) },
                 icebreak_av1_decode,
                 icebreak_av1_free,
             ),
+            #[cfg(not(dav1d))]
+            Codec::Av1 => bail!("this build of Icebreak can't decode AV1"),
             Codec::Vp9 => bail!("VP9 decodes only on a GPU"),
         };
         if raw.is_null() {

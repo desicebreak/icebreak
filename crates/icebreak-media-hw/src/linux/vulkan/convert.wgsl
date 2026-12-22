@@ -2,6 +2,8 @@
 // sampled to the stream's size, as the NV12 a video encoder takes
 // (BT.601, limited range, as VA-API's VideoProc makes it and viewers
 // assume of a stream that doesn't say), or as RGBA for Discord's preview.
+// Built with `sdr.wgsl`, which shows an RGB picture as it is, or with
+// `tonemap.wgsl`, which brings an HDR one to SDR: `shown` is theirs.
 // The output is a buffer of 32-bit words, four bytes to a word: NV12's
 // luma rows, then its interleaved chroma rows, each `coded.x` bytes.
 
@@ -16,6 +18,10 @@ struct Sizes {
     // half-size U and V; 3 I420's luma, with `halves` its U and `thirds`
     // its V.
     kind: u32,
+    // For `tonemap.wgsl`: the picture's peak, SDR white being 1, and whether
+    // its primaries are BT.2020's.
+    peak: f32,
+    wide: u32,
 }
 
 @group(0) @binding(0) var source: texture_2d<f32>;
@@ -30,7 +36,7 @@ fn rgb(x: u32, y: u32) -> vec3<f32> {
     let pixel = min(vec2<u32>(x, y), sizes.visible - vec2<u32>(1u, 1u));
     let at = (vec2<f32>(pixel) + vec2<f32>(0.5, 0.5)) / vec2<f32>(sizes.visible);
     if (sizes.kind == 0u) {
-        return textureSampleLevel(source, filtered, at, 0.0).rgb;
+        return shown(textureSampleLevel(source, filtered, at, 0.0).rgb);
     }
     let bright = textureSampleLevel(source, filtered, at, 0.0).r;
     var uv: vec2<f32>;

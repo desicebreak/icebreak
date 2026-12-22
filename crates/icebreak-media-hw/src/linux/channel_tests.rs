@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
+use crate::frame::Color;
 
 /// A memfd stands in for a DMA-BUF: any file crosses the socket alike.
 fn buffer(id: u64) -> Arc<DmabufBuffer> {
@@ -12,6 +13,7 @@ fn buffer(id: u64) -> Arc<DmabufBuffer> {
         fourcc: crate::frame::DRM_FORMAT_NV12,
         width: 64,
         height: 48,
+        color: Color::pq(Some(1000)),
         planes: vec![
             DmabufPlane {
                 fd,
@@ -56,6 +58,7 @@ fn pictures_cross_with_their_buffers_once() {
     let first = receiver.take().unwrap().expect("a picture");
     assert_eq!(first.buffer.id, 1);
     assert_eq!((first.buffer.width, first.buffer.height), (64, 48));
+    assert_eq!(first.buffer.color, a.color);
     assert_eq!(first.buffer.planes[1].offset, 64 * 48);
     // The same file, not a copy.
     assert_eq!(inode(&first.buffer.planes[0].fd), inode(&a.planes[0].fd));

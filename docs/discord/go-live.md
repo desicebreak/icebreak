@@ -111,7 +111,8 @@ On Linux every share is encoded on a GPU (`stream_worker::gpu_share`),
 whether or not "Encode streams with the GPU" is on, the test patterns'
 too: Linux builds have no x264 and no FFmpeg of their own. In a Wayland session
 the worker asks the screen cast portal itself (ashpd) and takes the
-pictures from PipeWire as DMA-BUFs, with no picture on the CPU; on X11 the
+pictures from PipeWire as DMA-BUFs, with no picture on the CPU, an HDR
+screen's [tone mapped to SDR](../client/video.md#hdr-screens) on the GPU; on X11 the
 server's pictures in shared memory are copied to the GPU once, as a
 camera's are. The GPU converts, scales and encodes them. It tries Vulkan
 Video, then VA-API, on the GPU the window draws on, then on another GPU;
@@ -434,7 +435,7 @@ draws on, decoded in hardware; a worker with none, or whose window draws on
 the CPU, offers no video and plays only the sound, and the tile says why
 ([video on the GPU](../client/video.md)). Off Linux it offers AV1, H265,
 H264 and VP8, decoded on the CPU (H265 only where it's built with its
-assembly, on Windows x86-64). It
+assembly, on Windows x86-64; an iOS build offers VP8 alone). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
 The first media packet starts the sequence. Padding can't start it, and
@@ -532,9 +533,35 @@ leaves out, so a stream you watch never reaches one you share. Watching a
 stream from Discord's own client works: H264 with DAVE. Discord's client shows
 Icebreak's stream at 1080p with its sound, without the call's.
 
+A watched stream's sound leads and its picture follows. Each SSRC's RTCP sender
+report says what its RTP clock read at a wall-clock (NTP) time, which puts the
+90 kHz picture and the 48 kHz sound on one timeline
+(`av_timing::StreamClocks`). After each 20 ms turn the player says which sample
+will be heard when, counting what's still queued for the speakers. For each
+picture the worker reads its skew against the sound audible then: positive is
+the picture ahead. One more than 80 ms behind is decoded, which the ones after
+it need, but not shown when a newer one already waits. The last one always
+shows, so a screen that then stands still is never left at an older picture. No picture is held back for the sound. A run of late
+pictures is skipped for at most a second: skipping is for a clump that came
+through at once after a lost packet, and pictures still late after that are how
+the stream arrives (a sender whose picture trails its sound, say), so they're
+shown until one is in time again, rather than freezing the stream.
+The skew is unknown, and nothing is skipped, while either SSRC
+has sent no report in 5 s, while no sound has played for 250 ms (a silent
+stream, being deafened, the volume at zero) or while the two clocks are over 10
+s apart, as after one began again. Reports are kept by SSRC, so a new SSRC is
+unknown until it reports. The first picture always shows. Icebreak's own stream
+reports the timestamp of the frame it sent last as the time of the report, so
+its picture reads as ahead by that frame's encoding and pacing time: the error
+shows a late picture rather than skips one. With `ICEBREAK_LOG=debug` the
+worker logs the skew and the pictures skipped (`the stream's picture against
+its sound`). How this looks on a real stream, and whether the lips match,
+hasn't been checked.
+
 The fake server (`testing/fake_discord.ts`) checks what a stream sends, without
-DAVE, and streams its recordings to viewers; its header lists the controls
-that add a viewer or change a stream's codec.
+DAVE, and streams its recordings to viewers, with sender reports for their
+picture and sound; its header lists the controls that add a viewer, change a
+stream's codec or make its picture lag its sound.
 
 ## Choosing the H264 encoder
 
