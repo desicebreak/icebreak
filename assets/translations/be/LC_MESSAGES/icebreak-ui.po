@@ -1685,7 +1685,7 @@ msgstr "Папярэдні прагляд камеры"
 msgid "CAMERAS"
 msgstr "КАМЕРЫ"
 
-#: crates/icebreak-rune-calls/src/call/dm.rs crates/icebreak-rune-composer/src/commands.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/chrome/modal.rs crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/requests.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-plugins-ui/src/safe_mode.rs crates/icebreak-rune-server-admin/src/channel_settings/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/ownership.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/about.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-settings/src/signin/authenticator.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
+#: crates/icebreak-rune-calls/src/call/dm.rs crates/icebreak-rune-composer/src/commands.rs crates/icebreak-rune-composer/src/composer_tools.rs crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-composer/src/new_thread.rs crates/icebreak-rune-kit/src/chrome/modal.rs crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/requests.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-plugins-ui/src/safe_mode.rs crates/icebreak-rune-server-admin/src/channel_settings/dialogs.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/create.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_dialogs/join.rs crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/integrations.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/ownership.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-server-admin/src/server_settings/roles/mod.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/settings/about.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/plugins/detail.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/interaction_modals.rs crates/icebreak-rune-timeline/src/message_extras.rs crates/icebreak-rune-timeline/src/report/mod.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Cancel"
 msgstr "Скасаваць"
 
@@ -2093,7 +2093,7 @@ msgstr "Поўны"
 msgid "Confirm"
 msgstr "Пацвердзіць"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Confirm on your phone"
 msgstr "Пацвердзіце на тэлефоне"
 
@@ -2125,7 +2125,7 @@ msgstr "Злучаны на іншым кліенце"
 msgid "Connecting to {}'s stream..."
 msgstr "Падключэнне да трансляцыі карыстальніка {}..."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "Злучэнне..."
 
@@ -2853,6 +2853,10 @@ msgstr "Discord адпраўляе код на ваш тэлефон."
 msgid "Discord keeps it for all your devices."
 msgstr "Discord захоўвае гэта для ўсіх вашых прылад."
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Discord may treat a password sign-in from another app as suspicious and ask you to confirm by email or reset your password."
+msgstr "Discord можа палічыць уваход з паролем з іншай праграмы падазроным і папрасіць пацвердзіць яго праз электронную пошту або скінуць пароль."
+
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs
 msgid "Discord no longer trusts this link. Remove it and link the account again."
 msgstr "Discord больш не давярае гэтай прывязцы. Выдаліце яе і прывяжыце ўліковы запіс зноў."
@@ -3125,6 +3129,10 @@ msgstr "Уплыў на"
 msgid "Either way, your phone gets notifications while you're away."
 msgstr "Так ці інакш, на ваш тэлефон прыходзяць апавяшчэнні, пакуль вас няма."
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "EMAIL OR PHONE NUMBER"
+msgstr "ЭЛЕКТРОННАЯ ПОШТА АБО НУМАР ТЭЛЕФОНА"
+
 #: crates/icebreak-fluxer/src/network.rs
 msgid "Email or username"
 msgstr "Эл. пошта або імя карыстальніка"
@@ -3233,7 +3241,7 @@ msgstr "Увядзіце выканаўчую сістэму і імя да 128 
 msgid "Enter an executable or a name, without line breaks."
 msgstr "Увядзіце выканаўчую або імя, без перарываў радкоў."
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter one of your 8-digit backup codes. Each works only once."
 msgstr "Уведайце адзін з васьмізначных кодаў рэзервовага запісу."
 
@@ -3241,7 +3249,7 @@ msgstr "Уведайце адзін з васьмізначных кодаў р�
 msgid "ENTER SERVER NAME"
 msgstr "УВЯДЗІЦЕ НАЗВУ СЕРВЕРА"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter the 6-digit code Discord sent to {}."
 msgstr "Уведайце 6-значны код Discord, адпраўлены ў {}."
 
@@ -3249,9 +3257,13 @@ msgstr "Уведайце 6-значны код Discord, адпраўлены ў 
 msgid "Enter the 6-digit code from your authenticator app."
 msgstr "Уведайце 6-значны код з вашага аптымізатара."
 
-#: crates/icebreak-rune-settings/src/signin/authenticator.rs
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Enter the code from your authenticator app or a backup code."
 msgstr "Увядзіце код з праграмы аўтэнтыфікацыі або рэзервовы код."
+
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Enter the code from your phone."
+msgstr "Увядзіце код з тэлефона."
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Enter your password."
@@ -3615,6 +3627,10 @@ msgstr "на {} хв"
 msgid "For {} minutes"
 msgstr "На {} хв"
 
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Forgot your password?"
+msgstr "Забылі пароль?"
+
 #: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-timeline/src/actions/toolbar.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Forward"
 msgstr "Пераслаць"
@@ -3743,7 +3759,7 @@ msgstr "Атрымаць вечарыну пачынаецца загружаю�
 msgid "Get the party started by uploading an emoji"
 msgstr "Пачніце вечарыну загружаючы эмодзі"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Getting a code..."
 msgstr "Атрымаць код..."
 
@@ -4019,6 +4035,10 @@ msgstr "Icebreak не магу прачытаць гэты мікрафон. П�
 msgid "Icebreak can't show this part of the message yet."
 msgstr "Icebreak не можа паказаць гэтую частку паведамлення яшчэ."
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "Icebreak can't use security keys or passkeys. Confirm another way, or sign in with the QR code."
+msgstr "Icebreak не можа выкарыстоўваць ключы бяспекі або ключы доступу. Пацвердзіце іншым спосабам або ўвайдзіце праз QR-код."
+
 #: src/keybinds/watcher.rs
 msgid "Icebreak can't watch keys in other apps on this system yet"
 msgstr "Icebreak пакуль не можа сачыць за клавішамі ў іншых праграмах у гэтай сістэме"
@@ -4071,7 +4091,7 @@ msgstr "Icebreak па-за сеткай"
 msgid "Icebreak isn't detecting any input from your mic."
 msgstr "Icebreak не выяўляе ніякіх ўваходаў з вашага мікрафона."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Icebreak keeps your login in the system keyring, and none is running. It can keep it in a file that only your user can read instead."
 msgstr "Icebreak захоўвае ваш уваход у сістэмным звязку ключоў, але ён не запушчаны. Замест гэтага ён можа захоўваць яго ў файле, які можа чытаць толькі ваш карыстальнік."
 
@@ -4106,6 +4126,10 @@ msgstr "Icebreak пераходзіць на працэсар, калі ён р�
 #: crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Icebreak theme"
 msgstr "Icebreak тэма"
+
+#: crates/icebreak-rune-settings/src/signin.rs
+msgid "Icebreak will keep your login in a file that only your user can read. Enter your password again."
+msgstr "Icebreak захавае даныя для ўваходу ў файле, які можа чытаць толькі ваш карыстальнік. Увядзіце пароль яшчэ раз."
 
 #: crates/icebreak-rune-settings/src/updates.rs
 msgid "Icebreak {} is available"
@@ -4543,7 +4567,7 @@ msgstr "Захоўвайце дазволы"
 msgid "Keep Editing"
 msgstr "Працягнуць рэдагаванне"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Keep it in a file"
 msgstr "Захоўваць у файле"
 
@@ -4726,6 +4750,10 @@ msgstr "Спачатку прывяжыце ўліковы запіс Discord."
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "Link again"
 msgstr "Прывязаць зноў"
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "Link your Discord account to Icebreak."
+msgstr "Прывяжыце свой уліковы запіс Discord да Icebreak."
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
 msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
@@ -5687,7 +5715,7 @@ msgstr "Спалучэнне клавіш не зададзена"
 msgid "No keybind set"
 msgstr "спалучэнне клавіш не зададзена"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "No keyring is running"
 msgstr "Звязак ключоў не запушчаны"
 
@@ -6231,7 +6259,7 @@ msgstr "Адкрыць у поўным выглядзе"
 msgid "Open in split view"
 msgstr "Адкрыць у раздзеленым выглядзе"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Open it again"
 msgstr "Адкрыйце яго зноў"
 
@@ -6339,7 +6367,7 @@ msgstr "Старонка {0} {1}"
 msgid "Partnered or Verified servers must reach out to the Community team for ownership transfer requests. However, our Partner and Verified Server Programs are currently paused and not able to handle any requests."
 msgstr "Партнерскія або Вэрыфікаваныя серверы павінны звяртацца да каманды Камунаты для запытаў у перадачу ўласнасці."
 
-#: crates/icebreak-matrix/src/chat/network.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-matrix/src/chat/network.rs
 msgid "PASSWORD"
 msgstr "ПАРОЛЬ"
 
@@ -7110,7 +7138,7 @@ msgstr "Выберыце па меншай меры адзін."
 msgid "Required. Choose one."
 msgstr "Абавязкова. Выберыце адзін варыянт."
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Resend Code"
 msgstr "Адпраўляйце код"
 
@@ -7290,7 +7318,7 @@ msgstr "Рэкамендаваць..."
 msgid "Scan it with the Discord app"
 msgstr "Сканаваць яго з дапамогай прыкладання Discord"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Scanned"
 msgstr "Сканаванне"
 
@@ -7702,7 +7730,7 @@ msgstr "Устаноўленне нарматыўнага статусу"
 msgid "Set how loud each one is, as a share of the event volume. 0% turns a sound off."
 msgstr "Задайце гучнасць кожнага як долю ад гучнасці падзей. 0% выключае гук."
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Set up a keyring"
 msgstr "Наладзіць звязак ключоў"
 
@@ -7938,7 +7966,7 @@ msgstr "Паказвае прэв'ю вашай трансляцыі ў яе р�
 msgid "Sidebar and member list"
 msgstr "Бакавая панэль і спіс удзельнікаў"
 
-#: crates/icebreak-fluxer/src/network.rs crates/icebreak-matrix/src/chat/network.rs
+#: crates/icebreak-discord-text/src/network/linking.rs crates/icebreak-fluxer/src/network.rs crates/icebreak-matrix/src/chat/network.rs
 msgid "Sign in"
 msgstr "Увайсці"
 
@@ -8010,7 +8038,7 @@ msgstr "Мяккая марымба"
 msgid "Solid"
 msgstr "Суцэльны"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "Solve the captcha in your browser"
 msgstr "Вырашыць captcha ў браўзэры"
 
@@ -9654,11 +9682,11 @@ msgstr "Загрузка..."
 msgid "Uploading... {}%"
 msgstr "Запампоўка... {}%"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use a backup code"
 msgstr "Выкарыстоўвайце код рэзервовы"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use a code sent to your phone"
 msgstr "Выкарыстоўвайце код, адпраўлены на ваш тэлефон"
 
@@ -9742,7 +9770,7 @@ msgstr "Выкарыстоўвайце шэраг назвы сістэмы"
 msgid "Use Voice Activity"
 msgstr "Выкарыстоўвайце голасную дзейнасць"
 
-#: crates/icebreak-rune-settings/src/mfa.rs
+#: crates/icebreak-rune-settings/src/mfa.rs crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Use your authenticator app"
 msgstr "Выкарыстоўвайце прыкладанне аўтэнтыфікатара"
 
@@ -9814,7 +9842,7 @@ msgstr "Вампір"
 msgid "VERIFICATION CODE"
 msgstr "КОД ПРАВЕРКІ"
 
-#: crates/icebreak-rune-settings/src/signin/authenticator.rs
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Verification code"
 msgstr "Код пацвярджэння"
 
@@ -9826,7 +9854,7 @@ msgstr "Код праверкі адпраўлены."
 msgid "VERIFICATION LEVEL"
 msgstr "УЗРОВЕНЬ ПРАВЕРКІ"
 
-#: crates/icebreak-rune-settings/src/signin/authenticator.rs
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
 msgid "Verify"
 msgstr "Пацвердзіць"
 
@@ -10393,6 +10421,10 @@ msgstr "Вы ў папярэднім прагляддзе"
 msgid "You're running a build from source, so there's nothing to update."
 msgstr "Вы выконваеце будаўніцтва з крыніцы, так што няма чаго абнаўляць."
 
+#: crates/icebreak-rune-settings/src/signin/challenge.rs
+msgid "You're signing in from a new place. Enter the code Discord texted to {}."
+msgstr "Вы ўваходзіце з новага месца. Увядзіце код, які Discord адправіў у SMS на {}."
+
 #: crates/icebreak-rune-composer/src/chrome/composer.rs
 msgid "You're timed out in this server until {}."
 msgstr "Вы часова абмежаваны на гэтым серверы да {}."
@@ -10416,6 +10448,10 @@ msgstr "Вас запрасілі далучыцца да сервера"
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "YOU'VE BEEN INVITED, BUT"
 msgstr "ВАС ЗАПРАСІЛІ, АЛЕ"
+
+#: crates/icebreak-discord-text/src/network/linking.rs
+msgid "you@example.com or +15551234567"
+msgstr "you@example.com або +15551234567"
 
 #: crates/icebreak-model/src/voice.rs
 msgid "Your camera needs hardware video encoding, which isn't available on this computer."
@@ -10938,7 +10974,7 @@ msgstr "{} абнаўляе гэту копію."
 msgid "{} Volume"
 msgstr "Гучнасць {}"
 
-#: crates/icebreak-rune-settings/src/signin.rs
+#: crates/icebreak-rune-settings/src/signin/waiting.rs
 msgid "{} wants to check you're a person before it signs you in. Icebreak opened the check in your browser; signing in finishes once it's solved."
 msgstr "{} хоча пераканацца, што вы чалавек, перш чым выканаць уваход. Icebreak адкрыў праверку ў браўзеры; уваход завершыцца, як толькі вы яе пройдзеце."
 
