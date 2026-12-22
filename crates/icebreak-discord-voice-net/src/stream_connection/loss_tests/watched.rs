@@ -251,6 +251,31 @@ pub(crate) struct Watched {
     pub targets: Vec<u64>,
     /// What the streamer sent: video packets and bytes, and resends.
     pub sent_so_far: SentSoFar,
+    /// Pictures the streamer didn't encode, its queue being full.
+    pub skipped: u64,
+}
+
+/// What a run changes from the usual: a share of Balanced quality, which a
+/// frame a period is made for.
+#[derive(Clone, Copy)]
+pub(crate) struct Feed {
+    /// Bits a pixel a frame the share may take.
+    pub bits_per_pixel: f64,
+    /// The bit/s the stream starts at, or 0 for the usual start.
+    pub start_at: u64,
+    /// Pictures made at once, then none for as many periods, as after a
+    /// stall: more than the queue holds are skipped.
+    pub at_once: u64,
+}
+
+impl Default for Feed {
+    fn default() -> Self {
+        Self {
+            bits_per_pixel: 0.07,
+            start_at: 0,
+            at_once: 1,
+        }
+    }
 }
 
 /// Streams `seconds` of 1080p at `fps` across a path with `loss` each way
@@ -263,13 +288,28 @@ pub(crate) fn stream_across(
     seed: u64,
     feedback: bool,
 ) -> Watched {
+    stream_fed(loss, delay, fps, seconds, seed, feedback, Feed::default())
+}
+
+/// [`stream_across`], with `feed`.
+pub(crate) fn stream_fed(
+    loss: Loss,
+    delay: Duration,
+    fps: u32,
+    seconds: u64,
+    seed: u64,
+    feedback: bool,
+    feed: Feed,
+) -> Watched {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()
         .unwrap();
     let (sending, watching, counts) = runtime.block_on(fake_server(loss, delay, seed));
-    let sender = StreamSender::start(sending, 1920, 1080, fps, vec![Codec::H264]).unwrap();
+    let shared = Shared::new((1920, 1080), feed.bits_per_pixel);
+    shared.start_at.store(feed.start_at, Ordering::Relaxed);
+    let sender = StreamSender::connect(sending, (1920, 1080), fps, shared).unwrap();
     let receiver = StreamReceiver::start(watching, vec![Codec::H264]).unwrap();
     if !feedback {
         receiver.without_feedback();
@@ -292,11 +332,22 @@ pub(crate) fn stream_across(
             let mut since_keyframe = u64::MAX;
             let period = Duration::from_secs(1) / fps;
             let mut index = 0u64;
+            let mut pictures = 0u64;
+            let mut skipped = 0;
             let mut targets = vec![];
             let mut vbv = usize::MAX / 2;
             while Instant::now() < end {
-                if index.is_multiple_of(u64::from(fps)) {
+                if pictures.is_multiple_of(u64::from(fps)) {
                     targets.push(sender.target() / 1000);
+                }
+                pictures += 1;
+                let next = started + period * ((pictures / feed.at_once) * feed.at_once) as u32;
+                // As the stream worker does: a picture the queue has no room
+                // for is not encoded.
+                if sender.backed_up() {
+                    skipped += 1;
+                    std::thread::sleep(next.saturating_duration_since(Instant::now()));
+                    continue;
                 }
                 let keyframe =
                     sender.take_keyframe_request() || since_keyframe >= u64::from(fps) * 3;
@@ -326,11 +377,9 @@ pub(crate) fn stream_across(
                     keyframe,
                 });
                 index += 1;
-                std::thread::sleep(
-                    (started + period * index as u32).saturating_duration_since(Instant::now()),
-                );
+                std::thread::sleep(next.saturating_duration_since(Instant::now()));
             }
-            (index, keyframes, sender, targets)
+            (index, keyframes, sender, targets, skipped)
         })
     };
     let mut shown = 0;
@@ -367,7 +416,7 @@ pub(crate) fn stream_across(
     if let Some((_, at)) = last {
         longest_freeze = longest_freeze.max(end.saturating_duration_since(at));
     }
-    let (sent_frames, keyframes_sent, sender, targets) = encoder.join().unwrap();
+    let (sent_frames, keyframes_sent, sender, targets, skipped) = encoder.join().unwrap();
     let sent_so_far = sender.sent();
     let received = receiver.received();
     let path = std::mem::take(&mut *lock(&counts));
@@ -384,6 +433,7 @@ pub(crate) fn stream_across(
         path,
         targets,
         sent_so_far,
+        skipped,
     }
 }
 
@@ -391,7 +441,7 @@ pub(super) fn describe(name: &str, watched: &Watched) -> String {
     let loss = |(sent, dropped): (u64, u64)| 100.0 * dropped as f64 / sent.max(1) as f64;
     format!(
         "{name}: shown {}/{} frames ({:.0}%), first picture {:?} ms, longest freeze {} ms, broken {}, \
-         keyframes {}, path lost {:.1}% down / {:.1}% up, viewer lost {} repaired {} keyframe requests {} behind {} unreadable {}, \
+         skipped {}, keyframes {}, path lost {:.1}% down / {:.1}% up, viewer lost {} repaired {} keyframe requests {} behind {} unreadable {}, \
          feedback {} estimates {} lowest {:?} kbit/s, targets {:?}, sent {} kbit/s in {} packets and {} resent",
         watched.shown,
         watched.sent,
@@ -399,6 +449,7 @@ pub(super) fn describe(name: &str, watched: &Watched) -> String {
         watched.first_picture.map(|first| first.as_millis()),
         watched.longest_freeze.as_millis(),
         watched.broken,
+        watched.skipped,
         watched.keyframes_sent,
         loss(watched.path.down),
         loss(watched.path.up),

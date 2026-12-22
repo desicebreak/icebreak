@@ -30,7 +30,7 @@ screencast = [
 ]
 # Hardware encoding through Vulkan Video on Linux, from a capture's DMA-BUFs.
 # A binary with it loads libvulkan when a share starts.
-vulkan = ["dep:vulkanalia", "dep:rune-wgsl"]
+vulkan = ["dep:vulkanalia", "dep:rune-wgsl", "dep:tracing"]
 # Screens and windows on an X11 server, captured through MIT-SHM, for a
 # share outside Wayland.
 x11 = ["dep:x11rb", "dep:tracing"]
@@ -96,3 +96,9 @@ serde_json.workspace = true
 [[example]]
 name = "test_screen_source"
 required-features = ["vaapi", "vulkan", "screencast", "fixtures"]
+
+# A file of pictures encoded through Vulkan Video with any setting changed,
+# for testing/measure_vulkan_encode.py.
+[[example]]
+name = "vulkan_encode"
+required-features = ["vaapi", "vulkan", "fixtures"]

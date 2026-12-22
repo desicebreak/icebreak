@@ -1479,6 +1479,10 @@ msgstr "Code de secours"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Chaque code de secours ne peut servir qu’une fois et vous permet d’accéder à votre compte en cas d’urgence !"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Équilibré"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Bannir"
@@ -1531,7 +1535,7 @@ msgstr "Avant de pouvoir parler ici..."
 msgid "Bio"
 msgstr "Bio"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Débit binaire"
 
@@ -2270,6 +2274,10 @@ msgstr "Impossible de lire le fichier sélectionné. {}"
 #: crates/icebreak-rune-settings/src/settings/sounds/custom.rs
 msgid "Couldn't remove the sound. {}"
 msgstr "Impossible de retirer le son. {}"
+
+#: crates/icebreak-rune-kit/src/saving.rs
+msgid "Couldn't save the file."
+msgstr "Impossible d’enregistrer le fichier."
 
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Couldn't save the sound. {}"
@@ -3591,6 +3599,10 @@ msgstr "Pour un micro traité avec EasyEffects ou un outil semblable. Désactive
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Pour un micro traité avec Equalizer APO ou un outil semblable. Désactive l'annulation d'écho, la réduction du bruit, le gain automatique, l'égalisation de la voix et le seuil vocal : la détection vocale émet donc en continu. Appuyer pour parler fonctionne toujours. L'activer permet aussi les effets de Windows, nécessaires à Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Pour une connexion lente"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Pour les messages, images et captchas de Discord et les connexions qui démarrent les appels : http://, socks5:// ou socks5h://, avec des identifiants si nécessaire. Le son et la vidéo d'un appel ne passent pas par lui. N'utilisez qu'un proxy de confiance. socks5h:// laisse le proxy résoudre les adresses de Discord, là où les requêtes de votre réseau sont bloquées. Vide : connexion directe."
@@ -3598,6 +3610,14 @@ msgstr "Pour les messages, images et captchas de Discord et les connexions qui d
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "Pour plus tard"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Pour la plupart des partages"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Pour le mouvement, en utilisant davantage la connexion"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4634,6 +4654,10 @@ msgstr "Dernier ping :"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "{weekday} dernier à {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Économe"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -6789,10 +6813,6 @@ msgstr "Délai de relâchement d'appuyer pour parler"
 msgid "Quality of Service high packet priority"
 msgstr "Priorité élevée des paquets (Quality of Service)"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
-msgid "Quality preset for the GPU encoder"
-msgstr "Préréglage de qualité pour l'encodeur GPU"
-
 #: crates/icebreak-rune-composer/src/composer_tools.rs
 msgid "QUESTION"
 msgstr "QUESTION"
@@ -7752,6 +7772,10 @@ msgstr "Partager votre écran"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Partage"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Net"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

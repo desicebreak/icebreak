@@ -188,14 +188,19 @@ pub fn dialog(w: &Window) -> Option<El> {
             .fill(look.rail.alpha(0.75))
             .center()
             .child(
-                col()
-                    .w(460.0)
-                    .padding(20.0)
-                    .gap(12.0)
-                    .radius(12.0)
-                    .fill(look.raised)
-                    .border(1.0, look.line)
-                    .child(body),
+                w.clear(
+                    w.scrolling(
+                        col()
+                            .w(w.card_width(460.0))
+                            .padding(20.0)
+                            .gap(12.0)
+                            .radius(12.0)
+                            .fill(look.raised)
+                            .border(1.0, look.line),
+                        "plugin-dialog",
+                        vec![body],
+                    ),
+                ),
             ),
     )
 }

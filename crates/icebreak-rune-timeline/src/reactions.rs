@@ -43,7 +43,7 @@ pub fn view(w: &Window, window: &ReactionsWindow) -> El {
             ));
         }
     }
-    let mut people = col()
+    let people = col()
         .key("reactions/people")
         .w_full()
         .growth(GrowthSpec::default())
@@ -61,7 +61,6 @@ pub fn view(w: &Window, window: &ReactionsWindow) -> El {
             |w: &Window, index| person(w, index),
         )
         .on_visible_rows(Window::reactors_visible);
-    people = people.child(el());
     let mut list = col()
         .w_full()
         .grow(1.0)

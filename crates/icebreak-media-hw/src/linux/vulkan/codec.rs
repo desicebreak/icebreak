@@ -151,11 +151,14 @@ pub(super) enum CodecRate {
 impl CodecRate {
     /// One group of `gop` pictures at a time, each predicting from the one
     /// before.
-    pub fn new(codec: VideoCodec, gop: u32) -> Self {
-        match codec {
-            VideoCodec::H265 => Self::H265(h265::rate_control(gop), Default::default()),
-            VideoCodec::Av1 => Self::Av1(av1::rate_control(gop), Default::default()),
-            _ => Self::H264(h264::rate_control(gop), Default::default()),
+    pub fn new(capabilities: &CodecCapabilities, gop: u32, min_q_index: u32) -> Self {
+        match capabilities {
+            CodecCapabilities::H264(_) => Self::H264(h264::rate_control(gop), Default::default()),
+            CodecCapabilities::H265(_) => Self::H265(h265::rate_control(gop), Default::default()),
+            CodecCapabilities::Av1(found) => Self::Av1(
+                av1::rate_control(gop),
+                av1::rate_control_layer(found, min_q_index),
+            ),
         }
     }
 
@@ -173,23 +176,29 @@ impl CodecRate {
 }
 
 /// The session's parameters: the sequence and picture parameter sets, or
-/// AV1's sequence header, of a stream `visible` in size, coded at `coded`.
+/// AV1's sequence header, of a stream `visible` in size, coded at `coded`,
+/// for `quality_level`.
 pub(super) unsafe fn parameters(
     context: &Context,
     session: vk::VideoSessionKHR,
     capabilities: &CodecCapabilities,
-    visible: (u32, u32),
-    coded: (u32, u32),
+    (visible, coded): ((u32, u32), (u32, u32)),
+    quality_level: u32,
 ) -> Result<vk::VideoSessionParametersKHR> {
     // SAFETY: the caller keeps this function's contract: the handles it
     // passes were made on this device and live.
     unsafe {
+        let mut quality = vk::VideoEncodeQualityLevelInfoKHR::builder()
+            .quality_level(quality_level)
+            .build();
+        let mut info = vk::VideoSessionParametersCreateInfoKHR::builder().video_session(session);
+        info = info.push_next(&mut quality);
         match capabilities {
-            CodecCapabilities::H264(_) => h264::parameters(context, session, visible, coded),
+            CodecCapabilities::H264(_) => h264::parameters(context, info, visible, coded),
             CodecCapabilities::H265(found) => {
-                h265::parameters(context, session, found, visible, coded)
+                h265::parameters(context, info, found, visible, coded)
             }
-            CodecCapabilities::Av1(found) => av1::parameters(context, session, found, visible),
+            CodecCapabilities::Av1(found) => av1::parameters(context, info, found, visible),
         }
     }
 }

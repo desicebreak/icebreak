@@ -135,7 +135,8 @@ fn body(w: &Window, room: &icebreak_model::chat::ChatRoom) -> El {
     if state.detached {
         conversation = conversation.child(detached_bar(w));
     }
-    conversation = if let Some(url) = &w.leaving {
+    // A phone asks over the whole window instead: a panel may have the page.
+    conversation = if let Some(url) = w.leaving.as_ref().filter(|_| !w.compact()) {
         conversation.child(icebreak_rune_kit::link_tip::leaving(w, url))
     } else {
         conversation.child(super::actions::reply(

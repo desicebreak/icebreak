@@ -13,12 +13,15 @@ pub(super) struct Sink {
     pub(super) video: Option<Video>,
     pub(super) bounds: (u32, u32),
     pub(super) fps: u32,
-    /// The CPU's encoder's effort, and the GPU's where FFmpeg's encoders
-    /// may use it: off Linux, where a share can encode on the CPU.
+    /// What the share's cap follows.
+    pub(super) ceiling: Ceiling,
+    /// The CPU's encoder's effort: off Linux, where a share can encode on
+    /// the CPU.
     #[cfg(not(target_os = "linux"))]
     pub(super) effort: Effort,
+    /// Encoding on the GPU's encoder, where it has one.
     #[cfg(not(target_os = "linux"))]
-    pub(super) hardware: Option<Effort>,
+    pub(super) hardware: bool,
     pub(super) enhanced_preview: bool,
     pub(super) next_local_preview: Option<Instant>,
     pub(super) preview_scratch: Vec<u8>,
@@ -52,6 +55,8 @@ pub(super) struct Video {
     /// When the stream last reported how it goes out, and the bytes it had
     /// sent then.
     pub(super) measured: (Instant, u64),
+    /// The pictures not encoded, the sender being backed up.
+    pub(super) skipped: u64,
 }
 
 impl Video {
@@ -99,6 +104,7 @@ impl Video {
             keyframe_requests: sent.keyframe_requests,
             packets: sent.video_packets,
             resent: sent.resent,
+            skipped: self.skipped,
         }
     }
 }

@@ -50,6 +50,7 @@ pub mod qr;
 pub mod rail;
 pub mod rail_folders;
 pub mod rich_text;
+pub mod saving;
 pub mod see_through;
 pub mod sheet;
 pub mod sidebar_rows;

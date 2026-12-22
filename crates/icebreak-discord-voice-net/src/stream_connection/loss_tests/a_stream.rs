@@ -168,3 +168,59 @@ pub(super) fn a_stream_through_a_policer() {
         eprintln!("{line}");
     }
 }
+
+/// 1080p60 for 6 s at the 35 Mbit/s cap, on a path that loses nothing and
+/// on one that loses 2%: every picture is paced out in time, the viewer
+/// keeps up, and the stream stays near the cap on the clean path.
+#[test]
+pub(super) fn a_stream_at_the_cap_goes_out_paced() {
+    let feed = Feed {
+        bits_per_pixel: 1.0,
+        start_at: MOST_BITRATE.into(),
+        at_once: 1,
+    };
+    for (average, seed) in [(0.0, 11), (0.02, 12)] {
+        let loss = Loss {
+            average,
+            burst: 3.0,
+            policer: None,
+        };
+        let watched = stream_fed(loss, Duration::from_millis(20), 60, 6, seed, true, feed);
+        let line = describe("at 35 Mbit/s", &watched);
+        eprintln!("{line}");
+        assert!(watched.broken == 0, "{line}");
+        assert!(watched.shown * 10 >= watched.sent * 8, "{line}");
+        assert!(watched.longest_freeze < Duration::from_secs(1), "{line}");
+        if average == 0.0 {
+            assert_eq!(watched.received.behind, 0, "{line}");
+            assert!(watched.targets.iter().all(|&kbps| kbps > 20_000), "{line}");
+        }
+    }
+}
+
+/// A sender handed a dozen pictures at once, as after a stall: those the
+/// queue has no room for are skipped before they're encoded, so the viewer
+/// gets every picture that was, and no keyframe is made for it beyond the
+/// first and the one the fake encoder makes every 3 s.
+#[test]
+pub(super) fn a_backed_up_stream_skips_pictures_without_keyframes() {
+    let feed = Feed {
+        at_once: 12,
+        ..Feed::default()
+    };
+    let clean = Loss {
+        average: 0.0,
+        burst: 1.0,
+        policer: None,
+    };
+    let watched = stream_fed(clean, Duration::from_millis(20), 60, 5, 13, true, feed);
+    let line = describe("a dozen at once", &watched);
+    eprintln!("{line}");
+    assert!(watched.skipped > 0, "{line}");
+    assert_eq!(watched.broken, 0, "{line}");
+    assert!(watched.shown + 12 >= watched.sent, "{line}");
+    // The connection's own, one the viewer may ask for as it joins, and one
+    // every 180 pictures encoded.
+    assert!(watched.keyframes_sent <= 2 + watched.sent / 180, "{line}");
+    assert!(watched.received.keyframe_requests <= 1, "{line}");
+}

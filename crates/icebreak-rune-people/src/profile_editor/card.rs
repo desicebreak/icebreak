@@ -16,7 +16,7 @@ use super::{EditorUi, Pop, core, form, styles, tags::tag_picker, too_long};
 use icebreak_rune_kit::{
     form as kit_form,
     look::{Look, rgb, type_},
-    profile_kit::modal,
+    profile_kit::{self, modal},
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -91,8 +91,14 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
         .map(|theme| theme[0])
         .or(accent)
         .map_or(look.active, rgb);
-    let banner = super::picture(w, core, ProfilePicture::Banner, (WIDTH, BANNER), 0.0)
-        .unwrap_or_else(|| el().w_full().h(BANNER).fill(ground));
+    let banner = super::picture(
+        w,
+        core,
+        ProfilePicture::Banner,
+        (w.side(WIDTH), BANNER),
+        0.0,
+    )
+    .unwrap_or_else(|| el().w_full().h(BANNER).fill(ground));
     let may_banner = core.may_picture(ProfilePicture::Banner);
     // Without Nitro the main banner is a colour, which a press opens; a
     // server's banner is Nitro's alone.
@@ -176,21 +182,17 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
                 ),
         );
     } else {
-        beside = beside
-            .child(
-                text(i18n::fill(tr("Your profile in {}"), &[&core.server_name]))
-                    .font(type_::NAME)
-                    .color(look.text)
-                    .grow(1.0)
-                    .truncate(),
-            )
-            .child(small_button(
-                look,
-                "profile-editor/close",
-                tr("Close"),
-                Kind::Plain,
-                |w| w.dispatch(Action::Place(PlaceAction::CloseProfileEditor)),
-            ));
+        beside = beside.child(
+            text(i18n::fill(tr("Your profile in {}"), &[&core.server_name]))
+                .font(type_::NAME)
+                .color(look.text)
+                .grow(1.0)
+                .truncate(),
+        );
+        // A phone's Close stands over the card instead (`phone`).
+        if !w.compact() {
+            beside = beside.child(close_button(look));
+        }
     }
     top = top.child(
         el().h(0.0)
@@ -464,6 +466,52 @@ fn about(w: &Window, core: &ProfileEditor) -> El {
     about
 }
 
+fn close_button(look: &Look) -> El {
+    small_button(
+        look,
+        "profile-editor/close",
+        tr("Close"),
+        Kind::Plain,
+        |w| w.dispatch(Action::Place(PlaceAction::CloseProfileEditor)),
+    )
+}
+
+/// The editor on a phone: Close over one column that scrolls, the card
+/// then what it wears, and the bar asking to save at the foot.
+fn phone(w: &Window, core: &ProfileEditor, body: El) -> El {
+    let look = &w.look;
+    let mut column = col().w_full().child(top(w, core)).child(body);
+    if core.main() {
+        column = column.child(styles::column(w, core));
+    }
+    let head = row()
+        .w_full()
+        .px(12.0)
+        .py(8.0)
+        .justify_end()
+        .child(close_button(look));
+    let scroll = col()
+        .key("profile-editor/scroll")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(column);
+    let mut card = col()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .fill(look.chat)
+        .child(head)
+        .child(scroll);
+    if let Some(bar) = form::bar(w, "profile-editor/bar") {
+        card = card.child(bar);
+    }
+    profile_kit::page(w, "profile-editor", card)
+}
+
 /// The card over the dimmed window, while the core's editor is the card's.
 pub(super) fn view(w: &Window) -> Option<El> {
     let core = core(w).filter(|core| !core.page)?;
@@ -493,6 +541,9 @@ pub(super) fn view(w: &Window) -> Option<El> {
     if let Some(error) = &core.error {
         body = body.child(kit_form::error(look, error));
     }
+    if w.compact() {
+        return Some(phone(w, core, body));
+    }
     let scroll = col()
         .key("profile-editor/scroll")
         .w_full()
@@ -516,6 +567,7 @@ pub(super) fn view(w: &Window) -> Option<El> {
         card = card.child(styles::show(w));
     }
     Some(modal(
+        w,
         "profile-editor",
         if main && ui.side {
             WIDTH + styles::SIDE

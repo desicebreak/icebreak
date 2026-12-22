@@ -170,6 +170,30 @@ own voices, AMF on an AMD card in a whole Icebreak (AV1 on an RX 7000 or
 newer), and the worker's start-up time from a
 packaged build.
 
+### HDR screens and capture on the graphics card
+
+With "Encode streams with the GPU" on and an NVIDIA card, a shared screen or
+window is captured, scaled, tone mapped and encoded without leaving the card
+([how](discord/go-live.md#sharing-on-the-graphics-card-on-windows)). None of
+it runs under Wine, which has no NVENC: only a real Windows PC tests it. Check
+there:
+
+1. Share an SDR screen, then an HDR one with HDR on in Windows. The Stream
+   tab's "Captured" row should say "on the GPU", with "HDR" for the second,
+   and "Encoder" should say NVENC.
+2. A viewer should see the HDR screen with the same brightness and colours as
+   an SDR one: white windows white, not washed out or blown out, and dark
+   scenes not crushed. Move Windows' "SDR content brightness" slider while
+   sharing; the viewer's picture should stay the same.
+3. Share a window, resize it, move it between the two screens, and switch
+   between a screen and a window while live.
+4. Turn HDR off and on while sharing.
+5. Compare the processor use of the worker with "Encode streams with the GPU"
+   off.
+
+If anything is wrong, send `icebreak.log`: the share says which path it took,
+and why it left the card's.
+
 ## Cameras on Windows
 
 Cameras film through libwebrtc's DirectShow capture; see

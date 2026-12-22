@@ -32,6 +32,10 @@ impl GpuWatch {
         match self.0 {}
     }
 
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature is gpu_watch.rs's, whose decoder changes"
+    )]
     pub(super) fn decode(
         &mut self,
         _codec: Codec,
