@@ -6,6 +6,7 @@
     allow(unused_imports, reason = "most of this file only builds with Discord")
 )]
 
+use crate::application::network_taps::with_network;
 use crate::application::prelude::*;
 use icebreak_app_account::prelude::*;
 use icebreak_app_admin::prelude::*;
@@ -147,7 +148,8 @@ impl DiscordAccountHelpers for Application {
                     return None;
                 }
                 prefetched.insert(url.clone());
-                (!icebreak_discord_api::cache::picture_is_kept(url)).then(|| url.clone())
+                let kept = with_network(Network::Discord, |network| network.picture_is_kept(url));
+                (kept != Some(true)).then(|| url.clone())
             })
             .collect();
         (!icons.is_empty()).then_some(Effect::Backend(Command::Media(

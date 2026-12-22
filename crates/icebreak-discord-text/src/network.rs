@@ -6,6 +6,8 @@
 use std::path::Path;
 
 use icebreak_model::network::NetworkInfo;
+#[cfg(feature = "plugins")]
+use icebreak_protocol::backend::ReadPicture;
 use icebreak_protocol::backend::{
     Linked, Network, SavedAccount, Session, SessionContext, SettingSpec, SettingValue, SignInFlow,
     Which,
@@ -17,8 +19,6 @@ mod linking;
 mod links;
 mod session;
 mod settings;
-
-pub use linking::login_storage;
 
 #[cfg(test)]
 mod tests;
@@ -92,5 +92,40 @@ impl Network for DiscordNetwork {
 
     fn check_build(&self) {
         checks::check_build();
+    }
+
+    fn login_storage(&self) -> &'static str {
+        linking::login_storage()
+    }
+
+    fn picture_is_kept(&self, url: &str) -> bool {
+        icebreak_discord_api::cache::picture_is_kept(url)
+    }
+
+    fn invite_code<'a>(&self, typed: &'a str) -> Option<&'a str> {
+        icebreak_discord_proto::invite::typed_code(typed)
+    }
+
+    fn not_a_server(&self, error: &str) -> bool {
+        error == icebreak_discord_proto::invite::NOT_A_SERVER
+    }
+
+    fn on_own_site(&self, url: &str) -> bool {
+        icebreak_discord_proto::link::on_discord(url)
+    }
+
+    #[cfg(feature = "plugins")]
+    fn watch_messages(&self, watching: bool, kinds: u64) {
+        crate::discord_text::watch_messages(watching, kinds);
+    }
+
+    #[cfg(feature = "plugins")]
+    fn emoji_reader(&self) -> Option<ReadPicture> {
+        Some(crate::discord_text::expressions::read_emoji)
+    }
+
+    #[cfg(feature = "plugins")]
+    fn sticker_reader(&self) -> Option<ReadPicture> {
+        Some(crate::discord_text::expressions::read_sticker)
     }
 }
