@@ -2,8 +2,6 @@
 //! a picture in shared memory is copied to the GPU once and video
 //! processing scales it from that copy into each layer's surface.
 
-use std::borrow::Borrow;
-
 use anyhow::{Result, bail};
 
 use super::encoder::VaapiEncoder;
@@ -65,22 +63,17 @@ impl VaapiLayers {
             }
             let keyframe = keyframes.get(layer).copied().unwrap_or(false);
             let out = &mut outs[layer];
-            let result = if layer == 0 {
-                first.input().and_then(|input| {
-                    first
-                        .convert
-                        .convert_uploaded(Borrow::borrow(&input), first.size())?;
-                    first.encode_input(input, keyframe, out)
-                })
+            let (codec, size) = if layer == 0 {
+                let size = first.size();
+                (&mut first.encoder, size)
             } else {
-                let encoder = &mut rest[layer - 1];
-                encoder.input().and_then(|input| {
-                    first
-                        .convert
-                        .convert_uploaded(Borrow::borrow(&input), encoder.size())?;
-                    encoder.encode_input(input, keyframe, out)
-                })
+                let other = &mut rest[layer - 1];
+                let size = other.size();
+                (&mut other.encoder, size)
             };
+            let result = codec.encode(size, keyframe, out, |target| {
+                first.convert.convert_uploaded(target, size)
+            });
             match result {
                 Ok(key) => encoded.push(Some(key)),
                 Err(error) => {

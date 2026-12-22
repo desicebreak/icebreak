@@ -77,7 +77,6 @@ impl RememberedActions for Application {
         }
         self.shown.push(Shown {
             room,
-            messages: Arc::new(shelved(&self.state.messages)),
             members: self.state.members.clone(),
             member_rows: self.state.member_rows.clone(),
         });
@@ -93,26 +92,4 @@ impl RememberedActions for Application {
                 .or_insert(room);
         }
     }
-}
-
-/// A closed channel's recent message metadata, ready to show on reopening.
-/// Preview ownership stays in the backend's shared byte-bounded cache.
-/// Rows without previews stay shared with the timeline.
-pub fn shelved(messages: &[Arc<ChatMessage>]) -> Vec<Arc<ChatMessage>> {
-    let mut kept = messages[messages
-        .len()
-        .saturating_sub(icebreak_model::chat::KEPT_MESSAGES)..]
-        .to_vec();
-    for message in &mut kept {
-        if message
-            .attachments
-            .iter()
-            .any(|file| file.preview.is_some())
-        {
-            for attachment in &mut Arc::make_mut(message).attachments {
-                attachment.preview = None;
-            }
-        }
-    }
-    kept
 }

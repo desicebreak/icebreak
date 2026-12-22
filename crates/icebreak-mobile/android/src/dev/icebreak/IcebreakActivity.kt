@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import dev.rune.RuneActivity
 
@@ -14,16 +17,30 @@ import dev.rune.RuneActivity
  * it needs, and hands the answers back.
  */
 class IcebreakActivity : RuneActivity() {
+    private val connectivity by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
+    private val cost = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            networkCost(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+        }
+
+        override fun onLost(network: Network) = networkCost(true)
+    }
+
+    private external fun networkCost(restricted: Boolean)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Loads the library, which Rune would do next; its start then finds
         // the folder set.
         System.loadLibrary(nativeLibraryName())
         initialize(applicationContext, this, filesDir.absolutePath)
+        networkCost(connectivity.isActiveNetworkMetered)
+        connectivity.registerDefaultNetworkCallback(cost)
         current = this
         super.onCreate(savedInstanceState)
     }
 
     override fun onDestroy() {
+        connectivity.unregisterNetworkCallback(cost)
         activityGone()
         if (current === this) current = null
         super.onDestroy()

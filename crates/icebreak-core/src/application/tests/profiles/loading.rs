@@ -1,9 +1,7 @@
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_model::chat::Presence;
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_linked_discord_profile_loads_for_someone_not_listed() {
     let mut app = discord_server();
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
@@ -46,7 +44,6 @@ fn a_linked_discord_profile_loads_for_someone_not_listed() {
 /// Someone whose card opens off the member list's loaded rows gets their
 /// status from the presence Discord answers for the profile's server.
 #[test]
-#[cfg(feature = "discord")]
 fn a_profiles_presence_comes_from_its_server() {
     let mut app = discord_server();
     app.dispatch(Action::Overlay(OverlayAction::Navigate(
@@ -147,7 +144,6 @@ fn matrix_profiles_show_what_the_member_list_knows() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn decorations_and_nameplates_reach_profiles_and_the_account() {
     use icebreak_discord_api::service::{Account, Conversation, Snapshot, Status};
     use icebreak_discord_proto::collectibles::{Nameplate, Style};
@@ -204,7 +200,6 @@ fn decorations_and_nameplates_reach_profiles_and_the_account() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn profile_switches_that_are_off_ask_for_nothing() {
     use icebreak_discord_api::service::{Account, Conversation, Snapshot, Status};
     use icebreak_discord_proto::collectibles::Nameplate;
@@ -313,7 +308,6 @@ fn profile_switches_that_are_off_ask_for_nothing() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_profiles_load_the_rest_from_discord() {
     use icebreak_discord_api::service::{Conversation, Snapshot, Status};
     let mut app = new_application();

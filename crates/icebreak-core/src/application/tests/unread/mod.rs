@@ -3,7 +3,6 @@
 use super::*;
 use icebreak_model::chat::first_new;
 
-#[cfg(feature = "discord")]
 fn unread_channel(unread: bool, last_read: u64) -> Event {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Server};
@@ -41,7 +40,6 @@ fn unread_channel(unread: bool, last_read: u64) -> Event {
 }
 
 /// Bob's Discord messages with these snowflakes, and Alice's where `own`.
-#[cfg(feature = "discord")]
 fn discord_messages(ids: impl IntoIterator<Item = u64>, own: &[u64]) -> Vec<ChatMessage> {
     ids.into_iter()
         .map(|id| message(&format!("d:{id}"), own.contains(&id)))
@@ -79,6 +77,5 @@ fn calling(items: &[&str], replies: &[&str], mentions: &[&str]) -> Vec<Arc<ChatM
     )
 }
 
-#[cfg(feature = "discord")]
 mod dividers;
 mod highlights;

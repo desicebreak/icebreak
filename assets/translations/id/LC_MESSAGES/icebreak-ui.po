@@ -1470,8 +1470,8 @@ msgid "Back"
 msgstr "Kembali"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Back and Forward, where you are, the Inbox and Help, as Discord's app shows them."
-msgstr "Kembali dan Maju, posisi Anda, Inbox dan Bantuan, seperti yang ditampilkan di aplikasi Discord"
+msgid "Back and Forward, where you are, and the Inbox, as Discord's app shows them."
+msgstr "Kembali dan Maju, posisi Anda, Inbox, seperti yang ditampilkan di aplikasi Discord"
 
 #: crates/icebreak-rune-kit/src/leave_ask.rs crates/icebreak-rune-timeline/src/search_filters/dialog.rs
 msgid "Back to editing"
@@ -3803,10 +3803,6 @@ msgstr "Headbang"
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Animasi berat tetap diam, yang lain berjalan hingga 30 frame per detik dan berhenti saat Icebreak tidak fokus."
 
-#: crates/icebreak-rune-timeline/src/header.rs
-msgid "Help"
-msgstr "Bantuan"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "here's a link "
 msgstr "ini adalah tautan "
@@ -5940,8 +5936,8 @@ msgid "Off, a menu's lists open and fold at once."
 msgstr "Mati, daftar menu terbuka dan ditutup sekaligus."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, a slim bar keeps only the window's buttons, and the Inbox and Help go to the channel's header."
-msgstr "Mati, bar tipis hanya menampilkan tombol jendela, dan Inbox serta Bantuan berada di header saluran."
+msgid "Off, a slim bar keeps only the window's buttons, and the Inbox goes to the channel's header."
+msgstr "Mati, bar tipis hanya menampilkan tombol jendela, dan Inbox berada di header saluran."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, everyone's pictures, colours and profiles show as they made them."
@@ -5964,12 +5960,12 @@ msgid "Off, text keeps its shadow and outline and takes less drawing."
 msgstr "Mati, teks tetap memiliki bayangan dan garis, serta membutuhkan sedikit lebih sedikit penggambaran."
 
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
-msgid "Off, the desktop's title bar alone, and the Inbox and Help in the channel's header."
-msgstr "Mati, hanya bar judul desktop, dan Inbox serta Bantuan di header saluran."
+msgid "Off, the desktop's title bar alone, and the Inbox in the channel's header."
+msgstr "Mati, hanya bar judul desktop, dan Inbox di header saluran."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
-msgid "Off, the Inbox and Help go to the channel's header."
-msgstr "Mati, Inbox dan Bantuan pindah ke bagian header saluran."
+msgid "Off, the Inbox goes to the channel's header."
+msgstr "Mati, Inbox pindah ke bagian header saluran."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Off, the name keeps the role's first colour."

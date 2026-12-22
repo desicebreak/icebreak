@@ -29,9 +29,8 @@ impl VideoCodec {
     /// An H264 or H265 frame in Annex B without the zero bytes after its
     /// last NAL unit, which never ends in one: the padding an encoder adds
     /// to hold a constant bitrate, which Intel's drivers make half of each
-    /// frame of a still screen, which the link would carry for nothing,
-    /// and which cros-codecs' parser fails on. Other codecs' frames, whose
-    /// last byte may be zero, as they are.
+    /// frame of a still screen, which the link would carry for nothing.
+    /// Other codecs may end in zero, so their frames pass through unchanged.
     pub fn unpadded(self, frame: &[u8]) -> &[u8] {
         if !matches!(self, Self::H264 | Self::H265) {
             return frame;

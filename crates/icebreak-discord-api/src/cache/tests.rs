@@ -100,22 +100,6 @@ fn keeps_the_account_messages_and_pictures_for_their_login() {
     keep_build_number(424_242);
     assert_eq!(build_number(), Some(424_242));
 
-    // A channel's newest messages.
-    let message = |id: u64| Message {
-        id: id.to_string(),
-        channel_id: "40".into(),
-        content: format!("message {id}"),
-        ..Default::default()
-    };
-    save_messages(
-        "40",
-        (1..=CHANNEL_MESSAGES as u64 + 5).map(message).collect(),
-    );
-    let kept = messages("40");
-    assert_eq!(kept.len(), CHANNEL_MESSAGES);
-    assert_eq!(kept[0].id, "6", "the oldest go");
-    assert!(messages("../40").is_empty() && messages("41").is_empty());
-
     // Profiles, in a server and outside any.
     let bob = |name: &str| Profile {
         user_id: "2".into(),
@@ -216,7 +200,6 @@ fn keeps_the_account_messages_and_pictures_for_their_login() {
         load("refreshed", Some(KEY)).snapshot.servers[0].name,
         "Server"
     );
-    assert_eq!(messages("40").len(), CHANNEL_MESSAGES);
     assert_eq!(profile("10", "2"), Some(bob("Bobby")));
     assert!(favorite_gifs().is_some());
 
@@ -228,7 +211,6 @@ fn keeps_the_account_messages_and_pictures_for_their_login() {
             .is_none()
     );
     assert!(load("another", Some(KEY)).snapshot.servers.is_empty());
-    assert!(messages("40").is_empty());
     assert_eq!(profile("10", "2"), None);
     assert_eq!(favorite_gifs(), None);
 
@@ -270,7 +252,6 @@ fn keeps_the_account_messages_and_pictures_for_their_login() {
     std::fs::create_dir_all(media::gif_home().unwrap()).unwrap();
     forget();
     assert!(load("token", Some(KEY)).snapshot.servers.is_empty());
-    assert!(messages("40").is_empty());
     assert_eq!(favorite_gifs(), None);
     assert!(!media::pictures().unwrap().exists() && !media::previews().unwrap().exists());
     assert_eq!(kept_gif(gif), None);
@@ -292,6 +273,20 @@ fn gif_home_freshness_expires_after_a_day() {
         !gif_home_is_fresh(now.saturating_sub(GIF_HOME_FRESH)),
         "one from a day ago is not"
     );
+}
+
+#[test]
+fn old_gif_skips_get_one_bounded_retry_under_the_larger_limit() {
+    use std::sync::atomic::AtomicUsize;
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("test.skip");
+    let retries = AtomicUsize::new(1);
+    assert!(!media::skip_marker(&path, &retries));
+    std::fs::write(&path, [1]).unwrap();
+    assert!(media::skip_marker(&path, &retries));
+    std::fs::write(&path, []).unwrap();
+    assert!(!media::skip_marker(&path, &retries));
+    assert!(media::skip_marker(&path, &retries));
 }
 
 #[test]
@@ -351,6 +346,11 @@ fn prunes_the_least_lately_used_files() {
     assert_eq!(left(), ["c", "d", "e"]);
     media::prune(directory.path(), u64::MAX, 2);
     assert_eq!(left(), ["e"]);
+    std::fs::write(directory.path().join("f.partial"), [0; 200]).unwrap();
+    media::prune_files(directory.path(), 50, usize::MAX, true);
+    assert_eq!(left(), ["f.partial"]);
+    media::prune(directory.path(), 50, usize::MAX);
+    assert!(left().is_empty());
 }
 
 #[test]

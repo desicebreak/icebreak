@@ -1,9 +1,7 @@
 use super::*;
-#[cfg(feature = "discord")]
 use icebreak_protocol::chat::Notification;
 
 #[test]
-#[cfg(feature = "discord")]
 fn the_add_friend_page_goes_when_the_friends_screen_does() {
     use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = new_application();
@@ -32,7 +30,6 @@ fn the_add_friend_page_goes_when_the_friends_screen_does() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn adds_friends_by_username_and_sets_the_custom_status() {
     use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = new_application();
@@ -112,7 +109,6 @@ fn adds_friends_by_username_and_sets_the_custom_status() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn discord_dialogs_stop_waiting_when_the_backend_cant_answer() {
     use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = new_application();
@@ -176,7 +172,6 @@ fn clears_a_status_today_at_midnight() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn shares_the_game_as_the_account_settings_say() {
     use icebreak_discord_api::{
         own_activity::Playing,
@@ -230,7 +225,6 @@ fn shares_the_game_as_the_account_settings_say() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn sets_the_status_and_holds_notifications_while_busy() {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_model::chat::AccountPresence;
@@ -307,7 +301,6 @@ fn going_idle_while_signed_out_tells_nobody() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
     let mut app = connected();
     app.state.discord_mut().linked = true;
@@ -341,7 +334,6 @@ fn says_a_pasted_tokens_session_stays_signed_in_until_linking_again() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn api_captcha_opens_browser_and_clears_notice_when_done() {
     let mut app = connected();
     let page = "http://127.0.0.1:9/captcha/42".to_owned();
@@ -373,7 +365,6 @@ fn api_captcha_opens_browser_and_clears_notice_when_done() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_stopped_connection_says_why_until_it_reconnects() {
     use icebreak_discord_api::service::{Snapshot, Status};
     let mut app = connected();

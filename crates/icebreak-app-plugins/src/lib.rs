@@ -49,6 +49,7 @@ pub use page::{PluginsPageActions, PluginsPageMarket, PluginsPageQueries, Plugin
 pub use safe::PluginsSafeActions;
 
 mod actions;
+pub mod codecs;
 mod files;
 mod helpers;
 mod shared;

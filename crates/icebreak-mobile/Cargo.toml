@@ -30,7 +30,7 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a0
 tracing.workspace = true
 # Discord only, and no plugins: a plugin's helper process can't start on a
 # phone.
-icebreak-core = { path = "../icebreak-core", default-features = false, features = ["discord"] }
+icebreak-core = { path = "../icebreak-core", default-features = false }
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }

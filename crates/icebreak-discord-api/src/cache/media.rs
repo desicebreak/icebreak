@@ -27,13 +27,16 @@ const PICTURE_PATHS: [&str; 11] = [
     "/stickers/",
 ];
 /// The most the kept pictures take; the least lately shown go first.
-pub(super) const PICTURES_SIZE: u64 = 64 * 1024 * 1024;
+pub(super) const PICTURES_SIZE: u64 =
+    (if crate::media_policy::PHONE { 128 } else { 384 }) * 1024 * 1024;
 /// The most the kept previews take; the least lately shown go first.
-pub(super) const PREVIEWS_SIZE: u64 = 192 * 1024 * 1024;
+pub(super) const PREVIEWS_SIZE: u64 =
+    (if crate::media_policy::PHONE { 256 } else { 768 }) * 1024 * 1024;
 /// The most the favourite GIFs' thumbnails take; the least lately shown go
 /// first. A start fetches ahead no further than [`prune`] brings them down to,
 /// so it doesn't fetch again what pruning just let go.
-pub(super) const GIFS_SIZE: u64 = 200 * 1024 * 1024;
+pub(super) const GIFS_SIZE: u64 =
+    (if crate::media_policy::PHONE { 256 } else { 768 }) * 1024 * 1024;
 /// Downloads larger than this aren't kept, such as a file being saved.
 const LARGEST_PICTURE: usize = 8 * 1024 * 1024;
 
@@ -109,13 +112,27 @@ pub fn skip_gif_ahead(url: &str) {
     if let Some(file) = gif_file(url) {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
-        let _ = open_in_folder(&options, &file.with_extension("skip"));
+        if let Ok(mut marker) = open_in_folder(&options, &file.with_extension("skip")) {
+            // Empty markers predate the larger desktop download limit.
+            let _ = marker.write_all(&[1]);
+        }
     }
 }
 
 /// Whether [`skip_gif_ahead`] remembers the favourite GIF at `url`.
-pub fn gif_ahead_skipped(url: &str) -> bool {
-    gif_file(url).is_some_and(|file| file.with_extension("skip").is_file())
+pub fn gif_ahead_skipped(url: &str, retries: &std::sync::atomic::AtomicUsize) -> bool {
+    gif_file(url).is_some_and(|file| skip_marker(&file.with_extension("skip"), retries))
+}
+
+pub(super) fn skip_marker(path: &Path, retries: &std::sync::atomic::AtomicUsize) -> bool {
+    use std::sync::atomic::Ordering::Relaxed;
+    let Ok(marker) = path.metadata() else {
+        return false;
+    };
+    marker.len() != 0
+        || retries
+            .try_update(Relaxed, Relaxed, |n| n.checked_sub(1))
+            .is_err()
 }
 
 /// How many more bytes a start may fetch ahead into `discord-gifs/`.
@@ -211,7 +228,10 @@ pub fn keep_gif(url: &str, thumbnail: KeptGif<'_>) -> Option<PathBuf> {
         KeptGif::Bytes(data) => write_bytes(&file, data),
     };
     match kept {
-        Ok(()) => Some(file),
+        Ok(()) => {
+            let _ = std::fs::remove_file(file.with_extension("skip"));
+            Some(file)
+        }
         Err(error) => {
             tracing::warn!(%error, "could not keep a favourite GIF's thumbnail");
             None
@@ -432,6 +452,24 @@ pub(crate) async fn keep_picture(url: &str, data: Vec<u8>) -> Option<Vec<u8>> {
     };
     let (data, written) = tokio::task::spawn_blocking(move || {
         let written = kept.write(&data);
+        if written.is_ok() {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static PUBLIC: AtomicU64 = AtomicU64::new(0);
+            static PRIVATE: AtomicU64 = AtomicU64::new(0);
+            let (counter, limit) = match &kept {
+                KeptPicture::Plain(_) => (&PUBLIC, PICTURES_SIZE),
+                KeptPicture::Sealed(_) => (&PRIVATE, PREVIEWS_SIZE),
+            };
+            // Avoid a directory walk per write during a long session.
+            let step = limit / 8;
+            let bytes = data.len() as u64;
+            let before = counter.fetch_add(bytes, Ordering::Relaxed);
+            if before % step + bytes >= step
+                && let Some(folder) = kept.file().parent()
+            {
+                prune_files(folder, limit, usize::MAX, true);
+            }
+        }
         (data, written)
     })
     .await
@@ -452,14 +490,22 @@ fn touch(file: &Path) {
 /// quarters of `size` and number under three quarters of `count`, once
 /// they pass either.
 pub(super) fn prune(directory: &Path, size: u64, count: usize) {
+    prune_files(directory, size, count, false);
+}
+
+pub(super) fn prune_files(directory: &Path, size: u64, count: usize, writing: bool) {
     let Ok(entries) = std::fs::read_dir(directory) else {
         return;
     };
     let mut kept: Vec<_> = entries
         .filter_map(|entry| {
             let entry = entry.ok()?;
+            let path = entry.path();
+            if writing && path.extension().is_some_and(|ext| ext == "partial") {
+                return None;
+            }
             let metadata = entry.metadata().ok()?;
-            Some((metadata.modified().ok()?, metadata.len(), entry.path()))
+            Some((metadata.modified().ok()?, metadata.len(), path))
         })
         .collect();
     let mut total: u64 = kept.iter().map(|(_, length, _)| length).sum();

@@ -2,8 +2,7 @@ use super::*;
 
 impl OpenChannel {
     /// Opens a channel, or a thread `beside` the open channel, and starts
-    /// loading its latest messages. What was kept on disk shows meanwhile,
-    /// and the latest page fits in as it does for a channel kept in memory.
+    /// loading its latest messages before publishing the timeline.
     pub(in super::super) fn open(
         discord: &Discord,
         room: &str,
@@ -24,10 +23,6 @@ impl OpenChannel {
             .and_then(|thread| thread.parent.clone())
         {
             open.members_of = parent;
-        }
-        for message in icebreak_discord_api::cache::messages(&open.channel) {
-            open.shown.messages.insert(message.order(), message);
-            open.loaded = true;
         }
         if beside {
             discord.beside(&open.guild, Some(&open.channel));
@@ -58,10 +53,11 @@ impl OpenChannel {
             generation: 0,
             loaded: false,
             synced: false,
-            dirty: false,
+            latest_request: None,
             pictures: HashMap::new(),
             requested: HashSet::new(),
             visible: HashSet::new(),
+            warmed: HashSet::new(),
             originals: HashMap::new(),
             previews: SharedPreviews::default(),
             rendered: HashMap::new(),
@@ -115,6 +111,22 @@ impl OpenChannel {
     /// them. It loads its latest page again when it next opens.
     pub(in super::super) fn missed(&mut self) {
         self.synced = false;
+        self.latest_request = None;
+    }
+
+    /// Drops the messages from before events were missed, so they aren't
+    /// shown as current. What's being sent stays, with its rows to retry or
+    /// discard.
+    pub(in super::super) fn forget_timeline(&mut self) {
+        self.shown = Run::default();
+        self.latest = None;
+        self.cut = false;
+        self.loaded = false;
+        self.focusing = false;
+        self.loading_earlier = false;
+        self.loading_later = false;
+        self.generation += 1;
+        self.rendered.clear();
     }
 
     /// Loads the page before the oldest shown message, unless one is on
@@ -213,7 +225,10 @@ impl OpenChannel {
     pub(super) fn load(&mut self, discord: &Discord, done: &UnboundedSender<Done>, load: Load) {
         // Offline, as while starting from the saved account, the latest page
         // loads once Discord is back, rather than failing now.
-        if load == Load::Latest && discord.snapshots().borrow().status != Status::Online {
+        if load == Load::Latest
+            && (self.latest_request.is_some()
+                || discord.snapshots().borrow().status != Status::Online)
+        {
             return;
         }
         let anchor = match load {
@@ -225,7 +240,15 @@ impl OpenChannel {
         .map(|order| order.to_string());
         let (discord, done) = (discord.clone(), done.clone());
         let (room, guild, channel) = (self.room.clone(), self.guild.clone(), self.channel.clone());
-        let generation = self.generation;
+        let generation = if load == Load::Latest {
+            use std::sync::atomic::{AtomicU64, Ordering};
+            static NEXT: AtomicU64 = AtomicU64::new(1);
+            let ticket = NEXT.fetch_add(1, Ordering::Relaxed);
+            self.latest_request = Some(ticket);
+            ticket
+        } else {
+            self.generation
+        };
         self.tasks.spawn(async move {
             let span = match (load, anchor.as_deref()) {
                 (Load::Earlier, Some(id)) => Span::Before(id),
@@ -252,7 +275,6 @@ impl OpenChannel {
     /// again.
     pub fn loaded(&mut self, load: Load, page: Page) {
         self.loaded = true;
-        self.dirty = true;
         match load {
             Load::Latest => {
                 self.synced = true;
@@ -383,6 +405,7 @@ impl OpenChannel {
         self.pictures.clear();
         self.requested.clear();
         self.visible.clear();
+        self.warmed.clear();
         self.originals.clear();
         // Rendered messages hold their previews; they render again on opening.
         self.rendered = HashMap::new();

@@ -184,7 +184,8 @@ fn joins_a_stream_group_it_guessed_wrong() {
     // The server announces the commit to the streamer, who then sends
     // an encrypted H264 frame. Packetized, reassembled and decrypted, it
     // arrives as it was.
-    host.process_commit(&commit.commit).unwrap();
+    assert!(host.process_commit(&commit.commit).unwrap());
+    host.prepare_transition(0, 1).unwrap();
     assert!(host.is_ready());
     let idr: Vec<u8> = [0x65]
         .into_iter()
@@ -282,8 +283,13 @@ fn waits_for_its_welcome_past_a_commit() {
         matches!(out.as_slice(), [Out::Json(Event::DaveTransitionReady(ready))] if ready.transition_id == 3),
         "{out:?}"
     );
+    assert!(!dave.encrypting());
+    dave.handle(Event::from(DaveExecuteTransition { transition_id: 99 }));
+    assert!(!dave.encrypting());
     dave.handle(Event::from(DaveExecuteTransition { transition_id: 3 }));
-    other.process_commit(&commit.commit).unwrap();
+    assert!(dave.encrypting());
+    assert!(other.process_commit(&commit.commit).unwrap());
+    other.prepare_transition(0, 1).unwrap();
 
     let sealed = other.encrypt_opus(b"friend's voice").unwrap().into_owned();
     assert_eq!(

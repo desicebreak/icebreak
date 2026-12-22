@@ -1,4 +1,4 @@
-//! AV1 frames as cros-codecs' parser takes them: every OBU with its size.
+//! AV1 frames as FFmpeg's parser takes them: every OBU with its size.
 //! Frames come from the RTP receiver as DAVE leaves them, the last OBU
 //! without its size field (the AV1 RTP payload's form), which the parser
 //! refuses.

@@ -1,6 +1,6 @@
 # Icebreak read buffer fix
 
-This is tungstenite 0.26.2 from crates.io under its original MIT or
+This is tungstenite 0.30.0 from crates.io under its original MIT or
 Apache-2.0 licence (LICENSE-MIT, LICENSE-APACHE). Icebreak's Discord gateway
 reads through it.
 
@@ -16,5 +16,3 @@ Changes, marked `Icebreak:` in the source:
   to a new buffer of that size, so the large allocation goes with the
   frame's payload. `a_large_frame_leaves_its_allocation_to_the_payload`
   tests it.
-- `Cargo.toml`: `utf-8` under its library's name, `utf8`, as cargo-machete
-  reads it.

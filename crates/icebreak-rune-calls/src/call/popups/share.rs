@@ -13,7 +13,7 @@ use std::{
 };
 
 use icebreak_app_state::Action;
-use icebreak_core::stream_worker::{Shareable, Source};
+use icebreak_media::stream_worker::{Shareable, Source};
 use icebreak_model::voice::{Command, PlaybackApp, Resolution, StreamAudio};
 use icebreak_text::i18n::tr;
 use rune::{Pixels, Tx, WakeKey};
@@ -98,7 +98,7 @@ fn fill(w: &mut Window, listing: Listing) {
     let (screen_ids, window_ids) = (ids(&screens), ids(&windows));
     // Where the system's dialog picks a screen or window, the menu's first
     // choice asks it, before the cameras.
-    let dialog = icebreak_core::stream_worker::portal_picks();
+    let dialog = icebreak_media::stream_worker::portal_picks();
     let sources = screens
         .iter()
         .chain(&windows)
@@ -200,7 +200,7 @@ fn glance(
     }
     let (sender, receiver) = channel();
     std::thread::spawn(move || {
-        use icebreak_core::stream_worker::{Report, Worker};
+        use icebreak_media::stream_worker::{Report, Worker};
         if stop.load(Ordering::Relaxed) {
             return;
         }
@@ -315,11 +315,11 @@ pub fn event(w: &mut Window, event: Event) {
             let picked = share.pick.and_then(|at| share.sources.get(at)).cloned();
             let command = if share.switching {
                 picked.map(|source| {
-                    icebreak_core::stream_worker::pick(source);
+                    icebreak_media::stream_worker::pick(source);
                     Command::SwitchLive
                 })
             } else {
-                icebreak_core::stream_worker::pick(picked.unwrap_or(Source::Screen));
+                icebreak_media::stream_worker::pick(picked.unwrap_or(Source::Screen));
                 Some(share.go_live())
             };
             super::close(w);

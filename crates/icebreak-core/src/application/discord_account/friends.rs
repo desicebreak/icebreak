@@ -1,6 +1,5 @@
 //! The linked Discord account: friends and requests, usernames, the custom status, person dialogs, recent mentions and the panel profile.
 
-#[cfg(feature = "discord")]
 use crate::application::prelude::*;
 use icebreak_app_account::dm_profile;
 use icebreak_app_account::prelude::*;
@@ -113,7 +112,6 @@ impl DiscordFriends for Application {
                 self.state.username_error = None;
                 // Only the username: with Matrix, the account's name and
                 // avatar shown are Matrix's, not this Discord account's.
-                #[cfg(feature = "discord")]
                 self.describe_active_account(&username, "", "");
                 self.state.discord_mut().username = Some(username);
             }

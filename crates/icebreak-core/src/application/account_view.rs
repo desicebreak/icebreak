@@ -3,7 +3,6 @@
 //! call that started ringing notifies. What only a Discord account's view
 //! asks for after is `discord_account::view`'s.
 
-#[cfg(feature = "discord")]
 use crate::application::prelude::*;
 use icebreak_app_conversation::prelude::*;
 #[cfg(feature = "plugins")]
@@ -40,13 +39,11 @@ impl AccountViews for Application {
                 signed_in.storage,
             );
         }
-        #[cfg(feature = "discord")]
         if view.network == Network::Discord {
             self.show_discord_account(before, &view);
         }
         let mut effects = self.ring_calls(before, &view);
         effects.extend(self.show_lists());
-        #[cfg(feature = "discord")]
         if view.network == Network::Discord {
             effects.extend(self.follow_discord_view(&view));
         }

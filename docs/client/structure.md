@@ -144,11 +144,10 @@ core itself defines:
 
 | Crate | What it takes from core |
 |---|---|
-| `kit` | `new_application` and `Backend` (`client.rs`), `layout_file` (`prefs.rs`), `zoom`, `stream_worker` (what a call can share), and the `DiscordLinking` trait |
-| `calls` | `stream_worker` (the share picker) |
+| `kit` | `new_application` and `Backend` (`client.rs`), `layout_file` (`prefs.rs`), `zoom`, and the `DiscordLinking` trait |
 | `settings` | `logging` and `legacy` |
 | `server_admin`, `rune` | `chat::has_saved` and `chat::can_restore`, which ask the networks the program registered; `rune` also `default_directory` and `layout_file` |
-| `timeline`, `composer`, `people`, `nav`, `plugins_ui` | nothing |
+| `calls`, `timeline`, `composer`, `people`, `nav`, `plugins_ui` | nothing |
 
 `icebreak-mobile` and the root crate also take the start-up code (`init_tls`,
 `default_directory`, `logging`, `cli`, and `chat::register` and `prepare` for

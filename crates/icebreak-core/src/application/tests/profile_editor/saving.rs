@@ -1,7 +1,6 @@
 use super::*;
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
@@ -133,7 +132,6 @@ fn a_chosen_server_tag_saves_and_the_account_profile_is_fetched_again() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn what_is_written_while_a_save_is_read_back_stays() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
@@ -199,7 +197,6 @@ fn what_is_written_while_a_save_is_read_back_stays() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();
@@ -260,7 +257,6 @@ fn a_save_that_fails_part_way_keeps_what_was_written_and_reads_back_the_rest() {
 
 /// The editor names its board's games once, from the profile it reads, as
 /// the full profile does; the look comes with that profile too.
-#[cfg(feature = "discord")]
 #[test]
 fn the_profile_editor_names_its_boards_games_once() {
     use icebreak_protocol::chat::OwnProfile;
@@ -366,7 +362,6 @@ fn the_profile_editor_names_its_boards_games_once() {
 }
 
 #[test]
-#[cfg(feature = "discord")]
 fn settings_profiles_keep_their_editor_where_the_cards_closes_when_nothing_changed() {
     use icebreak_protocol::chat::OwnProfile;
     let mut app = discord_server();

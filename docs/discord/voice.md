@@ -108,7 +108,12 @@ run on Icebreak's own voice connection, the one Go Live uses, rather than
 [songbird](https://github.com/serenity-rs/songbird); [How calls carry
 video](#how-calls-carry-video) says why.
 
-Matrix calls' audio runs inside LiveKit's libwebrtc. Discord voice
+On a DAVE welcome, Icebreak checks the group members against the connected
+users. A welcome or accepted commit prepares the new keys. Transition zero
+takes effect immediately. Other transitions switch the sending key only
+when the gateway executes the matching ID.
+
+The legacy Matrix backend runs audio inside LiveKit's libwebrtc. Discord voice
 needs its own Opus encoding and decoding plus the same audio processing.
 libwebrtc's device module can't be reused outside a LiveKit room: it hands
 captured audio straight to WebRTC and only plays remote WebRTC streams. So

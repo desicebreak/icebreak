@@ -84,8 +84,20 @@ pub fn finished(
                 result,
                 ..
             },
-            channel,
+            mut channel,
         ) => {
+            if load == Load::Latest {
+                let Some(current) = channel.as_deref_mut() else {
+                    return;
+                };
+                if current.latest_request != Some(generation) {
+                    return;
+                }
+                current.latest_request = None;
+                if shown.is_none() && result.is_err() {
+                    return;
+                }
+            }
             let mut direction = match load {
                 Load::Latest => Direction::Latest,
                 Load::Earlier => Direction::Earlier,
@@ -129,6 +141,9 @@ pub fn finished(
                     Some(History::Failed)
                 }
             };
+            if shown.is_none() {
+                return;
+            }
             history_loaded = history.map(|history| (room, direction, history));
         }
         (_, None) => {}

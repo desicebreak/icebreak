@@ -74,46 +74,18 @@ fn custom_emoji_are_requested_only_for_nearby_messages_and_stale_views_are_ignor
 }
 
 #[test]
-fn closed_channels_keep_metadata_without_pinning_previews() {
-    let picture = Arc::new(Picture::default());
-    let with_picture = |index: usize| ChatMessage {
-        attachments: vec![icebreak_model::chat::Attachment {
-            name: "a.png".into(),
-            size: None,
-            image: true,
-            dimensions: None,
-            preview: Some(picture.clone()),
-            preview_failed: false,
-            placement: icebreak_model::chat::Placement::Message,
-            from_embed: false,
-            gif: None,
-            spoiler: false,
-            video: false,
-            audio: false,
-            url: None,
-            description: None,
-        }],
-        ..message(&format!("e:${index}"), false)
-    };
-    let rows: Vec<_> = (0..icebreak_model::chat::KEPT_MESSAGES + 50)
-        .map(|id| Arc::new(with_picture(id)))
-        .collect();
-    let kept = shelved(&rows);
-    assert_eq!(kept.len(), icebreak_model::chat::KEPT_MESSAGES);
-    assert_eq!(kept[0].id, "e:$50", "the oldest went");
-    let previews: Vec<bool> = kept
-        .iter()
-        .map(|message| message.attachments[0].preview.is_some())
-        .collect();
-    assert!(
-        previews.iter().all(|shown| !shown),
-        "remembered UI metadata does not pin decoded previews"
-    );
-    let plain = [Arc::new(message("e:$plain", false))];
-    assert!(
-        Arc::ptr_eq(&shelved(&plain)[0], &plain[0]),
-        "rows without previews aren't copied"
-    );
+fn closed_channels_release_their_timeline_until_the_backend_confirms_it() {
+    let mut app = connected();
+    let room = "discord:@me:20".to_owned();
+    Arc::make_mut(&mut app.state.rooms[0]).id = room.clone();
+    app.state.selected = Some(room.clone());
+    app.state.room_ready = true;
+    let row = Arc::new(message("e:$old", false));
+    app.state.messages = Arc::new(vec![row.clone()]);
+    app.remember_view();
+    assert!(app.shown.iter().any(|entry| entry.room == room));
+    app.state.messages = Arc::default();
+    assert_eq!(Arc::strong_count(&row), 1);
 }
 
 #[test]

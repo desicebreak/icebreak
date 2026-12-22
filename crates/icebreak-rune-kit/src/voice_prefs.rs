@@ -135,9 +135,9 @@ impl VoicePrefs {
         for person in &self.soundboard_muted_people {
             volume::mute_soundboard(person, true);
         }
-        icebreak_core::stream_worker::set_hardware_encoding(self.gpu_encoding.unwrap_or(true));
-        icebreak_core::stream_worker::set_enhanced_preview(self.enhanced_live_preview);
-        icebreak_core::stream_worker::set_hide_cursor(self.hide_share_cursor);
+        icebreak_media::stream_worker::set_hardware_encoding(self.gpu_encoding.unwrap_or(true));
+        icebreak_media::stream_worker::set_enhanced_preview(self.enhanced_live_preview);
+        icebreak_media::stream_worker::set_hide_cursor(self.hide_share_cursor);
     }
 
     /// The keybinds to watch: push to talk's key, and push to talk
