@@ -10,7 +10,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use anyhow::{Context, Result, bail};
+use anyhow::Result;
 use icebreak_discord_api::service::{Discord, Live, Snapshot};
 use icebreak_discord_proto::{
     ready::{self, PRIVATE, permission},
