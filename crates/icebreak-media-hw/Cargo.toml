@@ -30,7 +30,7 @@ screencast = [
 ]
 # Hardware encoding through Vulkan Video on Linux, from a capture's DMA-BUFs.
 # A binary with it loads libvulkan when a share starts.
-vulkan = ["dep:vulkanalia", "dep:rune-wgsl"]
+vulkan = ["dep:vulkanalia", "dep:rune-wgsl", "dep:tracing"]
 # Screens and windows on an X11 server, captured through MIT-SHM, for a
 # share outside Wayland.
 x11 = ["dep:x11rb", "dep:tracing"]
