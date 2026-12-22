@@ -479,7 +479,7 @@ msgstr "Bir URL'den tema ekle"
 msgid "Add an account"
 msgstr "Bir hesap ekle"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Add an emoji"
 msgstr "Bir emoji ekle"
 
@@ -1331,7 +1331,7 @@ msgstr "Filtreleri uygula"
 msgid "Apply, update or remove the themes you have."
 msgstr "Kullanabileceğiniz temaları uygulayın, güncelleyin veya kaldırın."
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "Apps"
 msgstr "Uygulamalar"
 
@@ -3963,7 +3963,7 @@ msgstr "Sust. Kanalları Gizle"
 msgid "Hide post guidelines"
 msgstr "Paylaşım kurallarını gizle"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Hide preview"
 msgstr "Özetleri gizle"
 
@@ -6315,7 +6315,7 @@ msgstr "Sohbeti Aç"
 msgid "Open Discord links in Icebreak"
 msgstr "Icebreak'ta Discord bağlantılarını aç"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open GIF picker"
 msgstr "GIF seçiciyi aç"
 
@@ -6355,7 +6355,7 @@ msgstr "Sunucuyu Aç"
 msgid "Open Soundboard"
 msgstr "Ses Panelini Aç"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Open sticker picker"
 msgstr "Çıkartma seçiciyi aç"
 
@@ -6745,7 +6745,7 @@ msgstr "Bunu yapmak istemediğini biliyorum"
 msgid "Preview"
 msgstr "Önizleme"
 
-#: crates/icebreak-rune-composer/src/chrome/composer.rs
+#: crates/icebreak-rune-composer/src/chrome/composer.rs crates/icebreak-rune-composer/src/chrome/phone.rs
 msgid "Preview formatting"
 msgstr "Biçimlendirme önizlemesi"
 
@@ -7381,7 +7381,7 @@ msgstr "Güvenlik Kurulumu"
 msgid "Sakura"
 msgstr "Sakura"
 
-#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile.rs crates/icebreak-rune-people/src/status/editor.rs crates/icebreak-rune-server-admin/src/server_dialogs/channel.rs crates/icebreak-rune-server-admin/src/server_dialogs/group.rs crates/icebreak-rune-server-admin/src/server_settings/expressions.rs crates/icebreak-rune-server-admin/src/server_settings/invites.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs crates/icebreak-rune-timeline/src/actions.rs crates/icebreak-rune-timeline/src/attachment.rs crates/icebreak-rune-timeline/src/viewer.rs
 msgid "Save"
 msgstr "Kaydet"
 
@@ -7637,7 +7637,7 @@ msgstr "Bu mesajı paylaşmak istediğin yeri seç."
 msgid "Select…"
 msgstr "Seç…"
 
-#: crates/icebreak-rune-composer/src/forward.rs
+#: crates/icebreak-rune-composer/src/forward.rs crates/icebreak-rune-kit/src/window_mobile.rs
 msgid "Send"
 msgstr "Gönder"
 
