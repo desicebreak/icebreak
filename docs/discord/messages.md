@@ -80,7 +80,7 @@ request previews, and previews show as loading until then; evicted previews
 can be decoded again from the disk cache. The UI drops decoded preview
 handles when closing a channel, so remembered UI timelines do not pin pixels
 outside the shared cache. After two minutes without a cache hit or insertion,
-the next periodic save keeps previews on the open channel and thread rows
+the next check, every 20 seconds, keeps previews on the open channel and thread rows
 plus the most recent 2 MiB of other previews. The window drops unused
 handles on its next sync. A quick scroll back uses the full cache. Closing
 to the tray or keeping the window minimized for three seconds empties that

@@ -116,9 +116,8 @@ const TYPING: Duration = Duration::from_secs(10);
 const TYPING_AGAIN: Duration = Duration::from_secs(8);
 /// How long an open channel waits for its member list before saying none came.
 const MEMBERS_WAIT: Duration = Duration::from_secs(8);
-/// How often changed channels' newest messages go to disk; see
-/// [`icebreak_discord_api::cache`].
-const SAVE_EVERY: Duration = Duration::from_secs(20);
+/// How often idle channels' decoded previews are trimmed.
+const TRIM_EVERY: Duration = Duration::from_secs(20);
 /// The download limit for saving an attachment to disk.
 const MAX_SAVE_BYTES: u64 = 100 * 1024 * 1024;
 /// The largest video that plays, past Discord's 500 MB limit for Nitro.
@@ -205,8 +204,8 @@ pub enum Wake {
     Live(Option<Result<Live, RecvError>>),
     Finished(Done),
     TypingExpired,
-    /// Time to put changed channels on disk.
-    Save,
+    /// Time to trim idle channels' decoded previews.
+    TrimPreviews,
     Video(icebreak_media::playback::Wake),
     VoiceMessage(Option<icebreak_discord_voice::voice_message::Report>),
     /// The song the session shares changed, for a plugin's `spotify_state`.
@@ -228,7 +227,7 @@ pub struct Chat {
     done: UnboundedSender<Done>,
     finished: UnboundedReceiver<Done>,
     pictures: discord::Pictures,
-    saving: tokio::time::Interval,
+    trimming: tokio::time::Interval,
     /// The video playing in the open channel or the thread beside it.
     video: Option<icebreak_media::playback::Playback>,
     /// How loud the last video played, and whether muted: the next plays
@@ -262,11 +261,11 @@ impl Chat {
             done,
             finished,
             pictures: discord::Pictures::new(),
-            saving: {
-                let mut saving =
-                    tokio::time::interval_at(tokio::time::Instant::now() + SAVE_EVERY, SAVE_EVERY);
-                saving.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-                saving
+            trimming: {
+                let mut trimming =
+                    tokio::time::interval_at(tokio::time::Instant::now() + TRIM_EVERY, TRIM_EVERY);
+                trimming.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                trimming
             },
             video: None,
             video_sound: (1.0, false),
@@ -453,7 +452,7 @@ impl Chat {
             snapshot = changed(&mut self.states) => Wake::Snapshot(snapshot),
             event = next_live(&mut self.live) => Wake::Live(event),
             Some(finished) = self.finished.recv() => Wake::Finished(finished),
-            _ = self.saving.tick() => Wake::Save,
+            _ = self.trimming.tick() => Wake::TrimPreviews,
             () = wait_for_typing_expiry(typing_deadline) => Wake::TypingExpired,
             wake = next_video(&mut self.video) => Wake::Video(wake),
             report = next_voice_message(&mut self.voice_message) => Wake::VoiceMessage(report),
@@ -524,7 +523,7 @@ impl Chat {
                     events,
                 );
             }
-            Wake::Save => self.channels.trim_previews(),
+            Wake::TrimPreviews => self.channels.trim_previews(),
             Wake::TypingExpired => self.channels.expire_typing(Instant::now(), events),
             Wake::Video(wake) => {
                 if let Some(playback) = &mut self.video {
