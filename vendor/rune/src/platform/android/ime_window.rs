@@ -124,6 +124,8 @@ struct VisibleWindow {
 pub(crate) struct ImeWindow {
     phase: WindowPhase,
     last_reported: Option<SelectionState>,
+    /// Icebreak: keys were delivered that the window hasn't been re-anchored to yet.
+    typed: bool,
 }
 
 // The same UTF-16 <-> UTF-8 conversions the Windows and iOS bridges use
@@ -304,6 +306,12 @@ impl ImeWindow {
         })
     }
 
+    /// Icebreak: a key is on its way to the runtime, so until the next frame the window may
+    /// be behind it.
+    pub(crate) fn note_typed(&mut self) {
+        self.typed = true;
+    }
+
     /// Reconciles the cached window with `RuntimeCore` after a frame completes.
     ///
     /// - When `ime_text` is `Some(next)`, updates the committed window and signals
@@ -319,6 +327,7 @@ impl ImeWindow {
         preedit: Option<(&str, Option<(usize, usize)>)>,
         host_restarted: bool,
     ) -> WindowSync {
+        self.typed = false;
         if !ime_allowed {
             self.clear();
             return WindowSync::NONE;
@@ -496,24 +505,17 @@ impl ImeWindow {
     }
 
     fn edit_finish_composing_text(&mut self) -> Vec<TextInputAction> {
-        match std::mem::take(&mut self.phase) {
-            WindowPhase::Composing { mut base, comp } => {
-                let a = clamp_char_boundary(&base.text, base.selection.start);
-                let b = clamp_char_boundary(&base.text, base.selection.end).max(a);
-                base.text.replace_range(a..b, &comp.text);
-                let end = a + comp.text.len();
-                base.selection = end..end;
-                self.phase = WindowPhase::Committed(base);
-            }
-            WindowPhase::Committed(base) => {
-                // Keep the committed window and its paragraph anchor intact so same-batch edits
-                // that follow (such as `replaceText`'s `finishComposingText -> setSelection ->
-                // commitText` sequence) can still resolve offsets against it.
-                self.phase = WindowPhase::Committed(base);
-            }
-            WindowPhase::Inactive => {}
+        // Icebreak: finishing a composition leaves the cursor where it shows, as in Android's
+        // own fields; Rune writes the composition and puts the cursor after it.
+        let mut actions = vec![TextInputAction::FinishCompositionFromIme];
+        if let Some((true, visible_sel, after_finish_caret)) = self.fold_composing_into_committed()
+            && visible_sel != (after_finish_caret..after_finish_caret)
+            && let WindowPhase::Committed(base) = &self.phase
+        {
+            let field_range = (base.start + visible_sel.start)..(base.start + visible_sel.end);
+            actions.push(TextInputAction::Ime(Ime::Select(field_range)));
         }
-        vec![TextInputAction::FinishCompositionFromIme]
+        actions
     }
 
     fn edit_set_composing_region(&mut self, start_u16: i32, end_u16: i32) -> Vec<TextInputAction> {
@@ -541,7 +543,20 @@ impl ImeWindow {
             return actions;
         }
 
-        let caret_in_region = visible_sel.end.clamp(b_start, b_end) - b_start;
+        // Icebreak: an Android field only marks the region, wherever the cursor is, but Rune
+        // composes at the cursor and would move it there. A keyboard asks this for a word the
+        // cursor was in when it last heard; hardware keys may have moved it on since.
+        if self.typed || visible_sel.start < b_start || visible_sel.end > b_end {
+            if was_composing {
+                let field_range = (base.start + visible_sel.start)..(base.start + visible_sel.end);
+                actions.push(TextInputAction::Ime(Ime::Select(field_range)));
+            }
+            base.selection = visible_sel;
+            self.phase = WindowPhase::Committed(base);
+            return actions;
+        }
+
+        let caret_in_region = visible_sel.end - b_start;
         let region_text = base.text[b_start..b_end].to_owned();
         let field_range = (base.start + b_start)..(base.start + b_end);
 

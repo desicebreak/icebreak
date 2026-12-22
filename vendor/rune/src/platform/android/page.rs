@@ -546,6 +546,7 @@ impl AndroidPage for TypedPage {
         self.ensure_runtime(env, wake);
         let Some(core) = self.state.core() else { return false };
         if let TextInputAction::KeyDown { repeat, .. } = &action {
+            self.ime_window.note_typed();
             self.observability.report_key(true, *repeat, core.has_focus(), None);
         }
         let mut action = Some(action);

@@ -23,6 +23,11 @@ Changes, marked `Icebreak:` in the source:
   composition is open, and typed keys would land in the middle of one.
 - `src/platform/android/host/jni.rs`: a composition is committed as a touch or
   a mouse button goes down, so what a button reads holds the last word.
+- `src/platform/android/ime_window.rs` and `page.rs`: finishing a composition
+  leaves the cursor where it was, and a composing region that doesn't hold the
+  cursor, or is asked for while keys are still on their way, is ignored.
+  Hardware keys typed fast landed out of order: the keyboard marked a word it
+  had heard of late, and Rune moved the cursor into it.
 - `android/src/main/java/dev/rune/RuneView.kt`: a keyboard that sends Return as
   a key event (`FLAG_SOFT_KEYBOARD`) to such a field adds a line.
 
