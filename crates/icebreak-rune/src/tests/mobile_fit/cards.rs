@@ -434,8 +434,7 @@ fn person_and_security_dialogs_fit_and_close() {
                     busy: false,
                     error: None,
                     warned: false,
-                }]
-                .into();
+                }];
             },
             controls: &["mfa/code", "mfa/confirm"],
             close: Close::Key("mfa/cancel"),

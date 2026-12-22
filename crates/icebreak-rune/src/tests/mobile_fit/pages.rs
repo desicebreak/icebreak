@@ -198,7 +198,7 @@ fn server_pages() -> Vec<(&'static str, SettingsSection, SettingsPage)> {
         (
             "template",
             SettingsSection::Template,
-            SettingsPage::Template(Box::new(TemplatePage::default())),
+            SettingsPage::Template(Box::<TemplatePage>::default()),
         ),
         (
             "roles",

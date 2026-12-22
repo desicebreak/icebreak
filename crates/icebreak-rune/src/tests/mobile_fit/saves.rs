@@ -50,7 +50,7 @@ fn save_to(runtime: &mut Runtime<Window>, chosen: &FileHandle) {
 }
 
 /// The backend's answer for the save it was given, through the pump.
-fn saved(runtime: &mut Runtime<Window>, result: Result<(), &'static str>) {
+fn saved(runtime: &Runtime<Window>, result: Result<(), &'static str>) {
     let held = runtime.state.saves_waiting().next().expect("a save waits");
     let name = held
         .file_name()
@@ -75,7 +75,7 @@ fn an_attachment_is_saved_to_a_place_with_no_path() {
     save_to(&mut runtime, &chosen);
     let held = runtime.state.saves_waiting().next().unwrap().to_owned();
     std::fs::write(&held, b"the picture").expect("the backend writes there");
-    saved(&mut runtime, Ok(()));
+    saved(&runtime, Ok(()));
     until(&mut runtime, |w| {
         w.client.state().notice.as_deref() == Some("Saved photo.png.")
     });
@@ -90,7 +90,7 @@ fn a_save_that_failed_says_so_and_leaves_the_place_alone() {
     conversation(&mut runtime);
     let chosen = FileHandle::from_bytes("photo.png", b"as it was".to_vec());
     save_to(&mut runtime, &chosen);
-    saved(&mut runtime, Err("The download failed."));
+    saved(&runtime, Err("The download failed."));
     until(&mut runtime, |w| {
         w.client.state().notice.as_deref() == Some("The download failed.")
     });
