@@ -64,13 +64,15 @@ edits, deletions and reactions while it's kept. Opening it again shows those
 without asking Discord, as long as it kept up: its latest page came, and no
 live event went by without it since, as when the connection drops for a new
 session (a resume replays what was missed) or Icebreak falls behind on
-events. Otherwise the channel waits for a new page before showing messages.
-The UI remembers member lists but drops message rows when a room closes.
-After connecting, desktop clients fetch the newest page of up to six recent
-DMs and four readable, unmuted, unread text channels. Requests and spam
-are skipped. Opening a conversation shares its pending request.
-These background reads neither select the DM nor acknowledge messages.
-A reply from a previous connection cannot replace a newer request.
+events. Otherwise it waits for a new page before showing messages; those
+still being sent, or that failed to send, stay with it. The UI remembers
+member lists but drops message rows when a room closes. After connecting,
+desktop clients fetch the newest page of up to six recent DMs and four
+readable, unmuted, unread text channels, including those it holds that missed
+events. Requests and spam are skipped. Opening a conversation shares its
+pending request. These background reads neither select the conversation nor
+acknowledge messages. A reply from a previous connection cannot replace a
+newer request.
 
 All channels share one 8 MiB cache for decoded preview pixels, with least
 recently used eviction. Only messages in or near the timeline viewport
@@ -183,8 +185,8 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   connects, and Discord's sync replaces it. The list on screen is kept with
   them when the connection drops, so it shows again at once after
   reconnecting.
-- Earlier releases stored history in `discord-messages/`. Icebreak no longer
-  reads or writes those pages when opening conversations.
+- Message history isn't kept on disk: after a restart, a channel shows once
+  its latest page comes.
 - `discord-pictures/` holds public avatars, server icons, emoji and stickers.
   Discord gives each version its own address. The decoder maps public
   pictures of 64 KiB or more into memory when loading avatars and icons.
@@ -201,7 +203,7 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
   and reads the page meanwhile, keeping what it finds for the next start;
   without it, the page is read before connecting.
 
-Icebreak encrypts the account, messages, profiles, favourite GIFs and
+Icebreak encrypts the account, profiles, favourite GIFs and
 previews with a key kept beside the token in the system credential store. The
 media folders (`discord-pictures/`, `discord-previews/`, `discord-gifs/`,
 `discord-gif-home/` and `discord-videos/`) are made readable only by their

@@ -7,8 +7,6 @@
 //!   friends, status, learned names, member lists, READY state, unreads),
 //!   encrypted favourite GIFs, public GIF picker home, default sticker packs,
 //!   web client build number, and persistent HTTP cookies.
-//! - `messages` keyspace: newest [`CHANNEL_MESSAGES`] messages per channel,
-//!   encrypted, pruned to the [`CHANNELS`] most recently used.
 //! - `profiles` keyspace: user profiles per guild or private, encrypted,
 //!   pruned to the [`PROFILES`] most recently shown.
 //! - `games` keyspace: compacted game-detection catalogue and ETag.
@@ -39,15 +37,15 @@ use tokio::sync::watch;
 
 use crate::{
     db::{
-        DiscordDb, LRU_MESSAGE, LRU_PROFILE, META_ACCOUNT, META_BUILD_NUMBER, META_FAVORITE_GIFS,
-        META_GIF_HOME, META_STICKER_PACKS,
+        DiscordDb, LRU_PROFILE, META_ACCOUNT, META_BUILD_NUMBER, META_FAVORITE_GIFS, META_GIF_HOME,
+        META_STICKER_PACKS,
     },
     service::{Snapshot, Status},
 };
 
 use icebreak_discord_proto::{
     member_list::MemberList,
-    message::{Message, Names, SavedNames},
+    message::{Names, SavedNames},
     profile::Profile,
     ready::ClientState,
     unread::SavedUnreads,
@@ -67,12 +65,6 @@ pub use read_sealed_kv_2::*;
 
 /// Changes within this long go to disk together.
 const SAVE_DELAY: Duration = Duration::from_secs(20);
-
-/// The most channels whose messages are kept; the least lately used go.
-const CHANNELS: usize = 300;
-
-/// Of each channel, the newest messages kept.
-pub const CHANNEL_MESSAGES: usize = 100;
 
 /// The most profiles kept; the least lately shown go.
 const PROFILES: usize = 500;
@@ -235,7 +227,6 @@ pub fn keep_in(data_dir: PathBuf) {
         std::thread::spawn(move || {
             let _ = std::fs::remove_dir_all(&earlier);
             if let Some(db) = db {
-                db.prune_lru(&db.messages, LRU_MESSAGE, CHANNELS);
                 db.prune_lru(&db.profiles, LRU_PROFILE, PROFILES);
             }
             if let Some(previews) = &previews {

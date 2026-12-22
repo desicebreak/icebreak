@@ -113,6 +113,21 @@ impl OpenChannel {
         self.latest_request = None;
     }
 
+    /// Drops the messages from before events were missed, so they aren't
+    /// shown as current. What's being sent stays, with its rows to retry or
+    /// discard.
+    pub(in super::super) fn forget_timeline(&mut self) {
+        self.shown = Run::default();
+        self.latest = None;
+        self.cut = false;
+        self.loaded = false;
+        self.focusing = false;
+        self.loading_earlier = false;
+        self.loading_later = false;
+        self.generation += 1;
+        self.rendered.clear();
+    }
+
     /// Loads the page before the oldest shown message, unless one is on
     /// its way already; `false` when the first message is loaded, so there
     /// is none.

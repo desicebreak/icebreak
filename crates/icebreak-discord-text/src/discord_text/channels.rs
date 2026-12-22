@@ -269,10 +269,14 @@ impl Channels {
             .take(6)
             .map(|dm| discord::room_id(discord::DM_GUILD, &dm.id));
         for room in recent.chain(unread.take(4)) {
-            if self.get_mut(&room).is_some() || self.recent.len() >= KEPT_CHANNELS {
-                continue;
-            }
-            if let Some(mut channel) = OpenChannel::new(&room) {
+            // One already held that missed events while offline loads again.
+            if let Some(channel) = self.get_mut(&room) {
+                if !channel.synced {
+                    channel.refresh(discord, done);
+                }
+            } else if self.recent.len() < KEPT_CHANNELS
+                && let Some(mut channel) = OpenChannel::new(&room)
+            {
                 channel.previews = self.previews.clone();
                 channel.refresh(discord, done);
                 self.recent.push(channel);
@@ -285,9 +289,13 @@ impl Channels {
             .recent
             .iter()
             .position(|channel| channel.room == room)?;
-        let channel = self.recent.remove(index);
-        // Keep in-flight prefetches, discard any timeline that missed events.
-        (channel.synced || !channel.loaded).then_some(channel)
+        let mut channel = self.recent.remove(index);
+        // A timeline that missed events goes; its sends and any page on its
+        // way stay.
+        if !channel.synced && channel.loaded {
+            channel.forget_timeline();
+        }
+        Some(channel)
     }
 
     pub(super) fn get_mut(&mut self, room: &str) -> Option<&mut OpenChannel> {

@@ -7,10 +7,11 @@
 //! - `meta`: singleton records (encrypted account snapshot, encrypted favourite
 //!   GIFs, public GIF picker home, default sticker packs, build number, and
 //!   persistent HTTP cookies).
-//! - `messages`: encrypted recent messages per channel id.
+//! - `messages`: message history, which isn't kept; unlinking clears what an
+//!   earlier version saved there.
 //! - `profiles`: encrypted user profiles per user / guild id.
-//! - `lru`: 8-byte big-endian access timestamps (`m:<channel>`, `p:<profile>`)
-//!   so reads update recency without rewriting encrypted payloads.
+//! - `lru`: 8-byte big-endian access timestamps (`p:<profile>`) so reads
+//!   update recency without rewriting encrypted payloads.
 //! - `games`: compacted game-detection index, executable rules, Steam SKUs,
 //!   ETag, and last-validated timestamp.
 
@@ -32,7 +33,6 @@ pub(crate) const META_FAVORITE_GIFS: &[u8] = b"favorite_gifs";
 pub(crate) const META_GIF_HOME: &[u8] = b"gif_home";
 pub(crate) const META_STICKER_PACKS: &[u8] = b"sticker_packs";
 
-pub(crate) const LRU_MESSAGE: u8 = b'm';
 pub(crate) const LRU_PROFILE: u8 = b'p';
 
 pub(crate) struct DiscordDb {
@@ -95,7 +95,7 @@ impl DiscordDb {
         }
     }
 
-    /// Records the current timestamp for `key` under `prefix` (`m` or `p`).
+    /// Records the current timestamp for `key` under `prefix`.
     pub(crate) fn touch_lru(&self, prefix: u8, key: &str) {
         let mut lru_key = Vec::with_capacity(key.len() + 2);
         lru_key.push(prefix);
@@ -177,7 +177,7 @@ impl DiscordDb {
                 }
             }
         }
-        for ks in [&self.messages, &self.profiles] {
+        for ks in [&self.profiles] {
             for guard in ks.iter() {
                 let Ok((key, value)) = guard.into_inner() else {
                     continue;

@@ -94,35 +94,6 @@ pub(super) async fn keep_for(
     }
 }
 
-pub(super) fn channel_key(channel: &str) -> Option<&str> {
-    (!channel.is_empty() && channel.bytes().all(|byte| byte.is_ascii_digit())).then_some(channel)
-}
-
-/// The messages kept of a channel for this login, oldest first.
-pub fn messages(channel: &str) -> Vec<Message> {
-    let (Some(db), Some(key)) = (db(), channel_key(channel)) else {
-        return Vec::new();
-    };
-    let Some(messages) = read_sealed_kv(&db, &db.messages, key, "saved Discord channel") else {
-        return Vec::new();
-    };
-    db.touch_lru(LRU_MESSAGE, key);
-    messages
-}
-
-/// Keeps a channel's newest [`CHANNEL_MESSAGES`] messages, oldest first.
-pub fn save_messages(channel: &str, messages: Vec<Message>) {
-    let (Some(db), Some(key)) = (db(), channel_key(channel)) else {
-        return;
-    };
-    let newest = &messages[messages.len().saturating_sub(CHANNEL_MESSAGES)..];
-    if let Err(error) = write_sealed_kv(&db, &db.messages, key, &newest) {
-        tracing::warn!(%error, "could not save a Discord channel");
-    } else {
-        db.touch_lru(LRU_MESSAGE, key);
-    }
-}
-
 pub(super) fn profile_key(guild: &str, user: &str) -> Option<String> {
     let number = |id: &str| !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit());
     match guild {

@@ -128,14 +128,29 @@ fn a_moderator_sees_the_timeouts_of_those_it_outranks() {
 }
 
 #[test]
-fn missed_events_invalidate_a_closed_timeline() {
+fn missed_events_drop_a_closed_timeline_but_not_its_sends() {
     let mut channels = Channels::default();
     let mut open = OpenChannel::new("discord:10:11").unwrap();
     open.loaded(Load::Latest, shown(page(1..=3)));
+    open.pending.push(Pending {
+        nonce: "100".into(),
+        body: "hi".into(),
+        reply: None,
+        options: Default::default(),
+        files: vec![],
+        failed: true,
+        upload_percent: 0,
+    });
     channels.open = Some(open);
     channels.close();
     channels.missed();
-    assert!(channels.reopen("discord:10:11").is_none());
+    let reopened = channels.reopen("discord:10:11").unwrap();
+    assert!(!reopened.loaded && ids(&reopened).is_empty());
+    assert_eq!(
+        reopened.pending.len(),
+        1,
+        "a send that failed stays to retry"
+    );
 }
 
 #[test]
