@@ -494,9 +494,11 @@ the CPU, offers no video and plays only the sound, and the tile says why
 those decodes the same way and is [tone mapped to
 SDR](../client/video.md#hdr-and-10-bit-streams); one of a kind the GPU
 doesn't decode, such as 10-bit H264, plays only its sound and the tile says
-so. Off Linux it offers AV1, H265,
-H264 and VP8, decoded on the CPU (H265 only where it's built with its
-assembly, on Windows x86-64; an iOS build offers VP8 alone). It
+so. On Windows x86-64 it offers what the window's GPU decodes of AV1, H265
+and H264, then VP8, decoded on the CPU ([watching on
+Windows](../client/video.md#watching-a-stream-on-windows)). Elsewhere it
+offers AV1, H265, H264 and VP8, decoded on the CPU (H265 only where it's
+built with its assembly; an iOS build offers VP8 alone). It
 learns the streamer's SSRCs and codec from op 12 and op 14, taking the RTX
 SSRC from the entry in `streams` that matches the advertised video SSRC.
 The first media packet starts the sequence. Padding can't start it, and
@@ -560,7 +562,9 @@ connect, at the default level, the experiments the server's ready message
 offered and the bandwidth estimation experiment its session description
 picked, if any. On Linux, the GPU the window draws on decodes the codecs it
 has and the window draws its pictures as they are
-([video on the GPU](../client/video.md)). Off Linux the worker decodes with libvpx or with the FFmpeg H264 decoder in
+([video on the GPU](../client/video.md)), and on Windows x86-64 the GPU
+decodes AV1, H265 and H264 through Direct3D 11. What the CPU decodes (VP8
+there; every codec on other systems) it does with libvpx or with the FFmpeg H264 decoder in
 libwebrtc's archive (`native/decode.c`), AV1 with the dav1d in the same
 archive (`native/av1.c`), a picture out for each frame in, or H265 with the
 HEVC decoder of `vendor/ffmpeg-src`'s FFmpeg (`native/hevc.c`), which

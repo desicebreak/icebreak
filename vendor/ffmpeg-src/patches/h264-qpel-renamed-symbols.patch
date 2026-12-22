@@ -1,0 +1,29 @@
+--- a/libavcodec/x86/h264_qpel.c
++++ b/libavcodec/x86/h264_qpel.c
+@@ -35,10 +35,24 @@
+                                 ptrdiff_t stride);
+ void ff_avg_pixels4x4_l2_mmxext(uint8_t *dst, const uint8_t *src1, const uint8_t *src2,
+                                 ptrdiff_t stride);
++/* Icebreak: gen/rename.h renames these with object-like macros, which the
++ * macros below would replace, so they call through here. */
++static av_always_inline void put_pixels4x4_l2(uint8_t *dst, const uint8_t *src1,
++                                              const uint8_t *src2, ptrdiff_t stride)
++{
++    ff_put_pixels4x4_l2_mmxext(dst, src1, src2, stride);
++}
++static av_always_inline void avg_pixels4x4_l2(uint8_t *dst, const uint8_t *src1,
++                                              const uint8_t *src2, ptrdiff_t stride)
++{
++    ff_avg_pixels4x4_l2_mmxext(dst, src1, src2, stride);
++}
++#undef ff_put_pixels4x4_l2_mmxext
++#undef ff_avg_pixels4x4_l2_mmxext
+ #define ff_put_pixels4x4_l2_mmxext(dst, src1, src2, dststride, src1stride) \
+-    ff_put_pixels4x4_l2_mmxext((dst), (src1), (src2), (dststride))
++    put_pixels4x4_l2((dst), (src1), (src2), (dststride))
+ #define ff_avg_pixels4x4_l2_mmxext(dst, src1, src2, dststride, src1stride) \
+-    ff_avg_pixels4x4_l2_mmxext((dst), (src1), (src2), (dststride))
++    avg_pixels4x4_l2((dst), (src1), (src2), (dststride))
+ 
+ #define DEF_QPEL(OPNAME)\
+ void ff_ ## OPNAME ## _h264_qpel4_h_lowpass_mmxext(uint8_t *dst, const uint8_t *src, ptrdiff_t dstStride, ptrdiff_t srcStride);\

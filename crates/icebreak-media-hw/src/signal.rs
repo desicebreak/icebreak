@@ -4,10 +4,10 @@ use crate::color::{Color, Gamut, Matrix, Range, Transfer};
 
 /// H.273's codes, as FFmpeg keeps them on a decoded picture, and the HDR
 /// metadata in cd/m², 0 where the stream has none. Laid out as the shim's
-/// `IceSignal`.
+/// `IceSignal`, in VA-API's and Direct3D's alike.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(C)]
-pub(super) struct Signal {
+pub(crate) struct Signal {
     pub transfer: i32,
     pub primaries: i32,
     pub matrix: i32,
@@ -34,7 +34,7 @@ impl Signal {
     /// [`Color::BT601`] whatever they say, as Discord's always were. HDR and
     /// 10-bit ones are taken at their word. `before` is the picture before:
     /// a stream may give its peak with its keyframes only.
-    pub(super) fn color(&self, before: Option<Color>) -> Color {
+    pub(crate) fn color(&self, before: Option<Color>) -> Color {
         let transfer = match self.transfer {
             PQ => Transfer::Pq,
             HLG => Transfer::Hlg,

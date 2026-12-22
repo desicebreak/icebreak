@@ -12,11 +12,11 @@ pub(super) struct Shows {
     pub(super) sound_only: bool,
 }
 
-/// Shows someone's stream: whole frames from the connection, decoded on
-/// the GPU the window draws on and sent there as they are, or off Linux
-/// decoded on the CPU and scaled down if they don't fit; and plays its
-/// sound. A stream nothing here decodes plays only its sound, and the
-/// window says so.
+/// Shows someone's stream: whole frames from the connection, decoded on the
+/// GPU the window draws on and sent there as they are, or off Linux, where
+/// no GPU takes their codec, decoded on the CPU and scaled down if they
+/// don't fit; and plays its sound. A stream nothing here decodes plays only
+/// its sound, and the window says so.
 pub(super) fn watch(
     server: StreamServer,
     mut writer: Writer,
@@ -30,16 +30,19 @@ pub(super) fn watch(
         _ => None,
     };
     let mut cpu = CpuWatch::open();
-    let decodes = match (&gpu, &cpu) {
-        _ if shows.sound_only => {
-            tracing::info!(
-                "the window draws on the CPU, which shows no video: only the sound plays"
-            );
-            vec![]
+    let decodes = if shows.sound_only {
+        tracing::info!("the window draws on the CPU, which shows no video: only the sound plays");
+        vec![]
+    } else {
+        // The GPU's codecs first, then any only the CPU decodes, such as VP8
+        // on Windows.
+        let mut decodes = gpu.as_ref().map_or_else(Vec::new, GpuWatch::decodes);
+        for codec in cpu.as_ref().map_or_else(Vec::new, CpuWatch::decodes) {
+            if !decodes.contains(&codec) {
+                decodes.push(codec);
+            }
         }
-        (Some(gpu), _) => gpu.decodes(),
-        (None, Some(cpu)) => cpu.decodes(),
-        (None, None) => vec![],
+        decodes
     };
     // Whether the window was told no decoder here takes the video.
     let mut undecodable = false;

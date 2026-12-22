@@ -26,6 +26,11 @@ AMF_SHA256=d3c12eb324edf05e214608b6a395a51dd95770ed9d45520185d6c3a206811c99
 # libwebrtc's FFmpeg lacks.
 LINUX_ENCODERS=h264_nvenc,hevc_nvenc,av1_nvenc,h264_vaapi,hevc_vaapi,av1_vaapi
 WINDOWS_ENCODERS=libx264,h264_nvenc,hevc_nvenc,av1_nvenc,h264_amf,hevc_amf,av1_amf
+# Windows also decodes watched streams on the GPU, through Direct3D 11: the
+# hardware accelerations of the H.264, HEVC and AV1 decoders. FFmpeg's AV1
+# decoder has no software path of its own.
+WINDOWS_DECODERS=h264,hevc,av1
+WINDOWS_HWACCELS=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,av1_d3d11va,av1_d3d11va2
 COMMON=(--disable-everything --disable-programs --disable-doc --disable-network
   --disable-autodetect --disable-avformat --disable-avdevice --disable-swscale
   --disable-swresample --disable-avfilter --disable-iconv
@@ -76,7 +81,7 @@ build() {  # target, nm, then configure's arguments
   make -s -C "$out" -j"${JOBS:-$(nproc)}" >/dev/null
   local gen=$work/gen/$target
   mkdir -p "$gen/libavutil" "$gen/libavcodec"
-  cp "$out/config.h" "$out/config_components.h" "$out/config.asm" "$gen/"
+  cp "$out"/config{,_components}.{h,asm} "$gen/"
   cp "$out/libavutil/avconfig.h" "$out/libavutil/ffversion.h" "$gen/libavutil/"
   cp "$out"/libavcodec/{codec,parser,bsf}_list.c "$gen/libavcodec/"
   # Each object came from C or from NASM's assembly.
@@ -159,10 +164,10 @@ PC
   build windows-x86_64 llvm-nm --toolchain=msvc --cc="$windows" --cxx="$windows" --ld=lld-link \
     --ar=lib --nm=llvm-nm --target-os=win64 --arch=x86_64 --enable-cross-compile \
     --enable-ffnvcodec --enable-nvenc --enable-amf --enable-d3d11va --enable-gpl --enable-libx264 --enable-encoder="$WINDOWS_ENCODERS" \
-    --enable-decoder=hevc
+    --enable-decoder="$WINDOWS_DECODERS" --enable-hwaccel="$WINDOWS_HWACCELS"
 )
 
-if grep -En '/(tmp|nix|home)/' "$work"/gen/*/config.{h,asm}; then
+if grep -En '/(tmp|nix|home)/' "$work"/gen/*/config{,_components}.{h,asm}; then
   echo "update.sh: configure's output names a path on this machine" >&2
   exit 1
 fi

@@ -27,6 +27,9 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use memmap2::MmapMut;
 
+#[cfg(any(target_os = "linux", windows))]
+mod gpu;
+
 const MAGIC: u32 = u32::from_le_bytes(*b"TKF2");
 const HEADER: usize = 128;
 const SLOTS: u32 = 3;
@@ -158,8 +161,8 @@ pub struct Frames {
     /// Pictures that stay on the GPU, from a worker that decodes in
     /// hardware. Pictures it decodes on the CPU still come through the
     /// slots.
-    #[cfg(target_os = "linux")]
-    gpu: OnceLock<icebreak_media_hw::linux::FrameReceiver>,
+    #[cfg(any(target_os = "linux", windows))]
+    gpu: OnceLock<gpu::Receiver>,
 }
 
 /// What keeps the file's name until [`Frames::unlink`].
@@ -274,7 +277,7 @@ impl Frames {
             front: Mutex::new(2),
             name: Mutex::new(name),
             wish: Mutex::new(None),
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", windows))]
             gpu: OnceLock::new(),
         }
     }
@@ -332,31 +335,12 @@ impl Frames {
             .store(size.0 << 16 | size.1, Ordering::Relaxed);
     }
 
-    /// Takes GPU pictures from `receiver` as well as the slots'.
-    #[cfg(target_os = "linux")]
-    pub fn set_gpu(&self, receiver: icebreak_media_hw::linux::FrameReceiver) {
-        let _ = self.gpu.set(receiver);
-    }
-
     /// Whether the pictures stay on the GPU: [`Self::take_gpu`] has them.
     pub fn on_gpu(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", windows))]
         return self.gpu.get().is_some();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", windows)))]
         false
-    }
-
-    /// The newest GPU picture, if one arrived since the last call. A
-    /// worker gone or a broken message gives none; the worker's end says
-    /// why.
-    #[cfg(target_os = "linux")]
-    pub fn take_gpu(&self) -> Option<icebreak_media_hw::linux::DmabufFrame> {
-        let receiver = self.gpu.get()?;
-        receiver
-            .take()
-            .inspect_err(|error| tracing::debug!(error = format!("{error:#}"), "no GPU picture"))
-            .ok()
-            .flatten()
     }
 
     /// Calls `show` with the newest frame's width, height and RGBA pixels,

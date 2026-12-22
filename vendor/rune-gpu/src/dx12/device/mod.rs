@@ -257,6 +257,10 @@ impl Dx12Adapter {
             | types::Features::TEXTURE_COMPRESSION_BC
             | types::Features::TIMESTAMP_QUERY
             | types::Features::IMMEDIATES
+            // Icebreak: P010 video is imported as R16Unorm and Rg16Unorm
+            // planes, which every Direct3D 12 device (feature level 11 and
+            // up) samples and filters.
+            | types::Features::TEXTURE_FORMAT_16BIT_NORM
     }
 
     #[must_use]

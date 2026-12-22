@@ -3,8 +3,13 @@
 pub mod area;
 pub mod call;
 pub mod call_video;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
+mod colours;
+#[cfg(any(target_os = "linux", windows))]
+#[cfg_attr(windows, path = "gpu_pictures/windows.rs")]
 pub mod gpu_pictures;
+#[cfg(any(target_os = "linux", windows))]
+mod orient;
 pub mod playback;
 pub mod voice;
 pub mod voice_message;

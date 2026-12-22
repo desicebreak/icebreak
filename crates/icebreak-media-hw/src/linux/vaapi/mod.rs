@@ -18,7 +18,6 @@ use super::nodes::RenderNode;
 use crate::{Capabilities, VideoCodec, frame::DmabufBuffer};
 
 mod codec;
-mod colour;
 mod convert;
 mod decoder;
 mod encoder;

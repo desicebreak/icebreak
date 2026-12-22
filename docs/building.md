@@ -204,7 +204,8 @@ dependency in Cargo.toml:
   fonts from `/nix/store` instead of reading them into the heap.
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
   offers NV12, P010 and the 16-bit formats P010's planes are copied into, and
-  copies a plane, for the DMA-BUFs video decodes into.
+  copies a plane, for the DMA-BUFs video decodes into, and whose DirectX 12
+  backend offers the 16-bit formats, for the textures it decodes into on Windows.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
   NVIDIA's NV12 and P010 DMA-BUFs one plane per image, whose chroma Rune read
   as zeros, each plane at its own modifier, and tone mapping HDR to SDR as
@@ -221,11 +222,13 @@ GPU only. NASM assembles its x86-64 code, so every shell, package and native
 build off Linux needs `nasm`.
 
 `vendor/ffmpeg-src` is FFmpeg's source trimmed to libx264 on Windows x64, its hardware encoders
-(NVENC, AMF on Windows, VA-API on Linux) and its HEVC decoder, with
+(NVENC, AMF on Windows, VA-API on Linux), its HEVC decoder and, on Windows,
+its H.264, HEVC and AV1 decoders through D3D11VA, with
 nv-codec-headers', AMF's and libva's headers and configure's output for
 Linux and Windows, all made by its `update.sh`, which configures Windows
 with clang-cl against the MSVC runtime and SDK cargo-xwin downloads; three
-patches let NVENC, AMF and VA-API change their bitrate without a keyframe.
+patches let NVENC, AMF and VA-API change their bitrate without a keyframe,
+and a fourth keeps the H.264 decoder's assembly under the prefix.
 Only builds off Linux use it: its Linux configuration (`gen/linux-*`,
 `src/va.c` and libva's headers) goes unused until `update.sh` drops it.
 Its build script compiles it, and NASM assembles its x86-64 assembly, with
