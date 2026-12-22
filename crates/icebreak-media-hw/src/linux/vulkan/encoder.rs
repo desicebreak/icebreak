@@ -11,7 +11,7 @@ use vulkanalia::{prelude::v1_3::*, vk};
 use super::{
     codec::Frame,
     context::{Context, Want},
-    convert::{Converter, Sampled},
+    convert::{Converter, Sampled, Tone},
     import::Importer,
     preview::Readback,
     record::{self, Encode, Rate},
@@ -264,7 +264,7 @@ impl VulkanEncoder {
             device.reset_fences(&[compute.done, coder.done])?;
             begin(context, compute.buffer)?;
             let (image, sampled, imported) = match source {
-                Source::Imported(image, view) => (image, Sampled::rgb(view), true),
+                Source::Imported(image, view, tone) => (image, Sampled::rgb(view, tone), true),
                 Source::Uploaded(upload, picture) => {
                     if let Some(picture) = picture {
                         upload.record(compute.buffer, picture)?;
@@ -278,7 +278,7 @@ impl VulkanEncoder {
                 compute.buffer,
                 (image, sampled),
                 imported,
-            );
+            )?;
             device
                 .end_command_buffer(compute.buffer)
                 .context("Vulkan didn't record the convert pass")?;
@@ -362,8 +362,8 @@ impl VulkanEncoder {
 
 /// Where a frame's picture comes from.
 enum Source<'a> {
-    /// A captured DMA-BUF, imported: its image and view.
-    Imported(vk::Image, vk::ImageView),
+    /// A captured DMA-BUF, imported: its image, view and tone mapping.
+    Imported(vk::Image, vk::ImageView, Option<Tone>),
     /// Where a picture in shared memory is uploaded to, and the picture
     /// when it's still to be copied there.
     Uploaded(&'a Upload, Option<&'a Shared<'a>>),
@@ -423,7 +423,7 @@ impl HwEncoder for VulkanEncoder {
     fn encode(&mut self, frame: &GpuFrame, keyframe: bool, out: &mut Vec<u8>) -> Result<bool> {
         let GpuFrame::Dmabuf(frame) = frame;
         let imported = self.importer.get(&frame.buffer)?;
-        let source = Source::Imported(imported.image, imported.view);
+        let source = Source::Imported(imported.image, imported.view, imported.tone);
         self.run(source, keyframe, out)
     }
 

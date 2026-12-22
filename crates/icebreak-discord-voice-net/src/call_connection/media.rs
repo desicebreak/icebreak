@@ -1,8 +1,15 @@
 use super::*;
 
 /// What a call offers: Opus, H264 for the camera both ways, and VP8 to
-/// receive.
+/// receive. An iOS build has no H264 codec, so it offers VP8 alone, to receive.
 pub(super) fn codecs() -> Value {
+    if cfg!(target_os = "ios") {
+        return json!([
+            {"name": "opus", "type": "audio", "priority": 1000, "payload_type": rtp::OPUS},
+            {"name": "VP8", "type": "video", "priority": 1000, "payload_type": rtp::VP8,
+             "rtx_payload_type": rtp::VP8_RTX, "encode": false, "decode": true},
+        ]);
+    }
     json!([
         {"name": "opus", "type": "audio", "priority": 1000, "payload_type": rtp::OPUS},
         {"name": "H264", "type": "video", "priority": 1000, "payload_type": rtp::H264,

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Builds Icebreak.app for iOS into dist/ios/<target>/, bundled by the pinned
+# Rune's scripts/ios-app. With no target it builds both:
+#
+#   scripts/build-ios [--final] [device|sim]...
+#
+# `device` is an iPhone or iPad (aarch64-apple-ios), unsigned. `sim` is the
+# simulator on an Apple silicon Mac (aarch64-apple-ios-sim), signed ad hoc as
+# Rune's script signs simulator apps. There is no simulator build for an Intel
+# Mac: libwebrtc has none. The build is the `fast` profile; --final builds with
+# the profile a release has.
+#
+# Needs macOS with Xcode and rustup's aarch64-apple-ios and
+# aarch64-apple-ios-sim targets. See docs/building.md#ios.
+#
+# Runs under macOS's own bash 3.2 and python3.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+minimum_os=15.0
+# libwebrtc, the prebuilt archive webrtc-sys links, checked here by hash
+# because its build would download it unchecked.
+webrtc_tag=webrtc-51ef663
+webrtc_sha256() {
+  case $1 in
+    ios-device-arm64) echo 797e99ad58ae758d9a1187135d704e3a3d6e1e9877cb4c8e834d809d7f7e6208 ;;
+    ios-simulator-arm64) echo 9663e560682ee5d0a4119328b9c4bae77541a6bbf8c516adc3d60ab7ea5cde94 ;;
+  esac
+}
+
+profile=fast
+targets=()
+for argument in "$@"; do
+  case $argument in
+    --final) profile=release ;;
+    device | sim) targets+=("$argument") ;;
+    *) echo "usage: scripts/build-ios [--final] [device|sim]..." >&2; exit 2 ;;
+  esac
+done
+[ ${#targets[@]} -gt 0 ] || targets=(device sim)
+
+[ "$(uname -s)" = Darwin ] || { echo "scripts/build-ios: iOS builds need macOS with Xcode" >&2; exit 1; }
+if ! grep -q "WEBRTC_TAG: &str = \"$webrtc_tag\"" vendor/webrtc-sys-build/src/lib.rs; then
+  echo "scripts/build-ios: libwebrtc's tag moved from $webrtc_tag; update webrtc_tag and the hashes here" >&2
+  exit 1
+fi
+
+# Rune's scripts come with the checkout Cargo already has, so they are the
+# pinned revision's.
+rune=$(cargo metadata --locked --format-version 1 | python3 -I -c '
+import json, pathlib, sys
+for package in json.load(sys.stdin)["packages"]:
+    if package["name"] == "rune" and "anomalyco/rune" in (package["source"] or ""):
+        print(pathlib.Path(package["manifest_path"]).parents[2])
+        break
+')
+[ -x "$rune/scripts/ios-app" ] || { echo "scripts/build-ios: Rune's scripts/ios-app is not at $rune" >&2; exit 1; }
+
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/icebreak-mobile/Cargo.toml | head -n1)
+target_dir=${CARGO_TARGET_DIR:-$PWD/target}
+work=$target_dir/ios
+mkdir -p "$work/webrtc"
+
+# The app's icon, the largest picture in the macOS one.
+sips -s format png assets/icons/app/icebreak.icns --out "$work/icon.png" >/dev/null
+
+sed -e "s/@SHORT_VERSION@/${version%%-*}/" -e "s/@VERSION@/$version/" \
+  -e "s/@MINIMUM_OS@/$minimum_os/" crates/icebreak-mobile/ios/Info.plist > "$work/Info.plist"
+
+for target in "${targets[@]}"; do
+  case $target in
+    device) triple=aarch64-apple-ios archive=ios-device-arm64 ;;
+    sim) triple=aarch64-apple-ios-sim archive=ios-simulator-arm64 ;;
+  esac
+  webrtc=$work/webrtc/$archive-release
+  if [ ! -d "$webrtc" ]; then
+    zip=$work/webrtc/webrtc-$archive-release.zip
+    curl --proto '=https' --tlsv1.2 -sSfL -o "$zip" \
+      "https://github.com/livekit/rust-sdks/releases/download/$webrtc_tag/webrtc-$archive-release.zip"
+    echo "$(webrtc_sha256 "$archive")  $zip" | shasum -a 256 -c -
+    unzip -q "$zip" -d "$work/webrtc"
+    rm "$zip"
+  fi
+  echo "=== $triple"
+  LK_CUSTOM_WEBRTC=$webrtc IPHONEOS_DEPLOYMENT_TARGET=$minimum_os \
+    cargo build --locked --profile "$profile" --target "$triple" \
+    -p icebreak-mobile --features ios-app --bin icebreak-ios
+  "$rune/scripts/ios-app" --package icebreak-mobile --bin icebreak-ios --name Icebreak \
+    --binary "$target_dir/$triple/$profile/icebreak-ios" --target "$target" \
+    --info-plist "$work/Info.plist" --icon "$work/icon.png" \
+    --deployment-target "$minimum_os" --out "dist/ios/$target"
+done

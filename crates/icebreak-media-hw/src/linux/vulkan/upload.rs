@@ -158,6 +158,8 @@ impl Upload {
             halves: view(1),
             thirds: view(2),
             kind: self.kind,
+            // A picture in shared memory says nothing: SDR.
+            tone: None,
         }
     }
 

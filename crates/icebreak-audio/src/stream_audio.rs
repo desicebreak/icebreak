@@ -19,6 +19,7 @@ use std::{
 
 use anyhow::{Context, Result};
 use icebreak_discord_voice_net::{
+    av_timing::StreamClocks,
     opus,
     stream_connection::{ReceivedSound, Sound, SoundSender},
     voice::Surplus,

@@ -60,6 +60,7 @@ fn main() {
     println!("cargo::rustc-check-cfg=cfg(hwenc)");
     println!("cargo::rustc-check-cfg=cfg(hevcdec)");
     println!("cargo::rustc-check-cfg=cfg(x264)");
+    println!("cargo::rustc-check-cfg=cfg(dav1d)");
     if std::env::var_os("CARGO_FEATURE_DISCORD").is_none() {
         return;
     }
@@ -112,8 +113,12 @@ fn main() {
     codecs
         .file("native/vp8.c")
         .file("native/clip.c")
-        .file("native/av1.c")
         .warnings(true);
+    // dav1d decodes AV1 in software, which an iPhone leaves to its hardware.
+    if target_os != "ios" {
+        codecs.file("native/av1.c");
+        println!("cargo:rustc-cfg=dav1d");
+    }
     if target_os == "linux" {
         for name in [
             "vpx",
@@ -136,12 +141,23 @@ fn main() {
             .include(third_party.join(format!("ffmpeg/chromium/config/Chrome/{os}/{arch}")));
     }
     use_clang_cl(&mut codecs);
-    // Android's libwebrtc archive has no FFmpeg, which decode.c and video.c
-    // call: no_ffmpeg.c has their functions, with nothing to decode or read.
-    if target_os == "android" {
-        codecs.file("native/no_ffmpeg.c");
-    } else {
-        codecs.file("native/decode.c").file("native/video.c");
+    // Android's and iOS's libwebrtc archives have no FFmpeg, which decode.c and
+    // video.c call: no_ffmpeg.c has their functions, with nothing to decode or
+    // read. iOS still builds decode.c, for libvpx's VP8.
+    match target_os.as_str() {
+        "android" => {
+            codecs.file("native/no_ffmpeg.c");
+        }
+        "ios" => {
+            codecs
+                .file("native/decode.c")
+                .file("native/no_ffmpeg.c")
+                .define("ICEBREAK_NO_FFMPEG", None)
+                .define("ICEBREAK_VPX_DECODER", None);
+        }
+        _ => {
+            codecs.file("native/decode.c").file("native/video.c");
+        }
     }
     codecs.compile("icebreak_codecs");
 }

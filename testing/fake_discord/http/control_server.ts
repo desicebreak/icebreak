@@ -49,6 +49,7 @@ import {
   repairs,
   setDropStreamCodecUpdate,
   setStreamCodec,
+  setStreamLag,
   streamCodec,
   watchers,
 } from "../voice/streaming.ts";
@@ -201,6 +202,10 @@ export async function serverControls(req: Request, path: string, origin: string,
     }
     setStreamCodec(codec);
     return new Response(`streams are ${codec}\n`);
+  }
+  if (req.method === "POST" && path === "/_control/stream-lag") {
+    setStreamLag(Number(url.searchParams.get("ms") ?? 0));
+    return new Response("stream pictures lag their sound\n");
   }
   if (req.method === "POST" && path === "/_control/chat-start") {
     clearInterval(chat);

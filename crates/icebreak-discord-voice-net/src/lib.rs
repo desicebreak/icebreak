@@ -4,6 +4,7 @@
 //! [`icebreak_discord_proto::snapshot::VoiceServer`] the service gives it.
 //! See docs/discord/voice.md.
 
+pub mod av_timing;
 pub mod call_connection;
 pub mod call_stats;
 pub mod call_video;

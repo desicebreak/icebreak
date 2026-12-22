@@ -18,9 +18,11 @@ use pipewire::spa::{
     utils::{Choice, ChoiceEnum, ChoiceFlags, Fraction, Id, Rectangle, SpaTypes},
 };
 
+use super::colour::{self, Said};
 use crate::frame::{
-    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_NV12, DRM_FORMAT_XBGR8888,
-    DRM_FORMAT_XRGB8888, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV,
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_ABGR2101010, DRM_FORMAT_ARGB8888, DRM_FORMAT_ARGB2101010,
+    DRM_FORMAT_NV12, DRM_FORMAT_XBGR8888, DRM_FORMAT_XBGR2101010, DRM_FORMAT_XRGB8888,
+    DRM_FORMAT_XRGB2101010, DRM_FORMAT_YUV420, DRM_FORMAT_YUYV,
 };
 
 /// The pictures a capture takes: each DRM fourcc with the modifiers its
@@ -42,6 +44,8 @@ pub(crate) struct Format {
     pub height: u32,
     /// `None` for shared memory.
     pub modifier: Option<u64>,
+    /// What the producer said of its colours.
+    pub said: Said,
 }
 
 /// What a format the compositor chose needs next.
@@ -55,7 +59,7 @@ pub(crate) enum Chosen {
 }
 
 /// PipeWire's name for a DRM fourcc, and back: the same bytes in memory.
-const FORMATS: [(VideoFormat, u32); 7] = [
+const FORMATS: [(VideoFormat, u32); 11] = [
     (VideoFormat::BGRx, DRM_FORMAT_XRGB8888),
     (VideoFormat::BGRA, DRM_FORMAT_ARGB8888),
     (VideoFormat::RGBx, DRM_FORMAT_XBGR8888),
@@ -63,6 +67,10 @@ const FORMATS: [(VideoFormat, u32); 7] = [
     (VideoFormat::YUY2, DRM_FORMAT_YUYV),
     (VideoFormat::NV12, DRM_FORMAT_NV12),
     (VideoFormat::I420, DRM_FORMAT_YUV420),
+    (VideoFormat::xRGB_210LE, DRM_FORMAT_XRGB2101010),
+    (VideoFormat::ARGB_210LE, DRM_FORMAT_ARGB2101010),
+    (VideoFormat::xBGR_210LE, DRM_FORMAT_XBGR2101010),
+    (VideoFormat::ABGR_210LE, DRM_FORMAT_ABGR2101010),
 ];
 
 fn video_format(fourcc: u32) -> Option<VideoFormat> {
@@ -183,19 +191,26 @@ pub(super) fn pods(bytes: &[Vec<u8>]) -> Vec<&Pod> {
 
 impl Offer {
     /// The EnumFormats to connect with: every format as a DMA-BUF first,
-    /// each in its modifiers, then each in shared memory, which a
-    /// compositor takes only when it has no DMA-BUF to give.
+    /// each in its modifiers, then each 8-bit one in shared memory, which a
+    /// compositor takes only when it has no DMA-BUF to give. A 10-bit
+    /// format comes twice: asking the producer for its colours, which one
+    /// that insists on saying them needs, then not asking.
     pub(super) fn formats(&self) -> Vec<Vec<u8>> {
         if let Some(camera) = self.camera {
             return self.camera_formats(camera);
         }
-        let dmabufs = self
-            .formats
-            .iter()
-            .filter_map(|(fourcc, modifiers)| enum_format(*fourcc, Some(modifiers)));
+        let dmabufs = self.formats.iter().flat_map(|(fourcc, modifiers)| {
+            let plain = enum_format(*fourcc, Some(modifiers));
+            let mut asking = plain.clone().filter(|_| colour::ten_bit(*fourcc));
+            if let Some(Value::Object(object)) = &mut asking {
+                object.properties.extend(colour::asked());
+            }
+            asking.into_iter().chain(plain)
+        });
         let memory = self
             .formats
             .iter()
+            .filter(|(fourcc, _)| !colour::ten_bit(*fourcc))
             .filter_map(|(fourcc, _)| enum_format(*fourcc, None));
         dmabufs
             .chain(memory)
@@ -277,6 +292,7 @@ impl Offer {
             width: 0,
             height: 0,
             modifier: None,
+            said: Said::default(),
         };
         let mut unfixed = false;
         for property in &object.properties {
@@ -289,6 +305,17 @@ impl Offer {
                 }
                 (key, Value::Long(modifier)) if key == FormatProperties::VideoModifier.as_raw() => {
                     format.modifier = Some(*modifier as u64);
+                }
+                // 0 is SPA's "unknown", which says nothing.
+                (key, Value::Id(Id(id)))
+                    if key == FormatProperties::VideoTransferFunction.as_raw() =>
+                {
+                    format.said.transfer = Some(*id).filter(|&id| id != 0);
+                }
+                (key, Value::Id(Id(id)))
+                    if key == FormatProperties::VideoColorPrimaries.as_raw() =>
+                {
+                    format.said.primaries = Some(*id).filter(|&id| id != 0);
                 }
                 // Still a choice, though of one value: PipeWire counts the
                 // format fixed only once it is a plain value.
@@ -414,6 +441,7 @@ mod tests {
                 width: 1280,
                 height: 720,
                 modifier: Some(Y_TILED),
+                said: Said::default(),
             }))
         );
         assert_eq!(chosen(&answer(Some(&[9]))), None, "a modifier not offered");
@@ -428,8 +456,54 @@ mod tests {
                 width: 1280,
                 height: 720,
                 modifier: None,
+                said: Said::default(),
             }))
         );
+    }
+
+    /// A 10-bit screen comes as a DMA-BUF only, asked for its colours and
+    /// not; a producer that insists on saying them matches the first.
+    #[test]
+    fn ten_bit_asks_for_colours_and_takes_none() {
+        let offer = Offer {
+            formats: vec![
+                (DRM_FORMAT_XRGB8888, vec![0]),
+                (DRM_FORMAT_XRGB2101010, vec![0]),
+            ],
+            camera: None,
+        };
+        let formats = offer.formats();
+        // Each as a DMA-BUF, the 10-bit twice, then the 8-bit in memory.
+        assert_eq!(formats.len(), 4);
+        let keys = |bytes: &[u8]| {
+            let (_, Value::Object(object)) = PodDeserializer::deserialize_any_from(bytes).unwrap()
+            else {
+                unreachable!()
+            };
+            object
+                .properties
+                .iter()
+                .map(|property| property.key)
+                .collect::<Vec<_>>()
+        };
+        let transfer = FormatProperties::VideoTransferFunction.as_raw();
+        let said: Vec<_> = formats
+            .iter()
+            .map(|format| keys(format).contains(&transfer))
+            .collect();
+        assert_eq!(said, [false, true, false, false]);
+        let fixed = offer.chosen(Pod::from_bytes(&formats[2]).unwrap());
+        assert!(matches!(
+            fixed,
+            Some(Chosen::Settled(Format {
+                fourcc: DRM_FORMAT_XRGB2101010,
+                said: Said {
+                    transfer: None,
+                    primaries: None,
+                },
+                ..
+            }))
+        ));
     }
 
     /// The size range of each of a camera's EnumFormats, in order.

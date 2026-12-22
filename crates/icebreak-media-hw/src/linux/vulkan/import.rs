@@ -10,9 +10,10 @@ use vulkanalia::{
     vk::{self, KhrExternalMemoryFdExtensionDeviceCommands as _},
 };
 
-use super::context::Context;
+use super::{context::Context, convert::Tone};
 use crate::frame::{
-    DRM_FORMAT_ABGR8888, DRM_FORMAT_ARGB8888, DRM_FORMAT_XBGR8888, DRM_FORMAT_XRGB8888,
+    DRM_FORMAT_ABGR8888, DRM_FORMAT_ABGR2101010, DRM_FORMAT_ARGB8888, DRM_FORMAT_ARGB2101010,
+    DRM_FORMAT_XBGR8888, DRM_FORMAT_XBGR2101010, DRM_FORMAT_XRGB8888, DRM_FORMAT_XRGB2101010,
     DmabufBuffer,
 };
 
@@ -26,6 +27,12 @@ pub(super) fn format(fourcc: u32) -> Option<vk::Format> {
     match fourcc {
         DRM_FORMAT_XRGB8888 | DRM_FORMAT_ARGB8888 => Some(vk::Format::B8G8R8A8_UNORM),
         DRM_FORMAT_XBGR8888 | DRM_FORMAT_ABGR8888 => Some(vk::Format::R8G8B8A8_UNORM),
+        DRM_FORMAT_XRGB2101010 | DRM_FORMAT_ARGB2101010 => {
+            Some(vk::Format::A2R10G10B10_UNORM_PACK32)
+        }
+        DRM_FORMAT_XBGR2101010 | DRM_FORMAT_ABGR2101010 => {
+            Some(vk::Format::A2B10G10R10_UNORM_PACK32)
+        }
         _ => None,
     }
 }
@@ -36,6 +43,8 @@ pub(super) struct Imported {
     pub id: u64,
     pub image: vk::Image,
     pub view: vk::ImageView,
+    /// How the pass tone maps it, for an HDR picture.
+    pub tone: Option<Tone>,
     memory: vk::DeviceMemory,
 }
 
@@ -157,6 +166,7 @@ fn import(context: &Arc<Context>, buffer: &DmabufBuffer) -> Result<Imported> {
             id: buffer.id,
             image,
             view,
+            tone: Tone::of(&buffer.color),
             memory,
         })
     }

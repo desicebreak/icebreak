@@ -1,6 +1,7 @@
 //! What a phone gives the window in place of a desktop: nothing of the
 //! desktop's, but the permission prompts, which Android's activity shows
-//! (`android.rs`) and answers through the [`Tell`] the window hands over.
+//! (`android.rs`) and answers through the [`Tell`] the window hands over. iOS
+//! shows its own when the microphone is first opened.
 
 use std::sync::OnceLock;
 

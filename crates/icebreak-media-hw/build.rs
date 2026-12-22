@@ -25,15 +25,25 @@ fn main() {
     }
 }
 
-/// Writes `convert.wgsl`, compiled, to `$OUT_DIR/vulkan_convert.spv`.
+/// Writes `convert.wgsl`, compiled with `sdr.wgsl` and with `tonemap.wgsl`,
+/// to `$OUT_DIR/vulkan_convert.spv` and `vulkan_convert_hdr.spv`.
 #[cfg(feature = "vulkan")]
 fn compile_convert() {
-    println!("cargo::rerun-if-changed=src/linux/vulkan/convert.wgsl");
-    let source =
-        std::fs::read_to_string("src/linux/vulkan/convert.wgsl").expect("convert.wgsl is there");
-    let words = rune_wgsl::compile_to_spv(&source, &rune_wgsl::spv::SpvOptions::default())
-        .unwrap_or_else(|error| panic!("convert.wgsl doesn't compile: {error:?}"));
-    let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+    let read = |file: &str| {
+        let path = format!("src/linux/vulkan/{file}");
+        println!("cargo::rerun-if-changed={path}");
+        std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{file}: {error}"))
+    };
+    let pass = read("convert.wgsl");
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR"));
-    std::fs::write(out.join("vulkan_convert.spv"), bytes).expect("OUT_DIR is writable");
+    for (shows, name) in [
+        ("sdr.wgsl", "vulkan_convert.spv"),
+        ("tonemap.wgsl", "vulkan_convert_hdr.spv"),
+    ] {
+        let source = format!("{pass}\n{}", read(shows));
+        let words = rune_wgsl::compile_to_spv(&source, &rune_wgsl::spv::SpvOptions::default())
+            .unwrap_or_else(|error| panic!("convert.wgsl with {shows}: {error:?}"));
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        std::fs::write(out.join(name), bytes).expect("OUT_DIR is writable");
+    }
 }

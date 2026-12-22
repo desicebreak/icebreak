@@ -24,6 +24,7 @@ use tokio::{
 };
 
 use crate::{
+    av_timing::StreamClocks,
     call_connection::{RECOVERY_WAIT, RETRIES, STEADY, closed, retryable_open, stops_recovery},
     call_stats::PING_EVERY,
     congestion::{self, Controller},
@@ -34,6 +35,7 @@ use crate::{
 use icebreak_discord_proto::stream::{self, StreamServer};
 
 mod bitrate;
+mod frames;
 mod receive_stream;
 mod sent;
 mod stream_receiver;
@@ -182,6 +184,10 @@ pub struct ReceivedFrame {
     pub codec: Codec,
     pub data: Vec<u8>,
     pub keyframe: bool,
+    /// Its time on the sender's 90 kHz clock, and the SSRC that clock is,
+    /// which [`StreamReceiver::clocks`] places against the sound.
+    pub timestamp: u32,
+    pub ssrc: u32,
     /// How to turn the decoded picture upright, as the sender last said.
     pub orientation: Orientation,
 }
@@ -220,6 +226,8 @@ struct Shared {
     video_packets: AtomicU64,
     /// Receiving: what came in so far, as of the last second.
     received: Mutex<ReceivedSoFar>,
+    /// Receiving: the sender reports, and the sound that's audible.
+    clocks: Arc<StreamClocks>,
     /// Receiving, in tests: no transport-wide feedback, as before it was sent.
     #[cfg(test)]
     no_feedback: AtomicBool,
@@ -245,6 +253,7 @@ impl Shared {
             resent: AtomicU64::new(0),
             video_packets: AtomicU64::new(0),
             received: Mutex::default(),
+            clocks: Arc::default(),
             #[cfg(test)]
             no_feedback: AtomicBool::new(false),
             #[cfg(test)]
@@ -455,7 +464,7 @@ pub struct ReceivedSoFar {
 /// Receives someone's stream on a thread of its own; dropping it ends the
 /// connection.
 pub struct StreamReceiver {
-    frames: channel::Receiver<ReceivedFrame>,
+    frames: frames::Frames<ReceivedFrame>,
     sounds: Option<channel::Receiver<ReceivedSound>>,
     shared: Arc<Shared>,
     _stop: oneshot::Sender<()>,

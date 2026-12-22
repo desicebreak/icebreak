@@ -1,16 +1,19 @@
 /* What decode.c and video.c give where libwebrtc's archive has no FFmpeg, as
- * Android's has none: the same functions, with nothing to decode or read.
- * icebreak_decoder_new and icebreak_video_open fail, so the rest is never
- * reached with a decoder or a video. */
+ * Android's and iOS's have none: the same functions, with nothing to decode or
+ * read. icebreak_decoder_new and icebreak_video_open fail, so the rest is never
+ * reached with a decoder or a video. iOS builds decode.c too, for VP8, and
+ * takes only the video functions from here (ICEBREAK_VPX_DECODER). */
 #include <stddef.h>
 #include <stdint.h>
 
-struct icebreak_decoder;
-struct icebreak_picture;
 struct icebreak_video;
 struct icebreak_video_info;
 typedef int (*icebreak_read)(void *, unsigned char *, int);
 typedef int64_t (*icebreak_seek)(void *, int64_t, int);
+
+#ifndef ICEBREAK_VPX_DECODER
+struct icebreak_decoder;
+struct icebreak_picture;
 
 struct icebreak_decoder *icebreak_decoder_new(int codec, unsigned threads) {
   (void)codec;
@@ -28,6 +31,7 @@ int icebreak_decoder_decode(struct icebreak_decoder *decoder, const unsigned cha
 }
 
 void icebreak_decoder_free(struct icebreak_decoder *decoder) { (void)decoder; }
+#endif
 
 struct icebreak_video *icebreak_video_open(void *source, icebreak_read read, icebreak_seek seek_to,
                                          unsigned threads, int sound,

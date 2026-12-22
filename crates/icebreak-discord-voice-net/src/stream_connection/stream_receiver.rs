@@ -27,7 +27,7 @@ impl StreamReceiver {
             })
         })?;
         Ok(Self {
-            frames: receiver,
+            frames: frames::Frames::new(receiver),
             sounds: Some(heard),
             shared,
             _stop: stop,
@@ -36,13 +36,25 @@ impl StreamReceiver {
 
     /// The next whole frame, waiting at most `wait`.
     pub fn next(&self, wait: Duration) -> Option<ReceivedFrame> {
-        self.frames.recv_timeout(wait).ok()
+        self.frames.next(wait)
+    }
+
+    /// Whether another frame already waits behind the last one taken.
+    pub fn more(&self) -> bool {
+        self.frames.more()
     }
 
     /// The stream's sound, decrypted Opus frames, for a player of its own.
     /// It ends with the connection.
     pub fn take_sounds(&mut self) -> Option<channel::Receiver<ReceivedSound>> {
         self.sounds.take()
+    }
+
+    /// The stream's clocks: the sender reports that came, for its sound's
+    /// player to say what's audible and for [`StreamClocks::skew`] to place
+    /// each picture against it.
+    pub fn clocks(&self) -> Arc<StreamClocks> {
+        self.shared.clocks.clone()
     }
 
     /// Stops the transport-wide feedback, to measure a viewer without it.
