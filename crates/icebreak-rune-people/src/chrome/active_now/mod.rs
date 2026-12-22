@@ -265,10 +265,12 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
             ));
         }
         if entry.more > 0 {
+            // The faces overlap; the count stands clear of the last one.
             faces = faces.child(
                 text(format!("+{}", entry.more))
                     .font(type_::SMALL)
-                    .color(look.secondary),
+                    .color(look.secondary)
+                    .ml(10.0),
             );
         }
         line = line.child(faces);
