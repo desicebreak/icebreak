@@ -65,24 +65,6 @@ fn last_body(runtime: &Runtime<Window>) -> String {
     state.messages.last().expect("a message").body.clone()
 }
 
-/// The sign-in screen on a phone, on `network`'s form.
-fn signing_in(network: Network) -> Runtime<Window> {
-    let mut runtime = signed_out();
-    runtime.set_viewport((390.0, 844.0), 1.0);
-    frames(&mut runtime);
-    let chip = format!("signin/network/{}", network.info().id);
-    if runtime.find(&chip).is_some() {
-        press(&mut runtime, &chip);
-        settled(&mut runtime, "signin/card");
-    }
-    runtime
-}
-
-fn typed(runtime: &Runtime<Window>, network: Network, key: &str) -> String {
-    let fields = &runtime.state.areas.servers.sign_in;
-    fields.text(network, key).to_owned()
-}
-
 #[test]
 fn an_empty_composer_is_a_plus_the_field_and_the_emoji() {
     let runtime = writing();
@@ -155,6 +137,17 @@ fn a_draft_of_many_lines_stays_inside_the_composer() {
 }
 
 #[test]
+fn back_leaves_the_channel_in_one_press_after_typing() {
+    let mut runtime = writing();
+    put(&mut runtime, "kept");
+    // Android tells the window, then sends Escape as nothing took it.
+    assert!(!runtime.back_gesture(BackGestureEvent::Committed));
+    back(&mut runtime);
+    assert_eq!(runtime.state.mobile.pane, Pane::Home);
+    assert_eq!(runtime.state.client.state().draft(), "kept");
+}
+
+#[test]
 fn an_edited_message_has_buttons_to_save_it() {
     let mut runtime = writing();
     let own = runtime
@@ -179,6 +172,24 @@ fn an_edited_message_has_buttons_to_save_it() {
     press(&mut runtime, "edit/save");
     let state = runtime.state.client.state();
     assert_eq!(state.message(&own).unwrap().body, "corrected");
+}
+
+/// The sign-in screen on a phone, on `network`'s form.
+fn signing_in(network: Network) -> Runtime<Window> {
+    let mut runtime = signed_out();
+    runtime.set_viewport((390.0, 844.0), 1.0);
+    frames(&mut runtime);
+    let chip = format!("signin/network/{}", network.info().id);
+    if runtime.find(&chip).is_some() {
+        press(&mut runtime, &chip);
+        settled(&mut runtime, "signin/card");
+    }
+    runtime
+}
+
+fn typed(runtime: &Runtime<Window>, network: Network, key: &str) -> String {
+    let fields = &runtime.state.areas.servers.sign_in;
+    fields.text(network, key).to_owned()
 }
 
 #[test]

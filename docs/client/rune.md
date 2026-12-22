@@ -534,14 +534,16 @@ composer states and, last, steps the stack out of the members page, the
 sheet and Conversation (`mobile_escape`). On Home it closes nothing, and
 Android leaves the app. `App::on_back_gesture` is set to a handler that
 declines: Android hands the system's Back to Rune only when the window has a
-handler, and a declined gesture falls back to Escape.
+handler, and a declined gesture falls back to Escape. A field keeps the focus
+after the system puts its keyboard away, and Escape would only take that focus
+from it, so in the compact layout the handler lets the field go as the gesture
+commits, and one press leaves the page.
 
 **The keyboard and the system's bars.** Rune brings a focused field's caret
 line above the on-screen keyboard. A scrolling part that holds fields keeps
-`Window::field_margin` around what it reveals, so the whole field shows.
-A field a message is written in takes `Window::message_input` or
-`message_field`.
-The status and navigation bars' icons follow the theme under
+`Window::field_margin` around what it reveals, so the whole field shows. A
+field a message is written in takes `Window::message_input` or
+`message_field`. The status and navigation bars' icons follow the theme under
 them, dark over a light one and light over a dark one, whatever the system's
 own setting (`Window::sync_system_bars`).
 

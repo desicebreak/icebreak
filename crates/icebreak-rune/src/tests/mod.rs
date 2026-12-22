@@ -130,6 +130,8 @@ fn signed_out_in(root: std::path::PathBuf) -> Runtime<Window> {
     let spec = crate::app_spec();
     let mut runtime = crate::keybinds_heard::hear_keys(App::new(spec))
         .on_modifiers(Window::on_modifiers)
+        // As Android hands Back to the window.
+        .on_back_gesture(Window::on_back_gesture)
         .init(move || Window::new(client))
         .headless_runtime(
             crate::SIZE,
