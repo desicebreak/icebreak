@@ -1,7 +1,7 @@
 //! Member positions come from Discord for a partial list. For a complete
 //! list, cache only the extra heading positions, never copies of members.
 
-mod art;
+pub(crate) mod art;
 
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;

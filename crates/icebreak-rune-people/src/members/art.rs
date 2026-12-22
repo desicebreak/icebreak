@@ -142,18 +142,7 @@ pub(super) fn badges(w: &Window, member: &ChatMember, mut name: El) -> El {
         .as_ref()
         .filter(|_| w.prefs.flag("server_tags", true))
     {
-        name = name.child(
-            row()
-                .key("member/tag")
-                .h(18.)
-                .px(4.)
-                .radius(4.)
-                .items_center()
-                .gap(3.)
-                .fill(look.active)
-                .children(w.icon(tag.badge.as_deref(), 12., 2.))
-                .child(text(tag.text.as_ref()).font(type_::SMALL).color(look.text)),
-        );
+        name = name.child(tag_chip(w, tag).key("member/tag"));
     }
     if member
         .timed_out_until
@@ -185,7 +174,7 @@ pub(super) fn badges(w: &Window, member: &ChatMember, mut name: El) -> El {
 }
 
 /// Discord supplies up to five evenly spaced stops. Role gradients win.
-pub(super) fn styled(label: El, colors: &[u32]) -> El {
+pub(crate) fn styled(label: El, colors: &[u32]) -> El {
     match colors {
         [] => label,
         [only] => label.color(rgb(*only)),
@@ -198,4 +187,20 @@ pub(super) fn styled(label: El, colors: &[u32]) -> El {
             label.text_gradient(rune::Gradient::linear_deg(90., &stops[..n]))
         }
     }
+}
+
+pub(crate) fn tag_chip(w: &Window, tag: &icebreak_model::chat::ServerTag) -> El {
+    row()
+        .h(18.)
+        .px(4.)
+        .radius(4.)
+        .items_center()
+        .gap(3.)
+        .fill(w.look.active)
+        .children(w.icon(tag.badge.as_deref(), 12., 2.))
+        .child(
+            text(tag.text.as_ref())
+                .font(type_::SMALL)
+                .color(w.look.text),
+        )
 }

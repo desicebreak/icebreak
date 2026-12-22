@@ -54,8 +54,8 @@ pub(super) fn navigation(w: &Window) -> El {
     };
     col()
         .w_full()
-        .px(12.)
-        .pt(6.)
+        .px(8.)
+        .pt(8.)
         .child(nav_row(
             "dm/friends",
             tr("Friends"),
@@ -64,7 +64,7 @@ pub(super) fn navigation(w: &Window) -> El {
         ))
         .child(nav_row(
             "dm/requests",
-            tr("Requests"),
+            tr("Message Requests"),
             icebreak_app_state::DmScreen::Requests,
             pending,
         ))

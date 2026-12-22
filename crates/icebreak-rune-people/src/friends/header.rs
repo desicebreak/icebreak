@@ -3,12 +3,13 @@ use super::FriendTab;
 use icebreak_app_state::{Action, DmScreen, OverlayAction, SettingsAction};
 use icebreak_rune_kit::{icons, look::type_, widgets::Kind, window::Window};
 use icebreak_text::i18n::tr;
-use rune::{El, TextEdit, el, row, text};
+use rune::{El, TextEdit, col, el, row, text};
 
 fn select(w: &mut Window, tab: FriendTab) {
     if w.client.state().add_friend.is_some() {
         w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
     }
+    w.friends.menu_open = false;
     w.friends.tab = tab;
 }
 
@@ -48,16 +49,29 @@ pub(super) fn view(w: &Window) -> El {
         bar = bar.child(back);
     }
     if !compact {
-        bar = bar
-            .child(
-                row()
-                    .pl(6.)
-                    .gap(6.)
-                    .items_center()
-                    .child(icons::draw(&icons::USERS, 20., look.secondary))
-                    .child(text(tr("Friends")).font(type_::TITLE).color(look.text)),
-            )
-            .child(el().w(1.).h(22.).mx(6.).fill(look.line));
+        let label = if !adding && w.friends.tab == FriendTab::Blocked {
+            tr("Blocked")
+        } else {
+            tr("Friends")
+        };
+        bar = bar.child(
+            row()
+                .key("friends/menu")
+                .role("button")
+                .focusable(true)
+                .label(label)
+                .h(32.)
+                .pl(6.)
+                .pr(2.)
+                .gap(6.)
+                .items_center()
+                .radius(6.)
+                .hover(look.hover)
+                .child(icons::draw(&icons::USERS, 20., look.secondary))
+                .child(text(label).font(type_::TITLE).color(look.text))
+                .child(icons::draw(&icons::CHEVRON_DOWN, 12., look.secondary))
+                .on_press(|w: &mut Window| w.friends.menu_open = !w.friends.menu_open),
+        );
     }
     bar = bar
         .child(tab("friends/tab-online", tr("Online"), FriendTab::Online))
@@ -94,36 +108,34 @@ pub(super) fn view(w: &Window) -> El {
             .fill(look.chat)
             .hover(look.hover)
     };
-    bar = bar
-        .child(el().grow(1.))
-        .child(
-            icon(icons::icon_button(
+    bar = bar.child(el().grow(1.));
+    if compact {
+        bar = bar
+            .child(
+                icon(icons::icon_button(
+                    look,
+                    "friends/tab-blocked",
+                    &icons::BAN,
+                    tr("Blocked"),
+                    Kind::Plain,
+                    |w| select(w, FriendTab::Blocked),
+                ))
+                .fill(if !adding && w.friends.tab == FriendTab::Blocked {
+                    look.active
+                } else {
+                    look.chat
+                }),
+            )
+            .child(icon(icons::icon_button(
                 look,
-                "friends/tab-blocked",
-                &icons::BAN,
-                tr("Blocked"),
+                "friends/tab-pending",
+                &icons::INBOX,
+                tr("Pending"),
                 Kind::Plain,
-                |w| select(w, FriendTab::Blocked),
-            ))
-            .fill(if !adding && w.friends.tab == FriendTab::Blocked {
-                look.active
-            } else {
-                look.chat
-            }),
-        )
-        .child(icon(icons::icon_button(
-            look,
-            "friends/tab-pending",
-            &icons::INBOX,
-            tr("Pending"),
-            Kind::Plain,
-            |w| {
-                w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
-                    DmScreen::Requests,
-                )));
-            },
-        )));
-    if !state.preview {
+                pending,
+            )));
+    }
+    if !state.preview && (compact || w.mobile.layout().width > 900.) {
         bar = bar.child(icon(icons::icon_button(
             look,
             "friends/new-group-dm",
@@ -134,4 +146,56 @@ pub(super) fn view(w: &Window) -> El {
         )));
     }
     bar
+}
+
+fn pending(w: &mut Window) {
+    w.friends.menu_open = false;
+    w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
+        DmScreen::Requests,
+    )));
+}
+
+pub(super) fn menu(w: &Window) -> Option<El> {
+    if !w.friends.menu_open || w.compact() || w.mobile.layout().width < 850. {
+        return None;
+    }
+    let look = &w.look;
+    let item = |key: &str, label: &str, action: fn(&mut Window)| {
+        row()
+            .key(key)
+            .role("button")
+            .label(label)
+            .focusable(true)
+            .w_full()
+            .h(36.)
+            .px(10.)
+            .items_center()
+            .radius(6.)
+            .hover(look.hover)
+            .child(text(label).font(type_::MENU).color(look.text))
+            .on_press(action)
+    };
+    Some(
+        el().absolute(0., 0.)
+            .w_full()
+            .h_full()
+            .child(
+                el().w_full()
+                    .h_full()
+                    .on_press(|w: &mut Window| w.friends.menu_open = false),
+            )
+            .child(
+                col()
+                    .absolute(16., 46.)
+                    .w(196.)
+                    .padding(6.)
+                    .radius(10.)
+                    .fill(look.raised)
+                    .border(1., look.line)
+                    .child(item("friends/tab-pending", tr("Pending"), pending))
+                    .child(item("friends/tab-blocked", tr("Blocked"), |w| {
+                        select(w, FriendTab::Blocked);
+                    })),
+            ),
+    )
 }

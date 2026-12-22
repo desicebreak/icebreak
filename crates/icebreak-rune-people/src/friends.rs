@@ -64,6 +64,7 @@ fn friends_view(w: &Window) -> El {
         .child(header::view(w))
         .child(line(look))
         .child(content)
+        .children(header::menu(w))
 }
 
 fn matching_friends(state: &AppState, tab: FriendTab, query: &str) -> Rc<[usize]> {
@@ -141,7 +142,7 @@ fn friends_list(w: &Window) -> El {
                 state.discord().blocked.clone(),
                 list,
                 |p| format!("blocked/{}", p.id),
-                |p| p.avatar.as_deref(),
+                |_, p| [p.avatar.as_deref(), None, None],
                 blocked_row,
             )
         };
@@ -167,7 +168,18 @@ fn friends_list(w: &Window) -> El {
                 state.discord().friends.clone(),
                 list,
                 |p| format!("friend/{}", p.id),
-                |p| p.avatar.as_deref(),
+                |w, p| {
+                    [
+                        p.avatar.as_deref(),
+                        p.decoration
+                            .as_deref()
+                            .filter(|_| w.prefs.flag("decorations", true)),
+                        p.tag
+                            .as_ref()
+                            .filter(|_| w.prefs.flag("server_tags", true))
+                            .and_then(|tag| tag.badge.as_deref()),
+                    ]
+                },
                 friend_row,
             )
         };
@@ -186,7 +198,7 @@ fn friends_list(w: &Window) -> El {
             row()
                 .w_full()
                 .px(24.)
-                .h(56.)
+                .h(58.)
                 .items_center()
                 .child(text(heading).font(type_::NAME).color(look.text)),
         )
@@ -197,7 +209,7 @@ fn friends_list(w: &Window) -> El {
                 .min_h(0.0)
                 .w_full()
                 .pl(14.)
-                .pr(8.)
+                .pr(26.)
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
@@ -211,7 +223,7 @@ fn roster<T: 'static>(
     people: std::sync::Arc<[T]>,
     indices: Rc<[usize]>,
     key: fn(&T) -> String,
-    avatar: fn(&T) -> Option<&str>,
+    pictures: for<'a> fn(&Window, &'a T) -> [Option<&'a str>; 3],
     draw: fn(&Window, &T) -> El,
 ) -> El {
     let keyed = people.clone();
@@ -235,7 +247,8 @@ fn roster<T: 'static>(
                         .get(range)
                         .unwrap_or_default()
                         .iter()
-                        .filter_map(|&i| avatar(&visible[i])),
+                        .flat_map(|&i| pictures(w, &visible[i]))
+                        .flatten(),
                 );
                 w.load(urls);
             }
@@ -254,6 +267,46 @@ fn presence_words(presence: Option<Presence>) -> &'static str {
 
 fn friend_row(w: &Window, friend: &Friend) -> El {
     let look = &w.look;
+    let mut face = avatar(
+        w,
+        friend.avatar.as_deref(),
+        &friend.name,
+        32.,
+        None,
+        look.chat,
+    );
+    if w.prefs.flag("decorations", true)
+        && let Some(art) = w.icon(friend.decoration.as_deref(), 40., 0.)
+    {
+        face = el().size(32., 32.).child(face).child(
+            art.key(format!("friend-decoration/{}", friend.id))
+                .absolute(-4., -4.),
+        );
+    }
+    let face =
+        icebreak_rune_kit::widgets::with_presence(face, look, 32., friend.presence, look.chat);
+    let mut name = text(&friend.name)
+        .font(type_::NAME)
+        .color(look.text)
+        .truncate()
+        .shrink()
+        .min_w(0.);
+    if let Some(style) = friend
+        .style
+        .as_ref()
+        .filter(|_| w.prefs.flag("name_styles", true))
+    {
+        name = crate::members::art::styled(name, style.colors());
+    }
+    let mut title = row().w_full().items_center().gap(5.).child(name);
+    if let Some(tag) = friend
+        .tag
+        .as_ref()
+        .filter(|_| w.prefs.flag("server_tags", true))
+    {
+        title = title
+            .child(crate::members::art::tag_chip(w, tag).key(format!("friend-tag/{}", friend.id)));
+    }
     let status = friend
         .activity
         .as_deref()
@@ -283,42 +336,25 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
                 .h(1.)
                 .fill(look.line),
         )
-        .child(avatar(
-            w,
-            friend.avatar.as_deref(),
-            &friend.name,
-            32.0,
-            friend.presence,
-            look.chat,
-        ))
+        .child(face)
         .child(
-            col()
-                .grow(1.0)
-                .shrink()
-                .min_w(0.0)
-                .child(
-                    text(&friend.name)
-                        .font(type_::NAME)
-                        .color(look.text)
-                        .truncate(),
-                )
-                .child(
-                    text(status)
-                        .font(type_::SMALL)
-                        .color(look.secondary)
-                        .truncate(),
-                ),
+            col().grow(1.).shrink().min_w(0.).child(title).child(
+                text(status)
+                    .font(type_::SMALL)
+                    .color(look.secondary)
+                    .truncate(),
+            ),
         )
         .child(
-            icons::icon_button(
+            icons::ghost_button(
                 look,
                 format!("friend-msg/{}", friend.id),
                 &icons::MESSAGE_CIRCLE,
                 tr("Message"),
-                Kind::Plain,
-                move |w| w.dispatch(Action::MessagePerson(msg_id.to_string())),
+                (36., 20.),
+                look.secondary,
+                Some(move |w: &mut Window| w.dispatch(Action::MessagePerson(msg_id.to_string()))),
             )
-            .size(36., 36.)
             .radius(18.),
         )
         .child(
@@ -331,9 +367,8 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
                 .size(36., 36.)
                 .radius(18.)
                 .center()
-                .fill(look.raised)
                 .hover(look.active)
-                .child(icons::draw(&icons::ELLIPSIS_VERTICAL, 18., look.text))
+                .child(icons::draw(&icons::ELLIPSIS_VERTICAL, 20., look.secondary))
                 .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
                     let at = tx
                         .press_point()

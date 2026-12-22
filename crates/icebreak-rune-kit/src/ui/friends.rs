@@ -17,6 +17,7 @@ pub struct FriendsState {
     pub add_name: TextEdit,
     pub add_sent: bool,
     pub spam_open: bool,
+    pub menu_open: bool,
 }
 
 impl Default for FriendsState {
@@ -27,12 +28,18 @@ impl Default for FriendsState {
             add_name: TextEdit::new(""),
             add_sent: false,
             spam_open: false,
+            menu_open: false,
         }
     }
 }
 
 impl FriendsState {
     pub fn sync(&mut self, state: &AppState) {
+        if state.dm_screen != Some(icebreak_app_state::DmScreen::Friends)
+            || state.selected.is_some()
+        {
+            self.menu_open = false;
+        }
         let sent = state
             .add_friend
             .as_ref()

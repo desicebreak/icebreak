@@ -9,6 +9,7 @@ use super::{press, preview};
 
 fn friend(id: &str, name: &str, presence: Presence) -> Friend {
     Friend {
+        tag: None,
         id: id.into(),
         name: name.into(),
         nickname: None,
@@ -135,7 +136,10 @@ fn friends_tabs_filter_and_add_friend_panel_work() {
     assert!(runtime.find("friend/3").is_some());
     assert!(runtime.find("friend/1").is_none());
 
+    press(&mut runtime, "friends/menu");
+    assert!(runtime.find("friends/tab-pending").is_some());
     press(&mut runtime, "friends/tab-blocked");
+    assert!(runtime.find("friends/tab-pending").is_none());
     runtime.state.friends.filter.replace_text(String::new());
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
@@ -273,8 +277,8 @@ fn friends_header_spans_active_now_and_add_stays_inside_narrow_windows() {
     )));
     rt.invalidate();
     super::press(&mut rt, "dm/friends");
-    for width in [1440., 1120., 900.] {
-        rt.set_viewport((width, 900.), 1.);
+    for (width, height) in [(1440., 900.), (1120., 760.), (900., 680.)] {
+        rt.set_viewport((width, height), 1.);
         super::settled(&mut rt, "friends/header");
         let elements = rt.elements();
         let bounds = |key: &str| {
@@ -399,4 +403,56 @@ fn expanding_a_long_activity_feed_leaves_members_reachable() {
     );
     press(&mut rt, "activity/eye");
     assert!(rt.find("activity/cards").is_some());
+}
+
+#[test]
+fn friend_art_keeps_presence_and_leaves_room_for_actions() {
+    use icebreak_model::chat::{Picture, Pixels, ServerTag};
+    icebreak_rune_kit::pictures::install();
+    let mut rt = super::title_bar::with_bar(false, true);
+    rt.set_viewport((1440., 900.), 1.);
+    let mut ann = friend("2", "Ann", Presence::Mobile);
+    ann.decoration = Some("frame".into());
+    ann.tag = Some(ServerTag {
+        text: "ART".into(),
+        badge: Some("frame".into()),
+        guild: None,
+    });
+    let state = &mut rt.state.client.app.state;
+    state.pictures.insert(
+        "frame".into(),
+        Arc::new(Picture {
+            width: 2,
+            height: 2,
+            rgba: Pixels::new(2, 2, vec![255; 16]),
+            animation: None,
+        }),
+    );
+    state.discord_mut().user = Some("100".into());
+    state.discord_mut().friends = vec![ann].into();
+    rt.state.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    rt.invalidate();
+    press(&mut rt, "dm/friends");
+    super::settled(&mut rt, "friend/2");
+    let bounds = |key: &str| {
+        rt.elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some(key))
+            .unwrap()
+            .rect
+    };
+    assert_eq!(bounds("friend-msg/2"), [962., 205., 36., 36.]);
+    assert_eq!(bounds("friend-more/2"), [1008., 205., 36., 36.]);
+    assert_eq!(bounds("friend-decoration/2"), [396., 203., 40., 40.]);
+    assert!(rt.find("friend-tag/2").is_some());
+    assert!(rt.find("presence/mobile").is_some());
+    rt.state.prefs.put("server_tags", &false);
+    rt.state.prefs.put("decorations", &false);
+    rt.invalidate();
+    super::settled(&mut rt, "friend/2");
+    assert!(rt.find("friend-tag/2").is_none());
+    assert!(rt.find("friend-decoration/2").is_none());
+    assert!(rt.find("presence/mobile").is_some());
 }

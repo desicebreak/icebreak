@@ -137,6 +137,9 @@ impl WindowKeys for Window {
         if self.plugin_escape() || self.escape_video_fullscreen() {
             return true;
         }
+        if std::mem::take(&mut self.friends.menu_open) {
+            return true;
+        }
         if self.uploads.refusal.take().is_some() {
             return true;
         }

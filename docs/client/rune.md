@@ -220,6 +220,12 @@ The files named without a folder below (`client.rs`, `pump.rs`, `prefs.rs`, `loo
   Filters button, and the delete, pins and embeds protips and questions. The
   field menu's words (Cut, Copy, Paste, Select All) are set once from
   `tr` by that area.
+  The Friends heading opens Pending and Blocked on desktop. Compact layouts
+  keep both actions in the header. Friends rows show avatar decorations
+  under the presence indicator, styled
+  names and server tags according to Appearance. The list requests artwork
+  for visible rows. Active Now separates each card’s header from its details
+  and leaves the full list width available at 1200 px and below.
   `friends_extra.rs` also draws Add Friend's dialog off the friends list.
   `link_dialogs.rs` is the scheduled event, gift and OAuth dialogs (the OAuth one
   picks the server to add to; `LinkUi` keeps its dropdown and the copied address).

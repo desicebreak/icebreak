@@ -8,6 +8,7 @@ use super::*;
 fn discord_dms(extra: Vec<icebreak_discord_api::service::Conversation>) -> Application {
     use icebreak_discord_api::service::{Conversation, Friend, Snapshot, Status};
     let friend = |id: &str, name: &str| Friend {
+        tag: None,
         decoration: None,
         user_id: id.into(),
         name: name.into(),
