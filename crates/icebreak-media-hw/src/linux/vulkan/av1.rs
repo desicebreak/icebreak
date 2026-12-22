@@ -58,7 +58,7 @@ fn reference(
 /// parameters.
 pub(super) unsafe fn parameters(
     context: &Context,
-    session: vk::VideoSessionKHR,
+    info: vk::VideoSessionParametersCreateInfoKHRBuilder<'_>,
     capabilities: &vk::VideoEncodeAV1CapabilitiesKHR,
     size: (u32, u32),
 ) -> Result<vk::VideoSessionParametersKHR> {
@@ -91,9 +91,7 @@ pub(super) unsafe fn parameters(
         let mut av1 = vk::VideoEncodeAV1SessionParametersCreateInfoKHR::builder()
             .std_sequence_header(&sequence)
             .std_operating_points(&points);
-        let info = vk::VideoSessionParametersCreateInfoKHR::builder()
-            .video_session(session)
-            .push_next(&mut av1);
+        let info = info.push_next(&mut av1);
         context
             .device
             .create_video_session_parameters_khr(&info, None)
@@ -131,6 +129,23 @@ pub(super) fn rate_control(gop: u32) -> vk::VideoEncodeAV1RateControlInfoKHR {
         .key_frame_period(gop)
         .consecutive_bipredictive_frame_count(0)
         .temporal_layer_count(1)
+        .build()
+}
+
+/// AV1's part of the one layer's rate control: no quantizer index under
+/// `floor`, held to those the driver counts.
+pub(super) fn rate_control_layer(
+    capabilities: &vk::VideoEncodeAV1CapabilitiesKHR,
+    floor: u32,
+) -> vk::VideoEncodeAV1RateControlLayerInfoKHR {
+    let lowest = floor.clamp(capabilities.min_q_index, capabilities.max_q_index);
+    vk::VideoEncodeAV1RateControlLayerInfoKHR::builder()
+        .use_min_q_index(floor > 0)
+        .min_q_index(vk::VideoEncodeAV1QIndexKHR {
+            intra_q_index: lowest,
+            predictive_q_index: lowest,
+            bipredictive_q_index: lowest,
+        })
         .build()
 }
 

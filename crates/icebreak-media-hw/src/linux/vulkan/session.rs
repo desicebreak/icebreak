@@ -15,6 +15,7 @@ use super::{
     context::Context,
     memory::{Buffer, Commands, Picture, bind_session, buffer, commands, picture},
     profile::{Capabilities, Profile, capabilities, picture_format},
+    settings::Settings,
 };
 use crate::VideoCodec;
 
@@ -77,8 +78,12 @@ impl Drop for Held {
 /// One stream's video session and what it codes with.
 pub(super) struct Session {
     pub context: Arc<Context>,
-    pub codec: VideoCodec,
     pub capabilities: Capabilities,
+    /// What was asked of the driver, and of what it offers the quality level
+    /// and the rate control mode the session has.
+    pub settings: Settings,
+    pub quality_level: u32,
+    pub mode: vk::VideoEncodeRateControlModeFlagsKHR,
     /// The parameter sets, as the bitstream carries them before a keyframe.
     pub headers: Vec<u8>,
     pub visible: (u32, u32),
@@ -90,9 +95,14 @@ pub(super) struct Session {
 }
 
 impl Session {
-    /// A session encoding `codec` at `visible` size.
-    pub fn new(context: Arc<Context>, codec: VideoCodec, visible: (u32, u32)) -> Result<Self> {
-        let profile = Profile::new(codec)?;
+    /// A session encoding `codec` at `visible` size, as `settings` ask.
+    pub fn new(
+        context: Arc<Context>,
+        codec: VideoCodec,
+        visible: (u32, u32),
+        settings: Settings,
+    ) -> Result<Self> {
+        let profile = Profile::new(codec, &settings)?;
         // SAFETY: each object is made as the spec gives it and kept in
         // `held`, which destroys it, whether `new` finishes or not.
         unsafe {
@@ -169,8 +179,15 @@ impl Session {
                 .create_video_session_khr(&session_info, None)
                 .context("Vulkan made no video session")?;
             held.session_memory = bind_session(&context, held.session)?;
-            held.parameters =
-                codec::parameters(&context, held.session, &capabilities.codec, visible, coded)?;
+            let quality_level = settings.level(capabilities.encode.max_quality_levels);
+            let mode = settings.mode(capabilities.encode.rate_control_modes);
+            held.parameters = codec::parameters(
+                &context,
+                held.session,
+                &capabilities.codec,
+                (visible, coded),
+                quality_level,
+            )?;
             let headers = codec::headers(&context, &capabilities.codec, held.parameters)?;
             let families = [context.compute_family, context.encode_family];
             let shared = if families[0] == families[1] {
@@ -235,8 +252,10 @@ impl Session {
             let frame = capabilities.codec.frame(visible, coded);
             Ok(Self {
                 context,
-                codec,
                 capabilities,
+                settings,
+                quality_level,
+                mode,
                 headers,
                 visible,
                 coded,
