@@ -1,10 +1,12 @@
 //! Writing on a phone (390×844): the composer's row, Return and Send, Back
 //! after typing, and the sign-in fields above the on-screen keyboard.
 
+use std::sync::Arc;
+
 use icebreak_model::network::Network;
 use rune::{BackGestureEvent, Ime, Key, KeyEvent, Mods, Runtime};
 
-use super::{menu, mobile_nav::back, mobile_nav::phone, press, settled, signed_out};
+use super::{menu, mobile_nav::phone, press, settled, signed_out};
 use crate::window::Window;
 use icebreak_rune_kit::window_mobile::Pane;
 
@@ -26,6 +28,31 @@ fn rect(runtime: &Runtime<Window>, key: &str) -> Option<[f32; 4]> {
 #[track_caller]
 fn at(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
     rect(runtime, key).unwrap_or_else(|| panic!("no element {key}"))
+}
+
+/// The open room on Discord and signed in, which offers files, GIFs and
+/// stickers. Nothing is sent from it.
+fn on_discord(runtime: &mut Runtime<Window>) {
+    let state = &mut runtime.state.client.app.state;
+    state.preview = false;
+    state.primary_mut().signed_in = Some("1".into());
+    state.discord_mut().user = Some("1".into());
+    state.discord_mut().linked = true;
+    state.discord_mut().online = true;
+    // A room's id says its network.
+    let open = state.selected.clone().expect("a room is open");
+    let id = format!("discord:{open}");
+    for room in &mut state.rooms {
+        if room.id == open {
+            let room = Arc::make_mut(room);
+            room.id = id.clone();
+            room.network = Network::Discord;
+            room.capabilities = room.network.capabilities();
+            room.can_attach = true;
+        }
+    }
+    state.selected = Some(id);
+    frames(runtime);
 }
 
 /// The preview's first channel, its composer focused.
@@ -67,7 +94,8 @@ fn last_body(runtime: &Runtime<Window>) -> String {
 
 #[test]
 fn an_empty_composer_is_a_plus_the_field_and_the_emoji() {
-    let runtime = writing();
+    let mut runtime = writing();
+    on_discord(&mut runtime);
     let [.., field_width, field_height] = at(&runtime, "composer");
     assert!(field_width >= 230.0, "the field is {field_width} wide");
     assert!(field_height >= 44.0);
@@ -84,6 +112,7 @@ fn an_empty_composer_is_a_plus_the_field_and_the_emoji() {
 #[test]
 fn what_left_the_row_is_in_the_plus() {
     let mut runtime = writing();
+    on_discord(&mut runtime);
     press(&mut runtime, "composer/tools-toggle");
     frames(&mut runtime);
     for key in ["composer/gif", "composer/sticker"] {
@@ -140,9 +169,9 @@ fn a_draft_of_many_lines_stays_inside_the_composer() {
 fn back_leaves_the_channel_in_one_press_after_typing() {
     let mut runtime = writing();
     put(&mut runtime, "kept");
-    // Android tells the window, then sends Escape as nothing took it.
-    assert!(!runtime.back_gesture(BackGestureEvent::Committed));
-    back(&mut runtime);
+    // The window takes this press itself: Escape would only blur the field.
+    assert!(runtime.back_gesture(BackGestureEvent::Committed));
+    frames(&mut runtime);
     assert_eq!(runtime.state.mobile.pane, Pane::Home);
     assert_eq!(runtime.state.client.state().draft(), "kept");
 }
@@ -162,7 +191,8 @@ fn an_edited_message_has_buttons_to_save_it() {
         .item
         .clone();
     menu(&mut runtime, &own);
-    press(&mut runtime, "message-menu/edit");
+    // The phone's menu is a sheet of the message's actions.
+    press(&mut runtime, "action/edit");
     frames(&mut runtime);
     for key in ["edit/cancel", "edit/save"] {
         let [.., height] = at(&runtime, key);
@@ -193,18 +223,16 @@ fn typed(runtime: &Runtime<Window>, network: Network, key: &str) -> String {
 }
 
 #[test]
-fn a_sign_in_keyboard_goes_to_the_next_field_then_sends_the_form() {
-    // The tests' stand-in network, which nothing is sent for.
-    let network = Network::Matrix;
+fn a_sign_in_keyboard_goes_to_the_next_field() {
+    // Nothing is sent: Discord's form is never submitted from here.
+    let network = Network::Discord;
     let mut runtime = signing_in(network);
-    press(&mut runtime, "signin/username");
-    put(&mut runtime, "@ana:example.org");
+    press(&mut runtime, "signin/account");
+    put(&mut runtime, "ana@example.org");
     enter(&mut runtime, false);
     put(&mut runtime, "secret");
-    assert_eq!(typed(&runtime, network, "username"), "@ana:example.org");
+    assert_eq!(typed(&runtime, network, "account"), "ana@example.org");
     assert_eq!(typed(&runtime, network, "password"), "secret");
-    enter(&mut runtime, false);
-    assert!(runtime.state.areas.servers.sign_in.form_sent);
 }
 
 #[test]

@@ -15,7 +15,7 @@
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_text::i18n::tr;
 use rune::{
-    Autocapitalize, BackGestureEvent, Color, ColorScheme, El, EnterKeyHint, ScrollSpec, Tx, col,
+    Autocapitalize, Color, ColorScheme, El, EnterKeyHint, ScrollSpec, Tx, col,
     row,
 };
 
@@ -296,21 +296,6 @@ impl Window {
         let back = self.compact() && self.mobile.detail;
         self.mobile.detail = false;
         back
-    }
-
-    /// Android's predictive back gesture. Declining everything leaves the
-    /// system to send Escape for it (`Key::Escape` through `on_key`), which
-    /// is the one path Back takes; having a handler at all is what makes
-    /// Android hand Back to Rune rather than leave the app.
-    ///
-    /// A field keeps the focus after its keyboard is put away, and Escape
-    /// would only take that focus from it, so a press of Back would seem to
-    /// do nothing: the field lets go before Escape arrives.
-    pub fn on_back_gesture(&mut self, event: BackGestureEvent, tx: &mut Tx) -> bool {
-        if self.compact() && matches!(event, BackGestureEvent::Committed) {
-            tx.blur();
-        }
-        false
     }
 }
 
