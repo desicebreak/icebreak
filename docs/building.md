@@ -708,9 +708,10 @@ emulator, an x86_64 Android 35 AOSP system image and Bun), makes an AVD under
 `target/android-avd` with a phone's screen (1080x2400 at 420 dpi), installs the
 APK and walks it through signing in with the fake's token, opening a server,
 sending a message, pressing Back and reopening the app as a new activity in the
-same process. It sends with a hardware keyboard's Enter: the on-screen
-keyboard's doesn't send yet. It checks that the window is at 100% zoom
-and that the log holds no crash, and writes a screenshot of each step,
+same process. It types the message on the on-screen keyboard but sends it with a
+hardware keyboard's Enter: the on-screen keyboard's doesn't send yet. It checks
+that the window is at 100% zoom and that the log holds no crash, and writes a
+screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
 `target/android-test/` (on a failure also `failure-tree.json`, what was on
 screen). It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
@@ -724,9 +725,10 @@ made debuggable and Rune's `tooling` feature is on. `IcebreakActivity` takes
 signed out) as string extras and sets them as environment variables before the
 library loads, and Rune's inspect socket opens with the extra
 `dev.rune.INSPECT_SOCKET`, which is how `testing/android_session.py` reads the
-screen; it taps and types with `adb shell input`. Both do nothing in an APK
-that isn't debuggable, which every other build is, and such a build has no
-inspect socket in it at all.
+screen. It taps (the on-screen keyboard's keys for the message) and types with
+`adb shell input`. The extras and the socket do nothing in an APK that isn't
+debuggable, which every other build is, and such a build has no inspect socket
+in it at all.
 
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.

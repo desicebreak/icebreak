@@ -4,7 +4,8 @@ The emulator has a phone's screen (1080x2400 at 420 dpi) and no network of its
 own: testing/fake_discord.ts reaches it through `adb reverse`, so nothing the
 app does can leave the machine. The screen is read through Rune's inspect
 socket, which only a `scripts/build-android --test` APK opens, and driven with
-`adb shell input`, as a finger and Android's keyboard would.
+`adb shell input`: taps and swipes, keys of Android's keyboard, and hardware key
+events.
 """
 import contextlib
 import json
@@ -35,6 +36,10 @@ LIMIT = '3G'
 FLOOR_MIB = 5 * 1024
 INSPECT = 'icebreak-inspect'
 KEY_BACK, KEY_HOME, KEY_ENTER = 4, 3, 66
+# Where Android's own keyboard has its keys on this screen, in pixels: each
+# row's letters with the first one's centre, one key apart; then the space bar.
+KEY_ROWS = (('qwertyuiop', 55, 1690), ('asdfghjkl', 108, 1850), ('zxcvbnm', 216, 2015))
+KEY_PITCH, SPACE_BAR = 108, (540, 2180)
 
 
 class Failure(Exception):
@@ -311,6 +316,15 @@ class Device:
     def type_text(self, text):
         # `input text` takes %s for a space, and its argument goes through the device's shell.
         self.shell('input', 'text', "'" + text.replace(' ', '%s') + "'")
+
+    def tap_keys(self, words):
+        """Types lowercase letters and spaces on the on-screen keyboard. The
+        composer can take `type_text`'s events, a hardware keyboard's, out of
+        order."""
+        keys = {' ': SPACE_BAR}
+        for letters, left, y in KEY_ROWS:
+            keys.update((letter, (left + at * KEY_PITCH, y)) for at, letter in enumerate(letters))
+        self.shell(';'.join(f'input tap {keys[letter][0]} {keys[letter][1]}' for letter in words))
 
     def key(self, code):
         self.shell('input', 'keyevent', str(code))

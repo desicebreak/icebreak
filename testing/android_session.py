@@ -69,19 +69,38 @@ def fake_holds(device, words):
         return any(message['content'] == words for message in json.load(answer))
 
 
+def focus_composer(device):
+    """Taps the composer until its keyboard is up and stays up: on a slow
+    machine the app has been seen to close it again just after it opened."""
+    def stays():
+        device.tap(device.wait('the composer', 'composer'))
+        keyboard(device)
+        time.sleep(3)
+        return device.keyboard_shown()
+
+    until('the keyboard staying up over the composer', stays, 60)
+
+
 def send_message(device):
-    words = f'Hello from Android {int(time.time())}'
-    device.tap(device.wait('the composer', 'composer'))
-    keyboard(device)
-    device.type_text(words)
+    # Each run's fake starts without it.
+    words = 'hello from the phone'
+    focus_composer(device)
+    device.tap_keys(words)
+    until('the words in the composer',
+          lambda: (device.find('composer') or {}).get('text') == words, 30, 1)
     device.shot('message-typed', settle=3)
-    # A hardware keyboard's Enter. The on-screen keyboard's does nothing yet and
-    # the composer has no send button, so this doesn't show a phone can send.
+    # The on-screen keyboard's Enter does nothing yet and the composer has no
+    # send button, so this doesn't show a phone can send. A hardware keyboard's
+    # Enter does, once the on-screen keyboard is away.
+    device.key(KEY_BACK)
+    keyboard(device, up=False)
     device.key(KEY_ENTER)
     until('the message reaching the fake', lambda: fake_holds(device, words), 30, 1)
     device.wait('the message in the conversation',
                 lambda element: element.get('text') == words and element.get('key') != 'composer')
     device.shot('message-sent', settle=2)
+    # Back is pressed as someone who has just typed would: with the keyboard up.
+    focus_composer(device)
 
 
 def press_back(device):
