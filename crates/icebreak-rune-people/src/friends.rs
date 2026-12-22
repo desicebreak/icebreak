@@ -8,19 +8,24 @@ use icebreak_app_state::{Action, AppState, DmScreen, SettingsAction};
 mod header;
 use icebreak_model::chat::{Blocked, Friend, Presence};
 use icebreak_protocol::chat::RelationshipChange;
-use icebreak_text::i18n::{self, tr};
-use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text, text_input};
+use icebreak_text::i18n::tr;
+use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text, text_input};
 
 pub use icebreak_rune_kit::ui::friends::FriendTab;
 use icebreak_rune_kit::widgets::{Kind, avatar, line, small_button};
-use icebreak_rune_kit::{icons, look::type_, window::Window};
+use icebreak_rune_kit::{
+    icons,
+    look::{Look, type_},
+    window::Window,
+};
 
-const ROW: f32 = 62.0;
+pub(crate) const ROW: f32 = 62.0;
+const HEADING: TextStyle = TextStyle::new(13.0, 600.0);
+pub(crate) const STATUS: TextStyle = TextStyle::new(13.0, 500.0);
 
 pub fn view(w: &Window, screen: DmScreen) -> El {
     match screen {
-        DmScreen::Friends => friends_view(w),
-        DmScreen::Requests => super::requests::view(w),
+        DmScreen::Friends | DmScreen::Requests => friends_view(w, screen),
         DmScreen::Discover => discover_stub(w),
     }
 }
@@ -45,13 +50,17 @@ fn discover_stub(w: &Window) -> El {
         .child(line(look))
 }
 
-fn friends_view(w: &Window) -> El {
+/// The Friends page: its header over the list, Pending or Add Friend.
+fn friends_view(w: &Window, screen: DmScreen) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let content = if let Some(dialog) = &state.add_friend {
+    let beside = |main| crate::chrome::active_now::beside(w, main, w.mobile.layout().width);
+    let content = if screen == DmScreen::Requests {
+        beside(super::requests::view(w))
+    } else if let Some(dialog) = &state.add_friend {
         super::friends_extra::add_friend_view(w, dialog)
     } else {
-        crate::chrome::active_now::beside(w, friends_list(w), w.mobile.layout().width)
+        beside(friends_list(w))
     };
     col()
         .key("friends")
@@ -103,21 +112,20 @@ fn matching_blocked(state: &AppState, query: &str) -> Rc<[usize]> {
         .collect()
 }
 
-fn friends_list(w: &Window) -> El {
+/// The search field over the page's rows.
+pub(crate) fn search(w: &Window) -> El {
     let look = &w.look;
-    let state = w.client.state();
-    let query = &w.friends.filter.text;
-    let search = row().w_full().pl(24.).pr(18.).pt(12.).child(
+    row().w_full().pl(24.).pr(16.).pt(12.).child(
         row()
             .key("friends/search-box")
             .w_full()
             .h(40.)
             .items_center()
-            .gap(8.)
-            .px(10.)
+            .gap(11.)
+            .px(12.)
             .border(1., look.line)
             .radius(8.)
-            .child(icons::draw(&icons::SEARCH, 18., look.secondary))
+            .child(icons::draw(&icons::SEARCH, 16., look.secondary))
             .child(
                 text_input(&w.friends.filter, type_::ROW)
                     .key("friends/search")
@@ -130,11 +138,34 @@ fn friends_list(w: &Window) -> El {
                     .color(look.text)
                     .on_edit(|w: &mut Window| &mut w.friends.filter),
             ),
-    );
+    )
+}
+
+/// "Online – 73", over the rows it counts.
+pub(crate) fn count_heading(look: &Look, label: &str, count: usize) -> El {
+    row()
+        .w_full()
+        .px(24.)
+        .pt(6.)
+        .h(58.)
+        .items_center()
+        .child(count_text(look, label, count))
+}
+
+pub(crate) fn count_text(look: &Look, label: &str, count: usize) -> El {
+    text(format!("{label} \u{2013} {count}"))
+        .font(HEADING)
+        .color(look.text)
+}
+
+fn friends_list(w: &Window) -> El {
+    let look = &w.look;
+    let state = w.client.state();
+    let query = &w.friends.filter.text;
     let (heading, body) = if w.friends.tab == FriendTab::Blocked {
         let list = matching_blocked(state, query);
         let count = list.len();
-        let heading = i18n::fill(tr("Blocked — {}"), &[&count]);
+        let heading = count_heading(look, tr("Blocked"), count);
         let body = if count == 0 {
             super::friends_extra::no_blocked(w, !query.trim().is_empty())
         } else {
@@ -150,10 +181,11 @@ fn friends_list(w: &Window) -> El {
     } else {
         let list = matching_friends(state, w.friends.tab, query);
         let count = list.len();
-        let heading = match w.friends.tab {
-            FriendTab::Online => format!("{} — {count}", tr("Online")),
-            _ => format!("{} — {count}", tr("All Friends")),
+        let label = match w.friends.tab {
+            FriendTab::Online => tr("Online"),
+            _ => tr("All Friends"),
         };
+        let heading = count_heading(look, label, count);
         let body = if count == 0 && state.discord().friends.is_empty() {
             super::friends_extra::no_friends(w)
         } else if count == 0 {
@@ -193,28 +225,19 @@ fn friends_list(w: &Window) -> El {
     if let Some(note) = note {
         page = page.child(note);
     }
-    page.child(search)
-        .child(
-            row()
-                .w_full()
-                .px(24.)
-                .h(58.)
-                .items_center()
-                .child(text(heading).font(type_::NAME).color(look.text)),
-        )
-        .child(
-            col()
-                .key("friends/scroll")
-                .grow(1.0)
-                .min_h(0.0)
-                .w_full()
-                .pl(14.)
-                .pr(26.)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(body),
-        )
+    page.child(search(w)).child(heading).child(
+        col()
+            .key("friends/scroll")
+            .grow(1.0)
+            .min_h(0.0)
+            .w_full()
+            .pl(14.)
+            .pr(26.)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+            .child(body),
+    )
 }
 
 /// Keep the same account snapshot and matching indices for key lookup,
@@ -298,7 +321,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
     {
         name = crate::members::art::styled(name, style.colors());
     }
-    let mut title = row().w_full().items_center().gap(5.).child(name);
+    let mut title = row().w_full().items_center().gap(6.).child(name);
     if let Some(tag) = friend
         .tag
         .as_ref()
@@ -322,6 +345,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
         .w_full()
         .h(ROW)
         .px(10.0)
+        .pt(2.0)
         .gap(10.0)
         .items_center()
         .radius(8.0)
@@ -335,9 +359,9 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
                 .h(1.)
                 .fill(look.line),
         )
-        .child(face)
+        .child(face.mr(2.))
         .child(col().grow(1.).shrink().min_w(0.).child(title).child(
-            icebreak_rune_kit::status_text::view(w, status, look.secondary),
+            icebreak_rune_kit::status_text::sized(w, status, look.secondary, STATUS),
         ))
         .child(
             icons::ghost_button(

@@ -292,7 +292,7 @@ fn friends_header_spans_active_now_and_add_stays_inside_narrow_windows() {
         assert_eq!(rt.find("active-now").is_some(), width > 1200.);
         if width > 1200. {
             assert_eq!(bounds("active-now"), [1081., 82., 359., 818.]);
-            assert_eq!(bounds("friends/search-box"), [400., 94., 662., 40.]);
+            assert_eq!(bounds("friends/search-box"), [400., 94., 664., 40.]);
         }
         let [x, _, w, _] = bounds("friends/add-open");
         assert!(x + w <= width);
@@ -443,9 +443,9 @@ fn friend_art_keeps_presence_and_leaves_room_for_actions() {
             .unwrap()
             .rect
     };
-    assert_eq!(bounds("friend-msg/2"), [962., 205., 36., 36.]);
-    assert_eq!(bounds("friend-more/2"), [1008., 205., 36., 36.]);
-    assert_eq!(bounds("friend-decoration/2"), [396., 203., 40., 40.]);
+    assert_eq!(bounds("friend-msg/2"), [962., 206., 36., 36.]);
+    assert_eq!(bounds("friend-more/2"), [1008., 206., 36., 36.]);
+    assert_eq!(bounds("friend-decoration/2"), [396., 204., 40., 40.]);
     assert!(rt.find("friend-tag/2").is_some());
     assert!(rt.find("presence/mobile").is_some());
     rt.state.prefs.put("server_tags", &false);

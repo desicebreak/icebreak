@@ -308,6 +308,8 @@ impl Window {
 
     pub fn sidebar_visible(&mut self, range: Range<usize>) -> bool {
         let rows = self.lists.rows.get(range).unwrap_or_default();
+        let decorations = self.prefs.flag("decorations", true);
+        let tags = self.prefs.flag("server_tags", true);
         let mut wanted = Vec::new();
         for row in rows {
             if let Row::Room(room) = row
@@ -319,6 +321,9 @@ impl Window {
                     wanted.push(group[0].avatar.as_str());
                     wanted.push(group[1].avatar.as_str());
                 }
+                wanted.extend(room.decoration.as_deref().filter(|_| decorations));
+                let badge = room.tag.as_ref().and_then(|tag| tag.badge.as_deref());
+                wanted.extend(badge.filter(|_| tags));
             }
         }
         let urls = self.missing(wanted.into_iter());

@@ -178,13 +178,18 @@ offline a ring, and mobile-only a phone.
   unsaved-changes bar offers Reset and Save Changes, which waits while a text is
   too long or a picture is read. Escape ends the editing, closes what's
   open, then the editor.
-- The friends list (`crates/icebreak-rune-people/src/friends.rs`, the Requests screen in
+- The friends list (`crates/icebreak-rune-people/src/friends.rs`, Pending in
   `crates/icebreak-rune-people/src/requests.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
   header spans the list and Active Now. Online and All filter the roster.
-  Add Friend replaces the list and hides Active Now. The buttons on the
-  right open Blocked, Pending requests and a new group DM. Narrow layouts
-  use an icon for Add Friend.
+  Add Friend replaces the list and hides Active Now. While friend requests
+  wait, a Pending tab counts the incoming ones; without it, Pending is in
+  the menu on the Friends title, beside Blocked. Message Requests in the
+  sidebar opens the same Pending page: incoming requests and message
+  requests, sent ones, and spam folded away, in the friends' rows with
+  round Accept and Ignore or Cancel buttons, filtered by the same search.
+  A new group DM is on the right. Narrow layouts use an icon for Add
+  Friend, and icons on the right for Blocked and Pending.
 
   A search box and result count sit above the 62 px rows. Each row shows
   a name, avatar, presence and status. Click the row or message button to

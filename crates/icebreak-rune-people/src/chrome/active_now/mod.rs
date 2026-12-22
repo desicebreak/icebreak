@@ -23,6 +23,9 @@ const WINDOW: f32 = 1200.0;
 const SHARE: f32 = 0.3;
 const MIN_WIDTH: f32 = 360.0;
 const MAX_WIDTH: f32 = 420.0;
+/// A card's names and titles, and the line under its names.
+const NAME: rune::TextStyle = rune::TextStyle::new(14.0, 600.0);
+const DOING: rune::TextStyle = rune::TextStyle::new(13.0, 500.0);
 
 /// `main`, the friends list, with Active Now beside it when the window is
 /// wide enough.
@@ -53,11 +56,13 @@ fn column(w: &Window, width: f32) -> El {
         .min_h(0.0)
         .fill(look.chat)
         .padding(16.0)
-        .gap(9.0)
+        .gap(12.0)
         .child(
-            text(tr("Active Now"))
-                .font(rune::TextStyle::new(20., 700.))
-                .color(look.text),
+            row().w_full().h(22.0).items_center().child(
+                text(tr("Active Now"))
+                    .font(rune::TextStyle::new(18., 700.))
+                    .color(look.text),
+            ),
         );
     if cards.is_empty() {
         return page.child(
@@ -128,7 +133,7 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
         .w_full()
         .h(68.0)
         .px(16.0)
-        .gap(12.0)
+        .gap(14.0)
         .items_center()
         .child(icebreak_rune_kit::widgets::with_presence(
             face,
@@ -143,13 +148,13 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
                 .min_w(0.0)
                 .child(
                     text(card.title.clone())
-                        .font(type_::NAME)
+                        .font(NAME)
                         .color(look.text)
                         .truncate(),
                 )
                 .child(
                     text(format!("{}{when}", card.doing))
-                        .font(type_::SMALL)
+                        .font(DOING)
                         .color(look.muted)
                         .truncate(),
                 ),
@@ -199,7 +204,7 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
     let look = &w.look;
     let mut words = col().grow(1.0).min_w(0.0).child(
         text(entry.title.clone())
-            .font(type_::NAME)
+            .font(NAME)
             .color(look.text)
             .truncate(),
     );
@@ -243,7 +248,7 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
         .px(16.0)
         .py(17.0)
         .fill(look.chat)
-        .gap(12.0)
+        .gap(14.0)
         .items_center()
         .child(icon)
         .child(words);

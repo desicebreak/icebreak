@@ -1,7 +1,8 @@
 //! Navigation shortcuts and conversation details on the DM home.
 use super::*;
 use icebreak_app_state::{MenuChoice, PlaceAction};
-use icebreak_rune_kit::widgets::{avatar, group_avatar};
+use icebreak_rune_kit::widgets::{avatar, group_avatar, with_presence};
+use icebreak_rune_people::members::{styled, tag_chip};
 use icebreak_text::i18n::fill;
 
 pub(super) fn navigation(w: &Window) -> El {
@@ -17,9 +18,9 @@ pub(super) fn navigation(w: &Window) -> El {
         let active = screen == Some(target);
         let ink = if active { look.text } else { look.secondary };
         let icon = if target == icebreak_app_state::DmScreen::Friends {
-            &icons::USERS
+            &icons::FRIENDS
         } else {
-            &icons::INBOX
+            &icons::MAIL
         };
         let mut r = row()
             .key(key)
@@ -27,7 +28,7 @@ pub(super) fn navigation(w: &Window) -> El {
             .label(label)
             .focusable(true)
             .w_full()
-            .h(40.)
+            .h(38.)
             .px(8.0)
             .gap(12.)
             .items_center()
@@ -37,13 +38,7 @@ pub(super) fn navigation(w: &Window) -> El {
                 w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(target)));
             })
             .child(icons::draw(icon, 20.0, ink))
-            .child(
-                text(label)
-                    .font(rune::TextStyle::new(16.0, 500.0))
-                    .color(ink)
-                    .grow(1.0)
-                    .truncate(),
-            );
+            .child(text(label).font(type_::ROW).color(ink).grow(1.0).truncate());
         if active {
             r = r.fill(look.active).hover(look.active);
         }
@@ -54,27 +49,33 @@ pub(super) fn navigation(w: &Window) -> El {
     };
     col()
         .w_full()
-        .px(8.)
+        .px(9.)
         .pt(8.)
-        .child(nav_row(
-            "dm/friends",
-            tr("Friends"),
-            icebreak_app_state::DmScreen::Friends,
-            0,
-        ))
-        .child(nav_row(
-            "dm/requests",
-            tr("Message Requests"),
-            icebreak_app_state::DmScreen::Requests,
-            pending,
-        ))
+        .child(
+            col()
+                .w_full()
+                .gap(2.)
+                .child(nav_row(
+                    "dm/friends",
+                    tr("Friends"),
+                    icebreak_app_state::DmScreen::Friends,
+                    0,
+                ))
+                .child(nav_row(
+                    "dm/requests",
+                    tr("Message Requests"),
+                    icebreak_app_state::DmScreen::Requests,
+                    pending,
+                )),
+        )
         .child(el().w_full().h(1.).my(12.).fill(look.line))
         .child(
             row()
                 .w_full()
                 .h(24.)
                 .items_center()
-                .pl(6.)
+                .pl(9.)
+                .pr(5.)
                 .child(
                     text(tr("Direct Messages"))
                         .font(rune::TextStyle::new(12., 600.))
@@ -105,25 +106,54 @@ pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
             .icon(room.avatar.as_deref(), 32., 16.)
             .unwrap_or_else(|| group_avatar(w, group, 32., ring));
     }
-    avatar(
-        w,
-        room.avatar.as_deref(),
-        &room.name,
-        32.,
-        room.presence,
-        ring,
-    )
+    let mut face = avatar(w, room.avatar.as_deref(), &room.name, 32., None, ring);
+    if w.prefs.flag("decorations", true)
+        && let Some(art) = w.icon(room.decoration.as_deref(), 40., 0.)
+    {
+        face = el()
+            .size(32., 32.)
+            .child(face)
+            .child(art.key("row/decoration").absolute(-4., -4.));
+    }
+    with_presence(face, &w.look, 32., room.presence, ring)
+}
+
+/// A conversation's name, styled and tagged as its person has them.
+fn title(w: &Window, room: &ChatRoom, name: El) -> El {
+    let name = match room
+        .style
+        .as_ref()
+        .filter(|_| w.prefs.flag("name_styles", true))
+    {
+        Some(style) => styled(name, style.colors()),
+        None => name,
+    };
+    let Some(tag) = room
+        .tag
+        .as_ref()
+        .filter(|_| w.prefs.flag("server_tags", true))
+    else {
+        return name;
+    };
+    row()
+        .min_w(0.)
+        .items_center()
+        .gap(6.)
+        .child(name.shrink().min_w(0.))
+        .child(tag_chip(w, tag).key("row/tag"))
 }
 
 pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: bool) -> El {
     let look = &w.look;
+    let size = if room.direct { 15. } else { 16. };
     let name = text(&room.name)
-        .font(rune::TextStyle::new(16., if unread { 600. } else { 500. }))
+        .font(rune::TextStyle::new(size, if unread { 600. } else { 500. }))
         .color(ink)
         .truncate();
     if !room.direct {
         return name.grow(1.);
     }
+    let name = title(w, room, name);
     let status = if room.person.is_none()
         && room
             .capabilities

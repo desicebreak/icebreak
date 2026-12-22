@@ -2,6 +2,7 @@
 //! list, cache only the extra heading positions, never copies of members.
 
 pub(crate) mod art;
+pub use art::{styled, tag_chip};
 
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;

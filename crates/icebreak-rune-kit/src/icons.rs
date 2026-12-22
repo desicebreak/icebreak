@@ -87,6 +87,7 @@ kit_icons! {
     GITHUB => "github",
     GLOBE => "globe",
     HAND => "hand",
+    FRIENDS => "friends",
     HASH_LOCK => "hash-lock",
     HASH => "hash",
     HASH_WARNING => "hash-warning",
@@ -99,6 +100,7 @@ kit_icons! {
     IMAGE => "image",
     MEDIA_WARNING => "image-warning",
     INBOX => "inbox",
+    MAIL => "mail",
     ITALIC => "italic",
     KEYBOARD => "keyboard",
     CHAIN => "link",
@@ -317,7 +319,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 183, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 185, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);

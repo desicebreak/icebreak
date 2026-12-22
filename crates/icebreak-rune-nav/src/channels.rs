@@ -51,7 +51,7 @@ pub fn view(w: &Window) -> El {
     let state = w.client.state();
     let mut header = row().key("sidebar/header").w_full().h(49.0).items_center();
     header = match &state.navigation {
-        Navigation::DirectMessages => header.px(12.).child(super::sidebar_top::search(w)),
+        Navigation::DirectMessages => header.px(9.).pt(1.).child(super::sidebar_top::search(w)),
         Navigation::Favorites => header.px(16.).child(
             text(tr("Favorites"))
                 .font(type_::TITLE)
@@ -107,7 +107,7 @@ pub fn view(w: &Window) -> El {
     let rows = col()
         .key("sidebar/rows")
         .w_full()
-        .px(if dms { 10. } else { 12. })
+        .px(if dms { 9. } else { 12. })
         .growth(GrowthSpec::default())
         .virtual_rows(
             count,
@@ -134,7 +134,7 @@ pub fn view(w: &Window) -> El {
         .on_visible_rows(Window::sidebar_visible);
     let list = col()
         .key("sidebar/list")
-        .pt(if dms { 0. } else { 6. })
+        .pt(if dms { 2. } else { 6. })
         .w_full()
         .grow(1.0)
         .min_h(0.0)
@@ -284,10 +284,14 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     if open {
         item = item.fill(look.active).hover(look.active);
     }
-    if !room.direct && !open && unread {
+    // Discord's DM list marks an unread conversation with the same pill at its
+    // edge; its count is on the rail.
+    let dm_list = room.direct && state.navigation == Navigation::DirectMessages;
+    if !open && (unread && !room.direct || dm_list && (unread || mentions > 0)) {
+        let edge = if dm_list { -12. } else { -15. };
         item = item.child(
             el().key("row/unread")
-                .absolute(-15., (row_h - 10.) / 2.)
+                .absolute(edge, (row_h - 10.) / 2.)
                 .size(8., 8.)
                 .radius(4.)
                 .fill(look.text),
@@ -351,7 +355,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
                 .color(ink),
         );
     }
-    if mentions > 0 {
+    if mentions > 0 && !dm_list {
         item = item.child(count_pill(look, mentions));
     }
     if room.direct

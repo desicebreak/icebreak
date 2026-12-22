@@ -83,11 +83,13 @@ from "Find or start a conversation" by default. Turning off "Search DMs
 with the quick switcher" (`dm_search_switcher`) replaces that button with
 a name filter that clears when you leave the DM list.
 
-Friends and Requests occupy 40 px each. Under Direct Messages, each
-44 px conversation row shows presence on the avatar and activity below
-the name when available. Group DMs show the member count there.
-Hovering or selecting a conversation reveals the same Close DM or Leave
-Group action as its menu. Leaving a group requires confirmation.
+Friends and Message Requests are 38 px rows, 40 px apart. Under Direct
+Messages, each 44 px conversation row shows presence on the avatar and
+activity below the name when available. Group DMs show the member count
+there. A person's avatar decoration, name style and server tag show as
+they do on the friends list, under the same Appearance switches. An unread
+conversation has a bold name and a pill at the list's edge; its mention
+count is on the rail only.
 
 The DM home comes back as it was left: on the conversation open there.
 If a screen such as Friends was open over it, none was opened yet, or that

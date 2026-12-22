@@ -174,7 +174,7 @@ pub(super) fn badges(w: &Window, member: &ChatMember, mut name: El) -> El {
 }
 
 /// Discord supplies up to five evenly spaced stops. Role gradients win.
-pub(crate) fn styled(label: El, colors: &[u32]) -> El {
+pub fn styled(label: El, colors: &[u32]) -> El {
     match colors {
         [] => label,
         [only] => label.color(rgb(*only)),
@@ -189,9 +189,9 @@ pub(crate) fn styled(label: El, colors: &[u32]) -> El {
     }
 }
 
-pub(crate) fn tag_chip(w: &Window, tag: &icebreak_model::chat::ServerTag) -> El {
+pub fn tag_chip(w: &Window, tag: &icebreak_model::chat::ServerTag) -> El {
     row()
-        .h(18.)
+        .h(16.)
         .px(4.)
         .radius(4.)
         .items_center()
