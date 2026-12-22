@@ -45,7 +45,11 @@ tied to a service:
    256×64 test surface exported as DMA-BUFs; a driver that can't export
    decodes nothing, and one whose NV12 modifiers the window doesn't import
    decodes nothing for it). The worker tells Discord it decodes those of
-   AV1, H265, H264, VP9 and VP8 the GPU has, most wanted first. With none, or
+   AV1, H265, H264, VP9 and VP8 the GPU has, most wanted first. The probe
+   also logs which of them decode 10-bit (`Capabilities::ten_bit`: HEVC Main
+   10, AV1 and VP9 Profile 2), from the profiles' surface formats and a P010
+   test surface the window can import; Discord's codec lists say nothing of
+   depth, so it isn't declared. With none, or
    no GPU to probe, it declares no video codec, plays only the sound, and
    reports `Undecodable`: the tile says "This stream's video can't be
    decoded on this computer" (`tile_view::watch_status`). The tested Intel Gen12 GPU decodes
@@ -59,11 +63,14 @@ tied to a service:
    each waiting on the other's lock and hang the process.
 4. `VaapiDecoder` gives complete access units to FFmpeg on the selected
    VA-API display. It restores missing AV1 OBU sizes and trims H264 and
-   H265 padding. Only hardware NV12 frames are accepted. Each surface is
-   exported once per pool as a DMA-BUF with explicit plane modifiers.
+   H265 padding. Only hardware 4:2:0 frames are accepted: NV12, or P010 for
+   10-bit video. Each surface is exported once per pool as a DMA-BUF with
+   explicit plane modifiers, and each buffer says its colours (see [HDR and
+   10-bit streams](#hdr-and-10-bit-streams)).
    The worker retains the FFmpeg frame until the window releases it.
-   Pool changes retire the old buffer IDs even when the driver recycles
-   a surface number. A format Rune cannot import stops hardware decoding.
+   A change of size, depth or colours retires the old buffer IDs, even when
+   the driver recycles a surface number. An NV12 layout Rune cannot import
+   stops hardware decoding; a P010 one fails only that stream.
 5. The worker sends each buffer's descriptors once over `SCM_RIGHTS`, then
    only its id per picture, and writes the frame line that wakes the
    window. It holds back once three pictures are out, and counts the window
@@ -72,14 +79,15 @@ tied to a service:
    worker tell the window to forget its buffers.
 6. `sync_call_video` takes the newest picture (`Frames::take_gpu`), imports
    its buffer into Rune once (`DmabufBuffer::from_planes`), and pushes it
-   to the stream's `NativeSurface`, turned as the sender says. Rune
+   to the stream's `NativeSurface`, turned as the sender says, with its
+   colours where they are HDR or the picture is 10-bit. Rune
    ([vendored](../building.md#dependency-sources)) takes the picture's
-   two planes as an R8 and an RG8 texture: on Intel it imports the buffer
-   as one NV12 image and copies each plane out on the GPU; on NVIDIA,
-   whose one-image import reads the chroma wrongly, it imports each plane
-   as an image of its own, at its own modifier, and samples them where
-   they are. It converts NV12 to RGB and scales it on the GPU as it draws
-   the tile (`El::native_surface`). Once Rune has read the picture, or
+   two planes as an R8 and an RG8 texture, or R16 and RG16 for P010: on
+   Intel it imports the buffer as one image and copies each plane out on
+   the GPU; on NVIDIA, whose one-image import reads the chroma wrongly, it
+   imports each plane as an image of its own, at its own modifier, and
+   samples them where they are. It converts to RGB and scales on the GPU as
+   it draws the tile (`El::native_surface`). Once Rune has read the picture, or
    dropped it unread for a newer one, the window tells the worker, which
    gives the buffer back to the decoder. The Stream tab names the engine,
    such as `VA-API (renderD128 (iHD))`.
@@ -89,6 +97,36 @@ share decodes the same way in the program's own process:
 `GpuWatch::for_window` opens a socket pair whose window end the share's
 `Frames` keeps, and the share's decoding thread sends its pictures over
 the other.
+
+### HDR and 10-bit streams
+
+A 10-bit stream decodes into P010 and stays on the GPU the same way. No
+picture is read back or converted on the CPU. `vaapi/colour.rs` takes each
+picture's colours from its stream:
+
+- PQ (SMPTE ST 2084) or HLG, at any depth: HDR, of the matrix, primaries and
+  range the stream says, BT.2020's where it says none. A PQ picture's peak is
+  the content's (MaxCLL), else the mastering screen's, else the last one
+  said; a stream may give it with its keyframes only.
+- Other 10-bit video: SDR, of the matrix and range the stream says, BT.709's
+  where it says none.
+- 8-bit SDR: BT.601 of video's range, whatever it says, as Discord's streams
+  are sent. The window is told nothing of these, and converts them as Rune
+  converts any NV12.
+
+Rune's pass tone maps an HDR picture to SDR as Icebreak's share tone maps an
+HDR screen ([HDR screens](#hdr-screens)), so a watched and a shared picture
+look alike: light up to 0.9 of SDR white (203 cd/m²) is shown as it is, and
+what is brighter rolls off along a shoulder that reaches white at the peak,
+or 1000 cd/m² where nothing says. The sharer's own tile of an HDR screen,
+the captured buffer itself, goes through the same curve.
+
+H264 High 10, 12-bit video and 4:2:2 or 4:4:4 don't decode into a picture
+the window shows. The driver has no profile for them or the surfaces come
+out as neither NV12 nor P010, and nothing decodes them on the CPU: the tile
+says "This stream's video can't be decoded on this computer", and the log
+names the format. Only the stream's keyframes are tried again, so one that
+changes to something the GPU decodes shows again.
 
 ## Capturing the screen on Linux
 
@@ -380,8 +418,10 @@ pictures as DMA-BUFs, isn't used yet.
   compositor draws SDR windows at.
 - A compositor that draws HDR into an 8-bit capture without saying so isn't
   tone mapped.
-- Where the window imports the captured buffers it shows them as they are, so
-  the sharer's own tile of an HDR screen isn't tone mapped.
+- A watched HDR stream is tested with recordings of known values, not with a
+  real HDR sender: Discord's own clients aren't known to send one. The
+  window has no HDR output, so HDR is always tone mapped to SDR.
+- A VP9 stream carries no transfer curve, so an HDR one shows as SDR.
 
 - NVIDIA decodes no VP9: nvidia-vaapi-driver's pictures drift (step 3),
   and its Vulkan driver's VP9 decoder (`VK_KHR_video_decode_vp9`) isn't

@@ -113,7 +113,9 @@ pub fn source<'a>(w: &'a Window, tile: &Focus, corner: bool) -> Option<Source<'a
                 &[&name],
             );
             Some(Source {
-                picture: frames.watching_frames.get(id).map(Shown::Stream),
+                picture: watching
+                    .and_then(|watching| frames.watched_picture(watching))
+                    .map(Shown::Stream),
                 title,
                 status: watching.map(watch_status).unwrap_or_default(),
                 live: false,

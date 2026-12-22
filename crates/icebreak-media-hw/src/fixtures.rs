@@ -15,6 +15,12 @@ pub fn recording(codec: VideoCodec) -> Vec<u8> {
     })
 }
 
+/// A 320×180 10-bit or HDR recording, by its file's name: see
+/// `testing/fixtures/streams.md`.
+pub fn ten_bit_recording(name: &str) -> Vec<u8> {
+    read(name)
+}
+
 /// A 320×128 H264 recording, the 320×180 one's lower part: NVIDIA's VA-API
 /// driver tiles so short a picture's chroma in shorter blocks than its luma.
 pub fn short_recording() -> Vec<u8> {

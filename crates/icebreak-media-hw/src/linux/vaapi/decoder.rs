@@ -2,7 +2,8 @@
 use super::{codec::Codec, obus, pool::Pool};
 use crate::{
     Decoded, GpuFrame, HwDecoder, VideoCodec,
-    frame::{DmabufFrame, Orientation},
+    color::Color,
+    frame::{DRM_FORMAT_P010, DmabufFrame, Orientation},
     linux::nodes::RenderNode,
 };
 use anyhow::Result;
@@ -13,6 +14,8 @@ pub struct VaapiDecoder {
     pool: Pool,
     sized: Vec<u8>,
     importable: Vec<(u32, u64)>,
+    /// The last picture's colours.
+    color: Option<Color>,
 }
 
 /// A picture in a form the window can't import, which this GPU decodes
@@ -27,6 +30,20 @@ impl std::fmt::Display for Unshowable {
 }
 
 impl std::error::Error for Unshowable {}
+
+/// A stream of a kind this GPU can't decode into a picture the window shows,
+/// such as 10-bit H264: it plays nowhere here until the stream changes,
+/// though the GPU goes on decoding others. Says why.
+#[derive(Debug)]
+pub struct Unsupported(pub String);
+
+impl std::fmt::Display for Unsupported {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Unsupported {}
 
 impl VaapiDecoder {
     /// Decodes `codec` on `node` into pictures in one of the window's
@@ -46,6 +63,7 @@ impl VaapiDecoder {
             pool: Pool::default(),
             sized: Vec::new(),
             importable: importable.to_vec(),
+            color: None,
         })
     }
 
@@ -66,9 +84,16 @@ impl VaapiDecoder {
             return Ok(None);
         };
         let (width, height) = picture.shown;
-        let (buffer, hold) = self.pool.publish(picture)?;
+        let color = picture.signal.color(self.color);
+        self.color = Some(color);
+        let (buffer, hold) = self.pool.publish(picture, color)?;
         if let Some(reason) = super::refused(&buffer, &self.importable) {
-            return Err(anyhow::Error::new(Unshowable(reason)));
+            // Only 10-bit streams come out as P010: others still play.
+            return Err(if buffer.fourcc == DRM_FORMAT_P010 {
+                anyhow::Error::new(Unsupported(reason))
+            } else {
+                anyhow::Error::new(Unshowable(reason))
+            });
         }
         Ok(Some(Decoded {
             frame: GpuFrame::Dmabuf(DmabufFrame {

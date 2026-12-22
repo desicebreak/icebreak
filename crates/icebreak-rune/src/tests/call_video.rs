@@ -8,6 +8,7 @@ use icebreak_model::{
 };
 
 use super::{press, preview};
+use icebreak_rune_kit::ui::call_video::StreamPicture;
 use icebreak_rune_settings::settings::Section;
 
 #[test]
@@ -408,6 +409,11 @@ fn a_stream_nothing_here_decodes_says_so() {
         )),
         viewers: vec![],
     }];
+    // A picture from before the video stopped decoding gives way to the words.
+    rt.state.call_video.watching_frames.insert(
+        "u1".into(),
+        StreamPicture::Pixels(rune::Pixels::from_rgba(2, 2, vec![255; 16])),
+    );
     rt.invalidate();
     rt.frame(1.0 / 60.0);
 

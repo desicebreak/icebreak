@@ -198,10 +198,12 @@ dependency in Cargo.toml:
 - `rune-text-fonts`: Rune's fonts crate at the window's rev, mapping system
   fonts from `/nix/store` instead of reading them into the heap.
 - `rune-gpu`: Rune's GPU backends at the window's rev, whose Vulkan backend
-  offers NV12 and copies NV12's planes, for the DMA-BUFs video decodes into.
+  offers NV12, P010 and the 16-bit formats P010's planes are copied into, and
+  copies a plane, for the DMA-BUFs video decodes into.
 - `rune-media-surface`: Rune's video surfaces at the window's rev, importing
-  NVIDIA's NV12 DMA-BUFs one plane per image, whose chroma Rune read as zeros,
-  each plane at its own modifier.
+  NVIDIA's NV12 and P010 DMA-BUFs one plane per image, whose chroma Rune read
+  as zeros, each plane at its own modifier, and tone mapping HDR to SDR as
+  Icebreak's screen share does.
 - `ssip-client`: ssip-client 0.10.2, Speech Dispatcher's protocol for Speak
   Message, without the `log` release limit that clashed with cros-libva's,
   and not logging the text it sends.
@@ -368,6 +370,8 @@ Vulkan driver encodes; on Intel, ANV offers its encoder with
 `icebreak-rune-calls`' colour tests (`colour`) decode the same recordings
 there, draw them as the window does on a Vulkan device of the same GPU, and
 check the colour bars, so a GPU whose pictures Rune imports wrongly fails.
+Its HDR tests (`hdr_tests`) do the same with the 10-bit recordings and check
+each column's tone mapped value.
 
 `git config core.hooksPath .githooks` turns on the pre-commit hook, which
 checks formatting only, so commits stay quick.

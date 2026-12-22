@@ -249,7 +249,7 @@ pub fn tile(
             menu = Some(person.id.clone());
             let content = if let Some(watching) = watched(&person.id) {
                 stop = Some(person.id.clone());
-                match w.call_video.watching_frames.get(&person.id) {
+                match w.call_video.watched_picture(watching) {
                     Some(picture) => {
                         zooms = true;
                         stream_frame(picture)
@@ -281,7 +281,7 @@ pub fn tile(
                 stream_frame(picture)
             } else if let Some(watching) = streaming {
                 stop = Some(person.id.clone());
-                match w.call_video.watching_frames.get(&person.id) {
+                match w.call_video.watched_picture(watching) {
                     Some(picture) => {
                         zooms = true;
                         stream_frame(picture)
