@@ -85,26 +85,28 @@ state type rebuilds everything above it.
 
 ### Features
 
-- `discord` is Discord through the account linked on the device; the crates
-  that have code for it turn it on in their dependencies, and `desktop` turns it
-  on in the root, so the window shows Discord in every build. The area crates,
-  `icebreak-app-state`, the model and protocol have no network feature and
-  name no network's crate (`scripts/crate-graph --check` fails on one): what a
-  network says reaches them through the account's view, its `Directory` and
-  the tables core fills.
+- `discord` is Discord through the account linked on the device: the root's
+  brings `icebreak-discord-text`, which the program registers, and `desktop`
+  turns it on, so the window shows Discord in every build. The audio, media and
+  theme crates still name what only its calls use `discord`. Core, the area
+  crates, `icebreak-app-state`, the model and protocol have no network feature,
+  and none of them but core's tests and test fixtures names a network's crate
+  (`scripts/crate-graph --check` fails on one): what a network says reaches
+  them through its `Network`, the account's view, its `Directory` and the
+  tables core fills.
 - `matrix` adds Matrix alongside Discord. The program registers
   `icebreak-matrix` and the tests use `ICEBREAK_TEST_NETWORKS` to select
   the networks. Matrix calls use `icebreak-livekit` by default. The
   `matrix-libwebrtc` feature selects the older libwebrtc engine.
 - `plugins` is the plugin system's state, the bridge to the helper and the
-  window's plugin screens. It requires `discord`: what a plugin reaches is a
-  Discord type. The root defaults to it, and the crates above the plugin crates
-  forward it.
+  window's plugin screens. The root defaults to it, and the crates above the
+  plugin crates forward it.
 - `test-fixtures` is what other crates' tests start from: sample states, and
   audio streams that open no device (`icebreak-audio`, `icebreak-core`, the
   `icebreak-app-*` crates, `icebreak-discord-voice`). A crate whose tests play
   or record audio turns on `icebreak-audio/test-fixtures` in its
-  `[dev-dependencies]`, as `cfg(test)` doesn't reach a dependency.
+  `[dev-dependencies]`, as `cfg(test)` doesn't reach a dependency. Core's
+  includes a sample Discord server, so it brings Discord's crates.
 - `testing` is on the window crates: the hooks and items `icebreak-rune`'s
   headless tests read. `icebreak-rune`'s dev-dependencies turn it on.
 - `desktop` is the root's window and what the desktop gives it; `tooling` is
@@ -290,12 +292,12 @@ layers under it and its own, so an area that calls one above it doesn't compile.
 The few calls that must go up (`dispatch` and `apply` from inside an area, the
 menus of the admin area, the plugins' taps) go through the function-pointer
 tables of `state/hooks.rs` that `application::install()` fills. So does what an
-area asks of a network's crates that no account answers (how an invite or a
-link of the network reads, which networks the build signs in to, and with
-plugins, the Opus encoder, the sound decoder and the plugins' message feed):
+area asks that no account answers (how an invite or a link of a network reads,
+which networks the program signs in to, and with plugins, the networks'
+message feeds and the Opus encoder and sound decoder):
 `state/network_taps.rs` holds the table, and core's
-`application/network_taps.rs` fills it from the networks the build has. A
-program makes its
+`application/network_taps.rs` fills it from the networks the program
+registered. A program makes its
 `Application` with `application::new_application()`, which calls it; core's
 `application.rs` lists the modules and holds the `prelude` a caller imports to
 use the traits.
@@ -520,6 +522,12 @@ What a network is, in the trait's methods:
 - `start`: a `Session` for the saved account or the one signing in; below.
 - `prepare` and `check_build`: readying what it keeps in the data folder before
   any session, and checking its native libraries link (`--smoke-test`, through core's `check_build`).
+- What no session answers: `login_storage` (where a sign-in is kept, as
+  Settings says), `picture_is_kept` (whether a picture needn't be fetched
+  ahead), `invite_code`, `not_a_server` and `on_own_site` (how it writes its
+  invites and which web pages are its own), and, with `plugins`,
+  `watch_messages`, `emoji_reader` and `sticker_reader`. Each defaults to
+  nothing.
 
 Sign-in, settings and links are data and answers, not window code: no window
 crate names a network to draw them. Discord's network is `DiscordNetwork` in
@@ -535,8 +543,9 @@ once, as they start: `networks()` in `src/main.rs` builds the list, and
 `icebreak_core::chat::register` keeps it (`registered()` reads it back). The
 order is the order they restore in: the window signs in with the first that has
 an account saved active (`chat::can_restore` asks whether any has), and the
-root lists Matrix first where it has it, then Discord. A test that registers
-none lists Discord, or the ids of `ICEBREAK_TEST_NETWORKS`
+root lists Matrix first where it has it, then Discord. Core's tests and the
+window's register none: with `test-fixtures`, core then asks Discord's
+(`chat::asked`), and lists it, or the ids of `ICEBREAK_TEST_NETWORKS`
 (`application/network_taps.rs`).
 
 [`backend.rs`](../crates/icebreak-core/src/backend.rs) starts the router and
@@ -622,9 +631,11 @@ places from the network's own records, so the app asks
 in to (`icebreak-app-state`'s `state/accounts.rs`, keyed by `AccountKey`):
 its last view, its connection, people and settings, and what its card shows.
 The tables core fills (`NetworkTaps`, `application/network_taps.rs`) give the
-areas the answers that belong to no account: the sign-in flow, the settings and
-what `apply` does with one, invite codes and the plugin codecs. "Where things
-live" has the path of a view into the state.
+areas the answers that belong to no account, from the registered networks: the
+sign-in flow, the settings and what `apply` does with one, invite codes, and
+what a plugin's feed and pictures take. They also hold the plugin codecs, which
+are no network's (`icebreak-app-plugins`' `codecs.rs`). "Where things live" has
+the path of a view into the state.
 
 ### Calls
 
@@ -667,9 +678,10 @@ crate names of a network, four ways: its dependencies on the network crates
 `"matrix"`, and the Cargo features `discord` and `matrix` it names or turns on
 in a dependency. A crate not listed in `NETWORK_BASELINE` in the script may
 name none, so the `icebreak-app-*` crates, `model`, `protocol` and the window
-crates the baseline doesn't list fail on the first. A listed crate (core, which
-still assembles the Discord crates, and some window crates that take their
-types and features) may have at most the counts listed, which only go down:
+crates the baseline doesn't list fail on the first. A listed crate (core, whose
+tests and `test-fixtures` show Discord's snapshots, and the crates that take
+Discord's types or the `discord` feature of media, audio or themes) may have at
+most the counts listed, which only go down:
 the check also fails when an entry is above the crate's count, so the commit
 that removes a use lowers its entry in the same diff. `scripts/crate-graph
 --check -v` prints each crate's count beside its entry. A network reaches the
@@ -678,9 +690,8 @@ the tables core fills.
 
 `scripts/check-network-cfgs` is the plain `grep -rnE` that the `scripts/check`
 step `network-cfgs` and the lint job of CI both run: no `feature = "discord"` or
-`"matrix"` in the `icebreak-app-*` crates, `model`, `protocol` or any
-`icebreak-rune*` crate, with no baseline. Core's uses are counted against its
-baseline instead.
+`"matrix"` in `core`, the `icebreak-app-*` crates, `model`, `protocol` or any
+`icebreak-rune*` crate, with no baseline.
 
 ## The plugin helper
 

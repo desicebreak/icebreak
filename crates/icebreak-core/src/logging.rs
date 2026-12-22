@@ -343,7 +343,7 @@ fn filter() -> Targets {
 
 /// Icebreak's own logs at info, or debug with `debug`; or debug for only
 /// those of Icebreak's targets `setting` names, separated by commas, such as
-/// `icebreak_discord::voice_presence`.
+/// `icebreak_media::video`.
 fn targets(setting: &str) -> Targets {
     let level = match setting {
         "off" | "none" => LevelFilter::OFF,
@@ -400,20 +400,20 @@ mod tests {
     #[test]
     fn debug_for_only_the_targets_named() {
         // Off unless asked for: the default writes none of them.
-        assert!(!targets("").would_enable("icebreak_discord::voice_presence", &Level::DEBUG));
-        let voice = targets("icebreak_discord::voice_presence");
-        assert!(voice.would_enable("icebreak_discord::voice_presence", &Level::DEBUG));
-        assert!(!voice.would_enable("icebreak_discord::gateway", &Level::DEBUG));
-        assert!(voice.would_enable("icebreak_discord::gateway", &Level::INFO));
+        assert!(!targets("").would_enable("icebreak_media::video", &Level::DEBUG));
+        let voice = targets("icebreak_media::video");
+        assert!(voice.would_enable("icebreak_media::video", &Level::DEBUG));
+        assert!(!voice.would_enable("icebreak_protocol::runtime", &Level::DEBUG));
+        assert!(voice.would_enable("icebreak_protocol::runtime", &Level::INFO));
         // Never a dependency's.
         assert!(!targets("hyper").would_enable("hyper", &Level::DEBUG));
-        assert!(targets("debug").would_enable("icebreak_discord::gateway", &Level::DEBUG));
+        assert!(targets("debug").would_enable("icebreak_protocol::runtime", &Level::DEBUG));
     }
 
     #[test]
     fn desktop_filter_switches_level_at_an_existing_callsite() {
         fn info_enabled() -> bool {
-            tracing::enabled!(target: "icebreak_discord::gateway", Level::INFO)
+            tracing::enabled!(target: "icebreak_protocol::runtime", Level::INFO)
         }
 
         let (layer, handle) = tracing_subscriber::reload::Layer::new(LogLevel::Error.targets());
