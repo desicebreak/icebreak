@@ -19,7 +19,7 @@ start builds Icebreak with the `fast` profile and runs a copy of it, so later
 builds don't disturb it: with --discord against testing/fake_discord.ts, which
 it starts on a free port; with --matrix signed in to the local Matrix stack
 (scripts/test-stack up) as a disposable account; and otherwise with --preview.
---matrix builds with Matrix, its calls on the pure-Rust engine or, with
+--matrix's calls run on the pure-Rust engine or, with
 libwebrtc, on libwebrtc's (docs/matrix/rust-webrtc.md). Icebreak's own --voice-demo makes
 the accounts, Alice and Bob, with a Space, "Icebreak voice test", holding a text
 room and the voice room Lounge; the session signs in as Alice. It runs with no

@@ -307,6 +307,9 @@ struct Shared {
     /// Told whenever the size shown changes, or whether it's large, for a
     /// sender to match.
     shown: Option<Arc<tokio::sync::Notify>>,
+    /// Where a decoder on the GPU sends its pictures, which stay there:
+    /// the UI takes them from these, and any the CPU made from the feed.
+    gpu: Option<Arc<crate::frames::Frames>>,
 }
 
 #[derive(Default)]
@@ -357,6 +360,26 @@ impl Feed {
             shown: Some(shown),
             ..Shared::default()
         }))
+    }
+
+    /// As [`Self::watched`], with `frames` beside it for the pictures a
+    /// decoder on the GPU sends, which never come through the feed's own
+    /// buffers.
+    pub fn watched_on_gpu(
+        shown: Arc<tokio::sync::Notify>,
+        frames: Arc<crate::frames::Frames>,
+    ) -> Self {
+        Self(Arc::new(Shared {
+            shown: Some(shown),
+            gpu: Some(frames),
+            ..Shared::default()
+        }))
+    }
+
+    /// The frames a decoder on the GPU sends its pictures to, if the feed
+    /// has any.
+    pub fn gpu_frames(&self) -> Option<&Arc<crate::frames::Frames>> {
+        self.0.gpu.as_ref()
     }
 
     /// The UI shows the feed at `width` by `height` pixels, or nowhere.

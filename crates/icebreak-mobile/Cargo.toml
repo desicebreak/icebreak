@@ -28,12 +28,14 @@ required-features = ["ios-app"]
 anyhow.workspace = true
 rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false, features = ["a11y-tree", "accessibility", "animated", "bmp", "cpu-boot", "desktop-shell", "embedded-fonts", "full-runtime", "gif", "icc", "ico", "icons", "jpeg", "json", "layer-effects", "media", "partial-damage", "png", "retained-paint", "svg", "svg-raster", "svg-text", "text-edit", "text-full", "text-selection", "uber-shaders", "virtual-list", "webp", "wgsl-compiler"] }
 tracing.workspace = true
-# Discord only, and no plugins: a plugin's helper process can't start on a
-# phone.
+# No plugins: a plugin's helper process can't start on a phone.
+icebreak-fluxer = { path = "../icebreak-fluxer" }
+icebreak-matrix = { path = "../icebreak-matrix" }
 icebreak-core = { path = "../icebreak-core", default-features = false }
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
+icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-rune = { path = "../icebreak-rune", default-features = false }
 
@@ -49,9 +51,9 @@ rustls-platform-verifier = "0.7"
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-# `keyring`, which the Discord logins name for the desktop, stops an iOS build
-# unless this store of its is built with `protected`. The phone keeps its logins
-# in Rune's store instead (`secrets`).
+# `keyring`, which Discord's and Matrix's logins name for the desktop, stops an
+# iOS build unless this store of its is built with `protected`. The phone keeps
+# its logins in Rune's store instead (`secrets`).
 apple-native-keyring-store = { version = "1", features = ["protected"] }
 
 [package.metadata.cargo-machete]

@@ -7,7 +7,7 @@ use super::*;
 fn plugin_folder(manifest: &str, module: &[u8]) -> tempfile::TempDir {
     let folder = tempfile::tempdir().expect("a folder");
     std::fs::write(folder.path().join("icebreak-plugin.toml"), manifest).expect("a manifest");
-    std::fs::write(folder.path().join("plugin.luau"), module).expect("a module");
+    std::fs::write(folder.path().join("plugin.js"), module).expect("a module");
     folder
 }
 
@@ -41,8 +41,8 @@ fn a_fifth_fetch_does_not_cancel_an_earlier_result() {
 fn a_folder_installs_once_and_reloads_when_its_module_changes() {
     let directory = tempfile::tempdir().expect("a data directory");
     let folder = plugin_folder(
-        "api = 1\nid = \"dev.local.base\"\nname = \"Base\"\nversion = \"0.1.0\"\nentry = \"plugin.luau\"\n",
-        b"-- first\nreturn {}",
+        "api = 1\nid = \"dev.local.base\"\nname = \"Base\"\nversion = \"0.1.0\"\nentry = \"plugin.js\"\n",
+        b"// first\nicebreak.register({});",
     );
     let (wake, _notices) = notice_channel();
     let mut bridge = bridge(directory.path(), wake);
@@ -77,8 +77,8 @@ fn a_folder_installs_once_and_reloads_when_its_module_changes() {
 
     // A save: a new module, and the poll that comes a second later.
     std::fs::write(
-        folder.path().join("plugin.luau"),
-        b"-- second, longer\nreturn {}",
+        folder.path().join("plugin.js"),
+        b"// second, longer\nicebreak.register({});",
     )
     .expect("a save");
     let watch = session.dev.get_mut(&plugin).expect("a folder watch");
@@ -145,7 +145,7 @@ const FOLDER_FETCHER: &str = r#"api = 1
 id = "dev.local.fetcher"
 name = "Fetcher"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [permissions]
 capabilities = ["network"]
@@ -158,7 +158,7 @@ network = ["api.example.com"]
 #[test]
 fn a_plugin_loaded_from_a_folder_may_reach_its_hosts_at_once() {
     let directory = tempfile::tempdir().expect("a data directory");
-    let folder = plugin_folder(FOLDER_FETCHER, b"return {}");
+    let folder = plugin_folder(FOLDER_FETCHER, b"icebreak.register({});");
     let (wake, _notices) = notice_channel();
     let mut bridge = bridge(directory.path(), wake);
     let _requests = capture_requests(&mut bridge);

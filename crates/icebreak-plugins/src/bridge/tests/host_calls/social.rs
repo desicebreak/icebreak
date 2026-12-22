@@ -10,7 +10,7 @@ api = 1
 id = "com.example.activities"
 name = "Activities"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["presence.write"] }
 "#;
@@ -56,7 +56,7 @@ api = 1
 id = "com.example.permissions"
 name = "Permissions"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["servers.read"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(VIEWER);
@@ -101,7 +101,7 @@ api = 1
 id = "com.example.friends"
 name = "Friends"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["relationships.write"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(FRIENDLY);
@@ -155,7 +155,7 @@ api = 1
 id = "com.example.manage"
 name = "Manage"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["servers.manage", "servers.read"] }
 "#;
     let (_directory, plugin, shared, notices) = setup(MANAGER);

@@ -317,8 +317,8 @@ Saved by Settings and not read by the Rune window yet, with why:
 
 ## What it does so far
 
-- Sign-in: linking Discord by QR code (drawn from the core's address once
-  per code), a pasted token behind "Use a token", the keyring question,
+- Sign-in: linking Discord by a password form and the code it asks for, by
+  QR code (drawn from the core's address once per code), a pasted token behind "Use a token", the keyring question,
   the captcha, and the local preview, each drawn from the network's sign-in
   flow. Where Matrix is registered the screen offers its form (homeserver,
   Matrix ID, password) too, with the device-verify banner above a

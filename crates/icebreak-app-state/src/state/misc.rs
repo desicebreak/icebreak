@@ -68,9 +68,9 @@ pub struct NewDm {
 /// reports it ([`icebreak_protocol::backend::SignInProgress`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SignInPhase {
-    /// Enter a second factor without resubmitting the password.
-    Authenticator(Option<String>),
-    CheckingAuthenticator,
+    /// Enter a code without resubmitting the password.
+    Challenge(icebreak_protocol::backend::SignInChallenge),
+    CheckingCode,
     /// Icebreak is asking the network for a code.
     Starting,
     /// The network is checking the answers, such as a pasted token.

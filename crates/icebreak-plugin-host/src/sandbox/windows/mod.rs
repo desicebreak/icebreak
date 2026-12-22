@@ -27,7 +27,7 @@
 //! * **Mitigation policies**: no child process (seccomp's `execve` refusal), no
 //!   extension points (AppInit DLLs, IMEs, Winsock providers), image loading
 //!   from the system only (no remote, no Low-labelled DLLs), Microsoft-signed
-//!   images only, no dynamic code (ACG — Luau runs as a pure bytecode VM with
+//!   images only, no dynamic code (ACG — QuickJS runs as a pure bytecode VM with
 //!   no JIT), and no win32k system calls (the helper has no window and no
 //!   console).
 //!

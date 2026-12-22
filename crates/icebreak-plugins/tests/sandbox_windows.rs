@@ -35,12 +35,12 @@ fn contained_check(program: &Path, root: &Path) -> (BTreeMap<String, String>, Ve
     };
     std::fs::create_dir_all(&confine.store).unwrap();
     std::fs::create_dir_all(&confine.cache).unwrap();
-    std::fs::write(confine.store.join("plugin.luau"), b"return {}").unwrap();
+    std::fs::write(confine.store.join("plugin.js"), b"icebreak.register({});").unwrap();
     std::fs::write(confine.store.join(".canary"), b"icebreak canary\n").unwrap();
     // A real module, compiled in the container as `run` compiles one.
-    let module = confine.store.join("ping.luau");
+    let module = confine.store.join("ping.js");
     std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.js"),
         &module,
     )
     .expect("the sample plugin is in the repository");

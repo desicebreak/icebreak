@@ -2,7 +2,7 @@
 //!
 //! The binary is a thin argument parser in front of [`host::run`] and
 //! [`fetch::run`]; the scheduler and the runtime are tested through these
-//! modules, with a fake backend in place of Luau where the test is about
+//! modules, with a fake backend in place of QuickJS where the test is about
 //! ordering rather than script execution.
 
 pub mod backend;

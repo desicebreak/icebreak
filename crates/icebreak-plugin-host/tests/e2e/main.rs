@@ -1,13 +1,13 @@
 //! End-to-end runs of the helper, as the parent runs it: the real binary, the
-//! real pipe and the real Luau runtime, driven by the frames in
+//! real pipe and the real QuickJS runtime, driven by the frames in
 //! [`icebreak_plugin_api::frame`] and [`icebreak_plugin_api::message`].
 //!
 //! Every test starts `icebreak-plugins run` itself, so a scenario that hangs is
 //! that test's problem alone: each wait has a budget, and the child is killed
 //! when the test ends, whether it passed or not.
 //!
-//! The modules are the Luau source fixtures in `testing/plugins/`, which the
-//! helper compiles to Luau bytecode at load.
+//! The modules are the script fixtures in `testing/plugins/`, which the
+//! helper compiles to QuickJS bytecode at load.
 
 use std::io::BufReader;
 
@@ -77,7 +77,7 @@ fn the_handshake_is_answered_with_ready() {
 fn a_guests_stdout_never_reaches_the_pipe() {
     let mut helper = Helper::start("stdout");
     let talker = plugin("stdout");
-    let entry = fixtures().join("stdout.luau");
+    let entry = fixtures().join("stdout.js");
     helper.activate_module(&talker, &entry, PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
@@ -208,7 +208,7 @@ fn the_sample_plugin_answers_every_kind_of_hook() {
     use icebreak_plugin_api::hook::{AttachmentPending, TypingPending};
     let mut helper = Helper::start("ping-hooks");
     let ping = plugin("ping");
-    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.luau");
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/ping/plugin.js");
     helper.activate_module(&ping, &entry, PAGES);
     helper.wait_for(BUDGET, "Activated", |message| {
         matches!(message, FromHelper::Activated { .. })
@@ -261,7 +261,7 @@ fn the_sample_plugin_answers_every_kind_of_hook() {
 }
 
 /// A plugin reads one of its settings inside a hook and gets the value, not
-/// `pending`: the guest's `ib_call` waits for the parent's answer within the
+/// `pending`: the guest's `icebreak.call` waits for the parent's answer within the
 /// hook's own deadline. Before, every forwarded call answered `pending` and a
 /// plugin kit's `settings::get` could never return.
 #[test]
@@ -358,7 +358,7 @@ fn a_guest_call_reaches_the_parent_and_is_answered() {
     let mut helper = Helper::start("call");
     let slow = plugin("slow-host");
     // A plugin whose `ib_event` answers nothing, which is what the ABI says an
-    // event call answers: `echo.luau` copies its batch back, and the runtime
+    // event call answers: `echo.js` copies its batch back, and the runtime
     // refuses that as an answer an event doesn't take, so it would fault while
     // this test waited for its `EventDone`.
     let other = plugin("other");

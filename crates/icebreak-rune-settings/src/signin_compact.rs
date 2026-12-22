@@ -1,12 +1,13 @@
 //! The sign-in screen in the compact layout (docs/client/people.md, "Signing
 //! in"): one column across the window under the safe area, scrolling, with
 //! each button a finger's size. The QR code is for scanning from another
-//! device, so on a phone, which can't scan its own screen, a token leads;
-//! the network's warning and the words around the token are the desktop's.
+//! device, so on a phone, which can't scan its own screen, a form leads, then
+//! a token; the network's warning and the words around them are the
+//! desktop's.
 
 use icebreak_app_state::Action;
 use icebreak_model::network::Network;
-use icebreak_protocol::backend::{QR, SignInFlow, SignInStep};
+use icebreak_protocol::backend::{SignInFlow, SignInStep};
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, text};
 
@@ -75,9 +76,8 @@ pub fn tall(w: &Window, key: &str, label: &str, kind: Kind, press: Option<fn(&mu
         .h(TAP + 4.0)
 }
 
-/// Before signing in, or after it failed: what the network warns of, a
-/// token's field and its button, then the form or the code for another
-/// device.
+/// Before signing in, or after it failed: what the network warns of, its
+/// form, a token's field and its button, then the code for another device.
 pub fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -85,7 +85,29 @@ pub fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> E
     for above in signin::above(w, network, flow) {
         panel = panel.child(above);
     }
-    // A phone can't scan its own screen: a token leads.
+    // A phone can't scan its own screen: what it can do on its own leads.
+    let mut formed = false;
+    for step in flow.steps {
+        if let SignInStep::Form {
+            fields,
+            submit,
+            note,
+            link,
+        } = step
+        {
+            formed = true;
+            panel = panel.child(signin::form_fields(
+                w,
+                network,
+                fields,
+                submit,
+                link.as_ref(),
+            ));
+            if let Some(note) = note {
+                panel = panel.child(signin::words(look, tr(note)));
+            }
+        }
+    }
     for step in flow.steps {
         if let SignInStep::PasteToken {
             key,
@@ -95,6 +117,9 @@ pub fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> E
             ..
         } = step
         {
+            if formed {
+                panel = panel.child(line(look));
+            }
             panel = panel
                 .child(text(tr("TOKEN")).font(type_::HEADING).color(look.muted))
                 .child(
@@ -110,42 +135,30 @@ pub fn start_panel(w: &Window, network: Network, flow: &'static SignInFlow) -> E
                 .child(signin::words(look, tr(help)));
         }
     }
-    let again = state.account_on(network).sign_in.is_some();
+    let again = state.account_on(network).sign_in.is_some() && !formed;
     for step in flow.steps {
-        match step {
-            SignInStep::Form {
-                fields,
-                submit,
-                note,
-            } => {
-                panel = panel.child(signin::form_fields(w, network, fields, submit));
-                if let Some(note) = note {
-                    panel = panel.child(signin::words(look, tr(note)));
-                }
+        if let SignInStep::Qr {
+            start,
+            again: retry,
+            note,
+            ..
+        } = step
+        {
+            if let Some(note) = note {
+                panel = panel.child(signin::words(look, tr(note)));
             }
-            SignInStep::Qr {
-                start,
-                again: retry,
-                note,
-                ..
-            } => {
-                if let Some(note) = note {
-                    panel = panel.child(signin::words(look, tr(note)));
-                }
-                panel = panel.child(
-                    button_with(
-                        look,
-                        "signin/code",
-                        tr(if again { retry } else { start }),
-                        Kind::Plain,
-                        true,
-                        move |w| signin::answer(w, network, vec![signin::answer_of(QR)]),
-                    )
-                    .w_full()
-                    .h(TAP + 4.0),
-                );
-            }
-            SignInStep::PasteToken { .. } => {}
+            panel = panel.child(
+                button_with(
+                    look,
+                    "signin/code",
+                    tr(if again { retry } else { start }),
+                    Kind::Plain,
+                    true,
+                    move |w| signin::show_code(w, network),
+                )
+                .w_full()
+                .h(TAP + 4.0),
+            );
         }
     }
     panel

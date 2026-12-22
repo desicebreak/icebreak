@@ -51,7 +51,7 @@ name = \"Echo\"
 version = \"0.1.0\"
 description = \"Answers every message with what it read.\"
 license = \"MIT\"
-entry = \"plugin.luau\"
+entry = \"plugin.js\"
 
 [limits]
 memory_pages = 64
@@ -117,8 +117,8 @@ fn a_registry_is_browsed_installed_and_checked_against_its_entry() {
     let folder = plugin.path().join("plugins/echo");
     std::fs::create_dir_all(&folder).expect("its folder");
     std::fs::write(folder.join("icebreak-plugin.toml"), manifest()).expect("its manifest");
-    let module = fixture("bad_answer.luau");
-    std::fs::copy(&module, folder.join("plugin.luau")).expect("its module");
+    let module = fixture("bad_answer.js");
+    std::fs::copy(&module, folder.join("plugin.js")).expect("its module");
     let repository = format!("file://{}", plugin.path().display());
     let rev = git::commit(plugin.path());
     let sha256 = store::sha256(&std::fs::read(&module).expect("the module's bytes"));

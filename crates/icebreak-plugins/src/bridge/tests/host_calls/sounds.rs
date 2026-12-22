@@ -347,7 +347,7 @@ api = 1
 id = "com.example.exit"
 name = "Exit"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 activation = { on = ["event:app_focus"] }
 permissions = { capabilities = ["voice.soundboard"] }
 "#;

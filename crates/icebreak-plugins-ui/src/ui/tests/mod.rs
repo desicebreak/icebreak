@@ -28,7 +28,7 @@ fn a_tree_is_the_part_its_manifest_names_for_its_slot() {
 api = 1
 id = "com.example.player"
 name = "Player"
-entry = "p.luau"
+entry = "p.js"
 parts = [{ name = "now-playing", slot = "banner" }, { name = "lyrics", slot = "dialog" }, { name = "confirm", slot = "dialog" }]
 "#,
     );
@@ -65,7 +65,7 @@ parts = [{ name = "now-playing", slot = "banner" }, { name = "lyrics", slot = "d
 api = 1
 id = "a.b"
 name = "x"
-entry = "p.luau"
+entry = "p.js"
 parts = [{ name = "side", slot = "panel" }]
 "#,
     );
@@ -220,7 +220,7 @@ fn parts_are_a_closed_list_and_protected_ones_are_refused() {
 api = 1
 id = "a.b"
 name = "x"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["ui.modify"] }
 ui = { parts = { replace = ["account.identity", "timeline.typing"] } }
 "#,

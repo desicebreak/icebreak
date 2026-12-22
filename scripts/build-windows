@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-# The Discord flavour is the release; full adds Matrix, as a separate preview.
+# A build without a flavour uses all three networks.
 # Arguments after the flavour go to scripts/package-windows.py, such as
 # --no-installer. The Windows Nix shell selects the target and WebRTC archive.
-flavour=${1:-discord}
+flavour=${1:-full}
 case $flavour in
   discord) features=(--no-default-features --features desktop,discord,plugins) ;;
-  full) features=(--features matrix) ;;
+  full) features=() ;;
   *) echo "usage: scripts/build-windows [discord|full] [package-windows.py options]" >&2; exit 2 ;;
 esac
 shift $(($# > 0 ? 1 : 0))

@@ -210,7 +210,7 @@ Linux encode H264 with it; Linux builds don't build it, and encode H264 on a
 GPU only. NASM assembles its x86-64 code, so every shell, package and native
 build off Linux needs `nasm`.
 
-`vendor/ffmpeg-src` is FFmpeg's source trimmed to its hardware encoders
+`vendor/ffmpeg-src` is FFmpeg's source trimmed to libx264 on Windows x64, its hardware encoders
 (NVENC, AMF on Windows, VA-API on Linux) and its HEVC decoder, with
 nv-codec-headers', AMF's and libva's headers and configure's output for
 Linux and Windows, all made by its `update.sh`, which configures Windows
@@ -254,13 +254,14 @@ files named here are in `crates/icebreak-media/native/`.
   captures through libwebrtc's capture module. On Linux, cameras film
   through PipeWire in Rust, and libyuv converts their pictures to I420 for
   LiveKit.
-- `vendor/ffmpeg-src`, off Linux, holds only the GPU encoders, which
+- `vendor/ffmpeg-src`, off Linux, holds the GPU encoders, which
   `hwenc.c` drives, and the HEVC decoder for watched H265 streams, in
   `hevc.c`, and video attachments, in `video_hevc.c`. HEVC file playback is
   enabled on targets where this library is built (currently Windows).
-- `vendor/x264-src`, off Linux, encodes H264 on the CPU, in `h264.c`, for
-  Go Live and the camera.
-- FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264 and VP9 on
+- `vendor/x264-src` encodes H264 on the CPU for Go Live and the camera.
+  On Windows x64, FFmpeg links it privately and `h264_ffmpeg.c` uses the
+  libavcodec API. Other non-Linux targets use `h264.c` directly.
+- FFmpeg uses VA-API to encode H264 and decode AV1, H265, H264, VP9 and VP8 on
   the GPU into DMA-BUFs, in `crates/icebreak-media-hw` with its `vaapi`
   feature ([video on the GPU](client/video.md)). It links `libva` and
   `libva-drm`, which the development shell names with
@@ -278,6 +279,8 @@ files named here are in `crates/icebreak-media/native/`.
 
 For the standard Linux executable, the following lists no libwebrtc
 bindings. Workspace tests and the optional legacy Matrix engine still use them.
+The Linux Nix shell prefixes the SDK archive’s FFmpeg and PipeWire symbols
+so a test peer cannot override Icebreak’s hardware decoders or camera discovery.
 
 ```sh
 cargo tree --locked -p icebreak --edges normal,build | grep -E 'libwebrtc|webrtc-sys'
@@ -315,13 +318,14 @@ features enabled by other workspace members. The [CI jobs](../CONTRIBUTING.md#pu
 split those checks across two runners. See [the measurement method](measurements/README.md#the-plugin-helper)
 for the separate plugin benchmarks.
 
-`scripts/check --matrix` adds the builds with Matrix, after those and one at
-a time, as two compiles at once can run a machine out of memory: Clippy and
-the tests with Matrix beside Discord; then, in `target/check-combinations/`
-so their binary doesn't replace the desktop one, the builds without the
+`scripts/check --matrix` adds more after those, one at a time, as two compiles
+at once can run a machine out of memory: the tests with Matrix listed, and
+Clippy for Matrix's libwebrtc engine; then, in `target/check-combinations/`
+so their binary doesn't replace the desktop one, Clippy for the window with
+Discord alone, which the Windows release ships, and the builds without the
 window: Clippy with Matrix alone, in the program and the core, and the
-headless build's Clippy and smoke test with both networks. Run it before a
-release and after a change to code that Matrix shares. Its tests run with
+headless build's Clippy and smoke test with Matrix and Discord. Run it before
+a release and after a change to code that Matrix shares. Its tests run with
 `ICEBREAK_TEST_NETWORKS=discord,matrix`: where no program registers its
 networks, as in core's and the window's tests, the tests list the networks
 it names by id, and Discord alone without it. Each
@@ -392,13 +396,13 @@ scripts/ui-session relaunch   # rebuild and restart Icebreak on the same display
 scripts/ui-session stop
 ```
 
-`start` builds the default build, the release's, into `target/fast/icebreak`
+`start` builds the default build into `target/fast/icebreak`
 and runs a copy of it: on the preview, or with `--discord` against the fake
 Discord. Screenshots go to `.local/ui-session/shots/`, and `scripts/ui-session
 --help` lists every option and command. `start --tray` adds a stand-in tray on
 the session's bus; see [the tray](tray.md#testing).
 
-`start --matrix` builds with Matrix and signs in to the local stack
+`start --matrix` signs in to the local Matrix stack
 (`scripts/test-stack up`) as a disposable account, Alice, which Icebreak's
 `--voice-demo` makes with Bob, a Space ("Icebreak voice test") and its voice
 room Lounge; its calls run on the pure-Rust engine
@@ -455,22 +459,18 @@ timings come from its frame trace (`ICEBREAK_LOG=debug`, target
 
 ## Networks
 
-Matrix and Discord are Cargo features, `matrix` and `discord`, and the window
-is `desktop`, which turns `discord` on: the window shows Discord in every
-build. The program registers the networks its features carry
-(`networks()` in `src/main.rs`), and core starts what it registered. The default build is the release's, the window with Discord; a build
-can add Matrix:
+The default desktop and phone builds register Discord, Fluxer and Matrix.
+The Windows release is the exception, with Discord alone
+([packaging](packaging.md#windows-zips-and-installer)). The desktop window
+needs Discord. Matrix uses its Rust call engine. The
+`matrix-libwebrtc` feature selects its legacy call engine for comparison.
+The Linux package includes the MatrixRTC source in its source archive.
+An explicit Discord-only desktop build remains available.
 
 ```sh
-cargo build --release                    # Discord only
-cargo build --release --features matrix  # Discord and Matrix
+cargo build --release
+cargo build --release --no-default-features --features desktop,plugins
 ```
-
-Releases are the Discord-only build: `nix/package.nix` (`buildFeatures`) and
-`scripts/package-linux.py` (`FEATURES`) name its features, `desktop,discord`,
-rather than rely on the defaults. The Matrix tools, such as `--voice-demo`,
-`--call-experiment`, the session commands and `scripts/test-voice`, need
-`--features matrix`; the call experiment's calls need `matrix-libwebrtc`. Measure with the release's features.
 
 A Discord-only build signs in by linking Discord by QR code, and connects with
 the account linked on the device from then on. Its voice needs no
@@ -531,9 +531,10 @@ The Linux cross-build supplies the matching x64 or ARM64 Windows WebRTC
 archive through the Windows Nix shell. The executable uses static CRT linkage
 to match LiveKit. See [Windows ZIPs and installer](packaging.md#windows-zips-and-installer)
 for the steps to package both architectures.
-`scripts/build-windows [discord|full] [options]` builds the Discord-only release,
-the default, or the full preview with Matrix, and passes the options to
-`scripts/package-windows.py`, such as `--no-installer`.
+`scripts/build-windows [discord|full] [options]` builds the full preview, the
+default build with every network, or with `discord` the Discord-only release,
+and passes the options to `scripts/package-windows.py`, such as
+`--no-installer`.
 `scripts/package-windows.py`, which `scripts/build-windows` runs, makes the
 flavour's portable ZIP. On x64 it also compiles the Inno Setup installer,
 `packaging/windows/icebreak.iss`, with Wine. The first run downloads Inno Setup's installer,
@@ -668,8 +669,10 @@ desktop's; `--final` uses the release profile itself.
 `rune android build` makes the debug key in `target/android-<abi>/android/`, so
 APKs built on two machines don't install over each other.
 
-`icebreak-mobile` builds without plugins, whose helper process can't start on
-Android, and without the desktop: `icebreak_rune::Options::desktop` is
+`icebreak-mobile` registers Discord, Fluxer and Matrix. It hands the networks
+the Android Keystore for their logins (`icebreak_model::secrets`), since
+`keyring` has no store there. It builds without plugins, whose helper process
+can't start on Android, and without the desktop: `icebreak_rune::Options::desktop` is
 `Nothing`. Both it and `icebreak-rune` leave out the features of Rune a
 phone has no use for (X11, Wayland, the browser, spell checking, devtools; the
 list is in `icebreak-rune`'s `Cargo.toml`, and Cargo unions features, so each

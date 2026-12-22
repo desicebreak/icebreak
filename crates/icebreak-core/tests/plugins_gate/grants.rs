@@ -118,7 +118,7 @@ fn a_bare_wildcard_is_refused_by_the_manifest() {
 id = "com.example.anywhere"
 name = "Anywhere"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [permissions]
 capabilities = ["network"]

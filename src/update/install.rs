@@ -117,10 +117,12 @@ fn remove_stale_staging(folder: &Path, suffix: &str) {
     }
 }
 
-/// What this build's release files are named with after the version: the
-/// Matrix (full) preview's, or nothing for the release. An update installs
-/// its own flavour's file and never another's.
-pub const FLAVOUR: &str = if cfg!(feature = "matrix") {
+/// What this build's release files are named with after the version. Only
+/// Windows has two: the release, Discord alone, has no suffix, and the full
+/// preview, with Matrix, has one. Every other system's release is the default
+/// build, with every network. An update installs its own flavour's file and
+/// never another's.
+pub const FLAVOUR: &str = if cfg!(all(windows, feature = "matrix")) {
     "-full-preview"
 } else {
     ""

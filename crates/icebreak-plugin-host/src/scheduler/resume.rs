@@ -226,6 +226,8 @@ impl<B: Backend + 'static> Shared<B> {
                 fired: false,
                 triggers: Triggers::none(),
                 clock: clock.clone(),
+                budget,
+                worker: None,
             });
             serial
         };
@@ -242,17 +244,20 @@ impl<B: Backend + 'static> Shared<B> {
             if let Some(running) = state.running.iter_mut().find(|r| r.serial == serial) {
                 running.triggers = triggers;
                 running.deadline = Some(Instant::now() + budget);
+                running.worker = ThreadClock::current();
             }
         }
         self.watch.notify_all();
-        let started = thread_cpu();
+        let worker = ThreadClock::current();
+        let started = Instant::now();
         // The host calls the guest makes may wait for their answers up to this
         // deadline, and no further; the time they hold it is kept on the clock
         // and isn't the guest's.
         let value = crate::backend::answers::within(Instant::now() + budget, Some(clock), || {
             call(&self.backend)
         });
-        self.charge(slots, thread_cpu().saturating_sub(started));
+        let spent = worker.map_or_else(|| started.elapsed(), |worker| worker.used());
+        self.charge(slots, spent);
         let mut state = lock(&self.state);
         match state.running.iter().position(|r| r.serial == serial) {
             Some(index) => {
@@ -355,11 +360,7 @@ impl<B: Backend + 'static> Shared<B> {
         // Looked at again: a host call may have held the guest since the
         // watchdog found it overdue, and a held guest isn't the one being late.
         let now = Instant::now();
-        if running.clock.is_held()
-            || running
-                .deadline
-                .is_none_or(|deadline| running.clock.due(deadline, now) > now)
-        {
+        if running.clock.is_held() || running.due(now).is_none_or(|due| due > now) {
             return;
         }
         running.fired = true;

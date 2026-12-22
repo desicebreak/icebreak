@@ -432,3 +432,59 @@ fn links_discord_by_token() {
     assert!(progress(&mut app, SignInProgress::Done).is_empty());
     assert!(app.state.discord().linked);
 }
+
+#[test]
+fn signs_in_by_password_then_answers_what_discord_asks() {
+    use icebreak_protocol::backend::{CODE, FACTOR, Factor, SignInChallenge};
+    let mut app = connected();
+    let password = &[("account", " alice@example.com "), ("password", " spaced ")];
+    // A code answers only what was asked for.
+    assert!(
+        app.dispatch(Action::SignInAnswer(discord(&[(CODE, "123456")])))
+            .is_empty()
+    );
+    let effects = app.dispatch(Action::SignInAnswer(discord(password)));
+    let [Effect::Backend(Command::Account(AccountCommand::SignIn(sent)))] = effects.as_slice()
+    else {
+        panic!("the answers go to the session");
+    };
+    // The password goes as it was typed; the address is trimmed.
+    assert_eq!(sent.get("account"), "alice@example.com");
+    assert_eq!(sent.get("password"), " spaced ");
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::Checking));
+
+    let asked = SignInChallenge {
+        factor: Factor::Authenticator,
+        others: vec![Factor::Backup],
+        passkey: false,
+        error: None,
+    };
+    progress(&mut app, SignInProgress::Challenge(asked.clone()));
+    let challenge = Some(SignInPhase::Challenge(asked));
+    assert_eq!(app.state.discord().sign_in, challenge);
+    // Another password can't start over an unanswered challenge.
+    assert!(
+        app.dispatch(Action::SignInAnswer(discord(password)))
+            .is_empty()
+    );
+    // Another way to confirm leaves the challenge up until the session asks.
+    assert!(matches!(
+        app.dispatch(Action::SignInAnswer(discord(&[(FACTOR, "backup")])))
+            .as_slice(),
+        [Effect::Backend(Command::Account(AccountCommand::SignIn(_)))]
+    ));
+    assert_eq!(app.state.discord().sign_in, challenge);
+    app.dispatch(Action::SignInAnswer(discord(&[(CODE, "abcd1234")])));
+    assert_eq!(app.state.discord().sign_in, Some(SignInPhase::CheckingCode));
+    assert!(
+        app.dispatch(Action::SignInAnswer(discord(&[(CODE, "abcd1234")])))
+            .is_empty()
+    );
+    assert!(matches!(
+        app.dispatch(Action::CancelSignIn).as_slice(),
+        [Effect::Backend(Command::Account(
+            AccountCommand::CancelSignIn(Network::Discord)
+        ))]
+    ));
+    assert_eq!(app.state.discord().sign_in, None);
+}

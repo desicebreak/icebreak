@@ -1,25 +1,35 @@
 //! Adding a Discord account: the [`SignInFlow`] the window draws, and the
-//! login the session runs for it, by QR code or a pasted token. The login
-//! goes into the OS credential store beside the accounts already linked,
-//! and becomes the active one; see `icebreak_discord_api::remote_auth` and
-//! `icebreak_discord_api::token`.
+//! login the session runs for it, by password (`password`), QR code or a
+//! pasted token. The login goes into the OS credential store beside the
+//! accounts already linked, and becomes the active one; see
+//! `icebreak_discord_api::password_login`, `remote_auth` and `token`.
 
 use icebreak_discord_api::{
     api::{Api, Refused},
+    password_login::{Reply, Zeroizing},
     remote_auth::{self, Step, Stopped},
     token,
 };
 use icebreak_model::network::Network;
 use icebreak_protocol::{
-    backend::{IN_FILE, SignInAnswers, SignInFlow, SignInProgress, SignInStep},
+    backend::{
+        FieldKind, IN_FILE, SignInAnswers, SignInField, SignInFlow, SignInLink, SignInProgress,
+        SignInStep,
+    },
     chat::{AccountEvent, Event},
 };
 use icebreak_text::i18n::later;
-use tokio::{sync::mpsc::UnboundedSender, task::JoinHandle};
+use tokio::{
+    sync::mpsc::{self, UnboundedSender},
+    task::JoinHandle,
+};
 
-/// Discord's sign-in: a QR code the phone app scans, or a pasted token.
+use super::password;
+
+/// Discord's sign-in: a password, a QR code the phone app scans, or a
+/// pasted token.
 pub(super) static SIGN_IN: SignInFlow = SignInFlow {
-    intro: later("Link your Discord account with your phone."),
+    intro: later("Link your Discord account to Icebreak."),
     warning: Some(later(
         "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended.",
     )),
@@ -28,7 +38,34 @@ pub(super) static SIGN_IN: SignInFlow = SignInFlow {
     )),
     beside: true,
     steps: &[
+        SignInStep::Form {
+            fields: &[
+                SignInField {
+                    key: "account",
+                    label: later("EMAIL OR PHONE NUMBER"),
+                    kind: FieldKind::Login,
+                    placeholder: later("you@example.com or +15551234567"),
+                    initial: "",
+                },
+                SignInField {
+                    key: "password",
+                    label: later("PASSWORD"),
+                    kind: FieldKind::Password,
+                    placeholder: "",
+                    initial: "",
+                },
+            ],
+            submit: later("Sign in"),
+            note: Some(later(
+                "Discord may treat a password sign-in from another app as suspicious and ask you to confirm by email or reset your password.",
+            )),
+            link: Some(SignInLink {
+                label: later("Forgot your password?"),
+                url: "https://discord.com/login",
+            }),
+        },
         SignInStep::Qr {
+            lead: Some(later("Link your Discord account with your phone.")),
             start: later("Show the code"),
             again: later("Try again"),
             title: later("Scan it with the Discord app"),
@@ -75,13 +112,21 @@ pub fn login_storage() -> &'static str {
     }
 }
 
+/// A login under way.
+pub(super) struct Attempt {
+    pub(super) task: JoinHandle<Linked>,
+    /// Where a password sign-in takes what the person does with its
+    /// challenges.
+    pub(super) replies: Option<UnboundedSender<Reply>>,
+    /// What to start again with once a QR code expires. A password or a
+    /// token isn't kept.
+    pub(super) again: Option<SignInAnswers>,
+}
+
 /// Starts a login with these answers on the session's runtime: by the
-/// pasted token among them, or by QR code. Its progress goes to `events`;
-/// dropping the handle doesn't stop it, aborting it does.
-pub(super) fn start(
-    answers: &SignInAnswers,
-    events: &UnboundedSender<Event>,
-) -> JoinHandle<Linked> {
+/// password or the pasted token among them, or by QR code. Its progress goes
+/// to `events`; dropping the handle doesn't stop it, aborting it does.
+pub(super) fn start(answers: &SignInAnswers, events: &UnboundedSender<Event>) -> Attempt {
     if answers.has(IN_FILE)
         && let Err(error) = token::keep_in_file()
     {
@@ -94,15 +139,32 @@ pub(super) fn start(
     let report = move |step| {
         let _ = events.send(Event::Account(Network::Discord, AccountEvent::SignIn(step)));
     };
-    match Some(answers.get("token")).filter(|token| !token.trim().is_empty()) {
-        Some(token) => tokio::spawn(with_token(token.to_owned(), report)),
-        None => tokio::spawn(by_code(report)),
+    let (mut replies, mut again) = (None, None);
+    let task = if !answers.get("password").is_empty() {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        replies = Some(sender);
+        tokio::spawn(password::sign_in(
+            answers.get("account").to_owned(),
+            Zeroizing::new(answers.get("password").to_owned()),
+            receiver,
+            report,
+        ))
+    } else if !answers.get("token").trim().is_empty() {
+        tokio::spawn(with_token(answers.get("token").to_owned(), report))
+    } else {
+        again = Some(answers.clone());
+        tokio::spawn(by_code(report))
+    };
+    Attempt {
+        task,
+        replies,
+        again,
     }
 }
 
 /// Why the login couldn't be kept, or the link made. A locked keyring says
 /// what to do in its own words.
-fn failed(error: &anyhow::Error) -> SignInProgress {
+pub(super) fn failed(error: &anyhow::Error) -> SignInProgress {
     match error.downcast_ref::<token::KeyringTrouble>() {
         Some(token::KeyringTrouble::Missing) => SignInProgress::NoKeyring,
         Some(locked) => SignInProgress::Failed(locked.to_string()),

@@ -1,4 +1,4 @@
-//! Icebreak on a phone: the Rune window (`icebreak-rune`) with Discord and none
+//! Icebreak on a phone: the Rune window (`icebreak-rune`) with all three networks and none
 //! of the desktop around it, no tray, plugins, updater or second instance.
 //! Android loads this crate as a shared library whose entry [`android`]
 //! exports; docs/building.md#android says how it's packaged. On iOS it is a
@@ -25,11 +25,13 @@ use icebreak_rune::{Build, Options};
 pub fn run(root: PathBuf) -> anyhow::Result<()> {
     icebreak_core::init_tls()?;
     icebreak_core::chat::register(Arc::new([
-        Arc::new(icebreak_discord_text::network::DiscordNetwork) as Arc<dyn Network>,
+        Arc::new(icebreak_matrix::chat::MatrixNetwork) as Arc<dyn Network>,
+        Arc::new(icebreak_discord_text::network::DiscordNetwork),
+        Arc::new(icebreak_fluxer::network::FluxerNetwork),
     ]));
     let runtime = Arc::new(BackgroundRuntime::new().context("could not start background workers")?);
     // Before anything reads a login: `keyring` has no store on a phone.
-    icebreak_discord_api::token_store::install(Box::new(secrets::Keystore::system()));
+    icebreak_model::secrets::install(Box::new(secrets::Keystore::system()));
     icebreak_core::prepare(&root);
     let version = env!("CARGO_PKG_VERSION");
     icebreak_rune::run(

@@ -250,10 +250,11 @@ would hide, nor H265, which LiveKit's cryptor names no clear bytes for.
 
 ## Receiving video
 
-The subscriber takes H264, H265 and AV1, not VP8 or VP9: str0m depacketizes
-each m-line's packets into whole frames, Annex B with four-byte start codes
-for H264 and H265, OBUs for AV1. A video track comes as
-`RoomEvent::VideoSubscribed` with a `RemoteVideoTrack`, whose `frames()`
+The subscriber accepts H264, H265, AV1 and VP8. Icebreak only receives
+VP8. The publisher leaves it out of its offer. For each media line, str0m
+reassembles packets into complete frames. H264 and H265 use Annex B with
+four-byte start codes, AV1 uses OBUs and VP8 starts at the frame tag.
+A video track arrives in `RoomEvent::VideoSubscribed` with a `RemoteVideoTrack`, whose `frames()`
 hands every listener the same `EncodedFrame`s (codec, keyframe flag, 90 kHz
 RTP time, `Arc<[u8]>`) until the track is unsubscribed. A listener starts at
 a keyframe: while no one listens, the track holds the latest keyframe and
@@ -274,8 +275,11 @@ quality, low unless told, which a one-layer track doesn't have), or `None`
 to pause the track. Encrypted frames are decrypted as
 LiveKit's cryptor makes them: H264 keeps everything up to its first slice's
 NAL header and one byte more in the clear, and RBSP-escapes the ciphertext,
-which is unescaped before decrypting; AV1 keeps nothing. Encrypted H265
-isn't decrypted: LiveKit's cryptor names no clear bytes for it.
+which the receiver unescapes before decryption. AV1 encrypts the whole
+frame. VP8 leaves the first ten bytes of a keyframe or three bytes of an
+interframe clear. The receiver uses the depacketizer’s keyframe flag to
+choose the length. Icebreak cannot decrypt H265 because LiveKit’s cryptor
+doesn’t define its clear prefix.
 
 ## Sending video
 
@@ -463,29 +467,24 @@ keeps its membership for up to an hour, but the SFU lets it go within about
 20 seconds, as it does one that left, and its tile goes then.
 It attaches a remote microphone when the engine announces it or
 when the roster shows one it missed. Mute, deafen, device choice, speaking
-and the roster work as on libwebrtc. A remote camera shows in its person's
-tile, as on libwebrtc: a thread per camera starts at a keyframe, decodes
-each frame with the decoder Discord's watched streams use
-(`icebreak_media::decode`, H264, H265 or AV1) into the tile's `Feed`, and
-on a gap or a decoding error drops the decoder and asks for a keyframe.
-The track's view follows the tile's size.
+and the roster work as on libwebrtc. Each remote camera has its own decoder thread.
+It starts at a keyframe and requests another after a gap or decoder error.
+On Linux, `voice/rust_gpu_video.rs` uses `GpuWatch` on the GPU that draws
+the window. `Feed::watched_on_gpu` passes the resulting DMA-BUFs to Rune
+through `Frames`. If the GPU cannot decode the camera’s codec, or on other
+platforms, `icebreak_media::decode` supplies RGBA pixels at the tile’s size.
+Rune keeps either kind of picture in `participant_frames`.
 
-A remote screen share is watched as Discord's Go Live streams are
-(`voice/rust_screens.rs`): its person's tile is `streaming` while they
-publish one, which the window offers as a stream tile with Watch stream,
-and only a watched share is received. Each member's share and its sound
-are turned off (`enabled: false`) as they join, which the transport turns
-into unsubscribing them; Watch turns them on, so the server subscribes
-them, and Stop watching turns them off again. A watched share decodes on a
-thread of its own into a `Frames` like a stream worker's. On Linux it
-decodes on the GPU the window draws on, as Discord's streams do
-(`voice/rust_gpu_screens.rs`, through `GpuWatch`), each picture handed to
-the window as a DMA-BUF and drawn from there. Where that GPU doesn't decode
-the share's codec, where the window draws on the CPU, and off Linux, it
-decodes with the same CPU decoder as cameras, made RGBA at the size the
-window draws it (at most 1920×1080). Either way, nothing is shown while the
-window doesn't take its pictures. The window shows it in its stream tile,
-full screen and popped out as it does Discord's. Its sound joins the speakers' mix while it's watched.
+A published screen share adds **Watch stream** to the participant’s tile.
+The transport subscribes to the share and its audio only while watching
+(`voice/rust_screens.rs`). **Stop watching** unsubscribes from both.
+
+On Linux, screen shares use the same GPU path as cameras. If the GPU
+cannot decode VP8, libvpx takes over starting with the first received
+frame. For other unsupported codecs the tile reports that video is
+unavailable (`Watching::undecodable`). Other platforms use software decoding
+at the displayed size, up to 1920×1080. The viewer can open the stream
+full screen or pop it out, and hears its sound alongside the speakers.
 
 This account's camera (`voice/rust_filming.rs`) films into the self-view,
 mirrored, and into the camera source. The camera track is published once
@@ -547,15 +546,12 @@ engine. The tests' publisher shares in simulcast layers.
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
 - **A shared screen's sound**, and sharing the screen off Linux.
-- **Others' cameras on the GPU**: they decode on the CPU, into feeds the
-  window draws as RGBA, as in Discord's calls.
 - **VA-API in the program's own process takes `LIBVA_DRIVER_NAME`'s
   driver for every GPU**, so where it names another GPU's than the
   window's, a watched share decodes on the CPU, and VA-API encodes nothing
   on the window's GPU for the camera or a share.
-- **VP8**: Element Call and the LiveKit SDK publish cameras in VP8 unless
-  told otherwise, and this engine receives no VP8, so those cameras don't
-  show.
+- **VP9** isn't received: the subscriber offers no VP9, though the GPU
+  decoders take it. A publisher with VP9 as its only codec isn't shown.
 
 ## Tests
 
@@ -649,9 +645,16 @@ scripts/test-voice --fast
 # an encrypted H264 camera; Alice's voice worker shows it in Bob's tile,
 # decoded at most 320×180 once the tile is that size.
 cargo test --profile fast -p icebreak-matrix rust_engine_shows_a_remote_camera -- --ignored --nocapture
-# Bob shares his screen instead (ICEBREAK_TEST_FILM_SOURCE=screen): Alice's
-# voice worker offers it, unsubscribed, shows it once she watches, and
-# again after she stops and watches again.
+# The same with Bob's camera in VP8 (ICEBREAK_TEST_FILM_CODEC=vp8), as
+# Element Call publishes it, decoded by libvpx; and, on Linux, with the
+# window on a GPU (`..._camera_on_the_gpu`, `..._vp8_camera_on_the_gpu`),
+# the pictures arriving as DMA-BUFs. Set LIBVA_DRIVERS_PATH to
+# $ICEBREAK_IHD_DRIVERS:/run/opengl-driver/lib/dri to reach both GPUs.
+cargo test --profile fast -p icebreak-matrix rust_engine_shows_a_ -- --ignored --nocapture --test-threads 1
+# Bob shares his screen instead (ICEBREAK_TEST_FILM_SOURCE=screen; VP8 on
+# Linux, which decodes on the CPU where the window has no GPU, as H264
+# shares don't): Alice's voice worker offers it, unsubscribed, shows it once
+# she watches, and again after she stops and watches again.
 cargo test --profile fast -p icebreak-matrix rust_engine_watches_a_screen_share -- --ignored --nocapture
 # Bob's process killed mid-call: his tile goes once the SFU lets him go,
 # though his membership stands.
@@ -688,8 +691,7 @@ lacks for each:
   buffers), the libwebrtc half of `voice.rs`, and `calls/native.rs`, the
   call experiment's calls (`--call-experiment`) and its frame cryptor. The
   voice tests use its tone helpers. The engine lacks,
-  of what this does: **sharing the screen**, which waits for #17's GPU
-  share path, and **receiving VP8**, the owner's decision. It does more than libwebrtc's here: watching
+  of what this does: sharing the screen off Linux. It does more than libwebrtc's here: watching
   screen shares, and dropping a crashed participant's tile.
 - **The vendored `matrix-rtc-livekit`**: `Call` (memberships, keys, the
   SFU's token) and its own transport over the LiveKit SDK (`session.rs`,
@@ -722,21 +724,19 @@ lacks for each:
 
 The deletion steps, in order:
 
-1. Settle VP8 (receive it in the engine, or not), and land the screen
-   share on #17's path.
-2. In `icebreak-matrix`, delete the libwebrtc engine: `matrix-libwebrtc`,
+1. In `icebreak-matrix`, delete the libwebrtc engine: `matrix-libwebrtc`,
    `voice/connected.rs`, `voice/controls.rs`, `video.rs`, `calls/native.rs`
    and the call experiment's calls, the libwebrtc half of `voice.rs`; make the engine's
    code unconditional (no `matrix-rust-webrtc` feature); drop `livekit`,
    `webrtc-sys` and `icebreak-audio/livekit`; move the voice tests' helper
    processes onto the engine, or keep the SDK as a dev-dependency.
-3. Drop the vendored `matrix-rtc-livekit`'s `livekit` feature and its
+2. Drop the vendored `matrix-rtc-livekit`'s `livekit` feature and its
    transport (or move to `matrix-rtc-core` and `matrix-rtc-media` directly).
-4. Remove `icebreak-audio`'s `livekit` feature; turn the APM and libopus
+3. Remove `icebreak-audio`'s `livekit` feature; turn the APM and libopus
    A/B tests into tests against recorded results, or drop them.
-5. With #16 and #17, replace what `icebreak-media` and `icebreak-model`
+4. With #16 and #17, replace what `icebreak-media` and `icebreak-model`
    take from the archive (codecs, libyuv, camera and desktop capture).
-6. Remove `livekit`, `webrtc-sys` and `webrtc-sys-build` from the workspace,
+5. Remove `livekit`, `webrtc-sys` and `webrtc-sys-build` from the workspace,
    `vendor/webrtc-sys` and `vendor/webrtc-sys-build` with their
    `[patch.crates-io]` entries, and the build's libwebrtc notes
    ([building](../building.md)); run `cargo machete` and `cargo audit`.

@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+        "target": "es2023",
+        "lib": ["es2023"],
+        "types": [],
+        "module": "preserve",
+        "moduleDetection": "force",
+        "strict": true,
+        "noEmit": true,
+        "skipLibCheck": false
+    },
+    "include": ["*.ts"]
+}

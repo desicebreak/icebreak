@@ -11,31 +11,31 @@ running Icebreak. Everything runs in the dev shell, with the `fast` profile, as
 From a checkout, run `cargo generate --path plugin-kit --name greeter --define
 plugin_id=com.example.greeter --no-workspace` with an output directory outside
 Icebreak. Follow the generated README. Check that the root manifest names
-`plugin.luau` under `"entry"`. Install the project root, then try `/hello name:
+`plugin.js` under `"entry"`. Install the project root, then try `/hello name:
 Ada`. The starter should show a notice containing `Ada`.
 
-## The `.luau` fixtures
+## The `.js` fixtures
 
-`testing/plugins/*.luau` are small Luau source files, one per way a plugin can
-behave. They need no compiler toolchain: the helper compiles `.luau` to bytecode
-in memory at load, and calls each export function in the returned table.
+`testing/plugins/*.js` are small scripts written by hand, one per way a plugin can
+behave. They need no build: the helper compiles each to bytecode in memory as it
+loads, and calls the handlers it registers.
 
 | Fixture | What it does | What a test expects |
 | --- | --- | --- |
-| `echo.luau` | `ib_activate` succeeds and does nothing; `ib_event` returns; `ib_hook` answers `"unchanged"` | The bytes a test sent cross the pipe, the scheduler, the runtime and the guest VM |
-| `spin.luau` | Never leaves `ib_activate` | A `deadline` fault, and a helper still serving afterwards |
-| `hog.luau` | Allocates tables/strings until `set_memory_limit` refuses | An `out_of_memory` fault, with the instance loaded under a small page limit |
-| `trap.luau` | Calls `error(...)` in `ib_activate` | A `trap` fault, a strike, and the helper carrying on with other plugins |
-| `bad_activate.luau` | Errors in `ib_activate` | An `activate_failed` fault, and a helper that is still running |
-| `bad_answer.luau` | Answers its own question where a `HookOutcome` belongs | A `bad_answer` fault, the message going out as it was, and the rest of the chain still running |
-| `slow_host.luau` | Asks for `http.fetch` in `ib_event` and returns | The call arriving at the parent, its answer arriving as a later event, and another plugin still running while it waits |
-| `filter.luau` | Answers `ib_hook` with a draft of its own: another room, other text | The chain carrying that draft, and the send going out with it — M4's first exit criterion |
-| `spin_hook.luau` | Activates, then never leaves `ib_hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
+| `echo.js` | `activate` succeeds and does nothing; `event` returns; `hook` answers `"unchanged"` | The bytes a test sent cross the pipe, the scheduler, the runtime and the guest VM |
+| `spin.js` | Never leaves `activate` | A `deadline` fault, and a helper still serving afterwards |
+| `hog.js` | Allocates strings until its memory limit refuses | An `out_of_memory` fault, with the instance loaded under a small page limit |
+| `trap.js` | Throws in `activate` | A `trap` fault, a strike, and the helper carrying on with other plugins |
+| `bad_activate.js` | Answers `false` from `activate` | An `activate_failed` fault, and a helper that is still running |
+| `bad_answer.js` | Answers its own question where a `HookOutcome` belongs | A `bad_answer` fault, the message going out as it was, and the rest of the chain still running |
+| `slow_host.js` | Asks for `http.fetch` in `event` and returns | The call arriving at the parent, its answer arriving as a later event, and another plugin still running while it waits |
+| `filter.js` | Answers `hook` with a draft of its own: another room, other text | The chain carrying that draft, and the send going out with it — M4's first exit criterion |
+| `spin_hook.js` | Activates, then never leaves `hook` | A `deadline` fault, the chain answering without it, and a helper still serving — M4's second |
 
 `testing/plugins/showcase/` is a plugin to install whole, from a folder:
-`plugin.luau`, `icebreak-plugin.toml`, and a sound and a picture under `assets`.
+`plugin.js`, `icebreak-plugin.toml`, and a sound and a picture under `assets`.
 Its commands send `audio.play` with its own asset, `files.save`, `voice.state`
-and `assets.list`, and its `ib_decorate` answers a line, two marks and a card.
+and `assets.list`, and its `decorate` answers a line, two marks and a card.
 `e2e.rs` runs it through the real helper
 (`the_showcase_decorates_and_its_new_calls_reach_the_parent`), and
 `scripts/check-plugin-fixtures` validates every fixture and bundled plugin.
@@ -54,9 +54,9 @@ in the original message also requires `messages.read`.
 plugin version, text and message, a settings change forgetting a plugin's
 answers, and the cap.
 
-`echo.luau` exports all required guest functions plus optional hooks because a
-hook chain may include it; the exports a scenario never reaches return nothing,
-which the ABI reads as a no-op.
+`scripts/build-plugins` type-checks the plugins under `plugins/` and the kit's
+starter and builds each `plugin.js` from its `plugin.ts`; with `--check`, as
+`scripts/check` and CI run it, it fails on one that isn't what its source builds.
 
 ## The helper
 
@@ -74,7 +74,7 @@ The scheduler is driven through the `Backend` trait with a fake runtime, so lane
 priority, one FIFO mailbox per plugin, deadline firing, strike counting and
 admission against the helper's budget are tested without loading a module. That
 separation is why `backend.rs` exists: the scheduler decides when and in what
-order, and knows nothing about Luau.
+order, and knows nothing about QuickJS.
 
 The fixtures are what `crates/icebreak-plugin-host/tests/e2e/main.rs` drives: it starts
 `icebreak-plugins run` on a pair of pipes, says `hello`, loads a fixture, and reads
@@ -119,15 +119,15 @@ unchanged.
 
 A hook's budgets are tested where they are enforced, which is two places. In the
 helper, `crates/icebreak-plugin-host/tests/e2e/main.rs` sends a chain to
-`spin_hook.luau` and measures the whole thing from the frame to `HookDone`: the
+`spin_hook.js` and measures the whole thing from the frame to `HookDone`: the
 plugin's own 25 ms, not the chain's 100 and not an activation's two seconds, with
 a `deadline` fault against it and the helper still serving afterwards. The same
-file times 200 hook exchanges against `echo.luau` and 200 JSON round trips of the
+file times 200 hook exchanges against `echo.js` and 200 JSON round trips of the
 same messages, and prints the share JSON is of a hook;
 [the measurements](../measurements/README.md#a-hooks-json) record the number and
 what it means for MessagePack. In the parent, `plugins_runtime/` runs both M4
-scenarios through the real helper: `filter.luau` rewrites the text and the
-rewritten draft is the answer the send goes out with, and `spin_hook.luau` holds
+scenarios through the real helper: `filter.js` rewrites the text and the
+rewritten draft is the answer the send goes out with, and `spin_hook.js` holds
 a send for no longer than its budget while the message goes out as it was
 written.
 `plugins::bridge`'s unit tests cover the rest without a helper: a `block` from a
@@ -135,7 +135,7 @@ plugin whose manifest doesn't say `on_failure: "block"` fails open, and a plugin
 that asked for `settings.on_change` is answered `pending` and then told of a
 change, while one that never asked is told nothing.
 
-What the parent answers itself needs no `.luau` fixture, because the helper only
+What the parent answers itself needs no `.js` fixture, because the helper only
 carries the call: `plugins/world/tests.rs`'s tests publish an account, a room list
 and a timeline and check the answers, the frame cap and that publishing what
 hasn't changed replaces nothing, and `icebreak-plugins`' `bridge/` drives a fake session
@@ -214,7 +214,7 @@ nix develop path:./nix --command cargo build --locked --profile measure -p icebr
 nix develop path:./nix --command cargo test --locked --profile measure -p icebreak-core \
   --features plugins --test plugins_runtime measure_plugin_parent -- --ignored --nocapture
 python3 testing/measure_plugins.py --helper target/measure/icebreak-plugins \
-  --plugin testing/plugins/echo.luau --plugins 10 --runs 3
+  --plugin testing/plugins/echo.js --plugins 10 --runs 3
 ```
 
 ## Speed
@@ -224,7 +224,9 @@ time, on the real helper with the OS sandbox on: the start to `Ready`, an
 activation, a send hook, a typing hook, a
 decoration and a 1 KiB event one at a time at p50 and p99, a thousand of them written
 back to back, and what the helper holds and how often it wakes while three
-plugins sit idle. It is ignored by default and prints a table rather than
+plugins sit idle. `perf/waits.rs` measures one plugin doing ordinary work: a send,
+a click, an event, all of them again with 20,000 messages kept, and a click while
+another plugin is busy. It is ignored by default and prints a table rather than
 asserting a threshold a busy machine could miss:
 
 ```sh

@@ -16,8 +16,8 @@ pub enum VideoCodec {
 
 impl VideoCodec {
     /// Every codec, most wanted first: the order Icebreak offers them in.
-    /// AV1 and H265 compress best; H264 is what every peer has; VP9 is
-    /// decode-only where the GPU has it; VP8 is never done in hardware.
+    /// AV1 and H265 compress best; H264 is what every peer has; VP9 and
+    /// VP8 are receive-only where the GPU supports them.
     pub const ALL: [Self; 5] = [Self::Av1, Self::H265, Self::H264, Self::Vp9, Self::Vp8];
 
     /// The codecs that are only ever done in hardware: no CPU codec stands
@@ -79,6 +79,9 @@ pub struct Capabilities {
     pub h265: Support,
     pub av1: Support,
     pub vp9: Support,
+    /// VP8 is receive-only. Older capability records predate the probe.
+    #[serde(default)]
+    pub vp8: Support,
 }
 
 impl Capabilities {
@@ -88,17 +91,17 @@ impl Capabilities {
             VideoCodec::H265 => self.h265,
             VideoCodec::Av1 => self.av1,
             VideoCodec::Vp9 => self.vp9,
-            VideoCodec::Vp8 => Support::default(),
+            VideoCodec::Vp8 => self.vp8,
         }
     }
 
-    pub fn support_mut(&mut self, codec: VideoCodec) -> Option<&mut Support> {
+    pub fn support_mut(&mut self, codec: VideoCodec) -> &mut Support {
         match codec {
-            VideoCodec::H264 => Some(&mut self.h264),
-            VideoCodec::H265 => Some(&mut self.h265),
-            VideoCodec::Av1 => Some(&mut self.av1),
-            VideoCodec::Vp9 => Some(&mut self.vp9),
-            VideoCodec::Vp8 => None,
+            VideoCodec::H264 => &mut self.h264,
+            VideoCodec::H265 => &mut self.h265,
+            VideoCodec::Av1 => &mut self.av1,
+            VideoCodec::Vp9 => &mut self.vp9,
+            VideoCodec::Vp8 => &mut self.vp8,
         }
     }
 
@@ -157,6 +160,7 @@ mod tests {
                 decode: true,
                 encode: false,
             },
+            vp8: Support::default(),
         }
     }
 
@@ -176,7 +180,7 @@ mod tests {
             gpu.codecs(Direction::Encode),
             [VideoCodec::H265, VideoCodec::H264]
         );
-        // AV1 is declared to decode only; VP8 never.
+        // AV1 is declared to decode only; VP8 not at all, as this GPU has none.
         let declared = gpu.declared();
         assert_eq!(declared[0].0, VideoCodec::Av1);
         assert!(declared[0].1.decode && !declared[0].1.encode);

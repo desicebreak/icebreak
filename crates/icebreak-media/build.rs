@@ -10,6 +10,7 @@ fn main() {
     for file in [
         "vp8.c",
         "h264.c",
+        "h264_ffmpeg.c",
         "clip.c",
         "decode.c",
         "no_ffmpeg.c",
@@ -71,6 +72,7 @@ fn main() {
         use_clang_cl(&mut ffmpeg);
         ffmpeg
             .file("native/hwenc.c")
+            .file("native/h264_ffmpeg.c")
             .file("native/hevc.c")
             .file("native/video_hevc.c")
             .warnings(true);
@@ -85,6 +87,7 @@ fn main() {
         }
         ffmpeg.compile("icebreak_hwenc");
         println!("cargo:rustc-cfg=hwenc");
+        println!("cargo:rustc-cfg=x264");
         println!("cargo:rustc-cfg=hevcdec");
     }
     let os = match target_os.as_str() {
@@ -102,8 +105,7 @@ fn main() {
     if std::env::var("DEP_FFMPEG_ENCODERS").as_deref() == Ok("1") {
         codecs.define("ICEBREAK_FILE_HEVC", None);
     }
-    // x264-src's build script hands over its headers' folder, off Linux:
-    // Linux encodes H264 on a GPU only.
+    // Only targets without a bundled FFmpeg build depend directly on x264.
     if let Some(x264) = std::env::var_os("DEP_X264_INCLUDE") {
         codecs.file("native/h264.c").include(x264);
         println!("cargo:rustc-cfg=x264");

@@ -136,7 +136,7 @@ pub struct Manifest {
     pub name: String,
     #[serde(default)]
     pub version: String,
-    /// The Luau module, if the plugin runs code; a plugin without one only
+    /// The script, if the plugin runs code; a plugin without one only
     /// changes what its manifest names.
     #[serde(default)]
     pub entry: Option<String>,

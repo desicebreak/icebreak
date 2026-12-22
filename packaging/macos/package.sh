@@ -34,7 +34,7 @@ export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 # The release's own build: Settings and --version call it a stable release or
 # a nightly, by its version, and not a development build (src/build_info.rs).
 export ICEBREAK_RELEASE=1
-features=(--no-default-features --features "desktop,discord,plugins")
+features=(--no-default-features --features "desktop,discord,fluxer,matrix,plugins")
 
 # libwebrtc, the prebuilt archive webrtc-sys links, for each architecture: the
 # same tag and archives as the Windows shell's (nix/flake.nix), checked here

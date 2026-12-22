@@ -379,9 +379,9 @@ mod rust_engine;
 #[cfg(feature = "matrix-rust-webrtc")]
 pub(crate) mod rust_filming;
 #[cfg(all(feature = "matrix-rust-webrtc", target_os = "linux"))]
-pub(crate) mod rust_gpu_screens;
-#[cfg(all(feature = "matrix-rust-webrtc", target_os = "linux"))]
 pub(crate) mod rust_gpu_simulcast;
+#[cfg(all(feature = "matrix-rust-webrtc", target_os = "linux"))]
+pub(crate) mod rust_gpu_video;
 #[cfg(feature = "matrix-rust-webrtc")]
 mod rust_keys;
 #[cfg(feature = "matrix-rust-webrtc")]

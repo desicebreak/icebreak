@@ -79,13 +79,14 @@ livekit.workspace = true
 webrtc-sys = "=0.3.35"
 
 # Phones encode and decode video in hardware, and only VP8 in software, so iOS
-# builds neither of these; Linux encodes video on a GPU only.
+# builds neither FFmpeg's codecs nor x264; Linux encodes video on a GPU only.
 [target.'cfg(not(any(target_os = "linux", target_os = "ios")))'.dependencies]
-# Go Live's and the camera's H264 encoder, built from source; see
-# native/h264.c.
-x264-src = { path = "../../vendor/x264-src", optional = true }
-# Go Live's hardware encoders, FFmpeg's, built from source; see native/hwenc.c.
+# On Windows x64, FFmpeg owns both the GPU encoders and libx264.
 ffmpeg-src = { path = "../../vendor/ffmpeg-src", optional = true }
+
+[target.'cfg(not(any(target_os = "linux", target_os = "ios", all(target_os = "windows", target_arch = "x86_64"))))'.dependencies]
+# Targets without a bundled FFmpeg configuration keep the direct fallback.
+x264-src = { path = "../../vendor/x264-src", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Cameras, which PipeWire lists and films; see docs/client/video.md.

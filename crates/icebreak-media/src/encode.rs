@@ -1,6 +1,6 @@
 //! Encoding for Go Live and the camera on the CPU, through native/vp8.c with
-//! libvpx, and off Linux native/h264.c with x264
-//! (vendor/x264-src) and native/hwenc.c with FFmpeg's hardware encoders
+//! libvpx, and off Linux with x264 through native/h264_ffmpeg.c on Windows
+//! x64 and native/h264.c elsewhere. native/hwenc.c uses the GPU encoders
 //! (vendor/ffmpeg-src) where the GPU has one. Linux encodes H264 on a GPU
 //! only, through icebreak-media-hw. Frames arrive as RGBA or I420 and leave
 //! as VP8 frames, H264 or H265 access units in Annex B form, or AV1 temporal
@@ -22,7 +22,7 @@ use livekit::webrtc::video_frame::{I420Buffer, VideoBuffer};
 // call: linked only while named.
 #[cfg(hwenc)]
 use ffmpeg_src as _;
-#[cfg(x264)]
+#[cfg(all(x264, not(hwenc)))]
 use x264_src as _;
 
 #[repr(C)]

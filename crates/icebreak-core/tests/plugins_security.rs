@@ -285,17 +285,17 @@ fn a_symbolic_link_in_a_repository_is_refused() {
     let source = tempfile::tempdir().expect("a repository's directory");
     // Where a plugin's module should be.
     let echo = source.path().join("plugins/echo");
-    write_plugin(&echo, "dev.local.echo", "plugin.luau");
-    std::os::unix::fs::symlink("../../../outside.luau", echo.join("plugin.luau"))
+    write_plugin(&echo, "dev.local.echo", "plugin.js");
+    std::os::unix::fs::symlink("../../../outside.js", echo.join("plugin.js"))
         .expect("a symbolic link where the module should be");
     // And a folder in the path its manifest names.
     let linked = source.path().join("plugins/linked");
-    write_plugin(&linked, "dev.local.linked", "sub/plugin.luau");
+    write_plugin(&linked, "dev.local.linked", "sub/plugin.js");
     std::os::unix::fs::symlink("../../../outside", linked.join("sub"))
         .expect("a symbolic link where a folder should be");
     git::commit(source.path());
 
-    for (path, named) in [("plugins/echo", "plugin.luau"), ("plugins/linked", "`sub`")] {
+    for (path, named) in [("plugins/echo", "plugin.js"), ("plugins/linked", "`sub`")] {
         let url = format!("file://{}#path={path}", source.path().display());
         let error = installing::fetch(&url).expect_err("the link is refused, not read");
         assert!(error.contains("symbolic link"), "{path}: {error}");
@@ -365,7 +365,7 @@ fn install_startup(directory: &Path) {
 id = "{ONE}"
 name = "One"
 version = "0.1.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 
 [limits]
 memory_pages = 64
@@ -378,7 +378,7 @@ capabilities = []
 network = []
 "#
     );
-    let module = std::fs::read(fixture("bad_answer.luau")).expect("the fixture");
+    let module = std::fs::read(fixture("bad_answer.js")).expect("the fixture");
     let id = PluginId::parse(ONE).expect("a plugin id");
     let mut store = Store::open(directory).expect("a store");
     store

@@ -2,8 +2,8 @@
 """Package the Windows executable, build inputs and dependency notices, as a
 portable ZIP and an Inno Setup installer.
 
-The Discord flavour is the release; the full one, with Matrix, goes out as a
-separate preview. They install as the same app, so one replaces the other."""
+The default full build includes Discord, Fluxer and Matrix. The explicit Discord
+flavour retains the existing release filenames. Both install as the same app."""
 
 import argparse
 import json
@@ -43,7 +43,7 @@ FLAVOURS = {
         "edition": None,
     },
     "full": {
-        "features": ["--features", "matrix"],
+        "features": [],
         "suffix": "-full-preview",
         "edition": "full preview",
     },
@@ -226,8 +226,8 @@ def main():
     parser.add_argument(
         "--flavour",
         choices=FLAVOURS,
-        default="discord",
-        help="the features the executable was built with (default: discord)",
+        default="full",
+        help="the features the executable was built with (default: full)",
     )
     parser.add_argument("--output", type=Path, help="default: target/dist/FLAVOUR")
     parser.add_argument(
@@ -348,7 +348,7 @@ def main():
             secrets = "password or Discord token"
         else:
             first_steps = (
-                "3. Sign in with your Matrix account; the homeserver is editable.\n"
+                "3. Sign in with your Matrix or Fluxer account.\n"
                 "   Or link Discord, which shows a QR code for Discord on your phone.\n"
                 "4. Open a room, or a voice channel to talk.\n\n"
                 "Passwords, recovery keys and saved sessions are not included.\n"

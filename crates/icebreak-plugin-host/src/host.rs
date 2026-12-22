@@ -22,7 +22,7 @@ use icebreak_plugin_api::message::{FromHelper, Sandbox, ToHelper};
 
 use crate::backend::{Backend, Events, LoadSpec};
 use crate::pipe::{Pipe, Signal};
-use crate::runtime::LuauBackend;
+use crate::runtime::JsBackend;
 use crate::scheduler::{Config, Message, Scheduler};
 
 /// What `run` was asked to do.
@@ -104,7 +104,7 @@ pub fn run(options: Options) -> anyhow::Result<()> {
     for reason in &sandbox.missing {
         warn!("OS sandbox: {reason}");
     }
-    let backend = LuauBackend::new(pipe.reports());
+    let backend = JsBackend::new(pipe.reports());
     let mut scheduler = Scheduler::start(backend, pipe.outbox(), pipe.waker(), Config::default())
         .context("starting the plugin workers")?;
 
@@ -140,7 +140,7 @@ enum After {
 /// Reads frames until the helper has a reason to stop, and gives it.
 fn serve(
     pipe: &Pipe,
-    scheduler: &Scheduler<LuauBackend>,
+    scheduler: &Scheduler<JsBackend>,
     dev: Option<&Path>,
     sandbox: &crate::sandbox::Report,
 ) -> Option<FromHelper> {
@@ -183,7 +183,7 @@ fn serve(
 fn dispatch(
     frame: Frame,
     pipe: &Pipe,
-    scheduler: &Scheduler<LuauBackend>,
+    scheduler: &Scheduler<JsBackend>,
     dev: Option<&Path>,
     sandbox: &crate::sandbox::Report,
 ) -> After {
@@ -373,6 +373,7 @@ fn dispatch(
             call,
             answer,
         } => {
+            crate::runtime::kept::answered(&plugin, call);
             // A guest call waiting for this answer takes it now; only one
             // that was told `pending` hears it in a batch.
             let Some(answer) = crate::backend::answers::deliver(&plugin, call, answer) else {

@@ -6,7 +6,7 @@ api = 1
 id = "com.example.reader"
 name = "Reader"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["media.read"] }
 "#;
 
@@ -212,7 +212,7 @@ api = 1
 id = "com.example.plain"
 name = "Plain"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 "#;
     let (_directory, plugin, shared, notices) = setup(manifest);
     let (mut session, written, _inbound) = session_stub();

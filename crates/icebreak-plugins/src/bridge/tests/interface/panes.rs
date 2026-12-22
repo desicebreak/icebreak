@@ -8,7 +8,7 @@ api = 1
 id = "com.example.split"
 name = "Split"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = ["channels.decorate", "servers.read"] }
 "#;
 
@@ -147,7 +147,7 @@ fn pin_pane_needs_ui_modify_and_a_click() {
 fn a_keybind_may_work_in_the_window_alone_while_a_split_shows() {
     let manifest = |keybinds: &str| {
         icebreak_plugin_api::PluginManifest::parse(&format!(
-            "api = 1\nid = \"com.example.split\"\nname = \"Split\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\nkeybinds = {keybinds}\npermissions = {{ capabilities = [\"keybinds\"] }}\n"
+            "api = 1\nid = \"com.example.split\"\nname = \"Split\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\nkeybinds = {keybinds}\npermissions = {{ capabilities = [\"keybinds\"] }}\n"
         ))
     };
     let fine = manifest(
@@ -179,7 +179,7 @@ api = 1
 id = "com.example.split"
 name = "Split"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 keybinds = [{ action = "other", label = "Other side", default = "Ctrl+Tab", scope = "window", when = { beside = "split" } }, { action = "close", label = "Close", default = "Ctrl+W", scope = "window" }, { action = "swap", label = "Swap sides" }]
 permissions = { capabilities = ["keybinds"] }
 "#,
@@ -214,7 +214,7 @@ api = 1
 id = "com.example.split"
 name = "Split"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 row_drags = ["beside"]
 permissions = { capabilities = ["channels.decorate"] }
 "#,
@@ -225,7 +225,7 @@ permissions = { capabilities = ["channels.decorate"] }
     assert_eq!(shared.row_drag_taker("rail"), None);
     let parse = |more: &str| {
         icebreak_plugin_api::PluginManifest::parse(&format!(
-            "api = 1\nid = \"com.example.split\"\nname = \"Split\"\nversion = \"1.0.0\"\nentry = \"plugin.luau\"\n{more}\n"
+            "api = 1\nid = \"com.example.split\"\nname = \"Split\"\nversion = \"1.0.0\"\nentry = \"plugin.js\"\n{more}\n"
         ))
     };
     assert!(
@@ -259,7 +259,7 @@ api = 1
 id = "com.example.split"
 name = "Split"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 row_clicks = ["ctrl", "middle"]
 permissions = { capabilities = ["channels.decorate"] }
 "#,
@@ -277,7 +277,7 @@ api = 1
 id = "com.example.split"
 name = "Split"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 row_clicks = ["ctrl"]
 permissions = { capabilities = [] }
 "#
@@ -292,7 +292,7 @@ api = 1
 id = "com.example.split"
 name = "Split"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 row_clicks = ["left"]
 permissions = { capabilities = ["channels.decorate"] }
 "#

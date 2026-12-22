@@ -33,8 +33,8 @@ pub use calls::{CallContext, CallOffer, CallProvider, CallRegistry, LocalBoxFutu
 pub use link::{LinkTarget, Linked};
 pub use settings::{SettingKind, SettingSpec, SettingValue};
 pub use sign_in::{
-    AUTHENTICATOR, FieldKind, IN_FILE, QR, SignInAnswers, SignInField, SignInFlow, SignInProgress,
-    SignInStep,
+    CODE, FACTOR, Factor, FieldKind, IN_FILE, QR, SignInAnswers, SignInChallenge, SignInField,
+    SignInFlow, SignInLink, SignInProgress, SignInStep,
 };
 
 /// One per network a build carries, registered as the program starts and

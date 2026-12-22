@@ -1,32 +1,27 @@
-//! The Luau plugin runtime: sandboxed per-plugin VMs, memory limits, deadlines,
-//! and host calls.
+//! The plugin runtime: QuickJS VMs, memory limits, deadlines and host calls.
 //!
-//! `host` builds this with [`LuauBackend::new`]; the scheduler drives it
-//! through [`Backend`] and knows nothing else about it.
+//! `host` builds this with [`JsBackend::new`]; the scheduler drives it through
+//! [`Backend`] and knows nothing else about it.
 //!
-//! Each active plugin gets its own sandboxed [`mlua::Lua`] VM (`sandbox(true)`)
-//! with a hard byte limit (`set_memory_limit`) derived from `LoadSpec`'s 64 KiB
-//! page budget, byte-exact accounting (`used_memory`), preemptive deadline
-//! cancellation (`set_interrupt`), and the host-call [`host::Channel`].
-//!
-//! Dropping an instance tears down its VM immediately, and [`LuauBackend::collect_garbage`]
-//! can also reclaim temporary heap spikes in place without evicting state.
+//! Every active plugin has a VM of its own ([`vm::Instance`]), which costs some
+//! memory and is what keeps a click on one plugin from waiting while another
+//! works. Dropping an instance frees its VM at once.
 
+mod answer;
+mod heap;
 pub(crate) mod host;
 pub(crate) mod kept;
 pub(crate) mod settle;
+mod stop;
 #[cfg(test)]
 mod tests;
 mod vm;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
 
-use mlua::Table;
-use mlua::chunk::ChunkMode;
 use serde::Serialize;
-use serde::de::DeserializeOwned;
 
 use icebreak_plugin_api::call::{CommandInvocation, CommandOutcome};
 use icebreak_plugin_api::event::{EventEnvelope, TopicEvent};
@@ -36,208 +31,258 @@ use icebreak_plugin_api::limits::{MAX_HANDOFF_BYTES, MAX_MODULE_BYTES, MAX_PAYLO
 use icebreak_plugin_api::message::{Fault, FaultKind, FromHelper};
 use icebreak_plugin_api::{API_VERSION, PluginId};
 
+use self::answer::{bad_module, cut, encode, not_loaded, read_answer, summarize};
+use self::vm::Instance;
 use crate::backend::{Backend, CancelToken, Events, LoadSpec, Waits};
 
-use self::vm::{
-    Fired, Instance, bad_module, build_vm, classify, compile_source, cut, encode, invoke_export,
-    not_loaded, probe_exports, read_answer, summarize,
-};
+pub(crate) use self::vm::check_syntax;
 
-/// The Luau implementation of [`Backend`].
-pub struct LuauBackend {
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// What `ib_event` is given when only answers arrived.
+#[derive(Serialize)]
+struct Batch<'a, R> {
+    events: &'a [EventEnvelope],
+    results: R,
+    #[serde(skip_serializing_if = "<[TopicEvent]>::is_empty")]
+    topics: &'a [TopicEvent],
+}
+struct Loaded {
+    spec: LoadSpec,
+    source: Arc<str>,
+    exports: HashSet<String>,
+    channel: Arc<host::Channel>,
+    instance: Option<Instance>,
+    state: Option<String>,
+    held: Arc<AtomicUsize>,
+}
+
+type Live = Arc<Mutex<HashMap<PluginId, Arc<AtomicBool>>>>;
+
+/// The QuickJS implementation of [`Backend`].
+pub struct JsBackend {
     outbox: mpsc::Sender<FromHelper>,
     loaded: Mutex<HashMap<PluginId, Arc<Mutex<Loaded>>>>,
-    live: LiveMap,
+    live: Live,
+    held: Mutex<HashMap<PluginId, Arc<AtomicUsize>>>,
     waits: Mutex<Option<Waits>>,
-    memories: Mutex<HashMap<PluginId, Arc<AtomicU64>>>,
     settle: settle::Settle,
 }
 
-type LiveMap = Arc<Mutex<HashMap<PluginId, Arc<Fired>>>>;
+/// Why `activate` said no: it answered `false`, or an object with an `error`.
+fn refusal(answer: Option<&str>) -> Option<String> {
+    match serde_json::from_str(answer?).ok()? {
+        serde_json::Value::Bool(false) => Some(String::new()),
+        value => Some(format!(": {}", value.get("error")?.as_str()?)),
+    }
+}
 
-impl LuauBackend {
-    /// Starts a Luau backend that sends host calls and logs to `outbox`.
+impl Loaded {
+    fn drop_instance(&mut self, live: &Live) {
+        self.instance = None;
+        lock(live).remove(&self.spec.plugin);
+    }
+
+    fn ensure(&mut self, live: &Live) -> Result<(), Fault> {
+        if self.instance.is_some() {
+            return Ok(());
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        lock(live).insert(self.spec.plugin.clone(), Arc::clone(&cancel));
+        let made = Instance::new(
+            &self.spec,
+            &self.source,
+            Some(&self.channel),
+            &self.held,
+            cancel,
+        );
+        match made {
+            Ok(instance) => self.instance = Some(instance),
+            Err(fault) => {
+                self.drop_instance(live);
+                return Err(fault);
+            }
+        }
+        if !self.exports.contains("ib_activate") {
+            return Ok(());
+        }
+        let payload = encode(&ActivatePayload {
+            api: API_VERSION,
+            plugin: self.spec.plugin.clone(),
+            state: self.state.clone(),
+        })?;
+        let refused = match self.call("ib_activate", &payload, live) {
+            Ok(answer) => refusal(answer.as_deref()),
+            Err(fault) => {
+                self.drop_instance(live);
+                return Err(fault);
+            }
+        };
+        let Some(why) = refused else {
+            return Ok(());
+        };
+        self.drop_instance(live);
+        Err(Fault {
+            kind: FaultKind::ActivateFailed,
+            reason: summarize(format!("`{}` refused activation{why}", self.spec.plugin)),
+        })
+    }
+
+    fn call(&mut self, export: &str, input: &[u8], live: &Live) -> Result<Option<String>, Fault> {
+        let plugin = &self.spec.plugin;
+        let instance = self.instance.as_ref().ok_or_else(|| not_loaded(plugin))?;
+        instance.cancel.store(false, Ordering::Relaxed);
+        let answer = instance.call(plugin, export, input);
+        if let Err(fault) = &answer
+            && matches!(fault.kind, FaultKind::Deadline | FaultKind::OutOfMemory)
+        {
+            self.drop_instance(live);
+        }
+        answer
+    }
+
+    /// An export's answer as the type the ABI gives it.
+    fn ask<T: serde::de::DeserializeOwned>(
+        &mut self,
+        export: &str,
+        input: &[u8],
+        cap: usize,
+        live: &Live,
+    ) -> Result<Option<T>, Fault> {
+        self.ensure(live)?;
+        if !self.exports.contains(export) {
+            return Ok(None);
+        }
+        let answer = self.call(export, input, live)?;
+        answer
+            .map(|text| read_answer(&self.spec.plugin, export, text.as_bytes(), cap))
+            .transpose()
+    }
+}
+
+impl JsBackend {
     pub fn new(outbox: mpsc::Sender<FromHelper>) -> Self {
-        LuauBackend {
+        JsBackend {
             outbox,
-            loaded: Mutex::new(HashMap::new()),
-            live: LiveMap::default(),
+            loaded: Mutex::default(),
+            live: Live::default(),
+            held: Mutex::default(),
             waits: Mutex::new(None),
-            memories: Mutex::new(HashMap::new()),
             settle: settle::Settle::default(),
         }
     }
 
-    /// Runs a full GC cycle on an active plugin and trims allocator pages,
-    /// returning the updated live VM byte count if the plugin is active.
-    pub fn collect_garbage(&self, plugin: &PluginId) -> Option<u64> {
-        let slot = self.slot(plugin)?;
-        let loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        let instance = loaded.instance.as_ref()?;
-        let _ = instance.lua.gc_collect();
-        let bytes = instance.lua.used_memory() as u64;
-        loaded.memory.store(bytes, Ordering::Relaxed);
-        settle::give_back();
-        Some(bytes)
+    fn has(&self, plugin: &PluginId) -> bool {
+        lock(&self.loaded).contains_key(plugin)
     }
 
-    fn slot(&self, plugin: &PluginId) -> Option<Arc<Mutex<Loaded>>> {
-        self.loaded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(plugin)
-            .cloned()
-    }
-
-    fn forget(&self, plugin: &PluginId) {
-        if let Ok(mut live) = self.live.lock() {
-            live.remove(plugin);
-        }
+    fn with<T>(
+        &self,
+        plugin: &PluginId,
+        run: impl FnOnce(&mut Loaded) -> Result<T, Fault>,
+    ) -> Result<T, Fault> {
+        let slot = lock(&self.loaded).get(plugin).cloned();
+        let slot = slot.ok_or_else(|| not_loaded(plugin))?;
+        let mut loaded = lock(&slot);
+        run(&mut loaded)
     }
 }
 
-impl Backend for LuauBackend {
+impl Backend for JsBackend {
     fn load(&self, spec: LoadSpec) -> Result<(), Fault> {
-        if let Some(slot) = self.slot(&spec.plugin)
-            && slot.lock().unwrap_or_else(PoisonError::into_inner).spec == spec
-        {
+        if self.with(&spec.plugin, |loaded| Ok(loaded.spec == spec)) == Ok(true) {
             return Ok(());
         }
         let _job = self.settle.job();
-        let metadata = std::fs::metadata(&spec.entry).map_err(|error| {
-            bad_module(format!("`{}` can't be read: {error}", spec.entry.display()))
-        })?;
-        if metadata.len() > MAX_MODULE_BYTES {
+        let unread =
+            |error| bad_module(format!("`{}` can't be read: {error}", spec.entry.display()));
+        let size = std::fs::metadata(&spec.entry).map_err(unread)?.len();
+        if size > MAX_MODULE_BYTES {
             return Err(bad_module(format!(
-                "`{}` is {} bytes; a module is at most {MAX_MODULE_BYTES}",
-                spec.entry.display(),
-                metadata.len()
+                "`{}` is {size} bytes; a module is at most {MAX_MODULE_BYTES}",
+                spec.entry.display()
             )));
         }
-        let source = std::fs::read_to_string(&spec.entry).map_err(|error| {
-            bad_module(format!("`{}` can't be read: {error}", spec.entry.display()))
-        })?;
-        let bytecode = compile_source(&spec.plugin, &source)?;
-        let exports = probe_exports(&spec, &bytecode)?;
-
-        let waits = self
-            .waits
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        let channel = Arc::new(host::Channel::new(
-            spec.plugin.clone(),
-            self.outbox.clone(),
-            waits,
-        ));
-        let state = spec.state.clone();
-        let memory = Arc::clone(
-            self.memories
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .entry(spec.plugin.clone())
-                .or_default(),
-        );
-        memory.store(0, Ordering::Relaxed);
-        let mut loaded = self.loaded.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.insert(
-            spec.plugin.clone(),
-            Arc::new(Mutex::new(Loaded {
-                spec,
-                bytecode,
-                exports,
-                channel,
-                instance: None,
-                state,
-                memory,
-            })),
-        );
+        let source: Arc<str> = std::fs::read_to_string(&spec.entry).map_err(unread)?.into();
+        // Run once with no host behind it, to know what it exports.
+        let probe = Arc::new(AtomicBool::new(false));
+        let names = Instance::new(&spec, &source, None, &Arc::default(), probe)
+            .and_then(|instance| instance.call(&spec.plugin, "", b""))
+            .map_err(|fault| bad_module(fault.reason))?
+            .unwrap_or_default();
+        let exports = serde_json::from_str(&names).unwrap_or_default();
+        let held = Arc::clone(lock(&self.held).entry(spec.plugin.clone()).or_default());
+        let waits = lock(&self.waits).clone();
+        let channel = host::Channel::new(spec.plugin.clone(), self.outbox.clone(), waits);
+        let loaded = Loaded {
+            state: spec.state.clone(),
+            channel: Arc::new(channel),
+            instance: None,
+            source,
+            exports,
+            held,
+            spec,
+        };
+        lock(&self.loaded).insert(loaded.spec.plugin.clone(), Arc::new(Mutex::new(loaded)));
         Ok(())
     }
 
     fn unload(&self, plugin: &PluginId) {
         let _job = self.settle.job();
-        self.loaded
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(plugin);
-        self.memories
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(plugin);
-        self.forget(plugin);
+        lock(&self.loaded).remove(plugin);
+        lock(&self.live).remove(plugin);
+        lock(&self.held).remove(plugin);
     }
 
     fn activate(&self, plugin: &PluginId) -> Result<Option<String>, Fault> {
         let _job = self.settle.job();
-        let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.ensure(&self.live)?;
-        Ok(loaded.state.clone())
+        self.with(plugin, |loaded| {
+            loaded.ensure(&self.live)?;
+            Ok(loaded.state.clone())
+        })
     }
 
     fn has_export(&self, plugin: &PluginId, export: &str) -> bool {
-        let Some(slot) = self.slot(plugin) else {
-            return false;
-        };
-        slot.lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .exports
-            .contains(export)
+        self.with(plugin, |loaded| Ok(loaded.exports.contains(export))) == Ok(true)
     }
 
     fn deactivate(&self, plugin: &PluginId) -> Result<Option<String>, Fault> {
-        let Some(slot) = self.slot(plugin) else {
-            return Ok(None);
-        };
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.channel.forget_timers();
-        if loaded.instance.is_none() {
-            return Ok(None);
-        }
-        let answer = if loaded.exports.contains("ib_deactivate") {
-            loaded.call::<DeactivatePayload>("ib_deactivate", &[], &self.live)
-        } else {
-            Ok(None)
-        };
-        let _job = self.settle.job();
-        loaded.drop_instance(&self.live);
-        let payload = answer?;
-        let state = payload
-            .and_then(|payload| payload.state)
-            .map(|state| cut(state, MAX_HANDOFF_BYTES));
-        loaded.state.clone_from(&state);
-        Ok(state)
+        self.with(plugin, |loaded| {
+            loaded.channel.forget_timers();
+            if loaded.instance.is_none() {
+                return Ok(None);
+            }
+            let answer =
+                loaded.ask::<DeactivatePayload>("ib_deactivate", b"", usize::MAX, &self.live);
+            let _job = self.settle.job();
+            loaded.drop_instance(&self.live);
+            loaded.state = answer?
+                .and_then(|payload| payload.state)
+                .map(|state| cut(state, MAX_HANDOFF_BYTES));
+            Ok(loaded.state.clone())
+        })
     }
 
     fn event(&self, plugin: &PluginId, events: &Events) -> Result<(), Fault> {
-        let bytes = events.batch();
-        let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        if events.is_empty() {
-            loaded.channel.ticked();
-        }
-        loaded.ensure(&self.live)?;
-        if !loaded.exports.contains("ib_event") {
-            return Ok(());
-        }
-        loaded
-            .call::<serde_json::Value>("ib_event", &bytes, &self.live)
-            .map(|_| ())
+        self.with(plugin, |loaded| {
+            if events.is_empty() {
+                loaded.channel.ticked();
+            }
+            loaded
+                .ask::<serde_json::Value>("ib_event", &events.batch(), usize::MAX, &self.live)
+                .map(|_| ())
+        })
     }
 
     fn hook(&self, plugin: &PluginId, request: &HookRequest) -> Result<HookOutcome, Fault> {
         let bytes = encode(request)?;
         let cap = MAX_PAYLOAD_BYTES.max(bytes.len());
-        let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.ensure(&self.live)?;
-        if !loaded.exports.contains("ib_hook") {
-            return Ok(HookOutcome::Unchanged);
-        }
-        Ok(loaded
-            .call_within::<HookOutcome>("ib_hook", &bytes, cap, &self.live)?
-            .unwrap_or(HookOutcome::Unchanged))
+        self.with(plugin, |loaded| {
+            let answer = loaded.ask("ib_hook", &bytes, cap, &self.live)?;
+            Ok(answer.unwrap_or(HookOutcome::Unchanged))
+        })
     }
 
     fn command(
@@ -246,21 +291,14 @@ impl Backend for LuauBackend {
         command: &CommandInvocation,
     ) -> Result<CommandOutcome, Fault> {
         let bytes = encode(command)?;
-        let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.ensure(&self.live)?;
-        if !loaded.exports.contains("ib_command") {
-            return Err(Fault {
-                kind: FaultKind::BadAnswer,
-                reason: format!("`{plugin}`'s ib_command answered nothing"),
-            });
-        }
-        loaded
-            .call::<CommandOutcome>("ib_command", &bytes, &self.live)?
-            .ok_or_else(|| Fault {
-                kind: FaultKind::BadAnswer,
-                reason: format!("`{plugin}`'s ib_command answered nothing"),
-            })
+        self.with(plugin, |loaded| {
+            loaded
+                .ask("ib_command", &bytes, usize::MAX, &self.live)?
+                .ok_or_else(|| Fault {
+                    kind: FaultKind::BadAnswer,
+                    reason: format!("`{plugin}`'s ib_command answered nothing"),
+                })
+        })
     }
 
     fn invoke(
@@ -269,280 +307,69 @@ impl Backend for LuauBackend {
         function: &str,
         args: &[u8],
     ) -> Result<Option<Vec<u8>>, Fault> {
-        let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.ensure(&self.live)?;
-        loaded.call_bytes(function, args, &self.live)
+        self.with(plugin, |loaded| {
+            loaded.ensure(&self.live)?;
+            let answer = loaded.call(function, args, &self.live)?;
+            Ok(answer.map(String::into_bytes))
+        })
     }
 
     fn answer(&self, plugin: &PluginId, results: &[CallResult]) -> Result<(), Fault> {
-        let slot = self.slot(plugin).ok_or_else(|| not_loaded(plugin))?;
-        let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(instance) = &loaded.instance else {
-            return Ok(());
-        };
-        let first_call = instance.first_call;
-        let current = |result: &CallResult| result.call >= first_call;
-        let bytes = if results.iter().all(current) {
-            encode(&Batch {
+        self.with(plugin, |loaded| {
+            let Some(instance) = &loaded.instance else {
+                return Ok(());
+            };
+            let first = instance.first_call;
+            let results: Vec<_> = results.iter().filter(|one| one.call >= first).collect();
+            if results.is_empty() {
+                return Ok(());
+            }
+            let bytes = encode(&Batch {
                 events: &[],
                 results,
                 topics: &[],
-            })?
-        } else {
-            let surviving: Vec<_> = results.iter().filter(|result| current(result)).collect();
-            if surviving.is_empty() {
-                return Ok(());
-            }
-            encode(&Batch {
-                events: &[],
-                results: surviving,
-                topics: &[],
-            })?
-        };
-        if !loaded.exports.contains("ib_event") {
-            return Ok(());
-        }
-        loaded
-            .call::<serde_json::Value>("ib_event", &bytes, &self.live)
-            .map(|_| ())
+            })?;
+            loaded
+                .ask::<serde_json::Value>("ib_event", &bytes, usize::MAX, &self.live)
+                .map(|_| ())
+        })
     }
 
     fn evict(&self, plugin: &PluginId) {
         let _job = self.settle.job();
-        if let Some(slot) = self.slot(plugin) {
-            let mut loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = self.with(plugin, |loaded| {
             loaded.drop_instance(&self.live);
-        }
-        self.forget(plugin);
+            Ok(())
+        });
     }
 
     fn memory_pages(&self, plugin: &PluginId) -> Option<u32> {
-        let slot = self.slot(plugin)?;
-        let loaded = slot.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.instance.as_ref().map(|_| loaded.spec.memory_pages)
+        self.with(plugin, |loaded| {
+            Ok(loaded.instance.as_ref().map(|_| loaded.spec.memory_pages))
+        })
+        .ok()
+        .flatten()
     }
 
     fn memory_bytes(&self, plugin: &PluginId) -> Option<u64> {
-        self.memories
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .get(plugin)
-            .map(|counter| counter.load(Ordering::Relaxed))
+        let held = lock(&self.held).get(plugin).cloned()?;
+        Some(held.load(Ordering::Relaxed) as u64)
     }
 
     fn cancel_handle(&self, plugin: &PluginId) -> Option<CancelToken> {
-        self.slot(plugin)?;
+        if !self.has(plugin) {
+            return None;
+        }
         let live = Arc::clone(&self.live);
-        let id = plugin.clone();
+        let plugin = plugin.clone();
         Some(Arc::new(move || {
-            let fired = live.lock().ok().and_then(|live| live.get(&id).cloned());
-            if let Some(fired) = fired {
-                fired.set();
+            if let Some(cancel) = lock(&live).get(&plugin) {
+                cancel.store(true, Ordering::Relaxed);
             }
         }))
     }
 
     fn set_wait_sink(&self, waits: Waits) {
-        *self.waits.lock().unwrap_or_else(PoisonError::into_inner) = Some(waits);
+        *lock(&self.waits) = Some(waits);
     }
-}
-
-struct Loaded {
-    spec: LoadSpec,
-    bytecode: Vec<u8>,
-    exports: HashSet<String>,
-    channel: Arc<host::Channel>,
-    instance: Option<Instance>,
-    state: Option<String>,
-    memory: Arc<AtomicU64>,
-}
-
-impl Loaded {
-    fn drop_instance(&mut self, live: &LiveMap) {
-        if let Some(instance) = self.instance.take() {
-            let _ = instance.lua.gc_collect();
-            drop(instance);
-        }
-        self.memory.store(0, Ordering::Relaxed);
-        if let Ok(mut live) = live.lock() {
-            live.remove(&self.spec.plugin);
-        }
-    }
-
-    fn ensure(&mut self, live: &LiveMap) -> Result<(), Fault> {
-        if self.instance.is_some() {
-            return Ok(());
-        }
-        let first_call = host::first_unissued_call();
-        let cancel = Arc::new(Fired::default());
-        let lua = build_vm(&self.spec, &self.channel, &self.memory, &cancel)?;
-        if let Ok(mut live) = live.lock() {
-            live.insert(self.spec.plugin.clone(), Arc::clone(&cancel));
-        }
-
-        cancel.begin();
-        let module = lua
-            .load(&self.bytecode)
-            .set_mode(ChunkMode::Binary)
-            .set_name(self.spec.plugin.as_str())
-            .eval::<Table>();
-        let cancelled = cancel.take();
-        let table = match module {
-            Ok(table) => table,
-            Err(error) => {
-                if let Ok(mut live) = live.lock() {
-                    live.remove(&self.spec.plugin);
-                }
-                let (kind, _) = classify(&error, cancelled);
-                return Err(Fault {
-                    kind,
-                    reason: summarize(format!(
-                        "`{}` failed to initialize: {error}",
-                        self.spec.plugin
-                    )),
-                });
-            }
-        };
-
-        let exports = lua.create_registry_value(table).map_err(|error| {
-            let (kind, _) = classify(&error, false);
-            Fault {
-                kind,
-                reason: summarize(format!(
-                    "`{}` failed to keep export table: {error}",
-                    self.spec.plugin
-                )),
-            }
-        })?;
-        self.memory
-            .store(lua.used_memory() as u64, Ordering::Relaxed);
-        self.instance = Some(Instance {
-            first_call,
-            lua,
-            exports,
-            cancel,
-        });
-
-        if !self.exports.contains("ib_activate") {
-            return Ok(());
-        }
-        let payload = ActivatePayload {
-            api: API_VERSION,
-            plugin: self.spec.plugin.clone(),
-            state: self.state.clone(),
-        };
-        let bytes = encode(&payload)?;
-        match self.call::<serde_json::Value>("ib_activate", &bytes, live) {
-            Ok(Some(serde_json::Value::Bool(false))) => {
-                self.drop_instance(live);
-                Err(Fault {
-                    kind: FaultKind::ActivateFailed,
-                    reason: format!("`{}` refused activation", self.spec.plugin),
-                })
-            }
-            Ok(Some(value))
-                if value
-                    .get("error")
-                    .and_then(serde_json::Value::as_str)
-                    .is_some() =>
-            {
-                let message = value["error"].as_str().unwrap_or("activation refused");
-                self.drop_instance(live);
-                Err(Fault {
-                    kind: FaultKind::ActivateFailed,
-                    reason: summarize(format!(
-                        "`{}` refused activation: {message}",
-                        self.spec.plugin
-                    )),
-                })
-            }
-            Ok(_) => Ok(()),
-            Err(fault) => {
-                self.drop_instance(live);
-                let kind = match fault.kind {
-                    FaultKind::BadAnswer => FaultKind::ActivateFailed,
-                    kind => kind,
-                };
-                Err(Fault {
-                    kind,
-                    reason: format!("ib_activate: {}", fault.reason),
-                })
-            }
-        }
-    }
-
-    fn call<T: DeserializeOwned>(
-        &mut self,
-        export: &str,
-        input: &[u8],
-        live: &LiveMap,
-    ) -> Result<Option<T>, Fault> {
-        self.call_within(export, input, usize::MAX, live)
-    }
-
-    fn call_within<T: DeserializeOwned>(
-        &mut self,
-        export: &str,
-        input: &[u8],
-        cap: usize,
-        live: &LiveMap,
-    ) -> Result<Option<T>, Fault> {
-        let plugin = self.spec.plugin.clone();
-        self.call_raw(export, input, live, |bytes| {
-            read_answer(&plugin, export, bytes, cap)
-        })
-    }
-
-    fn call_bytes(
-        &mut self,
-        export: &str,
-        input: &[u8],
-        live: &LiveMap,
-    ) -> Result<Option<Vec<u8>>, Fault> {
-        self.call_raw(export, input, live, |bytes| Ok(bytes.to_vec()))
-    }
-
-    fn call_raw<T>(
-        &mut self,
-        export: &str,
-        input: &[u8],
-        live: &LiveMap,
-        read: impl FnOnce(&[u8]) -> Result<T, Fault>,
-    ) -> Result<Option<T>, Fault> {
-        let plugin = self.spec.plugin.clone();
-        let Some(instance) = self.instance.as_ref() else {
-            return Err(not_loaded(&plugin));
-        };
-        let cancel = Arc::clone(&instance.cancel);
-        cancel.begin();
-        let outcome = invoke_export(instance, export, input);
-        let cancelled = cancel.take();
-        let used = instance.lua.used_memory() as u64;
-        self.memory.store(used, Ordering::Relaxed);
-
-        match outcome {
-            Ok(None) => Ok(None),
-            Ok(Some(bytes)) => read(&bytes).map(Some),
-            Err(error) => {
-                let (kind, discard) = classify(&error, cancelled);
-                let fault = Fault {
-                    kind,
-                    reason: summarize(format!("`{plugin}`'s {export}: {error}")),
-                };
-                if discard {
-                    self.drop_instance(live);
-                }
-                Err(fault)
-            }
-        }
-    }
-}
-
-#[derive(Serialize)]
-struct Batch<'a, R> {
-    events: &'a [EventEnvelope],
-    results: R,
-    #[serde(skip_serializing_if = "<[TopicEvent]>::is_empty")]
-    topics: &'a [TopicEvent],
 }

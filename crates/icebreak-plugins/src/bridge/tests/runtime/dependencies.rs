@@ -7,7 +7,7 @@ api = 1
 id = "com.example.base"
 name = "Base"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 permissions = { capabilities = [] }
 "#;
 
@@ -16,7 +16,7 @@ api = 1
 id = "com.example.top"
 name = "Top"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 dependencies = { "com.example.base" = "^1" }
 permissions = { capabilities = [] }
 "#;
@@ -128,7 +128,7 @@ api = 1
 id = "com.example.base"
 name = "Base"
 version = "1.0.0"
-entry = "plugin.luau"
+entry = "plugin.js"
 dependencies = { "com.example.top" = "^1" }
 permissions = { capabilities = [] }
 "#,

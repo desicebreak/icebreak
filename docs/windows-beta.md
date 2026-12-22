@@ -2,8 +2,8 @@
 
 The portable packages target x64 (Intel/AMD) and ARM64 PCs running Windows 10
 or 11.
-It comes in two flavours. The release is Discord-only; the full preview adds
-Matrix, with the homeserver prefilled as `https://matrix.org` and editable,
+It comes in two flavours. The release is Discord-only; the full preview, the
+default build, adds Fluxer and Matrix, with the homeserver prefilled as `https://matrix.org` and editable,
 and goes out as a separate pre-release. Both install as the same app, so
 installing one replaces the other, and both keep one data folder.
 
@@ -26,7 +26,7 @@ For the ZIP:
    `Icebreak-VERSION-windows-arm64.zip` to the tester's PC. The Matrix preview
    adds `-full-preview` after the version.
 2. Extract the whole ZIP, then double-click `icebreak.exe` in the extracted folder.
-3. Link Discord by its QR code, or, in the full preview, sign in with a Matrix
+3. Link Discord by its QR code, or, in the full preview, sign in with a Matrix or Fluxer
    account. Matrix voice needs a homeserver that offers MatrixRTC (see
    [voice](voice.md)).
 4. Open an encrypted room for text, or a voice channel for voice.
@@ -231,9 +231,9 @@ assist and Do Not Disturb; and Icebreak in Settings > System > Notifications.
 On this NixOS host, from the project folder:
 
 ```sh
-nix develop path:./nix#windows --command scripts/build-windows        # Discord release
-nix develop path:./nix#windows --command scripts/build-windows full   # full preview
-nix develop path:./nix#windows-arm64 --command scripts/build-windows # ARM64 Discord release
+nix develop path:./nix#windows --command scripts/build-windows discord  # Discord release
+nix develop path:./nix#windows --command scripts/build-windows          # full preview
+nix develop path:./nix#windows-arm64 --command scripts/build-windows discord  # ARM64 Discord release
 ```
 
 Both flavours build to the same `icebreak.exe`, so each run packages straight
@@ -266,10 +266,10 @@ them, tag `vVERSION` or `vVERSION-full-preview`: `SOURCE.txt` in each package
 names that page and `BUILD.json` the snapshot's SHA-256, which the AGPL
 dependencies' source offer rests on, so a release's snapshot stays up as long
 as its packages do. `SHA256SUMS.txt` in each folder covers the snapshot, the
-ZIP and the installer. The notices and `THIRD-PARTY.json` list only the crates
-the flavour builds. The snapshot holds only what git tracks; the full
-preview's adds the exact upstream source of the AGPL MatrixRTC crates, which
-the Discord release doesn't build. It excludes `.local`, ignored private material, account credentials, sessions,
+ZIP and the installer. The notices and `THIRD-PARTY.json` list the
+workspace's dependencies, which cover the flavour's. The snapshot holds what
+git tracks and the exact upstream source of the AGPL MatrixRTC crates, which
+only the full preview links. It excludes `.local`, ignored private material, account credentials, sessions,
 logs and the Wine prefixes.
 
 ## Native development on Windows
@@ -305,7 +305,9 @@ nix develop path:./nix#windows --command bash -c '
   cargo build --profile fast --target x86_64-pc-windows-msvc'
 ```
 
-Add `--features matrix` for the full build. The executable is
+That builds the full preview; add
+`--no-default-features --features desktop,discord,plugins` for the release's
+Discord-only build. The executable is
 `target/x86_64-pc-windows-msvc/fast/icebreak.exe`. `icebreak.exe --help` and
 `--smoke-test` run under Wine without a display; `--audio-devices` lists the
 microphones, speakers and cameras Wine sees.

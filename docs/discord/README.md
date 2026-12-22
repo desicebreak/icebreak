@@ -2,7 +2,7 @@
 
 | Area | Works on Linux | Open |
 | --- | --- | --- |
-| [Linking](#account-linking) | QR code from Settings, or the sign-in of a build without Matrix; [several accounts](#several-accounts), switched from the account card as in Discord; unlinking; Discord's captcha, in the browser | Verify the reported two-captcha ticket rejection against real Discord |
+| [Linking](#account-linking) | QR code, [password](sign-in.md) or token, from Settings or the sign-in of a build without Matrix; [several accounts](#several-accounts), switched from the account card as in Discord; unlinking; Discord's captcha, in the browser | Verify the reported two-captcha ticket rejection against real Discord |
 | [Voice](voice.md) | Server voice channels, [a card of who is in one](voice.md#who-is-in-a-voice-channel), [how long each one's call has gone on](voice.md#how-long-a-channels-call-has-gone-on), mute, deafen, per-person volume, [moving people to another channel](servers.md#someones-menu-in-a-voice-channel) from their menu or [by dragging them](servers.md#dragging-someone-to-another-voice-channel), voice gate with its sensitivity, [push-to-talk](voice.md#push-to-talk) and [keybinds](../keybinds.md) for mute, deafen and the input mode, [DeepFilterNet noise suppression](voice.md#microphone) and its strength, taking a room's echo out, [camera video](voice.md#camera-video), [the soundboard](voice.md#soundboard) | A check of Windows audio, cameras and keybinds on real Windows, and of keybinds on real Wayland desktops |
 | [DM calls](voice.md#dm-calls) | Starting, ringing, answering and declining DM and group DM calls, with cameras | A check by hand through real Discord |
 | [Go Live](go-live.md) | Sharing a screen with its sound, watching streams, several at once | A check on real Windows |
@@ -144,8 +144,9 @@ it only works in servers that install the bot, and bots can't join DM calls.
 Link by QR code, the method mautrix-discord uses. Icebreak shows a code from
 Discord's remote login service, and the person scans it with the Discord phone
 app. "Use a token" takes a token copied from another app or a browser
-instead, once `GET /users/@me` accepts it; email/password login isn't
-offered. A build with Matrix links from Settings, under Discord; one without
+instead, once `GET /users/@me` accepts it. A form takes an email address or
+phone number and a password ([Signing in with a password](sign-in.md)), which a
+phone, unable to scan its own screen, leads with. A build with Matrix links from Settings, under Discord; one without
 Matrix links on its sign-in screen, and signing out there unlinks. Either way,
 Icebreak first says that Discord doesn't allow third-party clients, so linking
 puts the account at risk, and shows the code only when asked. It also says
@@ -220,15 +221,15 @@ ends, and retry the request with the solution headers.
 Store the Discord token in the OS credential store, next to the Matrix session.
 The token gives full control of the account, so it never goes into Matrix, not
 even encrypted. A device that links by QR code appears in Discord as its own
-session. Each account keeps how it was linked (`qr` or `pasted`) with its
-token (see Several accounts below); a refreshed login keeps it. An account
+session. Each account keeps how it was linked (`qr`, `password` or `pasted`)
+with its token (see Several accounts below); a refreshed login keeps it. An account
 without it, linked before Icebreak kept it, counts as pasted.
 
 Logging out, from Settings or by signing out while the window shows the
 Discord account (in a build without Matrix, or after signing out of Matrix),
 leaves any Discord call and deletes the account's token; with other accounts linked,
-the next one connects in its place (see below). For a QR login it also ends
-the session with `POST /auth/logout`. A pasted token's session is the app or
+the next one connects in its place (see below). For a QR or password login it
+also ends the session with `POST /auth/logout`. A pasted token's session is the app or
 browser it came from, which that would sign out, so Icebreak only forgets it,
 and when no account is left, says the other app stays signed in.
 
