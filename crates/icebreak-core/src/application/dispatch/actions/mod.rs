@@ -115,6 +115,7 @@ impl DispatcherActions for Application {
             | Action::LoadPictures(..)
             | Action::ReleasePictures(..)
             | Action::ReleasePreviews
+            | Action::TrimPictures(..)
             | Action::LoadPicturesFirst(..)
             | Action::WantedPictures(..)
             | Action::ReleaseAvatarPicture(..)

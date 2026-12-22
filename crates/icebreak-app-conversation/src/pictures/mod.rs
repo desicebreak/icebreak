@@ -46,6 +46,11 @@ pub trait PicturesActions {
     /// not prevent the rest of the account's emoji from being fetched.
     fn cache_emoji_pictures(&mut self) -> Vec<Effect>;
     fn release_pictures(&mut self, urls: Vec<String>) -> Vec<Effect>;
+    /// Lets go of every decoded picture but those on screen, a short scroll
+    /// from it, or in `held`, which the window's view still has: for a
+    /// machine short of memory. Each is asked for again as it shows, and
+    /// read from the disk cache. Nothing on its way is called off.
+    fn release_unshown_pictures(&mut self, held: Vec<String>);
     /// Keeps a picture that arrived, and once more than [`KEPT_PICTURES`]
     /// have, forgets those off screen, which are asked for again when they
     /// show. So that pictures on screen don't make it go through them each
@@ -57,6 +62,11 @@ pub trait PicturesActions {
 }
 
 trait PicturesHelpers {
+    /// The pictures on screen: the rail, lists and panels, and of a
+    /// timeline the rows on screen and those a short scroll away, since one
+    /// that follows a busy channel can hold thousands, each with someone
+    /// else's avatar.
+    fn shown_pictures(&self) -> HashSet<String>;
     /// Track the card's still banner from the request onwards, so a late
     /// download can't put it back after the card closes. Server banners use
     /// the same CDN path, but have their own lifetime.
@@ -175,6 +185,45 @@ impl PicturesActions for Application {
         Self::call_off_pictures(urls)
     }
 
+    fn release_unshown_pictures(&mut self, held: Vec<String>) {
+        let mut shown = self.shown_pictures();
+        shown.extend(held);
+        // The topic's emoji, and the reactions a message's menu offers,
+        // which draw their pictures without asking for them.
+        let frequent = self.frequent_reactions(4);
+        let ids = frequent
+            .iter()
+            .filter_map(|key| key.rsplit_once(':').map(|(_, id)| id))
+            .collect();
+        shown.extend(
+            self.emoji_by_id(&ids)
+                .into_iter()
+                .map(|emoji| emoji.picture),
+        );
+        let topic = self.state.topic.iter().flat_map(|topic| &topic.emoji);
+        shown.extend(topic.map(|emoji| emoji.picture.clone()));
+        let mut gone = HashSet::new();
+        self.state.pictures.retain(|url, _| {
+            let kept = shown.contains(url) || url.ends_with(VIEW_AVATAR);
+            if !kept {
+                gone.insert(url.clone());
+            }
+            kept
+        });
+        if gone.is_empty() {
+            return;
+        }
+        self.requested_pictures.retain(|url| !gone.contains(url));
+        self.emoji_pictures = self
+            .state
+            .pictures
+            .keys()
+            .filter(|url| is_custom_emoji(url))
+            .count();
+        self.pictures_kept = self.state.pictures.len() - self.emoji_pictures;
+        self.state.picture_changes += 1;
+    }
+
     fn keep_picture(&mut self, url: String, picture: Arc<Picture>) {
         let emoji = is_custom_emoji(&url);
         // A card's own large pictures go with it.
@@ -192,14 +241,26 @@ impl PicturesActions for Application {
         if others <= KEPT_PICTURES.max(2 * self.pictures_kept) {
             return;
         }
+        let shown = self.shown_pictures();
+        // The viewer releases its enlarged avatar as soon as it closes.
+        let kept = |url: &String| {
+            shown.contains(url) || is_custom_emoji(url) || url.ends_with(VIEW_AVATAR)
+        };
+        self.state.pictures.retain(|url, _| kept(url));
+        let pictures = &self.state.pictures;
+        self.requested_pictures
+            .retain(|url| kept(url) || pictures.contains_key(url));
+        self.pictures_kept = self.state.pictures.len() - self.emoji_pictures;
+    }
+}
+
+impl PicturesHelpers for Application {
+    fn shown_pictures(&self) -> HashSet<String> {
         let aside = self
             .state
             .aside
             .as_ref()
             .map(|aside| aside.messages.as_slice());
-        // Of a timeline, the rows on screen and those a short scroll away:
-        // one that follows a busy channel can hold thousands, each with
-        // someone else's avatar.
         let messages = &self.state.messages;
         let timeline =
             visible_range(messages, &self.visible_messages).map_or(&messages[..], |range| {
@@ -225,19 +286,9 @@ impl PicturesActions for Application {
             }
             shown
         };
-        // The viewer releases its enlarged avatar as soon as it closes.
-        let kept = |url: &String| {
-            shown.contains(url) || is_custom_emoji(url) || url.ends_with(VIEW_AVATAR)
-        };
-        self.state.pictures.retain(|url, _| kept(url));
-        let pictures = &self.state.pictures;
-        self.requested_pictures
-            .retain(|url| kept(url) || pictures.contains_key(url));
-        self.pictures_kept = self.state.pictures.len() - self.emoji_pictures;
+        shown
     }
-}
 
-impl PicturesHelpers for Application {
     fn let_go_of_effect_pictures(&mut self) {
         let state = &mut self.state;
         let views = || state.profile.iter().chain(&state.panel_profile);

@@ -3,10 +3,12 @@
 //! The system says when it is: a pressure stall trigger on Linux, the
 //! low-memory notification and the video memory budget on Windows
 //! ([`watch`]), and the warnings the window receives ([`warn`]). Nothing here
-//! wakes while there's enough. While short, one thread looks now and then
-//! whether it can stop. What is given back is up to whoever asks to be told
-//! ([`on_short`]). See docs/memory.md.
+//! wakes while there's enough. While short, one thread gives the allocator's
+//! free pages back once and then looks now and then whether it can stop. What
+//! else is given back is up to whoever asks to be told ([`on_short`]). See
+//! docs/memory.md.
 
+mod heap;
 mod policy;
 mod watch;
 
@@ -16,6 +18,9 @@ use std::{
 };
 
 use policy::{Look, Policy};
+
+/// How long those told have to let go before the heap is given back.
+const HEAP_AFTER: Duration = Duration::from_secs(2);
 
 /// What said memory is short.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +37,16 @@ pub enum Source {
     Test,
 }
 
+/// What was let go of the last time memory ran short.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Given {
+    pub pictures: u64,
+    pub picture_bytes: u64,
+    pub preview_bytes: u64,
+    /// How much the process's own memory fell as its free pages went.
+    pub heap_bytes: u64,
+}
+
 /// How this process stands, for diagnostics.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Status {
@@ -39,6 +54,7 @@ pub struct Status {
     pub short: Option<(Source, Duration)>,
     /// How many times it has been short since start.
     pub times: u32,
+    pub given: Given,
 }
 
 type Listener = Arc<dyn Fn() + Send + Sync>;
@@ -47,6 +63,7 @@ type Listener = Arc<dyn Fn() + Send + Sync>;
 struct State {
     policy: Policy,
     listeners: Vec<Listener>,
+    given: Given,
 }
 
 fn state() -> MutexGuard<'static, State> {
@@ -76,6 +93,7 @@ pub fn warn(source: Source) {
         if !state.policy.warned(source, Instant::now()) {
             return;
         }
+        state.given = Given::default();
         state.listeners.clone()
     };
     // Its own thread: whoever warned may be the window's.
@@ -94,8 +112,21 @@ pub fn warn(source: Source) {
     }
 }
 
-/// Waits until memory is no longer short.
+/// Gives the heap back, then waits until memory is no longer short.
 fn settle() {
+    std::thread::sleep(HEAP_AFTER);
+    gave(Given {
+        heap_bytes: heap::release(),
+        ..Given::default()
+    });
+    let given = status().given;
+    tracing::info!(
+        pictures = given.pictures,
+        picture_bytes = given.picture_bytes,
+        preview_bytes = given.preview_bytes,
+        heap_bytes = given.heap_bytes,
+        "gave memory back"
+    );
     loop {
         let free = free_percent();
         let look = state().policy.look(free, Instant::now());
@@ -113,6 +144,18 @@ fn settle() {
     }
 }
 
+/// Counts what was let go since memory turned short; nothing while it isn't.
+pub fn gave(more: Given) {
+    let mut state = state();
+    if state.policy.short().is_none() {
+        return;
+    }
+    state.given.pictures += more.pictures;
+    state.given.picture_bytes += more.picture_bytes;
+    state.given.preview_bytes += more.preview_bytes;
+    state.given.heap_bytes += more.heap_bytes;
+}
+
 pub fn status() -> Status {
     let state = state();
     Status {
@@ -121,6 +164,7 @@ pub fn status() -> Status {
             .short()
             .map(|episode| (episode.source, episode.since.elapsed())),
         times: state.policy.times(),
+        given: state.given,
     }
 }
 

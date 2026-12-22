@@ -28,7 +28,8 @@ target/fast/icebreak` runs a built binary on the preview, and with
 `--discord` against the fake Discord. It reads the
 window-control file (`ICEBREAK_UI_TEST_CONTROL`, `control_file.rs`):
 `stats` logs the allocator's figures, `trim` gives back
-free heap, `hide` and `show` hide and show the window, `close` and `quit`
+free heap, `memory short|pictures|previews|status` forces or shows what
+[running short of memory](../memory.md) does, `hide` and `show` hide and show the window, `close` and `quit`
 end it, `destroy` drops the window without giving its memory back,
 `open` and `create` open it as the tray's Open Icebreak does, `theme ID`
 chooses a theme and keeps it, and `stage`, `stage-aside` and `pick` go to

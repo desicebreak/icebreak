@@ -118,7 +118,16 @@ fn publish_typing(room: &str, mut names: Vec<String>, events: &UnboundedSender<E
 impl Channels {
     pub(super) fn release_previews(&self) {
         let cached = std::mem::take(&mut *self.previews.lock().unwrap_or_else(|p| p.into_inner()));
-        drop(cached);
+        // What a row still shows stays with the row; the rest is freed here.
+        let spare = cached
+            .pictures
+            .iter()
+            .filter(|(_, picture)| Arc::strong_count(picture) == 1)
+            .map(|(_, picture)| picture.rgba.len() as u64);
+        icebreak_memory::gave(icebreak_memory::Given {
+            preview_bytes: spare.sum(),
+            ..Default::default()
+        });
     }
 
     pub(super) fn started_typing(
