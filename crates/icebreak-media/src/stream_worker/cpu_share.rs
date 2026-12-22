@@ -3,10 +3,14 @@
 //! encoded with libvpx, x264 or FFmpeg's GPU encoders. Linux shares on a GPU
 //! only (`gpu_share`).
 
-use icebreak_discord_voice_net::congestion;
 use livekit::webrtc::native::yuv_helper;
 
-use super::{capture::i420, sink::Video, watch::bars, *};
+use super::{
+    capture::i420,
+    outgoing::{Picture, SendError},
+    watch::bars,
+    *,
+};
 
 #[derive(Default)]
 pub(super) struct Captured {
@@ -289,19 +293,35 @@ pub(super) fn test_pattern(
     Ok(())
 }
 
-/// The codecs only a GPU encodes, most wanted first, offered before H264
-/// where the GPU's encoder for them opens.
-pub(super) const GPU_CODECS: [Codec; 2] = [Codec::Av1, Codec::H265];
+/// A picture in memory, encoded on the CPU or from there by a GPU.
+pub(super) struct InMemory<'a>(pub(super) &'a I420Buffer);
 
-pub(super) fn log_encoder(encoder: &Encoder) {
-    let (width, height) = encoder.size();
-    tracing::info!(
-        engine = encoder.engine(),
-        codec = ?encoder.codec(),
-        width,
-        height,
-        "encoding the stream"
-    );
+impl Picture for InMemory<'_> {
+    fn size(&self) -> (u32, u32) {
+        (self.0.width(), self.0.height())
+    }
+
+    fn open(&self, sink: &Sink, codec: Codec, kbps: u32) -> Result<Encoder> {
+        let (width, height) = self.size();
+        Encoder::new(
+            codec,
+            width,
+            height,
+            sink.fps,
+            kbps,
+            sink.effort,
+            sink.hardware,
+        )
+    }
+
+    fn encode(
+        &mut self,
+        encoder: &mut Encoder,
+        pts: u64,
+        keyframe: bool,
+    ) -> Result<Option<encode::Frame>> {
+        encoder.encode_i420(self.0, pts, keyframe)
+    }
 }
 
 impl Sink {
@@ -315,205 +335,12 @@ impl Sink {
                 i420(picture).to_rgba(&mut self.preview_scratch, pixels, w, h);
             });
         }
-        if self.preview_due.is_some_and(|due| due <= Instant::now()) && !is_black(picture) {
-            match thumbnail(picture) {
-                Ok(thumbnail) => self.thumbnail = Some(thumbnail),
-                Err(error) => {
-                    tracing::warn!(error = format!("{error:#}"), "could not make a preview");
-                }
-            }
-            self.preview_due = Some(Instant::now() + THUMBNAIL_EVERY);
+        if self.thumbnail_due() {
+            self.take_thumbnail(picture);
         }
-        if let Some(server) = self.server.take() {
-            // A stream that moved keeps its target, and closes its encoder
-            // before the next opens.
-            if let Some(video) = self.video.as_mut() {
-                video.encoder = None;
-            }
-            let (offers, encoder) = self.offers(width, height)?;
-            let bits_per_pixel = self.ceiling.bits_per_pixel();
-            let sender =
-                StreamSender::start(server, width, height, self.fps, offers, bits_per_pixel)?;
-            let sound = self.stream_sound(&sender);
-            let gpu_used =
-                encoder.hardware() || self.video.as_ref().is_some_and(|video| video.gpu_used);
-            self.video = Some(Video {
-                sender,
-                encoder: Some(encoder),
-                gpu_used,
-                cpu_fallback: self.video.as_ref().is_some_and(|video| video.cpu_fallback),
-                sound,
-                measured: (Instant::now(), 0),
-                skipped: 0,
-            });
+        match self.send_picture(&mut InMemory(picture)) {
+            Ok(()) => Ok(()),
+            Err(SendError::Path(error) | SendError::Stream(error)) => Err(error),
         }
-        let Some(video) = self.video.as_ref() else {
-            return Ok(());
-        };
-        // Discord's choice of codec changes as viewers come and go.
-        let Some(codec) = video.sender.codec() else {
-            return Ok(());
-        };
-        let running = video
-            .encoder
-            .as_ref()
-            .map(|encoder| (encoder.codec(), encoder.size()));
-        if running != Some((codec, (width, height))) {
-            // The running encoder closes before the next opens.
-            self.video.as_mut().expect("checked above").encoder = None;
-            let opened = self.encoder(codec, width, height);
-            let video = self.video.as_mut().expect("checked above");
-            match opened {
-                Ok(encoder) => {
-                    video.gpu_used |= encoder.hardware();
-                    video.encoder = Some(encoder);
-                }
-                // A GPU codec that opened at the start may not open again,
-                // or at another size: Discord then chooses another, which
-                // the next frame opens.
-                Err(error) if codec != stream_connection::SEND_CODEC => {
-                    tracing::warn!(
-                        error = format!("{error:#}"),
-                        ?codec,
-                        "the GPU's encoder didn't open again"
-                    );
-                    video.sender.withdraw(codec);
-                    return Ok(());
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        let cap = self.cap(width, height);
-        let Some(video) = self.video.as_mut() else {
-            return Ok(());
-        };
-        let Some(encoder) = video.encoder.as_mut() else {
-            return Ok(());
-        };
-        let wanted = (video.sender.target().min(cap.into()) / 1000) as u32;
-        let aimed = encoder.bitrate();
-        // Not on every wobble, which would churn the rate control.
-        if stream_connection::follows(aimed, wanted, cap / 1000) {
-            match encoder.set_bitrate(wanted) {
-                Ok(()) => tracing::debug!(kbps = wanted, "the encoder follows the stream's target"),
-                Err(error) => {
-                    tracing::warn!(error = format!("{error:#}"), "could not change the bitrate");
-                }
-            }
-        }
-        // Before the keyframe request is taken, so that it waits for a
-        // picture that goes.
-        if video.sender.backed_up() {
-            video.skipped += 1;
-            return Ok(());
-        }
-        let pts = self.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;
-        let keyframe = video.sender.take_keyframe_request();
-        let codec = encoder.codec();
-        match encoder.encode_i420(picture, pts, keyframe) {
-            Ok(Some(frame)) => video.sender.send_at(
-                stream_connection::Frame {
-                    data: frame.data,
-                    codec,
-                    timestamp: pts as u32,
-                    keyframe: frame.keyframe,
-                },
-                width,
-                height,
-                self.fps,
-            ),
-            Ok(None) => {}
-            // Only the GPU encodes AV1 and H265: Discord chooses another
-            // codec instead, which the next frame encodes.
-            Err(error) if codec != stream_connection::SEND_CODEC => {
-                tracing::warn!(
-                    error = format!("{error:#}"),
-                    engine = encoder.engine(),
-                    ?codec,
-                    "the GPU's encoder failed"
-                );
-                video.sender.withdraw(codec);
-            }
-            Err(error) => return Err(error),
-        }
-        Ok(())
     }
-
-    /// The codecs to offer Discord, most wanted first, and an encoder for
-    /// the first: AV1, then H265, where the GPU's encoder for each opens,
-    /// then H264. Discord streams the first every viewer decodes. Each is
-    /// opened to see that it opens and closed before the next, as
-    /// [`Encoder::new`] asks, and the first then opened again.
-    pub(super) fn offers(&self, width: u32, height: u32) -> Result<(Vec<Codec>, Encoder)> {
-        let mut offers: Vec<Codec> = GPU_CODECS
-            .iter()
-            .copied()
-            .filter(|&codec| self.hardware.is_some() && self.open(codec, width, height).is_ok())
-            .collect();
-        offers.push(stream_connection::SEND_CODEC);
-        // A GPU codec that doesn't open a second time is no loss: H264 does.
-        let encoder = self
-            .open(offers[0], width, height)
-            .or_else(|_| self.open(stream_connection::SEND_CODEC, width, height))?;
-        log_encoder(&encoder);
-        Ok((offers, encoder))
-    }
-
-    /// An encoder for the stream in `codec`, as [`Self::open`] opens it.
-    pub(super) fn encoder(&self, codec: Codec, width: u32, height: u32) -> Result<Encoder> {
-        let encoder = self.open(codec, width, height)?;
-        log_encoder(&encoder);
-        Ok(encoder)
-    }
-
-    /// The most bit/s the share may take at `width` by `height`.
-    fn cap(&self, width: u32, height: u32) -> u32 {
-        stream_connection::max_bitrate(width, height, self.fps, self.ceiling.bits_per_pixel())
-    }
-
-    /// An encoder in `codec`, at the stream's target, or what a stream of
-    /// this size starts at before it has one.
-    pub(super) fn open(&self, codec: Codec, width: u32, height: u32) -> Result<Encoder> {
-        let cap = self.cap(width, height).into();
-        let target = self.video.as_ref().map_or_else(
-            || congestion::start(cap),
-            |video| video.sender.target().min(cap),
-        );
-        Encoder::new(
-            codec,
-            width,
-            height,
-            self.fps,
-            (target / 1000) as u32,
-            self.effort,
-            self.hardware,
-        )
-    }
-}
-
-/// Whether a picture is black, as a screen is before what's shared draws:
-/// Discord's client waits for one that isn't before sending a preview.
-pub(super) fn is_black(picture: &I420Buffer) -> bool {
-    let (y, _, _) = picture.data();
-    // Black's luma is 16; some of a picture of anything is brighter.
-    y.iter().step_by(7).all(|&luma| luma <= 24)
-}
-
-/// A preview of a picture as Discord's client makes one: scaled down to fit
-/// 512 by 288, a JPEG as a data URI.
-pub(super) fn thumbnail(picture: &I420Buffer) -> Result<String> {
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    use image::{RgbaImage, codecs::jpeg::JpegEncoder};
-    let (width, height) = fit(
-        picture.width(),
-        picture.height(),
-        (THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
-    );
-    let mut rgba = RgbaImage::new(width, height);
-    i420(picture).to_rgba(&mut Vec::new(), rgba.as_mut(), width, height);
-    let mut jpeg = vec![];
-    JpegEncoder::new_with_quality(&mut jpeg, 92).encode_image(&rgba)?;
-    let mut url = String::from("data:image/jpeg;base64,");
-    STANDARD.encode_string(jpeg, &mut url);
-    Ok(url)
 }

@@ -625,7 +625,10 @@ starts the capture again in the other format. The shaders then write BT.601
 limited-range luma and chroma into the two planes of an NV12 texture, which
 `native/hwenc_d3d11.c` hands to NVENC on the same Direct3D 11 device, with no
 copy to the processor's memory. The settings, rate control and offers of AV1,
-H265 and H264 are those of [Encoding on the GPU](#encoding-on-the-gpu). The
+H265 and H264 are those of [Encoding on the GPU](#encoding-on-the-gpu). What
+goes out, and when, is one step for pictures on the card and in memory
+(`stream_worker::outgoing`): the codec offers, the cap, the encoder following
+the sender's target, and pictures skipped while the sender is backed up. The
 processor reads back only small copies: the window's preview when it shows,
 and Discord's still every 5 minutes.
 

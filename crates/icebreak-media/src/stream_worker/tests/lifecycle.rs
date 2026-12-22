@@ -197,6 +197,7 @@ fn switches_to_the_last_source_asked_for() {
 #[cfg(not(target_os = "linux"))]
 #[test]
 fn offers_the_gpus_codecs_first() {
+    use super::super::cpu_share::InMemory;
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
     let (_controls, received) = channel::channel();
     let mut sink = Sink {
@@ -221,7 +222,8 @@ fn offers_the_gpus_codecs_first() {
         lost: None,
         captured: None,
     };
-    let (offers, encoder) = sink.offers(320, 180).unwrap();
+    let black = I420Buffer::new(320, 180);
+    let (offers, encoder) = sink.offers(&InMemory(&black)).unwrap();
     eprintln!("offering {offers:?}, encoding with {}", encoder.engine());
     assert_eq!(offers.last(), Some(&Codec::H264));
     let mut order = [Codec::Av1, Codec::H265, Codec::H264].iter();
@@ -231,6 +233,6 @@ fn offers_the_gpus_codecs_first() {
     );
     assert_eq!(encoder.codec(), offers[0]);
     sink.hardware = None;
-    let (offers, encoder) = sink.offers(320, 180).unwrap();
+    let (offers, encoder) = sink.offers(&InMemory(&black)).unwrap();
     assert_eq!((offers, encoder.engine()), (vec![Codec::H264], "x264"));
 }

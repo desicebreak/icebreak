@@ -3,8 +3,8 @@
 //! goes on by the CPU's path (`cpu_share::capture_screen`), and the log says
 //! why.
 
-use super::{capture::Capture, capture::Item, convert::Converter, screen};
-use crate::stream_worker::{cpu_share::capture_screen, desktop_capture, *};
+use super::{capture::Capture, capture::Item, convert::Converter, frame::OnCard, screen};
+use crate::stream_worker::{cpu_share::capture_screen, desktop_capture, outgoing::SendError, *};
 use anyhow::Context as _;
 use windows_capture::window::Window;
 
@@ -23,14 +23,6 @@ enum Left {
     Switched(Source),
     /// A step on the card failed.
     Failed(anyhow::Error),
-}
-
-/// Why a frame didn't go out.
-pub(super) enum FrameError {
-    /// The card's: the CPU's path takes over.
-    Card(anyhow::Error),
-    /// The stream's own: the share ends.
-    Stream(anyhow::Error),
 }
 
 /// Shares `source` as `capture_screen` does, on the card where it can.
@@ -268,10 +260,20 @@ fn on_card(
         };
         drop(latest);
         sink.captured = Some((running.what(), source_size.0, source_size.1));
-        match sink.card_frame(converting, &planes, &device) {
+        let sent = sink
+            .card_preview(converting)
+            .map_err(SendError::Path)
+            .and_then(|()| {
+                sink.send_picture(&mut OnCard {
+                    planes: &planes,
+                    device: &device,
+                    size,
+                })
+            });
+        match sent {
             Ok(()) => {}
-            Err(FrameError::Card(error)) => return Ok(Left::Failed(error)),
-            Err(FrameError::Stream(error)) => return Err(error),
+            Err(SendError::Path(error)) => return Ok(Left::Failed(error)),
+            Err(SendError::Stream(error)) => return Err(error),
         }
         if reported != Some(size) {
             reported = Some(size);

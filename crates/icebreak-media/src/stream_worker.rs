@@ -52,6 +52,8 @@ mod cpu_share;
 mod engines;
 #[cfg(target_os = "linux")]
 mod gpu_share;
+#[cfg(not(target_os = "linux"))]
+mod outgoing;
 mod serve;
 mod sink;
 mod types;

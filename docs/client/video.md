@@ -360,7 +360,9 @@ pictures as DMA-BUFs, isn't used yet.
 - Off Linux, watched streams decode with libwebrtc's dav1d and FFmpeg,
   FFmpeg's HEVC decoder and libvpx VP8 (`stream_worker/cpu_watch.rs`).
 - Off Linux, cameras in calls, and Go Live's capture and encoders (x264 and
-  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`).
+  FFmpeg's GPU encoders, `stream_worker/cpu_share.rs`), but for a screen or
+  window Windows x64 shares with NVENC, which stays on the card
+  (`stream_worker/windows_share`).
 - Everyone else's camera in a Discord call, on Linux too: FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video.rs`).
 - Video files (`native/video.c`).
