@@ -299,6 +299,9 @@ class Device:
         until(what, lambda: self.elements() and not self.find(match), seconds, 1)
 
     def tap(self, element):
+        # A busy machine stalls Android's own parts: its "isn't responding" dialog,
+        # which `hide_error_dialogs` does not always stop, would take the tap.
+        self.shell('am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS', check=False)
         x, y, width, height = element['rect']
         self.shell('input', 'tap', str(round((x + width / 2) * SCALE)), str(round((y + height / 2) * SCALE)))
 
