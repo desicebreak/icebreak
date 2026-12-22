@@ -261,5 +261,8 @@ fn a_focused_sign_in_field_is_above_the_keyboard_and_below_the_bar() {
         "under the keyboard: {y} + {height}"
     );
     let [_, top, ..] = at(&runtime, "signin/scroll");
-    assert!(top >= 47.0, "the screen scrolls under the status bar: {top}");
+    assert!(
+        top >= 47.0,
+        "the screen scrolls under the status bar: {top}"
+    );
 }

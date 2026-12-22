@@ -337,10 +337,7 @@ fn phone_edit_buttons(w: &Window) -> El {
     row()
         .gap(8.0)
         .justify_end()
-        .child(
-            button(look, "edit/cancel", tr("Cancel"), Kind::Plain, Some(cancel))
-                .h(w.tap(36.0)),
-        )
+        .child(button(look, "edit/cancel", tr("Cancel"), Kind::Plain, Some(cancel)).h(w.tap(36.0)))
         .child(button(look, "edit/save", tr("Save"), Kind::Primary, Some(save)).h(w.tap(36.0)))
 }
 

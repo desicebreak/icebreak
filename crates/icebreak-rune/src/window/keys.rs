@@ -6,6 +6,7 @@ use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_app_state::{Action, OverlayAction, PickerAction, PlaceAction, SettingsAction};
 use icebreak_rune_calls::playback::WindowPlayback;
 use icebreak_rune_composer::app_launcher;
+use icebreak_rune_composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use icebreak_rune_composer::picker::WindowPicker;
 use icebreak_rune_nav::inbox::WindowInbox;
 use icebreak_rune_nav::switcher::WindowSwitcher;
@@ -16,7 +17,6 @@ use icebreak_rune_server_admin::server_settings::state::WindowServerSettingsStat
 use icebreak_rune_settings::settings::WindowSettings;
 use icebreak_rune_timeline::message_keys::WindowMessageKeys;
 use icebreak_rune_timeline::message_menu::WindowMessageMenu2;
-use icebreak_rune_composer::chrome::emoji_suggest::WindowChromeEmojiSuggest;
 use rune::{BackGestureEvent, Key, KeyEvent, Tx};
 
 use super::Window;

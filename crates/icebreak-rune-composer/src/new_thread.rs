@@ -100,27 +100,29 @@ pub fn new_thread_panel(w: &Window, form: &NewThread) -> El {
         ));
     }
 
-    content = content.child(w.message_field(
-        text_input(&w.threads_ui.new_body, type_::ROW)
-            .key("new-thread/body")
-            .label(tr("Enter a message to start the conversation!"))
-            .placeholder(tr("Enter a message to start the conversation!"), look.faint)
-            .align_y(Align::Center)
-            .color(look.text)
-            .w_full()
-            .px(10.0)
-            .radius(6.0)
-            .fill(look.field)
-            .on_edit(|w: &mut Window| &mut w.threads_ui.new_body)
-            .on_input_paste(|w: &mut Window, content, _| {
-                icebreak_rune_kit::clipboard::mask_paste(&mut w.threads_ui.new_body, content)
-            })
-            .on_submit(|w: &mut Window, _| {
-                w.sync_threads();
-                w.dispatch(Action::Picker(PickerAction::CreateThread));
-            }),
-        40.0,
-    ));
+    content = content.child(
+        w.message_field(
+            text_input(&w.threads_ui.new_body, type_::ROW)
+                .key("new-thread/body")
+                .label(tr("Enter a message to start the conversation!"))
+                .placeholder(tr("Enter a message to start the conversation!"), look.faint)
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .px(10.0)
+                .radius(6.0)
+                .fill(look.field)
+                .on_edit(|w: &mut Window| &mut w.threads_ui.new_body)
+                .on_input_paste(|w: &mut Window, content, _| {
+                    icebreak_rune_kit::clipboard::mask_paste(&mut w.threads_ui.new_body, content)
+                })
+                .on_submit(|w: &mut Window, _| {
+                    w.sync_threads();
+                    w.dispatch(Action::Picker(PickerAction::CreateThread));
+                }),
+            40.0,
+        ),
+    );
 
     if let Some(tray) = uploads::first_tray(w) {
         content = content.child(tray);

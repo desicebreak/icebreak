@@ -224,7 +224,14 @@ fn request_bar(w: &Window, title: &str) -> El {
 }
 
 /// A square icon button of the composer, its words in a tooltip.
-pub(super) fn tool(w: &Window, key: &str, label: &str, icon: &'static Icon, lit: bool, on: bool) -> El {
+pub(super) fn tool(
+    w: &Window,
+    key: &str,
+    label: &str,
+    icon: &'static Icon,
+    lit: bool,
+    on: bool,
+) -> El {
     let look = &w.look;
     let mut button = row()
         .key(key.to_owned())

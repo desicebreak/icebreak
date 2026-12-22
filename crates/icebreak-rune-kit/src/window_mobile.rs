@@ -14,10 +14,7 @@
 
 use icebreak_app_state::{Action, OverlayAction};
 use icebreak_text::i18n::tr;
-use rune::{
-    Autocapitalize, Color, ColorScheme, El, EnterKeyHint, ScrollSpec, Tx, col,
-    row,
-};
+use rune::{Autocapitalize, Color, ColorScheme, El, EnterKeyHint, ScrollSpec, Tx, col, row};
 
 pub use crate::ui::mobile::Layout;
 pub use crate::ui::mobile::Pane;
@@ -302,11 +299,12 @@ impl Window {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::look::rgb;
 
     #[test]
     fn the_bars_icons_follow_the_ground() {
-        assert!(dark_ground(rune::rgb(0x31_33_38)));
-        assert!(!dark_ground(rune::rgb(0xff_ff_ff)));
-        assert!(!dark_ground(rune::rgb(0xe3_e5_e8)));
+        assert!(dark_ground(rgb(0x31_33_38)));
+        assert!(!dark_ground(rgb(0xff_ff_ff)));
+        assert!(!dark_ground(rgb(0xe3_e5_e8)));
     }
 }
