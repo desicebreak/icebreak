@@ -1,7 +1,8 @@
 # The iOS app on the self-hosted macOS runner, on pushes to feat/ios-app and by
-# hand. A probe first: what this machine can build and run, then Rune's own
-# ios-hello in a simulator, then Icebreak. As in nightly.yml there are no
-# actions: the repository's policy allows only its own.
+# hand: scripts/build-ios for a device and for the simulator. It builds and
+# doesn't run the app: the runner is an Intel VM without a GPU, and libwebrtc
+# has no x86_64 simulator build. As in nightly.yml there are no actions: the
+# repository's policy allows only its own.
 name: iOS
 
 on:
@@ -23,105 +24,18 @@ env:
   CARGO_INCREMENTAL: "0"
   # 8 GiB for rustc and the linker.
   CARGO_BUILD_JOBS: "4"
-  RUNE_REV: 158edb00bcd15de5f28a074ae723ea326960504d
 
 jobs:
-  probe:
+  build:
     runs-on: [self-hosted, macOS, X64, ci-icebreak-macos-x64]
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
       - name: Show the machine
         run: |
           sw_vers
           uname -m
-          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
-          df -h /
-          xcode-select -p
           xcodebuild -version
-          xcodebuild -showsdks
-          echo "--- simulator runtimes"
-          xcrun simctl list runtimes
-          echo "--- displays"
-          system_profiler SPDisplaysDataType
-
-      - name: Metal on the Mac
-        continue-on-error: true
-        run: |
-          cat > "$RUNNER_TEMP/metal.swift" <<'EOF'
-          import Metal
-          print("default Metal device:", MTLCreateSystemDefaultDevice()?.name ?? "none")
-          EOF
-          xcrun -sdk macosx swiftc "$RUNNER_TEMP/metal.swift" -o "$RUNNER_TEMP/metal-mac"
-          "$RUNNER_TEMP/metal-mac"
-
-      # Xcode downloads simulator runtimes apart from itself; the "universal"
-      # variant is the one with an x86-64 slice.
-      - name: Install an x86-64 simulator runtime
-        id: runtime
-        continue-on-error: true
-        timeout-minutes: 60
-        run: |
-          xcodebuild -downloadPlatform iOS -architectureVariant universal \
-            | awk 'NR % 200 == 1 || !/Downloading/'
-          xcrun simctl list runtimes
           df -h /
-          xcrun simctl list runtimes | grep -q '^iOS'
-
-      - name: Boot a simulator
-        id: boot
-        continue-on-error: true
-        timeout-minutes: 15
-        run: |
-          [ "${{ steps.runtime.outcome }}" = success ]
-          type=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-1[0-9][^)]*' | tail -1)
-          echo "device type: $type"
-          udid=$(xcrun simctl create probe "$type")
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          cat > "$RUNNER_TEMP/metal.swift" <<'EOF'
-          import Metal
-          print("simulator Metal device:", MTLCreateSystemDefaultDevice()?.name ?? "none")
-          EOF
-          xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios15.0-simulator \
-            "$RUNNER_TEMP/metal.swift" -o "$RUNNER_TEMP/metal-sim"
-          xcrun simctl spawn booted "$RUNNER_TEMP/metal-sim"
-
-      - name: Install the Rust toolchains
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-            | sh -s -- -y --profile minimal --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-
-      # Rune's own example, at the revision Icebreak pins, built and bundled by
-      # Rune's own script.
-      - name: Rune's ios-hello
-        continue-on-error: true
-        timeout-minutes: 30
-        run: |
-          git init -q "$RUNNER_TEMP/rune"
-          cd "$RUNNER_TEMP/rune"
-          git remote add origin https://github.com/anomalyco/rune
-          git fetch -q --depth=1 origin "$RUNE_REV"
-          git checkout -q --detach FETCH_HEAD
-          rustup toolchain install
-          rustup target add x86_64-apple-ios aarch64-apple-ios-sim
-          scripts/ios-app examples/ios-hello --target sim-x86_64
-          app=target/ios/ios-hello/x86_64-apple-ios-sim/debug/ios-hello.app
-          if [ "${{ steps.boot.outcome }}" = success ]; then
-            xcrun simctl install booted "$app"
-            xcrun simctl launch --stdout="$RUNNER_TEMP/hello.out" \
-              --stderr="$RUNNER_TEMP/hello.err" booted dev.rune.ios-hello
-            sleep 30
-            cat "$RUNNER_TEMP/hello.out" "$RUNNER_TEMP/hello.err" || true
-            echo "--- running"
-            xcrun simctl spawn booted launchctl list | grep -i hello || echo "ios-hello is not running"
-            ls ~/Library/Logs/DiagnosticReports 2>/dev/null || true
-            xcrun simctl io booted screenshot "$RUNNER_TEMP/hello.png"
-            sips -Z 844 -s format jpeg "$RUNNER_TEMP/hello.png" --out "$RUNNER_TEMP/hello.jpg" >/dev/null
-            echo "-----BEGIN ios-hello.jpg-----"
-            base64 -b 76 -i "$RUNNER_TEMP/hello.jpg"
-            echo "-----END ios-hello.jpg-----"
-          fi
 
       # Plain git: the repository's Actions policy runs no actions/checkout.
       - name: Check out the commit
@@ -134,35 +48,113 @@ jobs:
           git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
 
-      # As nightly.yml's macOS job gets them: nasm for x86-64 assembly, protoc
-      # for the LiveKit protocol, each checked by hash.
-      - name: Install nasm and protoc
+      - name: Install the pinned Rust toolchain
         run: |
-          tools="$RUNNER_TEMP/tools"
-          mkdir -p "$tools"
-          curl --proto '=https' --tlsv1.2 -sSfL -o "$tools/nasm.zip" \
-            https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
-          echo "0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  $tools/nasm.zip" | shasum -a 256 -c -
-          curl --proto '=https' --tlsv1.2 -sSfL -o "$tools/protoc.zip" \
-            https://github.com/protocolbuffers/protobuf/releases/download/v33.0/protoc-33.0-osx-universal_binary.zip
-          echo "88c0a52f048827d6892cd3403e3ae4181208ab261f93428c86d1736f536a60ec  $tools/protoc.zip" | shasum -a 256 -c -
-          unzip -q "$tools/nasm.zip" -d "$tools/nasm"
-          unzip -q "$tools/protoc.zip" -d "$tools/protoc"
-          chmod +x "$tools/nasm/nasm-2.16.03/nasm" "$tools/protoc/bin/protoc"
-          {
-            echo "NASM=$tools/nasm/nasm-2.16.03/nasm"
-            echo "PROTOC=$tools/protoc/bin/protoc"
-          } >> "$GITHUB_ENV"
-
-      # What doesn't compile for the phone yet, as much of it as one run finds.
-      - name: Check icebreak-mobile for iOS
-        continue-on-error: true
-        timeout-minutes: 45
-        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # Reads rust-toolchain.toml.
           rustup toolchain install
-          rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
-          cargo check --locked --keep-going --target x86_64-apple-ios -p icebreak-mobile
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
-      - name: Disk left
-        if: always()
-        run: df -h /
+      - name: Build for a device
+        run: scripts/build-ios device
+
+      - name: Build for the simulator
+        if: ${{ !cancelled() }}
+        run: scripts/build-ios sim
+
+      - name: Show the bundles
+        if: ${{ !cancelled() }}
+        run: |
+          for app in dist/ios/*/Icebreak.app; do
+            echo "=== $app"
+            du -sh "$app"
+            ls "$app"
+            lipo -info "$app/icebreak-ios"
+            xcrun vtool -show-build "$app/icebreak-ios"
+            codesign -dv "$app" 2>&1 || true
+            plutil -p "$app/Info.plist"
+            # Software codecs a phone build leaves out, by their symbols.
+            for name in x264_ dav1d_; do
+              echo "symbols with $name: $(nm -j "$app/icebreak-ios" | grep -c "^_$name" || true)"
+            done
+          done
+          df -h /
+
+  # A one-off question about the runner, asked by a commit message with
+  # [sim-probe] in it: whether an x86_64 simulator boots, has a Metal device,
+  # and runs Rune's ios-hello. It takes about an hour.
+  simulator-probe:
+    needs: build
+    if: ${{ !cancelled() && contains(github.event.head_commit.message, '[sim-probe]') }}
+    runs-on: [self-hosted, macOS, X64, ci-icebreak-macos-x64]
+    timeout-minutes: 110
+    env:
+      RUNE_REV: 158edb00bcd15de5f28a074ae723ea326960504d
+    steps:
+      # Rune's own script names the Intel simulator target wrongly, so cargo
+      # builds the binary and the script bundles it.
+      - name: Build Rune's ios-hello for the Intel simulator
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          export PATH="$HOME/.cargo/bin:$PATH"
+          git init -q "$RUNNER_TEMP/rune"
+          cd "$RUNNER_TEMP/rune"
+          git remote add origin https://github.com/anomalyco/rune
+          git fetch -q --depth=1 origin "$RUNE_REV"
+          git checkout -q --detach FETCH_HEAD
+          rustup toolchain install
+          rustup target add x86_64-apple-ios
+          IPHONEOS_DEPLOYMENT_TARGET=15.0 cargo build --locked -p ios-hello --target x86_64-apple-ios
+          scripts/ios-app examples/ios-hello --target sim-x86_64 \
+            --binary target/x86_64-apple-ios/debug/ios-hello --out "$RUNNER_TEMP/hello"
+          lipo -info "$RUNNER_TEMP/hello/ios-hello.app/ios-hello"
+
+      - name: Install an x86-64 simulator runtime
+        timeout-minutes: 30
+        run: |
+          xcodebuild -downloadPlatform iOS -architectureVariant universal \
+            | awk 'NR % 200 == 1 || !/Downloading/'
+          xcrun simctl list runtimes
+
+      # The first boot migrates data for a long time on this VM.
+      - name: Boot a simulator
+        timeout-minutes: 60
+        run: |
+          type=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-1[0-9][^)]*' | tail -1)
+          echo "device type: $type"
+          udid=$(xcrun simctl create probe "$type")
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b | awk 'NR % 100 == 1'
+
+      - name: Metal in the simulator
+        timeout-minutes: 5
+        run: |
+          cat > "$RUNNER_TEMP/metal.swift" <<'EOF'
+          import Metal
+          print("simulator Metal device:", MTLCreateSystemDefaultDevice()?.name ?? "none")
+          EOF
+          xcrun -sdk iphonesimulator swiftc -target x86_64-apple-ios15.0-simulator \
+            "$RUNNER_TEMP/metal.swift" -o "$RUNNER_TEMP/metal-sim"
+          xcrun simctl spawn booted "$RUNNER_TEMP/metal-sim"
+
+      - name: Run Rune's ios-hello
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: |
+          xcrun simctl install booted "$RUNNER_TEMP/hello/ios-hello.app"
+          xcrun simctl launch --stdout="$RUNNER_TEMP/hello.out" \
+            --stderr="$RUNNER_TEMP/hello.err" booted dev.rune.ios-hello
+          sleep 30
+          cat "$RUNNER_TEMP/hello.out" "$RUNNER_TEMP/hello.err" || true
+          echo "--- running"
+          xcrun simctl spawn booted launchctl list | grep -i hello || echo "ios-hello is not running"
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null || true
+          xcrun simctl io booted screenshot "$RUNNER_TEMP/hello.png"
+          sips -Z 844 -s format jpeg "$RUNNER_TEMP/hello.png" --out "$RUNNER_TEMP/hello.jpg" >/dev/null
+          echo "-----BEGIN ios-hello.jpg-----"
+          base64 -b 76 -i "$RUNNER_TEMP/hello.jpg"
+          echo "-----END ios-hello.jpg-----"
