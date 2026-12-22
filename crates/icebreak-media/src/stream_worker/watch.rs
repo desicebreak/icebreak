@@ -109,6 +109,9 @@ pub(super) fn watch(
                 repaired: received.repaired,
                 keyframe_requests: received.keyframe_requests,
                 dropped: failures + received.unreadable + received.behind,
+                // Microseconds, never more than ten seconds apart.
+                skew_ms: skew.map(|skew| (skew / 1000) as i32),
+                late: skipped,
             }));
             measured = (now, received);
             decoded = 0;

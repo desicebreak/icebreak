@@ -639,6 +639,10 @@ msgstr "Icebreak kullanılmadığında 10 dakika sonra, Discord'ta gibi"
 msgid "Age-Restricted Channel"
 msgstr "Yaş Sınırlı Kanal"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Aiming for:"
+msgstr "Hedef:"
+
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/friends/header.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs
 msgid "All"
 msgstr "Tümü"
@@ -1711,6 +1715,10 @@ msgstr "Arkadaşlık İsteğini İptal Et"
 msgid "Cancel reply"
 msgstr "Yanıt iptali"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Captured:"
+msgstr "Yakalanan:"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Cards for links, videos and bots under messages. Linked pictures still show."
 msgstr "Mesajların altındaki bağlantılar, videolar ve botlar için kartlar. Bağlantılı resimler hâlâ görünür."
@@ -2055,6 +2063,10 @@ msgstr "{}'yi kapat"
 msgid "Closing the window keeps Icebreak running in the system tray, with any call."
 msgstr "Pencere kapatıldığında Icebreak sisteme eklenmiş olarak devam eder ve her çağrıda çalışır."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Codec:"
+msgstr "Codec:"
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Collapse"
 msgstr "Daralt"
@@ -2158,6 +2170,10 @@ msgstr "Kopyalandı"
 #: crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copied the theme to the clipboard."
 msgstr "Tema panoya kopyalandı."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Copied through memory"
+msgstr "Bellek üzerinden kopyalanıyor"
 
 #: crates/icebreak-rune/src/area/chrome.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-composer/src/link_dialogs.rs crates/icebreak-rune-kit/src/code/chrome.rs crates/icebreak-rune-server-admin/src/server_dialogs/invite.rs crates/icebreak-rune-server-admin/src/server_settings/template.rs crates/icebreak-rune-settings/src/settings/advanced.rs crates/icebreak-rune-settings/src/settings/theme/editor.rs
 msgid "Copy"
@@ -2582,6 +2598,10 @@ msgstr "Onaydan kaldırılıyor..."
 #: crates/icebreak-rune-calls/src/call/dm.rs
 msgid "Decline"
 msgstr "Reddet"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Decoder:"
+msgstr "Kod çözücü:"
 
 #: crates/icebreak-rune-calls/src/call/popups/device.rs
 msgid "DeepFilterNet"
@@ -3191,6 +3211,10 @@ msgstr "Etkin"
 msgid "Encode streams with the GPU"
 msgstr "Akışları GPU ile kodla"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Encoder:"
+msgstr "Kodlayıcı:"
+
 #: crates/icebreak-rune-kit/src/poll.rs crates/icebreak-rune-timeline/src/message_menu.rs
 msgid "End Poll Now"
 msgstr "Anketi Hemen Sonlandır"
@@ -3663,6 +3687,14 @@ msgstr "İletildi"
 msgid "Frame rate"
 msgstr "Kare Hızı"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames dropped:"
+msgstr "Atılan kareler:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Frames skipped (backed up):"
+msgstr "Atlanan kareler (gönderim tıkalı):"
+
 #: crates/icebreak-rune-server-admin/src/server_settings/stickers.rs
 msgid "Free Slots"
 msgstr "Ücretsiz Yuvalar"
@@ -3839,9 +3871,17 @@ msgstr "Ayarlara Git"
 msgid "Got It"
 msgstr "Anladım"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU buffers"
+msgstr "GPU arabellekleri"
+
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "GPU encoding is unavailable for this stream. Using H.264 on the CPU."
 msgstr "Bu akış için GPU kodlaması mevcut değil. CPU'da H.264 kullanılıyor."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "GPU:"
+msgstr "GPU:"
 
 #: crates/icebreak-rune-people/src/name_style.rs
 msgid "Gradient"
@@ -4607,6 +4647,14 @@ msgstr "Tuş Atamaları"
 msgid "Keybinds mute, deafen or talk from any app. Add one, choose what it does, and record its keys."
 msgstr "Her uygulamadan sessiz, sessizleştir veya konuşmak için tuş bağlaması ayarla. Birini ekle, ne yapacağını seç ve tuşları kaydet."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes asked for:"
+msgstr "İstenen anahtar kareler:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Keyframes viewers asked for:"
+msgstr "İzleyicilerin istediği anahtar kareler:"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Kick"
 msgstr "At"
@@ -4655,6 +4703,10 @@ msgstr "Son ping:"
 msgid "Last {weekday} at {time}"
 msgstr "Geçen {weekday} saat {time}"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Late pictures skipped:"
+msgstr "Atlanan geç görüntüler:"
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "Lean"
 msgstr "Tasarruflu"
@@ -4702,6 +4754,10 @@ msgstr "Icebreak'tan ayrılma"
 #: crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Leaving voice..."
 msgstr "Sesden çıkılıyor..."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Left the GPU's path:"
+msgstr "GPU yolundan çıkıldı:"
 
 #: crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/form.rs
 msgid "Less"
@@ -6379,6 +6435,26 @@ msgstr "Genel Görünüm"
 msgid "Packets"
 msgstr "Paketler"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets lost:"
+msgstr "Kaybolan paketler:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets received:"
+msgstr "Alınan paketler:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent to you:"
+msgstr "Sana yeniden gönderilen paketler:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets resent:"
+msgstr "Yeniden gönderilen paketler:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Packets sent:"
+msgstr "Gönderilen paketler:"
+
 #: crates/icebreak-rune-kit/src/form.rs
 msgid "Page {0} of {1}"
 msgstr "Sayfa {0} / {1}"
@@ -6497,9 +6573,17 @@ msgstr "Hangi emojiyi tepki vermek istersiniz?"
 msgid "Picked in the system's dialog"
 msgstr "Sistem penceresinde seçildi"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Picture against sound:"
+msgstr "Sese göre görüntü:"
+
 #: crates/icebreak-rune-kit/src/dialogs.rs
 msgid "Pictures"
 msgstr "Resimler"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Pictures to the window:"
+msgstr "Pencereye giden görüntüler:"
 
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Pin"
@@ -6881,6 +6965,10 @@ msgstr "Arama başlatmaya hazır mısın?"
 msgid "Reason (optional)"
 msgstr "Neden (isteğe bağlı)"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Receiving:"
+msgstr "Alınıyor:"
+
 #: crates/icebreak-rune-people/src/profile_tabs.rs
 msgid "Recent activity"
 msgstr "Son Etkinlik"
@@ -7177,6 +7265,10 @@ msgstr "Varsayılana sıfırla"
 msgid "Resolution"
 msgstr "Çözünürlük"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Resolution:"
+msgstr "Çözünürlük:"
+
 #: crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "RESOLVING INVITE"
 msgstr "Davet Çözümleniyor"
@@ -7344,6 +7436,18 @@ msgstr "Bilim ve Teknoloji"
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "SCREEN"
 msgstr "Ekran"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture didn't start"
+msgstr "Ekran yakalama başlamadı"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture gave no picture"
+msgstr "Ekran yakalama görüntü vermedi"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Screen capture stopped"
+msgstr "Ekran yakalama durdu"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Screen or window"
@@ -7609,6 +7713,10 @@ msgstr "Bu cihaz doğrulanmadan gönderim kilitlidir."
 msgid "Sending..."
 msgstr "Gönderiliyor..."
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Sending:"
+msgstr "Gönderiliyor:"
+
 #: crates/icebreak-rune-timeline/src/report/mod.rs
 msgid "Sending…"
 msgstr "Gönderiliyor…"
@@ -7768,6 +7876,14 @@ msgstr "Oynadığınız oyunu paylaşın"
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Ekranını Paylaş"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound dropped:"
+msgstr "Atılan paylaşılan ses:"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Shared sound waiting:"
+msgstr "Bekleyen paylaşılan ses:"
 
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
@@ -8265,6 +8381,10 @@ msgstr "Birden fazla yayın izlemeye başla"
 msgid "Started by "
 msgstr "Başlangıcı "
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "Starting"
+msgstr "Başlatılıyor"
+
 #: crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Starting and closing"
 msgstr "Başlatma ve kapatma"
@@ -8676,6 +8796,14 @@ msgstr "Profil kartlarını etrafında bazı kişilerin koydukları çerçeveler
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "The frost's light wash over the blur."
 msgstr "Soğuk ışığı bulutun üzerine yayıyor."
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU couldn't convert the picture"
+msgstr "GPU görüntüyü dönüştüremedi"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "The GPU's encoder failed"
+msgstr "GPU kodlayıcısı başarısız oldu"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "The instrument Icebreak's sounds play on."
@@ -9417,7 +9545,7 @@ msgstr "Yok Saymayı Kaldır"
 msgid "Uninstall"
 msgstr "Kurulumu kaldır"
 
-#: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
+#: crates/icebreak-model/src/call_details/stream.rs crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs
 msgid "Unknown"
 msgstr "Bilinmeyen"
 
@@ -10635,6 +10763,10 @@ msgstr "{0}/{1} Artımlı"
 msgid "{0}:{1}:{2} elapsed"
 msgstr "{0}:{1}:{2} geçti"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{0}×{1} at {2} fps"
+msgstr "{2} fps ile {0}×{1}"
+
 #: crates/icebreak-text/src/clock.rs
 msgid "{day} at {time}"
 msgstr "{day} saat {time}"
@@ -10921,6 +11053,14 @@ msgstr "{} üye"
 msgid "{} min"
 msgstr "{} min"
 
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms ahead"
+msgstr "{} ms önde"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} ms behind"
+msgstr "{} ms geride"
+
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new message"
 msgstr "{} yeni mesaj"
@@ -10928,6 +11068,14 @@ msgstr "{} yeni mesaj"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "{} new messages"
 msgstr "{} yeni mesaj"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the CPU"
+msgstr "CPU üzerinde {}"
+
+#: crates/icebreak-model/src/call_details/stream.rs
+msgid "{} on the GPU"
+msgstr "GPU üzerinde {}"
 
 #: crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-timeline/src/message_cards.rs
 msgid "{} Online"

@@ -341,6 +341,7 @@ impl GpuShare {
         match sender.send(frame) {
             Ok(true) => {
                 self.shown.insert(id);
+                self.sink.delivery = Some(Delivery::Buffers);
                 icebreak_model::frames::tell();
             }
             Ok(false) => {}
@@ -364,10 +365,12 @@ impl GpuShare {
         }
         let size = self.sink.preview_size(buffer.width, buffer.height);
         match encoder.snapshot(buffer, size) {
-            Ok(rgba) => self
-                .sink
-                .writer
-                .write(size.0, size.1, |pixels| pixels.copy_from_slice(&rgba)),
+            Ok(rgba) => {
+                self.sink
+                    .writer
+                    .write(size.0, size.1, |pixels| pixels.copy_from_slice(&rgba));
+                self.sink.delivery = Some(Delivery::Copies);
+            }
             Err(error) => tracing::warn!(error = format!("{error:#}"), "no preview read back"),
         }
     }
@@ -445,6 +448,8 @@ impl GpuShare {
             size: (*width, *height),
             kbps: *kbps,
         };
-        report(Report::Sending(video.stats(fps, captured, running)));
+        let mut stats = video.stats(fps, captured, running);
+        self.sink.describe(&mut stats);
+        report(Report::Sending(stats));
     }
 }

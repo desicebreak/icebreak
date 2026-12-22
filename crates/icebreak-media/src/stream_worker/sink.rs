@@ -37,6 +37,12 @@ pub(super) struct Sink {
     /// What's shared ("screen") and its size before it's fitted to the
     /// stream, for the Stream tab.
     pub(super) captured: Option<(&'static str, u32, u32)>,
+    /// For the Stream tab too: why the share left the graphics card's path,
+    /// how the window got the last picture of its preview, and the card
+    /// named beside an encoder whose own name doesn't say.
+    pub(super) left_card: Option<LeftCard>,
+    pub(super) delivery: Option<Delivery>,
+    pub(super) adapter: Option<String>,
 }
 
 /// The encoder a share's pictures go through now.
@@ -117,11 +123,25 @@ impl Video {
             packets: sent.video_packets,
             resent: sent.resent,
             skipped: self.skipped,
+            sound: self.sound.as_ref().map(stream_audio::Capture::levels),
+            // The sink's own, which [`Sink::describe`] adds.
+            left_card: None,
+            preview: None,
         }
     }
 }
 
 impl Sink {
+    /// Adds to `stats` what the share's own path says, beside its sender
+    /// and encoder.
+    pub(super) fn describe(&self, stats: &mut StreamStats) {
+        stats.left_card = self.left_card;
+        stats.preview = self.delivery;
+        if let Some(adapter) = &self.adapter {
+            stats.engine = format!("{} ({adapter})", stats.engine);
+        }
+    }
+
     /// Other applications' sound for `sender`'s stream, as the share asks.
     pub(super) fn stream_sound(&mut self, sender: &StreamSender) -> Option<stream_audio::Capture> {
         if self.sound == StreamAudio::Off {
@@ -246,8 +266,9 @@ impl Sink {
         if let Some(video) = self.video.as_mut()
             && self.streaming
             && video.measured.0.elapsed() >= SENDING_EVERY
-            && let Some(stats) = video.sending(self.fps, self.captured)
+            && let Some(mut stats) = video.sending(self.fps, self.captured)
         {
+            self.describe(&mut stats);
             report(Report::Sending(stats));
         }
         Ok(switch)

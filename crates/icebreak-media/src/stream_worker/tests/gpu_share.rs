@@ -42,6 +42,9 @@ fn sink(frames: &std::path::Path) -> (Sink, channel_sender::Sender<Control>) {
         thumbnail: None,
         lost: None,
         captured: None,
+        left_card: None,
+        delivery: None,
+        adapter: None,
     };
     (sink, controls)
 }
