@@ -16,6 +16,8 @@ pub mod fixtures;
 pub mod frame;
 #[cfg(target_os = "linux")]
 pub mod linux;
+#[cfg(any(all(target_os = "linux", feature = "vaapi"), test))]
+mod signal;
 mod traits;
 
 pub use codec::{Capabilities, Direction, Support, VideoCodec};

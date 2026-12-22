@@ -9,7 +9,8 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use libva::{Display, Surface};
 
-use super::{Unsupported, colour::Signal};
+use super::Unsupported;
+use crate::signal::Signal;
 
 unsafe extern "C" {
     fn ice_va_open(
