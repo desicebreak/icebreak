@@ -314,7 +314,7 @@ fn the_own_streams_preview_runs_only_while_it_shows() {
     frames.set_preview_paused(true);
     let voice = &mut rt.state.client.app.state.voice;
     voice.phase = Phase::Connected;
-    voice.room = Some(room);
+    voice.room = Some(room.clone());
     voice.sharing = Some(Sharing {
         phase: SharePhase::Live,
         resolution: Resolution::default(),
@@ -361,6 +361,27 @@ fn the_own_streams_preview_runs_only_while_it_shows() {
         "the corner shows the stream"
     );
     assert!(!worker.preview_paused(), "shown in the corner");
+
+    // Settings covers the window, the call under it still drawn: nobody
+    // sees the tile, so the worker stops.
+    rt.state.dispatch(Action::Open(room));
+    rt.state.around.focused = true;
+    rt.invalidate();
+    for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(!worker.preview_paused(), "shown in the call");
+    rt.state.settings.open = true;
+    rt.invalidate();
+    rt.frame(1.0 / 60.0);
+    assert!(rt.find("voice/sharing").is_some(), "the call stays drawn");
+    assert!(worker.preview_paused(), "Settings covers the tile");
+    rt.state.settings.open = false;
+    rt.invalidate();
+    for _ in 0..4 {
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(!worker.preview_paused(), "shown again once Settings closes");
 }
 
 /// A stream whose video nothing here decodes says so in its tile, where
