@@ -16,6 +16,8 @@ type SaveData = {
 
 // By message id, in the order saved.
 export const savedMessages = new Map<string, SaveData>();
+// Whether the account ever saved one: Discord refuses to list them before that.
+let everSaved = false;
 // What the client sent: each save, with its due_at, and each removal.
 export const savedRequests: { method: string; channel_id: string; message_id: string; due_at?: string | null }[] = [];
 
@@ -26,6 +28,7 @@ function wireSaved(data: SaveData, origin: string) {
 
 export async function savedMessageRoutes(req: Request, path: string, origin: string, url: URL, method: string): Promise<Response | null> {
   if (method === "GET" && path === "/users/@me/saved-messages") {
+    if (!everSaved) return notFound("Unknown Saved Messages", 10133);
     return json({ results: [...savedMessages.values()].map((data) => wireSaved(data, origin)) });
   }
   const m = path.match(/^\/users\/@me\/saved-messages\/(\d+)\/(\d+)$/);
@@ -48,6 +51,7 @@ export async function savedMessageRoutes(req: Request, path: string, origin: str
       saved_at: held?.saved_at ?? new Date().toISOString(),
       due_at,
     };
+    everSaved = true;
     savedMessages.set(message_id, data);
     const saved = wireSaved(data, origin);
     dispatch("SAVED_MESSAGE_CREATE", saved);

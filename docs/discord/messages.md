@@ -869,8 +869,9 @@ reminder, and its refusal shows in the room. READY doesn't carry them, so
 Icebreak asks `GET /users/@me/saved-messages` when a session starts (a new
 one after a reconnect that couldn't resume, too), since a reminder must be
 waited for whether or not anything shows them, and again if a menu or the
-tab needs a list that didn't come. SAVED_MESSAGE_CREATE and
-SAVED_MESSAGE_DELETE keep it up to date.
+tab needs a list that didn't come. Discord answers 404 with code 10133 for an
+account that never saved a message, which counts as an empty list.
+SAVED_MESSAGE_CREATE and SAVED_MESSAGE_DELETE keep it up to date.
 
 The inbox's For Later tab lists them, the newest saved first, each with its
 author, channel, text and when it is due or since when it is overdue. A

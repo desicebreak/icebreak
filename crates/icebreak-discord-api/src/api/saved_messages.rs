@@ -2,12 +2,20 @@
 
 use super::*;
 
+/// "Unknown Saved Messages": the account has never saved a message.
+const NEVER_SAVED: u64 = 10133;
+
 impl Api {
     /// The account's saved messages, each a saved message object; see "List
     /// Saved Messages" in <https://docs.discord.food/resources/user>.
+    /// Discord refuses an account that never saved one, which has none.
     pub async fn saved_messages(&self) -> Result<Vec<Value>> {
         let request = self.request(Method::GET, "/users/@me/saved-messages");
-        match self.json(request).await?["results"].take() {
+        let mut answer = match self.json(request).await {
+            Err(error) if code(&error) == Some(NEVER_SAVED) => return Ok(Vec::new()),
+            answer => answer?,
+        };
+        match answer["results"].take() {
             Value::Array(items) => Ok(items),
             _ => bail!("could not understand Discord's answer"),
         }
