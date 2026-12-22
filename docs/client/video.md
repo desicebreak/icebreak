@@ -489,7 +489,8 @@ On Android, a watched stream decodes with the phone's hardware, through
   its AHardwareBuffer, with the decoder's crop and colours and the sender's
   orientation. Rune imports it into Vulkan and converts it there
   (`gpu_pictures/android.rs`): no pixel passes through the CPU. A phone whose
-  GPU can't import a decoder's YCbCr buffers shows none.
+  GPU can't import a decoder's YCbCr buffers shows none, and the log says why.
+  The Android emulator is one: its Vulkan gives them no external format.
 - Colours are as on Linux: 8-bit SDR is taken as BT.601 limited, its numbers
   drawn as they are, and HDR is tone mapped.
 - Nothing decodes while nothing shows the stream: with the app behind

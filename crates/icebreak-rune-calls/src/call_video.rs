@@ -78,8 +78,7 @@ impl WindowCallVideo for Window {
         }
         if let Some(frames) = state.video.as_ref().and_then(|video| video.frames.as_ref()) {
             let playback = &self.playback;
-            let on_screen = playback.drawn.get() && playback.visible.get();
-            frames.set_hidden(covered || !(playback.fullscreen || on_screen));
+            frames.set_hidden(covered || !(playback.fullscreen || playback.on_screen()));
         }
     }
 

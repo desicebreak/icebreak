@@ -9,6 +9,7 @@ use anyhow::Result;
 use icebreak_media_hw::{
     Direction,
     android::{self, AudioDecoder, AudioOutput, Choice, Output, VideoDecoder, VideoSetup},
+    display,
     frame::Orientation,
 };
 use icebreak_text::i18n::tr;
@@ -119,8 +120,10 @@ impl File {
         })?;
         let video = tracks.video.ok_or(CANNOT)?;
         let choice = Choice::from_env();
-        if !android::capabilities(choice).has(video.codec, Direction::Decode) {
-            tracing::warn!(codec = ?video.codec, "the phone has no decoder for a video");
+        // A window that can't import a decoder's pictures would show none.
+        let takes = !display::get().is_some_and(|display| !display.gpu);
+        if !takes || !android::capabilities(choice).has(video.codec, Direction::Decode) {
+            tracing::warn!(codec = ?video.codec, takes, "the phone can't show a video");
             return Err(tr("This phone can't play this video."));
         }
         let audio = tracks.audio.filter(|_| sound).map(|track| {

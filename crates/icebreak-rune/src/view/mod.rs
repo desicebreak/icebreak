@@ -37,15 +37,11 @@ use icebreak_rune_plugins_ui::look::Part;
 pub fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     // Set again where this view draws the account's own stream.
     w.call_video.own_drawn.set(false);
-    w.playback.drawn.set(false);
+    w.playback.new_view();
     w.call_video.watched_drawn.borrow_mut().clear();
     let bar = title_bar::plan(w, cx);
     let page = page(w, cx);
     let window = title_bar::wrap(w, cx, bar, page);
-    // A picture taken out of the view says nothing as it goes.
-    if !w.playback.drawn.get() {
-        w.playback.visible.set(false);
-    }
     w.apply_video_visibility();
     window
 }

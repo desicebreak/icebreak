@@ -93,6 +93,26 @@ fn video_and_audio_attachments_show_playback_cards_and_controls() {
     assert!(rt.find(&format!("media/controls/{item}/0")).is_some());
     assert!(rt.find(&format!("media/vol-down/{item}/0")).is_some());
     assert!(rt.find(&format!("media/vol-up/{item}/0")).is_some());
+    // It stays on screen from view to view, as a phone's decoder needs it to:
+    // the timeline builds its rows after the view has returned.
+    for _ in 0..4 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+        assert!(rt.state.playback.on_screen());
+    }
+    // Once no view builds it, it isn't.
+    let gone = Arc::make_mut(&mut rt.state.client.app.state.messages).remove(0);
+    for _ in 0..3 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(!rt.state.playback.on_screen());
+    Arc::make_mut(&mut rt.state.client.app.state.messages).insert(0, gone);
+    for _ in 0..3 {
+        rt.invalidate();
+        rt.frame(1.0 / 60.0);
+    }
+    assert!(rt.state.playback.on_screen());
     press(&mut rt, &format!("media/fullscreen/{item}/0"));
     assert!(rt.find("media/fullscreen-overlay").is_some());
     assert!(rt.find("media/fullscreen-close").is_some());

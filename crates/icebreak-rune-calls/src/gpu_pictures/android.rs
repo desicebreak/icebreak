@@ -39,7 +39,15 @@ pub fn take(frames: &Frames) -> Option<HardwareBufferFrame> {
 pub fn show(frame: HardwareBufferFrame, stream: &mut GpuStream) -> bool {
     match push(frame, stream) {
         Ok(()) => {
-            stream.failing = false;
+            // Rune imports a picture as it draws it, and keeps why it couldn't.
+            match stream.surface.last_error() {
+                // Once a run, not for every picture of it.
+                Some(error) if !std::mem::replace(&mut stream.failing, true) => {
+                    tracing::warn!(%error, "could not draw a GPU picture");
+                }
+                Some(_) => {}
+                None => stream.failing = false,
+            }
             true
         }
         Err(error) => {
