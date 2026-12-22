@@ -190,8 +190,8 @@ frame's last OBU without its size, its trailer after it, and receivers keep
 it so, since DAVE's decryptor reads the frame as it was sealed. Past a
 frame's first 8 packets, the rest are paced at 2.5 times the stream's
 target bitrate, as libwebrtc's pacer sends, or faster when that wouldn't
-send the frame within two frames' time, so a keyframe doesn't hold back the
-frames after it: a 1080p keyframe of 200 packets sent
+send the frame within two frames' time, up to 100 Mbit/s, so a keyframe
+doesn't hold back the frames after it: a 1080p keyframe of 200 packets sent
 at once can overflow buffers on the way, and fills the sender's uplink. A
 frame's packets wait in a queue with when each is due, and go out from a
 branch of their own, so the stream's sound, NACKs and receiver reports are
@@ -233,7 +233,7 @@ camera in a call still resends at once. For 10 s after a viewer last asked
 for a packet again, frames and resends go out at 1.25 times the target
 rather than 2.5: no receiver report counts a packet a resend repairs as lost,
 so this is how the pacer hears that a burst was too much for the path. A
-frame still goes out within two frames' time. An RTCP sender report goes out every
+frame still goes out within two frames' time where 100 Mbit/s does that. An RTCP sender report goes out every
 second.
 
 The share button's menu picks a resolution and a frame rate before sharing.

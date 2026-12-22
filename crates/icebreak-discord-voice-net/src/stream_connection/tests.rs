@@ -169,6 +169,9 @@ fn paces_frames_by_the_target() {
     assert_eq!(pacing_rate(4_000_000, 125, 200_000, 30), 24_000_000);
     // At the cap, a frame of average size at 60 fps.
     assert_eq!(pacing_rate(35_000_000, 250, 73_000, 60), 87_500_000);
+    // A 4K keyframe isn't hurried past 100 Mbit/s, where two frames' time
+    // would take 360.
+    assert_eq!(pacing_rate(20_000_000, 250, 1_500_000, 60), 100_000_000);
 }
 
 #[test]

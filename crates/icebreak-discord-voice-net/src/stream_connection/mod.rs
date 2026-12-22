@@ -84,14 +84,20 @@ const BURST: usize = 8;
 /// time in them a receiver report echoes.
 const ECHOED: usize = 4;
 
+/// The fastest a frame is hurried out to fit in two frames' time. A large
+/// picture's keyframe at 60 fps would otherwise go out at hundreds of
+/// megabits a second, past what buffers on the way hold. Over 2.5 times the
+/// highest cap, so it never slows a frame of ordinary size.
+const MOST_HURRIED: u64 = 100_000_000;
+
 /// The bit/s to pace a frame of `bytes` at, sending `fps` frames a second
 /// at `target` bit/s: `burst` hundredths of the target, which
 /// [`Controller::burst`] says, but fast enough to send the frame within two
-/// frames' time, so a keyframe doesn't hold the frames after it until the
-/// queue before the encoder is full.
+/// frames' time, up to [`MOST_HURRIED`], so a keyframe doesn't hold the frames
+/// after it until the queue before the encoder is full.
 fn pacing_rate(target: u64, burst: u64, bytes: usize, fps: u32) -> u64 {
     let within = bytes as u64 * 8 * u64::from(fps.max(1)) / 2;
-    (target * burst / 100).max(within).max(1)
+    (target * burst / 100).max(within.min(MOST_HURRIED)).max(1)
 }
 
 /// The most of the target that resends take from the encoder, in hundredths:
