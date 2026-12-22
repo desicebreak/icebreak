@@ -177,7 +177,7 @@ fn backs_off_on_loss_and_holds_on_a_little() {
     let before = uplink.target();
     assert_eq!(uplink.busy(1, Some(ms(50)), 10), [None], "4%: holds");
     assert_eq!(uplink.target(), before);
-    assert_eq!(uplink.busy(1, Some(ms(50)), 40), [Some(Reason::Loss)]);
+    assert_eq!(uplink.busy(1, Some(ms(90)), 40), [Some(Reason::Loss)]);
     assert!(
         near(uplink.target(), before * 85 / 100),
         "{}",
@@ -188,6 +188,31 @@ fn backs_off_on_loss_and_holds_on_a_little() {
         [Some(Reason::Loss)],
         "without a round trip too"
     );
+}
+
+#[test]
+fn climbs_back_from_a_burst_lost_on_a_short_round_trip() {
+    let mut uplink = Uplink::new(CAP);
+    uplink.busy(10, Some(ms(5)), 0);
+    let before = uplink.target();
+    // Two thirds lost and no queue: half that is cut, not what didn't arrive.
+    uplink.send(Duration::from_secs(1), before, before / 3);
+    assert_eq!(uplink.report(Some(ms(5)), 172), Some(Reason::Loss));
+    assert!(
+        near(uplink.target(), before * 340 / 512),
+        "{}",
+        uplink.target()
+    );
+    uplink.busy(15, Some(ms(5)), 0);
+    assert!(
+        uplink.target() >= before * 9 / 10,
+        "{} of {before}",
+        uplink.target()
+    );
+    // A path that keeps dropping is cut again each report.
+    let before = uplink.target();
+    uplink.busy(4, Some(ms(5)), 60);
+    assert!(uplink.target() < before * 65 / 100, "{}", uplink.target());
 }
 
 #[test]
