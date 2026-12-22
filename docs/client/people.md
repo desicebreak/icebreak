@@ -4,7 +4,9 @@
 
 A person's row is built from their face (avatar, decoration,
 presence), their name in its style, and a line under it. The
-member list and the DMs build on it.
+member list and the DMs build on it. Presence sits above decorations.
+Online is a solid dot, idle a crescent, Do Not Disturb a minus sign,
+offline a ring, and mobile-only a phone.
 
 - In a channel or group DM, the member list opens beside the chat at
   1000 logical pixels or wider. Below that width it starts closed. The
@@ -12,17 +14,17 @@ member list and the DMs build on it.
   keeps the choice and moves an open list between those two positions.
 - The member list (`crates/icebreak-rune-people/src/members.rs`) shows role groups with
   their counts, the offline section, each member's decoration, nameplate,
-  name style, server tag, role icon, boosting gem, timeout clock and
-  activity line (one's own row shows what this account shares now, the
-  Spotify it follows or the game it found, since Discord's list doesn't
-  send that back, and is made again when that changes); the nameplate
-  and the decoration play under the pointer
-  or while their card is open. Over the list, a server's Activity panel
-  shows the first three cards of Discord's activity feed (what each person
-  plays, listens to or watches, and since when); its eye hides the cards,
-  kept in `layout.toml`, and its arrow opens the whole feed. Under it a
-  note and placeholder rows show while the list loads. The rows fade into
-  the roster when it arrives. The note also reports a failure or an empty
+  display name colours, server tag, role icon, boosting gem, timeout clock
+  and activity line. Role gradients take priority over display name colours.
+  Appearance controls decorations, nameplates, tags and colour treatments.
+  The window requests stills for visible members and asks for moving
+  collectibles on hover when animation is enabled.
+  Above the roster, Activity shows three cards with a member, title, time
+  and artwork. A live presence image takes priority over the feed thumbnail.
+  Select a card to open the profile. The eye saves card visibility across
+  restarts. The arrow expands the feed in a scrollable area that leaves
+  room for the member list. Placeholder rows reserve space while members
+  load. A note reports a failure or an empty
   roster. A Discord server channel's list is sized to everyone in it, a
   line for each row of Discord's list (`AppState::member_rows`), with a
   placeholder row (a face's circle and a name's bar; a circle in a grid or

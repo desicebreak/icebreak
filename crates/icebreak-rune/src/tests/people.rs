@@ -296,3 +296,107 @@ fn friends_header_spans_active_now_and_add_stays_inside_narrow_windows() {
     press(&mut rt, "friends/add-open");
     assert!(rt.find("friends/add-input").is_some());
 }
+
+#[test]
+fn roster_art_obeys_appearance_without_hiding_role_icons() {
+    use icebreak_model::chat::{Nameplate, Picture, Pixels, ServerTag};
+    icebreak_rune_kit::pictures::install();
+    let mut rt = preview();
+    let state = &mut rt.state.client.app.state;
+    let art = Arc::new(Picture {
+        width: 2,
+        height: 2,
+        rgba: Pixels::new(2, 2, vec![255; 16]),
+        animation: None,
+    });
+    state.pictures.insert("sample".into(), art);
+    let members = state.members.as_mut().unwrap().as_mut().unwrap();
+    let person = &mut Arc::make_mut(members)[0];
+    person.nameplate = Some(Nameplate {
+        picture: "sample".into(),
+        colors: Some([0x223344, 0xeeeeff]),
+    });
+    person.decoration = Some("sample".into());
+    person.role_icon = Some("sample".into());
+    person.tag = Some(ServerTag {
+        text: "ART".into(),
+        badge: None,
+        guild: None,
+    });
+    person.bot = true;
+    person.presence = Some(Presence::Mobile);
+    person.timed_out_until = Some(u64::MAX);
+    rt.invalidate();
+    super::settled(&mut rt, "member/plate");
+    assert!(rt.find("member/timeout").is_some());
+    assert!(rt.find("presence/mobile").is_some());
+    for key in [
+        "member/decoration",
+        "member/tag",
+        "member/role",
+        "member/app",
+    ] {
+        assert!(rt.find(key).is_some(), "{key}");
+    }
+    for key in ["decorations", "nameplates", "server_tags"] {
+        rt.state.prefs.put(key, &false);
+    }
+    rt.invalidate();
+    super::settled(&mut rt, "member/role");
+    for key in ["member/decoration", "member/tag", "member/plate"] {
+        assert!(rt.find(key).is_none(), "{key}");
+    }
+}
+
+#[test]
+fn expanding_a_long_activity_feed_leaves_members_reachable() {
+    use icebreak_model::{
+        activity_feed::Kind,
+        chat::{FeedEntry, FeedPerson},
+    };
+    let mut rt = preview();
+    let state = &mut rt.state.client.app.state;
+    let room = state.selected.clone().unwrap();
+    state.activity_people = Some((
+        room,
+        (0..24)
+            .map(|i| FeedPerson {
+                id: format!("person-{i}").into(),
+                name: "Alex".into(),
+                avatar: "".into(),
+            })
+            .collect(),
+    ));
+    state.activity_feed = (0..24)
+        .map(|i| FeedEntry {
+            author: format!("person-{i}").into(),
+            kind: Kind::Game,
+            title: "A game".into(),
+            picture: None,
+            live: true,
+            expires_ms: None,
+            at_ms: 0,
+            hours: None,
+            tracks: None,
+        })
+        .collect();
+    rt.invalidate();
+    super::settled(&mut rt, "activity/head");
+    assert!(rt.find("activity/card/person-2").is_some());
+    assert!(rt.find("activity/card/person-3").is_none());
+    press(&mut rt, "activity/head");
+    assert!(rt.find("activity/card/person-3").is_some());
+    assert!(rt.find("activity/card/person-23").is_none());
+    assert!(rt.find("member/@sam:preview.local").is_some());
+    press(&mut rt, "activity/eye");
+    assert!(rt.find("activity/cards").is_none());
+    assert!(
+        rt.state
+            .prefs
+            .startup_actions()
+            .iter()
+            .any(|a| matches!(a, Action::ActivityCardsHidden(true)))
+    );
+    press(&mut rt, "activity/eye");
+    assert!(rt.find("activity/cards").is_some());
+}

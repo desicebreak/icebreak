@@ -169,28 +169,71 @@ pub fn avatar(
     ring: Color,
 ) -> El {
     let look = &w.look;
-    let mut face = el().size(side, side).child(
+    let face = el().size(side, side).child(
         w.icon(address, side, side / 2.0)
             .unwrap_or_else(|| initials(look, name, side)),
     );
-    if let Some(presence) = presence {
-        let outer = (side * 0.375).clamp(12.0, 18.0);
-        let inner = outer - 4.0;
-        let offset = side - outer + 1.0;
-        face = face.child(
-            el().size(outer, outer)
-                .absolute(offset, offset)
-                .radius(outer / 2.0)
-                .fill(ring)
-                .center()
-                .child(
-                    el().size(inner, inner)
-                        .radius(inner / 2.0)
-                        .fill(presence_color(look, presence)),
-                ),
-        );
-    }
-    face
+    with_presence(face, look, side, presence, ring)
+}
+
+/// Paint presence last so decorations cannot cover it. The cutouts use
+/// the same colour as the ring, including on a transparent avatar.
+pub fn with_presence(
+    face: El,
+    look: &Look,
+    side: f32,
+    presence: Option<Presence>,
+    ring: Color,
+) -> El {
+    let Some(status) = presence else { return face };
+    let d = (side * 0.3125).clamp(8., 14.);
+    let outer = d + 4.;
+    let offset = side - outer + 2.;
+    let ink = presence_color(look, status);
+    let dot = el().size(d, d).radius(d / 2.).fill(ink).center();
+    let mark = match status {
+        Presence::Online => dot,
+        Presence::Idle => dot.key("presence/idle").child(
+            el().absolute(-d * 0.08, -d * 0.08)
+                .size(d * 0.76, d * 0.76)
+                .radius(d / 2.)
+                .fill(ring),
+        ),
+        Presence::DoNotDisturb => dot
+            .key("presence/dnd")
+            .child(el().size(d * 0.66, d * 0.2).radius(d * 0.1).fill(ring)),
+        Presence::Offline => dot
+            .key("presence/offline")
+            .child(el().size(d * 0.5, d * 0.5).radius(d * 0.25).fill(ring)),
+        Presence::Mobile => {
+            let phone = col()
+                .key("presence/mobile")
+                .size(d, d * 1.5)
+                .radius(2.)
+                .fill(ink)
+                .items_center()
+                .pt(d * 0.15)
+                .gap(d * 0.1)
+                .child(el().size(d * 0.7, d * 0.9).radius(1.).fill(ring))
+                .child(el().size(d * 0.2, d * 0.2).radius(d * 0.1).fill(ring));
+            return face.child(
+                el().size(outer, d * 1.5 + 4.)
+                    .absolute(offset, offset - d * 0.5)
+                    .radius(4.)
+                    .fill(ring)
+                    .center()
+                    .child(phone),
+            );
+        }
+    };
+    face.child(
+        el().size(outer, outer)
+            .absolute(offset, offset)
+            .radius(outer / 2.)
+            .fill(ring)
+            .center()
+            .child(mark),
+    )
 }
 
 /// The red pill with a count of mentions.
