@@ -138,7 +138,8 @@ impl Display {
     }
 
     /// Returns the handle of this display.
-    pub(crate) fn handle(&self) -> bindings::VADisplay {
+    // Icebreak: FFmpeg borrows this handle while an Rc keeps the display alive.
+    pub fn handle(&self) -> bindings::VADisplay {
         self.handle
     }
 

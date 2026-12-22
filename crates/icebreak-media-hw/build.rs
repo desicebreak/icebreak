@@ -2,6 +2,23 @@
 //! Rune's compiler, when the `vulkan` feature builds it.
 
 fn main() {
+    if cfg!(feature = "vaapi") && std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+        let file = "src/linux/vaapi/codec.c";
+        println!("cargo::rerun-if-changed={file}");
+        println!("cargo::rerun-if-env-changed=CROS_LIBVA_H_PATH");
+        let mut build = cc::Build::new();
+        if let Some(headers) = std::env::var_os("CROS_LIBVA_H_PATH") {
+            build.include(headers);
+        }
+        for library in ["libavcodec", "libavutil"] {
+            build.includes(
+                pkg_config::probe_library(library)
+                    .expect("FFmpeg headers")
+                    .include_paths,
+            );
+        }
+        build.file(file).compile("icebreak_vaapi");
+    }
     #[cfg(feature = "vulkan")]
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
         compile_convert();
