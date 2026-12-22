@@ -92,9 +92,16 @@ const HOLD: Duration = Duration::from_secs(3);
 /// since, so a path that changes gets a new one.
 const BASELINE: Duration = Duration::from_secs(60);
 
-/// How many times the target the packets a viewer asked for again go out at,
-/// in percent: libwebrtc's pacer's 2.5, as a frame's.
+/// How many times the target a frame's packets, and those a viewer asked for
+/// again, may go out at, in percent: libwebrtc's pacer's 2.5.
 pub(crate) const PACE: u64 = 250;
+
+/// And while the path is dropping packets that are then asked for again, half
+/// that: a burst past what the path carries is what lost them.
+pub(crate) const SLOW_PACE: u64 = PACE / 2;
+
+/// How long the pace stays down after the last packet asked for again.
+const SETTLED: Duration = Duration::from_secs(10);
 
 /// The most a copy put on the wire is assumed to still be on its way: half a
 /// round trip, and no more than this. An Icebreak viewer asks again every 100 ms
@@ -188,6 +195,8 @@ pub struct Controller {
     /// The bit/s the server received when it last backed off, which is what
     /// the uplink carried then, until the target rises well past it.
     capacity: Option<u64>,
+    /// When a viewer last asked for a packet again.
+    repaired: Option<Instant>,
     /// What went out within [`SENDING`], oldest first, video and resends,
     /// and when the first packet did.
     slices: VecDeque<Slice>,

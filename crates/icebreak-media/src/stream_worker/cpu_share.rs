@@ -331,7 +331,9 @@ impl Sink {
                 video.encoder = None;
             }
             let (offers, encoder) = self.offers(width, height)?;
-            let sender = StreamSender::start(server, width, height, self.fps, offers)?;
+            let bits_per_pixel = self.ceiling.bits_per_pixel();
+            let sender =
+                StreamSender::start(server, width, height, self.fps, offers, bits_per_pixel)?;
             let sound = self.stream_sound(&sender);
             let gpu_used =
                 encoder.hardware() || self.video.as_ref().is_some_and(|video| video.gpu_used);
@@ -342,6 +344,7 @@ impl Sink {
                 cpu_fallback: self.video.as_ref().is_some_and(|video| video.cpu_fallback),
                 sound,
                 measured: (Instant::now(), 0),
+                skipped: 0,
             });
         }
         let Some(video) = self.video.as_ref() else {
@@ -380,23 +383,29 @@ impl Sink {
                 Err(error) => return Err(error),
             }
         }
+        let cap = self.cap(width, height);
         let Some(video) = self.video.as_mut() else {
             return Ok(());
         };
         let Some(encoder) = video.encoder.as_mut() else {
             return Ok(());
         };
-        let cap = stream_connection::max_bitrate(height);
         let wanted = (video.sender.target().min(cap.into()) / 1000) as u32;
         let aimed = encoder.bitrate();
         // Not on every wobble, which would churn the rate control.
-        if wanted.abs_diff(aimed) > aimed / 10 {
+        if stream_connection::follows(aimed, wanted, cap / 1000) {
             match encoder.set_bitrate(wanted) {
                 Ok(()) => tracing::debug!(kbps = wanted, "the encoder follows the stream's target"),
                 Err(error) => {
                     tracing::warn!(error = format!("{error:#}"), "could not change the bitrate");
                 }
             }
+        }
+        // Before the keyframe request is taken, so that it waits for a
+        // picture that goes.
+        if video.sender.backed_up() {
+            video.skipped += 1;
+            return Ok(());
         }
         let pts = self.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;
         let keyframe = video.sender.take_keyframe_request();
@@ -457,17 +466,18 @@ impl Sink {
         Ok(encoder)
     }
 
+    /// The most bit/s the share may take at `width` by `height`.
+    fn cap(&self, width: u32, height: u32) -> u32 {
+        stream_connection::max_bitrate(width, height, self.fps, self.ceiling.bits_per_pixel())
+    }
+
     /// An encoder in `codec`, at the stream's target, or what a stream of
-    /// `height` lines starts at before it has one.
+    /// this size starts at before it has one.
     pub(super) fn open(&self, codec: Codec, width: u32, height: u32) -> Result<Encoder> {
+        let cap = self.cap(width, height).into();
         let target = self.video.as_ref().map_or_else(
-            || congestion::start(stream_connection::max_bitrate(height).into()),
-            |video| {
-                video
-                    .sender
-                    .target()
-                    .min(stream_connection::max_bitrate(height).into())
-            },
+            || congestion::start(cap),
+            |video| video.sender.target().min(cap),
         );
         Encoder::new(
             codec,

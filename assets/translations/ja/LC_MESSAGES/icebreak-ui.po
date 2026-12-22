@@ -1477,6 +1477,10 @@ msgstr "バックアップコード"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "バックアップコードは1回しか使用できません。緊急時にアカウントにアクセスするために使用してください！"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "バランス"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "BAN"
@@ -1529,7 +1533,7 @@ msgstr "ここでおしゃべりを始める前に……"
 msgid "Bio"
 msgstr "自己紹介"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "ビットレート"
 
@@ -3591,6 +3595,10 @@ msgstr "エアリエスエフェクトやその他のマイク処理を使用し
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Equalizer APO などを使ってマイクを処理する場合。エコキャンセル、ノイズ除去、自動ゲイン、声の均一化、声のゲートを無効にし、常に音声活動を送信します。プッシュトゥスピーキングは機能します。有効にするとWindowsの効果も動作し、Equalizer APOが必要です。"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "低速な回線向け"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Discord のメッセージ、画像、キャプチャ、通話を開始する接続に使います: http://、socks5://、socks5h://（必要ならログイン情報付き）。通話の音声と映像は経由しません。信頼できるプロキシだけを使ってください。socks5h:// では Discord のアドレスをプロキシが検索するため、ネットワークで名前解決がブロックされていても使えます。空欄の場合は直接接続します。"
@@ -3598,6 +3606,14 @@ msgstr "Discord のメッセージ、画像、キャプチャ、通話を開始�
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "あとで"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "ほとんどの共有向け"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "動きの多い画面向け（回線を多く使います）"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4634,6 +4650,10 @@ msgstr "最近のping："
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "先週の{weekday} {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "軽量"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7751,6 +7771,10 @@ msgstr "画面を共有する"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "共有"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "高精細"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

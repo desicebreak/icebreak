@@ -15,6 +15,9 @@ pub enum Job {
         width: u32,
         height: u32,
         fps: u32,
+        /// The most the share may take from the uplink.
+        #[serde(default)]
+        ceiling: Ceiling,
         /// How hard the encoder works on each frame.
         #[serde(default)]
         effort: Effort,

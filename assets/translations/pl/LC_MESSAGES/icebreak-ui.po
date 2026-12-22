@@ -1481,6 +1481,10 @@ msgstr "Kod zabezpieczeniowy"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Kod zapasowy może być używany tylko raz i służy do szybkiego dostępu do konta w przypadku awarii!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Zrównoważona"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Banuj"
@@ -1533,7 +1537,7 @@ msgstr "By móc tutaj rozmawiać..."
 msgid "Bio"
 msgstr "Dane o użytkowniku"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Prędkość strumienia danych"
 
@@ -3599,6 +3603,10 @@ msgstr "Dla mikrofonu przetwarzanego za pomocą EasyEffects i podobnych. Wyłąc
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Dla mikrofonu przetwarzanego przez Equalizer APO i podobne. Wyłącza odbijanie dźwięku, redukcję szumów, automatyczną regulację głośności, równowagę głosu i bramę głosu, więc aktywność głosu jest cały czas wysyłana. Tryb \"naciśnij i mów\" nadal działa. Włączanie tego pozwala też na uruchomienie efektów systemu Windows, które potrzebuje Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Dla wolnego łącza"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Dla wiadomości, obrazów i captcha Discorda oraz połączeń, od których zaczynają się rozmowy: http://, socks5:// lub socks5h://, z loginem, jeśli jest potrzebny. Dźwięk i obraz rozmowy przez niego nie przechodzą. Używaj tylko proxy, któremu ufasz. Przy socks5h:// adresy Discorda wyszukuje proxy, gdy Twoja sieć blokuje takie zapytania. Puste pole oznacza połączenie bezpośrednie."
@@ -3606,6 +3614,14 @@ msgstr "Dla wiadomości, obrazów i captcha Discorda oraz połączeń, od który
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "Na później"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Do większości udostępnień"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Do ruchu, mocniej obciąża łącze"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4642,6 +4658,10 @@ msgstr "Ostatnie opóźnienie:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "Poprzedni tydzień, {weekday} o {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Oszczędna"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7761,6 +7781,10 @@ msgstr "Udostępnij swój ekran"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Udostępnianie"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Ostra"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

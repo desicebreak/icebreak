@@ -1481,6 +1481,10 @@ msgstr "Код резервного копіювання"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Коди резервного копіювання можна використовувати лише один раз і використовуються для надання екстреного доступу до вашого облікового запису!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Збалансований"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Забанити"
@@ -1533,7 +1537,7 @@ msgstr "Перш ніж ви зможете спілкуватися..."
 msgid "Bio"
 msgstr "Біографія"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Бітрейт"
 
@@ -3599,6 +3603,10 @@ msgstr "Для мікрофону, який обробляється EasyEffects
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Для мікрофону, який обробляється через Equalizer APO та інші. Вимикає ехову компенсацію, підтиск шуму, автоматичне збільшення, рівномірність голосу та двері голосу, тому голосова активність відправляється завжди. Функція \"тільки при натисканні\" все ще працює. Ввімкнення цього режиму дозволяє працювати з ефектами Windows, які потрібні Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Для повільного з’єднання"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Для повідомлень, зображень, каптч Discord і з'єднань, з яких починаються виклики: http://, socks5:// або socks5h://, за потреби з логіном. Звук і відео виклику через нього не йдуть. Користуйтеся лише проксі, якому довіряєте. Із socks5h:// адреси Discord визначає проксі: це допоможе, якщо ваша мережа блокує такі запити. Якщо порожньо, з'єднання пряме."
@@ -3606,6 +3614,14 @@ msgstr "Для повідомлень, зображень, каптч Discord і
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "На потім"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Для більшості трансляцій"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Для руху, з більшим навантаженням на з’єднання"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4642,6 +4658,10 @@ msgstr "Останній ping:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "Минулого тижня, {weekday} о {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Ощадний"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7761,6 +7781,10 @@ msgstr "Почати демонстрацію екрану"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Пропозиції щодо"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Чіткий"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

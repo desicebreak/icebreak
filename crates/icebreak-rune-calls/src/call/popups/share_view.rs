@@ -2,7 +2,7 @@
 //! settings' rows and the Go Live or Switch button, which stay in view;
 //! the open setting's choices beside the menu.
 
-use icebreak_model::voice::{StreamAudio, StreamQuality};
+use icebreak_model::voice::{Ceiling, StreamAudio, StreamQuality};
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, ScrollSpec, SurfaceFit, col, el, row, text};
 
@@ -12,6 +12,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     look::{Look, type_},
+    ui::call::ceiling,
     widgets::{Kind, button, line},
     window::Window,
 };
@@ -37,6 +38,7 @@ fn key_of(setting: Setting) -> &'static str {
         Setting::Audio => "call/share-audio",
         Setting::Resolution => "call/share-resolution",
         Setting::FrameRate => "call/share-fps",
+        Setting::Bitrate => "call/share-bitrate",
     }
 }
 
@@ -163,6 +165,7 @@ pub fn menu(w: &Window, share: &Share) -> El {
             Setting::Audio => tr("Audio"),
             Setting::Resolution => tr("Resolution"),
             Setting::FrameRate => tr("Frame rate"),
+            Setting::Bitrate => tr("Bitrate"),
         };
         let next = (setting != Setting::Audio || share.side != Some(setting)).then_some(setting);
         settings = settings.child(
@@ -284,6 +287,19 @@ pub fn side_list(w: &Window, share: &Share) -> Option<El> {
                     None,
                     Some(fps == share.quality.fps),
                     Some(move |w: &mut Window| event(w, Event::Fps(fps))),
+                ));
+            }
+        }
+        Setting::Bitrate => {
+            for (at, choice) in Ceiling::ALL.into_iter().enumerate() {
+                let (name, hint) = ceiling(choice);
+                rows = rows.child(popup_row(
+                    look,
+                    format!("call/share-bitrate/{at}"),
+                    tr(name),
+                    Some(tr(hint).to_owned()),
+                    Some(choice == share.quality.ceiling),
+                    Some(move |w: &mut Window| event(w, Event::Bitrate(choice))),
                 ));
             }
         }

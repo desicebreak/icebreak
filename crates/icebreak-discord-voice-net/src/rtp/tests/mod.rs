@@ -4,6 +4,7 @@ use crate::congestion::PACE;
 
 mod an_audio_packet_takes;
 mod describes_receiver;
+mod paces_at_the_cap;
 mod reads_the_video;
 mod reads_vp9;
 
@@ -314,13 +315,14 @@ fn counts_a_packet_that_came_late_as_arrived() {
 #[test]
 fn remembers_the_arrivals_near_the_highest() {
     let mut arrived = Arrived::default();
-    assert!(arrived.note(3000));
-    assert!(!arrived.note(3000), "a duplicate");
-    assert!(arrived.note(2999), "out of order, and new");
+    let top = ARRIVED + 1000;
+    assert!(arrived.note(top));
+    assert!(!arrived.note(top), "a duplicate");
+    assert!(arrived.note(top - 1), "out of order, and new");
     assert_eq!(arrived.count, 2);
     // Older than what's remembered: it can't be told from a packet counted
     // when it first came, so it isn't counted again.
-    assert!(!arrived.note(3000 - ARRIVED));
+    assert!(!arrived.note(top - ARRIVED));
     assert_eq!(arrived.count, 2);
     // A window that moves keeps what it holds, across a word's worth of it.
     let mut arrived = Arrived::default();

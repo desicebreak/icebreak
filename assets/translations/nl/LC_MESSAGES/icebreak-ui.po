@@ -1479,6 +1479,10 @@ msgstr "Backup code"
 msgid "Backup codes can only be used one time each and are for emergency access to your account!"
 msgstr "Backup codes kunnen slechts één keer worden gebruikt en dienen als emergency-toegang tot je account!"
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Balanced"
+msgstr "Gebalanceerd"
+
 #: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/person_dialog.rs
 msgid "Ban"
 msgstr "Verbannen"
@@ -1531,7 +1535,7 @@ msgstr "Voordat je hier kunt praten..."
 msgid "Bio"
 msgstr "Bio"
 
-#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/video.rs
 msgid "Bitrate"
 msgstr "Bitsnelheid"
 
@@ -3595,6 +3599,10 @@ msgstr "Voor een microfoon die je verwerkt met EasyEffects enz. De echolag, lawa
 msgid "For a mic you process with Equalizer APO and the like. Turns off echo cancellation, noise suppression, automatic gain, evening out your voice and the voice gate, so voice activity sends all the time. Push to talk still works. Turning it on also lets Windows' effects run, which Equalizer APO needs."
 msgstr "Voor een microfoon die verwerkt met Equalizer APO en dergelijke. De echolast, lawaaivermindering, automatische geluidstoevoeging, geluidsgelijkheid en de stemgat worden uitgeschakeld, zodat stemactiviteit altijd wordt doorgestuurd. Push-to-talk werkt nog steeds. Als het aangezet is, draait Windows' effecten ook, die nodig zijn voor Equalizer APO."
 
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For a slow connection"
+msgstr "Voor een trage verbinding"
+
 #: crates/icebreak-discord-text/src/network/settings.rs
 msgid "For Discord's messages, pictures, captchas and the connections calls start with: http://, socks5:// or socks5h://, with a login if it needs one. A call's sound and video don't go through it. Use only a proxy you trust. socks5h:// lets the proxy look up Discord's addresses, where your network's lookups are blocked. Empty connects directly."
 msgstr "Voor Discords berichten, afbeeldingen, captcha's en de verbindingen waarmee gesprekken beginnen: http://, socks5:// of socks5h://, met een login als dat nodig is. Het geluid en beeld van een gesprek gaan er niet doorheen. Gebruik alleen een proxy die je vertrouwt. Met socks5h:// zoekt de proxy de adressen van Discord op, als je netwerk dat blokkeert. Leeg maakt direct verbinding."
@@ -3602,6 +3610,14 @@ msgstr "Voor Discords berichten, afbeeldingen, captcha's en de verbindingen waar
 #: crates/icebreak-rune-nav/src/inbox.rs
 msgid "For Later"
 msgstr "Voor later"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For most sharing"
+msgstr "Voor het meeste delen"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "For motion, using more of the connection"
+msgstr "Voor beweging, gebruikt meer van de verbinding"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
@@ -4638,6 +4654,10 @@ msgstr "Laatste ping:"
 #: crates/icebreak-text/src/clock.rs
 msgid "Last {weekday} at {time}"
 msgstr "Afgelopen {weekday} om {time}"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Lean"
+msgstr "Zuinig"
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
@@ -7756,6 +7776,10 @@ msgstr "Deel je scherm"
 #: crates/icebreak-rune-calls/src/call/details.rs crates/icebreak-rune-kit/src/ui/settings.rs
 msgid "Sharing"
 msgstr "Delen"
+
+#: crates/icebreak-rune-kit/src/ui/call.rs
+msgid "Sharp"
+msgstr "Scherp"
 
 #: crates/icebreak-rune-calls/src/call/popups/share_view.rs
 msgid "Sharper, at twice the CPU"

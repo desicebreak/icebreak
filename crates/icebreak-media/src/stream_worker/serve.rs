@@ -107,6 +107,9 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
         }
         stopper.store(true, Ordering::Relaxed);
     });
+    // While it shares or watches, Windows must not park this process, and its
+    // timer has to wake the pacing every millisecond rather than every 15.6.
+    let _full_speed = icebreak_audio::audio_io::FullSpeed::hold();
     let result = job.and_then(|job| match job {
         Job::Share {
             source,
@@ -116,6 +119,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
             width,
             height,
             fps,
+            ceiling,
             effort,
             hardware,
             gpu_effort,
@@ -142,6 +146,7 @@ pub(super) fn serve(mut input: Box<dyn BufRead + Send>, report: &mut dyn FnMut(R
                 video: None,
                 bounds: (width, height),
                 fps,
+                ceiling,
                 #[cfg(not(target_os = "linux"))]
                 effort,
                 #[cfg(not(target_os = "linux"))]
