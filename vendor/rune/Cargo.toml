@@ -561,3 +561,7 @@ single_range_in_vec_init = "allow"
 too_many_arguments = "allow"
 type_complexity = "allow"
 wrong_self_convention = "allow"
+
+[package.metadata.cargo-machete]
+# Named by the features above; only the tests left out of this copy use them.
+ignored = ["procwatch", "rune-cpu-boot"]
