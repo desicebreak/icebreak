@@ -153,7 +153,7 @@ sed -n 's|^src/||p' "$work/read.txt" | sort -u | while read -r file; do
   cp "$src/$file" "$here/ffmpeg/$file"
 done
 cp "$src"/{COPYING.LGPLv2.1,LICENSE.md,CREDITS,VERSION} "$here/ffmpeg/"
-for change in "$here"/patches/*.patch; do
+for change in "$here"/patches/*.patch "$root/nix/vaapi-bitrate-without-idr.patch"; do
   patch -s -d "$here/ffmpeg" -p1 < "$change"
 done
 # Headers from outside FFmpeg: NVIDIA's loader, the AMF headers the Windows

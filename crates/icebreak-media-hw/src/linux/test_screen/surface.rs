@@ -2,7 +2,7 @@
 
 use std::{rc::Rc, sync::Arc};
 
-use cros_codecs::libva::{self, Display, Image, UsageHint};
+use libva::{self, Display, Image, UsageHint};
 
 use super::{HEIGHT, QUARTERS, WIDTH, quarter};
 use crate::frame::{DRM_FORMAT_XRGB8888, DmabufBuffer, DmabufPlane};
