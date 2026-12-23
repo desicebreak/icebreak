@@ -37,7 +37,7 @@ def fill(device, field, words):
     time.sleep(1)
     device.chord(KEY_CTRL, KEY_A)
     device.type_text(words)
-    if field != 'password':
+    if field not in ('password', 'token'):
         until(f'{words!r} in the {field} field',
               lambda: (device.find(key) or {}).get('text') == words, 30, 1)
 

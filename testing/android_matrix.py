@@ -148,12 +148,18 @@ def link_discord(device):
     device.tap(device.scroll_to('the Discord section', 'settings/nav/discord', above=.85))
     device.wait("Discord's way in", 'signin/account')
     device.shot('matrix-link-discord', settle=3)
-    device.tap(device.scroll_to('the token field', 'signin/token', above=.95))
-    steps.keyboard(device)
-    device.type_text(DISCORD_TOKEN)
-    # The keyboard's Go links.
-    device.key(66)
-    device.wait('the linked page', 'settings/discord/unlink/button', 120)
+    # A slow emulator drops characters, and a hidden field doesn't show which:
+    # the fake refuses the token then, and it's typed again.
+    for left in reversed(range(3)):
+        steps.fill(device, 'token', DISCORD_TOKEN)
+        # The keyboard's Go links.
+        device.key(66)
+        try:
+            device.wait('the linked page', 'settings/discord/unlink/button', 60)
+            break
+        except Failure:
+            if not left or not device.find('signin/token'):
+                raise
     device.shot('matrix-discord-linked', settle=3)
     device.key(KEY_BACK)
     device.wait('the list of sections', 'settings/nav/appearance')
