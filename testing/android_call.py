@@ -134,8 +134,14 @@ def press(device, button):
 
 
 def shade(device, name):
-    device.shell('cmd', 'statusbar', 'expand-notifications')
-    device.shot(name, settle=2)
+    def opened():
+        # Android ignores this while the shade is still closing.
+        device.shell('cmd', 'statusbar', 'expand-notifications')
+        time.sleep(2)
+        return device.hang_up_button()
+
+    until('the shade with the call\'s notification', opened, 40, 1)
+    device.shot(name, settle=0)
 
 
 def close_shade(device):
