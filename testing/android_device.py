@@ -59,6 +59,17 @@ KEY_ROWS = (('qwertyuiop', 55, 1690), ('asdfghjkl', 108, 1850), ('zxcvbnm', 216,
 KEY_PITCH, SPACE_BAR, RETURN_KEY = 108, (540, 2180), (995, 2180)
 # What adb says when its connection to the emulator is gone, before it does anything.
 LOST = (b'error: device offline', f"device '{SERIAL}' not found".encode(), b'no devices/emulators found')
+# What only reads the device, so is safe to ask again where the connection went
+# while it ran: adb then exits with 255 and says nothing.
+READS = ('dumpsys', 'cat', 'getprop', 'pidof', 'ls', 'getconf')
+
+
+def lost(arguments, done):
+    """Whether `done` is of a command that adb lost and can be given again."""
+    if any(words in done.stderr for words in LOST):
+        return True
+    command = ' '.join(arguments[1:]) if arguments[:1] == ('shell',) else ''
+    return done.returncode == 255 and not done.stderr.strip() and command.startswith(READS)
 
 
 class Failure(Exception):
@@ -169,7 +180,7 @@ class Device:
 
     def adb(self, *arguments, check=True, timeout=120):
         done = self.run_adb(*arguments, timeout=timeout)
-        if done.returncode and self.links and any(lost in done.stderr for lost in LOST):
+        if done.returncode and self.links and lost(arguments, done):
             self.relink()
             done = self.run_adb(*arguments, timeout=timeout)
         if check and done.returncode:

@@ -154,6 +154,19 @@ def microphone_failures(device):
     return (device.out / 'logcat.txt').read_bytes().count(b'pcm_readi failed')
 
 
+def recorded(device):
+    """What Android last noted of the app's recording: it goes on, and isn't
+    silenced, as that of an app without the right service is."""
+    uid = re.search(r'(?:appId|userId)=(\d+)', device.shell('dumpsys', 'package', PACKAGE))[1]
+    audio = device.shell('dumpsys', 'audio')
+    noted = re.findall(rf'\brec (\w+) [^\n]*\buid:{uid}\b([^\n]*)', audio)
+    if not noted:
+        (device.out / 'audio.txt').write_text(audio)
+        raise Failure('Android notes no recording of the app')
+    event, rest = noted[-1]
+    return event in ('start', 'update') and 'not silenced' in rest
+
+
 def voice_while_locked(device):
     """Locks the screen; the voice packets the fake has in 20 s. None is a
     failure, unless the emulator's microphone was the one to fail."""
@@ -164,6 +177,8 @@ def voice_while_locked(device):
     time.sleep(20)
     holding(device, 'with the screen locked')
     state(device, 'still in the call when locked', channel=LOUNGE, self_mute=False)
+    if not recorded(device):
+        raise Failure('Android silenced or stopped the microphone while the screen was locked')
     packets = heard(device) - before
     if not packets and microphone_failures(device) == failures:
         raise Failure('no voice reached the fake while the screen was locked')
@@ -194,7 +209,10 @@ def in_the_background(device, report):
             break
         print('test-android: the emulator\'s microphone failed; opening it again', flush=True)
     else:
-        raise Failure('the emulator\'s microphone failed three times: no voice while the screen was locked')
+        # Its driver gives nothing for the rest of some runs. Android let the
+        # app record all along, which is what the locked screen puts in doubt.
+        print('test-android: the emulator\'s microphone stayed dead; no voice packets were counted '
+              'with the screen locked', flush=True)
     device.shell('wm', 'dismiss-keyguard')
     close_shade(device)
 
