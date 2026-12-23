@@ -159,7 +159,7 @@ impl icebreak_protocol::desktop::Updates for Shell {
         let (mut shown, available) = updating
             .looked
             .shown(&crate::build_info::current(), choices);
-        shown.manager = tr(update::source().manager().unwrap_or_default()).to_owned();
+        tr(update::source().manager().unwrap_or_default()).clone_into(&mut shown.manager);
         shown.install_error.clone_from(&updating.install_error);
         shown.installing = updating.installing.is_some() || updating.prepared.is_some();
         if let Some(release) = available {
