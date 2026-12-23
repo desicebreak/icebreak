@@ -8,7 +8,8 @@ today, and nothing decodes them on the CPU but VP8 on Windows: a stream
 nothing here decodes plays only its sound. On Linux the cameras in Discord
 calls decode that way too ([everyone else's
 cameras](#everyone-elses-cameras-on-linux)), with VP8 on the CPU where the
-GPU has no decoder for it. What still runs on the CPU is listed under
+GPU has no decoder for it, and so do [video files](#video-files-on-linux) in
+chat, with the CPU for what the GPU can't take. What still runs on the CPU is listed under
 [Still on the CPU](#still-on-the-cpu).
 
 [`crates/icebreak-media-hw`](../../crates/icebreak-media-hw) holds what isn't
@@ -505,6 +506,48 @@ once on each GPU `LIBVA_DRIVER_NAME` names (but NVIDIA's), and
 `a_camera_in_a_call_decodes_on_the_gpu` runs a call with a camera against the
 fake Discord through the camera worker, once for each GPU.
 
+## Video files on Linux
+
+A video attached to a message (MP4, MOV, WebM or MKV) plays in the stream
+worker (`Job::Play`, `video_player`), which ends when playing stops and takes
+the driver's memory with it. Where the window draws with a GPU, the pictures
+decode there through VA-API and reach the window as DMA-BUFs, as a watched
+stream's do, each with the time it shows at:
+
+- `native/video.c` demuxes with FFmpeg as the file downloads, moves in it and
+  decodes its sound, for both decoders. For the GPU it hands over the
+  pictures' packets (`video_packets.c`), which `VaapiFileDecoder` gives to
+  FFmpeg's VA-API decoders, set up by the file's own parameters. Every
+  picture comes out, in display order, however the file reorders them.
+- Play waits for nothing new. The CPU decodes the first picture alone; then
+  the driver opens on a thread of its own (NVIDIA's takes half a second or
+  more) while the CPU plays on. Once it says it decodes the codec and depth, the GPU takes over:
+  at once, from the keyframe before, where that is little to decode again (up
+  to 200 million pixels) and what the CPU showed is left out; else from the
+  next keyframe, after the CPU's pictures before it. A video with one
+  keyframe that the driver opens too late for stays on the CPU until moved
+  in. HEVC, which nothing here decodes on the CPU, waits for the GPU.
+- Colours are the file's: its matrix, range and transfer, and BT.709 for HD
+  or BT.601 below it where it names no matrix. HDR is tone mapped as a
+  watched HDR stream is. The window turns the picture as the file's display
+  matrix says.
+- The CPU decodes what the GPU can't: a codec or depth it lacks (VP9 on
+  NVIDIA, VP8 on Intel's Gen12, 10-bit H264), 4:2:2, 4:4:4 and transparency,
+  a window drawing on the CPU, or a GPU whose pictures the window doesn't
+  import. A driver that fails partway hands back to the CPU, which goes on
+  from the same time. A video nothing can decode, such as HEVC on a GPU that
+  doesn't take it (NVIDIA takes none under 144 pixels high), says Icebreak
+  can't play it.
+- While nothing shows the video for half a second (scrolled away, Settings or
+  the image viewer over it, or a window the system stops drawing), no picture
+  is decoded and the sound plays on; shown again, the pictures take up where
+  the sound is. A window that only lost focus still shows it.
+
+GIF-like videos, posters and thumbnails decode on the CPU.
+`video_player/pictures/gpu/tests.rs` holds the GPU's pictures, their times and
+order against the CPU's and FFmpeg's on each GPU, and
+`gpu_pictures/video_tests.rs` checks their colours as drawn.
+
 ## X11 and the test pattern
 
 Outside Wayland a share takes the X server's pictures (`linux::x11`): the
@@ -589,7 +632,8 @@ pictures decode on the CPU.
   FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video/cpu_cameras.rs`). On Linux, VP8 alone, where the GPU has no
   decoder for it (above).
-- Video files (`native/video.c`), but on Android.
+- Video files (`native/video.c`) off Linux and Android, and on Linux what
+  the GPU can't decode ([video files](#video-files-on-linux)).
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
 - macOS, iOS and Windows ARM64, which have no GPU decoding yet. iOS decodes

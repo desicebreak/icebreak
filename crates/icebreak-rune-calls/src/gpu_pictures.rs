@@ -119,3 +119,5 @@ fn push(frame: DmabufFrame, stream: &mut GpuStream) -> Result<(), String> {
 mod colour_tests;
 #[cfg(test)]
 mod hdr_tests;
+#[cfg(all(test, target_os = "linux"))]
+mod video_tests;

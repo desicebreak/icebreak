@@ -58,7 +58,16 @@ const char* ice_va_refused(const IceCodec* c) {
     return c->refused;
 }
 
-static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, int fps, int kbps) {
+/* The most surfaces a video file's pictures are held in beyond what the
+ * stream itself keeps: the player's queue, the window's and the one in hand. */
+enum { FILE_EXTRA_FRAMES = 12 };
+/* The widest or tallest picture a video file may decode into. */
+enum { FILE_MAX_SIDE = 8192 };
+
+/* With `parameters`, a video file's decoder: its container sets it up, its
+ * packets carry their times, and every picture comes out, in display order. */
+static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, int fps, int kbps,
+                const AVCodecParameters* parameters) {
     const AVCodec* codec = w ? avcodec_find_encoder_by_name(name) : avcodec_find_decoder_by_name(name);
     if (!codec)
         return AVERROR(ENOSYS);
@@ -67,6 +76,12 @@ static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, 
     c->picture = av_frame_alloc();
     if (!ctx || !c->packet || !c->picture)
         return AVERROR(ENOMEM);
+    if (parameters) {
+        int err = avcodec_parameters_to_context(ctx, parameters);
+        if (err < 0)
+            return err;
+        ctx->max_pixels = (int64_t)FILE_MAX_SIDE * FILE_MAX_SIDE;
+    }
     ctx->hw_device_ctx = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_VAAPI);
     if (!ctx->hw_device_ctx)
         return AVERROR(ENOMEM);
@@ -76,11 +91,13 @@ static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, 
     if (err < 0)
         return err;
     ctx->thread_count = 1;
-    ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
+    /* A file's pictures may come in another order than its packets. */
+    if (!parameters)
+        ctx->flags |= AV_CODEC_FLAG_LOW_DELAY;
     if (!w) {
         ctx->get_format = choose;
         ctx->opaque = c;
-        ctx->extra_hw_frames = 5;
+        ctx->extra_hw_frames = parameters ? FILE_EXTRA_FRAMES : 5;
     } else {
         ctx->hw_frames_ctx = av_hwframe_ctx_alloc(ctx->hw_device_ctx);
         if (!ctx->hw_frames_ctx)
@@ -109,11 +126,12 @@ static int init(IceCodec* c, VADisplay display, const char* name, int w, int h, 
     return avcodec_open2(ctx, codec, NULL);
 }
 
-int ice_va_open(IceCodec** out, VADisplay display, const char* name, int w, int h, int fps, int kbps) {
+int ice_va_open(IceCodec** out, VADisplay display, const char* name, int w, int h, int fps, int kbps,
+                const AVCodecParameters* parameters) {
     IceCodec* c = av_mallocz(sizeof(*c));
     if (!c)
         return AVERROR(ENOMEM);
-    int err = init(c, display, name, w, h, fps, kbps);
+    int err = init(c, display, name, w, h, fps, kbps, parameters);
     if (err < 0)
         ice_va_close(c);
     else
@@ -140,6 +158,38 @@ static void signal_of(const AVFrame* frame, IceSignal* signal) {
         if (mastering->has_luminance && mastering->max_luminance.den > 0)
             signal->mastering_peak = av_clip(av_q2d(mastering->max_luminance), 0, 10000);
     }
+}
+
+/* Gives the caller the decoded `frame`, if it is a picture the window can
+ * show, and frees it otherwise. */
+static int hand_out(IceCodec* c, AVFrame* last, AVFrame** out, uint32_t* surface, uint32_t* dims, int* changed,
+                    IceSignal* signal) {
+    AVHWFramesContext* pool = last->hw_frames_ctx ? (void*)last->hw_frames_ctx->data : NULL;
+    if (pool && pool->sw_format != AV_PIX_FMT_NV12 && pool->sw_format != AV_PIX_FMT_P010)
+        c->refused = av_get_pix_fmt_name(pool->sw_format);
+    if (!pool || c->refused || last->format != AV_PIX_FMT_VAAPI || last->width <= 0 || last->height <= 0 ||
+        last->width > pool->width || last->height > pool->height) {
+        av_frame_free(&last);
+        return AVERROR(ENOTSUP);
+    }
+    *changed = !c->generation || c->generation->data != last->hw_frames_ctx->data;
+    if (*changed) {
+        av_buffer_unref(&c->generation);
+        c->generation = av_buffer_ref(last->hw_frames_ctx);
+        if (!c->generation) {
+            av_frame_free(&last);
+            return AVERROR(ENOMEM);
+        }
+    }
+    signal_of(last, signal);
+    signal->ten_bit = pool->sw_format == AV_PIX_FMT_P010;
+    *surface = (uintptr_t)last->data[3];
+    dims[0] = last->width;
+    dims[1] = last->height;
+    dims[2] = pool->width;
+    dims[3] = pool->height;
+    *out = last;
+    return 1;
 }
 
 /* One complete RTP access unit. FFmpeg needs zero padding beyond the
@@ -176,32 +226,7 @@ int ice_va_decode(IceCodec* c, const uint8_t* bytes, int len, AVFrame** out, uin
     }
     if (!last)
         return c->refused ? AVERROR(ENOTSUP) : 0;
-    AVHWFramesContext* pool = last->hw_frames_ctx ? (void*)last->hw_frames_ctx->data : NULL;
-    if (pool && pool->sw_format != AV_PIX_FMT_NV12 && pool->sw_format != AV_PIX_FMT_P010)
-        c->refused = av_get_pix_fmt_name(pool->sw_format);
-    if (!pool || c->refused || last->format != AV_PIX_FMT_VAAPI || last->width <= 0 || last->height <= 0 ||
-        last->width > pool->width || last->height > pool->height) {
-        av_frame_free(&last);
-        return AVERROR(ENOTSUP);
-    }
-    *changed = !c->generation || c->generation->data != last->hw_frames_ctx->data;
-    if (*changed) {
-        av_buffer_unref(&c->generation);
-        c->generation = av_buffer_ref(last->hw_frames_ctx);
-        if (!c->generation) {
-            av_frame_free(&last);
-            return AVERROR(ENOMEM);
-        }
-    }
-    signal_of(last, signal);
-    signal->ten_bit = pool->sw_format == AV_PIX_FMT_P010;
-    *surface = (uintptr_t)last->data[3];
-    dims[0] = last->width;
-    dims[1] = last->height;
-    dims[2] = pool->width;
-    dims[3] = pool->height;
-    *out = last;
-    return 1;
+    return hand_out(c, last, out, surface, dims, changed, signal);
 }
 
 int ice_va_input(IceCodec* c, uint32_t* surface) {
@@ -234,4 +259,41 @@ int ice_va_encode(IceCodec* c, int key, const uint8_t** data) {
         return err;
     *data = c->packet->data;
     return c->packet->size;
+}
+
+/* A video file's next packet, or none to drain the decoder at its end. A
+ * damaged packet is skipped, as the CPU's decoder skips one. */
+int ice_va_send(IceCodec* c, const AVPacket* packet) {
+    c->refused = NULL;
+    int err = avcodec_send_packet(c->ctx, packet);
+    if (c->refused)
+        return AVERROR(ENOTSUP);
+    return err == AVERROR_INVALIDDATA ? 0 : err;
+}
+
+/* The next picture of a video file, with its time in the packets' units: 1
+ * with one, 0 when the decoder wants a packet, 2 once drained. */
+int ice_va_receive(IceCodec* c, AVFrame** out, uint32_t* surface, uint32_t* dims, int* changed, IceSignal* signal,
+                   int64_t* pts) {
+    c->refused = NULL;
+    av_frame_unref(c->picture);
+    int err = avcodec_receive_frame(c->ctx, c->picture);
+    if (c->refused)
+        return AVERROR(ENOTSUP);
+    if (err == AVERROR(EAGAIN) || err == AVERROR_INVALIDDATA)
+        return 0;
+    if (err == AVERROR_EOF)
+        return 2;
+    if (err < 0)
+        return err;
+    AVFrame* frame = av_frame_alloc();
+    if (!frame)
+        return AVERROR(ENOMEM);
+    av_frame_move_ref(frame, c->picture);
+    *pts = frame->best_effort_timestamp;
+    return hand_out(c, frame, out, surface, dims, changed, signal);
+}
+
+void ice_va_flush(IceCodec* c) {
+    avcodec_flush_buffers(c->ctx);
 }

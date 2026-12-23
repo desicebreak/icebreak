@@ -62,32 +62,15 @@ enum Layout {
     P010,
 }
 
-/// The picture in buffer `id`, read back through VA-API: its shown
-/// 320 by `height` rows of `layout`, hashed with FNV-1a 64.
+/// The picture in buffer `id`, read back through VA-API and hashed: its
+/// shown 320 by `height` rows of `layout`.
 fn hash_of(decoder: &VaapiDecoder, id: u64, height: usize, layout: Layout) -> u64 {
-    let (fourcc, bytes_across) = match layout {
-        Layout::Nv12 => (VA_FOURCC_NV12, 320),
-        Layout::P010 => (libva::VA_FOURCC_P010, 640),
+    let fourcc = match layout {
+        Layout::Nv12 => crate::frame::DRM_FORMAT_NV12,
+        Layout::P010 => crate::frame::DRM_FORMAT_P010,
     };
     let (display, surface) = decoder.pool().surface(id).unwrap();
-    let format = display
-        .query_image_formats()
-        .unwrap()
-        .into_iter()
-        .find(|format| format.fourcc == fourcc)
-        .unwrap();
-    let image = libva::Image::create_from(surface, format, surface.size(), surface.size()).unwrap();
-    let (va, bytes) = (image.image(), image.as_ref());
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
-    for (plane, rows) in [(0, height), (1, height / 2)] {
-        for row in 0..rows {
-            let start = va.offsets[plane] as usize + row * va.pitches[plane] as usize;
-            for &byte in &bytes[start..start + bytes_across] {
-                hash = (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3);
-            }
-        }
-    }
-    hash
+    super::read_back::hash(display, surface, fourcc, 320, height)
 }
 
 /// Decodes a whole recording 320 by `height` on each GPU that decodes its codec,
