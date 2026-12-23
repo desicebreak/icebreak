@@ -61,7 +61,6 @@ pub trait WindowPlugins {
     fn plugin_file(&mut self, path: std::path::PathBuf);
     fn open_settings_section_by_name(&mut self, name: &str);
     fn plugin_escape(&mut self) -> bool;
-    fn plugin_has_overlay(&self) -> bool;
     fn plugin_overlays(&self, root: El) -> El;
 }
 
@@ -223,22 +222,6 @@ impl WindowPlugins for Window {
         false
     }
 
-    fn plugin_has_overlay(&self) -> bool {
-        let state = self.client.state();
-        self.plugins_ui.confirm_open.is_some()
-            || (state.plugin_crash.is_some() && !self.plugins_ui.crash_later)
-            || state.plugin_consent.is_some()
-            || state.plugin_powerful.is_some()
-            || state.plugin_sign_in.is_some()
-            || state.plugin_rate_warning.is_some()
-            || state.plugin_recording.is_some()
-            || state.plugin_agent.is_some()
-            || state.plugin_activity.is_some()
-            || slots::has_dialog(self)
-            || overlay::has_any(self)
-            || toasts::has_visible(self)
-    }
-
     fn plugin_overlays(&self, mut root: El) -> El {
         if let Some(bar) = toasts::status_bars(self) {
             root = root.child(bar);
@@ -312,7 +295,6 @@ pub fn plugin_account_identity(w: &Window) -> Option<El> {
 pub trait WindowPlugins {
     fn sync_plugins(&mut self, _: &mut rune::Tx);
     fn plugin_escape(&mut self) -> bool;
-    fn plugin_has_overlay(&self) -> bool;
     fn plugin_overlays(&self, root: rune::El) -> rune::El;
 }
 
@@ -321,10 +303,6 @@ impl WindowPlugins for Window {
     fn sync_plugins(&mut self, _: &mut rune::Tx) {}
 
     fn plugin_escape(&mut self) -> bool {
-        false
-    }
-
-    fn plugin_has_overlay(&self) -> bool {
         false
     }
 

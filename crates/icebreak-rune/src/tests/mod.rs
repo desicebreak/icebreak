@@ -26,6 +26,7 @@ mod desktop;
 mod desktop_parity;
 mod friends_page;
 mod interactions;
+mod keeps_place;
 mod keybinds;
 mod launcher;
 mod link_dialogs;

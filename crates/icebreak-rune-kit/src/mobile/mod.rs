@@ -106,7 +106,8 @@ pub fn frame(w: &Window, bar: Option<El>, workspace: El) -> El {
         .pb(bottom)
         .pl(left)
         .fill(w.look.chat)
-        .children(bar)
+        // Held also with no call, for the workspace to keep its place.
+        .child(bar.unwrap_or_else(el))
         .child(el().w_full().grow(1.0).min_h(0.0).child(workspace));
     let mut root = el().w_full().h_full().child(page);
     if w.mobile.more_open

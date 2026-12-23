@@ -44,14 +44,18 @@ pub(super) fn plan(w: &Window, cx: &mut Cx<Window>) -> Bar {
 
 /// `page` under the bar.
 pub(super) fn wrap(w: &Window, cx: &Cx<Window>, bar: Bar, page: El) -> El {
-    if bar.height == 0.0 {
-        return page;
-    }
+    // With no bar, something still holds its place: `page` under another
+    // parent or at another place would lose where its lists were scrolled.
+    let top = if bar.height == 0.0 {
+        el()
+    } else {
+        band(w, cx, &bar)
+    };
     col()
         .key("title-bar/root")
         .w_full()
         .h_full()
-        .child(band(w, cx, &bar))
+        .child(top)
         .child(page.h_full().grow(1.0).min_h(0.0))
 }
 

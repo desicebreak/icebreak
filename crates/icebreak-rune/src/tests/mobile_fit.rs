@@ -195,7 +195,8 @@ fn signed_in(runtime: &mut Runtime<Window>) {
 /// Opens the first channel, so the conversation shows.
 fn conversation(runtime: &mut Runtime<Window>) {
     press(runtime, "row");
-    settle(runtime);
+    // Until the page has slid in: a card opened over it leaves it sliding.
+    super::settled(runtime, "conversation");
 }
 
 /// The preview's newest message, made this account's own.

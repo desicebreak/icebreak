@@ -16,16 +16,6 @@ use icebreak_rune_kit::{
 
 const MAX_VISIBLE: usize = 3;
 
-pub fn has_visible(w: &Window) -> bool {
-    let Some(slots) = w.client.state().plugin_slots.as_deref() else {
-        return false;
-    };
-    slots.drawn(Slot::Toast).any(|drawn| {
-        let key = toast_key(slots, drawn);
-        !w.plugins_ui.dismissed_toasts.contains(&key)
-    })
-}
-
 fn toast_key(
     slots: &icebreak_plugins_ui::slots::Slots,
     drawn: &icebreak_plugins_ui::slots::Drawn,

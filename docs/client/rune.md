@@ -60,6 +60,13 @@ on the core’s preview
 
 ## How it's built
 
+Rune knows an element by its keys and its place in the tree, and forgets what it kept for
+one that moves, such as where a list was scrolled. The workspace therefore sits at one
+place whatever is around it: the layer for menus and dialogs is there with nothing open
+(`view/mod.rs`), the title bar's place is held when no bar is drawn (`view/title_bar.rs`),
+and a phone's place for the call bar is held with no call (`mobile::frame`). Something new
+over or beside the conversation is added next to it, never around it.
+
 Controls are drawn with Icebreak's own SVG icons (`crates/icebreak-rune-kit/src/icons.rs`: one
 static `rune::Icon` for each file in `assets/icons/ui`, named as the iced window named
 them, with `draw`, `icon_button`, `ghost_button`, `checkbox` and `radio`), never with a Unicode

@@ -90,8 +90,6 @@ pub trait WindowPluginsFold {
     /// until the pointer rests on it, then grows to the whole pane over the
     /// chat, with its shadow when the plugin asked for one.
     fn plugin_fold_overlays(&self, root: El) -> El;
-    /// Whether a pane unrolls over the chat, so the page has a layer for it.
-    fn plugin_has_fold_overlay(&self) -> bool;
 }
 
 impl WindowPluginsFold for Window {
@@ -257,13 +255,6 @@ impl WindowPluginsFold for Window {
             );
         }
         root
-    }
-
-    fn plugin_has_fold_overlay(&self) -> bool {
-        PANES.into_iter().any(|pane| {
-            asked(self, pane)
-                .is_some_and(|fold| unrolls(fold, self.plugins_ui.folds.state(pane).pinned))
-        })
     }
 }
 
