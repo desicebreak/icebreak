@@ -204,7 +204,7 @@ class Device:
         self.create_avd()
         command = [*limited(), 'emulator', '-avd', AVD, '-port', str(CONSOLE_PORT), '-no-window',
                    '-no-audio', '-no-snapshot', '-no-boot-anim', '-wipe-data',
-                   '-gpu', 'swiftshader_indirect', '-cores', '4',
+                   '-gpu', 'lavapipe', '-cores', '4',
                    # Past the emulator, which raises a smaller -memory to 2560 MiB for this image.
                    '-qemu', '-m', str(GUEST_MIB)]
         self.emulator = subprocess.Popen(command, env=self.env, start_new_session=True,
