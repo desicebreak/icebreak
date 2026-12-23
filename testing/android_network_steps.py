@@ -3,10 +3,7 @@ in on a form, read, send, react, open a picture, look through Settings, kill the
 app and sign out, and look for secrets where none belong."""
 import time
 
-from android_device import KEY_BACK, PACKAGE, SCALE, Failure, until
-
-KEY_A, KEY_CTRL = 29, 113
-
+from android_device import KEY_A, KEY_CTRL, KEY_BACK, PACKAGE, SCALE, Failure, until
 
 def keyed(start):
     return lambda element: (element.get('key') or '').startswith(start)
