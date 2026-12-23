@@ -39,6 +39,7 @@ LIMIT = '3G'
 # No emulator is booted with less than this much memory free.
 FLOOR_MIB = 5 * 1024
 INSPECT = 'icebreak-inspect'
+KEY_A, KEY_CTRL = 29, 113
 KEY_BACK, KEY_HOME, KEY_ENTER, KEY_SHIFT = 4, 3, 66, 59
 KEY_SLEEP, KEY_WAKEUP = 223, 224
 # The emulator's name, in the guest, for this machine's loopback.
@@ -204,7 +205,7 @@ class Device:
         self.create_avd()
         command = [*limited(), 'emulator', '-avd', AVD, '-port', str(CONSOLE_PORT), '-no-window',
                    '-no-audio', '-no-snapshot', '-no-boot-anim', '-wipe-data',
-                   '-gpu', 'swiftshader_indirect', '-cores', '4',
+                   '-gpu', 'lavapipe', '-cores', '4',
                    # Past the emulator, which raises a smaller -memory to 2560 MiB for this image.
                    '-qemu', '-m', str(GUEST_MIB)]
         self.emulator = subprocess.Popen(command, env=self.env, start_new_session=True,

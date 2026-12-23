@@ -3,10 +3,7 @@ in on a form, read, send, react, open a picture, look through Settings, kill the
 app and sign out, and look for secrets where none belong."""
 import time
 
-from android_device import KEY_BACK, PACKAGE, SCALE, Failure, until
-
-KEY_A, KEY_CTRL = 29, 113
-
+from android_device import KEY_A, KEY_CTRL, KEY_BACK, PACKAGE, SCALE, Failure, until
 
 def keyed(start):
     return lambda element: (element.get('key') or '').startswith(start)
@@ -145,13 +142,31 @@ def open_picture(device):
     device.gone('the viewer closing', 'viewer', 60)
 
 
+def open_section(device, page):
+    """Opens `page` from Settings' list of sections."""
+    key, what = f'settings/nav/{page}', f'the {page} section'
+    # A tap while the list still moves stops it, or lands beside the row.
+    for left in reversed(range(3)):
+        # Looked for before the list is there, it would be swiped out of sight.
+        row = device.wait(what, key)
+        if row['rect'][1] < device.wait('the list of sections', 'settings/nav')['rect'][1]:
+            device.shell('input', 'swipe', '540', '1000', '540', '2000', '400', check=False)
+            time.sleep(1)
+        device.tap(device.scroll_to(what, key, above=.85))
+        try:
+            device.gone('the list of sections', key, 20)
+            return
+        except Failure:
+            if not left:
+                raise
+
+
 def settings_pages(device, name, pages):
     """A screenshot of each of `pages` of Settings."""
     close_conversation(device)
     device.tap(device.wait('the way into Settings', 'account/settings', 60))
     for page in pages:
-        key = f'settings/nav/{page}'
-        device.tap(device.scroll_to(f'the {page} section', key, above=.85))
+        open_section(device, page)
         # A page slides in, and software rendering takes seconds over that.
         device.shot(f'{name}-settings-{page}', settle=8)
         device.key(KEY_BACK)
@@ -163,7 +178,7 @@ def settings_pages(device, name, pages):
 def kept_where(device):
     """My Account says the login is in the phone's own store."""
     device.tap(device.wait('the way into Settings', 'account/settings', 60))
-    device.tap(device.scroll_to('My Account', 'settings/nav/account', above=.85))
+    open_section(device, 'account')
     device.scroll_to('where the login is kept',
                      lambda element: 'Android Keystore' in (element.get('text') or ''), above=.9)
     device.shot('kept-in-keystore', settle=2)
@@ -187,15 +202,7 @@ def sign_out(device):
     """Signs out of the account My Account shows."""
     close_conversation(device)
     device.tap(device.wait('the way into Settings', 'account/settings', 60))
-    # A tap while the list still moves on a stalled emulator lands beside the row.
-    for left in reversed(range(3)):
-        device.tap(device.scroll_to('My Account', 'settings/nav/account', above=.85))
-        try:
-            device.gone('the list of sections', 'settings/nav/account', 20)
-            break
-        except Failure:
-            if not left:
-                raise
+    open_section(device, 'account')
     device.tap(device.scroll_to('Sign out', 'settings/signout', above=.9))
 
 
