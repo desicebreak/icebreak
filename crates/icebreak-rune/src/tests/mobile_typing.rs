@@ -32,7 +32,7 @@ fn at(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
 
 /// The open room on Discord and signed in, which offers files, GIFs and
 /// stickers. Nothing is sent from it.
-fn on_discord(runtime: &mut Runtime<Window>) {
+pub(super) fn on_discord(runtime: &mut Runtime<Window>) {
     let state = &mut runtime.state.client.app.state;
     state.preview = false;
     state.primary_mut().signed_in = Some("1".into());

@@ -117,14 +117,6 @@ pub fn settings_page(w: &Window, plugin_id: &str) -> Option<El> {
     Some(tree::render(w, plugin_id, Slot::SettingsPage, &drawn.tree))
 }
 
-pub fn has_dialog(w: &Window) -> bool {
-    w.client
-        .state()
-        .plugin_slots
-        .as_deref()
-        .is_some_and(|s| s.any(Slot::Dialog))
-}
-
 pub fn dismiss_dialog(w: &mut Window) -> bool {
     let info = w.client.state().plugin_slots.as_deref().and_then(|slots| {
         let drawn = slots.drawn(Slot::Dialog).next()?;

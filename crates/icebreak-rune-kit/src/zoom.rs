@@ -127,6 +127,20 @@ impl Zoom {
     }
 }
 
+/// The narrowest a phone's layout is drawn at, in points, however large its
+/// text is set.
+const NARROWEST: f32 = 320.0;
+
+/// How much a touch screen's view grows for the system's text size `scale`,
+/// in a window `width` points across. It grows the whole view, and no further
+/// than leaves the narrowest phone's width to lay out in.
+pub fn text_factor(scale: f32, width: f32) -> f32 {
+    if !scale.is_finite() || scale <= 0.0 {
+        return 1.0;
+    }
+    scale.clamp(0.85, (width / NARROWEST).max(1.0))
+}
+
 /// The step a key asks for: Ctrl (Cmd on macOS) with + or - or 0. Rune sends
 /// such a chord as `Key::Command` with the character of the US key in that
 /// place, so it is the same on any layout (`+` is Shift on the `=` key, and
@@ -162,6 +176,16 @@ mod tests {
                 ..Mods::default()
             },
         )
+    }
+
+    #[test]
+    fn the_systems_text_size_grows_the_view_while_it_has_room() {
+        assert_eq!(text_factor(1.0, 411.0), 1.0);
+        assert_eq!(text_factor(1.15, 411.0), 1.15);
+        assert_eq!(text_factor(2.0, 400.0), 1.25, "320 points stay");
+        assert_eq!(text_factor(2.0, 1280.0), 2.0);
+        assert_eq!(text_factor(0.85, 411.0), 0.85);
+        assert_eq!(text_factor(1.3, 300.0), 1.0, "no room to grow");
     }
 
     #[test]

@@ -315,7 +315,8 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
                     .label(reaction_label(&key))
                     .focusable(true)
                     .hover(look.hover)
-                    .on_press(move |w: &mut Window| {
+                    .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+                        w.felt(tx);
                         w.dispatch(Action::React {
                             item: item.clone(),
                             key: key.clone(),

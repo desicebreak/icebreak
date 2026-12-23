@@ -106,7 +106,7 @@ impl Section {
         let state = w.client.state();
         match self {
             // A phone has no keys to bind and no window to close to a tray.
-            Self::Keybinds | Self::Window => !w.compact(),
+            Self::Keybinds | Self::Window => !w.fingers(),
             // Only a network that has something to set.
             Self::Networks => icebreak_app_state::state::network_taps()
                 .networks
@@ -117,7 +117,7 @@ impl Section {
                 }),
             Self::Discord | Self::ConnectedApps => !state.preview,
             // Nor does it run the games this page finds.
-            Self::Games => !state.preview && !w.compact(),
+            Self::Games => !state.preview && !w.fingers(),
             Self::Profiles => {
                 !state.preview
                     && (state.discord().linked || state.servers.iter().any(|s| s.discord))

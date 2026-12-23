@@ -7,4 +7,6 @@ pub struct Arranging {
     pub droppable: Vec<bool>,
     /// The place the pointer is over.
     pub over: Option<usize>,
+    /// Where the pointer lifted it.
+    pub lifted: Option<[f32; 2]>,
 }

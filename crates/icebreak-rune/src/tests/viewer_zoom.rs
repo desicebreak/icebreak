@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::{Attachment, Picture, Pixels, Placement};
-use rune::Runtime;
+use rune::{Runtime, TouchPhase};
 
 use super::{press, preview, settled};
 use crate::window::Window;
@@ -69,7 +69,7 @@ fn opened() -> (Runtime<Window>, String) {
 
 fn drawn(runtime: &Runtime<Window>, item: &str) -> (bool, [f32; 2]) {
     let drawn = runtime.state.areas.messages.zoom.drawn(item, 0);
-    (drawn.zoomed, drawn.offset)
+    (drawn.zoomed(), drawn.offset)
 }
 
 #[test]
@@ -147,7 +147,7 @@ fn stepping_to_another_picture_fits_it() {
     press(&mut runtime, "viewer/next");
     let shown = runtime.state.client.state().viewer.as_ref().unwrap().index;
     assert_eq!(shown, 1);
-    assert!(!runtime.state.areas.messages.zoom.drawn(&item, 1).zoomed);
+    assert!(!runtime.state.areas.messages.zoom.drawn(&item, 1).zoomed());
     assert!(runtime.find("viewer/zoom").is_some());
 }
 
@@ -166,4 +166,72 @@ fn the_picture_shows_at_its_size_shrunk_into_the_room() {
     // 2000 × 1000 is wider and taller than the room, so the box takes it all
     // and the picture is letterboxed inside.
     assert_eq!([width, height], [room_w, room_h]);
+}
+
+/// A finger down and up at `(x, y)`, `at` seconds in.
+fn tap(runtime: &mut Runtime<Window>, x: f32, y: f32, at: f64) {
+    runtime.touch(1, TouchPhase::Started, x, y, at);
+    runtime.frame(1.0 / 60.0);
+    runtime.touch(1, TouchPhase::Ended, x, y, at + 0.03);
+    runtime.frame(1.0 / 60.0);
+}
+
+#[test]
+fn a_finger_zooms_with_a_double_tap_and_not_a_single_one() {
+    let (mut runtime, item) = opened();
+    let (x, y) = settled(&mut runtime, "viewer/room");
+    tap(&mut runtime, x, y, 1.0);
+    assert!(!drawn(&runtime, &item).0, "one tap leaves it be");
+    tap(&mut runtime, x, y, 1.12);
+    assert!(drawn(&runtime, &item).0, "the second zooms in");
+}
+
+#[test]
+fn a_pinch_zooms_and_pinching_back_fits_the_picture() {
+    let (mut runtime, item) = opened();
+    let (x, y) = settled(&mut runtime, "viewer/room");
+    let pinch = |runtime: &mut Runtime<Window>, from: f32, to: f32, at: f64| {
+        runtime.touch(1, TouchPhase::Started, x - from, y, at);
+        runtime.touch(2, TouchPhase::Started, x + from, y, at);
+        for step in 1..=10_u8 {
+            let apart = from + (to - from) * f32::from(step) / 10.0;
+            let now = at + f64::from(step) / 60.0;
+            runtime.touch(1, TouchPhase::Moved, x - apart, y, now);
+            runtime.touch(2, TouchPhase::Moved, x + apart, y, now);
+            runtime.frame(1.0 / 60.0);
+        }
+        runtime.touch(1, TouchPhase::Ended, x - to, y, at + 0.2);
+        runtime.touch(2, TouchPhase::Ended, x + to, y, at + 0.2);
+        runtime.frame(1.0 / 60.0);
+    };
+    pinch(&mut runtime, 40.0, 120.0, 1.0);
+    let scale = runtime.state.areas.messages.zoom.scale;
+    assert!(scale > 1.5, "fingers apart zoom in: {scale}");
+    pinch(&mut runtime, 160.0, 20.0, 2.0);
+    assert!(!drawn(&runtime, &item).0, "together they fit it back");
+}
+
+#[test]
+fn a_finger_pulls_the_fitted_picture_to_the_next() {
+    let (mut runtime, _) = opened();
+    let (x, y) = settled(&mut runtime, "viewer/room");
+    let index =
+        |runtime: &Runtime<Window>| runtime.state.client.state().viewer.as_ref().unwrap().index;
+    let pull = |runtime: &mut Runtime<Window>, by: f32, at: f64| {
+        runtime.touch(1, TouchPhase::Started, x, y, at);
+        for step in 1..=10_u8 {
+            let now = at + f64::from(step) / 10.0;
+            let to = x + by * f32::from(step) / 10.0;
+            runtime.touch(1, TouchPhase::Moved, to, y, now);
+            runtime.frame(1.0 / 60.0);
+        }
+        runtime.touch(1, TouchPhase::Ended, x + by, y, at + 1.1);
+        for _ in 0..30 {
+            runtime.frame(1.0 / 60.0);
+        }
+    };
+    pull(&mut runtime, -60.0, 1.0);
+    assert_eq!(index(&runtime), 0, "a short slow pull springs back");
+    pull(&mut runtime, -400.0, 3.0);
+    assert_eq!(index(&runtime), 1, "a long one steps on");
 }

@@ -7,6 +7,8 @@ pub struct Ui {
     /// Where the dragged tile would land: the tile and, as `FileServer`
     /// says it, before (`Some(true)`), after (`Some(false)`) or into it.
     pub over: Option<(String, Option<bool>)>,
+    /// Where the pointer lifted the dragged tile.
+    pub lifted: Option<[f32; 2]>,
     /// The revision of the preferences the plain folder icons were read at.
     pub read_at: Option<u64>,
     pub plain: bool,

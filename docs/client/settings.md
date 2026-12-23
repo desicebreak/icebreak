@@ -246,8 +246,8 @@ place leads to the page and no further.
   animation settings, GIFs, emoji and stickers (`animate_stilled`), with
   Discord's note under their choice, until they're chosen again or
   reduced motion goes; Sync with computer setting (`sync_reduced_motion`,
-  off by default, where Discord's is on), which follows what the desktop
-  asks for (the portal's
+  off by default on a desktop, where Discord's is on, and on for a phone or
+  tablet), which follows what the desktop or Android asks for (the portal's
   `enable-animations`, or KDE's animation speed at 0, on Linux, "Show
   animations in Windows" there), read as the window opens and each time
   it takes the focus; turning it off keeps what the desktop said, and

@@ -304,7 +304,7 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
             w.picker.composer_bounds = Some(bounds);
         })
         .px(12.0)
-        .gap(if w.compact() { 2.0 } else { 8.0 })
+        .gap(if w.phone_composer() { 2.0 } else { 8.0 })
         .items_center()
         .radius(8.0)
         .fill(look.field)
@@ -329,10 +329,15 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
     }
     input_row = input_row.child(field);
     if !inert {
-        input_row = if w.compact() {
+        input_row = if w.phone_composer() {
             super::phone::buttons(w, input_row, chrome.enabled)
         } else {
-            buttons(w, room, input_row, &chrome)
+            let row = buttons(w, room, input_row, &chrome);
+            if w.touch() {
+                super::phone::send(w, row, chrome.enabled)
+            } else {
+                row
+            }
         };
     }
     let mut frame = col().key("composer/frame").w_full();

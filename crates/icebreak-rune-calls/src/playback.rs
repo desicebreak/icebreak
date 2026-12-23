@@ -238,7 +238,7 @@ fn active_video(
             surface.key(format!("video/picture/{item}/{index}")),
         ))
         .child(controls_bar(w, item, index, file, video, pos_ms));
-    if w.compact() {
+    if w.fingers() {
         card = card.w_full();
     }
     if let Some(err) = &video.error {
@@ -348,9 +348,9 @@ fn controls_bar(
     pos_ms: u64,
 ) -> El {
     let look = &w.look;
-    // In the compact layout the track has a line of its own, and the buttons
-    // wrap under it.
-    let compact = w.compact();
+    // Under a finger the track has a line of its own, and the buttons wrap
+    // under it: beside them a card has no room left for it.
+    let compact = w.fingers();
     let playing = video.playing;
     let muted = video.muted;
     let duration_ms = video.duration_ms.unwrap_or(0);

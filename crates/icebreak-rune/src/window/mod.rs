@@ -216,6 +216,7 @@ impl WindowWindow for Window {
         self.run_dialogs(tx);
         changed |= crate::area::sync(self, tx);
         changed |= self.mobile_sync();
+        changed |= self.swipe_sync(now, tx);
         for url in self.client.take_open_urls() {
             if let Err(error) = tx.open_url(&url) {
                 tracing::warn!(%error, "could not open the page in the browser");

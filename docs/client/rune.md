@@ -60,6 +60,13 @@ on the core’s preview
 
 ## How it's built
 
+Rune knows an element by its keys and its place in the tree, and forgets what it kept for
+one that moves, such as where a list was scrolled. The workspace therefore sits at one
+place whatever is around it: the layer for menus and dialogs is there with nothing open
+(`view/mod.rs`), the title bar's place is held when no bar is drawn (`view/title_bar.rs`),
+and a phone's place for the call bar is held with no call (`mobile::frame`). Something new
+over or beside the conversation is added next to it, never around it.
+
 Controls are drawn with Icebreak's own SVG icons (`crates/icebreak-rune-kit/src/icons.rs`: one
 static `rune::Icon` for each file in `assets/icons/ui`, named as the iced window named
 them, with `draw`, `icon_button`, `ghost_button`, `checkbox` and `radio`), never with a Unicode
@@ -304,7 +311,7 @@ asks Rune for nothing.
 | Transparency (`see_through`) | `Prefs::refresh` reads it again on a change, so the window turns transparent, and the desktop blurs behind it, at once (`Tx::set_window_transparent`, `set_window_backdrop`), and at start in `WindowOptions`. It stays solid where the CPU draws or the desktop has no protocol |
 | App icon (`application_icon`) | `rune::set_app_icon` on change, which Rune puts on windows opened after it (a window closed into the tray comes back with it) |
 | Tray icon (`tray_icon`, `tray_uses_application_icon`) | `Tray::set_icon` on change, with the unread dot kept |
-| Title bar (`system_title_bar`, `discord_bar`) | `titlebar.rs` reads `system_title_bar` once at start: with it off (the default where the desktop draws none, and on Windows) the window opens without the desktop's frame (`App::titlebar(Titlebar::new(h).own_frame(true))`) and `view/title_bar.rs` draws the band, which Rune adds the window's buttons to. A switch of the frame shows from the next start, as the frame is chosen when the window is made. `discord_bar` follows at once (`Cx::titlebar_height`): the bar holds Back, Forward, the place, the Inbox (32 pt), or, in an own frame, a slim band (22 pt) with them in the conversation's header; under the desktop's frame Discord's bar sits under it, or none. Full screen, a video or call stage over the window, and the compact layout hide it |
+| Title bar (`system_title_bar`, `discord_bar`) | `titlebar.rs` reads `system_title_bar` once at start: with it off (the default where the desktop draws none, and on Windows) the window opens without the desktop's frame (`App::titlebar(Titlebar::new(h).own_frame(true))`) and `view/title_bar.rs` draws the band, which Rune adds the window's buttons to. A switch of the frame shows from the next start, as the frame is chosen when the window is made. `discord_bar` follows at once (`Cx::titlebar_height`): the bar holds Back, Forward, the place, the Inbox (32 pt), or, in an own frame, a slim band (22 pt) with them in the conversation's header; under the desktop's frame Discord's bar sits under it, or none. Full screen, a video or call stage over the window, the compact layout and a touch screen hide it |
 | Scroll speed (`scroll_speed`) | `App::wheel_line` at start, from Rune's 120 points a notch on Linux (40 elsewhere; Windows asks the system, which isn't known here, so a speed other than 100% there starts from 40). Rune has no way to change it while running, so a new speed shows from the next start |
 
 Saved by Settings and not read by the Rune window yet, with why:
@@ -458,10 +465,11 @@ the status bot’s card with a thumbnail, code and inline fields.
 
 ## Compact layout
 
-In a window narrower than 700 points (`window::mobile::BREAKPOINT`), and on
-Android and iOS at any width, the window draws one page at a time instead of
-the rail, the sidebar, the conversation and a panel side by side. One
-function, `window::mobile::is_compact`, decides; `view::mobile::note` records
+In a window narrower than 700 points (`window::mobile::BREAKPOINT`), and on a
+touch screen lower than 500 points (a phone on its side), the window draws one
+page at a time instead of the rail, the sidebar, the conversation and a panel
+side by side. One function, `window::mobile::is_compact`, decides;
+`view::mobile::note` records
 the window's width and safe area (and the keyboard's inset) once per view for
 the handlers that run between views, so `Window::compact()` and
 `Window::side(wide)` agree with what was drawn. The window's smallest size is
@@ -488,7 +496,8 @@ The pages, from the bottom:
   starts with Back (`.children(w.back_lead())`, nothing on the desktop); a new
   panel header does the same.
 - **A dialog** never draws wider than the window, scrolls where it is taller
-  than what shows, and can be closed without a keyboard. It takes one of
+  than what shows, and has its own button that closes it, since iOS has no
+  Back (the desktop's outside click is not enough). It takes one of
   these forms, and a new dialog uses one of them:
   - a page under the safe area: `kit::modal_card` (the new-DM, poll, select,
     bot-form and add-people dialogs), or `profile_kit::page`, which
@@ -504,7 +513,10 @@ The pages, from the bottom:
   desktop; on a phone, where a panel may have the page, it is a dialog over
   everything, with the whole address shown.
 - **The image viewer** covers the whole window and draws inside the safe area.
-  The file's name has its own line, and the buttons wrap below it.
+  The file's name has its own line, and the buttons wrap below it, with Share
+  where the system has a sheet for it. A finger pinches to zoom (up to four
+  times) or double taps, drags a zoomed picture about, and pulls a fitted one
+  sideways to step to the next.
 - **Settings, Server Settings and Channel Settings** are two pages under a Back
   bar (`view::mobile::sections`): the list of sections, then the chosen
   section's page. A section row sets `mobile.detail` (`show_section` for
@@ -521,7 +533,7 @@ The pages, from the bottom:
   are anchored to.
 
 `view::view` builds the same workspace in both layouts and asks
-`view::mobile` at each piece (`home`, `skip_main`, `frame`), so a feature
+`view::mobile` at each piece (`home`, `skip_main`, `under`, `over`, `frame`), so a feature
 ported to the desktop layout is on the phone. The page stack is the window's,
 not the core's: `AppState.selected` stays, so drafts, history and unread
 marks keep working. Actions that open a conversation or a screen beside it
@@ -529,6 +541,38 @@ push Conversation (`Window::mobile_enter`, in `dispatch`); a wide window keeps
 Conversation, so narrowing it keeps what is open. The sign-in screen notes the
 window's size too, for its own layout, but the page stack waits for the preview
 or an account (`Window::mobile_sync`).
+
+**Tablets.** Android and iOS set `Mobile::touch`, which a test sets to draw as
+they do. A tablet or an unfolded phone wide enough (`is_compact`) draws the
+desktop's columns, and turning it or splitting the screen switches between the
+two while it runs: the conversation keeps its draft and its scroll place,
+because on a touch screen both layouts wrap the pages the same way. What a
+finger needs stays at any width (`Window::fingers`): targets 44 points high,
+a Return that adds a line beside a Send button, a message's menu from a long
+press and no hover toolbar, and no keyboard hints. What the screen needs stays
+too (`Window::touch`): the safe area and keyboard insets, the system bars'
+icon colour, and no title bar, whose Inbox button is a tile under the DM home
+in the rail on every touch screen.
+
+<a id="swiping"></a>
+**Swiping.** On a phone a finger drags the conversation off to show Home, and
+drags it back from Home (`mobile/swipe.rs`). The page follows the finger
+through a `Live` offset, so no view runs while it moves; let go past a third
+of the width, or flicked, it glides across, and otherwise it glides back.
+Reduce Motion drops the glide. Back glides the same way. A panel, the "more"
+sheet and anything that scrolls sideways keep their own drags.
+
+**Holding and feeling.** A long press opens a message's, a picture's, a
+person's, a channel's or a server's menu. A server, folder or channel that may
+be moved is lifted by the same hold: let go where it was lifted it opens its
+menu, and dragged away it moves (`Window::held_in_place`). Opening a menu this
+way and reacting are felt (`Window::felt`, Rune's haptics, which follow the
+system's touch feedback setting).
+
+**The system's settings.** A touch screen's text size grows the whole view on
+top of the zoom level, as far as leaves 320 points across
+(`zoom::text_factor`), and its reduce motion setting is followed until
+Settings → Accessibility says otherwise. Both apply as they change.
 
 **Back is Escape.** The Back button, the Back key and Android's Back (which
 Rune sends as `Key::Escape`, through `App::on_key`) all run

@@ -13,7 +13,6 @@ pub(crate) trait WindowPluginsFold {
     fn plugin_sidebar(&self) -> El;
     fn plugin_members(&self) -> El;
     fn plugin_fold_overlays(&self, root: El) -> El;
-    fn plugin_has_fold_overlay(&self) -> bool;
 }
 
 impl WindowPluginsFold for Window {
@@ -27,9 +26,5 @@ impl WindowPluginsFold for Window {
 
     fn plugin_fold_overlays(&self, root: El) -> El {
         root
-    }
-
-    fn plugin_has_fold_overlay(&self) -> bool {
-        false
     }
 }

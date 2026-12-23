@@ -419,7 +419,8 @@ fn person_row(w: &Window, person: &Participant) -> El {
                 large: false,
             });
         })
-        .on_secondary_press(move |w: &mut Window, at: PointerPress, _| {
+        .on_secondary_press(move |w: &mut Window, at: PointerPress, tx| {
+            w.felt(tx);
             person::open(w, &menu_user, at);
         })
 }

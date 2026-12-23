@@ -98,7 +98,8 @@ pub fn view(w: &Window) -> El {
                         .child(icons::draw(&icons::CHEVRON_DOWN, 14., look.secondary)),
                 )
                 .children(super::sidebar_top::invite_button(w, id))
-                .on_secondary_press(move |w: &mut Window, at, _| {
+                .on_secondary_press(move |w: &mut Window, at, tx| {
+                    w.felt(tx);
                     w.open_place_menu(&server, (at.x, at.y), true);
                 })
         }
@@ -250,7 +251,8 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
         .radius(6.0)
         .hover(look.hover)
         .on_press(move |w: &mut Window| w.dispatch(Action::SelectRoom(id.to_string())))
-        .on_secondary_press(move |w: &mut Window, at, _| {
+        .on_secondary_press(move |w: &mut Window, at, tx| {
+            w.felt(tx);
             w.open_place_menu(&menu_id, (at.x, at.y), false);
         })
         .child(lead)

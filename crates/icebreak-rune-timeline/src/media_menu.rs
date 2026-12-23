@@ -20,7 +20,8 @@ const WIDTH: f32 = 200.0;
 /// `picture` with the menu opening on a right-click.
 pub fn attach(picture: El, item: &str, index: usize, file: &Attachment) -> El {
     let (item, video) = (item.to_owned(), file.video);
-    picture.on_secondary_press(move |w: &mut Window, press, _tx: &mut Tx| {
+    picture.on_secondary_press(move |w: &mut Window, press, tx: &mut Tx| {
+        w.felt(tx);
         w.areas.messages.media = Some(Menu {
             item: item.clone(),
             index,

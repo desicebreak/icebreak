@@ -13,6 +13,7 @@
 mod bar;
 mod pages;
 mod sheet;
+mod swipe;
 
 use rune::{Cx, El, col, el};
 
@@ -24,12 +25,13 @@ use crate::{
 pub use bar::{TAP, back, header, tools};
 pub use pages::sections;
 pub use sheet::bottom as bottom_sheet;
+pub use swipe::{Swipe, over, under};
 
 /// Records the window's size and insets for this view and for the handlers
 /// that run before the next. Called first by `view::view`.
 pub fn note(w: &Window, cx: &Cx<Window>) {
     let width = cx.window_width();
-    let compact = is_compact(width);
+    let compact = is_compact(width, cx.window_height(), w.touch());
     let mut layout = Layout {
         known: true,
         compact,
@@ -37,7 +39,7 @@ pub fn note(w: &Window, cx: &Cx<Window>) {
         height: cx.window_height(),
         inset: [0.0; 4],
     };
-    if compact {
+    if compact || w.touch() {
         let [top, right, bottom, left] = cx.safe_area();
         layout.width = (width - left - right).max(0.0);
         layout.inset = [top, right, bottom.max(cx.keyboard_inset()), left];
@@ -50,9 +52,9 @@ pub fn rail_width() -> f32 {
     crate::rail::WIDTH
 }
 
-/// True on the compact layout's Home page.
+/// True on the compact layout's Home page, with the inbox not over it.
 pub fn on_home(w: &Window) -> bool {
-    w.compact() && w.mobile.pane == Pane::Home
+    w.compact() && w.mobile.pane == Pane::Home && !w.inbox_ui.open
 }
 
 /// True when a panel takes the page: Inbox, a profile, pins, search, a new
@@ -75,13 +77,14 @@ pub fn panel_open(w: &Window, members: bool) -> bool {
 /// leaves the conversation unbuilt: Home shows the lists, and a panel
 /// covers it.
 pub fn skip_main(w: &Window, members: bool) -> bool {
-    w.compact() && (w.mobile.pane == Pane::Home || panel_open(w, members))
+    let away = w.mobile.pane == Pane::Home && !w.mobile.swipe.moving();
+    w.compact() && (away || panel_open(w, members))
 }
 
 /// The Home page's pieces (the rail, the channel list); nothing on the
-/// other pages. The desktop shows them always.
+/// other pages, save while a swipe shows them. The desktop shows them always.
 pub fn home(w: &Window, piece: fn(&Window) -> El) -> El {
-    if !w.compact() || w.mobile.pane == Pane::Home {
+    if !w.compact() || on_home(w) || w.mobile.swipe.moving() {
         piece(w)
     } else {
         el()
@@ -89,11 +92,12 @@ pub fn home(w: &Window, piece: fn(&Window) -> El) -> El {
 }
 
 /// The workspace inside the safe area, under `bar` (the running call's),
-/// with the conversation's "more" sheet over it. The desktop's workspace as
-/// it is.
+/// with the conversation's "more" sheet over it. A tablet's wide layout is
+/// kept inside the safe area the same way; the desktop's workspace is as it
+/// is.
 pub fn frame(w: &Window, bar: Option<El>, workspace: El) -> El {
     let layout = w.mobile.layout();
-    if !layout.compact {
+    if !(layout.compact || w.touch()) {
         return workspace;
     }
     let [top, right, bottom, left] = layout.inset;
@@ -106,7 +110,8 @@ pub fn frame(w: &Window, bar: Option<El>, workspace: El) -> El {
         .pb(bottom)
         .pl(left)
         .fill(w.look.chat)
-        .children(bar)
+        // Held also with no call, for the workspace to keep its place.
+        .child(bar.unwrap_or_else(el))
         .child(el().w_full().grow(1.0).min_h(0.0).child(workspace));
     let mut root = el().w_full().h_full().child(page);
     if w.mobile.more_open

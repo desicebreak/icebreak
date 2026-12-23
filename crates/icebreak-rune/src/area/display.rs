@@ -63,14 +63,29 @@ pub(crate) fn view(w: &Window, cx: &mut Cx<Window>) -> El {
     let ui = &w.areas.display;
     let before = ui.zoom.level();
     cx.zoom(before);
-    // At the level just set, the size is in the points the view lays out in.
-    let level = ui.zoom.settle(cx.window_size());
-    if level != before {
-        cx.zoom(level);
+    // The size is in the points of the zoom applied to this run, the one the
+    // last run asked for; a new one is applied after it, and the view runs
+    // again.
+    let applied = ui.seen.zoom.get().unwrap_or(1.0);
+    let (width, height) = cx.window_size();
+    let level = ui
+        .zoom
+        .settle((width * applied / before, height * applied / before));
+    // A phone's or tablet's text size, on top of the level: Android says it
+    // again while the window runs, and the view runs again.
+    let text = if w.touch() {
+        zoom::text_factor(cx.system_text_scale(), width * applied / level)
+    } else {
+        1.0
+    };
+    let drawn = level * text;
+    if drawn != before {
+        cx.zoom(drawn);
     }
     ui.seen
         .scale
-        .set(f64::from(cx.env().scale / level.max(f32::EPSILON)));
+        .set(f64::from(cx.env().scale / applied.max(f32::EPSILON)));
+    ui.seen.zoom.set(Some(drawn));
     ui.seen.maximized.set(cx.is_maximized());
     crate::view::view(w, cx).on_wheel(|w: &mut Window, event: WheelEvent, tx: &mut Tx| {
         let step = w

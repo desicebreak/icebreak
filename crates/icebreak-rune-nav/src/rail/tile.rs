@@ -11,6 +11,7 @@ use rune::{Color, El, col, el, row, text};
 use icebreak_text::i18n::{self, tr};
 
 use super::{ICON, drag, press, press_home};
+use crate::inbox::WindowInbox;
 use icebreak_rune_kit::{
     look::{Look, type_},
     rail::{Home, Item, Kind, Media, server_initials},
@@ -67,6 +68,26 @@ pub struct Marks {
     pub call: bool,
     pub media: Option<Media>,
     pub tint: Option<u32>,
+}
+
+/// The inbox's tile, under the DM home on a phone or tablet, which has no
+/// title bar to hold its button.
+pub fn inbox(w: &Window) -> El {
+    let look = &w.look;
+    let open = w.inbox_ui.open;
+    let glyph = icons::draw(
+        &icons::INBOX,
+        22.0,
+        if open { look.on_accent } else { look.secondary },
+    );
+    let marks = Marks {
+        selected: open,
+        ..Marks::default()
+    };
+    row().child(
+        shell(look, "rail/inbox", tr("Inbox"), glyph, marks, 20.0)
+            .on_press(|w: &mut Window| w.toggle_inbox()),
+    )
 }
 
 /// A tile's frame: the pill beside it, the mentions on its foot and the
@@ -239,7 +260,8 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
         let menu = id.clone();
         let read = id;
         tile = tile
-            .on_secondary_press(move |w: &mut Window, at, _| {
+            .on_secondary_press(move |w: &mut Window, at, tx| {
+                w.felt(tx);
                 w.open_place_menu(&menu, (at.x, at.y), false);
             })
             .on_middle_press(move |w: &mut Window| {

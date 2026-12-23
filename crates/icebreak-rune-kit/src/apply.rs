@@ -156,7 +156,8 @@ impl Window {
 
     fn apply_motion(&mut self, tx: &mut Tx) {
         self.applied.reduce_motion = self.prefs.flag("reduce_motion", false);
-        self.applied.sync_motion = self.prefs.flag("sync_reduced_motion", false);
+        // A phone's or tablet's own setting is followed until turned off.
+        self.applied.sync_motion = self.prefs.flag("sync_reduced_motion", self.touch());
         self.applied.animate = self.prefs.animate();
         self.sync_images(tx);
     }

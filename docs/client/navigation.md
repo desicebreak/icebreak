@@ -6,7 +6,8 @@ occupies the header, with New DM beside the Direct Messages heading.
 
 The rail (`view/rail.rs`) holds, from the top: the DM home (the logo; its
 badge counts DM mentions and friend
-requests), the DMs with unread messages, a line, then the servers and
+requests), on a phone or tablet the Inbox's tile
+(the title bar that holds its button on the desktop isn't there), the DMs with unread messages, a line, then the servers and
 folders, then the "Add a server" tile after the last of them, which opens Join a Server (a plus
 cut from a disc on the ground a tile has at rest; it has no menu and is
 there while Discord is connected or in the preview). A message in the DM
@@ -254,6 +255,10 @@ sends `Action::FileServer` as the iced window does. What iced's tooltip says
 under a server (who is in which voice channel) isn't drawn: Rune's tooltip is
 a text. The pill is half tall under the pointer (the tile is a hover group,
 and its pointed pill and its dot swap on `group_opacity`).
+
+On a touch screen a long press lifts a tile or a row that may be dragged, so
+it can't also open the menu at once: let go within 10 points of where it was
+lifted, it opens the menu and moves nothing (`Window::held_in_place`).
 
 A channel or category of a Discord server is dragged the same way in the
 sidebar (`crates/icebreak-rune-nav/src/arrange.rs`): the list works out its places (`lists::Places`,

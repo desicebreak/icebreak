@@ -24,5 +24,7 @@ pub struct Ui {
 pub struct Seen {
     /// Physical pixels to each point, the zoom left out.
     pub scale: Cell<f64>,
+    /// The zoom the view last asked for, text size included.
+    pub zoom: Cell<Option<f32>>,
     pub maximized: Cell<bool>,
 }

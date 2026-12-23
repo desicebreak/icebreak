@@ -145,6 +145,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else {
         conversation::view(w, members, roster)
     };
+    let covered = mobile::panel_open(w, members);
     let workspace = row()
         .key("workspace")
         .w_full()
@@ -157,8 +158,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .on_drop_files(|w: &mut Window, paths, _| {
             w.stage_dropped(uploads::Place::Channel, paths);
         })
-        .child(mobile::home(w, navigation))
-        .child(frame::top(w, main))
+        .child(mobile::under(w, mobile::home(w, navigation), covered))
+        .child(mobile::over(w, frame::top(w, main), covered))
         .children(panel.map(|panel| frame::top(w, panel)));
     let workspace = mobile::frame(w, icebreak_rune_calls::call::bar::view(w), workspace);
     let server_menu_id = w
@@ -174,40 +175,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let area_overlays = crate::area::overlays(w);
     // A phone's panels take the page, so a link's question stands over all.
     let leaving = w.leaving.as_deref().filter(|_| w.compact());
-    let has_overlay = pin_overlay.is_some()
-        || leaving.is_some()
-        || drop_card.is_some()
-        || video_full.is_some()
-        || !area_overlays.is_empty()
-        || state.viewer.is_some()
-        || state.forwarding.is_some()
-        || w.choosing_a_destination()
-        || state.switch_voice.is_some()
-        || state.poll_draft.is_some()
-        || state.new_dm.is_some()
-        || state.create_server.is_some()
-        || state.join.is_some()
-        || state.invite.is_some()
-        || state.leave.is_some()
-        || state.channel_dialog.is_some()
-        || state.interaction_modal.is_some()
-        || state.select_menu.is_some()
-        || !state.mfa.is_empty()
-        || state.server_settings.is_some()
-        || state.channel_settings.is_some()
-        || state.person_dialog.is_some()
-        || state.switcher.is_some()
-        || w.settings.open
-        || w.picker.open
-        || w.composer_tools.tools_open
-        || w.composer_tools.apps_open
-        || w.account_ui.open
-        || server_menu_id.is_some()
-        || w.plugin_has_overlay()
-        || w.plugin_has_fold_overlay();
-    if !has_overlay {
-        return workspace;
-    }
+    // The workspace is always one layer down, also with nothing over it: an
+    // element is known by its place in the tree, so wrapping the workspace
+    // only then would forget where its lists were scrolled.
     let mut root = w
         .plugin_fold_overlays(el().w_full().h_full().child(workspace))
         .children(pin_overlay);

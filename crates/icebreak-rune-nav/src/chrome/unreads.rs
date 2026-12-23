@@ -151,7 +151,7 @@ fn caught_up(w: &Window) -> El {
                 .color(look.text),
         );
     // A phone has no keys to tell of.
-    if w.compact() {
+    if w.fingers() {
         return said;
     }
     said.child(

@@ -219,5 +219,15 @@ pub fn overlay(w: &Window, shown: &Shown) -> El {
             ),
         );
     }
+    // A finger has no Escape, and an iPhone no Back.
+    if w.fingers() {
+        body = body.child(small_button(
+            look,
+            "tag-card/close",
+            tr("Close"),
+            Kind::Plain,
+            |w| w.areas.chrome.tag = None,
+        ));
+    }
     modal::backdrop("tag-card", body, |w| w.areas.chrome.tag = None)
 }

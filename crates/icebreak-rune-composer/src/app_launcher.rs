@@ -11,6 +11,7 @@ use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
 
 use crate::picker::{self, WindowPicker};
 use icebreak_rune_kit::{
+    icons,
     look::type_,
     widgets::{Kind, centered, initials, small_button},
     window::Window,
@@ -72,7 +73,28 @@ pub fn view(w: &Window) -> El {
         .border(1.0, look.line)
         .radius(12.0)
         .fill(look.raised)
-        .child(row().w_full().px(12.0).pt(12.0).pb(8.0).child(search))
+        .child(
+            row()
+                .w_full()
+                .px(12.0)
+                .pt(12.0)
+                .pb(8.0)
+                .gap(8.0)
+                .items_center()
+                .child(search)
+                // A finger has no Escape, and an iPhone no Back.
+                .children(w.fingers().then(|| {
+                    let button = icons::icon_button(
+                        look,
+                        "composer/apps-close",
+                        &icons::X,
+                        tr("Close"),
+                        Kind::Plain,
+                        close,
+                    );
+                    w.tapped(button)
+                })),
+        )
         .children(notice(w))
         .child(body(w));
     let anchor = w.picker.composer_bounds.filter(|_| !w.compact());

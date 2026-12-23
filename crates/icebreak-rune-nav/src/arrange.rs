@@ -12,6 +12,7 @@
 
 use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, PlaceAction};
+use icebreak_rune_people::menu::place::WindowMenuPlace;
 use rune::{DragPayload, El, PayloadDragOutcome, PayloadHover, PointerEvent, Tx, el};
 
 use super::channels::ROW;
@@ -46,7 +47,7 @@ fn start(w: &Window, item: El, place: usize) -> El {
         return item;
     }
     item.drag_payload(Placed(place))
-        .on_payload_drag_start(|w: &mut Window, payload: &DragPayload, _: &mut Tx| {
+        .on_payload_drag_start(|w: &mut Window, payload: &DragPayload, tx: &mut Tx| {
             let Some(Placed(dragged)) = payload.downcast_ref::<Placed>() else {
                 return;
             };
@@ -55,6 +56,7 @@ fn start(w: &Window, item: El, place: usize) -> El {
                 dragged: *dragged,
                 droppable,
                 over: Some(*dragged),
+                lifted: tx.active_app_drag().and_then(|drag| drag.pointer()),
             });
             // A busy voice channel's card would cover the list.
             w.areas.calls.roster = None;
@@ -86,14 +88,29 @@ fn over(w: &Window, item: El, drag: &Arranging, place: usize) -> El {
                 .fill(w.look.accent),
         );
     }
+    // A finger that holds a row and lets go of it there asks for its menu.
+    if place == drag.dragged && w.touch() {
+        return item.child(drop_zone(w, place).on_payload_drop(
+            move |w: &mut Window, _: &DragPayload, at: PointerEvent, _: &mut Tx| {
+                let lifted = w
+                    .areas
+                    .server_admin
+                    .arranging
+                    .as_ref()
+                    .and_then(|d| d.lifted);
+                if w.held_in_place(lifted, [at.window_x, at.window_y])
+                    && let Some(id) = w.lists.places.ids.get(place).cloned()
+                {
+                    w.open_place_menu(&id, (at.window_x, at.window_y), false);
+                }
+            },
+        ));
+    }
     if !may || place == drag.dragged {
         return item;
     }
     item.child(
-        el().key(format!("sidebar/drop/{place}"))
-            .absolute(0.0, 0.0)
-            .size(w.sidebar_width(super::channels::WIDTH) - 16.0, ROW)
-            .accepts_payload(|_: &Window, payload: &DragPayload| payload.is::<Placed>())
+        drop_zone(w, place)
             .on_payload_hover(move |w: &mut Window, hover: &PayloadHover, _: &mut Tx| {
                 let Some(drag) = w.areas.server_admin.arranging.as_mut() else {
                     return;
@@ -113,6 +130,14 @@ fn over(w: &Window, item: El, drag: &Arranging, place: usize) -> El {
                 },
             ),
     )
+}
+
+/// The part of the row `place` that takes a drop.
+fn drop_zone(w: &Window, place: usize) -> El {
+    el().key(format!("sidebar/drop/{place}"))
+        .absolute(0.0, 0.0)
+        .size(w.sidebar_width(super::channels::WIDTH) - 16.0, ROW)
+        .accepts_payload(|_: &Window, payload: &DragPayload| payload.is::<Placed>())
 }
 
 pub trait WindowArrange {
