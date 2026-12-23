@@ -135,8 +135,8 @@ def before_sign_in(device):
 def choose_after_sign_in(device):
     device.wait('Share to after signing in', 'share', 90)
     device.shot('share-after-sign-in', settle=3)
-    device.tap(device.wait('the way to drop it', 'share/cancel'))
-    device.gone('Share to closing', 'share')
+    device.tap_until(lambda: device.wait('the way to drop it', 'share/cancel'), 'Share to closing',
+                     lambda: device.elements() and not device.find('share'))
 
 
 def links(device):
@@ -229,8 +229,8 @@ def closed(device):
     send_text(device, 'Shared while closed', *test_extras(device))
     device.wait('Share to on a cold start', 'share', 90)
     device.shot('share-cold', settle=3)
-    device.tap(device.wait('the way to drop it', 'share/cancel'))
-    device.gone('Share to closing', 'share')
+    device.tap_until(lambda: device.wait('the way to drop it', 'share/cancel'), 'Share to closing',
+                     lambda: device.elements() and not device.find('share'))
     device.shell('am', 'force-stop', PACKAGE)
     start(device, 'VIEW', '-d', CHANNEL_LINK, *test_extras(device))
     device.wait('the linked channel on a cold start', 'composer', 90)

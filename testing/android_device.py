@@ -362,6 +362,17 @@ class Device:
         x, y, width, height = element['rect']
         self.shell('input', 'tap', str(round((x + width / 2) * SCALE)), str(round((y + height / 2) * SCALE)))
 
+    def tap_until(self, element, what, done):
+        """Taps what `element` finds until `done` answers, a few times over: a
+        stalled emulator loses taps."""
+        for left in reversed(range(3)):
+            self.tap(element())
+            try:
+                return until(what, done, 20, 1)
+            except Failure:
+                if not left:
+                    raise
+
     def bottom(self, element):
         """Where the element ends, in the screen's pixels."""
         return (element['rect'][1] + element['rect'][3]) * SCALE

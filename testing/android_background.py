@@ -129,18 +129,6 @@ def locked_and_dozing(device, report):
     tap_it(device, words, DM_DAVE, before, 'locked')
 
 
-def tap_for(device, element, what, done):
-    """Taps what `element` finds until `done`, a few times over: a stalled
-    emulator loses taps."""
-    for left in reversed(range(3)):
-        device.tap(element())
-        try:
-            return until(what, done, 20, 1)
-        except Failure:
-            if not left:
-                raise
-
-
 def turn_switch(device, on):
     """From a conversation, to Settings → Notifications, and its switch turned."""
     def settings_in_reach():
@@ -155,11 +143,11 @@ def turn_switch(device, on):
         return not device.service('MessageService') and not saying(device, 'Icebreak is connected')
 
     until('the way into Settings', settings_in_reach, 30, 3)
-    tap_for(device, lambda: device.wait('the way into Settings', 'account/settings'),
-            'Settings', lambda: device.find('settings/nav/appearance'))
-    tap_for(device, lambda: device.scroll_to('the Notifications section', 'settings/nav/notifications',
-                                             above=.8),
-            'the Notifications section', lambda: device.find('settings/background-connection'))
+    device.tap_until(lambda: device.wait('the way into Settings', 'account/settings'),
+                     'Settings', lambda: device.find('settings/nav/appearance'))
+    device.tap_until(lambda: device.scroll_to('the Notifications section', 'settings/nav/notifications',
+                                              above=.8),
+                     'the Notifications section', lambda: device.find('settings/background-connection'))
     # A second tap would turn it back: only while it hasn't turned.
     for _ in range(3):
         device.tap(device.scroll_to('the switch', 'settings/background-connection', above=.9))
