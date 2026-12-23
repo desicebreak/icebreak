@@ -156,12 +156,6 @@ impl TypedPage {
         {
             self.clock = Some(FrameClock::new(now));
         }
-        // Icebreak: a focus that came before the runtime started.
-        if self.focused {
-            self.state.with_driver(&mut |core, app| {
-                core.window_focus(app, true);
-            });
-        }
     }
 
     pub(in super::super) fn sync_env_inner(&mut self, env: StackEnv) {
@@ -346,15 +340,10 @@ impl TypedPage {
     }
 
     pub(in super::super) fn set_host_focused_inner(&mut self, focused: bool) {
-        if self.focused == focused {
+        if self.focused == focused || !self.state.is_started() {
             return;
         }
-        // Icebreak: kept for a page whose runtime hasn't started, so that the
-        // blur after it isn't dropped.
         self.focused = focused;
-        if !self.state.is_started() {
-            return;
-        }
         self.observability.report_focus(focused);
         self.state.with_driver(&mut |core, app| {
             core.window_focus(app, focused);

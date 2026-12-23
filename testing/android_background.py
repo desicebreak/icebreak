@@ -94,6 +94,12 @@ def tap_it(device, words, channel, before, name):
 
 def swiped_away(device, report):
     """The app is gone from the recent apps; its process and connection aren't."""
+    # Android keeps an app resumed while the recent apps show it: a message sent
+    # before the swipe has taken it away is rightly not notified.
+    # A `Hist` line is an activity still in a task.
+    until('the swiped activity gone',
+          lambda: not re.search(r'Hist +#\d+: ActivityRecord\{[^\n]*IcebreakActivity',
+                                device.shell('dumpsys', 'activity', 'activities')), 30, 1)
     pid = until('the app\'s process kept after the swipe', device.app_pid, 20, 1)
     until('the background service and its notification', lambda: kept(device), 30, 1)
     words = "it's Dave"
