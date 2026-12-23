@@ -337,7 +337,9 @@ fn show(
         let wait = {
             let state = shared.lock();
             match state.pictures.front() {
-                _ if !state.playing || state.hidden || state.blind => Duration::from_millis(50),
+                _ if !state.playing || state.hidden => Duration::from_millis(100),
+                // Shown again, its pictures come back soon.
+                _ if state.blind => Duration::from_millis(50),
                 Some(picture) => Duration::from_millis(
                     picture.time.saturating_sub(state.clock.now()).clamp(1, 20),
                 ),
