@@ -6,9 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import android.system.Os
@@ -22,27 +19,25 @@ import dev.rune.RuneActivity
  * it needs, and hands the answers back.
  */
 class IcebreakActivity : RuneActivity() {
-    private val connectivity by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
-    private val cost = object : ConnectivityManager.NetworkCallback() {
-        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            networkCost(!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
-        }
-
-        override fun onLost(network: Network) = networkCost(true)
-    }
-
-    private external fun networkCost(restricted: Boolean)
-
     /**
      * Points a test build at the fakes in testing/ (scripts/test-android):
      * each extra named in [TEST_ENVIRONMENT] becomes that environment
      * variable, which Rust reads as on the desktop. Only a debuggable APK,
-     * which `scripts/build-android --test` alone makes, takes them.
+     * which `scripts/build-android --test` alone makes, takes them, and it
+     * keeps those of the last launch that named any: a process that a tapped
+     * notification starts has none and must reach the fakes too.
      */
     private fun applyTestEnvironment() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val kept = getSharedPreferences("test-environment", Context.MODE_PRIVATE)
+        val given = TEST_ENVIRONMENT.mapNotNull { name -> intent?.getStringExtra(name)?.let { name to it } }
+        if (given.isNotEmpty()) {
+            val edit = kept.edit().clear()
+            for ((name, value) in given) edit.putString(name, value)
+            edit.commit()
+        }
         for (name in TEST_ENVIRONMENT) {
-            intent?.getStringExtra(name)?.let { Os.setenv(name, it, true) }
+            kept.getString(name, null)?.let { Os.setenv(name, it, true) }
         }
     }
 
@@ -54,14 +49,23 @@ class IcebreakActivity : RuneActivity() {
         Share.attach(this)
         initialize(applicationContext, this, filesDir.absolutePath)
         CallService.attach(applicationContext)
-        networkCost(connectivity.isActiveNetworkMetered)
-        connectivity.registerDefaultNetworkCallback(cost)
+        MessageService.attach(applicationContext)
+        Connectivity.watch(applicationContext)
         current = this
         super.onCreate(savedInstanceState)
+        // A tapped notification's conversation, once the window can hear it.
+        opened(intent, savedInstanceState != null)
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        opened(intent, false)
+    }
+
+    /** Rune keeps its Rust side running for the background connection. */
+    override fun keepsHost(): Boolean = MessageService.keeping
+
     override fun onDestroy() {
-        connectivity.unregisterNetworkCallback(cost)
         // Before the window goes, and the call with it. A configuration
         // change keeps both.
         if (current === this && !isChangingConfigurations) hangUp()
@@ -100,6 +104,9 @@ class IcebreakActivity : RuneActivity() {
 
     private external fun hangUp()
 
+    /** Rust reads a tapped notification's conversation from [intent]. */
+    private external fun opened(intent: Intent?, recreated: Boolean)
+
     /** Rust's `permissionResult`: the answer to a prompt, by its request code. */
     private external fun permissionResult(
         code: Int,
@@ -115,6 +122,7 @@ class IcebreakActivity : RuneActivity() {
             "ICEBREAK_DISCORD_TEST_SERVER",
             "ICEBREAK_DISCORD_TEST_UNLINKED",
             "ICEBREAK_ANDROID_SOFTWARE_VIDEO",
+            "RUNE_INSPECT_SOCKET",
             "ICEBREAK_FLUXER_TEST_SERVER",
         )
 

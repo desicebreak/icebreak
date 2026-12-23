@@ -29,12 +29,14 @@ use icebreak_text::i18n::later;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 mod pictures;
+mod retry;
 mod room;
 mod saved;
 mod sign_in;
 mod views;
 
 use pictures::Downloads;
+use retry::Retry;
 use sign_in::{Outcome, Ready};
 
 /// Registers Fluxer with the application.
@@ -155,6 +157,10 @@ async fn run(
     });
     let (fetched, mut pictures) = mpsc::unbounded_channel();
     let downloads = Downloads::new(fetched);
+    // A saved login whose instance can't be reached stays shown, and is
+    // tried again.
+    let mut retry = Retry::new();
+    let mut unreached = false;
     loop {
         let command = tokio::select! {
             biased;
@@ -162,10 +168,23 @@ async fn run(
                 Some(command) => command,
                 None => break,
             },
+            () = retry.due(), if pending.is_none() && waiting.is_none() => {
+                asked = false;
+                pending = Some(sign_in::restore(root.clone()));
+                continue;
+            },
             result = async { pending.as_mut().expect("pending sign-in").await }, if pending.is_some() => {
                 pending = None;
                 match result.map_err(anyhow::Error::from).and_then(|result| result) {
-                    Ok(Outcome::NotSaved) => {}
+                    Ok(Outcome::NotSaved) => retry.stop(),
+                    Ok(Outcome::Unreachable(record, reason)) => {
+                        retry.failed();
+                        if !std::mem::replace(&mut unreached, true) {
+                            let view = views::unreachable(&record, reason);
+                            let _ = events.send(account(AccountEvent::View(Arc::new(view))));
+                            let _ = events.send(account(AccountEvent::Sync(false)));
+                        }
+                    }
                     Ok(Outcome::Waiting(challenge, error)) => {
                         waiting = Some(challenge);
                         let challenge = SignInChallenge {
@@ -184,6 +203,8 @@ async fn run(
                             unsaved = save(root.clone(), &login, token).await.err();
                         }
                         kept(&mut view, unsaved.is_none());
+                        retry.stop();
+                        unreached = false;
                         if let Some(mut old) = current.replace(login) {
                             let _ = old.account.logout(&old.http);
                         }
@@ -203,7 +224,12 @@ async fn run(
                         ))));
                     }
                     Err(error) => {
+                        retry.stop();
                         let _ = events.send(Event::Error(error.to_string()));
+                        // The account shown has no login any more.
+                        if std::mem::take(&mut unreached) {
+                            let _ = events.send(account(AccountEvent::LoggedOut));
+                        }
                     }
                 }
                 continue;
@@ -232,9 +258,17 @@ async fn run(
                 pending = None;
                 waiting = None;
             }
+            // Reconnect, without waiting for the next try.
+            Command::Account(AccountCommand::RetrySync) if unreached && pending.is_none() => {
+                retry.stop();
+                asked = false;
+                pending = Some(sign_in::restore(root.clone()));
+            }
             Command::Account(AccountCommand::Logout(Network::Fluxer)) => {
                 waiting = None;
                 pending = None;
+                retry.stop();
+                unreached = false;
                 let mut failed = None;
                 if let Some(mut login) = current.take() {
                     failed = login

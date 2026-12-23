@@ -42,7 +42,9 @@ def test_extras(device):
     """What a cold start needs to reach the fake and be read. A test build's
     sign-in lasts while it runs, so this one starts with the fake's account."""
     return ['--es', 'ICEBREAK_DISCORD_TEST_SERVER', device.fake_url,
-            '--es', 'dev.rune.INSPECT_SOCKET', f'localabstract:{INSPECT}']
+            '--es', 'dev.rune.INSPECT_SOCKET', f'localabstract:{INSPECT}',
+            # Kept for a process that a tapped notification starts later.
+            '--es', 'RUNE_INSPECT_SOCKET', f'localabstract:{INSPECT}']
 
 
 def messages(device):
@@ -135,8 +137,8 @@ def before_sign_in(device):
 def choose_after_sign_in(device):
     device.wait('Share to after signing in', 'share', 90)
     device.shot('share-after-sign-in', settle=3)
-    device.tap(device.wait('the way to drop it', 'share/cancel'))
-    device.gone('Share to closing', 'share')
+    device.tap_until(lambda: device.wait('the way to drop it', 'share/cancel'), 'Share to closing',
+                     lambda: device.elements() and not device.find('share'))
 
 
 def links(device):
@@ -229,12 +231,14 @@ def closed(device):
     send_text(device, 'Shared while closed', *test_extras(device))
     device.wait('Share to on a cold start', 'share', 90)
     device.shot('share-cold', settle=3)
-    device.tap(device.wait('the way to drop it', 'share/cancel'))
-    device.gone('Share to closing', 'share')
+    device.tap_until(lambda: device.wait('the way to drop it', 'share/cancel'), 'Share to closing',
+                     lambda: device.elements() and not device.find('share'))
     device.shell('am', 'force-stop', PACKAGE)
     start(device, 'VIEW', '-d', CHANNEL_LINK, *test_extras(device))
     device.wait('the linked channel on a cold start', 'composer', 90)
     device.shot('link-cold', settle=3)
+    if device.find(lambda element: element.get('text') == 'Mark as Read'):
+        raise Failure('what was read before the restart is new again')
 
 
 def photographs(device):

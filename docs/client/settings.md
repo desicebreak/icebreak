@@ -262,6 +262,9 @@ place leads to the page and no further.
   there; its Display Name Styles is Appearance's Show name styles.
 - Notifications: desktop notifications, what they show of a message and,
   on Windows, the taskbar's flash (`native.rs`: it starts when a message arrives while Icebreak isn't in front, and stops when the window is focused).
+  On a phone the card is "Notifications", with the
+  [background connection](background.md)'s switch on Android and a line saying
+  what alerts there can and can't do.
 - Sounds has a dropdown for the sound set (which
   plays a sound when chosen), Event volume, each sound's own volume with
   its play button, and Custom sound set, off until turned on. With it on,

@@ -98,6 +98,7 @@ pub(super) fn at_default(w: &Window, key: Key) -> bool {
         Key::StripTracking => prefs.strip_tracking,
         Key::Notifications => prefs.notifications,
         Key::NotificationText => prefs.notification_text,
+        Key::BackgroundConnection => prefs.background_connection,
         Key::TimeFormat => prefs.get::<bool>("twelve_hour_clock").is_none(),
         Key::TextSize => {
             super::accessibility::text_px(w) == icebreak_rune_kit::prefs::applied::DEFAULT_TEXT_SIZE
@@ -174,6 +175,7 @@ fn restore(w: &mut Window, key: Key) {
         }
         Key::Notifications => prefs.set_notifications(true),
         Key::NotificationText => prefs.set_notification_text(true),
+        Key::BackgroundConnection => prefs.set_background_connection(true),
         Key::TimeFormat => prefs.unset("twelve_hour_clock"),
         Key::TextSize => {
             prefs.unset("chat_text_size");

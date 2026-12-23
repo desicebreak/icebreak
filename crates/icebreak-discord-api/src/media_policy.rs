@@ -36,30 +36,56 @@ impl Budget {
     }
 }
 
-// Until the first cost report, only user-visible work may start.
-static COST: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::channel(true).0);
+/// Why speculative transfers wait.
+#[derive(Clone, Copy, Debug)]
+struct Cost {
+    /// The network is metered.
+    metered: bool,
+    /// Nobody can see what would be fetched: a phone with Icebreak hidden.
+    hidden: bool,
+}
 
-pub fn set_restricted(restricted: bool) {
-    COST.send_if_modified(|old| {
-        if *old == restricted {
-            return false;
-        }
-        *old = restricted;
-        true
+impl Cost {
+    fn limited(self) -> bool {
+        self.metered || self.hidden
+    }
+}
+
+// Until the first cost report, only user-visible work may start.
+static COST: LazyLock<watch::Sender<Cost>> = LazyLock::new(|| {
+    watch::Sender::new(Cost {
+        metered: true,
+        hidden: false,
+    })
+});
+
+fn set(change: impl FnOnce(&mut Cost)) {
+    COST.send_if_modified(|cost| {
+        let was = cost.limited();
+        change(cost);
+        was != cost.limited()
     });
 }
 
+pub fn set_restricted(restricted: bool) {
+    set(|cost| cost.metered = restricted);
+}
+
+pub fn set_hidden(hidden: bool) {
+    set(|cost| cost.hidden = hidden);
+}
+
 pub fn current() -> Budget {
-    Budget::for_device(PHONE, *COST.borrow())
+    Budget::for_device(PHONE, COST.borrow().limited())
 }
 
 /// Wait without occupying a network slot. Foreground requests never wait here.
 pub async fn unmetered() -> Budget {
-    if !*COST.borrow() {
+    if !COST.borrow().limited() {
         return Budget::for_device(PHONE, false);
     }
     let mut changes = COST.subscribe();
-    let _ = changes.wait_for(|limited| !*limited).await;
+    let _ = changes.wait_for(|cost| !cost.limited()).await;
     Budget::for_device(PHONE, false)
 }
 

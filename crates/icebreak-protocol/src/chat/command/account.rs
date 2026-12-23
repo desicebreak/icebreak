@@ -118,7 +118,9 @@ impl AccountCommand {
             | Self::SwitchAccount(network, _)
             | Self::RemoveAccount(network, _) => Route::of_network(*network),
             Self::SignIn(answers) => Route::of_network(answers.network),
-            Self::Recover(_) | Self::RefreshTrust | Self::RetrySync => Route::Matrix,
+            Self::Recover(_) | Self::RefreshTrust => Route::Matrix,
+            // Whichever is offline tries again.
+            Self::RetrySync => Route::Every,
             _ => Route::Discord,
         }
     }

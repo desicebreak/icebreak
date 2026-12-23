@@ -7,6 +7,7 @@
 //! tests, the desktop is `Nothing`, and each does nothing.
 
 use crate::area::display::WindowAreaDisplay2;
+use crate::background::WindowBackground;
 use crate::keybinds_heard::WindowKeybindsHeard;
 use icebreak_model::voice::Command;
 use icebreak_rune_calls::call_video::WindowCallVideo;
@@ -14,6 +15,8 @@ use icebreak_rune_settings::autostart::WindowAutostart;
 use icebreak_rune_settings::desktop_scheme::WindowDesktopScheme;
 use icebreak_rune_settings::updates::WindowUpdates;
 use icebreak_rune_timeline::timeline_place::WindowTimelinePlace;
+
+use std::sync::atomic::Ordering;
 
 use icebreak_app_state::Action;
 use icebreak_audio::sounds::{self, Sound};
@@ -182,10 +185,7 @@ impl WindowDesktop for Window {
             Heard::Tray(TrayChoice::CheckForUpdates) => self.look_for_updates(true),
             Heard::Tray(choice) => tracing::debug!(?choice, "the tray asked"),
             Heard::Opened(room) if room == ABOUT => self.open_settings_on(Section::About),
-            Heard::Opened(room) => {
-                self.settings.open = false;
-                self.dispatch(Action::OpenChat(room));
-            }
+            Heard::Opened(room) => self.open_notified(room),
             Heard::Launched { link, .. } => {
                 tracing::info!("Icebreak started again; showing the window");
                 if let Some(link) = link {
@@ -227,6 +227,7 @@ impl WindowDesktop for Window {
         }
         self.sync_taskbar();
         self.open_pending_link();
+        self.open_waiting();
     }
 
     fn desktop_unread(&self, limit: u64) -> u64 {
@@ -257,6 +258,11 @@ impl WindowDesktop for Window {
         let count = self.desktop_unread(u64::from(u32::MAX)) as u32;
         let told = self.around.taskbar.map(|(_, count)| count);
         self.around.taskbar = Some((revision, count));
+        if told != Some(count)
+            && let Some(phone) = &self.around.phone.system
+        {
+            phone.badge(count);
+        }
         if told != Some(count) && self.around.has_window() {
             let badge = (count > 0).then_some(count);
             if let Err(error) = crate::shell::set_app_badge(badge) {
@@ -288,7 +294,9 @@ impl WindowDesktop for Window {
     fn alert(&self, alert: Alert) {
         let focused = self.around.focused;
         let reading = focused && self.client.state().selected.as_ref() == Some(&alert.room);
-        if !alert.call && !reading && !alert.quiet {
+        // A phone's notification sounds for itself while Icebreak is hidden.
+        let hidden = self.around.phone.hidden.load(Ordering::Acquire);
+        if !alert.call && !reading && !alert.quiet && !hidden {
             let share = alert.volume.map_or(1.0, |volume| f32::from(volume) / 100.0);
             let sound = if alert.mention {
                 Sound::Mention
@@ -307,6 +315,8 @@ impl WindowDesktop for Window {
             && !focused
             && let Some(notifier) = &self.around.notifier
         {
+            let mut alert = alert;
+            self.phone_alert(&mut alert);
             notifier.show(alert, self.prefs.notification_text);
         }
     }
@@ -348,6 +358,7 @@ impl WindowDesktop for Window {
         }
         self.client.dispatch(Action::WindowFocused(focused));
         self.sync_reading();
+        self.background_focus(focused, tx);
     }
 
     fn on_close_request(&mut self, tx: &mut Tx) -> CloseResponse {

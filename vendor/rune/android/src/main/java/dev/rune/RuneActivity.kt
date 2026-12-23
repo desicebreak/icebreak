@@ -116,7 +116,8 @@ open class RuneActivity : Activity() {
         lastFontScale = fontScale(resources.configuration)
         lastLocaleTags = localeTags(resources.configuration)
         val retained = takeRetainedInstance()
-        val hostToken = retained?.hostToken ?: 0L
+        // Icebreak: or a host that ran on without an activity.
+        val hostToken = retained?.hostToken ?: RuneView.takeBackgroundHost()
         pendingPickRequestId = retained?.pendingPickRequestId
         RuneView.stageSavedState(savedInstanceState?.getByteArray(KEY_SAVED_STATE))
         runeView = RuneView(this, nativeLibraryName(), hostToken)
@@ -457,6 +458,12 @@ open class RuneActivity : Activity() {
         )
     }
 
+    /**
+     * Icebreak: whether the Rust side runs on after this activity is destroyed,
+     * while something else keeps the process.
+     */
+    protected open fun keepsHost(): Boolean = false
+
     override fun onDestroy() {
         unregisterBackCallback()
         if (::displayFeatures.isInitialized) {
@@ -474,6 +481,12 @@ open class RuneActivity : Activity() {
                 runeView.onFirstFrameInternal = null
                 runeView.onFirstFrame = null
                 runeView.detachForConfigChange()
+            }
+        } else if (::runeView.isInitialized && keepsHost() && runeView.detachForBackground()) {
+            // Icebreak: the Rust side runs on for the next activity.
+            retainedHostToken = 0L
+            if (::userPresence.isInitialized) {
+                userPresence.onDestroy()
             }
         } else {
             val abandonedToken = retainedHostToken

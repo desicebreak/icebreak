@@ -101,8 +101,14 @@ pub enum Inbound {
     PluginFile(PathBuf),
 }
 
+/// Takes what arrived where the window doesn't run.
+pub type Quiet = std::sync::Arc<dyn Fn() + Send + Sync>;
+
 pub struct Pump {
     waker: Option<Waker>,
+    /// A phone's, called beside the waker, whose frames don't run while the
+    /// app is in the background.
+    quiet: Option<Quiet>,
     sender: Sender<(u64, Inbound)>,
     receiver: Receiver<(u64, Inbound)>,
     /// Counts the backends followed; what an earlier one sent is dropped.
@@ -122,6 +128,7 @@ impl Default for Pump {
         let (sender, receiver) = channel();
         Self {
             waker: None,
+            quiet: None,
             sender,
             receiver,
             generation: 0,
@@ -137,6 +144,11 @@ impl Pump {
     /// The window's waker, which Rune gives once it runs.
     pub fn set_waker(&mut self, waker: Waker) {
         self.waker = Some(waker);
+    }
+
+    /// Calls `quiet` as events arrive, for backends followed from now on.
+    pub fn set_quiet(&mut self, quiet: Quiet) {
+        self.quiet = Some(quiet);
     }
 
     pub fn ready(&self) -> bool {
@@ -172,6 +184,7 @@ impl Pump {
         self.generation += 1;
         let generation = self.generation;
         let sender = self.sender.clone();
+        let quiet = self.quiet.clone();
         self.backend = Some(runtime.spawn(async move {
             while let Some(first) = events.recv().await {
                 let mut batch = vec![first];
@@ -183,6 +196,9 @@ impl Pump {
                 }
                 let voice = calls.as_mut().and_then(|calls| calls.take(&mut batch));
                 let held = voice.is_none() && batch.is_empty();
+                // A call's voice states alone wait for the window: the
+                // system hears of the call from `CallWatch`.
+                let arrived = !batch.is_empty();
                 if !batch.is_empty() && sender.send((generation, Inbound::Events(batch))).is_err() {
                     return;
                 }
@@ -194,9 +210,15 @@ impl Pump {
                 if !held {
                     waker();
                 }
+                if arrived && let Some(quiet) = &quiet {
+                    quiet();
+                }
             }
             if sender.send((generation, Inbound::Stopped)).is_ok() {
                 waker();
+                if let Some(quiet) = &quiet {
+                    quiet();
+                }
             }
         }));
     }

@@ -285,9 +285,9 @@ On Android, from joining until leaving:
   microphone is refused, until it's allowed) with a call notification: the channel's name, what the
   call is doing, its time, Mute or Unmute, and Hang up; a tap returns to
   Icebreak. Swiping Icebreak from the recent apps leaves the call, as does
-  anything else that destroys its activity: the window, and the connection
-  that carries the call, go with it, so the activity leaves first and waits
-  until the network has been told.
+  anything else that destroys its activity: the window goes, and without the
+  [background connection](background.md) what carries the call goes with it,
+  so the activity leaves first and waits until the network has been told.
 - The communication audio mode and audio focus. The sound a call opens is
   marked as voice communication (`voice_streams.rs`), so the volume keys
   change the call's volume and the system keeps the mode: Android 12 and
@@ -307,8 +307,9 @@ All of it is let go the moment the call ends, and none of it exists outside
 one. Where the microphone or notifications are refused, the call's screen says
 what that costs.
 
-What waits for the window to come back: messages' and calls' notices, and the
-join and leave sounds. iOS has none of this yet.
+Messages and ringing calls notify as [the background](background.md) says.
+The join and leave sounds wait for the window to come back. iOS has none of
+this yet.
 
 ## Files
 
