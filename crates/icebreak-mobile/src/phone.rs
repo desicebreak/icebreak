@@ -40,6 +40,10 @@ struct Suspended;
 
 #[cfg(not(target_os = "android"))]
 impl Background for Suspended {
+    fn hidden(&self, hidden: bool) {
+        icebreak_discord_api::media_policy::set_hidden(hidden);
+    }
+
     #[cfg(target_os = "ios")]
     fn badge(&self, unread: u32) {
         rune_notify::set_badge(unread);

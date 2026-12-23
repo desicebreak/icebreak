@@ -26,6 +26,10 @@ impl Background for AndroidBackground {
         crate::android_call::AndroidCalls.notification_allowed()
     }
 
+    fn hidden(&self, hidden: bool) {
+        icebreak_discord_api::media_policy::set_hidden(hidden);
+    }
+
     fn keep(&self, notice: Option<&Notice>) {
         let _ = with_class(Class::Messages, |env, class| {
             let Some(notice) = notice else {

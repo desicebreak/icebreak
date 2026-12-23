@@ -4,6 +4,7 @@
 
 use std::sync::{Arc, Mutex, atomic::Ordering};
 
+use icebreak_model::network::Network;
 use icebreak_protocol::{
     chat::Alert,
     desktop::{
@@ -68,20 +69,30 @@ fn the_connection_is_asked_for_and_let_go_as_the_switch_and_the_window_say() {
     let phone = Phone::default();
     runtime.state.around = Around::for_tests(Arc::new(phone.clone()));
     runtime.state.start_background();
+    // Fluxer notifies nothing, so its account alone keeps nothing.
+    let fluxer = runtime
+        .state
+        .client
+        .app
+        .state
+        .account_on_mut(Network::Fluxer);
+    fluxer.signed_in = Some("riley".into());
+    runtime.state.sync_background();
+    runtime.state.client.app.state.discord_mut().linked = true;
     runtime.state.sync_background();
     runtime.state.sync_background();
-    assert_eq!(phone.told(), [true], "told once, not on every run");
+    assert_eq!(phone.told(), [false, true], "told once, not on every run");
 
     runtime.update(|window, tx| window.on_focus(false, tx));
     assert!(runtime.state.around.phone.hidden.load(Ordering::Acquire));
     // A start the system refused is asked for again in front.
     runtime.update(|window, tx| window.on_focus(true, tx));
     assert!(!runtime.state.around.phone.hidden.load(Ordering::Acquire));
-    assert_eq!(phone.told(), [true, true]);
+    assert_eq!(phone.told(), [false, true, true]);
 
     runtime.state.prefs.background_connection = false;
     runtime.state.sync_background();
-    assert_eq!(phone.told(), [true, true, false]);
+    assert_eq!(phone.told(), [false, true, true, false]);
 }
 
 #[test]

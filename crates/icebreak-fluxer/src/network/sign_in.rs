@@ -36,6 +36,8 @@ pub(super) enum Outcome {
     Waiting(Box<Challenge>, Option<String>),
     /// No login is saved here.
     NotSaved,
+    /// The saved login's instance couldn't be reached, and why.
+    Unreachable(saved::Record, String),
 }
 
 pub(super) type Pending = oneshot::Receiver<anyhow::Result<Outcome>>;
@@ -120,6 +122,7 @@ fn finish(mut challenge: Challenge, step: Step) -> anyhow::Result<Outcome> {
         account: FluxerAccountId::new().to_string(),
         instance: challenge.flow.origin().to_string(),
         user: signed.user,
+        name: signed.name.clone(),
     };
     let token = signed.session.token;
     let mut login = login_of(challenge, record, token.clone())?;
@@ -133,6 +136,21 @@ fn finish(mut challenge: Challenge, step: Step) -> anyhow::Result<Outcome> {
     })))
 }
 
+/// The session of a saved login, from what its instance says now.
+fn reach(mut record: saved::Record, token: Secret) -> anyhow::Result<Ready> {
+    let challenge = discover(&record.instance)?;
+    let mut login = login_of(challenge, record.clone(), token)?;
+    let name = login.account.me(&login.http)?.display_name().to_owned();
+    record.name.clone_from(&name);
+    login.record = record;
+    let view = login.view(name)?;
+    Ok(Ready {
+        login,
+        view,
+        token: None,
+    })
+}
+
 /// Signs in with the login saved in `root`. A token the instance no longer
 /// takes is forgotten; any other failure keeps it for another try.
 fn saved_login(root: PathBuf) -> anyhow::Result<Outcome> {
@@ -140,21 +158,20 @@ fn saved_login(root: PathBuf) -> anyhow::Result<Outcome> {
     let Some((record, token)) = saved::load(store, &root)? else {
         return Ok(Outcome::NotSaved);
     };
-    let mut login = login_of(discover(&record.instance)?, record, token)?;
-    let name = match login.account.me(&login.http) {
-        Ok(user) => user.display_name().to_owned(),
-        Err(Error::AuthExpired) => {
+    match reach(record.clone(), token) {
+        Ok(ready) => {
+            if ready.login.record != record {
+                // Only the name it shows under while unreachable is at stake.
+                let _ = saved::write(&root, &ready.login.record);
+            }
+            Ok(Outcome::Ready(Box::new(ready)))
+        }
+        Err(error) if matches!(error.downcast_ref(), Some(Error::AuthExpired)) => {
             saved::forget(store, &root)?;
             anyhow::bail!("Fluxer signed this device out. Sign in again.");
         }
-        Err(error) => return Err(error.into()),
-    };
-    let view = login.view(name)?;
-    Ok(Outcome::Ready(Box::new(Ready {
-        login,
-        view,
-        token: None,
-    })))
+        Err(error) => Ok(Outcome::Unreachable(record, error.to_string())),
+    }
 }
 
 /// Dropping the receiver cancels publication even if discovery or login is

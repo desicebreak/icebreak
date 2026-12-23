@@ -22,6 +22,9 @@ pub trait Background: Send + Sync {
     fn notifications_allowed(&self) -> bool {
         true
     }
+    /// The window went out of sight, or came back: what's fetched ahead of
+    /// being seen waits while it's out.
+    fn hidden(&self, _hidden: bool) {}
     /// Keeps the connection behind `notice`; none stops keeping it. It's asked
     /// again each time the window comes back, as a system may refuse a start
     /// made from the background.

@@ -13,36 +13,59 @@ pub struct Link {
     pub changes: u64,
 }
 
-static LINK: LazyLock<watch::Sender<Link>> = LazyLock::new(|| {
-    watch::Sender::new(Link {
-        online: true,
-        changes: 0,
-    })
-});
+/// A device's network: the one of this process ([`watch`]), or a test's own.
+pub struct Signal(watch::Sender<Link>);
 
-/// The device moved to another network, or got one again.
-pub fn available() {
-    LINK.send_modify(|link| {
-        link.online = true;
-        link.changes += 1;
-    });
+impl Default for Signal {
+    fn default() -> Self {
+        Self(watch::Sender::new(Link {
+            online: true,
+            changes: 0,
+        }))
+    }
 }
 
-/// The device has no network.
+impl Signal {
+    /// The device moved to another network, or got one again.
+    pub fn available(&self) {
+        self.0.send_modify(|link| {
+            link.online = true;
+            link.changes += 1;
+        });
+    }
+
+    /// The device has no network.
+    pub fn lost(&self) {
+        self.0.send_if_modified(|link| {
+            let was = link.online;
+            link.online = false;
+            link.changes += u64::from(was);
+            was
+        });
+    }
+
+    pub fn watch(&self) -> Watch {
+        Watch(self.0.subscribe())
+    }
+}
+
+static DEVICE: LazyLock<Signal> = LazyLock::new(Signal::default);
+
+/// As [`Signal::available`], for the device.
+pub fn available() {
+    DEVICE.available();
+}
+
+/// As [`Signal::lost`], for the device.
 pub fn lost() {
-    LINK.send_if_modified(|link| {
-        let was = link.online;
-        link.online = false;
-        link.changes += u64::from(was);
-        was
-    });
+    DEVICE.lost();
 }
 
 /// One connection's view of the link: what changed since it last asked.
 pub struct Watch(watch::Receiver<Link>);
 
 pub fn watch() -> Watch {
-    Watch(LINK.subscribe())
+    DEVICE.watch()
 }
 
 impl Watch {
@@ -75,14 +98,15 @@ mod tests {
             .build()
             .unwrap();
         runtime.block_on(async {
-            let mut watch = watch();
+            let network = Signal::default();
+            let mut watch = network.watch();
             assert!(watch.online());
-            lost();
+            network.lost();
             assert!(!watch.changed().await);
-            let lost_at = LINK.borrow().changes;
-            lost();
-            assert_eq!(LINK.borrow().changes, lost_at);
-            available();
+            let lost_at = network.0.borrow().changes;
+            network.lost();
+            assert_eq!(network.0.borrow().changes, lost_at);
+            network.available();
             assert!(watch.changed().await);
             watch.wait_online().await;
         });

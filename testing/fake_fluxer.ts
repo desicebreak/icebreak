@@ -16,6 +16,8 @@
 //   GET  /_control/frames      the ops clients sent over the Gateway
 //   POST /_control/close       close every connection with a code
 //   GET  /_control/requests    every request this instance has seen
+//   POST /_control/down        "true" to answer everything else 503, as an
+//                              instance out of reach, and "false" to stop
 // Direct messages and pictures: see fake_fluxer/messages.ts.
 //
 // The Gateway is a WebSocket speaking Fluxer's framing: a JSON envelope with
@@ -251,10 +253,18 @@ async function api(request: Request, url: URL, state: InstanceState): Promise<Re
 
 
 const port = Number(process.argv[process.argv.indexOf("--port") + 1] ?? 0);
+let down = false;
 const server = Bun.serve<Connection>({
   port: port || undefined,
   fetch(request, serverRef) {
     const url = new URL(request.url);
+    if (url.pathname === "/_control/down") {
+      return request.text().then((body) => {
+        down = body === "true";
+        return json({});
+      });
+    }
+    if (down && !url.pathname.startsWith("/_control/")) return json({ code: "DOWN" }, 503);
     if (url.pathname.startsWith("/_control/")) {
       const { state } = instanceOf(request);
       return messageControl(request, url, state).then((handled) => handled ?? control(request, url));

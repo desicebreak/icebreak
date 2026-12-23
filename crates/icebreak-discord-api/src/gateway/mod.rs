@@ -200,6 +200,15 @@ const HANDOVER: Duration = Duration::from_secs(30);
 
 /// How long after the network comes back a new connection is tried, which lets
 /// the device finish joining it.
+/// The network a connection follows: the device's. A test has one of its own,
+/// as tests run side by side.
+fn device_link() -> link::Watch {
+    #[cfg(test)]
+    return tests::NETWORK.with(link::Signal::watch);
+    #[cfg(not(test))]
+    link::watch()
+}
+
 pub(crate) const SETTLE: Duration = Duration::from_secs(1);
 
 /// The first wait before connecting again, which doubles with each session

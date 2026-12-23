@@ -15,6 +15,7 @@ use std::{
 };
 
 use icebreak_app_state::Action;
+use icebreak_model::network::Network;
 use icebreak_protocol::{chat::Alert, desktop::background::Notice};
 use icebreak_text::i18n::tr;
 use rune::Tx;
@@ -106,7 +107,9 @@ impl WindowBackground for Window {
             return;
         }
         background.hidden.store(!focused, Ordering::Release);
-        icebreak_discord_api::media_policy::set_hidden(!focused);
+        if let Some(phone) = &background.system {
+            phone.hidden(!focused);
+        }
         let now = tx.clock();
         if focused {
             // Asked again: the permission may have changed, and a start the
@@ -142,12 +145,10 @@ impl WindowBackground for Window {
         let Some(phone) = &self.around.phone.system else {
             return;
         };
-        let signed_in = self
-            .client
-            .state()
-            .accounts
-            .iter()
-            .any(|account| account.signed_in.is_some() || account.linked);
+        // Fluxer notifies nothing, so an account of its alone keeps nothing.
+        let signed_in = self.client.state().accounts.iter().any(|account| {
+            account.network != Network::Fluxer && (account.signed_in.is_some() || account.linked)
+        });
         let keep = keeps(
             self.prefs.background_connection,
             self.prefs.notifications,

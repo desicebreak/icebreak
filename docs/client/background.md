@@ -98,10 +98,17 @@ tells `icebreak_model::link`:
   session if nothing comes back within five seconds. While there's no network
   it doesn't try, and it connects a second after one returns.
 - Matrix drops the sync request waiting on the old network and asks again.
+- Fluxer, started without a network, shows its saved account offline and signs
+  in when one comes ([the saved login](../fluxer/authentication.md#the-saved-login)).
+  An account of Fluxer's alone keeps no service, as it notifies nothing.
 
 ## Testing
 
-The lifecycle's rules have unit tests (`background.rs`), and
-`testing/android_background.py`, run by `scripts/test-android`, has a message
-arrive with Icebreak hidden, swiped away and the phone locked, and taps its
-notification.
+The lifecycle's rules have unit tests (`background.rs`,
+`tests/phone_background.rs`). `testing/android_background.py`, run by
+`scripts/test-android`, has a message arrive with Icebreak hidden, swiped
+away, with the phone locked and dozing, and with its process gone, taps the
+notification, and turns the switch off and on.
+`testing/android_idle.py --apk …` measures on the emulator the app's private
+memory in front, at Home and swiped away, and what an idle stretch in the
+background costs.

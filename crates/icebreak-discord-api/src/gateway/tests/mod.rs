@@ -6,6 +6,11 @@ use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 
 mod heartbeats_go_while;
 
+thread_local! {
+    /// The network of the test running on this thread.
+    pub(super) static NETWORK: link::Signal = link::Signal::default();
+}
+
 /// Discord's gateway, played in the test.
 struct Discord {
     listener: TcpListener,

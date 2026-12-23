@@ -9,7 +9,10 @@ use icebreak_protocol::{
     backend::{
         Network as _, Session, SessionContext, SignInAnswers, SignInProgress, VoiceHandle, Which,
     },
-    chat::{AccountCommand, AccountEvent, Event, MediaCommand, MediaEvent, RoomCommand, RoomEvent},
+    chat::{
+        AccountCommand, AccountEvent, Connection, Event, MediaCommand, MediaEvent, RoomCommand,
+        RoomEvent,
+    },
     runtime::BackgroundRuntime,
 };
 use tokio::sync::{mpsc, watch};
@@ -277,4 +280,54 @@ fn a_login_is_kept_and_a_direct_message_takes_a_reaction_and_shows_its_picture()
     };
     assert!(error.contains("Sign in again"), "{error}");
     assert!(FluxerNetwork.saved(root.path()).is_empty());
+}
+
+#[test]
+#[ignore = "needs testing/fake_fluxer.ts; run scripts/test-fake-fluxer"]
+fn a_saved_login_out_of_reach_stays_shown_until_the_network_returns() {
+    control("POST", "/_control/rate-limit/clear", None);
+    memory();
+    let root = tempfile::tempdir().unwrap();
+    control(
+        "POST",
+        "/_control/users",
+        Some(r#"{"id":"75","username":"away","password":"testing","token":"session75-secret"}"#),
+    );
+    let mut first = Running::start(
+        root.path(),
+        Which::SignIn(SignInAnswers {
+            network: Network::Fluxer,
+            answers: vec![
+                ("instance", server()),
+                ("identity", "away".into()),
+                ("password", "testing".into()),
+            ],
+        }),
+    );
+    assert!(matches!(
+        first.next(),
+        Event::Account(_, AccountEvent::SignIn(SignInProgress::Done))
+    ));
+    let name = first.view().signed_in.as_ref().unwrap().user.clone();
+    drop(first);
+
+    control("POST", "/_control/down", Some("true"));
+    let mut later = Running::start(root.path(), Which::Saved);
+    let Event::Account(Network::Fluxer, AccountEvent::View(view)) = later.next() else {
+        panic!("expected the account, shown while out of reach");
+    };
+    assert_eq!(view.signed_in.as_ref().unwrap().user, name);
+    assert!(matches!(view.status, Connection::Offline(_)) && view.rooms.is_empty());
+    assert!(matches!(
+        later.next(),
+        Event::Account(_, AccountEvent::Sync(false))
+    ));
+    // Nothing more is said of the tries that fail meanwhile.
+    assert!(later.within(Duration::from_secs(4)).is_none());
+
+    control("POST", "/_control/down", Some("false"));
+    icebreak_model::link::available();
+    let view = later.view();
+    assert_eq!(view.status, Connection::Online);
+    assert_eq!(view.signed_in.as_ref().unwrap().user, name);
 }

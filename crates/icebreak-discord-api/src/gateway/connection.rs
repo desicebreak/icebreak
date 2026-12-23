@@ -12,7 +12,7 @@ impl Connection {
         // resume.
         let mut held = None;
         // The device's network, which a phone moves between.
-        let mut link = link::watch();
+        let mut link = device_link();
         loop {
             let lost = match self
                 .serve(&mut commands, &events, &mut held, &mut link)

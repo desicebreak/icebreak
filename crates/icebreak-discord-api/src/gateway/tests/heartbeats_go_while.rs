@@ -128,6 +128,22 @@ pub(super) fn identifies_stop_at_the_hourly_limit() {
 }
 
 #[tokio::test]
+pub(super) async fn a_new_network_is_tried_at_once_and_resumed_on_if_silent() {
+    let discord = Discord::new().await;
+    let (_gateway, mut peer) = discord.session(SLOW_HEARTBEAT, limiter()).await;
+    NETWORK.with(link::Signal::available);
+    // A heartbeat long before its time, and no answer to it.
+    let heartbeat = timeout(Duration::from_secs(2), peer.socket.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert!(heartbeat.to_text().unwrap().contains(r#""op":1"#));
+    let mut peer = discord.accept(SLOW_HEARTBEAT).await;
+    assert_eq!(peer.command().await["op"], RESUME);
+}
+
+#[tokio::test]
 pub(super) async fn connecting_counts_its_identify() {
     let discord = Discord::new().await;
     let mut reconnects = Reconnects::default();

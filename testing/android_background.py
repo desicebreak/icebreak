@@ -52,14 +52,25 @@ def arrives(device, control, words, channel):
     return before
 
 
+def in_front(device):
+    return PACKAGE in device.shell('dumpsys activity activities | grep -m1 ResumedActivity', check=False)
+
+
 def tap_it(device, words, channel, before, name):
     """A tap on the notification brings the app up in the message's conversation."""
     device.shell('cmd', 'statusbar', 'expand-notifications')
     device.shot(f'{name}-notification', settle=2)
-    at = until(f'"{words}" in the shade', lambda: device.system_find(words, part=True), 40, 1)
-    device.shell('input', 'tap', *map(str, at))
-    until('Icebreak in front', lambda: PACKAGE in device.shell(
-        'dumpsys activity activities | grep -m1 ResumedActivity', check=False), 30, 1)
+    # Tapped again where a stalled emulator lost the tap.
+    for left in reversed(range(3)):
+        at = until(f'"{words}" in the shade', lambda: device.system_find(words, part=True), 40, 1)
+        device.shell('input', 'tap', *map(str, at), check=False)
+        try:
+            until('Icebreak in front', lambda: in_front(device), 30, 1)
+            break
+        except Failure:
+            if not left:
+                raise
+            device.shell('cmd', 'statusbar', 'expand-notifications', check=False)
     device.wait('the conversation', 'composer', 90)
     until(f'the fake seeing {channel} read', lambda: reads(device, channel) > before, 30, 1)
     until('the tapped notification gone', lambda: not saying(device, words), 20, 1)
@@ -118,7 +129,19 @@ def locked_and_dozing(device, report):
     tap_it(device, words, DM_DAVE, before, 'locked')
 
 
-def switch(device):
+def tap_for(device, element, what, done):
+    """Taps what `element` finds until `done`, a few times over: a stalled
+    emulator loses taps."""
+    for left in reversed(range(3)):
+        device.tap(element())
+        try:
+            return until(what, done, 20, 1)
+        except Failure:
+            if not left:
+                raise
+
+
+def turn_switch(device, on):
     """From a conversation, to Settings → Notifications, and its switch turned."""
     def settings_in_reach():
         found = device.find('account/settings')
@@ -126,27 +149,39 @@ def switch(device):
             device.key(KEY_BACK)
         return found
 
-    until('the way into Settings', settings_in_reach, 30, 2)
-    device.tap(device.wait('the way into Settings', 'account/settings'))
-    device.tap(device.scroll_to('the Notifications section', 'settings/nav/notifications', above=.8))
-    device.tap(device.scroll_to('the switch', 'settings/background-connection', above=.9))
+    def turned():
+        if on:
+            return kept(device)
+        return not device.service('MessageService') and not saying(device, 'Icebreak is connected')
 
-
-def leave_settings(device):
-    for _ in range(2):
+    until('the way into Settings', settings_in_reach, 30, 3)
+    tap_for(device, lambda: device.wait('the way into Settings', 'account/settings'),
+            'Settings', lambda: device.find('settings/nav/appearance'))
+    tap_for(device, lambda: device.scroll_to('the Notifications section', 'settings/nav/notifications',
+                                             above=.8),
+            'the Notifications section', lambda: device.find('settings/background-connection'))
+    # A second tap would turn it back: only while it hasn't turned.
+    for _ in range(3):
+        device.tap(device.scroll_to('the switch', 'settings/background-connection', above=.9))
+        try:
+            until('the switch taken', turned, 30, 2)
+            break
+        except Failure:
+            continue
+    until(f'the service and its notification {"back" if on else "gone"}', turned, 30, 2)
+    device.shot(f'switched-{"on" if on else "off"}', settle=3)
+    for _ in range(4):
+        if not (device.find('settings/background-connection') or device.find('settings/nav/appearance')):
+            return
         device.key(KEY_BACK)
-        time.sleep(1)
+        time.sleep(3)
+    raise Failure('Back did not leave Settings')
 
 
 def process_gone(device, report):
     """With the connection off nothing keeps the process; the notification it
     left opens its conversation in a new one."""
-    switch(device)
-    until('the service and its notification gone',
-          lambda: not device.service('MessageService')
-          and not saying(device, 'Icebreak is connected'), 30, 1)
-    device.shot('switched-off', settle=3)
-    leave_settings(device)
+    turn_switch(device, on=False)
     pid = device.app_pid()
     device.key(KEY_HOME)
     time.sleep(1)
@@ -160,10 +195,7 @@ def process_gone(device, report):
     if device.app_pid() == pid:
         raise Failure('the process was never stopped')
     report['opened_from_a_cold_start'] = True
-    switch(device)
-    until('the service back', lambda: kept(device), 30, 1)
-    device.shot('switched-on', settle=3)
-    leave_settings(device)
+    turn_switch(device, on=True)
 
 
 def walk_background(device, report):
