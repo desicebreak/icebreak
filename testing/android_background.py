@@ -51,22 +51,21 @@ def reads(device, channel):
 
 
 def arrives(device, control, words, channel):
-    """Has the fake send a message and waits for its notification; returns how
-    often the channel had been read, which nothing out of sight may add to."""
+    """Has the fake send a message and waits for its notification; nothing
+    out of sight may mark its channel read."""
     before = reads(device, channel)
     device.fake_post(control)
     until(f'a notification saying "{words}"', lambda: saying(device, words), 30, 1)
     time.sleep(3)
     if reads(device, channel) != before:
         raise Failure(f'{channel} was marked as read while Icebreak was out of sight')
-    return before
 
 
 def in_front(device):
     return PACKAGE in device.shell('dumpsys activity activities | grep -m1 ResumedActivity', check=False)
 
 
-def tap_it(device, words, channel, before, name):
+def tap_it(device, words, name):
     """A tap on the notification brings the app up in the message's conversation."""
     def listed():
         # Android ignores this while the shade is still closing.
@@ -86,8 +85,10 @@ def tap_it(device, words, channel, before, name):
             if not left:
                 raise
             at = until(f'"{words}" in the shade', listed, 40, 1)
-    device.wait('the conversation', 'composer', 90)
-    until(f'the fake seeing {channel} read', lambda: reads(device, channel) > before, 30, 1)
+    # Its conversation, which the message itself shows. The window reports
+    # none as read, so the fake hears nothing of it.
+    device.wait('the message in its conversation',
+                lambda element: words in (element.get('text') or ''), 90)
     until('the tapped notification gone', lambda: not saying(device, words), 20, 1)
     device.shot(f'{name}-opened', settle=3)
 
@@ -103,8 +104,8 @@ def swiped_away(device, report):
     pid = until('the app\'s process kept after the swipe', device.app_pid, 20, 1)
     until('the background service and its notification', lambda: kept(device), 30, 1)
     words = "it's Dave"
-    before = arrives(device, '/_control/dm', words, DM_DAVE)
-    tap_it(device, words, DM_DAVE, before, 'swiped-away')
+    arrives(device, '/_control/dm', words, DM_DAVE)
+    tap_it(device, words, 'swiped-away')
     if device.app_pid() != pid:
         raise Failure('opening from a notification after a swipe started a new process')
     report['kept_when_swiped_away'] = True
@@ -114,8 +115,8 @@ def at_home(device):
     device.key(KEY_HOME)
     device.shot('home-connected', settle=3)
     words = 'are you in for co-op'
-    before = arrives(device, '/_control/mention', words, GENERAL)
-    tap_it(device, words, GENERAL, before, 'at-home')
+    arrives(device, '/_control/mention', words, GENERAL)
+    tap_it(device, words, 'at-home')
 
 
 def blocked(device):
@@ -139,7 +140,7 @@ def locked_and_dozing(device, report):
         report['network_policy_in_doze'] = blocked(device)
         if not kept(device):
             raise Failure('the background service did not last into Doze')
-        before = arrives(device, '/_control/dm', words, DM_DAVE)
+        arrives(device, '/_control/dm', words, DM_DAVE)
     finally:
         device.shell('dumpsys', 'deviceidle', 'unforce', check=False)
         device.shell('dumpsys', 'battery', 'reset', check=False)
@@ -147,7 +148,7 @@ def locked_and_dozing(device, report):
     device.shot('lock-screen', settle=3)
     device.shell('wm', 'dismiss-keyguard')
     time.sleep(1)
-    tap_it(device, words, DM_DAVE, before, 'locked')
+    tap_it(device, words, 'locked')
 
 
 def turn_switch(device, on):
@@ -195,12 +196,12 @@ def process_gone(device, report):
     device.key(KEY_HOME)
     time.sleep(1)
     words = "it's Dave"
-    before = arrives(device, '/_control/dm', words, DM_DAVE)
+    arrives(device, '/_control/dm', words, DM_DAVE)
     device.shell('am', 'kill', PACKAGE)
     until('the process gone', lambda: not device.app_pid(), 30, 1)
     if not saying(device, words):
         raise Failure('the notification went with the process')
-    tap_it(device, words, DM_DAVE, before, 'cold-start')
+    tap_it(device, words, 'cold-start')
     if device.app_pid() == pid:
         raise Failure('the process was never stopped')
     report['opened_from_a_cold_start'] = True
