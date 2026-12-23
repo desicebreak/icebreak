@@ -232,8 +232,10 @@ class Device:
         # root, which a share's steps give.
         self.adb('unroot')
         until('adb as the shell again', lambda: self.shell('id', '-u', check=False) == '2000', 60, 1)
-        self.shell('svc', 'wifi', 'enable')
-        until('the guest on its network', lambda: 'wlan0' in self.shell('ip', 'route', 'get', HOST, check=False), 60, 2)
+        # Mobile data, not Wi-Fi: the emulator's access point goes quiet some
+        # minutes in, and doesn't come back.
+        self.shell('svc', 'data', 'enable')
+        until('the guest on its network', lambda: ' dev eth0 ' in self.shell('ip', 'route', 'get', HOST, check=False), 60, 2)
 
     def measure(self):
         while self.emulator and self.emulator.poll() is None:
