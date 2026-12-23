@@ -7,6 +7,27 @@
 use std::sync::OnceLock;
 
 use anyhow::Result;
+use icebreak_text::i18n::later;
+
+/// What this platform calls its credential store, for what the person reads.
+pub const PLACE: &str = if cfg!(target_os = "android") {
+    "Android Keystore"
+} else if cfg!(target_os = "ios") {
+    "iOS Keychain"
+} else {
+    "OS credential store"
+};
+
+/// The line saying where a login is kept, to be translated where it shows.
+pub fn notice() -> &'static str {
+    if cfg!(target_os = "android") {
+        later("Credentials are stored in the Android Keystore.")
+    } else if cfg!(target_os = "ios") {
+        later("Credentials are stored in the iOS Keychain.")
+    } else {
+        later("Credentials are stored in the OS credential store.")
+    }
+}
 
 /// Named secrets, as the OS credential store keeps them: by the name each
 /// network gives each, under the app's own service. Blocking, like the store

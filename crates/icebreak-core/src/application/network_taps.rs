@@ -19,9 +19,11 @@ fn unregistered() -> &'static [&'static NetworkInfo] {
     LISTED.get_or_init(|| {
         #[cfg(any(test, feature = "test-fixtures"))]
         if let Ok(ids) = std::env::var("ICEBREAK_TEST_NETWORKS") {
-            let listed: Box<[&'static NetworkInfo]> = icebreak_model::network::NETWORKS
-                .iter()
-                .copied()
+            use icebreak_model::network::{DISCORD, FLUXER, MATRIX};
+            // In the order the desktop program registers them: the sign-in
+            // screen offers the first.
+            let listed: Box<[&'static NetworkInfo]> = [&MATRIX, &DISCORD, &FLUXER]
+                .into_iter()
                 .filter(|info| ids.split(',').any(|id| id.trim() == info.id))
                 .collect();
             return Box::leak(listed);

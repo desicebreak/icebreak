@@ -552,6 +552,9 @@ engine. The tests' publisher shares in simulcast layers.
   stack now, with both handshakes at once.
 - **Stats**: only packets received per track.
 - **A shared screen's sound**, and sharing the screen off Linux.
+- **Calls on phones**: opening the microphone ended the app on Android, so
+  Android and iOS list a voice channel as an ordinary room
+  ([Android](../building.md#android)).
 - **VA-API in the program's own process takes `LIBVA_DRIVER_NAME`'s
   driver for every GPU**, so where it names another GPU's than the
   window's, a watched share decodes on the CPU, and VA-API encodes nothing

@@ -714,6 +714,11 @@ nothing: the phone's own decoders play video
 there either, so `icebreak-media` lists no screen or window to share and fails
 to start one; a camera is all it can share.
 
+Matrix calls aren't offered on phones: the app ended on Android as a call
+opened the microphone. A voice channel is listed there as an ordinary room, to
+read and write in (`CALLS` in `icebreak-matrix`'s `chat/room.rs`). The call
+engine is still in the APK.
+
 `icebreak-rune` has the `desktop` cfg (its `build.rs`: every target but Android
 and iOS) for what only a desktop has: the tray, single instance, the crash
 dialog and starting at sign-in. `directories` gives no data folder on Android,
@@ -776,11 +781,24 @@ passes no file's read grant on from root) rejects everything but
 loopback and UDP to that address, so nothing leaves the machine. The emulator
 runs without sound: the run shows the voice connection, not anything heard.
 
+The same command then runs `testing/android_networks.py`, which writes to
+`networks/` in that folder. For Matrix (`testing/android_matrix.py`) it makes
+two accounts on the homeserver of `scripts/test-stack up`, and skips Matrix,
+saying so, where none answers: it signs in on the phone, reads a space's room
+and a direct message, opens a picture, sends, reacts, opens a voice channel and
+finds no call offered, kills the app, links the fake's Discord account beside it
+and signs out of Matrix, which stays signed out after another kill. For Fluxer
+(`testing/android_fluxer.py`) it starts `testing/fake_fluxer.ts` and does the
+same with one account. Both check that no password or token is in the app's
+files or the log. `--only matrix` or `--only fluxer`, on the script itself,
+runs one.
+
 `scripts/build-android --test` makes that APK, named `-test`: the manifest is
 made debuggable and Rune's `tooling` feature is on. `IcebreakActivity` takes
-`ICEBREAK_DISCORD_TEST_SERVER` and `ICEBREAK_DISCORD_TEST_UNLINKED` (start
-signed out) as string extras and sets them as environment variables before the
-library loads, and Rune's inspect socket opens with the extra
+`ICEBREAK_DISCORD_TEST_SERVER`, `ICEBREAK_DISCORD_TEST_UNLINKED` (start
+signed out) and `ICEBREAK_FLUXER_TEST_SERVER` as string extras and sets them as
+environment variables before the library loads, and Rune's inspect socket opens
+with the extra
 `dev.rune.INSPECT_SOCKET`, which is how `testing/android_session.py` reads the
 screen. It taps (the on-screen keyboard's keys for the message) and types with
 `adb shell input`. The extras and the socket do nothing in an APK that isn't
@@ -862,7 +880,8 @@ Icebreak builds neither x264 nor dav1d for iOS, and has no hardware codecs there
 yet: its only video codec is libvpx's VP8. It tells Discord so, offering to
 receive VP8 alone, and `icebreak-media` builds `native/decode.c` without FFmpeg
 (`native/no_ffmpeg.c` has the video file reader's functions, which read
-nothing). There is no screen or camera capture, so a call offers neither.
+nothing). There is no screen or camera capture, so a call offers neither. Matrix calls
+aren't offered, as on [Android](#android).
 
 The program still contains a dav1d: LiveKit's iOS libwebrtc compiles one in, and
 its Objective-C AV1 decoder refers to it, so the linker keeps it. Nothing in
