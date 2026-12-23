@@ -175,7 +175,7 @@ def both(device):
 
 def walk(device, report):
     world = World()
-    device.adb('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
+    device.link('reverse', f'tcp:{PORT}', f'tcp:{PORT}')
     steps.sign_in(device, 'matrix', {'homeserver': HOMESERVER, 'username': world.phone.id,
                                      'password': PASSWORD})
     signed_in(device)

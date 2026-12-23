@@ -81,7 +81,7 @@ def walk(device, report):
     try:
         fake.fill()
         # The same port on both sides, so the instance's addresses are its own.
-        device.adb('reverse', f'tcp:{fake.port}', f'tcp:{fake.port}')
+        device.link('reverse', f'tcp:{fake.port}', f'tcp:{fake.port}')
         server = {'ICEBREAK_FLUXER_TEST_SERVER': fake.url}
         # Started again, told of the instance it may reach without TLS.
         steps.kill(device, **server)
