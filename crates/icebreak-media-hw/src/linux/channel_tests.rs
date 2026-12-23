@@ -176,3 +176,25 @@ fn forgets_buffers_and_notices_the_worker_go() {
     drop(sender);
     assert!(receiver.take().is_err());
 }
+
+/// A video file's pictures say when they show, and the window says when
+/// nothing shows them, which the worker hears once per change.
+#[test]
+fn carries_a_pictures_time_and_whether_anything_shows_it() {
+    let (receiver, worker_end) = pair().unwrap();
+    let mut sender = FrameSender::new(worker_end);
+    let buffer = buffer(7);
+    let released = Arc::new(AtomicUsize::new(0));
+    assert!(sender.send_timed(frame(&buffer, &released), 1_234).unwrap());
+    let (picture, time) = receiver.take_timed().unwrap().expect("a picture");
+    assert_eq!(time, Some(1_234));
+    drop(picture);
+    assert!(sender.send(frame(&buffer, &released)).unwrap());
+    assert_eq!(receiver.take_timed().unwrap().expect("a picture").1, None);
+    assert!(!sender.hidden());
+    receiver.set_hidden(true);
+    receiver.set_hidden(true);
+    assert!(sender.hidden());
+    receiver.set_hidden(false);
+    assert!(!sender.hidden());
+}

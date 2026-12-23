@@ -103,7 +103,7 @@ impl Pool {
         Ok((slot.buffer.clone(), Hold::new(move || drop(busy))))
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "fixtures"))]
     pub(super) fn surface(&self, id: u64) -> Option<(&Rc<Display>, &libva::Surface<()>)> {
         let picture = self
             .slots

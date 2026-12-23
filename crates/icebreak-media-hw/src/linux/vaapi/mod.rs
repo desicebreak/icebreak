@@ -22,13 +22,17 @@ mod convert;
 mod decoder;
 mod encoder;
 mod export;
+mod file;
 mod layers;
 mod obus;
 mod pool;
 mod prime;
+#[cfg(any(test, feature = "fixtures"))]
+mod read_back;
 
 pub use decoder::{Unshowable, Unsupported, VaapiDecoder};
 pub use encoder::VaapiEncoder;
+pub use file::{FileOutput, VaapiFileDecoder, Warmed};
 pub use layers::VaapiLayers;
 /// A GPU's VA-API display, as [`open`] gives it.
 pub use libva::Display as VaDisplay;
@@ -86,7 +90,15 @@ pub fn open(node: &RenderNode) -> Result<Rc<Display>> {
 /// `importable` lists the window's `(fourcc, modifier)` pairs, a driver
 /// whose exported NV12 the window can't import decodes nothing.
 pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilities> {
-    let display = open(node)?;
+    probe_on(&open(node)?, node, importable)
+}
+
+/// [`probe`], on a `display` [`open`] gave for `node`.
+fn probe_on(
+    display: &Rc<Display>,
+    node: &RenderNode,
+    importable: &[(u32, u64)],
+) -> Result<Capabilities> {
     let profiles = display
         .query_config_profiles()
         .context("VA-API listed no profiles")?;
@@ -117,7 +129,7 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
         .filter(|&&(codec, profile)| {
             capabilities.support(codec).decode
                 && profiles.contains(&profile)
-                && decodes_ten_bit(&display, profile)
+                && decodes_ten_bit(display, profile)
         })
         .map(|&(codec, _)| codec)
         .collect();
@@ -141,7 +153,7 @@ pub fn probe(node: &RenderNode, importable: &[(u32, u64)]) -> Result<Capabilitie
     // decoder checks each stream's own pictures too.
     let not_shown = |ten_bit| {
         [(256, 256), (256, 64)].into_iter().find_map(|size| {
-            match pool::exported_now(&display, size, ten_bit) {
+            match pool::exported_now(display, size, ten_bit) {
                 Ok(buffer) => refused(&buffer, importable),
                 Err(error) => Some(format!("{error:#}")),
             }

@@ -46,6 +46,17 @@ use rune::Tx;
 
 use icebreak_rune_kit::pump::Inbound;
 
+/// The window's waker, for [`wake_for_frame`].
+static FRAME_WAKER: std::sync::OnceLock<rune::Waker> = std::sync::OnceLock::new();
+
+/// Draws the window for a video's next picture, a worker's or a camera's:
+/// they are made off its thread, and nothing else would.
+fn wake_for_frame() {
+    if let Some(waker) = FRAME_WAKER.get() {
+        waker();
+    }
+}
+
 pub(crate) trait WindowWindow {
     fn setup(&mut self, waker: rune::Waker);
     fn poll(&mut self, now: f64, tx: &mut Tx) -> bool;
@@ -54,6 +65,10 @@ pub(crate) trait WindowWindow {
 impl WindowWindow for Window {
     fn setup(&mut self, waker: rune::Waker) {
         icebreak_rune_kit::code::set_waker(waker.clone());
+        // Nothing else draws the window for a video's next picture, a
+        // worker's or a camera's.
+        let _ = FRAME_WAKER.set(waker.clone());
+        icebreak_model::picture::set_frame_wake(wake_for_frame);
         self.pump.set_waker(waker);
         self.pump.watch_control(self.client.runtime());
         self.start_desktop();
