@@ -49,7 +49,8 @@ the front. It isn't restarted if the system kills the process.
 Its permanent notification is quiet (a channel of its own, low importance),
 hidden from the lock screen, and a tap opens Icebreak. A call's notification
 is the call service's ([calls](calls.md#in-the-background)) and shows beside
-it.
+it. Each has a group of its own, as Android otherwise bundles them, and a
+collapsed bundle hides the call's Mute and Hang up.
 
 Its type is `specialUse`, with the reason in the manifest. Android's other
 types don't describe a client keeping its own connection for notifications:

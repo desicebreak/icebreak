@@ -97,6 +97,8 @@ class MessageService : Service() {
             .setContentTitle(notice?.title ?: "Icebreak")
             .setContentText(notice?.text)
             .setCategory(Notification.CATEGORY_SERVICE)
+            // Never bundled with the call's notification or a message's.
+            .setGroup(CHANNEL)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)

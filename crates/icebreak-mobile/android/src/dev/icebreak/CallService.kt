@@ -191,6 +191,9 @@ class CallService : Service() {
             .setContentTitle(call?.name ?: label)
             .setContentText(call?.status)
             .setCategory(Notification.CATEGORY_CALL)
+            // A group of its own: Android bundles ungrouped notifications, and a
+            // collapsed bundle hides Mute and Hang up.
+            .setGroup(CHANNEL)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
