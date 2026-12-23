@@ -7,12 +7,18 @@ use icebreak_app_state::Action;
 use icebreak_model::chat::{Attachment, Video, VideoCommand, file_size};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
-use rune::{El, Pixels, SurfaceFit, col, el, row, text};
+use rune::{El, IntersectionSpec, Pixels, SurfaceFit, col, el, row, text};
 
-use icebreak_rune_kit::widgets::{Kind, small_button};
+use crate::call_video::WindowCallVideo;
+
+mod fullscreen;
+pub use fullscreen::fullscreen_overlay;
+
+use icebreak_rune_kit::widgets::{Kind, media_box, small_button};
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
     pictures,
+    ui::call_video::StreamPicture,
     window::Window,
 };
 
@@ -59,14 +65,36 @@ impl WindowPlayback for Window {
         let Some(frames) = video.frames.as_ref() else {
             return false;
         };
-        let Some((pixels, time_ms)) =
+        if let Some((pixels, time_ms)) =
             frames.take_timed(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()))
-        else {
-            return false;
-        };
-        self.playback.frame = Some((item, index, pixels, time_ms));
-        true
+        {
+            let picture = StreamPicture::Pixels(pixels);
+            self.playback.frame = Some((item, index, picture, Some(time_ms)));
+            return true;
+        }
+        // A phone's pictures stay on the GPU, on a surface kept for them.
+        #[cfg(target_os = "android")]
+        if let Some(picture) = frames.take_gpu() {
+            if let Some((_, _, StreamPicture::Gpu(stream), _)) = &mut self.playback.frame {
+                return crate::gpu_pictures::show(picture, stream);
+            }
+            let mut stream = icebreak_rune_kit::ui::call_video::GpuStream::default();
+            let shown = crate::gpu_pictures::show(picture, &mut stream);
+            self.playback.frame = Some((item, index, StreamPicture::Gpu(stream), None));
+            return shown;
+        }
+        false
     }
+}
+
+/// Says the active video's picture is in this view, and follows whether it's
+/// scrolled out of sight, so a phone stops decoding it then.
+fn watched(w: &Window, surface: El) -> El {
+    w.playback.drawn.set(true);
+    surface.on_intersection(IntersectionSpec::new(), |w: &mut Window, entry, _| {
+        w.playback.visible.set(entry.is_intersecting);
+        w.apply_video_visibility();
+    })
 }
 
 /// Inline video attachment: poster + play trigger when idle, live frame +
@@ -97,9 +125,9 @@ pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
         .preview
         .as_ref()
         .and_then(|p| pictures::image_fit(p, SurfaceFit::Fit))
-        .map(|img| img.size(width, height).radius(8.0))
+        .map(|img| media_box(w, img, width, height).radius(8.0))
         .unwrap_or_else(|| {
-            el().size(width, height)
+            media_box(w, el(), width, height)
                 .radius(8.0)
                 .fill(rgb(0x111214))
                 .center()
@@ -131,13 +159,11 @@ pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
     )
     .label(tr("Play"));
 
-    el().key(format!("video/{item}/{index}"))
-        .size(width, height)
-        .max_w_full()
+    media_box(w, el(), width, height)
+        .key(format!("video/{item}/{index}"))
         .child(poster)
         .child(
-            el().absolute(0.0, 0.0)
-                .size(width, height)
+            media_box(w, el().absolute(0.0, 0.0), width, height)
                 .center()
                 .child(play_btn),
         )
@@ -164,18 +190,16 @@ fn active_video(
         .frame
         .as_ref()
         .filter(|(it, idx, _, _)| it == item && *idx == index);
-    let surface = if let Some((_, _, pixels, _)) = frame_pixels {
-        el().pixels_fit(pixels, SurfaceFit::Fit)
-            .size(width, height)
-            .radius(8.0)
+    let surface = if let Some((_, _, picture, _)) = frame_pixels {
+        media_box(w, picture.fill(el(), SurfaceFit::Fit), width, height).radius(8.0)
     } else if let Some(poster) = file
         .preview
         .as_ref()
         .and_then(|p| pictures::image_fit(p, SurfaceFit::Fit))
     {
-        poster.size(width, height).radius(8.0)
+        media_box(w, poster, width, height).radius(8.0)
     } else {
-        el().size(width, height)
+        media_box(w, el(), width, height)
             .radius(8.0)
             .fill(rgb(0x111214))
             .center()
@@ -190,15 +214,21 @@ fn active_video(
             )
     };
     let pos_ms = frame_pixels
-        .map(|(_, _, _, t)| *t)
+        .and_then(|(_, _, _, time)| *time)
         .or(video.played_ms)
         .unwrap_or(0);
     let mut card = col()
         .key(format!("video/active/{item}/{index}"))
         .max_w(MAX_VIDEO_W)
         .gap(4.0)
-        .child(surface)
-        .child(controls_bar(look, item, index, file, video, pos_ms));
+        .child(watched(
+            w,
+            surface.key(format!("video/picture/{item}/{index}")),
+        ))
+        .child(controls_bar(w, item, index, file, video, pos_ms));
+    if w.compact() {
+        card = card.w_full();
+    }
     if let Some(err) = &video.error {
         card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
     }
@@ -289,7 +319,7 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
 
     if let Some(video) = active {
         let pos_ms = video.played_ms.unwrap_or(0);
-        card = card.child(controls_bar(look, item, index, file, video, pos_ms));
+        card = card.child(controls_bar(w, item, index, file, video, pos_ms));
         if let Some(err) = &video.error {
             card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
         }
@@ -298,13 +328,17 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
 }
 
 fn controls_bar(
-    look: &Look,
+    w: &Window,
     item: &str,
     index: usize,
     file: &Attachment,
     video: &Video,
     pos_ms: u64,
 ) -> El {
+    let look = &w.look;
+    // In the compact layout the track has a line of its own, and the buttons
+    // wrap under it.
+    let compact = w.compact();
     let playing = video.playing;
     let muted = video.muted;
     let duration_ms = video.duration_ms.unwrap_or(0);
@@ -347,39 +381,34 @@ fn controls_bar(
     let save_item = item.to_owned();
     let save_name = file.name.clone();
 
-    let mut bar = row()
-        .key(format!("media/controls/{item}/{index}"))
-        .w_full()
-        .px(8.0)
-        .py(4.0)
-        .gap(6.0)
-        .items_center()
-        .radius(6.0)
-        .fill(look.rail)
-        .child(
-            icons::icon_button(
-                look,
-                format!("media/toggle/{item}/{index}"),
-                if video.loading {
-                    &icons::ELLIPSIS
-                } else if playing {
-                    &icons::PAUSE
+    let mut track = Some(track);
+    let mut bar = row().gap(6.0).items_center().child(
+        icons::icon_button(
+            look,
+            format!("media/toggle/{item}/{index}"),
+            if video.loading {
+                &icons::ELLIPSIS
+            } else if playing {
+                &icons::PAUSE
+            } else {
+                &icons::PLAY
+            },
+            if playing { tr("Pause") } else { tr("Play") },
+            Kind::Plain,
+            move |w| {
+                w.dispatch(Action::Video(if playing {
+                    VideoCommand::Pause
                 } else {
-                    &icons::PLAY
-                },
-                if playing { tr("Pause") } else { tr("Play") },
-                Kind::Plain,
-                move |w| {
-                    w.dispatch(Action::Video(if playing {
-                        VideoCommand::Pause
-                    } else {
-                        VideoCommand::Play
-                    }));
-                },
-            )
-            .label(if playing { tr("Pause") } else { tr("Play") }),
+                    VideoCommand::Play
+                }));
+            },
         )
-        .child(track)
+        .label(if playing { tr("Pause") } else { tr("Play") }),
+    );
+    if !compact {
+        bar = bar.children(track.take());
+    }
+    bar = bar
         .child(text(time).font(type_::SMALL).color(look.secondary))
         .child(
             icons::icon_button(
@@ -454,7 +483,7 @@ fn controls_bar(
                 move |w| w.save_attachment(save_item.clone(), index, save_name.clone()),
             ));
     }
-    bar.child(
+    bar = bar.child(
         icons::icon_button(
             look,
             format!("media/stop/{item}/{index}"),
@@ -464,103 +493,18 @@ fn controls_bar(
             |w| w.dispatch(Action::Video(VideoCommand::Stop)),
         )
         .label(tr("Close")),
-    )
-}
-
-/// Full-window overlay when the user expands an active video attachment.
-pub fn fullscreen_overlay(w: &Window) -> Option<El> {
-    if !w.playback.fullscreen {
-        return None;
-    }
-    let state = w.client.state();
-    let video = state.video.as_ref().filter(|v| !v.audio)?;
-    let file = state
-        .messages
-        .iter()
-        .find(|m| m.item == video.item)
-        .and_then(|m| m.attachments.get(video.index))?;
-    let look = &w.look;
-    let frame_pixels = w
-        .playback
-        .frame
-        .as_ref()
-        .filter(|(it, idx, _, _)| *it == video.item && *idx == video.index);
-    let surface = if let Some((_, _, pixels, _)) = frame_pixels {
-        el().pixels_fit(pixels, SurfaceFit::Fit)
-            .grow(1.0)
-            .w_full()
-            .min_h(0.0)
-    } else if let Some(poster) = file
-        .preview
-        .as_ref()
-        .and_then(|p| pictures::image_fit(p, SurfaceFit::Fit))
-    {
-        poster.grow(1.0).w_full().min_h(0.0)
-    } else {
-        el().grow(1.0)
-            .w_full()
-            .min_h(0.0)
-            .center()
-            .child(text(file.name.clone()).font(type_::TITLE).color(look.text))
+    );
+    let key = format!("media/controls/{item}/{index}");
+    let frame = match track {
+        // The track's row over the buttons', which wraps.
+        Some(track) => col()
+            .key(key)
+            .gap(6.0)
+            .child(row().items_center().child(track))
+            .child(bar.flex_wrap()),
+        None => bar.key(key),
     };
-    let pos_ms = frame_pixels
-        .map(|(_, _, _, t)| *t)
-        .or(video.played_ms)
-        .unwrap_or(0);
-    let bar = controls_bar(look, &video.item, video.index, file, video, pos_ms);
-    let mut header = row().w_full().items_center().gap(8.0).child(
-        text(file.name.clone())
-            .font(type_::BODY)
-            .color(look.text)
-            .truncate()
-            .grow(1.0),
-    );
-    if !w.client.state().preview {
-        let (item, index, name) = (video.item.clone(), video.index, file.name.clone());
-        let words = icebreak_text::i18n::fill(tr("Save {}"), &[&file.name]);
-        header = header.child(
-            small_button(
-                look,
-                "media/fullscreen-save",
-                words.clone(),
-                Kind::Plain,
-                move |w| {
-                    w.save_attachment(item.clone(), index, name.clone());
-                },
-            )
-            .label(words),
-        );
-    }
-    header = header.child(
-        small_button(
-            look,
-            "media/fullscreen-close",
-            tr("Exit full screen"),
-            Kind::Plain,
-            |w| w.playback.fullscreen = false,
-        )
-        .label(tr("Exit full screen")),
-    );
-    let mut sheet = col()
-        .w_full()
-        .h_full()
-        .px(20.0)
-        .py(20.0)
-        .gap(12.0)
-        .child(header)
-        .child(surface)
-        .child(bar);
-    if let Some(err) = &video.error {
-        sheet = sheet.child(text(err.clone()).font(type_::SMALL).color(look.danger));
-    }
-    Some(
-        el().key("media/fullscreen-overlay")
-            .absolute(0.0, 0.0)
-            .w_full()
-            .h_full()
-            .fill(rgb(0x0b0c0e))
-            .child(sheet),
-    )
+    frame.w_full().px(8.0).py(4.0).radius(6.0).fill(look.rail)
 }
 
 fn fit_dimensions(dims: Option<(u32, u32)>, max_w: f32, max_h: f32) -> (f32, f32) {

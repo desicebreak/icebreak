@@ -34,7 +34,8 @@ impl GpuWatch {
     /// Decodes on the adapter the window says it draws on, handing pictures
     /// over in the memory `target` names, if that adapter decodes one of the
     /// codecs above.
-    pub(super) fn open(target: &GpuTarget) -> Option<Self> {
+    pub(super) fn open(target: Option<&GpuTarget>, _writer: &mut Writer) -> Option<Self> {
+        let target = target?;
         let opened = (|| {
             let sender = Sender::open(&target.pictures)?;
             let adapter = sender.adapter().context("the window names no adapter")?;
@@ -90,6 +91,20 @@ impl GpuWatch {
     pub(super) fn unseen(&mut self) -> bool {
         self.sender.unseen()
     }
+
+    /// Never: a window on Windows says nothing of what it shows but by the
+    /// pictures it leaves untaken.
+    pub(super) fn hidden(&self) -> bool {
+        false
+    }
+
+    /// The decoder stays while nothing shows the stream: it decodes nothing
+    /// then.
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature is android_gpu_watch.rs's, whose codec is let go of"
+    )]
+    pub(super) fn rest(&mut self) {}
 
     /// Decodes `data`, and hands its picture to the window if `show`. The
     /// picture's size, if the frame made one.

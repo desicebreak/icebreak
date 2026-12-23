@@ -122,3 +122,11 @@ required-features = ["vaapi", "vulkan", "screencast", "fixtures"]
 [[example]]
 name = "vulkan_encode"
 required-features = ["vaapi", "vulkan", "fixtures"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+# MediaCodec and AImageReader, over the NDK's media library.
+ndk = { version = "0.9", features = ["media", "api-level-26"] }
+# Java's MediaCodecList, the one list that says which decoders are hardware.
+jni = "0.21"
+ndk-context = "0.1"
+tracing.workspace = true

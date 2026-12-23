@@ -3377,7 +3377,7 @@ msgstr "Eksekutif, jalur lengkap atau nama yang ditampilkan setelah Bermain"
 msgid "Exit"
 msgstr "Keluar"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "Keluar dari layar penuh"
 
@@ -7432,7 +7432,7 @@ msgstr "Simpan atau batalkan tema yang sedang diedit terlebih dahulu."
 msgid "Save Video"
 msgstr "Simpan Video"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "Simpan {}"
 
@@ -9219,6 +9219,14 @@ msgstr "Opsi ini tidak tersedia untuk Server Komunitas."
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "Bagian menu laporan ini rusak."
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "Ponsel ini tidak bisa memutar video siaran ini."
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "Ponsel ini tidak bisa memutar video ini."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

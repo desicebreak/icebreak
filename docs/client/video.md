@@ -523,20 +523,58 @@ pictures as DMA-BUFs, isn't used yet.
 ## On a phone
 
 The stream worker runs on a thread there
-([Go Live](../discord/go-live.md)). Video decoders for a phone, in hardware,
-aren't written yet:
+([Go Live](../discord/go-live.md)).
 
-- Sound files, voice messages, soundboard sounds and plugins' sounds play.
-  Rune's decoder in Rust reads them (`video/phone.rs`) in FFmpeg's place, a
-  whole file at a time, so a sound file starts once it has downloaded. One
-  over 64 MiB, or whose samples take over 192 MiB (about nine minutes of
-  stereo at 44.1 kHz), doesn't play.
-  Its controls leave the volume steps to the phone's volume keys.
-- Video files don't play: a click says "Videos can't play on phones yet." and
-  downloads nothing (`video_player::PLAYS_VIDEOS`).
-- A watched stream plays its sound. iOS decodes VP8's pictures on the CPU;
-  otherwise the stream's tile says "This stream's video can't play on phones
-  yet."
+On Android, a watched stream decodes with the phone's hardware, through
+`MediaCodec` (`icebreak-media-hw`'s `android`):
+
+- It offers the codecs the phone reports a hardware decoder for
+  (`MediaCodecList`, `isHardwareAccelerated`), and VP8 in libvpx on the CPU
+  where there is none. No other codec decodes in software. An emulator has
+  only software decoders, which tests allow with
+  `ICEBREAK_ANDROID_SOFTWARE_VIDEO`.
+- Each picture is rendered into an `AImageReader` and left for the window as
+  its AHardwareBuffer, with the decoder's crop and colours and the sender's
+  orientation. Rune imports it into Vulkan and converts it there
+  (`gpu_pictures/android.rs`): no pixel passes through the CPU. A phone whose
+  GPU can't import a decoder's YCbCr buffers shows none, and the log says why.
+  The Android emulator is one: its Vulkan gives them no external format.
+- Colours are as on Linux: 8-bit SDR is taken as BT.601 limited, its numbers
+  drawn as they are, and HDR is tone mapped.
+- Nothing decodes while nothing shows the stream: with the app behind
+  another, the call's page left, or settings over it. The codec is let go of
+  at once, and a new one starts at the next keyframe.
+
+A stream in a codec the phone can't decode plays its sound, and its tile says
+"This phone can't play this stream's video."
+
+Sound files, voice messages, soundboard sounds and plugins' sounds play.
+Rune's decoder in Rust reads them (`video/phone.rs`) in FFmpeg's place, a
+whole file at a time, so a sound file starts once it has downloaded. One over
+64 MiB, or whose samples take over 192 MiB (about nine minutes of stereo at
+44.1 kHz), doesn't play. Its controls leave the volume steps to the phone's
+volume keys.
+
+On Android, video files play with the phone's decoders too
+(`video_player/android.rs`):
+
+- `re_mp4` reads MP4 and MOV, and `matroska-demuxer` WebM, as they download:
+  the `ndk` crate has no `MediaExtractor`. `mp4-atom` reads the header of an
+  MP4's Opus track, which `re_mp4` doesn't.
+- Pictures stay in AHardwareBuffers as a watched stream's do, in the colours
+  the file says: BT.709 for HD and BT.601 below it where it names no matrix.
+  The sound decodes through `MediaCodec` into the player's queue.
+- While nothing shows the video (scrolled out of the conversation, another
+  page, settings or the image viewer over it, or the app behind another),
+  nothing decodes: the codecs are let go of and playing waits, then goes on
+  from where it was. Paused, decoding stops once a few pictures are queued.
+- A video the phone has no decoder for says "This phone can't play this
+  video."
+
+iOS has no hardware decoding yet: video files don't play there (a click says
+"Videos can't play on phones yet." and downloads nothing,
+`video_player::PLAYS_VIDEOS`), a watched stream plays its sound, and VP8's
+pictures decode on the CPU.
 
 ## Still on the CPU
 
@@ -551,11 +589,12 @@ aren't written yet:
   FFmpeg H264, libvpx VP8 and dav1d (`icebreak-discord-voice`'s
   `discord_video/cpu_cameras.rs`). On Linux, VP8 alone, where the GPU has no
   decoder for it (above).
-- Video files (`native/video.c`).
+- Video files (`native/video.c`), but on Android.
 - A Matrix call's camera on the libwebrtc engine, converted to I420 for
   LiveKit.
 - macOS, iOS and Windows ARM64, which have no GPU decoding yet. iOS decodes
-  VP8 alone on the CPU ([iOS](../building.md#ios)), and Android no video at all
+  VP8 alone on the CPU ([iOS](../building.md#ios)). Android decodes in
+  hardware, and VP8 in libvpx on the CPU where it has no decoder for it
   ([on a phone](#on-a-phone)).
 
 ## Known gaps

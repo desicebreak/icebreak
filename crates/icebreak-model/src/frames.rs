@@ -27,7 +27,7 @@ use std::{
 use anyhow::{Context, Result, ensure};
 use memmap2::MmapMut;
 
-#[cfg(any(target_os = "linux", windows))]
+#[cfg(any(target_os = "linux", target_os = "android", windows))]
 mod gpu;
 
 const MAGIC: u32 = u32::from_le_bytes(*b"TKF2");
@@ -161,7 +161,7 @@ pub struct Frames {
     /// Pictures that stay on the GPU, from a worker that decodes in
     /// hardware. Pictures it decodes on the CPU still come through the
     /// slots.
-    #[cfg(any(target_os = "linux", windows))]
+    #[cfg(any(target_os = "linux", target_os = "android", windows))]
     gpu: OnceLock<gpu::Receiver>,
 }
 
@@ -267,8 +267,15 @@ impl Frames {
         let mut map = MmapMut::map_anon(length(capacity)).context("could not make video frames")?;
         initialize(&mut map, capacity)?;
         let mapping = Arc::new(Mapping::check(map)?);
-        let writer = Writer::new(mapping.clone(), tell);
-        Ok((Self::new(mapping, None), writer))
+        #[cfg_attr(
+            not(target_os = "android"),
+            expect(unused_mut, reason = "only Android connects its mailbox to the writer")
+        )]
+        let mut writer = Writer::new(mapping.clone(), tell);
+        let frames = Self::new(mapping, None);
+        #[cfg(target_os = "android")]
+        gpu::connect(&frames, &mut writer);
+        Ok((frames, writer))
     }
 
     fn new(mapping: Arc<Mapping>, name: Option<Name>) -> Self {
@@ -277,7 +284,7 @@ impl Frames {
             front: Mutex::new(2),
             name: Mutex::new(name),
             wish: Mutex::new(None),
-            #[cfg(any(target_os = "linux", windows))]
+            #[cfg(any(target_os = "linux", target_os = "android", windows))]
             gpu: OnceLock::new(),
         }
     }
@@ -335,11 +342,22 @@ impl Frames {
             .store(size.0 << 16 | size.1, Ordering::Relaxed);
     }
 
+    /// Says whether anything shows the pictures: a phone's decoder lets its
+    /// codec go while nothing does.
+    pub fn set_hidden(&self, hidden: bool) {
+        #[cfg(target_os = "android")]
+        if let Some(receiver) = self.gpu.get() {
+            receiver.set_hidden(hidden);
+        }
+        #[cfg(not(target_os = "android"))]
+        let _ = hidden;
+    }
+
     /// Whether the pictures stay on the GPU: [`Self::take_gpu`] has them.
     pub fn on_gpu(&self) -> bool {
-        #[cfg(any(target_os = "linux", windows))]
+        #[cfg(any(target_os = "linux", target_os = "android", windows))]
         return self.gpu.get().is_some();
-        #[cfg(not(any(target_os = "linux", windows)))]
+        #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
         false
     }
 
@@ -384,6 +402,9 @@ pub struct Writer {
     /// Called after each frame where the worker shares its process with the
     /// UI; elsewhere [`tell_each_frame`]'s is.
     tell: Option<fn()>,
+    /// Where pictures that stay on the GPU go, on a phone.
+    #[cfg(target_os = "android")]
+    gpu: Option<icebreak_media_hw::android::FrameSender>,
 }
 
 impl Writer {
@@ -402,7 +423,16 @@ impl Writer {
             back: 0,
             written: None,
             tell,
+            #[cfg(target_os = "android")]
+            gpu: None,
         }
+    }
+
+    /// The mailbox pictures that stay on the GPU go to, which the decoder
+    /// takes.
+    #[cfg(target_os = "android")]
+    pub fn take_gpu(&mut self) -> Option<icebreak_media_hw::android::FrameSender> {
+        self.gpu.take()
     }
 
     /// The largest frame, in pixels, that fits.
@@ -476,102 +506,4 @@ impl Writer {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn frames_pass_from_writer_to_reader() {
-        let frames = Frames::create(4, 2).unwrap();
-        let path = frames.path().unwrap();
-        let mut writer = Writer::open(&path).unwrap();
-        frames.unlink();
-        assert!(frames.path().is_none());
-        if cfg!(not(windows)) {
-            assert!(!path.exists());
-        }
-        assert!(frames.take(|_, _, _| ()).is_none(), "nothing yet");
-        assert!(writer.fits(2, 4) && !writer.fits(5, 2));
-        assert!(writer.taken(), "nothing shown yet to wait for");
-
-        writer.write(2, 1, |pixels| pixels.fill(1));
-        assert!(!writer.taken());
-        writer.write(4, 2, |pixels| pixels.fill(2));
-        let newest = frames.take(|width, height, pixels| (width, height, pixels.to_vec()));
-        assert_eq!(newest, Some((4, 2, vec![2; 32])), "only the newest");
-        assert!(writer.taken());
-        assert!(frames.take(|_, _, _| ()).is_none(), "taken once");
-
-        // Many frames while the UI holds one: it never sees a partial frame.
-        for value in 3..10 {
-            writer.write(1, 1, |pixels| pixels.fill(value));
-        }
-        assert_eq!(
-            frames.take(|_, _, pixels| pixels.to_vec()),
-            Some(vec![9; 4])
-        );
-
-        // A video's frames carry their time.
-        writer.write_timed(1, 1, 1234, |pixels| pixels.fill(0));
-        assert_eq!(frames.take_timed(|_, _, _| ()), Some(((), 1234)));
-
-        drop((writer, frames));
-        assert!(!path.exists(), "gone once both let go");
-    }
-
-    #[test]
-    fn a_threads_frames_share_the_memory_without_a_file() {
-        static TOLD: AtomicU32 = AtomicU32::new(0);
-        let told = || {
-            TOLD.fetch_add(1, Ordering::Relaxed);
-        };
-        let (frames, mut writer) = Frames::shared(4, 2, Some(told)).unwrap();
-        assert!(frames.path().is_none(), "no file to open");
-        frames.unlink();
-        let mut wrote = 0;
-        writer.write(4, 2, |pixels| {
-            pixels.fill(7);
-            wrote = pixels.as_ptr().addr();
-        });
-        assert_eq!(TOLD.load(Ordering::Relaxed), 1, "the UI is woken");
-        let read = frames.take(|_, _, pixels| (pixels.as_ptr().addr(), pixels.to_vec()));
-        assert_eq!(read, Some((wrote, vec![7; 32])), "the very pixels written");
-        // The writer outliving the window keeps the memory.
-        drop(frames);
-        writer.write(4, 2, |pixels| pixels.fill(1));
-    }
-
-    /// The UI's size for the frames: the largest a draw asked for lately,
-    /// then a smaller one once nothing has asked for the larger in a while.
-    #[test]
-    fn the_writer_learns_the_size_the_ui_draws_at() {
-        let frames = Frames::create(64, 64).unwrap();
-        let writer = Writer::open(&frames.path().unwrap()).unwrap();
-        assert_eq!(writer.wanted(), None, "nothing drawn yet");
-        frames.want(40, 30);
-        assert_eq!(writer.wanted(), Some((40, 30)));
-        frames.want(20, 15);
-        assert_eq!(writer.wanted(), Some((40, 30)), "another, smaller tile");
-        frames.want(50, 10);
-        assert_eq!(writer.wanted(), Some((50, 30)), "wider, not as tall");
-        *frames.wish.lock().unwrap() = Some(((50, 30), Instant::now() - WISH_HOLDS));
-        frames.want(20, 15);
-        assert_eq!(writer.wanted(), Some((20, 15)), "the large one went");
-    }
-
-    /// Frames the UI leaves untaken count as unseen a while after the first
-    /// of them, however often more come; once it takes one, the wait starts
-    /// again.
-    #[test]
-    fn frames_left_untaken_go_unseen_however_often_they_come() {
-        let frames = Frames::create(4, 2).unwrap();
-        let mut writer = Writer::open(&frames.path().unwrap()).unwrap();
-        writer.write(4, 2, |_| {});
-        assert!(!writer.unseen(), "just written");
-        writer.written = writer.written.map(|written| written - UNSEEN_AFTER);
-        writer.write(4, 2, |_| {});
-        assert!(writer.unseen(), "a newer one keeps the wait's start");
-        assert!(frames.take(|_, _, _| ()).is_some());
-        writer.write(4, 2, |_| {});
-        assert!(!writer.unseen(), "taken, the wait starts again");
-    }
-}
+mod tests;

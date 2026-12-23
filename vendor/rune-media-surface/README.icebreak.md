@@ -1,4 +1,4 @@
-# Icebreak's changes to Rune's DMA-BUF video surface
+# Icebreak's changes to Rune's video surface
 
 This is `crates/rune-media-surface` of [Rune](https://github.com/anomalyco/rune)
 at rev 158edb00bcd15de5f28a074ae723ea326960504d, the one the window is pinned
@@ -47,6 +47,9 @@ Changes, marked `Icebreak:` in the source:
   test a crate outside the workspace that has dev-dependencies. Icebreak's
   `crates/icebreak-rune-calls/src/gpu_pictures/colour_tests.rs` draws each
   codec's pictures from each GPU through this importer and checks their colours.
+- `src/native_surface/android.rs`: `HardwareBuffer::with_crop`, so a picture
+  that is a part of its buffer, as Android's decoders make, shows only that
+  part.
 
 The change as a patch for Rune, to offer upstream: `upstream.patch`.
 

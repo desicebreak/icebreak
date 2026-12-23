@@ -1,9 +1,11 @@
 //! A decoded or captured picture that stays in GPU memory: what a hardware
 //! decoder hands the window and a capture hands a hardware encoder. Each
 //! platform's kind is its own variant: DMA-BUFs on Linux, D3D11 textures on
-//! Windows, and later IOSurfaces on macOS and AHardwareBuffers on Android.
+//! Windows, AHardwareBuffers on Android, and later IOSurfaces on macOS.
 //! Nothing here maps the pixels to the CPU.
 
+#[cfg(target_os = "android")]
+pub use crate::android::HardwareBufferFrame;
 #[cfg(target_os = "linux")]
 pub use linux::*;
 
@@ -14,6 +16,8 @@ pub use linux::*;
 pub enum GpuFrame {
     #[cfg(target_os = "linux")]
     Dmabuf(DmabufFrame),
+    #[cfg(target_os = "android")]
+    HardwareBuffer(HardwareBufferFrame),
     #[cfg(d3d11va)]
     D3d11(crate::win::D3d11Frame),
 }

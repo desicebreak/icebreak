@@ -34,9 +34,18 @@ impl Clock {
 
 pub(super) struct Picture {
     pub(super) time: u64,
-    pub(super) width: u32,
-    pub(super) height: u32,
-    pub(super) rgba: Vec<u8>,
+    pub(super) pixels: Drawn,
+}
+
+pub(super) enum Drawn {
+    Pixels {
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    },
+    /// Left in the GPU's memory, where the window takes it.
+    #[cfg(target_os = "android")]
+    Gpu(icebreak_media_hw::android::HardwareBufferFrame),
 }
 
 /// Sound at [`RATE`] in [`CHANNELS`], from `time`; `at` frames of it played.
@@ -83,6 +92,8 @@ pub(super) struct State {
     /// When the picture showing shows in the file.
     pub(super) shown: Option<u64>,
     pub(super) playing: bool,
+    /// Nothing shows the pictures, so none are decoded and playing waits.
+    pub(super) hidden: bool,
     pub(super) clock: Clock,
     pub(super) volume: f32,
     pub(super) stop: bool,
@@ -110,6 +121,7 @@ impl Shared {
                 size,
                 shown: None,
                 playing: true,
+                hidden: false,
                 clock: Clock {
                     at_ms: 0,
                     since: None,
@@ -191,6 +203,11 @@ pub fn play(
     };
     let sound = speaker.is_some();
     threads.start("icebreak-video-decoder", move |shared| {
+        // A phone's own decoders play its videos.
+        #[cfg(target_os = "android")]
+        if !audio {
+            return super::android::decode(download, sound, shared);
+        }
         decode(download, sound, audio, shared);
     })?;
     if let Some(output) = speaker {
@@ -267,13 +284,16 @@ fn show(
 ) -> Result<()> {
     let mut opened = false;
     let mut finished = false;
-    // The sound file's time last reported.
+    // The time last reported, of a sound file or a phone's video.
     let mut played = None;
+    // Where a phone's window takes pictures that stay on the GPU.
+    #[cfg(target_os = "android")]
+    let gpu = writer.take_gpu();
     while !stop.load(Ordering::Relaxed) {
         let wait = {
             let state = shared.lock();
             match state.pictures.front() {
-                _ if !state.playing => Duration::from_millis(100),
+                _ if !state.playing || state.hidden => Duration::from_millis(100),
                 Some(picture) => Duration::from_millis(
                     picture.time.saturating_sub(state.clock.now()).clamp(1, 20),
                 ),
@@ -305,15 +325,27 @@ fn show(
                 sound: file.sound,
             });
         }
+        // A video nothing shows waits where it is, on a phone.
+        #[cfg(target_os = "android")]
+        if let Some(hidden) = gpu.as_ref().map(|gpu| gpu.hidden())
+            && hidden != state.hidden
+        {
+            state.hidden = hidden;
+            if hidden {
+                state.pictures.clear();
+            }
+            shared.changed.notify_all();
+        }
         // The clock waits while there's nothing to play.
         let now = state.clock.now();
         let waiting = state.pictures.is_empty()
             && !state.ended
             && !state.sound.iter().any(|sound| sound.next_time() >= now);
-        let running = state.playing && !waiting;
+        let running = state.playing && !waiting && !state.hidden;
         state.clock.run(running);
         let now = state.clock.now();
-        if audio
+        // Pictures on the GPU carry no time of their own.
+        if (audio || cfg!(target_os = "android"))
             && opened
             && played.is_none_or(|played: u64| {
                 now.abs_diff(played) >= PLAYED_EVERY_MS || (!running && now != played)
@@ -333,13 +365,28 @@ fn show(
                 !state.show_next && state.pictures.get(1).is_some_and(|next| next.time <= now);
             let picture = state.pictures.pop_front().expect("a picture");
             shown = true;
-            if !late && writer.fits(picture.width, picture.height) {
-                state.show_next = false;
-                state.shown = Some(picture.time);
-                writer.write_timed(picture.width, picture.height, picture.time, |pixels| {
-                    pixels.copy_from_slice(&picture.rgba);
-                });
+            if late {
+                continue;
             }
+            match picture.pixels {
+                Drawn::Pixels {
+                    width,
+                    height,
+                    rgba,
+                } if writer.fits(width, height) => {
+                    writer.write_timed(width, height, picture.time, |pixels| {
+                        pixels.copy_from_slice(&rgba);
+                    });
+                }
+                Drawn::Pixels { .. } => continue,
+                #[cfg(target_os = "android")]
+                Drawn::Gpu(frame) => {
+                    let Some(gpu) = &gpu else { continue };
+                    gpu.send(frame);
+                }
+            }
+            state.show_next = false;
+            state.shown = Some(picture.time);
         }
         if shown {
             shared.changed.notify_all();
@@ -374,7 +421,8 @@ pub(super) fn take(shared: &Shared, progress: &Progress, control: Control) {
         Control::Seek(time_ms) => move_to(shared, &mut state, time_ms),
         Control::Volume(volume) => state.volume = volume,
         Control::Size { width, height } => {
-            if state.size != (width, height) {
+            // A phone's pictures come at the video's own size.
+            if state.size != (width, height) && !cfg!(target_os = "android") {
                 state.size = (width, height);
                 // A still picture is drawn again at the new size. Playing,
                 // the next pictures come at it: moving back to the one

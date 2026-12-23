@@ -37,9 +37,10 @@ enumset = "1.1"
 # The stream worker hands video frames to the UI through a shared mapping.
 memmap2 = "0.9"
 
-[target.'cfg(any(target_os = "linux", windows))'.dependencies]
-# Or, from a worker that decodes in hardware, as DMA-BUFs over a socket, or
-# on Windows shared textures named in shared memory.
+[target.'cfg(any(target_os = "linux", target_os = "android", windows))'.dependencies]
+# Or, from a worker that decodes in hardware, as DMA-BUFs over a socket, on
+# Windows shared textures named in shared memory, or, on Android,
+# AHardwareBuffers.
 icebreak-media-hw = { path = "../icebreak-media-hw" }
 
 [dev-dependencies]

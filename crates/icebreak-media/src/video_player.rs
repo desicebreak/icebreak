@@ -11,6 +11,10 @@
 //! back. The clock is the system's, held while there's nothing to play, as
 //! when the download falls behind.
 //!
+//! On Android the decoder is the phone's own (`android`, reading files through
+//! `demux`): pictures stay on the GPU, and while nothing shows them the codecs
+//! are let go of and playing waits.
+//!
 //! A sound file, such as an MP3 or a WAV, plays the same way with no
 //! pictures: its decoder fills only the sound's queue, and the job's thread
 //! reports the clock's time ([`Report::Played`]) in their place.
@@ -37,11 +41,16 @@ use crate::{
     video::{Next, Source, Video, fit},
 };
 
-/// Whether video files play here: Android and iOS have no video decoder yet,
-/// so only sound files do.
-pub const PLAYS_VIDEOS: bool = cfg!(not(any(target_os = "android", target_os = "ios")));
+/// Whether video files play here: iOS has no video decoder yet, so only
+/// sound files do there. An Android phone without a decoder for a video says
+/// so when it opens it.
+pub const PLAYS_VIDEOS: bool = cfg!(not(target_os = "ios"));
 
+#[cfg(target_os = "android")]
+mod android;
 mod decode;
+#[cfg(any(target_os = "android", test))]
+mod demux;
 mod download;
 mod player;
 

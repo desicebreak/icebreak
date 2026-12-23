@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The Android smoke run of scripts/test-android: install the test APK on a
 headless emulator, sign in to testing/fake_discord.ts with its token, open a
-server, send messages from the on-screen keyboard and from a hardware one, press
-Back, change the theme and reopen the app, with a screenshot of each step.
+server, send messages from the on-screen keyboard and from a hardware one,
+press Back, change the theme, reopen the app and play a video, with a
+screenshot of each step.
 """
 import argparse
 import json
@@ -58,6 +59,30 @@ def open_server(device):
     device.tap(device.wait('its #general', channel_row('general')))
     device.wait('the conversation', 'composer')
     device.shot('channel', settle=3)
+
+
+def video(element, part):
+    return (element.get('key') or '').startswith(f'{part}/')
+
+
+def play_video(device):
+    """The clip Bob posts: its poster in the column, then playing with its
+    time going on, then full screen and back. The screenshots don't show the
+    picture: the emulator's Vulkan can't import a decoder's buffers."""
+    request = urllib.request.Request(f'{device.fake_url}/_control/clip', method='POST')
+    urllib.request.urlopen(request, timeout=10).close()
+    play = device.wait('the play button of a video', lambda element: video(element, 'video/play'))
+    device.shot('video-posters', settle=3)
+    device.tap(play)
+    device.wait('the video playing', lambda element: video(element, 'video/picture'))
+    until('its time passing 0:02 of 0:06', lambda: device.find(
+        lambda element: element.get('text') in ('0:02 / 0:06', '0:03 / 0:06', '0:04 / 0:06')), 60, .5)
+    device.shot('video-playing', settle=0)
+    device.tap(device.wait('the full screen button', lambda element: video(element, 'media/fullscreen')))
+    device.wait('the video in full screen', 'media/fullscreen-overlay')
+    device.shot('video-full-screen', settle=2)
+    device.tap(device.wait('the way out of full screen', 'media/fullscreen-close'))
+    device.gone('full screen closing', 'media/fullscreen-overlay')
 
 
 def above_keyboard(device, what, key):
@@ -203,6 +228,9 @@ def walk(device, report):
     report['back_presses'] = press_back(device)
     light_theme(device)
     reopen(device)
+    # Last: leaving full screen leaves the conversation scrolled up.
+    open_server(device)
+    play_video(device)
 
 
 def crashes(device):

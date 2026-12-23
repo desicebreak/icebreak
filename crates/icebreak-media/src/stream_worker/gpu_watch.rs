@@ -10,7 +10,7 @@ use std::{rc::Rc, rc::Weak};
 use super::types::GpuTarget;
 
 use icebreak_media_hw::{
-    Capabilities, Direction, GpuFrame, HwDecoder, VideoCodec,
+    Capabilities, Direction, GpuFrame, HwDecoder,
     frame::Orientation as Turned,
     linux::{
         FrameSender, RenderNode,
@@ -20,15 +20,6 @@ use icebreak_media_hw::{
 
 use super::*;
 use icebreak_discord_voice_net::rtp::Orientation;
-
-/// The codecs a stream can come in, most wanted first, as the GPU's.
-const CODECS: [(Codec, VideoCodec); 5] = [
-    (Codec::Av1, VideoCodec::Av1),
-    (Codec::H265, VideoCodec::H265),
-    (Codec::H264, VideoCodec::H264),
-    (Codec::Vp9, VideoCodec::Vp9),
-    (Codec::Vp8, VideoCodec::Vp8),
-];
 
 /// A GPU streams decode on, and what it decodes.
 pub(super) struct Gpu {
@@ -202,7 +193,8 @@ impl GpuWatch {
     /// Decodes on the GPU `target` names if the window handed this worker
     /// its socket, the GPU decodes one of the codecs above, and the window
     /// imports its pictures.
-    pub(super) fn open(target: &GpuTarget) -> Option<Self> {
+    pub(super) fn open(target: Option<&GpuTarget>, _writer: &mut Writer) -> Option<Self> {
+        let target = target?;
         let node = RenderNode::at(&target.node);
         Self::sending(node, &target.importable, FrameSender::from_env()?)
     }
@@ -255,6 +247,20 @@ impl GpuWatch {
         self.sender.unseen()
     }
 
+    /// Never: a window on Linux says nothing of what it shows but by the
+    /// pictures it takes.
+    pub(super) fn hidden(&self) -> bool {
+        false
+    }
+
+    /// The decoder stays while nothing shows the stream: it decodes nothing
+    /// meanwhile.
+    #[expect(
+        clippy::needless_pass_by_ref_mut,
+        reason = "the signature is android_gpu_watch.rs's, which lets its codec go"
+    )]
+    pub(super) fn rest(&mut self) {}
+
     /// Decodes `data`, and sends its picture to the window if `show`. The
     /// picture's size, if the frame made one.
     pub fn decode(
@@ -296,13 +302,6 @@ fn probed(node: &RenderNode, importable: &[(u32, u64)]) -> Capabilities {
     capabilities
 }
 
-fn hardware(codec: Codec) -> Option<VideoCodec> {
-    CODECS
-        .iter()
-        .find(|&&(rtp, _)| rtp == codec)
-        .map(|&(_, codec)| codec)
-}
-
 #[cfg(test)]
 mod tests {
     use icebreak_media_hw::linux::{channel, render_nodes};
@@ -314,6 +313,7 @@ mod tests {
     #[test]
     fn watches_hdr_and_refuses_high10() {
         use icebreak_media_hw::{
+            VideoCodec,
             color::Transfer,
             fixtures::{ten_bit_recording, units},
         };

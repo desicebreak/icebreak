@@ -111,7 +111,9 @@ pub fn watch_status(watching: &Watching) -> String {
         return tr("Waiting for stream...").to_owned();
     }
     if watching.undecodable {
-        return if cfg!(any(target_os = "android", target_os = "ios")) {
+        return if cfg!(target_os = "android") {
+            tr("This phone can't play this stream's video.").to_owned()
+        } else if cfg!(target_os = "ios") {
             tr("This stream's video can't play on phones yet.").to_owned()
         } else {
             // Windows' CPU renderer shows only what the CPU decodes: say

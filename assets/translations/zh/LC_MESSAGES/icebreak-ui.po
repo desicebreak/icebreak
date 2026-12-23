@@ -3377,7 +3377,7 @@ msgstr "播放时显示的可执行文件或完整路径"
 msgid "Exit"
 msgstr "退出"
 
-#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Exit full screen"
 msgstr "退出全屏"
 
@@ -7432,7 +7432,7 @@ msgstr "请先保存或取消当前正在编辑的主题"
 msgid "Save Video"
 msgstr "保存视频"
 
-#: crates/icebreak-rune-calls/src/playback.rs
+#: crates/icebreak-rune-calls/src/playback/fullscreen.rs
 msgid "Save {}"
 msgstr "节省 {}"
 
@@ -9219,6 +9219,14 @@ msgstr "该选项不适用于社区服务器。"
 #: crates/icebreak-app-state/src/state/report.rs
 msgid "This part of the report menu is broken."
 msgstr "举报菜单的这一部分出错了。"
+
+#: crates/icebreak-rune-calls/src/call/tile_view.rs
+msgid "This phone can't play this stream's video."
+msgstr "这部手机无法播放该直播的视频。"
+
+#: crates/icebreak-media/src/video_player/android.rs
+msgid "This phone can't play this video."
+msgstr "这部手机无法播放此视频。"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."

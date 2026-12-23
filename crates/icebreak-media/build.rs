@@ -155,12 +155,9 @@ fn main() {
     use_clang_cl(&mut codecs);
     // Android's and iOS's libwebrtc archives have no FFmpeg, which decode.c and
     // video.c call: no_ffmpeg.c has their functions, with nothing to decode or
-    // read. iOS still builds decode.c, for libvpx's VP8.
+    // read. Both still build decode.c, for libvpx's VP8.
     match target_os.as_str() {
-        "android" => {
-            codecs.file("native/no_ffmpeg.c");
-        }
-        "ios" => {
+        "android" | "ios" => {
             codecs
                 .file("native/decode.c")
                 .file("native/no_ffmpeg.c")

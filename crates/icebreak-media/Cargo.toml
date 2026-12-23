@@ -17,7 +17,7 @@ doctest = false
 [features]
 # Go Live's codecs, the video player and the stream worker, and Discord's
 # Lottie stickers.
-discord = ["icebreak-audio/discord", "icebreak-media-hw/d3d11va", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "dep:windows-capture", "dep:rune-audio", "gpu"]
+discord = ["icebreak-audio/discord", "icebreak-media-hw/d3d11va", "dep:icebreak-discord-api", "dep:icebreak-discord-proto", "dep:icebreak-discord-voice-net", "dep:base64", "dep:x264-src", "dep:ffmpeg-src", "dep:thorvg-sys", "dep:windows-capture", "dep:rune-audio", "dep:matroska-demuxer", "dep:re_mp4", "dep:mp4-atom", "gpu"]
 # Video on the GPU on Linux: cameras filmed through PipeWire and encoded,
 # one picture or simulcast layers, through Vulkan Video or VA-API
 # (`camera::gpu`), and a screen on X11. Discord's calls and Matrix's on the
@@ -45,6 +45,7 @@ resvg = { version = "0.51", default-features = false }
 gif = "0.14"
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-model = { path = "../icebreak-model" }
+icebreak-text = { path = "../icebreak-text" }
 icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
 icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }
@@ -90,6 +91,13 @@ windows-capture = { version = "2.0.1", optional = true }
 livekit.workspace = true
 webrtc-sys = "=0.3.35"
 
+# Video files on Android, which MediaCodec decodes: `ndk` has no
+# MediaExtractor, so these read the files, in Rust, as they download.
+[target.'cfg(target_os = "android")'.dependencies]
+matroska-demuxer = { version = "0.8", optional = true }
+mp4-atom = { version = "0.18", optional = true }
+re_mp4 = { version = "0.6", optional = true }
+
 # Sound files on phones, whose libraries have no FFmpeg: Rune's decoder in
 # Rust, from the Rune the window is built on.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
@@ -113,8 +121,16 @@ icebreak-media-hw = { path = "../icebreak-media-hw", features = ["screencast"] }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
 # Animated PNGs to read frame timings from, the version the image crate uses.
 png = "0.18"
+# The demuxers a phone reads video files with, tested here too.
+matroska-demuxer = "0.8"
+mp4-atom = "0.18"
+re_mp4 = "0.6"
 # A phone's sound decoder, tested here too.
 rune-audio = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
+
+[target.'cfg(target_os = "android")'.dev-dependencies]
+# The recordings a watched stream's decoder is tested with, on a device.
+icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The test screen a GPU share captures, through PipeWire, and an X server of

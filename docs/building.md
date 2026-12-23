@@ -694,11 +694,13 @@ list is in `icebreak-rune`'s `Cargo.toml`, and Cargo unions features, so each
 names the same one), and `icebreak-rune`'s `shell` module does nothing there for
 the three desktop calls the window makes (idle time, the taskbar badge and the
 desktop id). What weighs the APK is `libicebreak_mobile.so`: libwebrtc's and
-Rune's code. FFmpeg isn't in Android's libwebrtc, so `icebreak-media` links `native/no_ffmpeg.c` there
-instead of the video reader and the H264 and VP8 decoders, and tells Discord it
-decodes AV1 only. libwebrtc has no screen capture there either, so `icebreak-media`
-lists no screen or window to share and fails to start one; a camera is all it
-can share.
+Rune's code. FFmpeg isn't in Android's libwebrtc, so `icebreak-media` builds
+`native/decode.c` without it there, for libvpx's VP8, and links
+`native/no_ffmpeg.c` for the video file reader's functions, which read
+nothing: the phone's own decoders play video
+([on a phone](client/video.md#on-a-phone)). libwebrtc has no screen capture
+there either, so `icebreak-media` lists no screen or window to share and fails
+to start one; a camera is all it can share.
 
 `icebreak-rune` has the `desktop` cfg (its `build.rs`: every target but Android
 and iOS) for what only a desktop has: the tray, single instance, the crash
@@ -723,7 +725,10 @@ on-screen keyboard's Go), opening a server, sending two lines from the
 on-screen keyboard with the send button, sending from a hardware keyboard with
 Shift+Enter and Enter while the on-screen one is up, leaving the channel with
 two presses of Back, choosing the light theme and reopening the app as a new
-activity in the same process. It checks that the token's field and the composer
+activity in the same process, and last playing the fake's video clip, in the
+column and full screen, with the emulator's software decoders, which the run
+allows (its picture stays blank: the emulator's Vulkan can't import a
+decoder's buffers). It checks that the token's field and the composer
 are above the keyboard, that the window is at 100% zoom and that the log holds
 no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
@@ -747,8 +752,7 @@ in it at all.
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
-What isn't there yet: video files and watched streams' pictures don't play
-([on a phone](client/video.md#on-a-phone)), and the app does nothing in the
+What isn't there yet: the app does nothing in the
 background. Logins are kept in the Android Keystore through Rune's credential
 store (`docs/sessions.md`), which is part of Rune's `desktop-shell` feature, so
 a phone's build keeps that on; the lean feature set leaves out the rest.

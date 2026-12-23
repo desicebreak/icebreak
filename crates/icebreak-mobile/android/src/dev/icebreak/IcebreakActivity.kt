@@ -90,6 +90,7 @@ class IcebreakActivity : RuneActivity() {
         private val TEST_ENVIRONMENT = arrayOf(
             "ICEBREAK_DISCORD_TEST_SERVER",
             "ICEBREAK_DISCORD_TEST_UNLINKED",
+            "ICEBREAK_ANDROID_SOFTWARE_VIDEO",
         )
 
         @Volatile

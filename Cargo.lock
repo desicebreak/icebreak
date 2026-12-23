@@ -4937,12 +4937,16 @@ dependencies = [
  "icebreak-discord-voice-net",
  "icebreak-media-hw",
  "icebreak-model",
+ "icebreak-text",
  "image",
  "libc",
  "livekit",
+ "matroska-demuxer",
  "memmap2",
+ "mp4-atom",
  "pkg-config",
  "png",
+ "re_mp4",
  "resvg",
  "rune-audio",
  "serde",
@@ -4969,7 +4973,10 @@ dependencies = [
  "cc",
  "cros-libva",
  "ffmpeg-src",
+ "jni 0.21.1",
  "libloading",
+ "ndk",
+ "ndk-context",
  "pipewire",
  "pkg-config",
  "rune-wgsl",
@@ -7156,6 +7163,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "matroska-demuxer"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe5b098392ed5d11731f526fe0c5f4bd807488f964754e3a0a7b84dc735272da"
+
+[[package]]
 name = "md-5"
 version = "0.10.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7292,6 +7305,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mp4-atom"
+version = "0.18.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf59a3b55b78fa7b0eeddb49f028a3d120e7582c613e5763719a25ac00531691"
+dependencies = [
+ "derive_more 2.1.1",
+ "num",
+ "pastey",
+ "thiserror 1.0.69",
+ "tracing",
+]
+
+[[package]]
 name = "multimap"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7324,6 +7350,7 @@ dependencies = [
  "log",
  "ndk-sys",
  "num_enum",
+ "raw-window-handle",
  "thiserror 1.0.69",
 ]
 
@@ -7526,6 +7553,7 @@ dependencies = [
  "num-bigint",
  "num-integer",
  "num-traits",
+ "serde",
 ]
 
 [[package]]
@@ -9054,6 +9082,19 @@ dependencies = [
  "time",
  "x509-parser",
  "yasna",
+]
+
+[[package]]
+name = "re_mp4"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53ef25007ba23c2d16bd49d891e2c25d893d14af28e2861b50a80411fe8424da"
+dependencies = [
+ "byteorder",
+ "num-rational",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -13,6 +13,7 @@ mod cards;
 mod more;
 mod pages;
 mod saves;
+mod videos;
 
 const WIDE: f32 = 390.0;
 const HIGH: f32 = 844.0;

@@ -1,4 +1,4 @@
-use super::*;
+use super::{player::Drawn, *};
 
 /// The decoder's thread: opens the file, then keeps the queues filled. A
 /// sound file (`audio`) fills only the sound's.
@@ -126,9 +126,11 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                 if state.generation == generation {
                     state.pictures.push_back(Picture {
                         time,
-                        width,
-                        height,
-                        rgba,
+                        pixels: Drawn::Pixels {
+                            width,
+                            height,
+                            rgba,
+                        },
                     });
                 }
             }
