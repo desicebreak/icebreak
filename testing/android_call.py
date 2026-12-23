@@ -171,6 +171,32 @@ def in_the_background(device, report):
     close_shade(device)
 
 
+def activities(device):
+    """The app's activities, each by the identity Android gives it."""
+    listed = device.shell('dumpsys', 'activity', 'activities')
+    return set(re.findall(rf'ActivityRecord\{{(\w+) u\d+ {re.escape(PACKAGE)}/', listed))
+
+
+def return_from_the_notification(device):
+    """A tap on the notification itself brings back the window that has the
+    call: the activity there was, on the call's screen, and no second one."""
+    before = activities(device)
+    shade(device, 'notification-to-return')
+    _, y = until('the call\'s notification in the shade', device.hang_up_button, 40, 1)
+    # The notification's own text, above its buttons.
+    device.shell('input', 'tap', str(WIDTH // 2), str(y - 125))
+    until('Icebreak in front again', lambda: PACKAGE in device.shell(
+        'dumpsys activity activities | grep -m1 ResumedActivity', check=False), 30, 1)
+    device.wait('the call\'s screen again', 'stage/leave')
+    device.shot('back-from-the-notification', settle=3)
+    after = activities(device)
+    if len(before) != 1 or after != before:
+        raise Failure(f'the notification opened activity {after}, where {before} had the call')
+    state(device, 'still in the call on return', channel=LOUNGE)
+    device.key(KEY_HOME)
+    time.sleep(1)
+
+
 def phone_call(device):
     """A phone call ringing takes the sound; declined, the call has it back."""
     device.adb('emu', 'gsm', 'call', CALLER)
@@ -233,6 +259,7 @@ def walk_call(device, report):
     state(device, 'unmuted', self_mute=False)
     device.shot('unmuted', settle=3)
     in_the_background(device, report)
+    return_from_the_notification(device)
     phone_call(device)
     report['volume_down_in_a_call'] = volume_keys(device)
     leave_from_the_notification(device)

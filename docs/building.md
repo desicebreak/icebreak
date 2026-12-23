@@ -730,8 +730,9 @@ and full screen, with the emulator's software decoders, which the run allows
 (its picture stays blank: the emulator's Vulkan can't import a decoder's
 buffers). Last comes a call (`testing/android_call.py`): it joins the fake's
 voice channel, answering the microphone's prompt, unmutes, goes Home and locks
-the screen, mutes and unmutes from the notification, takes a phone call, leaves
-from the notification, joins again and swipes the app away. During the call it
+the screen, mutes and unmutes from the notification, taps it to come back to
+the same activity, takes a phone call, leaves from the notification, joins
+again and swipes the app away. During the call it
 checks with `dumpsys` that the service (of the microphone's type), the
 notification, the wake and Wi-Fi locks, the communication mode, the audio focus
 and a playing voice stream are held, and after leaving each way that none is,
@@ -758,7 +759,8 @@ It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
 run ends. The fake reaches the guest through `adb reverse`, and a call's voice,
 which is UDP, over the guest's network to the emulator's name for this machine
 (`10.0.2.2`, which the fake is told to announce with `--voice-address`). A
-firewall in the guest (the run takes root for it) rejects everything but
+firewall in the guest (the run takes root to set it, then drops it, as Android
+passes no file's read grant on from root) rejects everything but
 loopback and UDP to that address, so nothing leaves the machine. The emulator
 runs without sound: the run shows the voice connection, not anything heard.
 
