@@ -87,7 +87,8 @@ top that says how many messages are new and jumps to the divider, until the
 newest is read; a window
 of older messages has the bar back to the present, and its last row ends
 with "Newer messages" (loading, or failed with a retry); a reply's line
-jumps to the message it quotes and tints it a moment. The jumps are
+jumps to the message it quotes and tints it a moment. Sending a message goes
+to the end, so it's seen. The jumps are
 `timeline_place.rs`'s, as is what counts as read: a Discord conversation is
 marked read while its newest message is in view, the window is in front and
 nothing covers the timeline (Settings, or a phone's other pages), and a thread

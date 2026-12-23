@@ -1,11 +1,13 @@
 //! Where the timeline is scrolled to, and where the core sends it
 //! (docs/client/timeline.md): whether the newest message is being read, the
-//! jumps to a message, to the first unread one and to the end, and the same
+//! jumps to a message, to the first unread one and to the end (which sending
+//! a message makes too), and the same
 //! reading for the thread beside it.
 
 use std::time::Duration;
 
 use icebreak_app_state::{Action, OverlayAction};
+use icebreak_model::chat::Delivery;
 use icebreak_rune_kit::{window::Window, window_mobile::Pane};
 use rune::{El, ScrollPos, Tx};
 
@@ -152,6 +154,15 @@ impl WindowTimelinePlace for Window {
                 tx.scroll_key_to(first.clone(), timeline_edges::UNREAD_BAR);
                 jumped = true;
             }
+        }
+        let newest = state.messages.last();
+        if place.newest.as_deref() != newest.map(|message| message.item.as_str()) {
+            place.newest = newest.map(|message| message.item.clone());
+            // One's own message on its way shows, wherever the view was. One
+            // sent from another device comes as sent, and leaves the view.
+            place.to_end |= newest.is_some_and(|message| {
+                message.own && !matches!(message.delivery, Delivery::Sent | Delivery::Failed)
+            });
         }
         if std::mem::take(&mut place.to_end) {
             tx.scroll_to_bottom_instant(KEY);

@@ -16,6 +16,8 @@ pub struct Place {
     pub settling: bool,
     /// Go to the end, as Jump to present asks.
     pub to_end: bool,
+    /// The newest message as last seen, to notice one being sent.
+    pub newest: Option<String>,
     /// The message jumped to, tinted until this time on the window's clock.
     pub tint: Option<(String, f64)>,
     /// The thread beside and its newest message as last reported in view;

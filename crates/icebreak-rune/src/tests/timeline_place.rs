@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use icebreak_app_state::Action;
+use icebreak_model::chat::Delivery;
 use rune::Runtime;
 
 use super::{preview, settled};
@@ -115,4 +116,25 @@ fn unread_messages_open_at_the_divider_under_their_bar() {
     run(&mut runtime);
     assert!(reading(&runtime));
     assert!(runtime.find("timeline/unread").is_none(), "all read");
+}
+
+#[test]
+fn a_message_being_sent_brings_the_view_to_the_end() {
+    let mut runtime = long(80);
+    let mut add = |runtime: &mut Runtime<Window>, item: &str, delivery| {
+        runtime.update(|_, tx| tx.scroll_to_instant("timeline", 0.0, 0.0));
+        run(runtime);
+        assert!(!reading(runtime));
+        let messages = Arc::make_mut(&mut runtime.state.client.app.state.messages);
+        let mut message = (*messages[0]).clone();
+        message.item = item.into();
+        message.own = true;
+        message.delivery = delivery;
+        messages.push(Arc::new(message));
+        run(runtime);
+        reading(runtime)
+    };
+    assert!(add(&mut runtime, "sending", Delivery::Sending));
+    // From another device.
+    assert!(!add(&mut runtime, "sent", Delivery::Sent));
 }
