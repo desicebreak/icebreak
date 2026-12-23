@@ -25,9 +25,15 @@ impl Frames {
     /// why.
     #[cfg(target_os = "linux")]
     pub fn take_gpu(&self) -> Option<icebreak_media_hw::linux::DmabufFrame> {
+        self.take_gpu_timed().map(|(picture, _)| picture)
+    }
+
+    /// As [`Self::take_gpu`], with when the picture shows in a video file.
+    #[cfg(target_os = "linux")]
+    pub fn take_gpu_timed(&self) -> Option<(icebreak_media_hw::linux::DmabufFrame, Option<u64>)> {
         let receiver = self.gpu.get()?;
         receiver
-            .take()
+            .take_timed()
             .inspect_err(|error| tracing::debug!(error = format!("{error:#}"), "no GPU picture"))
             .ok()
             .flatten()

@@ -1,21 +1,36 @@
-use super::{player::Drawn, *};
+use super::{
+    pictures::{Pictures, Step},
+    player::Drawn,
+    *,
+};
 
 /// The decoder's thread: opens the file, then keeps the queues filled. A
-/// sound file (`audio`) fills only the sound's.
-pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shared) {
+/// sound file (`audio`) fills only the sound's. On Linux, pictures decode on
+/// the GPU that opens as `warming` where it can.
+pub(super) fn decode(
+    download: Download,
+    sound: bool,
+    audio: bool,
+    #[cfg(target_os = "linux")] warming: Option<super::pictures::gpu::Warming>,
+    shared: &Shared,
+) {
     let opened = if audio {
         Video::open_sound(download)
     } else {
-        Video::open(download, sound)
+        #[cfg(target_os = "linux")]
+        let opened = match warming {
+            // A codec the CPU can't decode opens too: the GPU may.
+            Some(_) => Video::open_for_gpu(download, sound),
+            None => Video::open(download, sound),
+        };
+        #[cfg(not(target_os = "linux"))]
+        let opened = Video::open(download, sound);
+        opened
     };
-    let Some(mut video) = opened else {
+    let Some(video) = opened else {
         let mut state = shared.lock();
         if !state.stop {
-            state.failed = Some(if audio {
-                "Icebreak can't play this file.".into()
-            } else {
-                "Icebreak can't play this video.".into()
-            });
+            state.failed = Some(if audio { NOT_A_FILE } else { NOT_A_VIDEO }.into());
         }
         return;
     };
@@ -28,6 +43,11 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
         height: video.height,
         sound: resampler.is_some(),
     });
+    let mut pictures = Pictures::new(video);
+    #[cfg(target_os = "linux")]
+    if let Some(warming) = warming {
+        pictures.use_gpu(super::pictures::gpu::Gpu::new(warming));
+    }
     // Pictures and sound before a move's time are decoded, not shown.
     let mut skip_until = 0;
     let mut last_picture = 0;
@@ -38,6 +58,11 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
     // Reading on to sound held back all the pictures it may; it goes on
     // once some are taken.
     let mut held = false;
+    // Nothing shows the pictures, so only the sound is read, and whether
+    // that reached its end.
+    let mut blind = false;
+    let mut sound_done = false;
+    let mut pictured = false;
     loop {
         let (generation, size, sound_only) = {
             let mut state = shared.lock();
@@ -48,7 +73,7 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                 if let Some(time_ms) = state.seek.take() {
                     drop(state);
                     shared.interrupt.store(false, Ordering::Relaxed);
-                    if let Err(error) = video.seek(time_ms) {
+                    if let Err(error) = pictures.seek(time_ms) {
                         tracing::debug!(
                             error = format!("{error:#}"),
                             "could not move in the video"
@@ -61,7 +86,29 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                     skipped = None;
                     queued = false;
                     held = false;
+                    sound_done = false;
                     state = shared.lock();
+                    continue;
+                }
+                if state.blind != blind {
+                    blind = state.blind;
+                    held = false;
+                    sound_done = false;
+                    if blind {
+                        state.pictures.clear();
+                        pictures.leave_out();
+                    } else {
+                        let now = state.clock.now();
+                        drop(state);
+                        if let Err(error) = pictures.resume(now) {
+                            tracing::debug!(
+                                error = format!("{error:#}"),
+                                "could not take up the video's pictures again"
+                            );
+                        }
+                        state = shared.lock();
+                        state.show_next = true;
+                    }
                     continue;
                 }
                 let sound_ms = state.sound_frames as u64 * 1000 / u64::from(RATE);
@@ -69,11 +116,15 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                     if audio {
                         break true;
                     }
-                    if state.pictures.len() < QUEUED_PICTURES {
+                    if blind {
+                        if resampler.is_some() && !sound_done {
+                            break true;
+                        }
+                    } else if state.pictures.len() < pictures.queue() {
                         break false;
-                    }
-                    // Sound trails its pictures in the file: read on to it.
-                    if resampler.is_some() && !held && sound_ms < SOUND_AHEAD_MS {
+                    } else if resampler.is_some() && !held && sound_ms < SOUND_AHEAD_MS {
+                        // Sound trails its pictures in the file: read on to
+                        // it.
                         break true;
                     }
                 }
@@ -85,26 +136,31 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
             (state.generation, state.size, sound_only)
         };
         let next = if sound_only {
-            match video.decode_sound() {
-                Ok(Some(time)) => Ok(Next::Sound(time)),
+            match pictures.next_sound() {
                 // A sound file's sound ends with it.
-                Ok(None) if audio => Ok(Next::End),
-                Ok(None) => {
-                    held = true;
+                Ok(Step::Held) if audio => Ok(Step::End),
+                Ok(Step::Held) => {
+                    if blind {
+                        sound_done = true;
+                    } else {
+                        held = true;
+                    }
                     continue;
                 }
-                Err(error) => Err(error),
+                next => next,
             }
         } else {
             held = false;
-            video.decode()
+            pictures.next()
         };
         let mut state = shared.lock();
+        state.forgotten.extend(pictures.take_forgotten());
+        state.on_gpu = pictures.on_gpu();
         if state.generation != generation || state.seek.is_some() {
             continue;
         }
         match next {
-            Ok(Next::Picture(time)) => {
+            Ok(Step::Picture { time, gpu }) => {
                 let time = time.unwrap_or(last_picture + 40);
                 last_picture = time;
                 if time < skip_until {
@@ -112,7 +168,21 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                     continue;
                 }
                 queued = true;
+                pictured = true;
+                if let Some(frame) = gpu {
+                    #[cfg(target_os = "linux")]
+                    {
+                        state.pictures.push_back(Picture {
+                            time,
+                            pixels: Drawn::Gpu(frame),
+                        });
+                        continue;
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    match frame {}
+                }
                 drop(state);
+                let video = &mut pictures.video;
                 let (width, height) = fit(video.width, video.height, size.0, size.1);
                 let mut rgba = vec![0; width as usize * height as usize * 4];
                 if let Err(error) = video.picture(&mut rgba, width, height) {
@@ -134,11 +204,11 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                     });
                 }
             }
-            Ok(Next::Sound(time)) => {
+            Ok(Step::Sound(time)) => {
                 let Some(resampler) = resampler.as_mut() else {
                     continue;
                 };
-                let sound = video.sound();
+                let sound = pictures.video.sound();
                 resampler.follow(sound.rate, sound.channels);
                 let samples = resampler.run(sound.samples);
                 let time = time.unwrap_or_else(|| {
@@ -159,17 +229,26 @@ pub(super) fn decode(download: Download, sound: bool, audio: bool, shared: &Shar
                 });
             }
             // A move past the last picture shows the last one.
-            Ok(Next::End) if !queued && skipped.is_some() => state.seek = skipped.take(),
-            Ok(Next::End) => state.ended = true,
+            Ok(Step::End) if !queued && skipped.is_some() => state.seek = skipped.take(),
+            Ok(Step::End) => state.ended = true,
+            // Only `next_sound` gives this, handled above.
+            Ok(Step::Held) => {}
             // A read a move or stop interrupted; the loop takes the move.
             Err(_) if shared.interrupt.load(Ordering::Relaxed) => {}
             Err(error) => {
                 tracing::debug!(error = format!("{error:#}"), "the video stopped decoding");
+                // Only the GPU could have decoded it.
+                if pictures.stranded() && !pictured {
+                    state.failed = Some(NOT_A_VIDEO.into());
+                }
                 state.ended = true;
             }
         }
     }
 }
+
+const NOT_A_VIDEO: &str = "Icebreak can't play this video.";
+const NOT_A_FILE: &str = "Icebreak can't play this file.";
 
 /// The sound thread: plays queued sound when the clock reaches it.
 pub(super) fn play_sound(mut output: Output<f32>, shared: &Shared) {

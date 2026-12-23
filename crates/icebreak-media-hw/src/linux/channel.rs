@@ -17,7 +17,10 @@ use std::{
     mem::MaybeUninit,
     os::fd::{AsFd, BorrowedFd, FromRawFd, OwnedFd, RawFd},
     process::Command,
-    sync::{Arc, Mutex, PoisonError},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -62,6 +65,9 @@ enum ToWindow {
         buffer: u64,
         frame: u64,
         orientation: Orientation,
+        /// When a video file's picture shows, in milliseconds.
+        #[serde(default)]
+        time_ms: Option<u64>,
     },
     /// The buffer is gone; pictures no longer come in it.
     Forget { id: u64 },
@@ -70,7 +76,13 @@ enum ToWindow {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum ToWorker {
-    Released { frame: u64 },
+    Released {
+        frame: u64,
+    },
+    /// Whether nothing on screen shows the pictures.
+    Hidden {
+        hidden: bool,
+    },
 }
 
 /// A connected pair: the window's receiver, and the end the worker gets.
@@ -162,6 +174,8 @@ pub struct FrameSender {
     /// and since when.
     held: HashMap<u64, (u64, Hold, Instant)>,
     next: u64,
+    /// The window's last word on whether anything shows the pictures.
+    hidden: bool,
 }
 
 impl FrameSender {
@@ -171,6 +185,7 @@ impl FrameSender {
             sent: HashSet::new(),
             held: HashMap::new(),
             next: 0,
+            hidden: false,
         }
     }
 
@@ -185,12 +200,25 @@ impl FrameSender {
         Some(Self::new(socket))
     }
 
-    /// Hears which pictures the window let go, giving their buffers back.
+    /// Hears which pictures the window let go, giving their buffers back,
+    /// and whether anything shows them.
     pub fn poll(&mut self) -> Result<()> {
-        while let Some((ToWorker::Released { frame }, _)) = receive(self.socket.as_fd())? {
-            self.held.remove(&frame);
+        while let Some((message, _)) = receive(self.socket.as_fd())? {
+            match message {
+                ToWorker::Released { frame } => {
+                    self.held.remove(&frame);
+                }
+                ToWorker::Hidden { hidden } => self.hidden = hidden,
+            }
         }
         Ok(())
+    }
+
+    /// Whether the window last said nothing shows the pictures.
+    pub fn hidden(&mut self) -> bool {
+        // A closed socket shows at the next send.
+        let _ = self.poll();
+        self.hidden
     }
 
     /// Sends `frame` of the socket's one stream, as [`Self::send_in`].
@@ -202,6 +230,16 @@ impl FrameSender {
     /// it. False, dropping the frame, while the window holds [`MOST_HELD`]
     /// of the stream's it hasn't let go: it isn't taking them.
     pub fn send_in(&mut self, stream: u64, frame: DmabufFrame) -> Result<bool> {
+        self.send_at(stream, frame, None)
+    }
+
+    /// Sends a video file's `frame`, which shows at `time_ms`, as
+    /// [`Self::send`].
+    pub fn send_timed(&mut self, frame: DmabufFrame, time_ms: u64) -> Result<bool> {
+        self.send_at(0, frame, Some(time_ms))
+    }
+
+    fn send_at(&mut self, stream: u64, frame: DmabufFrame, time_ms: Option<u64>) -> Result<bool> {
         self.poll()?;
         if self.held_in(stream) >= MOST_HELD {
             return Ok(false);
@@ -230,6 +268,7 @@ impl FrameSender {
             buffer: buffer.id,
             frame: self.next,
             orientation: frame.orientation,
+            time_ms,
         };
         send(self.socket.as_fd(), &message, &[])?;
         self.held
@@ -282,14 +321,16 @@ pub struct FrameReceiver {
     socket: Arc<OwnedFd>,
     received: Arc<Mutex<Received>>,
     stream: u64,
+    /// What the worker was last told of whether the pictures show.
+    hidden: AtomicBool,
 }
 
 /// What came over the socket, for every stream on it.
 #[derive(Default)]
 struct Received {
     buffers: HashMap<u64, Arc<DmabufBuffer>>,
-    /// Each stream's newest picture not yet taken.
-    waiting: HashMap<u64, DmabufFrame>,
+    /// Each stream's newest picture not yet taken, and its time.
+    waiting: HashMap<u64, (DmabufFrame, Option<u64>)>,
 }
 
 impl std::fmt::Debug for FrameReceiver {
@@ -315,6 +356,7 @@ impl FrameReceiver {
             socket: Arc::new(socket),
             received: Arc::default(),
             stream: 0,
+            hidden: AtomicBool::new(false),
         }
     }
 
@@ -325,6 +367,7 @@ impl FrameReceiver {
             socket: self.socket.clone(),
             received: self.received.clone(),
             stream,
+            hidden: AtomicBool::new(false),
         }
     }
 
@@ -332,9 +375,27 @@ impl FrameReceiver {
         self.received.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Tells the worker whether anything shows the pictures, when that has
+    /// changed.
+    pub fn set_hidden(&self, hidden: bool) {
+        if self.hidden.load(Ordering::Relaxed) == hidden {
+            return;
+        }
+        // A full socket or a gone worker keeps the old word; the next call
+        // tries again.
+        if send(self.socket.as_fd(), &ToWorker::Hidden { hidden }, &[]).is_ok() {
+            self.hidden.store(hidden, Ordering::Relaxed);
+        }
+    }
+
     /// The newest picture since the last call, if one came; older ones are
     /// let go unshown. Errors when the worker has gone.
     pub fn take(&self) -> Result<Option<DmabufFrame>> {
+        Ok(self.take_timed()?.map(|(frame, _)| frame))
+    }
+
+    /// As [`Self::take`], with when the picture shows in a video file.
+    pub fn take_timed(&self) -> Result<Option<(DmabufFrame, Option<u64>)>> {
         let mut received = self.lock();
         while let Some((message, fds)) = receive::<ToWindow>(self.socket.as_fd())? {
             match message {
@@ -378,6 +439,7 @@ impl FrameReceiver {
                     buffer,
                     frame,
                     orientation,
+                    time_ms,
                 } => {
                     let Some(buffer) = received.buffers.get(&buffer).cloned() else {
                         bail!("a picture came in a GPU buffer never sent");
@@ -391,7 +453,7 @@ impl FrameReceiver {
                         }),
                     };
                     // Dropping the one before lets it go.
-                    received.waiting.insert(stream, picture);
+                    received.waiting.insert(stream, (picture, time_ms));
                 }
                 ToWindow::Forget { id } => {
                     received.buffers.remove(&id);

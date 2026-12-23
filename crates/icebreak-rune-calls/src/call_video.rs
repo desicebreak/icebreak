@@ -61,8 +61,8 @@ pub trait WindowCallVideo {
     /// new frame arrived.
     fn sync_call_video(&mut self) -> bool;
 
-    /// Tells a phone's decoders which videos nothing shows: those the last
-    /// view left out, or scrolled away, and all of them out of sight.
+    /// Tells decoders which videos nothing shows: those the last view left
+    /// out, or scrolled away, and on a phone all of them out of sight.
     fn apply_video_visibility(&self);
 }
 
@@ -89,6 +89,10 @@ impl WindowCallVideo for Window {
         }
         if let Some(frames) = state.video.as_ref().and_then(|video| video.frames.as_ref()) {
             let playback = &self.playback;
+            // A desktop's window that lost focus is still in sight; one the
+            // system stops drawing stops taking the pictures.
+            let away = cfg!(target_os = "android") && self.call_video.away;
+            let covered = away || self.settings.open || state.viewer.is_some();
             frames.set_hidden(covered || !(playback.fullscreen || playback.on_screen()));
         }
     }

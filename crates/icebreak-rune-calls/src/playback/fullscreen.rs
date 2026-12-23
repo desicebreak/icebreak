@@ -11,6 +11,9 @@ use rune::{El, SurfaceFit, col, el, row, text};
 
 use super::{controls_bar, watched};
 
+/// The words on the overlay's near-black, whatever the theme.
+const ON_BLACK: u32 = 0xf2f3f5;
+
 /// Full-window overlay when the user expands an active video attachment.
 pub fn fullscreen_overlay(w: &Window) -> Option<El> {
     if !w.playback.fullscreen {
@@ -42,11 +45,11 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
     {
         poster.grow(1.0).w_full().min_h(0.0)
     } else {
-        el().grow(1.0)
-            .w_full()
-            .min_h(0.0)
-            .center()
-            .child(text(file.name.clone()).font(type_::TITLE).color(look.text))
+        el().grow(1.0).w_full().min_h(0.0).center().child(
+            text(file.name.clone())
+                .font(type_::TITLE)
+                .color(rgb(ON_BLACK)),
+        )
     };
     let pos_ms = frame_pixels
         .and_then(|(_, _, _, time)| *time)
@@ -56,7 +59,7 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
     let mut header = row().w_full().items_center().gap(8.0).child(
         text(file.name.clone())
             .font(type_::BODY)
-            .color(look.text)
+            .color(rgb(ON_BLACK))
             .truncate()
             .grow(1.0),
     );
