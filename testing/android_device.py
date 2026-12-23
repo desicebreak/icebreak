@@ -379,7 +379,20 @@ class Device:
         self.key(187)  # KEYCODE_APP_SWITCH
         time.sleep(3)
         self.shot('recent-apps')
-        self.shell('input', 'swipe', '540', '1200', '540', '100', '150')
+        # A busy emulator can take a swipe for a short drag, and the card
+        # springs back.
+        for _ in range(4):
+            self.shell('input', 'swipe', '540', '1200', '540', '100', '150')
+            for _ in range(5):
+                time.sleep(1)
+                if not self.in_recents():
+                    return
+            print('the card is still in the recent apps; swiping again', flush=True)
+        raise Failure('the app could not be swiped away from the recent apps')
+
+    def in_recents(self):
+        listed = self.shell('dumpsys', 'activity', 'recents')
+        return any('Recent #' in line and PACKAGE in line for line in listed.splitlines())
 
     def service(self, name):
         """What the system holds of the app's service called `name`; empty
