@@ -19,6 +19,7 @@ use icebreak_text::i18n::tr;
 use rune::{Align, El, Side, Tx, col, el, row, text};
 
 mod saved;
+mod share;
 
 use super::message_extras::{EPHEMERAL, LOADING};
 use icebreak_rune_composer::picker::PickerTarget;
@@ -50,6 +51,8 @@ enum Act {
     CopyLink,
     Delete,
     CopyId,
+    ShareText,
+    ShareLink,
     Speak,
     Report,
     /// A row a plugin adds.
@@ -98,6 +101,7 @@ fn row_of(act: Act, key: &'static str, label: &'static str, shortcut: Option<&'s
             Act::CopyId => Some(&icons::ID),
             Act::Speak => Some(&icons::SPEAK),
             Act::Report => Some(&icons::FLAG),
+            Act::ShareText | Act::ShareLink => Some(&icons::SHARE),
             Act::Plugin => None,
         },
         shortcut,
@@ -277,6 +281,7 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
     {
         pin.icon = Some(&icons::PIN_OFF);
     }
+    share::rows(w, message, &mut rows);
     // What plugins change in it, and the rows they add, under a line.
     if !rows.is_empty() {
         let added = w.plugin_edit_message_rows(message, &mut rows);
@@ -520,6 +525,12 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
             w.dispatch(Action::RequestDelete(item));
             if tx.mods().shift {
                 w.dispatch(Action::ConfirmDelete);
+            }
+        }
+        Act::ShareText => w.share_text(body),
+        Act::ShareLink => {
+            if let Some((link, _)) = link {
+                w.share_text(link);
             }
         }
         Act::Speak | Act::Report => read_report::run(w, act, item),

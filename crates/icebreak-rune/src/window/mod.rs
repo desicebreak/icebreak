@@ -112,6 +112,7 @@ impl WindowWindow for Window {
                 }
                 Inbound::Fonts(load, files) => self.fonts_loaded(load, files, tx),
                 Inbound::Attached(place, paths) => self.stage_picked(place, paths),
+                Inbound::Shared(seq, files, cut) => self.shared_copied(seq, files, cut),
                 Inbound::ModalFiles(index, files) => {
                     self.dispatch(Action::Overlay(OverlayAction::AddModalFiles {
                         index,

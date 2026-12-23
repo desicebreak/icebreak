@@ -47,6 +47,7 @@ pub mod saved;
 pub mod scheduled_event;
 pub mod server;
 pub mod server_settings;
+mod share_places;
 pub mod slash;
 pub mod speech;
 pub mod stickers;

@@ -23,6 +23,10 @@ pub struct Window {
     pub pump: Pump,
     /// File dialogs asked for, and the clipboard read a paste asks for.
     pub dialogs: crate::dialogs::Dialogs,
+    /// What another app shared, waiting for a conversation (`incoming`).
+    pub incoming: crate::incoming::Incoming,
+    /// What is on its way to the share sheet or a composer (`outgoing`).
+    pub outgoing: crate::outgoing::Outgoing,
     /// The tray, notifications and the rest of the desktop around the window.
     pub around: crate::ui::desktop::Around,
     /// Push to talk's key and the Keybinds page's, as the desktop watches them.
@@ -123,6 +127,8 @@ impl Window {
             art: Default::default(),
             pump: Pump::default(),
             dialogs: Default::default(),
+            incoming: Default::default(),
+            outgoing: Default::default(),
             around: Default::default(),
             keybinds: Default::default(),
             updates: Default::default(),

@@ -30,10 +30,27 @@ pub fn attach(picture: El, item: &str, index: usize, file: &Attachment) -> El {
     })
 }
 
+/// A file's or a sound's card with the menu, where the platform has a share
+/// sheet to offer in it; a desktop's right click there stays the message's.
+pub fn attach_where_shared(
+    w: &Window,
+    card: El,
+    item: &str,
+    index: usize,
+    file: &Attachment,
+) -> El {
+    if w.can_share() {
+        attach(card, item, index, file)
+    } else {
+        card
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Act {
     CopyImage,
     Save,
+    Share,
     CopyLink,
     OpenLink,
 }
@@ -46,10 +63,10 @@ fn file<'a>(w: &'a Window, menu: &Menu) -> Option<&'a Attachment> {
         .get(menu.index)
 }
 
-fn rows(menu: &Menu, file: &Attachment) -> Vec<(Act, &'static str, &'static str)> {
+fn rows(w: &Window, menu: &Menu, file: &Attachment) -> Vec<(Act, &'static str, &'static str)> {
     let link = file.url.is_some();
     let mut rows = Vec::new();
-    if link && !menu.video {
+    if link && !menu.video && file.image {
         rows.push((Act::CopyImage, "copy-image", tr("Copy Image")));
     }
     rows.push((
@@ -57,10 +74,15 @@ fn rows(menu: &Menu, file: &Attachment) -> Vec<(Act, &'static str, &'static str)
         "save",
         if menu.video {
             tr("Save Video")
-        } else {
+        } else if file.image {
             tr("Save Image")
+        } else {
+            tr("Save")
         },
     ));
+    if w.can_share() {
+        rows.push((Act::Share, "share", tr("Share")));
+    }
     if link {
         rows.push((Act::CopyLink, "copy-link", tr("Copy Link")));
         rows.push((Act::OpenLink, "open-link", tr("Open Link")));
@@ -80,6 +102,7 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, menu: &Menu) {
             index: menu.index,
         }),
         Act::Save => w.save_attachment(menu.item.clone(), menu.index, name),
+        Act::Share => w.share_attachment(menu.item.clone(), menu.index, name),
         Act::CopyLink => {
             if let Some(link) = link {
                 tx.copy(link.to_string());
@@ -106,7 +129,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         .radius(8.0)
         .fill(look.sidebar)
         .border(1.0, look.line);
-    for (act, key, label) in rows(menu, file) {
+    for (act, key, label) in rows(w, menu, file) {
         let menu = menu.clone();
         list = list.child(
             row()

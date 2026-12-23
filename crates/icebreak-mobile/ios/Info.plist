@@ -25,6 +25,18 @@
     <true/>
     <key>MinimumOSVersion</key>
     <string>@MINIMUM_OS@</string>
+    <!-- Icebreak's own links, never Discord's. -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>io.github.desicebreak.Icebreak</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>icebreak</string>
+            </array>
+        </dict>
+    </array>
     <!-- 120 Hz on ProMotion screens. -->
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>

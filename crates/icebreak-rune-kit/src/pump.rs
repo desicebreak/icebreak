@@ -51,6 +51,9 @@ pub enum Inbound {
         icebreak_themes::themes::media::SoundSlot,
         Result<std::sync::Arc<[i16]>, String>,
     ),
+    /// The copies of the files another app shared, by the share's count, and
+    /// whether some were left out.
+    Shared(u64, Vec<PathBuf>, bool),
     /// Files chosen in the system's file dialog to attach to a message.
     Attached(UploadPlace, Vec<PathBuf>),
     /// Files chosen in the system's file dialog for a bot form's file upload.
@@ -278,6 +281,7 @@ impl Pump {
                 | Inbound::CustomSound(..)
                 | Inbound::Fonts(..)
                 | Inbound::Attached(..)
+                | Inbound::Shared(..)
                 | Inbound::ModalFiles(..)
                 | Inbound::SettingsFiles(..)
                 | Inbound::SettingsSaveFailed(..)

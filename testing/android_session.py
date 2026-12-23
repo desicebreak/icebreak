@@ -13,6 +13,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+import android_share
 from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
 
 # The fake's test token, and #general of its server called "Server".
@@ -218,7 +219,9 @@ def zoom(device):
 
 
 def walk(device, report):
+    android_share.before_sign_in(device)
     sign_in(device)
+    android_share.choose_after_sign_in(device)
     report['zoom'] = round(zoom(device), 3)
     if abs(report['zoom'] - 1) > .01:
         raise Failure(f'the window is zoomed to {report["zoom"]:.0%}, not 100%')
@@ -228,9 +231,11 @@ def walk(device, report):
     report['back_presses'] = press_back(device)
     light_theme(device)
     reopen(device)
-    # Last: leaving full screen leaves the conversation scrolled up.
+    # After the steps that need the newest message in view: leaving full screen
+    # leaves the conversation scrolled up.
     open_server(device)
     play_video(device)
+    android_share.walk(device)
 
 
 def crashes(device):
