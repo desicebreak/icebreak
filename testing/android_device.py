@@ -57,6 +57,19 @@ FIREWALL = (
 # and the key at the lower right: Return, or Next or Go.
 KEY_ROWS = (('qwertyuiop', 55, 1690), ('asdfghjkl', 108, 1850), ('zxcvbnm', 216, 2015))
 KEY_PITCH, SPACE_BAR, RETURN_KEY = 108, (540, 2180), (995, 2180)
+# What adb says when its connection to the emulator is gone, before it does anything.
+LOST = (b'error: device offline', f"device '{SERIAL}' not found".encode(), b'no devices/emulators found')
+# What only reads the device, so is safe to ask again where the connection went
+# while it ran: adb then exits with 255 and says nothing.
+READS = ('dumpsys', 'cat', 'getprop', 'pidof', 'ls', 'getconf')
+
+
+def lost(arguments, done):
+    """Whether `done` is of a command that adb lost and can be given again."""
+    if any(words in done.stderr for words in LOST):
+        return True
+    command = ' '.join(arguments[1:]) if arguments[:1] == ('shell',) else ''
+    return done.returncode == 255 and not done.stderr.strip() and command.startswith(READS)
 
 
 class Failure(Exception):
@@ -136,10 +149,13 @@ class Device:
     def __init__(self, out):
         self.out = out
         self.emulator = self.fake = self.logcat = None
+        self.linking = threading.Lock()
         self.peak_mib = 0
         self.shots = []
         self.inspect_port = None
         self.fake_url = None
+        # The ports passed through adb, as the arguments that pass them.
+        self.links = []
         home = ROOT / 'target/android-avd'
         self.env = dict(os.environ, ANDROID_USER_HOME=str(home), ANDROID_AVD_HOME=str(home / 'avd'))
         # A Nix dev shell around this one names libraries the emulator must not load.
@@ -159,12 +175,61 @@ class Device:
     def __exit__(self, *exception):
         self.close()
 
-    def adb(self, *arguments, check=True, timeout=120):
-        done = subprocess.run(['adb', '-s', SERIAL, *arguments], capture_output=True,
+    def run_adb(self, *arguments, timeout=120):
+        return subprocess.run(['adb', '-s', SERIAL, *arguments], capture_output=True,
                               env=self.env, timeout=timeout)
+
+    def adb(self, *arguments, check=True, timeout=120):
+        done = self.run_adb(*arguments, timeout=timeout)
+        if done.returncode and self.links and lost(arguments, done):
+            self.relink()
+            done = self.run_adb(*arguments, timeout=timeout)
         if check and done.returncode:
             raise Failure(f'adb {" ".join(arguments)}: {done.stderr.decode(errors="replace").strip()}')
         return done.stdout
+
+    def link(self, *arguments):
+        """Passes a port through adb (`reverse` or `forward`), and again
+        whenever adb loses the emulator."""
+        self.adb(*arguments)
+        self.links.append(arguments)
+
+    def relink(self):
+        """Waits for the emulator adb lost, as it does for a second now and
+        then, and passes the ports through again, which adb forgets with it."""
+        with self.linking:
+            print('android: adb lost the emulator; passing the ports through again', flush=True)
+            try:
+                self.run_adb('wait-for-device', timeout=60)
+            except subprocess.TimeoutExpired:
+                raise Failure('adb lost the emulator, which did not come back within 60 s') from None
+            for arguments in self.links:
+                done = self.run_adb(*arguments)
+                if done.returncode:
+                    raise Failure(f'adb {" ".join(arguments)}: {done.stderr.decode(errors="replace").strip()}')
+            if self.logcat and self.logcat.poll() is not None:
+                self.follow_log('ab')
+
+    def follow_log(self, mode):
+        """Writes Android's log to logcat.txt, from what it still holds. It
+        ends when adb loses the emulator, which says so between commands too."""
+        self.logcat = subprocess.Popen(['adb', '-s', SERIAL, 'logcat', '-v', 'threadtime'], env=self.env,
+                                       stdout=(self.out / 'logcat.txt').open(mode),
+                                       start_new_session=True)
+        threading.Thread(target=self.watch_link, args=(self.logcat,), daemon=True).start()
+
+    def watch_link(self, log):
+        log.wait()
+        # One that end_log stopped isn't `logcat` any more.
+        if self.logcat is log:
+            try:
+                self.relink()
+            except Failure as failure:
+                print(f'android: {failure}', flush=True)
+
+    def end_log(self):
+        log, self.logcat = self.logcat, None
+        stop(log)
 
     def shell(self, *arguments, check=True):
         return self.adb('shell', *arguments, check=check).decode(errors='replace').strip()
@@ -220,6 +285,9 @@ class Device:
             return self.shell('getprop', 'sys.boot_completed', check=False) == '1'
 
         until('the emulator booting', booted, 420, 2)
+        # Android calls itself booted before its phone service runs, which `svc data` asks.
+        until('Android\'s phone service',
+              lambda: self.shell('service', 'check', 'phone', check=False).endswith(': found'), 60, 1)
         # Android's own apps stall on a software GPU; their dialogs would cover ours.
         self.shell('settings', 'put', 'global', 'hide_error_dialogs', '1')
         self.shell('svc', 'wifi', 'disable')
@@ -243,8 +311,12 @@ class Device:
         until('adb as the shell again', lambda: self.shell('id', '-u', check=False) == '2000', 60, 1)
         # Mobile data, not Wi-Fi: the emulator's access point goes quiet some
         # minutes in, and doesn't come back.
-        self.shell('svc', 'data', 'enable')
-        until('the guest on its network', lambda: ' dev eth0 ' in self.shell('ip', 'route', 'get', HOST, check=False), 60, 2)
+        def on_network():
+            # Asked each time: the phone service drops a request it isn't ready for.
+            self.shell('svc', 'data', 'enable', check=False)
+            return ' dev eth0 ' in self.shell('ip', 'route', 'get', HOST, check=False)
+
+        until('the guest on its network', on_network, 60, 2)
 
     def measure(self):
         while self.emulator and self.emulator.poll() is None:
@@ -268,7 +340,7 @@ class Device:
 
         until('the fake Discord', healthy, 30)
         # The same port on both sides: the fake's own addresses name it.
-        self.adb('reverse', f'tcp:{port}', f'tcp:{port}')
+        self.link('reverse', f'tcp:{port}', f'tcp:{port}')
 
     def install(self, apk):
         self.adb('install', '-r', str(apk), timeout=600)
@@ -276,9 +348,7 @@ class Device:
         # Signing in asks for notifications, in a dialog of Android's that would cover the app.
         self.shell('pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
         self.adb('logcat', '-c', check=False)
-        self.logcat = subprocess.Popen(['adb', '-s', SERIAL, 'logcat', '-v', 'threadtime'], env=self.env,
-                                       stdout=(self.out / 'logcat.txt').open('wb'),
-                                       start_new_session=True)
+        self.follow_log('wb')
 
     def launch(self, **extras):
         """Starts the app with each of `extras` as a string extra."""
@@ -294,6 +364,8 @@ class Device:
                     **{'dev.rune.INSPECT_SOCKET': f'localabstract:{INSPECT}'}, **extras)
         answer = self.adb('forward', 'tcp:0', f'localabstract:{INSPECT}')
         self.inspect_port = int(answer.decode().strip())
+        self.links = [link for link in self.links if link[0] != 'forward']
+        self.links.append(('forward', f'tcp:{self.inspect_port}', f'localabstract:{INSPECT}'))
 
     def app_pid(self):
         return self.shell('pidof', PACKAGE, check=False)
@@ -310,6 +382,9 @@ class Device:
                         if 'error' in reply:
                             raise Failure(f'inspect {method}: {reply["error"]}')
                         return reply['result']
+        except ConnectionRefusedError:
+            # adb itself listens on the port, whether the app runs or not.
+            self.relink()
         except (OSError, ValueError):
             return None
         return None
@@ -459,7 +534,7 @@ class Device:
         return path
 
     def close(self):
-        stop(self.logcat)
+        self.end_log()
         if self.emulator and self.emulator.poll() is None:
             with contextlib.suppress(Failure, subprocess.TimeoutExpired):
                 self.adb('emu', 'kill', check=False, timeout=30)

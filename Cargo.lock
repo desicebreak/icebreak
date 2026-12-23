@@ -4455,6 +4455,7 @@ dependencies = [
  "icebreak-media",
  "icebreak-model",
  "icebreak-protocol",
+ "icebreak-releases",
  "icebreak-rune",
  "icebreak-rune-kit",
  "icebreak-text",
@@ -4465,9 +4466,6 @@ dependencies = [
  "resvg",
  "rune-window",
  "rustls",
- "semver",
- "serde",
- "serde_json",
  "sha2 0.11.3",
  "tempfile",
  "tokio",
@@ -5020,6 +5018,7 @@ dependencies = [
  "icebreak-matrix",
  "icebreak-model",
  "icebreak-protocol",
+ "icebreak-releases",
  "icebreak-rune",
  "icebreak-text",
  "jni 0.21.1",
@@ -5197,6 +5196,19 @@ dependencies = [
  "serde_json",
  "tokio",
  "zeroize",
+]
+
+[[package]]
+name = "icebreak-releases"
+version = "0.1.0"
+dependencies = [
+ "icebreak-protocol",
+ "icebreak-text",
+ "reqwest 0.13.5",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -19,9 +19,7 @@ from android_session import crashes
 
 def fresh(device, apk):
     """The app as just installed, its log started over."""
-    if device.logcat:
-        device.logcat.terminate()
-        device.logcat.wait(15)
+    device.end_log()
     device.install(apk)
     device.start_app()
 

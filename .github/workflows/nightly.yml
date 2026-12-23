@@ -308,12 +308,23 @@ jobs:
           scripts/ci-upload "v$VERSION" macos-universal \
             "target/dist/macos/Icebreak-$VERSION-macos-universal.zip"
 
+  # The arm64 APK and the IPA, built as a stable release's are.
+  phones:
+    needs: version
+    permissions:
+      contents: write
+    uses: ./.github/workflows/phones.yml
+    with:
+      tag: v${{ needs.version.outputs.version }}
+    secrets: inherit
+
   release:
     needs:
       - version
       - linux-x86_64
       - windows
       - macos
+      - phones
     # Publish whatever built: one broken target should not hold back the others.
     # The release notes name the targets that failed.
     if: ${{ !cancelled() && needs.version.result == 'success' }}
@@ -338,10 +349,12 @@ jobs:
           git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
           git checkout -q --detach FETCH_HEAD
 
-      - name: Install gh
+      - name: Install gh and Python
         run: |
           gh=$(nix build --no-link --print-out-paths nixpkgs#gh)
           echo "$gh/bin" >> "$GITHUB_PATH"
+          python=$(nix build --no-link --print-out-paths nixpkgs#python3)
+          echo "$python/bin" >> "$GITHUB_PATH"
 
       - name: Publish the pre-release
         run: scripts/ci-publish-nightly "$VERSION" "$GITHUB_SHA"

@@ -105,7 +105,9 @@ own, which the window's pump hands to Rune as events; nothing polls.
   shown and Cancel offered, then ends the window so `main` finishes it),
   View release and Skip this version, and as a banner under Settings'
   sections. A look nobody asked for tells of a newer release once in a
-  notification that opens About.
+  notification that opens About. A phone offers no Update and restart and no
+  switch to install updates, only View release, and shows none of this where
+  Obtainium installed the app ([Android and iOS](../packaging.md#android-and-ios)).
 
 Its title bar is Icebreak's own, drawn across the top, where the desktop draws none (the default on Windows and on a Linux desktop not known to frame windows, such as a tiling compositor) or Appearance's "Use the system title bar" is off: Back and Forward through the conversations visited, the place (centred in the window, with the server's icon), the Inbox, and the window's buttons, which Rune draws (`view/title_bar.rs`). Alt+Left and Alt+Right go back and forward too. Appearance's "Show Discord's bar" puts Discord's bar under the desktop's title bar, or in Icebreak's own; off, the Inbox is in the conversation's header and an own frame is a slim band holding only the window's buttons. The choice of frame applies from the next start; Discord's bar at once. Under it, a line runs over the conversation and the member list on the desktop.
 
