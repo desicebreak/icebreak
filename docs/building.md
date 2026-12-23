@@ -696,6 +696,16 @@ notifications would take the launcher icon, which the status bar draws as a
 white square, so the app hands them the status bar's
 (`IcebreakActivity.statusIcon`).
 
+The APK is mostly `libicebreak_mobile.so`. `build.rs` links it for 16 KB memory
+pages, with its relocations packed and identical functions folded. It goes into
+the APK compressed (`compress_native_libs`, which the packager applies to the
+DEX files too), and Android unpacks it once, at install. So the file a person or
+Obtainium downloads is under half as big, and the app takes more storage than
+it would with the library stored uncompressed and mapped from the APK. Cold
+start is the same either way, since both map the library from storage. R8
+(`--minify`) stays off: it could take at most the few MB of DEX, and the Java
+that native code looks up by name would each need a rule to survive it.
+
 `icebreak-mobile` registers Discord, Fluxer and Matrix. It hands the networks
 the Android Keystore for their logins (`icebreak_model::secrets`), since
 `keyring` has no store there. It builds without plugins, whose helper process

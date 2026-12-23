@@ -17,5 +17,14 @@ fn main() {
             println!("cargo:rustc-link-arg-cdylib=-Wl,--wrap=pthread_{call}");
         }
         println!("cargo:rustc-link-arg-cdylib=-Wl,--wrap=AAudioStreamBuilder_openStream");
+        // Phones with 16 KB memory pages only load libraries aligned for them,
+        // and NDK r27's linker aligns for 4 KB unless told.
+        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,max-page-size=16384");
+        // Smaller, at no cost when the app runs: relocations in Android's
+        // packed form, which every version the app runs on reads and loads
+        // with less I/O, and identical functions folded into one where no
+        // code compares their addresses.
+        println!("cargo:rustc-link-arg-cdylib=-Wl,--pack-dyn-relocs=android");
+        println!("cargo:rustc-link-arg-cdylib=-Wl,--icf=safe");
     }
 }
