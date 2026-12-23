@@ -37,6 +37,8 @@ icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
+# Which build this is, and whether a newer release is out.
+icebreak-releases = { path = "../icebreak-releases" }
 # What the call's notification says, in the window's language.
 icebreak-text = { path = "../icebreak-text" }
 icebreak-rune = { path = "../icebreak-rune", default-features = false }

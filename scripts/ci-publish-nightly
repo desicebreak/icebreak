@@ -32,6 +32,8 @@ targets=(
   "Windows x64 Setup EXE|Icebreak-$version-windows-x64-setup.exe"
   "Windows ARM64|Icebreak-$version-windows-arm64.zip"
   "macOS|Icebreak-$version-macos-universal.zip"
+  "Android|Icebreak-$version-android-arm64.apk"
+  "iOS|Icebreak-$version-ios-arm64.ipa"
 )
 
 gh release download "$tag" --dir "$work/dist" || true
@@ -115,12 +117,14 @@ fi
   echo
   echo "On macOS, unzip the universal ZIP (Intel and Apple silicon) and move Icebreak.app to Applications. It is not notarized, so macOS says it is damaged or from an unidentified developer: run \`xattr -dr com.apple.quarantine /Applications/Icebreak.app\` once."
   echo
+  echo "On Android (arm64), install the APK, or let [Obtainium](https://obtainium.imranr.dev) follow this repository with prereleases included and the APK filter \`android-arm64\\.apk\$\`. On iOS, AltStore or SideStore signs and installs the IPA; adding ${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/releases/download/altstore/nightly.json as a source also brings updates."
+  echo
   echo "Nightlies are not signed, so the in-app updater does not install them: download them from this page. AppImage updaters take the AppImage to the latest stable release, not to newer nightlies. \`SHA256SUMS.txt\` lists the checksum of every file."
   echo
   echo "What these builds did not get: there is no aarch64 AppImage in a nightly, since the runners are x86-64 and the build is not set up to cross-compile it. The Windows x64 ZIP and Setup EXE were started with \`--smoke-test\` under Wine, not on Windows, and the ARM64 ZIP was not started at all."
   if [[ -n $missing ]]; then
     echo
-    echo "**Missing from this build (it failed):** $missing. See the workflow run:"
+    echo "**Missing from this build (it failed, or had no key to sign with):** $missing. See the workflow run:"
     echo "${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-$GH_REPO}/actions/runs/${GITHUB_RUN_ID:-0}"
   fi
 } > "$work/notes.md"
@@ -143,3 +147,16 @@ gh release list --limit 200 --json tagName,isDraft,isPrerelease,createdAt \
         gh release delete "$old" --cleanup-tag --yes
       fi
     done
+
+# AltStore wants one address that stays, which a release with a fixed tag
+# gives: it holds only the source for the newest nightly's IPA. A prerelease,
+# so never `latest`, and no version, so the updater passes over it.
+ipa=$work/release/Icebreak-$version-ios-arm64.ipa
+if [[ -f $ipa ]]; then
+  "$root/scripts/altstore-source" "$ipa" "$tag" > "$work/nightly.json"
+  gh release view altstore > /dev/null 2>&1 ||
+    gh release create altstore --prerelease --latest=false --target "$commit" \
+      --title "AltStore source for nightlies" \
+      --notes "Add nightly.json's link as a source in AltStore or SideStore for Icebreak's iOS nightlies. There is nothing else here."
+  gh release upload altstore "$work/nightly.json" --clobber
+fi

@@ -143,13 +143,15 @@ pub(super) fn about_page(w: &Window) -> El {
                 },
             ));
         }
-        page = page.child(form::line_row(
-            w,
-            "settings/auto-update",
-            tr("Install updates automatically"),
-            tr("Not available yet."),
-            Some(form::pill(w, false)),
-        ));
+        if !shown.by_hand {
+            page = page.child(form::line_row(
+                w,
+                "settings/auto-update",
+                tr("Install updates automatically"),
+                tr("Not available yet."),
+                Some(form::pill(w, false)),
+            ));
+        }
     }
     let link = |key: &str, label: &str, page: &'static str| {
         small_button(

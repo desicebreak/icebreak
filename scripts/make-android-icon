@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Draws Android's launcher and status bar icons from assets/icons/app/icon.svg.
+
+Writes vector drawables into crates/icebreak-mobile/res: the adaptive
+launcher icon's foreground and monochrome layers over a plain background, and
+the status bar's one-colour icon. Run it after changing icon.svg and commit
+what it writes.
+
+Usage: scripts/make-android-icon
+"""
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+RES = ROOT / "crates" / "icebreak-mobile" / "res"
+SVG = "{http://www.w3.org/2000/svg}"
+# The layers are 108 dp across, of which a launcher's mask may leave only the
+# middle circle of 66 dp. The picture reaches 41 units from its centre.
+LAYER = 108.0
+SAFE_RADIUS = 31.0
+REACH = 41.0
+BACKGROUND = "#1D1607"
+
+HEADER = '<?xml version="1.0" encoding="utf-8"?>\n<!-- From assets/icons/app/icon.svg by scripts/make-android-icon. -->\n'
+
+
+def number(value):
+    return f"{value:.3f}".rstrip("0").rstrip(".")
+
+
+def circle(x, y, radius):
+    return (
+        f"M{number(x - radius)},{number(y)}"
+        f"a{number(radius)},{number(radius)} 0 1,0 {number(2 * radius)},0"
+        f"a{number(radius)},{number(radius)} 0 1,0 -{number(2 * radius)},0Z"
+    )
+
+
+def path(data, fill=None, stroke=None, width=None, even_odd=False):
+    attributes = [f'android:pathData="{data}"']
+    if fill:
+        attributes.append(f'android:fillColor="{fill}"')
+    if even_odd:
+        attributes.append('android:fillType="evenOdd"')
+    if stroke:
+        attributes += [
+            f'android:strokeColor="{stroke}"',
+            f'android:strokeWidth="{width}"',
+            'android:strokeLineJoin="round"',
+        ]
+    return "        <path\n            " + "\n            ".join(attributes) + " />\n"
+
+
+def vector(dp, viewport, scale, shift_x, shift_y, paths):
+    return (
+        HEADER
+        + '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        + f'    android:width="{dp}dp"\n    android:height="{dp}dp"\n'
+        + f'    android:viewportWidth="{number(viewport)}"\n    android:viewportHeight="{number(viewport)}">\n'
+        + f'    <group\n        android:scaleX="{number(scale)}"\n        android:scaleY="{number(scale)}"\n'
+        + f'        android:translateX="{number(shift_x)}"\n        android:translateY="{number(shift_y)}">\n'
+        + "".join(paths)
+        + "    </group>\n</vector>\n"
+    )
+
+
+def main():
+    svg = ElementTree.parse(ROOT / "assets" / "icons" / "app" / "icon.svg").getroot()
+    left, top, width, height = (float(part) for part in svg.get("viewBox").split())
+    centre_x, centre_y = left + width / 2, top + height / 2
+    logo = svg.find(f"{SVG}path")
+    shape, colour, weight = logo.get("d"), logo.get("fill").upper(), logo.get("stroke-width")
+    dots = [
+        (float(dot.get("cx")), float(dot.get("cy")), float(dot.get("r")), dot.get("fill").upper())
+        for dot in svg.findall(f"{SVG}circle")
+    ]
+    holes = "".join(circle(x, y, radius) for x, y, radius, _ in dots)
+
+    scale = SAFE_RADIUS / REACH
+    shift_x, shift_y = LAYER / 2 - centre_x * scale, LAYER / 2 - centre_y * scale
+    layer = lambda paths: vector(108, LAYER, scale, shift_x, shift_y, paths)
+    drawables = {
+        "drawable/ic_launcher_foreground.xml": layer(
+            [path(shape, fill=colour, stroke=colour, width=weight)]
+            + [path(circle(x, y, radius), fill=fill) for x, y, radius, fill in dots]
+        ),
+        # One colour, which the launcher replaces; the dots are holes. The
+        # outline is apart, so that it doesn't eat into them.
+        "drawable/ic_launcher_monochrome.xml": layer(
+            [
+                path(shape + holes, fill="#000000", even_odd=True),
+                path(shape, stroke="#000000", width=weight),
+            ]
+        ),
+    }
+    # The status bar draws only the alpha, 24 dp across with 1 dp around.
+    side = 2 * REACH * 24 / 22
+    drawables["drawable/ic_stat_icebreak.xml"] = vector(
+        24,
+        side,
+        1.0,
+        side / 2 - centre_x,
+        side / 2 - centre_y,
+        [
+            path(
+                shape + "".join(circle(x, y, radius * 1.2) for x, y, radius, _ in dots),
+                fill="#FFFFFF",
+                even_odd=True,
+            )
+        ],
+    )
+    drawables["values/colors.xml"] = (
+        HEADER
+        + "<resources>\n"
+        + f'    <color name="ic_launcher_background">{BACKGROUND}</color>\n'
+        + "</resources>\n"
+    )
+    drawables["mipmap-anydpi-v26/ic_launcher.xml"] = (
+        HEADER
+        + '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        + '    <background android:drawable="@color/ic_launcher_background" />\n'
+        + '    <foreground android:drawable="@drawable/ic_launcher_foreground" />\n'
+        + '    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />\n'
+        + "</adaptive-icon>\n"
+    )
+    for name, text in drawables.items():
+        file = RES / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+        print(file.relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    main()

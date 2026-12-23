@@ -660,11 +660,16 @@ nix develop path:./nix#android --command bash -c \
   'LK_CUSTOM_WEBRTC=$ICEBREAK_ANDROID_WEBRTC_AARCH64 cargo check --locked --profile fast --target aarch64-linux-android -p icebreak-core'
 ```
 
-`scripts/build-android [--final] [arm64-v8a|x86_64]...` builds a debug-signed
-APK for each ABI into `dist/android/`, from the same shell. It builds Rune's
+`scripts/build-android [--final] [arm64-v8a|x86_64]...` builds an APK for each
+ABI into `dist/android/`, from the same shell, named
+`Icebreak-VERSION-android-arm64.apk` or `…-x86_64.apk`. It is debug-signed
+unless the environment names the release key, and takes its version and
+`versionCode` from Cargo.toml and the commit
+([Android and iOS](packaging.md#android-and-ios)). It builds Rune's
 packager once (`cargo install` of the pinned `rune-cli` revision, into
 `target/rune-cli`), and runs `rune android build` for `crates/icebreak-mobile`:
-that compiles the crate, dexes Rune's Kotlin host and `android/src`
+that compiles the crate and the resources in `res/` (with `aapt2`), dexes Rune's
+Kotlin host and `android/src`
 (`IcebreakActivity`, which hands the app's folder and context to Rust through
 JNI before Rune starts), and aligns and signs the APK. The script then dexes
 LiveKit's `libwebrtc.jar`, the Java half of libwebrtc, and the classes of
@@ -683,6 +688,13 @@ moves). The build is Cargo's release profile without LTO, as `fast` is to the
 desktop's; `--final` uses the release profile itself.
 `rune android build` makes the debug key in `target/android-<abi>/android/`, so
 APKs built on two machines don't install over each other.
+
+The launcher icon (adaptive, with a monochrome layer for themed icons) and the
+status bar's icon are vector drawables in `res/`, which
+`scripts/make-android-icon` draws from `assets/icons/app/icon.svg`. Rune's
+notifications would take the launcher icon, which the status bar draws as a
+white square, so the app hands them the status bar's
+(`IcebreakActivity.statusIcon`).
 
 `icebreak-mobile` registers Discord, Fluxer and Matrix. It hands the networks
 the Android Keystore for their logins (`icebreak_model::secrets`), since
@@ -804,16 +816,18 @@ the same window as Android's, with the same lean set of Rune's features, and it
 keeps its data in its sandbox's `Library/Application Support` and its logins in
 the Keychain, through Rune's credential store.
 
-`scripts/build-ios [--final] [device|sim]...` builds it on a Mac that has Xcode
+`scripts/build-ios [--final] [--ipa] [device|sim]...` builds it on a Mac that has Xcode
 and rustup's `aarch64-apple-ios` and `aarch64-apple-ios-sim` targets, into
 `dist/ios/<target>/Icebreak.app`, for both without arguments. It downloads
 LiveKit's iOS libwebrtc into `target/ios/webrtc/`, checked against a SHA-256,
 builds the `icebreak-ios` program (behind the `ios-app` feature, so no other
 platform's build links it) with the `fast` profile, or the release one with
-`--final`, and bundles it with the pinned Rune's `scripts/ios-app` and
-`crates/icebreak-mobile/ios/Info.plist`, whose minimum is iOS 15. The device app
-is unsigned: it installs on an iPhone only once something signs it. The
-simulator's is signed ad hoc, with no account.
+`--final`, and bundles it with the pinned Rune's `scripts/ios-app`,
+`crates/icebreak-mobile/ios/Info.plist`, whose minimum is iOS 15, and the icon
+`scripts/make-ios-icon` draws. The device app is unsigned: it installs on an
+iPhone only once something signs it, and `--ipa` packs it for AltStore
+([Android and iOS](packaging.md#android-and-ios)). The simulator's is signed ad
+hoc, with no account.
 
 The simulator needs an Apple silicon Mac: libwebrtc has no x86_64 simulator
 build. It needs a GPU for Metal as well, so a virtual machine without one can
