@@ -237,6 +237,8 @@ def closed(device):
     start(device, 'VIEW', '-d', CHANNEL_LINK, *test_extras(device))
     device.wait('the linked channel on a cold start', 'composer', 90)
     device.shot('link-cold', settle=3)
+    if device.find(lambda element: element.get('text') == 'Mark as Read'):
+        raise Failure('what was read before the restart is new again')
 
 
 def photographs(device):

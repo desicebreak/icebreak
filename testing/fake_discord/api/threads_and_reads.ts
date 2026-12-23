@@ -61,12 +61,12 @@ export async function threadRoutes(req: Request, path: string, origin: string, u
       const mentions = Number(body.mention_count ?? 0);
       readStates.set(m[1]!, { last: m[2]!, mentions });
       manualAcks.push({ channel_id: m[1]!, message_id: m[2]!, mention_count: mentions });
-      dispatch("MESSAGE_ACK", { channel_id: m[1], message_id: m[2], version: 1, manual: true, mention_count: mentions });
+      dispatch("MESSAGE_ACK", { channel_id: m[1], message_id: m[2], version: readStates.version, manual: true, mention_count: mentions });
       return json({ token: null });
     }
     readStates.set(m[1]!, { last: m[2]!, mentions: 0 });
     acks.push([m[1]!]);
-    dispatch("MESSAGE_ACK", { channel_id: m[1], message_id: m[2], version: 1, mention_count: 0 });
+    dispatch("MESSAGE_ACK", { channel_id: m[1], message_id: m[2], version: readStates.version, mention_count: 0 });
     return json({ token: null });
   }
 
@@ -80,7 +80,7 @@ export async function threadRoutes(req: Request, path: string, origin: string, u
     for (const read of reads) {
       if (!messages.has(read.channel_id)) continue;
       readStates.set(read.channel_id, { last: read.message_id, mentions: 0 });
-      dispatch("MESSAGE_ACK", { channel_id: read.channel_id, message_id: read.message_id, version: 1, mention_count: 0 });
+      dispatch("MESSAGE_ACK", { channel_id: read.channel_id, message_id: read.message_id, version: readStates.version, mention_count: 0 });
     }
     acks.push(reads.map((read) => read.channel_id));
     return empty();
@@ -429,7 +429,7 @@ export async function threadRoutes(req: Request, path: string, origin: string, u
       const last = messages.get(id)!.at(-1)!.id;
       readStates.set(id, { last, mentions: 0 });
       dispatch("CHANNEL_UPDATE", wire);
-      dispatch("MESSAGE_ACK", { channel_id: id, message_id: last, version: 1, mention_count: 0 });
+      dispatch("MESSAGE_ACK", { channel_id: id, message_id: last, version: readStates.version, mention_count: 0 });
       dispatch("CHANNEL_DELETE", wire);
       return json(wire);
     }
