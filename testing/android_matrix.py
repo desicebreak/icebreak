@@ -145,7 +145,7 @@ def voice_channel(device, world):
 def link_discord(device):
     """A Discord account beside Matrix, from Settings, as on the desktop."""
     device.tap(device.wait('the way into Settings', 'account/settings', 60))
-    device.tap(device.scroll_to('the Discord section', 'settings/nav/discord', above=.85))
+    steps.open_section(device, 'discord')
     device.wait("Discord's way in", 'signin/account')
     device.shot('matrix-link-discord', settle=3)
     # A slow emulator drops characters, and a hidden field doesn't show which:

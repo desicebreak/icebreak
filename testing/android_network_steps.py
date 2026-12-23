@@ -144,10 +144,15 @@ def open_picture(device):
 
 def open_section(device, page):
     """Opens `page` from Settings' list of sections."""
-    key = f'settings/nav/{page}'
+    key, what = f'settings/nav/{page}', f'the {page} section'
     # A tap while the list still moves stops it, or lands beside the row.
     for left in reversed(range(3)):
-        device.tap(device.scroll_to(f'the {page} section', key, above=.85))
+        # Looked for before the list is there, it would be swiped out of sight.
+        row = device.wait(what, key)
+        if row['rect'][1] < device.wait('the list of sections', 'settings/nav')['rect'][1]:
+            device.shell('input', 'swipe', '540', '1000', '540', '2000', '400', check=False)
+            time.sleep(1)
+        device.tap(device.scroll_to(what, key, above=.85))
         try:
             device.gone('the list of sections', key, 20)
             return
