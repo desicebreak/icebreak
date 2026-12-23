@@ -77,9 +77,7 @@ def swipe_away(device, report):
     device.shell('wm', 'dismiss-keyguard')
     device.launch()
     device.wait('the conversation again', 'composer', 90)
-    device.key(187)  # KEYCODE_APP_SWITCH
-    time.sleep(3)
-    device.shell('input', 'swipe', '540', '1200', '540', '100', '150')
+    device.swipe_from_recents()
     time.sleep(TRIMMED_S)
     until('the process kept', device.app_pid, 5)
     report[f'private_kib_swiped_away_after_{TRIMMED_S}_s'] = private_kib(device)

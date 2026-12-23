@@ -301,6 +301,13 @@ class Device:
     def app_pid(self):
         return self.shell('pidof', PACKAGE, check=False)
 
+    def swipe_from_recents(self):
+        """The app in front swiped away from the recent apps."""
+        self.key(187)  # KEYCODE_APP_SWITCH
+        time.sleep(3)
+        self.shot('recent-apps')
+        self.shell('input', 'swipe', '540', '1200', '540', '100', '150')
+
     def service(self, name):
         """What the system holds of the app's service called `name`; empty
         while it isn't running."""

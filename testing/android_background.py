@@ -2,11 +2,21 @@
 at Home, locked and dozing, or its process gone, a message still notifies and a
 tap on the notification opens its conversation. The switch in Settings ends the
 service and its permanent notification.
-"""
-import re
-import time
 
-from android_device import KEY_BACK, KEY_HOME, KEY_SLEEP, KEY_WAKEUP, PACKAGE, Failure, until
+Run by itself it does only these steps, from a signed-in start:
+
+    python3 testing/android_background.py --apk dist/android/....apk
+"""
+import argparse
+import json
+import re
+import signal
+import sys
+import time
+from pathlib import Path
+
+from android_device import (INSPECT, KEY_BACK, KEY_HOME, KEY_SLEEP, KEY_WAKEUP, PACKAGE, ROOT, Device,
+                            Failure, until)
 
 # The fake's #general, and its DM with Dave.
 GENERAL = '1400000000000000102'
@@ -192,3 +202,50 @@ def walk_background(device, report):
     at_home(device)
     locked_and_dozing(device, report)
     process_gone(device, report)
+
+
+def alone(apk, out):
+    """walk_background without the walks before it."""
+    from android_session import crashes, open_server
+
+    report = {'apk': str(apk)}
+    with Device(out) as device:
+        device.start_fake()
+        device.install(apk)
+        device.start_app()
+        try:
+            # Again, signed in: what a process that a notification starts keeps.
+            device.shell('am', 'force-stop', PACKAGE)
+            device.launch(ICEBREAK_DISCORD_TEST_SERVER=device.fake_url,
+                          RUNE_INSPECT_SOCKET=f'localabstract:{INSPECT}',
+                          **{'dev.rune.INSPECT_SOCKET': f'localabstract:{INSPECT}'})
+            device.wait('the servers', 'rail/list', 180)
+            open_server(device)
+            device.swipe_from_recents()
+            walk_background(device, report)
+            if crashes(device):
+                raise Failure('the log holds a crash:\n' + '\n'.join(crashes(device)[:10]))
+        except Failure:
+            (out / 'failure-tree.json').write_text(json.dumps(device.elements(), indent=1))
+            device.shot('failure', settle=0)
+            raise
+    (out / 'report.json').write_text(json.dumps(report, indent=1) + '\n')
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apk', type=Path, required=True, help='a scripts/build-android --test x86_64 APK')
+    parser.add_argument('--out', type=Path, default=ROOT / 'target/android-background')
+    args = parser.parse_args()
+    # So that a cancelled run still stops the emulator.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    try:
+        report = alone(args.apk.resolve(), args.out.resolve())
+    except Failure as failure:
+        raise SystemExit(f'test-android: {failure}')
+    print(json.dumps(report, indent=1))
+
+
+if __name__ == '__main__':
+    main()
