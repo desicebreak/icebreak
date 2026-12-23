@@ -18,6 +18,9 @@ use icebreak_rune_kit::widgets::{Kind, initials, small_button};
 use icebreak_rune_kit::{look::type_, window::Window};
 use icebreak_rune_plugins_ui::look::Part;
 
+/// How tall the unread banner is; the first unread message shows under it.
+pub(crate) const UNREAD_BAR: f32 = 34.0;
+
 /// What the unread banner says: how many new messages (more when the window
 /// is older ones), since when.
 fn unread_label(unread: &[std::sync::Arc<ChatMessage>], more: bool) -> String {
@@ -66,7 +69,7 @@ pub fn unread_bar(w: &Window) -> Option<El> {
         row()
             .key("timeline/unread")
             .w_full()
-            .h(34.0)
+            .h(UNREAD_BAR)
             .fill(look.accent)
             .items_center()
             .child(
@@ -76,7 +79,7 @@ pub fn unread_bar(w: &Window) -> Option<El> {
                     .label(&label)
                     .focusable(true)
                     .grow(1.0)
-                    .h(34.0)
+                    .h(UNREAD_BAR)
                     .pl(21.0)
                     .items_center()
                     .child(text(label).font(type_::NAME).color(look.on_accent))
@@ -88,7 +91,7 @@ pub fn unread_bar(w: &Window) -> Option<El> {
                     .role("button")
                     .label(tr("Mark as Read"))
                     .focusable(true)
-                    .h(34.0)
+                    .h(UNREAD_BAR)
                     .px(16.0)
                     .items_center()
                     .child(

@@ -172,6 +172,9 @@ fn detached_bar(w: &Window) -> El {
             "timeline/jump-present",
             tr("Jump to present"),
             Kind::Primary,
-            |w| w.dispatch(icebreak_app_state::Action::JumpToPresent),
+            |w| {
+                w.dispatch(icebreak_app_state::Action::JumpToPresent);
+                w.areas.messages.place.to_end = true;
+            },
         ))
 }

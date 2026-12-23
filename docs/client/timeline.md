@@ -81,11 +81,17 @@ out as the history appears. A short history is held down over the composer
 using the row heights from the current layout. A view within the 8 px
 padding below the last message follows the bottom as messages arrive.
 The timeline reports leaving that padding immediately, so a new message
-or a read marker update can't pull the view back down. While the "New" divider is
-out of view a bar jumps to it, saying how many messages are new; a window
+or a read marker update can't pull the view back down. A conversation with
+unread messages opens at the "New" divider, under a bar over the timeline's
+top that says how many messages are new and jumps to the divider, until the
+newest is read; a window
 of older messages has the bar back to the present, and its last row ends
 with "Newer messages" (loading, or failed with a retry); a reply's line
-jumps to the message it quotes and tints it a moment. Scrolling near the
+jumps to the message it quotes and tints it a moment. The jumps are
+`timeline_place.rs`'s, as is what counts as read: a Discord conversation is
+marked read while its newest message is in view, the window is in front and
+nothing covers the timeline (Settings, or a phone's other pages), and a thread
+beside it while its own newest is. Scrolling near the
 top asks for earlier history, and near the end of a window of older
 messages for newer, until it reaches the present; after a failure, each
 waits for its retry.
