@@ -65,25 +65,37 @@ impl WindowPlayback for Window {
         let Some(frames) = video.frames.as_ref() else {
             return false;
         };
-        if let Some((pixels, time_ms)) =
-            frames.take_timed(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()))
+        let pixels = frames.take_timed(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()));
+        // Pictures a GPU left in its memory go on a surface kept for them: a
+        // phone's, and on Linux, where the CPU decodes some of a video, those
+        // of the two that shows later.
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         {
-            let picture = StreamPicture::Pixels(pixels);
-            self.playback.frame = Some((item, index, picture, Some(time_ms)));
-            return true;
-        }
-        // A phone's pictures stay on the GPU, on a surface kept for them.
-        #[cfg(target_os = "android")]
-        if let Some(picture) = frames.take_gpu() {
-            if let Some((_, _, StreamPicture::Gpu(stream), _)) = &mut self.playback.frame {
-                return crate::gpu_pictures::show(picture, stream);
+            #[cfg(target_os = "linux")]
+            let picture = frames.take_gpu_timed();
+            #[cfg(target_os = "android")]
+            let picture = frames.take_gpu().map(|picture| (picture, None));
+            if let Some((picture, time)) = picture
+                && pixels
+                    .as_ref()
+                    .is_none_or(|(_, of_pixels)| time.is_none_or(|time| time >= *of_pixels))
+            {
+                if let Some((_, _, StreamPicture::Gpu(stream), at)) = &mut self.playback.frame {
+                    *at = time;
+                    return crate::gpu_pictures::show(picture, stream);
+                }
+                let mut stream = icebreak_rune_kit::ui::call_video::GpuStream::default();
+                let shown = crate::gpu_pictures::show(picture, &mut stream);
+                self.playback.frame = Some((item, index, StreamPicture::Gpu(stream), time));
+                return shown;
             }
-            let mut stream = icebreak_rune_kit::ui::call_video::GpuStream::default();
-            let shown = crate::gpu_pictures::show(picture, &mut stream);
-            self.playback.frame = Some((item, index, StreamPicture::Gpu(stream), None));
-            return shown;
         }
-        false
+        let Some((pixels, time_ms)) = pixels else {
+            return false;
+        };
+        let picture = StreamPicture::Pixels(pixels);
+        self.playback.frame = Some((item, index, picture, Some(time_ms)));
+        true
     }
 }
 

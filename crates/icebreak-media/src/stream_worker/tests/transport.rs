@@ -234,6 +234,7 @@ fn a_panic_on_the_thread_is_the_worker_failing() {
         speakers: None,
         volume: 1.0,
         audio: false,
+        gpu: None,
     };
     let (mut worker, mut reports) = Worker::running(&job, |controls, _, report| {
         report(Report::Ready);

@@ -57,6 +57,7 @@ impl Playing {
             audio: false,
             speakers: None,
             volume: 0.2,
+            gpu: None,
         };
         let player = {
             let stop = stop.clone();

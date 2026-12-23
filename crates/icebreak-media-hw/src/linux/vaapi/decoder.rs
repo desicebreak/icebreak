@@ -62,17 +62,10 @@ impl VaapiDecoder {
         codec: VideoCodec,
         importable: &[(u32, u64)],
     ) -> Result<Self> {
-        let name = match codec {
-            VideoCodec::H264 => c"h264",
-            VideoCodec::H265 => c"hevc",
-            VideoCodec::Av1 => c"av1",
-            VideoCodec::Vp9 => c"vp9",
-            VideoCodec::Vp8 => c"vp8",
-        };
         Ok(Self {
             codec,
-            engine: format!("FFmpeg VA-API ({})", node.label()),
-            decoder: Codec::open(display, name, (0, 0), 0, 0)?,
+            engine: engine(node),
+            decoder: Codec::open(display, name(codec), (0, 0), 0, 0)?,
             pool: Pool::default(),
             sized: Vec::new(),
             importable: importable.to_vec(),
@@ -99,25 +92,59 @@ impl VaapiDecoder {
         let (width, height) = picture.shown;
         let color = picture.signal.color(self.color);
         self.color = Some(color);
-        let (buffer, hold) = self.pool.publish(picture, color)?;
-        if let Some(reason) = super::refused(&buffer, &self.importable) {
-            // Only 10-bit streams come out as P010: others still play.
-            return Err(if buffer.fourcc == DRM_FORMAT_P010 {
-                anyhow::Error::new(Unsupported(reason))
-            } else {
-                anyhow::Error::new(Unshowable(reason))
-            });
-        }
+        let frame = publish(
+            &mut self.pool,
+            picture,
+            color,
+            &self.importable,
+            orientation,
+        )?;
         Ok(Some(Decoded {
-            frame: GpuFrame::Dmabuf(DmabufFrame {
-                buffer,
-                orientation,
-                hold,
-            }),
+            frame: GpuFrame::Dmabuf(frame),
             width,
             height,
         }))
     }
+}
+
+/// The name FFmpeg's decoder of `codec` with VA-API acceleration goes by.
+pub(super) fn name(codec: VideoCodec) -> &'static std::ffi::CStr {
+    match codec {
+        VideoCodec::H264 => c"h264",
+        VideoCodec::H265 => c"hevc",
+        VideoCodec::Av1 => c"av1",
+        VideoCodec::Vp9 => c"vp9",
+        VideoCodec::Vp8 => c"vp8",
+    }
+}
+
+/// How logs and the call's details name the decoder on `node`.
+pub(super) fn engine(node: &RenderNode) -> String {
+    format!("FFmpeg VA-API ({})", node.label())
+}
+
+/// `picture`, in `color`, as a buffer the window imports, or why it can't.
+pub(super) fn publish(
+    pool: &mut Pool,
+    picture: super::codec::Picture,
+    color: Color,
+    importable: &[(u32, u64)],
+    orientation: Orientation,
+) -> Result<DmabufFrame> {
+    let (buffer, hold) = pool.publish(picture, color)?;
+    if let Some(reason) = super::refused(&buffer, importable) {
+        // Only 10-bit streams come out as P010: others still play.
+        return Err(if buffer.fourcc == DRM_FORMAT_P010 {
+            anyhow::Error::new(Unsupported(reason))
+        } else {
+            anyhow::Error::new(Unshowable(reason))
+        });
+    }
+    Ok(DmabufFrame {
+        buffer,
+        orientation,
+        hold,
+    })
 }
 
 impl HwDecoder for VaapiDecoder {

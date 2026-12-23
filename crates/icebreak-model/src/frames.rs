@@ -342,14 +342,14 @@ impl Frames {
             .store(size.0 << 16 | size.1, Ordering::Relaxed);
     }
 
-    /// Says whether anything shows the pictures: a phone's decoder lets its
-    /// codec go while nothing does.
+    /// Says whether anything shows the pictures: a video file's decoder
+    /// rests while nothing does, on Linux with a GPU and on Android.
     pub fn set_hidden(&self, hidden: bool) {
-        #[cfg(target_os = "android")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         if let Some(receiver) = self.gpu.get() {
             receiver.set_hidden(hidden);
         }
-        #[cfg(not(target_os = "android"))]
+        #[cfg(not(any(target_os = "linux", target_os = "android")))]
         let _ = hidden;
     }
 

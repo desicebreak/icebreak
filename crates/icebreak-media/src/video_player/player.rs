@@ -46,6 +46,8 @@ pub(super) enum Drawn {
     /// Left in the GPU's memory, where the window takes it.
     #[cfg(target_os = "android")]
     Gpu(icebreak_media_hw::android::HardwareBufferFrame),
+    #[cfg(target_os = "linux")]
+    Gpu(super::pictures::GpuPicture),
 }
 
 /// Sound at [`RATE`] in [`CHANNELS`], from `time`; `at` frames of it played.
@@ -86,7 +88,7 @@ pub(super) struct State {
     /// A move the decoder hasn't made yet.
     pub(super) seek: Option<u64>,
     /// After a move, the next picture shows even while paused.
-    show_next: bool,
+    pub(super) show_next: bool,
     /// The largest pictures are drawn.
     pub(super) size: (u32, u32),
     /// When the picture showing shows in the file.
@@ -94,6 +96,13 @@ pub(super) struct State {
     pub(super) playing: bool,
     /// Nothing shows the pictures, so none are decoded and playing waits.
     pub(super) hidden: bool,
+    /// Nothing shows the pictures, so none are decoded, while the sound
+    /// plays on.
+    pub(super) blind: bool,
+    /// The GPU decodes the pictures, which come at the video's own size.
+    pub(super) on_gpu: bool,
+    /// Buffers of the GPU's the window should forget.
+    pub(super) forgotten: Vec<u64>,
     pub(super) clock: Clock,
     pub(super) volume: f32,
     pub(super) stop: bool,
@@ -122,6 +131,9 @@ impl Shared {
                 shown: None,
                 playing: true,
                 hidden: false,
+                blind: false,
+                on_gpu: false,
+                forgotten: Vec::new(),
                 clock: Clock {
                     at_ms: 0,
                     since: None,
@@ -157,6 +169,9 @@ pub struct Playing {
     pub audio: bool,
     pub speakers: Option<String>,
     pub volume: f32,
+    /// The window's GPU, for a video's pictures, where the window draws on
+    /// one.
+    pub gpu: Option<super::VideoGpu>,
 }
 
 /// Plays the video until Icebreak stops it, reporting what it does.
@@ -177,6 +192,21 @@ pub fn play(
     };
     let shared = Arc::new(Shared::new((job.width, job.height), job.volume, interrupt));
     let audio = job.audio;
+    let mut threads = Threads {
+        shared: shared.clone(),
+        running: Vec::new(),
+    };
+    // The GPU's driver takes its time to open: it does on a thread of its
+    // own, while the CPU plays on from the first picture.
+    #[cfg(target_os = "linux")]
+    let (warming, screen) = match job.gpu.filter(|_| !audio) {
+        Some(gpu) => {
+            let (open, warming) = super::pictures::gpu::warm(gpu.node, gpu.importable);
+            threads.start("icebreak-video-gpu", move |_| open())?;
+            (Some(warming), Some(super::screen::Screen::new(gpu.sender)))
+        }
+        None => (None, None),
+    };
     let speaker = (job.sound || audio)
         .then(|| {
             // About 100 ms queued: enough to ride out a busy moment.
@@ -197,10 +227,6 @@ pub fn play(
     if audio && speaker.is_none() {
         anyhow::bail!("Icebreak couldn't open the speakers.");
     }
-    let mut threads = Threads {
-        shared: shared.clone(),
-        running: Vec::new(),
-    };
     let sound = speaker.is_some();
     threads.start("icebreak-video-decoder", move |shared| {
         // A phone's own decoders play its videos.
@@ -208,6 +234,9 @@ pub fn play(
         if !audio {
             return super::android::decode(download, sound, shared);
         }
+        #[cfg(target_os = "linux")]
+        decode(download, sound, audio, warming, shared);
+        #[cfg(not(target_os = "linux"))]
         decode(download, sound, audio, shared);
     })?;
     if let Some(output) = speaker {
@@ -217,13 +246,25 @@ pub fn play(
     }
     show(
         &shared,
-        &mut writer,
+        Window {
+            writer: &mut writer,
+            #[cfg(target_os = "linux")]
+            screen,
+        },
         &controls,
         &progress,
         audio,
         stop,
         report,
     )
+}
+
+/// Where the job's thread puts pictures.
+struct Window<'a> {
+    writer: &'a mut Writer,
+    /// Where pictures that stay on the GPU go.
+    #[cfg(target_os = "linux")]
+    screen: Option<super::screen::Screen>,
 }
 
 /// The decoder's and the sound's threads, stopped and joined however the job
@@ -275,7 +316,7 @@ impl Drop for Threads {
 )]
 fn show(
     shared: &Shared,
-    writer: &mut Writer,
+    window: Window<'_>,
     controls: &channel::Receiver<Control>,
     progress: &Progress,
     audio: bool,
@@ -286,6 +327,9 @@ fn show(
     let mut finished = false;
     // The time last reported, of a sound file or a phone's video.
     let mut played = None;
+    let writer = window.writer;
+    #[cfg(target_os = "linux")]
+    let mut screen = window.screen;
     // Where a phone's window takes pictures that stay on the GPU.
     #[cfg(target_os = "android")]
     let gpu = writer.take_gpu();
@@ -294,6 +338,8 @@ fn show(
             let state = shared.lock();
             match state.pictures.front() {
                 _ if !state.playing || state.hidden => Duration::from_millis(100),
+                // Shown again, its pictures come back soon.
+                _ if state.blind => Duration::from_millis(50),
                 Some(picture) => Duration::from_millis(
                     picture.time.saturating_sub(state.clock.now()).clamp(1, 20),
                 ),
@@ -336,15 +382,35 @@ fn show(
             }
             shared.changed.notify_all();
         }
+        // A video nothing shows plays its sound on, on Linux; only once a
+        // picture showed, so a window yet to say it shows one gets it.
+        #[cfg(target_os = "linux")]
+        if let Some(screen) = screen.as_mut() {
+            let blind = screen.blind() && state.shown.is_some();
+            if blind != state.blind {
+                state.blind = blind;
+                shared.changed.notify_all();
+            }
+        }
         // The clock waits while there's nothing to play.
         let now = state.clock.now();
-        let waiting = state.pictures.is_empty()
+        let waiting = !state.blind
+            && state.pictures.is_empty()
             && !state.ended
             && !state.sound.iter().any(|sound| sound.next_time() >= now);
         let running = state.playing && !waiting && !state.hidden;
         state.clock.run(running);
         let now = state.clock.now();
-        // Pictures on the GPU carry no time of their own.
+        // A video nothing shows ends by the clock.
+        let past = state
+            .opened
+            .as_ref()
+            .and_then(|file| file.duration_ms)
+            .is_some_and(|duration| now >= duration);
+        if state.blind && state.sound.is_empty() && past {
+            state.ended = true;
+        }
+        // Pictures on a phone's GPU carry no time of their own.
         if (audio || cfg!(target_os = "android"))
             && opened
             && played.is_none_or(|played: u64| {
@@ -358,6 +424,15 @@ fn show(
         while let Some(picture) = state.pictures.front() {
             let due = state.show_next || (state.playing && picture.time <= now);
             if !due {
+                break;
+            }
+            // The one picture of a still video waits for the window to take
+            // it.
+            #[cfg(target_os = "linux")]
+            if state.show_next
+                && matches!(picture.pixels, Drawn::Gpu(_))
+                && screen.as_ref().is_some_and(|screen| !screen.has_room())
+            {
                 break;
             }
             // A picture whose successor is due too came too late to show.
@@ -384,12 +459,40 @@ fn show(
                     let Some(gpu) = &gpu else { continue };
                     gpu.send(frame);
                 }
+                #[cfg(target_os = "linux")]
+                Drawn::Gpu(frame) => {
+                    let Some(screen) = screen.as_mut() else {
+                        continue;
+                    };
+                    if !screen.send(frame, picture.time) {
+                        continue;
+                    }
+                }
             }
             state.show_next = false;
             state.shown = Some(picture.time);
         }
         if shown {
             shared.changed.notify_all();
+        }
+        // Once no queued picture is in one, the window can forget a buffer.
+        #[cfg(target_os = "linux")]
+        if let Some(screen) = screen.as_mut()
+            && !state.forgotten.is_empty()
+        {
+            let queued: Vec<u64> = state
+                .pictures
+                .iter()
+                .filter_map(|picture| match &picture.pixels {
+                    Drawn::Gpu(frame) => Some(frame.buffer.id),
+                    Drawn::Pixels { .. } => None,
+                })
+                .collect();
+            let (kept, gone): (Vec<u64>, Vec<u64>) = std::mem::take(&mut state.forgotten)
+                .into_iter()
+                .partition(|id| queued.contains(id));
+            state.forgotten = kept;
+            screen.forget(&gone);
         }
         if state.ended && state.pictures.is_empty() && state.sound.is_empty() && state.playing {
             state.playing = false;
@@ -422,7 +525,7 @@ pub(super) fn take(shared: &Shared, progress: &Progress, control: Control) {
         Control::Volume(volume) => state.volume = volume,
         Control::Size { width, height } => {
             // A phone's pictures come at the video's own size.
-            if state.size != (width, height) && !cfg!(target_os = "android") {
+            if state.size != (width, height) && !cfg!(target_os = "android") && !state.on_gpu {
                 state.size = (width, height);
                 // A still picture is drawn again at the new size. Playing,
                 // the next pictures come at it: moving back to the one
