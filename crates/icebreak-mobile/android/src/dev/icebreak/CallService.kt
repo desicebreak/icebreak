@@ -302,6 +302,15 @@ class CallService : Service() {
             }
         }
 
+        /**
+         * Recording was allowed or refused. A call joined without it runs as
+         * playback, and the system silences the microphone of such a service
+         * once the app is in the background, so it takes the type anew.
+         */
+        fun recordingAnswered() {
+            main.post { shown?.let { running?.foreground(it) } }
+        }
+
         /** Hears the call on the route [CallAudio] numbers `id`. */
         @JvmStatic
         fun choose(id: Int) {

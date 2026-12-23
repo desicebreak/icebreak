@@ -76,6 +76,7 @@ class IcebreakActivity : RuneActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (Share.permissionResult(requestCode, grantResults)) return
+        if (requestCode == MICROPHONE) CallService.recordingAnswered()
         permissionResult(requestCode, arrayOf(*permissions), grantResults)
     }
 

@@ -44,8 +44,9 @@ internal class CallAudio(
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> held(true)
                     AudioManager.AUDIOFOCUS_GAIN -> held(false)
                     // Another app playing for good: the call goes on with it,
-                    // as there would be no gain to come back on. A duck is the
-                    // system's own to do.
+                    // and comes back if it was held, as no gain follows. A
+                    // duck is the system's own to do.
+                    AudioManager.AUDIOFOCUS_LOSS -> held(false)
                 }
             },
             main,

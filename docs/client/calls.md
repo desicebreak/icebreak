@@ -282,7 +282,7 @@ locked screen doesn't queue one for each time someone spoke.
 On Android, from joining until leaving:
 
 - A foreground service of the microphone's type (media playback's where the
-  microphone is refused) with a call notification: the channel's name, what the
+  microphone is refused, until it's allowed) with a call notification: the channel's name, what the
   call is doing, its time, Mute or Unmute, and Hang up; a tap returns to
   Icebreak. Swiping Icebreak from the recent apps leaves the call, as does
   anything else that destroys its activity: the window, and the connection
