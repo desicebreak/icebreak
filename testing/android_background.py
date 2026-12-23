@@ -68,11 +68,16 @@ def in_front(device):
 
 def tap_it(device, words, channel, before, name):
     """A tap on the notification brings the app up in the message's conversation."""
-    device.shell('cmd', 'statusbar', 'expand-notifications')
-    device.shot(f'{name}-notification', settle=2)
+    def listed():
+        # Android ignores this while the shade is still closing.
+        device.shell('cmd', 'statusbar', 'expand-notifications')
+        time.sleep(2)
+        return device.system_find(words, part=True)
+
+    at = until(f'"{words}" in the shade', listed, 40, 1)
+    device.shot(f'{name}-notification', settle=0)
     # Tapped again where a stalled emulator lost the tap.
     for left in reversed(range(3)):
-        at = until(f'"{words}" in the shade', lambda: device.system_find(words, part=True), 40, 1)
         device.shell('input', 'tap', *map(str, at), check=False)
         try:
             until('Icebreak in front', lambda: in_front(device), 30, 1)
@@ -80,7 +85,7 @@ def tap_it(device, words, channel, before, name):
         except Failure:
             if not left:
                 raise
-            device.shell('cmd', 'statusbar', 'expand-notifications', check=False)
+            at = until(f'"{words}" in the shade', listed, 40, 1)
     device.wait('the conversation', 'composer', 90)
     until(f'the fake seeing {channel} read', lambda: reads(device, channel) > before, 30, 1)
     until('the tapped notification gone', lambda: not saying(device, words), 20, 1)
