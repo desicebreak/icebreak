@@ -33,7 +33,7 @@ pub(super) fn chat_font(w: &Window) -> TextStyle {
 /// Whether motion is reduced: the desktop's wish while synced to it, the
 /// person's choice otherwise.
 pub(super) fn reduced_motion(w: &Window) -> bool {
-    if w.prefs.flag("sync_reduced_motion", false) {
+    if w.prefs.flag("sync_reduced_motion", w.touch()) {
         w.around.reduced_motion()
     } else {
         w.prefs.flag("reduce_motion", false)
@@ -44,7 +44,7 @@ pub(super) fn reduced_motion(w: &Window) -> bool {
 /// which stops following the desktop.
 pub(super) fn choose_reduced_motion(w: &mut Window, on: bool) {
     w.prefs.put("reduce_motion", &on);
-    if w.prefs.flag("sync_reduced_motion", false) {
+    if w.prefs.flag("sync_reduced_motion", w.touch()) {
         w.prefs.put("sync_reduced_motion", &false);
     }
     w.prefs.put("animate_stilled", &reduced_motion(w));

@@ -186,6 +186,26 @@ fn a_held_channel_dragged_away_moves_and_opens_no_menu() {
 }
 
 #[test]
+fn a_phones_text_size_and_motion_are_followed_as_they_change() {
+    let mut runtime = touch_phone();
+    // A build knows it is on a touch screen before its settings are read.
+    runtime.state.prefs.put("sync_reduced_motion", &true);
+    let wide = runtime.state.mobile.layout().width;
+    assert_eq!(wide, 390.0);
+    assert!(!runtime.state.motion_reduced());
+    runtime.set_system_text_scale(1.15);
+    runtime.set_system_reduced_motion(true);
+    frames(&mut runtime, 10);
+    let zoomed = runtime.state.mobile.layout().width;
+    assert!((zoomed - 390.0 / 1.15).abs() < 0.5, "{zoomed}");
+    assert!(runtime.state.motion_reduced());
+    runtime.set_system_text_scale(3.0);
+    frames(&mut runtime, 10);
+    let most = runtime.state.mobile.layout().width;
+    assert!((most - 320.0).abs() < 0.5, "no narrower than 320: {most}");
+}
+
+#[test]
 fn a_held_message_opens_its_menu_and_is_felt() {
     let mut runtime = touch_phone();
     press(&mut runtime, "row");

@@ -14,7 +14,7 @@ use icebreak_rune_kit::window::Window;
 
 /// A switch kept under its `layout.toml` key, with its default, for the
 /// settings that need no field of their own.
-pub(super) fn plain_flag(key: Key) -> Option<(&'static str, bool)> {
+pub(super) fn plain_flag(w: &Window, key: Key) -> Option<(&'static str, bool)> {
     Some(match key {
         Key::LinkPreviews => ("link_previews", true),
         Key::CompactAvatars => ("display_compact_avatars", false),
@@ -29,7 +29,8 @@ pub(super) fn plain_flag(key: Key) -> Option<(&'static str, bool)> {
         Key::FlashTaskbar => ("flash_taskbar", true),
         Key::ClockSeconds => ("clock_seconds", false),
         Key::ReducedMotion | Key::ThemeReduceMotion => ("reduce_motion", false),
-        Key::SyncReducedMotion => ("sync_reduced_motion", false),
+        // A phone or tablet follows its own setting until told not to.
+        Key::SyncReducedMotion => ("sync_reduced_motion", w.touch()),
         Key::AnimateGifs => ("animate_gifs", true),
         Key::AnimateStickers => ("animate_stickers", true),
         Key::AnimateEmoji => ("animate_emoji", true),
@@ -60,7 +61,7 @@ pub(super) fn plain_flag(key: Key) -> Option<(&'static str, bool)> {
 
 /// Whether `key` is at its default, or has none.
 pub(super) fn at_default(w: &Window, key: Key) -> bool {
-    if let Some((name, default)) = plain_flag(key) {
+    if let Some((name, default)) = plain_flag(w, key) {
         return w.prefs.flag(name, default) == default;
     }
     let prefs = &w.prefs;
@@ -129,7 +130,7 @@ pub(super) fn card(w: &mut Window, card: Card) {
 
 fn restore(w: &mut Window, key: Key) {
     use icebreak_app_state::Action;
-    if let Some((name, _)) = plain_flag(key) {
+    if let Some((name, _)) = plain_flag(w, key) {
         w.prefs.unset(name);
         return;
     }

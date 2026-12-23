@@ -568,6 +568,11 @@ menu, and dragged away it moves (`Window::held_in_place`). Opening a menu this
 way and reacting are felt (`Window::felt`, Rune's haptics, which follow the
 system's touch feedback setting).
 
+**The system's settings.** A touch screen's text size grows the whole view on
+top of the zoom level, as far as leaves 320 points across
+(`zoom::text_factor`), and its reduce motion setting is followed until
+Settings → Accessibility says otherwise. Both apply as they change.
+
 **Back is Escape.** The Back button, the Back key and Android's Back (which
 Rune sends as `Key::Escape`, through `App::on_key`) all run
 `Window::escape`, which closes the topmost of the dialogs, menus, panels and

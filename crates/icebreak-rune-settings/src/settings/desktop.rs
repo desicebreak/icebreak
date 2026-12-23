@@ -106,7 +106,7 @@ pub(super) fn notifications_page(w: &Window) -> El {
 
 /// A switch kept under its `layout.toml` key alone.
 pub(super) fn flag_switch(w: &Window, id: &str, key: Key) -> El {
-    let (name, default) = plain_flag(key).unwrap_or(("", false));
+    let (name, default) = plain_flag(w, key).unwrap_or(("", false));
     form::switch(w, id, key, w.prefs.flag(name, default), move |w| {
         w.prefs.toggle(name, default);
     })
