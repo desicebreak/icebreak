@@ -40,7 +40,7 @@ static SIGN_IN: SignInFlow = SignInFlow {
             SignInField {
                 key: "username",
                 label: later("MATRIX ID"),
-                kind: FieldKind::Text,
+                kind: FieldKind::Login,
                 placeholder: later("@you:matrix.org"),
                 initial: "",
             },
@@ -160,6 +160,7 @@ pub(crate) async fn run(
     mut commands: UnboundedReceiver<Command>,
 ) {
     let signing_in = matches!(which, Which::SignIn(_));
+    let saved = root.join("active.toml").exists();
     let session = match open(root, which).await {
         // Signed in, the screen's sign-in is over.
         Ok(session) if signing_in => {
@@ -171,8 +172,10 @@ pub(crate) async fn run(
         }
         Ok(session) => session,
         // Beside the window's network, Matrix without a session of its
-        // own has nothing to say: the window doesn't show it.
-        Err(error) if !signs_in_window => {
+        // own has nothing to say: the window doesn't show it. A session
+        // saved here that won't open says why, whatever the window signs in
+        // with.
+        Err(error) if !signs_in_window && !saved => {
             tracing::info!(error = format!("{error:#}"), "Matrix isn't signed in");
             return;
         }

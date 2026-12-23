@@ -7,10 +7,10 @@
 use std::sync::Arc;
 
 use icebreak_app_state::{Action, AddPeople, InteractionModal, SelectChoice, SelectMenu};
-use icebreak_model::chat::{Attachment, Placement};
+use icebreak_model::chat::{Attachment, Picture, Pixels, Placement};
 use rune::Runtime;
 
-use super::{Case, Close, check, conversation, press, room, settle};
+use super::{Case, Close, check, conversation, inside, phone, press, rect, room, settle};
 use crate::window::Window;
 
 /// Puts an image on the newest message and opens it.
@@ -36,6 +36,51 @@ fn view_an_image(runtime: &mut Runtime<Window>) {
     }];
     let item = message.item.clone();
     runtime.state.dispatch(Action::ViewImage { item, index: 0 });
+}
+
+#[test]
+fn the_image_viewers_buttons_stay_clear_of_the_status_bar() {
+    let mut runtime = phone();
+    runtime.set_safe_area([47.0, 0.0, 34.0, 0.0]);
+    view_an_image(&mut runtime);
+    // A second picture and a link: every button the header has.
+    let messages = Arc::make_mut(&mut runtime.state.client.app.state.messages);
+    let message = Arc::make_mut(messages.last_mut().expect("the preview has messages"));
+    let second = message.attachments[0].clone();
+    message.attachments.push(second);
+    settle(&mut runtime);
+    for key in [
+        "viewer/prev",
+        "viewer/next",
+        "viewer/zoom",
+        "viewer/save",
+        "viewer/open-link",
+        "viewer/close",
+    ] {
+        let at = rect(&runtime, key).unwrap_or_else(|| panic!("no `{key}`"));
+        assert!(inside(at) && at[1] >= 47.0, "`{key}` at {at:?}");
+    }
+}
+
+#[test]
+fn the_image_viewer_draws_the_picture_on_a_phone() {
+    // Each test may run in its own process. Install before Pixels::new.
+    icebreak_rune_kit::pictures::install();
+    let mut runtime = phone();
+    view_an_image(&mut runtime);
+    // A picture smaller than the screen keeps its own size.
+    let small = Picture {
+        width: 200,
+        height: 100,
+        rgba: Pixels::new(200, 100, vec![200; 200 * 100 * 4]),
+        animation: None,
+    };
+    let viewer = runtime.state.client.app.state.viewer.as_mut();
+    let pictures = &mut viewer.expect("the viewer is open").pictures;
+    pictures.insert(0, Some(Ok(Arc::new(small))));
+    settle(&mut runtime);
+    let [_, _, width, height] = rect(&runtime, "viewer/picture").expect("the picture shows");
+    assert_eq!([width, height], [200.0, 100.0]);
 }
 
 #[test]

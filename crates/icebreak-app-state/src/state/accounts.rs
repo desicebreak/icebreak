@@ -256,15 +256,21 @@ impl AppState {
         self.accounts.on_mut(Network::Discord)
     }
 
+    /// The network the sign-in screen offers: the one picked, else one signed
+    /// in to, else the first the build registered.
+    pub fn signing_in(&self) -> Network {
+        self.sign_in_network.unwrap_or_else(|| {
+            let primary = self.primary();
+            match crate::networks().first() {
+                Some(first) if primary.signed_in.is_none() => Network::of_info(first),
+                _ => primary.network,
+            }
+        })
+    }
+
     /// The account the window signed in with, whose session its notices are
     /// about and whose card the sidebar shows: the first signed in, Matrix's
     /// before Discord's; the first account before any is.
-    /// The network the sign-in screen offers: the one picked, or the
-    /// window's.
-    pub fn signing_in(&self) -> Network {
-        self.sign_in_network.unwrap_or(self.primary().network)
-    }
-
     pub fn primary(&self) -> &AccountState {
         let mut accounts = self.accounts.iter();
         let signed_in = accounts.clone().find(|account| account.signed_in.is_some());

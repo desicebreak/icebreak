@@ -1,7 +1,7 @@
 # Matrix sessions
 
 Icebreak supports password sign-in, restoration, recovery-key import and logout
-through the CLI and native desktop. Launch `cargo run --locked` to sign in or
+through the CLI, the native desktop and the phone apps. Launch `cargo run --locked` to sign in or
 restore an account, or add `-- --preview` to try the layout locally first. The
 desktop exposes masked password and recovery-key fields and a device-trust
 check. Real text sending requires a verified device and an encrypted joined
@@ -51,9 +51,11 @@ files are 0600. The root and newly prepared store directories reject broad
 permissions. Final-path symbolic links are rejected for the root, metadata,
 credential files and newly prepared store directories. A saved keyring session
 remains bound to that backend if it later
-becomes unavailable. Windows has no plaintext-file fallback. On Android,
-where `keyring` has no store, both go to the Android Keystore, as
-Discord's login does (below).
+becomes unavailable. Windows has no plaintext-file fallback. On a phone,
+where `keyring` has no store, both go to the store the app brings, the
+Android Keystore or the iOS Keychain, as Discord's login does (below), and
+the errors and My Account name it. [Fluxer's
+login](fluxer/authentication.md) is kept the same way.
 
 The pinned SDK receives the same password for its state, crypto, event-cache and
 media SQLite stores. Its store code encrypts private values, including cached

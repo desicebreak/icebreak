@@ -48,7 +48,11 @@ pub(crate) fn form_fields(
                 .autocapitalize(Autocapitalize::None)
                 .autocorrect(false),
             FieldKind::Password => input.autofill(Autofill::CurrentPassword),
-            FieldKind::Text | FieldKind::Url => input,
+            // An address: a phone's keyboard leaves it as typed.
+            FieldKind::Url => input
+                .autocapitalize(Autocapitalize::None)
+                .autocorrect(false),
+            FieldKind::Text => input,
         };
         match fields.get(at + 1) {
             None => input = input.on_submit(move |w: &mut Window, _| submit_form(w, network)),

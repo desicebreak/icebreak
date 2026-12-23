@@ -18,12 +18,12 @@ import dev.rune.RuneActivity
  */
 class IcebreakActivity : RuneActivity() {
     /**
-     * Points a test build at testing/fake_discord.ts (scripts/test-android):
+     * Points a test build at the fakes in testing/ (scripts/test-android):
      * each extra named in [TEST_ENVIRONMENT] becomes that environment
      * variable, which Rust reads as on the desktop. Only a debuggable APK,
      * which `scripts/build-android --test` alone makes, takes them, and it
      * keeps them: a process that a tapped notification starts has no extras
-     * and must reach the fake too.
+     * and must reach the fakes too.
      */
     private fun applyTestEnvironment() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
@@ -117,6 +117,7 @@ class IcebreakActivity : RuneActivity() {
             "ICEBREAK_DISCORD_TEST_UNLINKED",
             "ICEBREAK_ANDROID_SOFTWARE_VIDEO",
             "RUNE_INSPECT_SOCKET",
+            "ICEBREAK_FLUXER_TEST_SERVER",
         )
 
         @Volatile

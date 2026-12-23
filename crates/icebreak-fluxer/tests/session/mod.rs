@@ -1,6 +1,38 @@
 //! Exercise the same session API as the window.
 use super::{control, server};
-use std::time::Duration;
+use icebreak_model::secrets::{self, Secrets};
+use std::{
+    collections::HashMap,
+    sync::{Mutex, OnceLock},
+    time::Duration,
+};
+
+mod kept;
+
+/// The credential store these tests install, so none touches the machine's.
+#[derive(Clone, Copy)]
+struct Memory(&'static Mutex<HashMap<String, String>>);
+
+impl Secrets for Memory {
+    fn read(&self, name: &str) -> anyhow::Result<Option<String>> {
+        Ok(self.0.lock().unwrap().get(name).cloned())
+    }
+    fn write(&self, name: &str, value: &str) -> anyhow::Result<()> {
+        self.0.lock().unwrap().insert(name.into(), value.into());
+        Ok(())
+    }
+    fn delete(&self, name: &str) -> anyhow::Result<()> {
+        self.0.lock().unwrap().remove(name);
+        Ok(())
+    }
+}
+
+fn memory() -> Memory {
+    static STORE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+    let store = Memory(STORE.get_or_init(Default::default));
+    secrets::install(Box::new(store));
+    store
+}
 
 #[test]
 #[ignore = "needs testing/fake_fluxer.ts; run scripts/test-fake-fluxer"]
@@ -27,6 +59,8 @@ fn run(mfa: bool) {
     use std::sync::Arc;
     use tokio::sync::{mpsc, watch};
     control("POST", "/_control/rate-limit/clear", None);
+    memory();
+    let root = tempfile::tempdir().unwrap();
     let user = if mfa { "73" } else { "72" };
     let name = if mfa { "rune-mfa" } else { "rune" };
     control("POST", "/_control/users", Some(&serde_json::json!({
@@ -46,7 +80,7 @@ fn run(mfa: bool) {
     let session = FluxerNetwork
         .start(
             SessionContext {
-                root: std::env::temp_dir(),
+                root: root.path().to_owned(),
                 events: sender,
                 voice: VoiceHandle::new(voice, states),
                 calls: Default::default(),
@@ -116,6 +150,10 @@ fn run(mfa: bool) {
     let Event::Account(_, AccountEvent::View(view)) = next() else {
         panic!("missing account")
     };
+    assert!(matches!(
+        next(),
+        Event::Account(Network::Fluxer, AccountEvent::Sync(true))
+    ));
     assert_eq!(view.user.as_deref(), Some(user));
     assert_eq!(view.servers.len(), 2);
     if mfa {
@@ -199,6 +237,6 @@ fn run(mfa: bool) {
         .unwrap();
     assert!(matches!(
         next(),
-        Event::Account(Network::Fluxer, AccountEvent::Unlinked)
+        Event::Account(Network::Fluxer, AccountEvent::LoggedOut)
     ));
 }

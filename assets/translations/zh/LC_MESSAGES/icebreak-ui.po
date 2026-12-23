@@ -2501,7 +2501,15 @@ msgstr "创建服务器中..."
 msgid "Creating..."
 msgstr "创建中..."
 
-#: crates/icebreak-matrix/src/session/store.rs
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the Android Keystore."
+msgstr "凭据存储在 Android Keystore 中。"
+
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the iOS Keychain."
+msgstr "凭据存储在 iOS 钥匙串中。"
+
+#: crates/icebreak-model/src/secrets.rs
 msgid "Credentials are stored in the OS credential store."
 msgstr "凭据存储在操作系统凭据存储中。"
 
@@ -4176,8 +4184,8 @@ msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak 使用 GPU 绘制，如果没有 GPU 启动则使用 CPU。"
 
 #: crates/icebreak-discord-text/src/network/linking.rs
-msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr "Icebreak 已清除你在此电脑上的登录信息。如果你粘贴过令牌，复制令牌的应用或浏览器仍处于登录状态。"
+msgid "Icebreak forgot your login on this device. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr "Icebreak 已清除你在此设备上的登录信息。如果你粘贴过令牌，复制令牌的应用或浏览器仍处于登录状态。"
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4226,6 +4234,10 @@ msgstr "Icebreak 在你说话时会发送你的语音。"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Icebreak sends your voice when it's louder than the handle."
 msgstr "当声音超过音量阈值时，Icebreak 会发送你的语音。"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Icebreak stays signed in until you sign out."
+msgstr "Icebreak 会保持登录，直到你退出登录。"
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
@@ -4892,8 +4904,8 @@ msgid "Link your Discord account to Icebreak."
 msgstr "将你的 Discord 账号关联到 Icebreak。"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
-msgstr "链接你的 Discord 账号以在 Icebreak 查看其服务器和私聊，并加入其语音通话。登录状态将保留在本台电脑上。"
+msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this device."
+msgstr "链接你的 Discord 账号以在 Icebreak 查看其服务器和私聊，并加入其语音通话。登录状态将保留在此设备上。"
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
@@ -5040,8 +5052,8 @@ msgid "Local only"
 msgstr "仅本地"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
-msgid "Local preview: sample data. Nothing leaves this computer."
-msgstr "本地预览：示例数据。本机不会传输任何内容。"
+msgid "Local preview: sample data. Nothing leaves this device."
+msgstr "本地预览：示例数据。任何内容都不会离开此设备。"
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Log"
@@ -5322,6 +5334,10 @@ msgstr "拥有此权限的成员将拥有所有权限，并且会绕过所有频
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr "成员身份权限"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Memory only"
+msgstr "仅保存在内存中"
 
 #: crates/icebreak-memory/src/rows.rs
 msgid "Memory:"
@@ -8257,8 +8273,8 @@ msgid "SIGNALS"
 msgstr "信号"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Signs Icebreak out of Discord on this computer."
-msgstr "从本台电脑退出 Discord"
+msgid "Signs Icebreak out of Discord on this device."
+msgstr "在此设备上将 Icebreak 退出 Discord。"
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -9384,10 +9400,6 @@ msgstr "该服务器没有可用的表情符号槽位！"
 msgid "This server has every boost perk."
 msgstr "该服务器拥有所有提升福利"
 
-#: crates/icebreak-fluxer/src/network.rs
-msgid "This session lasts until you close Icebreak."
-msgstr "此会话持续到你关闭 Icebreak 为止。"
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "由于您的“减少运动”设置，此设置已自动关闭。"
@@ -9597,8 +9609,8 @@ msgid "Try sending a new invite"
 msgstr "尝试发送一个新邀请"
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
-msgid "Try the layout with sample conversations. Nothing leaves this computer."
-msgstr "使用示例对话体验布局。此设备不会留下任何痕迹"
+msgid "Try the layout with sample conversations. Nothing leaves this device."
+msgstr "使用示例对话体验布局。任何内容都不会离开此设备。"
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"
