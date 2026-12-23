@@ -11,12 +11,17 @@ impl Connection {
         // A command waiting for the send limit, or for the connection to
         // resume.
         let mut held = None;
+        // The device's network, which a phone moves between.
+        let mut link = link::watch();
         loop {
-            let lost = match self.serve(&mut commands, &events, &mut held).await {
+            let lost = match self
+                .serve(&mut commands, &events, &mut held, &mut link)
+                .await
+            {
                 Ok(()) => return,
                 Err(error) => error,
             };
-            if let Err(error) = self.resume(lost).await {
+            if let Err(error) = self.resume(lost, &mut link).await {
                 let _ = events.send(Err(error));
                 return;
             }
@@ -30,6 +35,7 @@ impl Connection {
         commands: &mut mpsc::UnboundedReceiver<Command>,
         events: &mpsc::UnboundedSender<Result<Dispatch>>,
         held: &mut Option<(u64, Value)>,
+        link: &mut link::Watch,
     ) -> Result<()> {
         loop {
             let now = Instant::now();
@@ -44,6 +50,13 @@ impl Connection {
                     self.acked = false;
                     self.next_heartbeat += self.interval;
                 }
+                // The network moved under the connection: ask whether it
+                // still answers, rather than wait out the heartbeat.
+                online = link.changed() => if online {
+                    self.write(HEARTBEAT, &json!(self.sequence)).await?;
+                    self.acked = false;
+                    self.next_heartbeat = Instant::now() + PROBE;
+                },
                 () = tokio::time::sleep_until(free_at), if held.is_some() => {
                     if let Some((op, data)) = held.as_ref() {
                         self.write(*op, data).await?;
@@ -160,7 +173,11 @@ impl Connection {
     /// Connects again and resumes the session after the connection was
     /// `lost`; Discord then replays what was missed, ending with RESUMED.
     /// Passes on `lost` when the session can't resume.
-    pub(super) async fn resume(&mut self, lost: anyhow::Error) -> Result<()> {
+    pub(super) async fn resume(
+        &mut self,
+        lost: anyhow::Error,
+        link: &mut link::Watch,
+    ) -> Result<()> {
         let resumable = lost.downcast_ref::<Invalidated>().is_none()
             && !lost
                 .downcast_ref::<Closed>()
@@ -182,6 +199,9 @@ impl Connection {
                     + rand::random_range(Duration::ZERO..RESUME_WAIT);
                 tokio::time::sleep(wait).await;
             }
+            // Without a network a try only fails; one is often back within
+            // moments, as a phone leaves Wi-Fi.
+            let _ = timeout(HANDOVER, link.wait_online()).await;
             self.resumes += 1;
             match self.reconnect(&url, &session_id).await {
                 Ok(()) => return Ok(()),

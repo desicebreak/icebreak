@@ -2888,6 +2888,20 @@ open class RuneView @JvmOverloads constructor(
         nativeConfigureInspectSocket(endpoint)
     }
 
+    /**
+     * Icebreak: detaches as [detachForConfigChange] does, with no watchdog: the
+     * runtime runs on with no activity until [takeBackgroundHost] claims it or
+     * [destroyBackgroundHost] ends it.
+     */
+    fun detachForBackground(): Boolean {
+        if (detached) return false
+        teardownViewCallbacks()
+        val token = nativeDetachForConfigChange()
+        parkedHostToken = 0L
+        backgroundToken = token
+        return token != 0L
+    }
+
     fun onDestroy() {
         destroyed = true
         if (detached) return
@@ -3250,6 +3264,37 @@ open class RuneView @JvmOverloads constructor(
 
         @JvmStatic
         private external fun nativeDestroyParked(token: Long): Boolean
+
+        // Icebreak: the host parked by [detachForBackground]; main thread's.
+        private var backgroundToken: Long = 0L
+
+        /** Icebreak: whether a runtime runs with no activity. Any thread may ask. */
+        @JvmStatic
+        val hostInBackground: Boolean
+            get() = backgroundToken != 0L
+
+        /** Icebreak: the parked runtime, for a new view to claim; `0L` for none. */
+        @JvmStatic
+        fun takeBackgroundHost(): Long {
+            val token = backgroundToken
+            backgroundToken = 0L
+            return token
+        }
+
+        /** Icebreak: ends a parked runtime no view claimed. */
+        @JvmStatic
+        fun destroyBackgroundHost() {
+            destroyParkedHost(takeBackgroundHost())
+        }
+
+        /** Icebreak: runs what [AppHandle::update] queued for a parked runtime. */
+        @JvmStatic
+        fun pumpBackgroundHost() {
+            if (backgroundToken != 0L) nativePumpParked()
+        }
+
+        @JvmStatic
+        private external fun nativePumpParked()
         private const val MAX_COMMIT_CONTENT_BYTES: Int = 25 * 1024 * 1024
         private val SUPPORTED_CONTENT_MIME_TYPES: Array<String> = arrayOf(
             "image/png",

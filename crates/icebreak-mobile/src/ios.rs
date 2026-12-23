@@ -14,6 +14,9 @@ pub fn start() {
             return;
         }
     };
+    // Before iOS has finished launching the app, or the tap on a notification
+    // that launched it goes unheard.
+    rune_notify::prepare();
     if let Err(error) = crate::run(root) {
         tracing::error!("Icebreak stopped: {error:#}");
     }

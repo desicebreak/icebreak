@@ -10,6 +10,7 @@ socket, which only a `scripts/build-android --test` APK opens, and driven with
 events. Android's own screens are read with `uiautomator`.
 """
 import contextlib
+import html
 import json
 import os
 import re
@@ -281,12 +282,23 @@ class Device:
         # An emulator has software video decoders only.
         self.launch(ICEBREAK_DISCORD_TEST_SERVER=self.fake_url, ICEBREAK_DISCORD_TEST_UNLINKED='1',
                     ICEBREAK_ANDROID_SOFTWARE_VIDEO='1',
+                    # The test APK keeps these, so that a process a
+                    # notification starts is the fake's and can be read too.
+                    RUNE_INSPECT_SOCKET=f'localabstract:{INSPECT}',
                     **{'dev.rune.INSPECT_SOCKET': f'localabstract:{INSPECT}'})
         answer = self.adb('forward', 'tcp:0', f'localabstract:{INSPECT}')
         self.inspect_port = int(answer.decode().strip())
 
     def app_pid(self):
         return self.shell('pidof', PACKAGE, check=False)
+
+    def service(self, name):
+        """What the system holds of the app's service called `name`; empty
+        while it isn't running."""
+        listed = self.shell('dumpsys', 'activity', 'services', PACKAGE)
+        return next((record for record in listed.split('* ServiceRecord{')[1:]
+                     if f'/{name}' in record.partition('\n')[0]
+                     or f'/dev.icebreak.{name}' in record.partition('\n')[0]), '')
 
     def call(self, method, params=None):
         """One request to Rune's inspect socket; none while it isn't listening."""
@@ -394,20 +406,26 @@ class Device:
         ours = ''.join(window for window in windows if f'package={package}' in window)
         return 'LIGHT_STATUS_BARS' in ours and 'LIGHT_NAVIGATION_BARS' in ours
 
+    def fake_post(self, path):
+        request = urllib.request.Request(f'{self.fake_url}{path}', method='POST')
+        urllib.request.urlopen(request, timeout=10).close()
+
     def fake_get(self, path):
         with urllib.request.urlopen(f'{self.fake_url}{path}', timeout=10) as answer:
             return json.load(answer)
 
-    def system_find(self, *words):
+    def system_find(self, *words, part=False):
         """Where on Android's own screen (a prompt, the notification shade)
-        something says one of `words`, in any case; none while nothing does."""
+        something says one of `words`, in any case, or with `part` holds one
+        of them; none while nothing does."""
         self.shell('uiautomator', 'dump', '/sdcard/window.xml', check=False)
         tree = self.shell('cat', '/sdcard/window.xml', check=False)
         wanted = {word.lower() for word in words}
         for node in re.findall(r'<node [^>]*>', tree):
             said = re.findall(r' (?:text|content-desc)="([^"]*)"', node)
             bounds = re.search(r' bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
-            if bounds and any(word.lower() in wanted for word in said):
+            said = [html.unescape(word).lower() for word in said]
+            if bounds and any(want == word or part and want in word for want in wanted for word in said):
                 left, top, right, bottom = map(int, bounds.groups())
                 return (left + right) // 2, (top + bottom) // 2
         return None

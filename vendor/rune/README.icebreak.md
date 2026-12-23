@@ -31,6 +31,20 @@ Changes, marked `Icebreak:` in the source:
 - `android/src/main/java/dev/rune/RuneView.kt`: a keyboard that sends Return as
   a key event (`FLAG_SOFT_KEYBOARD`) to such a field adds a line.
 
+Android destroys the activity of an app swiped from the recent apps, and Rune
+ended its Rust side with it, so a chat app lost its connections though a
+foreground service kept the process.
+
+- `android/src/main/java/dev/rune/RuneActivity.kt`: an activity whose
+  `keepsHost` says so parks the runtime as it's destroyed, and the next
+  activity takes it back.
+- `android/src/main/java/dev/rune/RuneView.kt`: `detachForBackground` parks
+  without the watchdog a configuration change has; `takeBackgroundHost`,
+  `destroyBackgroundHost` and `pumpBackgroundHost` claim it, end it, and run
+  what `AppHandle::update` queued for it.
+- `src/platform/android/host/jni.rs`: `nativePumpParked`, as a parked runtime
+  has no view for its waker to post to.
+
 The source changes as a patch for Rune, to offer upstream: `upstream.patch`.
 
 ## What differs from the crate besides

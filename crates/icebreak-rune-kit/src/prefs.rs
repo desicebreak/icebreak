@@ -21,6 +21,7 @@ use crate::voice_prefs::{InputMode, VoicePrefs};
 pub mod applied;
 mod more;
 mod networks;
+mod notify;
 mod voice_set;
 
 #[derive(Clone, Debug)]
@@ -48,6 +49,8 @@ pub struct Prefs {
     /// what the message says.
     pub notifications: bool,
     pub notification_text: bool,
+    /// A phone keeps the connection in the background, for notifications.
+    pub background_connection: bool,
     /// Closing the window leaves Icebreak in the tray, where there is one.
     pub close_to_tray: bool,
     /// Appearance's See-through choices, which decide what the desktop is
@@ -215,6 +218,7 @@ impl Prefs {
             software_rendering: flag("software_rendering", false),
             notifications: flag("notifications", true),
             notification_text: flag("notification_text", true),
+            background_connection: flag("background_connection", true),
             close_to_tray: flag("close_to_tray", true),
             see_through: crate::see_through::SeeThrough::read(&raw),
             autostart_tray: raw.get("autostart_tray").and_then(Value::as_bool),
@@ -356,20 +360,10 @@ impl Prefs {
         self.set_bool("software_rendering", on);
     }
 
-    pub fn set_notifications(&mut self, on: bool) {
-        self.notifications = on;
-        self.set_bool("notifications", on);
-    }
-
     #[cfg_attr(not(desktop), allow(dead_code))]
     pub fn set_autostart_tray(&mut self, on: bool) {
         self.autostart_tray = Some(on);
         self.set_bool("autostart_tray", on);
-    }
-
-    pub fn set_notification_text(&mut self, on: bool) {
-        self.notification_text = on;
-        self.set_bool("notification_text", on);
     }
 
     /// Push to talk, or voice activity, as Input Mode or a keybind turns it.

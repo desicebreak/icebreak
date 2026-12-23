@@ -1,3 +1,41 @@
+--- a/android/src/main/java/dev/rune/RuneActivity.kt
++++ b/android/src/main/java/dev/rune/RuneActivity.kt
+@@ -116,7 +116,8 @@
+         lastFontScale = fontScale(resources.configuration)
+         lastLocaleTags = localeTags(resources.configuration)
+         val retained = takeRetainedInstance()
+-        val hostToken = retained?.hostToken ?: 0L
++        // Icebreak: or a host that ran on without an activity.
++        val hostToken = retained?.hostToken ?: RuneView.takeBackgroundHost()
+         pendingPickRequestId = retained?.pendingPickRequestId
+         RuneView.stageSavedState(savedInstanceState?.getByteArray(KEY_SAVED_STATE))
+         runeView = RuneView(this, nativeLibraryName(), hostToken)
+@@ -457,6 +458,12 @@
+         )
+     }
+ 
++    /**
++     * Icebreak: whether the Rust side runs on after this activity is destroyed,
++     * while something else keeps the process.
++     */
++    protected open fun keepsHost(): Boolean = false
++
+     override fun onDestroy() {
+         unregisterBackCallback()
+         if (::displayFeatures.isInitialized) {
+@@ -475,6 +482,12 @@
+                 runeView.onFirstFrame = null
+                 runeView.detachForConfigChange()
+             }
++        } else if (::runeView.isInitialized && keepsHost() && runeView.detachForBackground()) {
++            // Icebreak: the Rust side runs on for the next activity.
++            retainedHostToken = 0L
++            if (::userPresence.isInitialized) {
++                userPresence.onDestroy()
++            }
+         } else {
+             val abandonedToken = retainedHostToken
+             retainedHostToken = 0L
 --- a/android/src/main/java/dev/rune/RuneView.kt
 +++ b/android/src/main/java/dev/rune/RuneView.kt
 @@ -932,6 +932,15 @@
@@ -16,6 +54,65 @@
          return when (event.action) {
              KeyEvent.ACTION_DOWN -> dispatchKeyDown(event)
              KeyEvent.ACTION_UP -> dispatchKeyUp(event)
+@@ -2879,6 +2888,20 @@
+         nativeConfigureInspectSocket(endpoint)
+     }
+ 
++    /**
++     * Icebreak: detaches as [detachForConfigChange] does, with no watchdog: the
++     * runtime runs on with no activity until [takeBackgroundHost] claims it or
++     * [destroyBackgroundHost] ends it.
++     */
++    fun detachForBackground(): Boolean {
++        if (detached) return false
++        teardownViewCallbacks()
++        val token = nativeDetachForConfigChange()
++        parkedHostToken = 0L
++        backgroundToken = token
++        return token != 0L
++    }
++
+     fun onDestroy() {
+         destroyed = true
+         if (detached) return
+@@ -3241,6 +3264,37 @@
+ 
+         @JvmStatic
+         private external fun nativeDestroyParked(token: Long): Boolean
++
++        // Icebreak: the host parked by [detachForBackground]; main thread's.
++        private var backgroundToken: Long = 0L
++
++        /** Icebreak: whether a runtime runs with no activity. Any thread may ask. */
++        @JvmStatic
++        val hostInBackground: Boolean
++            get() = backgroundToken != 0L
++
++        /** Icebreak: the parked runtime, for a new view to claim; `0L` for none. */
++        @JvmStatic
++        fun takeBackgroundHost(): Long {
++            val token = backgroundToken
++            backgroundToken = 0L
++            return token
++        }
++
++        /** Icebreak: ends a parked runtime no view claimed. */
++        @JvmStatic
++        fun destroyBackgroundHost() {
++            destroyParkedHost(takeBackgroundHost())
++        }
++
++        /** Icebreak: runs what [AppHandle::update] queued for a parked runtime. */
++        @JvmStatic
++        fun pumpBackgroundHost() {
++            if (backgroundToken != 0L) nativePumpParked()
++        }
++
++        @JvmStatic
++        private external fun nativePumpParked()
+         private const val MAX_COMMIT_CONTENT_BYTES: Int = 25 * 1024 * 1024
+         private val SUPPORTED_CONTENT_MIME_TYPES: Array<String> = arrayOf(
+             "image/png",
 --- a/src/platform/android/editor.rs
 +++ b/src/platform/android/editor.rs
 @@ -5,7 +5,7 @@
@@ -94,7 +191,15 @@
  use crate::platform::android::selection::{self, Presentation};
  use crate::platform::android::{
      a11y, document, incoming_share, links, logcat, presence_jni, selection_jni, spell_jni,
-@@ -157,6 +158,13 @@
+@@ -81,6 +82,7 @@
+             jni_method(c"nativeDetachForConfigChange", c"()J", native_detach_for_config_change as *const () as *mut c_void),
+             jni_method(c"nativeReattach", c"(J)Z", native_reattach as *const () as *mut c_void),
+             jni_method(c"nativeDestroyParked", c"(J)Z", native_destroy_parked as *const () as *mut c_void),
++            jni_method(c"nativePumpParked", c"()V", native_pump_parked as *const () as *mut c_void),
+             jni_method(c"nativeTrimMemory", c"(I)V", native_trim_memory as *const () as *mut c_void),
+             jni_method(c"nativeClockChanged", c"(I)V", super::native_clock_changed as *const () as *mut c_void),
+             jni_method(c"nativeDestroy", c"()V", native_destroy as *const () as *mut c_void),
+@@ -157,6 +159,13 @@
      accepted
  }
  
@@ -108,7 +213,7 @@
  pub(crate) fn query_ime_window<R>(f: impl FnOnce(&ImeWindow) -> R) -> Option<R> {
      HOST.with(|slot| {
          let borrow = slot.borrow();
-@@ -513,6 +521,9 @@
+@@ -513,6 +522,9 @@
              touch_major_px,
              touch_minor_px,
          };
@@ -118,7 +223,7 @@
          let _ = dispatch(
              env,
              this,
-@@ -555,6 +566,9 @@
+@@ -555,6 +567,9 @@
          let raw = crate::platform::android::touch::RawAndroidMouseButton {
              pressed: pressed != JNI_FALSE, pointer_id, button_bit, x_px, y_px,
          };
@@ -128,6 +233,29 @@
          dispatch(env, this, Event::MouseButton(raw), ptr::null_mut());
      })
  }
+@@ -777,6 +792,22 @@
+     })
+ }
+ 
++/// Icebreak: a host parked without an activity has no view to wake, so
++/// whoever keeps the process asks for what `AppHandle::update` queued.
++unsafe extern "system" fn native_pump_parked(_env: *mut JNIEnv, _cls: jclass) {
++    jni_guard((), || {
++        HOST.with(|slot| {
++            let mut borrow = slot.borrow_mut();
++            let Some(host) = borrow.as_mut() else { return };
++            if !host.state.detached || host.state.destroyed {
++                return;
++            }
++            host.stack.pump();
++            drop(host.stack.take_haptics());
++        });
++    })
++}
++
+ unsafe extern "system" fn native_trim_memory(env: *mut JNIEnv, this: jobject, level: jint) {
+     jni_guard((), || {
+         if this.is_null() {
 --- a/src/platform/android/ime_window.rs
 +++ b/src/platform/android/ime_window.rs
 @@ -124,6 +124,8 @@

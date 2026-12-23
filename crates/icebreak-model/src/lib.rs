@@ -19,6 +19,7 @@ pub mod emoji;
 pub mod frames;
 pub mod ids;
 pub mod kept;
+pub mod link;
 pub mod network;
 pub mod picture;
 pub mod report;

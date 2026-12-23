@@ -184,6 +184,7 @@ pub(crate) async fn run(
     let mut calls = CallOffer::new(voice, calls);
     calls.offer(std::sync::Arc::new(MatrixCalls(session.lease())));
     let mut matrix = Matrix::connect(session, &events).await;
+    let mut link = icebreak_model::link::watch();
     loop {
         matrix.restart_sync(&events).await;
         tokio::select! {
@@ -196,6 +197,7 @@ pub(crate) async fn run(
                 }
             },
             wake = matrix.wait() => matrix.handle(wake, &calls, &events).await,
+            online = link.changed() => if online { matrix.network_changed().await },
         }
     }
     // Its call ends before sync does, as the store it holds goes with it.

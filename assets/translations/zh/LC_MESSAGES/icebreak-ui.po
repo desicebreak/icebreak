@@ -1246,6 +1246,10 @@ msgid "and {} more"
 msgstr "以及 {} 个更多"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Android shows a permanent notification meanwhile."
+msgstr "在此期间，Android 会显示一条常驻通知。"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "动画装饰和昵称框"
 
@@ -1472,6 +1476,10 @@ msgstr "返回编辑"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "返回登录"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Background connection"
+msgstr "后台连接"
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Backup code"
@@ -3655,6 +3663,10 @@ msgstr "用于 Discord 的消息、图片、人机验证以及发起通话的连
 msgid "For Later"
 msgstr "稍后处理"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "For message notifications. Turn it off in Settings."
+msgstr "用于消息通知。可在设置中关闭。"
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
 msgstr "适合大多数共享"
@@ -3666,6 +3678,10 @@ msgstr "适合动态画面，占用更多带宽"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
 msgstr "未在界面时的新消息。点击即可查看聊天内容。"
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "For notifications while Icebreak is in the background or your phone is locked."
+msgstr "用于在 Icebreak 处于后台或手机锁定时发送通知。"
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "for {} d"
@@ -4170,6 +4186,10 @@ msgstr "Icebreak 没有文件夹。"
 #: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "Icebreak hasn't seen anyone with this role yet."
 msgstr "Icebreak 尚未看到拥有此角色的人。"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Icebreak is connected"
+msgstr "Icebreak 已连接"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Icebreak is offline"
@@ -6171,9 +6191,17 @@ msgstr "通知"
 msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
 msgstr "Icebreak 的通知已关闭，因此锁屏手机上不会显示静音或离开按钮。请在系统设置中允许通知。"
 
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications are off."
+msgstr "通知已关闭。"
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "通知已关闭"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any."
+msgstr "重启或强行停止后，在打开 Icebreak 之前不会收到通知；手机休眠时通知可能延迟。Fluxer 不会发送通知。"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number keys for quick reactions"
@@ -8112,6 +8140,10 @@ msgstr "显示名称牌"
 msgid "Show Non-Video Participants"
 msgstr "显示非视频参与者"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Show notifications"
+msgstr "显示通知"
+
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Show post guidelines"
 msgstr "显示帖子指南"
@@ -8519,6 +8551,10 @@ msgstr "正在启动摄像头..."
 #: crates/icebreak-rune-calls/src/call/mod.rs
 msgid "Starting your stream..."
 msgstr "正在开始直播..."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Stay connected in the background"
+msgstr "在后台保持连接"
 
 #: crates/icebreak-rune-nav/src/chrome/thread_list.rs
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
@@ -9315,6 +9351,10 @@ msgstr "这部手机无法播放该直播的视频。"
 #: crates/icebreak-media/src/video_player/android.rs
 msgid "This phone can't play this video."
 msgstr "这部手机无法播放此视频。"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "This phone stops Icebreak in the background, so nothing notifies you until you open it."
+msgstr "此手机会在后台停止 Icebreak，因此打开它之前不会收到任何通知。"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
@@ -10487,6 +10527,10 @@ msgstr "有助于开发使用 Discord API 的应用程序。"
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "While Icebreak is focused"
 msgstr "当 Icebreak 被聚焦时"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "While this is off, nothing notifies you while Icebreak is in the background."
+msgstr "关闭此项时，Icebreak 处于后台时不会通知你。"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Whispers and shouts still come through as they are."

@@ -7,6 +7,7 @@
 
 use std::{path::Path, sync::Arc};
 
+pub mod background;
 pub mod calls;
 
 use crate::{
@@ -257,6 +258,11 @@ pub trait Desktop: Send + Sync {
     /// system needs that: a phone's. It isn't a method of the window's
     /// thread like the rest, since that thread stops in the background.
     fn calls(&self) -> Option<Arc<dyn calls::Calls>> {
+        None
+    }
+    /// What keeps Icebreak going while the window doesn't run: a phone's,
+    /// none on a computer, whose window always does.
+    fn background(&self) -> Option<Arc<dyn background::Background>> {
         None
     }
     /// The share sheet this platform has; menus offer Share where it has one.

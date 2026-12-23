@@ -47,6 +47,8 @@ icebreak-rune = { path = "../icebreak-rune", default-features = false }
 jni = "0.21"
 # The one the certificate verifier takes its environment in.
 jni_verifier = { package = "jni", version = "0.22" }
+# Gives memory back when Android asks a process that has no activity.
+icebreak-memory = { path = "../icebreak-memory" }
 # Its Java half is dexed into the APK; this hands it the application's context.
 rustls-platform-verifier = "0.7"
 # The thread-local keys past Android's limit (`tls_keys.rs`).
@@ -59,6 +61,8 @@ rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15d
 # iOS build unless this store of its is built with `protected`. The phone keeps
 # its logins in Rune's store instead (`secrets`).
 apple-native-keyring-store = { version = "1", features = ["protected"] }
+# The icon's unread count, and hearing a tapped notification from the start.
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
 
 [target.'cfg(unix)'.dev-dependencies]
 # `tls_keys.rs`'s tests run on the desktop.

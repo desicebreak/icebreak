@@ -1248,6 +1248,10 @@ msgid "and {} more"
 msgstr "و {} بیشتر"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Android shows a permanent notification meanwhile."
+msgstr "در این مدت Android یک اعلان دائمی نشان می‌دهد."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "متحرک کردن دکوراسیون‌ها و نام‌گذاری‌ها"
 
@@ -1474,6 +1478,10 @@ msgstr "بازگشت به ویرایش"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "بازگشت به ورود"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Background connection"
+msgstr "اتصال در پس‌زمینه"
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Backup code"
@@ -3659,6 +3667,10 @@ msgstr "برای پیام‌ها، تصاویر و کپچاهای دیسکورد
 msgid "For Later"
 msgstr "برای بعد"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "For message notifications. Turn it off in Settings."
+msgstr "برای اعلان پیام‌ها. از تنظیمات خاموشش کنید."
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
 msgstr "برای بیشتر اشتراک‌گذاری‌ها"
@@ -3670,6 +3682,10 @@ msgstr "برای تصاویر متحرک، با مصرف بیشتر از اتص�
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
 msgstr "برای پیام‌های جدید در حالی که Icebreak در پیش نیست. کلیک کردن بر روی یکی مکالمه را باز می‌کند."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "For notifications while Icebreak is in the background or your phone is locked."
+msgstr "برای دریافت اعلان وقتی Icebreak در پس‌زمینه است یا تلفن قفل است."
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "for {} d"
@@ -4174,6 +4190,10 @@ msgstr "Icebreak پوشه‌ای ندارد."
 #: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "Icebreak hasn't seen anyone with this role yet."
 msgstr "Icebreak هنوز کسی با این رول را دیده نیست."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Icebreak is connected"
+msgstr "Icebreak متصل است"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Icebreak is offline"
@@ -6175,9 +6195,17 @@ msgstr "اعلان‌ها"
 msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
 msgstr "اعلان‌های Icebreak خاموش است، پس تلفنِ قفل‌شده دکمه بی‌صدا کردن یا خروج را نشان نمی‌دهد. در تنظیمات سیستم اجازه دهید."
 
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications are off."
+msgstr "اعلان‌ها خاموش‌اند."
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "اطلاعیه‌ها غیرفعال است"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any."
+msgstr "پس از راه‌اندازی دوباره یا توقف اجباری، تا Icebreak را باز نکنید اعلانی نمی‌رسد و هنگام خواب تلفن ممکن است با تأخیر برسد. Fluxer اعلانی نمی‌فرستد."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number keys for quick reactions"
@@ -8117,6 +8145,10 @@ msgstr "نمایش نمایشگر نام"
 msgid "Show Non-Video Participants"
 msgstr "نمایش شرکت‌کنندگان بدون ویدیو"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Show notifications"
+msgstr "نمایش اعلان‌ها"
+
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Show post guidelines"
 msgstr "نمایش راهنمای ارسال پست"
@@ -8524,6 +8556,10 @@ msgstr "آماده‌سازی دوربین..."
 #: crates/icebreak-rune-calls/src/call/mod.rs
 msgid "Starting your stream..."
 msgstr "ارسال ریلیم..."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Stay connected in the background"
+msgstr "در پس‌زمینه متصل بمان"
 
 #: crates/icebreak-rune-nav/src/chrome/thread_list.rs
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
@@ -9320,6 +9356,10 @@ msgstr "این تلفن نمی‌تواند ویدیوی این پخش زنده 
 #: crates/icebreak-media/src/video_player/android.rs
 msgid "This phone can't play this video."
 msgstr "این تلفن نمی‌تواند این ویدیو را پخش کند."
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "This phone stops Icebreak in the background, so nothing notifies you until you open it."
+msgstr "این تلفن Icebreak را در پس‌زمینه متوقف می‌کند، پس تا آن را باز نکنید اعلانی دریافت نمی‌کنید."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
@@ -10492,6 +10532,10 @@ msgstr "که در زمان ساخت برنامه‌هایی که از API دیس
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "While Icebreak is focused"
 msgstr "در حالت فعال بودن Icebreak"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "While this is off, nothing notifies you while Icebreak is in the background."
+msgstr "تا وقتی این خاموش است، هنگامی که Icebreak در پس‌زمینه است اعلانی دریافت نمی‌کنید."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Whispers and shouts still come through as they are."

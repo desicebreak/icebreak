@@ -1246,6 +1246,10 @@ msgid "and {} more"
 msgstr "và {} thêm"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Android shows a permanent notification meanwhile."
+msgstr "Trong lúc đó Android hiển thị một thông báo cố định."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "Chuyển động các phụ kiện và bảng tên"
 
@@ -1472,6 +1476,10 @@ msgstr "Trở về chỉnh sửa"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "Quay lại để đăng nhập"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Background connection"
+msgstr "Kết nối nền"
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Backup code"
@@ -3655,6 +3663,10 @@ msgstr "Dành cho tin nhắn, hình ảnh, captcha của Discord và các kết 
 msgid "For Later"
 msgstr "Để Sau"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "For message notifications. Turn it off in Settings."
+msgstr "Để thông báo tin nhắn. Tắt trong Cài đặt."
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
 msgstr "Cho hầu hết nội dung chia sẻ"
@@ -3666,6 +3678,10 @@ msgstr "Cho hình ảnh chuyển động, dùng nhiều băng thông hơn"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
 msgstr "Thông báo tin nhắn mới khi Icebreak không đang hiển thị. Nhấn vào một tin nhắn để mở cuộc trò chuyện."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "For notifications while Icebreak is in the background or your phone is locked."
+msgstr "Để nhận thông báo khi Icebreak chạy nền hoặc điện thoại đang khóa."
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "for {} d"
@@ -4170,6 +4186,10 @@ msgstr "Icebreak không có thư mục nào."
 #: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "Icebreak hasn't seen anyone with this role yet."
 msgstr "Icebreak chưa thấy ai có vai trò này"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Icebreak is connected"
+msgstr "Icebreak đang kết nối"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Icebreak is offline"
@@ -6171,9 +6191,17 @@ msgstr "Thông báo"
 msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
 msgstr "Thông báo của Icebreak đang tắt nên điện thoại đã khóa không hiện nút tắt tiếng hay rời đi. Hãy cho phép trong phần cài đặt của hệ thống."
 
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications are off."
+msgstr "Thông báo đang tắt."
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "Đã tắt thông báo"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any."
+msgstr "Sau khi khởi động lại hoặc buộc dừng, sẽ không có thông báo cho đến khi bạn mở Icebreak, và thông báo có thể đến muộn khi điện thoại ngủ. Fluxer không gửi thông báo."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number keys for quick reactions"
@@ -8112,6 +8140,10 @@ msgstr "Hiển thị bảng tên"
 msgid "Show Non-Video Participants"
 msgstr "Hiển Thị Thành Viên Tham Gia Không Có Video"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Show notifications"
+msgstr "Hiện thông báo"
+
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Show post guidelines"
 msgstr "Hiển thị quy định bài viết"
@@ -8519,6 +8551,10 @@ msgstr "Bắt đầu camera..."
 #: crates/icebreak-rune-calls/src/call/mod.rs
 msgid "Starting your stream..."
 msgstr "Đang bắt đầu stream..."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Stay connected in the background"
+msgstr "Giữ kết nối khi chạy nền"
 
 #: crates/icebreak-rune-nav/src/chrome/thread_list.rs
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
@@ -9315,6 +9351,10 @@ msgstr "Điện thoại này không phát được video của buổi phát tr�
 #: crates/icebreak-media/src/video_player/android.rs
 msgid "This phone can't play this video."
 msgstr "Điện thoại này không phát được video này."
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "This phone stops Icebreak in the background, so nothing notifies you until you open it."
+msgstr "Điện thoại này dừng Icebreak khi chạy nền, nên sẽ không có thông báo cho đến khi bạn mở ứng dụng."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
@@ -10487,6 +10527,10 @@ msgstr "Giúp khi bạn phát triển các ứng dụng sử dụng API của Di
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "While Icebreak is focused"
 msgstr "Khi Icebreak đang được tập trung"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "While this is off, nothing notifies you while Icebreak is in the background."
+msgstr "Khi tắt tùy chọn này, sẽ không có thông báo lúc Icebreak chạy nền."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Whispers and shouts still come through as they are."

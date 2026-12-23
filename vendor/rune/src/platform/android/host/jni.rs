@@ -82,6 +82,7 @@ pub unsafe fn jni_on_load(vm: *mut c_void, entry: fn()) -> i32 {
             jni_method(c"nativeDetachForConfigChange", c"()J", native_detach_for_config_change as *const () as *mut c_void),
             jni_method(c"nativeReattach", c"(J)Z", native_reattach as *const () as *mut c_void),
             jni_method(c"nativeDestroyParked", c"(J)Z", native_destroy_parked as *const () as *mut c_void),
+            jni_method(c"nativePumpParked", c"()V", native_pump_parked as *const () as *mut c_void),
             jni_method(c"nativeTrimMemory", c"(I)V", native_trim_memory as *const () as *mut c_void),
             jni_method(c"nativeClockChanged", c"(I)V", super::native_clock_changed as *const () as *mut c_void),
             jni_method(c"nativeDestroy", c"()V", native_destroy as *const () as *mut c_void),
@@ -788,6 +789,22 @@ unsafe extern "system" fn native_destroy_parked(
         } else {
             JNI_FALSE
         }
+    })
+}
+
+/// Icebreak: a host parked without an activity has no view to wake, so
+/// whoever keeps the process asks for what `AppHandle::update` queued.
+unsafe extern "system" fn native_pump_parked(_env: *mut JNIEnv, _cls: jclass) {
+    jni_guard((), || {
+        HOST.with(|slot| {
+            let mut borrow = slot.borrow_mut();
+            let Some(host) = borrow.as_mut() else { return };
+            if !host.state.detached || host.state.destroyed {
+                return;
+            }
+            host.stack.pump();
+            drop(host.stack.take_haptics());
+        });
     })
 }
 

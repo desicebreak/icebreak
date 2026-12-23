@@ -101,13 +101,18 @@ pub fn start(tell: Tell, token: Arc<Token>) -> Box<dyn Notifier> {
         }
         tell(Heard::Opened(room));
     });
+    // Where the count starts: a phone keeps a notification up after its
+    // process is gone, and the next process must not take its ID.
+    let first = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as u64);
     Box::new(Toasts {
-        made: AtomicU64::new(0),
+        made: AtomicU64::new(first),
     })
 }
 
 struct Toasts {
-    /// How many were shown: each has an ID of its own, so one doesn't
+    /// Counts those shown: each has an ID of its own, so one doesn't
     /// replace another.
     made: AtomicU64,
 }
@@ -121,12 +126,14 @@ impl Notifier for Toasts {
     }
 }
 
-/// The notification for `alert`. Icebreak plays its own sounds, and rings
-/// for a call itself, so it is silent.
+/// The notification for `alert`. On a computer Icebreak plays its own sounds,
+/// and rings for a call itself, so it is silent; a phone's app is hidden
+/// when it shows one, so the system sounds and vibrates for it.
 fn build(alert: &Alert, text: bool, id: u64) -> Notification {
     let mut notification = Notification::new(format!("icebreak-{id}"), alert.title.as_str())
         .body(body(alert, text))
-        .info(ROOM, alert.room.as_str());
+        .info(ROOM, alert.room.as_str())
+        .sound(cfg!(any(target_os = "android", target_os = "ios")) && !alert.quiet);
     if let Some(picture) = &alert.picture {
         notification = notification.avatar(NotificationImage::rgba(
             picture.width,

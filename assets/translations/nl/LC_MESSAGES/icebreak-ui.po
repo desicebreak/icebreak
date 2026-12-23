@@ -1248,6 +1248,10 @@ msgid "and {} more"
 msgstr "en {} meer"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Android shows a permanent notification meanwhile."
+msgstr "Android toont intussen een permanente melding."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "Decoraties en namen animeren"
 
@@ -1474,6 +1478,10 @@ msgstr "Terug naar bewerken"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "Terug naar inloggen"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Background connection"
+msgstr "Verbinding op de achtergrond"
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Backup code"
@@ -3659,6 +3667,10 @@ msgstr "Voor Discords berichten, afbeeldingen, captcha's en de verbindingen waar
 msgid "For Later"
 msgstr "Voor later"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "For message notifications. Turn it off in Settings."
+msgstr "Voor berichtmeldingen. Uit te zetten in Instellingen."
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
 msgstr "Voor het meeste delen"
@@ -3670,6 +3682,10 @@ msgstr "Voor beweging, gebruikt meer van de verbinding"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
 msgstr "Voor nieuwe berichten terwijl Icebreak niet zichtbaar is. Klik op een bericht om de conversatie te openen."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "For notifications while Icebreak is in the background or your phone is locked."
+msgstr "Voor meldingen terwijl Icebreak op de achtergrond staat of je telefoon vergrendeld is."
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "for {} d"
@@ -4174,6 +4190,10 @@ msgstr "Icebreak heeft geen map."
 #: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "Icebreak hasn't seen anyone with this role yet."
 msgstr "Icebreak heeft nog niemand met deze rol gezien."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Icebreak is connected"
+msgstr "Icebreak is verbonden"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Icebreak is offline"
@@ -6175,9 +6195,17 @@ msgstr "Meldingen"
 msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
 msgstr "Meldingen staan uit voor Icebreak, dus een vergrendelde telefoon toont geen knop om te dempen of te verlaten. Sta ze toe in de systeeminstellingen."
 
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications are off."
+msgstr "Meldingen staan uit."
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "Meldingen uitgeschakeld"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any."
+msgstr "Na een herstart of geforceerd stoppen komen er geen meldingen tot je Icebreak opent, en terwijl de telefoon slaapt kunnen ze laat zijn. Fluxer stuurt er geen."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number keys for quick reactions"
@@ -8117,6 +8145,10 @@ msgstr "Naamplaten weergeven"
 msgid "Show Non-Video Participants"
 msgstr "Toon deelnemers zonder beeld"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Show notifications"
+msgstr "Meldingen tonen"
+
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Show post guidelines"
 msgstr "Toon berichtregels"
@@ -8524,6 +8556,10 @@ msgstr "Camera starten..."
 #: crates/icebreak-rune-calls/src/call/mod.rs
 msgid "Starting your stream..."
 msgstr "Je stream start..."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Stay connected in the background"
+msgstr "Verbonden blijven op de achtergrond"
 
 #: crates/icebreak-rune-nav/src/chrome/thread_list.rs
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
@@ -9320,6 +9356,10 @@ msgstr "Deze telefoon kan de video van deze stream niet afspelen."
 #: crates/icebreak-media/src/video_player/android.rs
 msgid "This phone can't play this video."
 msgstr "Deze telefoon kan deze video niet afspelen."
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "This phone stops Icebreak in the background, so nothing notifies you until you open it."
+msgstr "Deze telefoon stopt Icebreak op de achtergrond, dus je krijgt niets te zien tot je het opent."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
@@ -10492,6 +10532,10 @@ msgstr "Helpt bij het schrijven van apps die de Discord-API gebruiken."
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "While Icebreak is focused"
 msgstr "Terwijl Icebreak gefocust is"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "While this is off, nothing notifies you while Icebreak is in the background."
+msgstr "Zolang dit uit staat, krijg je geen meldingen terwijl Icebreak op de achtergrond staat."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Whispers and shouts still come through as they are."

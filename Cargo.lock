@@ -5015,6 +5015,7 @@ dependencies = [
  "icebreak-discord-text",
  "icebreak-fluxer",
  "icebreak-matrix",
+ "icebreak-memory",
  "icebreak-model",
  "icebreak-protocol",
  "icebreak-rune",

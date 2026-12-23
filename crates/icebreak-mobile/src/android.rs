@@ -25,6 +25,7 @@ struct Bridge {
     vm: JavaVM,
     activity: GlobalRef,
     calls: GlobalRef,
+    messages: GlobalRef,
 }
 
 /// A Kotlin class of `android/src`.
@@ -32,6 +33,7 @@ struct Bridge {
 pub(crate) enum Class {
     Activity,
     Calls,
+    Messages,
 }
 
 static BRIDGE: OnceLock<Bridge> = OnceLock::new();
@@ -47,6 +49,7 @@ pub(crate) fn with_class<T>(
     let class = match class {
         Class::Activity => &bridge.activity,
         Class::Calls => &bridge.calls,
+        Class::Messages => &bridge.messages,
     };
     // SAFETY: the class is a global reference that lives as long as `bridge`.
     let class = unsafe { JClass::from_raw(class.as_obj().as_raw().cast()) };
@@ -58,16 +61,6 @@ pub(crate) fn with_class<T>(
             None
         }
     }
-}
-
-/// Android reports cost on startup and whenever the default network changes.
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_dev_icebreak_IcebreakActivity_networkCost(
-    _env: JNIEnv<'_>,
-    _activity: JObject<'_>,
-    restricted: jni::sys::jboolean,
-) {
-    icebreak_discord_api::media_policy::set_restricted(restricted != 0);
 }
 
 /// Whether the microphone may be recorded from.
@@ -141,15 +134,17 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
         env.find_class(name)
             .and_then(|class| env.new_global_ref(class))
     };
-    if let (Ok(activity), Ok(calls)) = (
+    if let (Ok(activity), Ok(calls), Ok(messages)) = (
         find("dev/icebreak/IcebreakActivity"),
         find("dev/icebreak/CallService"),
+        find("dev/icebreak/MessageService"),
     ) && let Ok(vm) = env.get_java_vm()
     {
         let _ = BRIDGE.set(Bridge {
             vm,
             activity,
             calls,
+            messages,
         });
     }
     crate::share::init(&mut env);

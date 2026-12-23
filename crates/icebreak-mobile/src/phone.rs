@@ -6,10 +6,10 @@
 //! prompt when the microphone is first opened, Rune shows its share sheet,
 //! and it has nothing for a call yet.
 
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use icebreak_protocol::{
-    desktop::{Desktop, Tell},
+    desktop::{Desktop, Tell, background::Background},
     share::{ShareSheet, Sharing},
 };
 
@@ -31,6 +31,19 @@ pub fn tell(heard: icebreak_protocol::desktop::Heard) {
 #[cfg(target_os = "android")]
 pub fn pictures_taken(files: Option<Vec<std::path::PathBuf>>) {
     tell(icebreak_protocol::desktop::Heard::Pictures(files));
+}
+
+/// A phone whose system stops the app in the background: it hides what it
+/// draws, and can keep nothing going.
+#[cfg(not(target_os = "android"))]
+struct Suspended;
+
+#[cfg(not(target_os = "android"))]
+impl Background for Suspended {
+    #[cfg(target_os = "ios")]
+    fn badge(&self, unread: u32) {
+        rune_notify::set_badge(unread);
+    }
 }
 
 /// The phone: no tray, updates or second instance, and a microphone that
@@ -89,14 +102,18 @@ impl Desktop for Phone {
     fn calls(&self) -> Option<std::sync::Arc<dyn icebreak_protocol::desktop::calls::Calls>> {
         Some(std::sync::Arc::new(crate::android_call::AndroidCalls))
     }
+
+    fn background(&self) -> Option<Arc<dyn Background>> {
+        #[cfg(target_os = "android")]
+        return Some(Arc::new(crate::android_background::AndroidBackground));
+        #[cfg(not(target_os = "android"))]
+        Some(Arc::new(Suspended))
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use icebreak_protocol::desktop::Heard;
 

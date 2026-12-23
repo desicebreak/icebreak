@@ -32,9 +32,9 @@ def heard(device):
 def held(device):
     """What the system holds for the app's call, by name; empty once it's gone."""
     found = []
-    services = device.shell('dumpsys', 'activity', 'services', PACKAGE)
-    if 'CallService' in services:
-        kind = re.search(r'isForeground=true [^\n]*types=0x([0-9a-f]+)', services)
+    service = device.service('CallService')
+    if service:
+        kind = re.search(r'isForeground=true [^\n]*types=0x([0-9a-f]+)', service)
         found.append(f'service type {int(kind[1], 16):#x}' if kind else 'service in the background')
     notifications = device.shell('dumpsys', 'notification', '--noredact')
     if re.search(rf'NotificationRecord\([^\n]*pkg={re.escape(PACKAGE)} [^\n]*id=7102\b', notifications):
