@@ -232,8 +232,19 @@ class Device:
         # root, which a share's steps give.
         self.adb('unroot')
         until('adb as the shell again', lambda: self.shell('id', '-u', check=False) == '2000', 60, 1)
-        self.shell('svc', 'wifi', 'enable')
-        until('the guest on its network', lambda: 'wlan0' in self.shell('ip', 'route', 'get', HOST, check=False), 60, 2)
+        self.on_network()
+
+    def on_network(self):
+        """Waits for the guest's Wi-Fi, turned off and on again if it's gone:
+        on a busy machine the emulated access point misses its beacons, and
+        the guest drops it."""
+        def routed():
+            return 'wlan0' in self.shell('ip', 'route', 'get', HOST, check=False)
+
+        if not routed():
+            self.shell('svc', 'wifi', 'disable')
+            self.shell('svc', 'wifi', 'enable')
+        until('the guest on its network', routed, 60, 2)
 
     def measure(self):
         while self.emulator and self.emulator.poll() is None:
