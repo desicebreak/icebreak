@@ -23,6 +23,8 @@ pub struct Ui {
     pub day: crate::ui::times::Day,
     /// Where the keyboard is in the messages.
     pub keys: crate::ui::message_keys::Keys,
+    /// Where the timeline is scrolled to.
+    pub place: crate::ui::timeline_place::Place,
     /// Messages whose body measured taller than fifteen lines, which fold.
     pub long: std::collections::HashSet<String>,
     /// The report dialog's fields.

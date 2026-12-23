@@ -84,7 +84,9 @@ fn jumping_shows_a_loaded_message_or_a_window_of_the_messages_around_it() {
     app.apply(window("dm", Direction::Around, false));
     show(&mut app, &["e:3"]);
     app.dispatch(Action::SetDraft("Back to now".into()));
+    let jumps = app.state.present_jump;
     let effects = app.dispatch(Action::Send);
+    assert_eq!(app.state.present_jump, jumps + 1);
     assert!(matches!(
         &effects[..],
         [
