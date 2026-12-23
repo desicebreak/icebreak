@@ -216,5 +216,3 @@ def secrets_nowhere(device, secrets):
             raise Failure(f'a secret is in the app\'s files: {found}')
         if secret in log:
             raise Failure('a secret is in the log')
-
-

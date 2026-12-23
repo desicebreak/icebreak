@@ -790,6 +790,8 @@ firewall in the guest (the run takes root to set it, then drops it, as Android
 passes no file's read grant on from root) rejects everything but
 loopback and UDP to that address, so nothing leaves the machine. The emulator
 runs without sound: the run shows the voice connection, not anything heard.
+adb loses the emulator for a second now and then, and forgets the ports passed
+through it; `Device.relink` passes them through again and the run goes on.
 
 The same command then runs `testing/android_networks.py`, which writes to
 `networks/` in that folder. For Matrix (`testing/android_matrix.py`) it makes
