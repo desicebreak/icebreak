@@ -57,7 +57,7 @@ jobs:
           rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 
       - name: Build for a device
-        run: scripts/build-ios device
+        run: scripts/build-ios --ipa device
 
       - name: Build for the simulator
         if: ${{ !cancelled() }}
@@ -66,6 +66,7 @@ jobs:
       - name: Show the bundles
         if: ${{ !cancelled() }}
         run: |
+          ls -l dist/ios/*.ipa
           for app in dist/ios/*/Icebreak.app; do
             echo "=== $app"
             du -sh "$app"

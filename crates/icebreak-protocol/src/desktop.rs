@@ -112,6 +112,9 @@ pub struct UpdatesShown {
     pub install_text: String,
     pub install_progress: f32,
     pub can_cancel: bool,
+    /// This platform never lets Icebreak replace itself, as on a phone:
+    /// About offers no switch for it.
+    pub by_hand: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Writes the AltStore source for one release's IPA to stdout.
+
+AltStore (and SideStore) add the file's address as a source and then offer
+the app and its updates from it. The release's version and build number must
+be the IPA's own, so both are read from its Info.plist.
+
+Usage: scripts/altstore-source IPA TAG [DATE]
+
+TAG is the release the IPA is attached to; DATE (YYYY-MM-DD) defaults to
+today in UTC. See https://faq.altstore.io/developers/make-a-source.
+"""
+import datetime
+import json
+import plistlib
+import sys
+import zipfile
+from pathlib import Path
+
+REPOSITORY = "desicebreak/icebreak"
+ICON = f"https://raw.githubusercontent.com/{REPOSITORY}/main/assets/icons/app/icebreak-ios.png"
+
+
+def info(ipa):
+    with zipfile.ZipFile(ipa) as archive:
+        names = [
+            name
+            for name in archive.namelist()
+            if name.startswith("Payload/") and name.count("/") == 2 and name.endswith(".app/Info.plist")
+        ]
+        if len(names) != 1:
+            sys.exit(f"scripts/altstore-source: {ipa} holds {len(names)} apps, not one")
+        return plistlib.loads(archive.read(names[0]))
+
+
+def main():
+    if len(sys.argv) not in (3, 4):
+        sys.exit(__doc__.split("Usage: ")[1].split("\n")[0])
+    ipa, tag = Path(sys.argv[1]), sys.argv[2]
+    date = sys.argv[3] if len(sys.argv) == 4 else datetime.datetime.now(datetime.timezone.utc).date().isoformat()
+    plist = info(ipa)
+    name = tag.removeprefix("v")
+    source = {
+        "name": "Icebreak",
+        "identifier": "io.github.desicebreak.Icebreak.source",
+        "apps": [
+            {
+                "name": "Icebreak",
+                "bundleIdentifier": plist["CFBundleIdentifier"],
+                "developerName": "desicebreak",
+                "subtitle": "A chat client for Discord, Matrix and Fluxer.",
+                "localizedDescription": "Icebreak is a chat client for Discord, Matrix and Fluxer.",
+                "iconURL": ICON,
+                "versions": [
+                    {
+                        "version": plist["CFBundleShortVersionString"],
+                        "buildVersion": plist["CFBundleVersion"],
+                        "marketingVersion": name,
+                        "date": date,
+                        "downloadURL": f"https://github.com/{REPOSITORY}/releases/download/{tag}/{ipa.name}",
+                        "size": ipa.stat().st_size,
+                        "minOSVersion": plist["MinimumOSVersion"],
+                    }
+                ],
+                "appPermissions": {
+                    "entitlements": [],
+                    "privacy": {key: value for key, value in plist.items() if key.endswith("UsageDescription")},
+                },
+            }
+        ],
+        "news": [],
+    }
+    json.dump(source, sys.stdout, indent=2)
+    print()
+
+
+if __name__ == "__main__":
+    main()

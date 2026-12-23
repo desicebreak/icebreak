@@ -1,25 +1,27 @@
 //! What a phone gives the window in place of a desktop: nothing of the
 //! desktop's, but the permission prompts, which Android's activity shows
 //! (`android.rs`) and answers through the [`Tell`] the window hands over, the
-//! share sheet, and on Android the system's photo picker and camera app
-//! (`share.rs`) and its side of a call (`android_call.rs`). iOS shows its own
+//! share sheet, on Android the system's photo picker and camera app
+//! (`share.rs`) and its side of a call (`android_call.rs`), and the notice of
+//! a newer release (`updates.rs`). iOS shows its own
 //! prompt when the microphone is first opened, Rune shows its share sheet,
 //! and it has nothing for a call yet.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
 use icebreak_protocol::{
-    desktop::{Desktop, Tell, background::Background},
+    desktop::{Desktop, Heard, Tell, Updates, background::Background},
     share::{ShareSheet, Sharing},
 };
+
+use crate::updates::PhoneUpdates;
 
 /// The window's ear, for the answer to a prompt. The newest window's: Android
 /// makes another with each new activity of the same process.
 static TELL: Mutex<Option<Tell>> = Mutex::new(None);
 
 /// Tells the window what the phone heard.
-#[cfg(any(target_os = "android", test))]
-pub fn tell(heard: icebreak_protocol::desktop::Heard) {
+pub fn tell(heard: Heard) {
     // Cloned out, so the lock isn't held while the window is told.
     let tell = TELL.lock().unwrap_or_else(PoisonError::into_inner).clone();
     if let Some(tell) = tell {
@@ -30,7 +32,7 @@ pub fn tell(heard: icebreak_protocol::desktop::Heard) {
 /// Hands the window the files the picker or the camera gave.
 #[cfg(target_os = "android")]
 pub fn pictures_taken(files: Option<Vec<std::path::PathBuf>>) {
-    tell(icebreak_protocol::desktop::Heard::Pictures(files));
+    tell(Heard::Pictures(files));
 }
 
 /// A phone whose system stops the app in the background: it hides what it
@@ -50,11 +52,19 @@ impl Background for Suspended {
     }
 }
 
-/// The phone: no tray, updates or second instance, and a microphone that
-/// needs the person's permission.
-pub struct Phone;
+/// The phone: no tray or second instance, updates it only tells of, and a
+/// microphone that needs the person's permission.
+#[derive(Default)]
+pub struct Phone {
+    /// None where something else updates this copy.
+    pub updates: Option<PhoneUpdates>,
+}
 
 impl Desktop for Phone {
+    fn updates(&self) -> Option<&dyn Updates> {
+        self.updates.as_ref().map(|updates| updates as &dyn Updates)
+    }
+
     fn start(&self, tell: Tell) {
         *TELL.lock().unwrap_or_else(PoisonError::into_inner) = Some(tell);
     }
@@ -119,8 +129,6 @@ impl Desktop for Phone {
 mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use icebreak_protocol::desktop::Heard;
-
     use super::*;
 
     #[test]
@@ -128,7 +136,7 @@ mod tests {
         let heard = [(); 2].map(|()| Arc::new(AtomicUsize::new(0)));
         for count in &heard {
             let count = count.clone();
-            Phone.start(Arc::new(move |_| {
+            Phone::default().start(Arc::new(move |_| {
                 count.fetch_add(1, Ordering::Relaxed);
             }));
         }

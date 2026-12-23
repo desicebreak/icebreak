@@ -1,0 +1,146 @@
+# The phone builds people install, attached to a release: the arm64 APK,
+# signed with the release key, and the unsigned IPA AltStore signs. The
+# Nightly workflow calls it for each nightly. For a stable release, run it on
+# the release's tag once its draft exists (Actions > Phone builds > Run
+# workflow, or `gh workflow run phones.yml --ref v0.6.0`). As in nightly.yml
+# there are no actions: the repository's policy allows only its own. See
+# docs/packaging.md, Android and iOS.
+name: Phone builds
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release to attach the files to, such as v0.6.0
+        type: string
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  NIX_CONFIG: access-tokens = github.com=${{ github.token }}
+  # A manual run is on the release's own tag.
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  android:
+    name: android-arm64
+    runs-on: [self-hosted, Linux, X64, ci-icebreak-x64]
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    steps:
+      - name: Put nix on PATH
+        run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+
+      - name: Check out the commit
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Install gh
+        run: |
+          gh=$(nix build --no-link --print-out-paths nixpkgs#gh)
+          echo "$gh/bin" >> "$GITHUB_PATH"
+
+      - name: Set the version
+        run: |
+          [[ $TAG == v* ]] || { echo "::error::$TAG is not a release's tag"; exit 1; }
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          scripts/set-version "${TAG#v}"
+
+      # The keystore reaches the runner as a secret and leaves with the VM.
+      # Without it the APK is signed with this VM's debug key: it shows that
+      # the app builds, and is not attached, since nothing could update it.
+      - name: Build the APK
+        id: build
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ICEBREAK_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ICEBREAK_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ICEBREAK_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n $KEYSTORE_BASE64 ]]; then
+            (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android.keystore")
+            export ICEBREAK_ANDROID_KEYSTORE=$RUNNER_TEMP/android.keystore
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+          unset KEYSTORE_BASE64
+          trap 'rm -f "$RUNNER_TEMP/android.keystore"' EXIT
+          scripts/build-android --final arm64-v8a
+
+      - name: Upload the APK to the release
+        if: steps.build.outputs.signed == 'true'
+        run: scripts/ci-upload "$TAG" android "dist/android/Icebreak-$VERSION-android-arm64.apk"
+
+      - name: Say why there is no APK
+        if: steps.build.outputs.signed != 'true'
+        run: echo "::warning::No ANDROID_KEYSTORE_BASE64 secret, so the APK was built and not attached. See docs/packaging.md, Android and iOS."
+
+  ios:
+    name: ios-arm64
+    # The pool runs one macOS VM at a time.
+    runs-on: [self-hosted, macOS, X64, ci-icebreak-macos-x64]
+    timeout-minutes: 200
+    permissions:
+      contents: write
+    env:
+      # 8 GiB for rustc and the linker.
+      CARGO_BUILD_JOBS: "4"
+      ICEBREAK_RELEASE: "1"
+    steps:
+      - name: Check out the commit
+        run: |
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')
+          git -c "http.extraheader=Authorization: basic $auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
+
+      - name: Install the pinned Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # Reads rust-toolchain.toml.
+          rustup toolchain install
+          rustup target add aarch64-apple-ios
+
+      - name: Install gh
+        run: |
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools"
+          curl --proto '=https' --tlsv1.2 -sSfL -o "$tools/gh.zip" \
+            https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_macOS_amd64.zip
+          echo "6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4  $tools/gh.zip" | shasum -a 256 -c -
+          unzip -q "$tools/gh.zip" -d "$tools/gh"
+          echo "$tools/gh/gh_2.108.0_macOS_amd64/bin" >> "$GITHUB_PATH"
+
+      - name: Set the version
+        run: |
+          [[ $TAG == v* ]] || { echo "::error::$TAG is not a release's tag"; exit 1; }
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          scripts/set-version "${TAG#v}"
+
+      - name: Build the IPA
+        run: scripts/build-ios --final --ipa device
+
+      - name: Upload the IPA to the release
+        run: scripts/ci-upload "$TAG" ios "dist/ios/Icebreak-$VERSION-ios-arm64.ipa"
+
+      # A nightly's source is the publisher's to write (ci-publish-nightly).
+      - name: Upload the AltStore source
+        if: ${{ !contains(inputs.tag || github.ref_name, '-nightly.') }}
+        run: |
+          scripts/altstore-source "dist/ios/Icebreak-$VERSION-ios-arm64.ipa" "$TAG" > "$RUNNER_TEMP/altstore.json"
+          scripts/ci-upload "$TAG" altstore "$RUNNER_TEMP/altstore.json"

@@ -6,8 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.system.Os
+import dev.icebreak.mobile.R
 import dev.rune.RuneActivity
 
 /**
@@ -134,6 +136,24 @@ class IcebreakActivity : RuneActivity() {
             return activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                 PackageManager.PERMISSION_GRANTED
         }
+
+        /** The package that installed this copy, which may update it; empty if none says. */
+        @JvmStatic
+        fun installer(): String {
+            val activity = current ?: return ""
+            val packages = activity.packageManager
+            val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                packages.getInstallSourceInfo(activity.packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                packages.getInstallerPackageName(activity.packageName)
+            }
+            return name ?: ""
+        }
+
+        /** The status bar's icon, for Rune's notifications, which would show the launcher's. */
+        @JvmStatic
+        fun statusIcon(): Int = R.drawable.ic_stat_icebreak
 
         /** Shows the system's prompt; the answer reaches `onRequestPermissionsResult`. */
         @JvmStatic

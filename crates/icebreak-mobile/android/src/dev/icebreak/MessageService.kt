@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import dev.icebreak.mobile.R
 import dev.rune.RuneView
 
 /**
@@ -122,8 +123,7 @@ class MessageService : Service() {
         private const val NOTIFICATION = 7103
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-        /** The status bar's own speech bubble: the APK has no drawables of its own. */
-        private val ICON = android.R.drawable.stat_notify_chat
+        private val ICON = R.drawable.ic_stat_icebreak
 
         @SuppressLint("StaticFieldLeak") // The application's, which lives as long as the process.
         private lateinit var context: Context

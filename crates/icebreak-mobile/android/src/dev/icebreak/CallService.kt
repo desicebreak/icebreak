@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
+import dev.icebreak.mobile.R
 
 /**
  * The service a call runs under, so it goes on while the app is in the
@@ -239,9 +240,7 @@ class CallService : Service() {
         private const val LEAVE = "dev.icebreak.call.LEAVE"
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-        /** The status bar's own phone: the APK has no drawables of its own. */
-        @Suppress("DEPRECATION")
-        private val ICON = android.R.drawable.stat_sys_phone_call
+        private val ICON = R.drawable.ic_stat_icebreak
 
         /** What `callAction` says, as `android_call.rs` reads it. */
         private const val PRESS_MUTE = 0
