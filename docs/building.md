@@ -787,6 +787,18 @@ screen. It taps (the on-screen keyboard's keys for the message) and types with
 debuggable, which every other build is, and such a build has no inspect socket
 in it at all.
 
+`testing/android_install.py`, on the same emulator, takes release APKs: it
+installs `--older`, updates it with `--apk`, checks that the older one and an
+APK of another key (`--foreign`) are then refused, screenshots the launcher
+icon plain and themed, and measures each APK's installed size and cold start
+(`--compare LABEL=APK` adds more), with the file cache dropped. It runs in the
+`android-emulator` shell, with `--out`:
+
+```sh
+nix develop path:./nix#android-emulator --command python3 testing/android_install.py \
+  --older OLD.apk --apk NEW.apk --foreign OTHER-KEY.apk --out target/android-install
+```
+
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
