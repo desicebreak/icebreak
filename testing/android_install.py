@@ -21,7 +21,9 @@ import sys
 import time
 from pathlib import Path
 
-from android_device import ACTIVITY, KEY_HOME, PACKAGE, ROOT, SERIAL, Device, Failure
+from android_device import ACTIVITY, KEY_HOME, PACKAGE, ROOT, SERIAL, Device, Failure, until
+
+KEY_ALL_APPS = 284
 
 
 def install(device, apk, *flags):
@@ -110,11 +112,20 @@ def icons(device, report):
     """The app drawer, then the icon on the home screen, plain and themed."""
     device.shell('am', 'force-stop', PACKAGE)
     device.key(KEY_HOME)
-    device.shell('input', 'swipe', '540', '1900', '540', '500', '200')
-    device.shot('app-drawer', settle=4)
-    at = device.system_find('Icebreak')
-    if not at:
-        raise Failure('the app drawer shows no Icebreak')
+
+    def drawer():
+        # The All Apps key, and a swipe up for a launcher that ignores it.
+        device.key(KEY_ALL_APPS)
+        time.sleep(2)
+        at = device.system_find('Icebreak')
+        if not at:
+            device.shell('input', 'swipe', '540', '1600', '540', '200', '400')
+            time.sleep(2)
+            at = device.system_find('Icebreak')
+        return at
+
+    at = until('Icebreak in the app drawer', drawer, 60)
+    device.shot('app-drawer', settle=2)
     device.shell('input', 'draganddrop', *map(str, at), '540', '1200', '1500')
     device.key(KEY_HOME)
     device.shot('home-screen', settle=4)
