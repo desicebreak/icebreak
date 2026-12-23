@@ -18,7 +18,7 @@ mod title_bar;
 use icebreak_app_state::{DmScreen, Navigation};
 use icebreak_rune_calls::{call_video::WindowCallVideo, playback, voice};
 use icebreak_rune_composer::{
-    app_launcher, composer_tools, forward, new_thread, picker, plus_menu,
+    app_launcher, composer_tools, forward, new_thread, picker, plus_menu, share_to,
 };
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
@@ -83,7 +83,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let state = w.client.state();
     mobile::note(w, cx);
     if !(state.preview || state.primary().signed_in.is_some()) {
-        return signin::view(w);
+        return share_to::over_sign_in(w, signin::view(w));
     }
     let dm_screen = (state.navigation == Navigation::DirectMessages && state.selected.is_none())
         .then_some(state.dm_screen)
@@ -181,6 +181,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         || !area_overlays.is_empty()
         || state.viewer.is_some()
         || state.forwarding.is_some()
+        || w.choosing_a_destination()
         || state.switch_voice.is_some()
         || state.poll_draft.is_some()
         || state.new_dm.is_some()
@@ -275,6 +276,14 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     if let Some(forwarding) = &state.forwarding {
         root = root.child(forward::view(w, forwarding));
+    }
+    if let Some(waiting) = w
+        .incoming
+        .waiting
+        .as_ref()
+        .filter(|_| w.choosing_a_destination())
+    {
+        root = root.child(share_to::view(w, waiting));
     }
     for overlay in area_overlays {
         root = root.child(overlay);

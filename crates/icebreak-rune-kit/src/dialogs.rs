@@ -209,6 +209,7 @@ impl Window {
     /// Shows the next dialog asked for, and starts a paste asked for, with
     /// the `Tx` `poll` has.
     pub fn run_dialogs(&mut self, tx: &mut Tx) {
+        self.run_sharing(tx);
         if let Some(place) = self.dialogs.paste.take() {
             crate::clipboard::read_paste(place, tx);
         }

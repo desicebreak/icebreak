@@ -743,7 +743,17 @@ the keyboard, that the window is at 100% zoom and that the log holds
 no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
 `target/android-test/` (on a failure also `failure-tree.json`, what was on
-screen). It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
+screen).
+
+Around those steps `testing/android_share.py` walks
+[sharing, links and pictures](client/sharing.md) with `adb shell am start` and
+Android's own screens (read with `uiautomator`): a share before signing in,
+`icebreak:` links, shared text with the app in the background, one shared
+picture, two from the Files app, addresses of the app's own files (which must
+be turned away), a share and a link with the app closed, the share sheet for a
+message and a picture, the photo picker and the camera app.
+
+It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
 `systemd-run --user` works, is held to 3 GiB of memory (it swaps past that). It is shut down when the
 run ends. The fake reaches the guest through `adb reverse`, and a call's voice,
 which is UDP, over the guest's network to the emulator's name for this machine

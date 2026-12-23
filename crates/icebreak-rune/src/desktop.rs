@@ -194,6 +194,7 @@ impl WindowDesktop for Window {
             Heard::Microphone(_) => self.microphone_answered(),
             // The call screen reads them again as it's drawn.
             Heard::CallAudio => {}
+            Heard::Pictures(files) => self.pictures_taken(files),
         }
     }
 

@@ -161,6 +161,10 @@ impl WindowKeys for Window {
         if self.compact() && self.leaving.take().is_some() {
             return true;
         }
+        // The "Share to" page is over every dialog.
+        if self.cancel_share() {
+            return true;
+        }
         if std::mem::take(&mut self.friends.menu_open) {
             return true;
         }

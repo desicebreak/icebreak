@@ -10,3 +10,4 @@ pub mod link_dialogs;
 pub mod new_thread;
 pub mod picker;
 pub mod plus_menu;
+pub mod share_to;

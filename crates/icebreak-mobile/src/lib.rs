@@ -18,6 +18,8 @@ mod call_state;
 pub mod ios;
 mod phone;
 mod secrets;
+#[cfg(target_os = "android")]
+mod share;
 #[cfg(any(target_os = "android", all(test, unix)))]
 mod tls_keys;
 #[cfg(target_os = "android")]

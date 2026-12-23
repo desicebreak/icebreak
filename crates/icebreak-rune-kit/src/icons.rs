@@ -46,6 +46,7 @@ kit_icons! {
     BULB => "bulb",
     CALENDAR_FILLED => "calendar-filled",
     CALENDAR => "calendar",
+    CAMERA => "camera",
     CAPTION_CLOSE => "caption-close",
     CAPTION_MAX => "caption-max",
     CAPTION_MIN => "caption-min",
@@ -165,6 +166,7 @@ kit_icons! {
     SEARCH => "search",
     SEND => "send-horizontal",
     SETTINGS => "settings",
+    SHARE => "share",
     SHIELD => "shield",
     SHOP => "shop",
     SHUFFLE => "shuffle",
@@ -328,7 +330,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 194, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 196, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);

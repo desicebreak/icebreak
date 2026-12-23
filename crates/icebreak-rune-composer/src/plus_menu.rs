@@ -38,6 +38,7 @@ pub fn offers(w: &Window) -> bool {
 fn offers_more(w: &Window) -> bool {
     let app = &w.client.app;
     !phone_rows(w).is_empty()
+        || pictures(w) && app.state.can_attach()
         || app.can_start_threads()
         || app.can_create_polls()
         || app.can_record_voice_messages()
@@ -46,6 +47,11 @@ fn offers_more(w: &Window) -> bool {
             .selected
             .as_deref()
             .is_some_and(|room| !w.plugin_surface_rows(Surface::Attach, room).is_empty())
+}
+
+/// Whether the system's photo picker and camera app are there.
+fn pictures(w: &Window) -> bool {
+    w.around.desktop().system_pictures()
 }
 
 /// The + was pressed.
@@ -69,6 +75,24 @@ pub fn view(w: &Window) -> El {
             None,
             Some(&icons::FILE),
             |w, _| w.attach_files(Place::Channel),
+        ));
+    }
+    if app.state.can_attach() && pictures(w) {
+        list = list.child(entry(
+            w,
+            "composer/photos",
+            tr("Photos"),
+            None,
+            Some(&icons::IMAGE),
+            |w, _| w.pick_photos(Place::Channel),
+        ));
+        list = list.child(entry(
+            w,
+            "composer/take-photo",
+            tr("Take Photo"),
+            None,
+            Some(&icons::CAMERA),
+            |w, _| w.take_photo(Place::Channel),
         ));
     }
     if app.can_start_threads() {

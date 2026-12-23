@@ -6,7 +6,7 @@
 //! is never copied. The folder is the window's: it goes with the window.
 
 use std::{
-    io,
+    io::{self, Read},
     path::{Path, PathBuf},
     sync::{
         OnceLock,
@@ -34,6 +34,28 @@ impl Staging {
         let mut file = std::fs::File::create(&target)?;
         io::copy(&mut reader, &mut file)?;
         Ok(target)
+    }
+
+    /// A copy of what `handle` holds, of at most `limit` bytes, with the
+    /// bytes it took. What another app shared is copied even when it names a
+    /// path, so a path it chose is never read as ours.
+    pub fn copy_within(&self, handle: &FileHandle, limit: u64) -> io::Result<(PathBuf, u64)> {
+        let target = self.target(handle.name())?;
+        let mut reader = handle.reader()?.take(limit.saturating_add(1));
+        let mut file = std::fs::File::create(&target)?;
+        let copied = io::copy(&mut reader, &mut file);
+        match copied {
+            Ok(bytes) if bytes <= limit => Ok((target, bytes)),
+            other => {
+                drop(file);
+                if let Err(error) = std::fs::remove_file(&target) {
+                    tracing::debug!(%error, "could not remove a file that was left out");
+                }
+                Err(other.err().unwrap_or_else(|| {
+                    io::Error::new(io::ErrorKind::FileTooLarge, "the file is too big")
+                }))
+            }
+        }
     }
 
     /// `bytes` saved as `name` in the folder, which a pasted picture is.
@@ -76,15 +98,38 @@ impl Staging {
     }
 }
 
-/// A file name that stays in its folder: a document provider's name may hold
-/// separators, and may be empty.
-fn safe_name(name: &str) -> String {
-    let name = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+/// The most bytes a file's name keeps, under what file systems take.
+const NAME_BYTES: usize = 180;
+
+/// A file name that stays in its folder: a document provider's name, or one
+/// another app shared, may hold separators, control characters or ones that
+/// turn its text around, and may be empty or longer than a file system takes.
+pub fn safe_name(name: &str) -> String {
+    let name = name.rsplit(['/', '\\']).next().unwrap_or_default();
+    let name: String = name
+        .chars()
+        .filter(|c| {
+            !c.is_control() && !matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
+        .collect();
+    let name = name.trim();
     if name.is_empty() || name == "." || name == ".." {
-        "file".to_owned()
-    } else {
-        name.to_owned()
+        return "file".to_owned();
     }
+    if name.len() <= NAME_BYTES {
+        return name.to_owned();
+    }
+    // Cut before the extension, which says what the file is.
+    let extension = name
+        .rfind('.')
+        .map(|at| &name[at..])
+        .filter(|extension| extension.len() <= 16)
+        .unwrap_or_default();
+    let mut end = NAME_BYTES - extension.len();
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{extension}", &name[..end])
 }
 
 #[cfg(test)]
@@ -124,6 +169,23 @@ mod tests {
         assert!(path.starts_with(staging.root().unwrap()));
         assert_eq!(safe_name(""), "file");
         assert_eq!(safe_name(".."), "file");
+    }
+
+    #[test]
+    fn a_name_is_cut_and_cleaned() {
+        assert_eq!(safe_name("a\u{202e}gpj.exe\n"), "agpj.exe");
+        let long = format!("{}.png", "é".repeat(400));
+        let cut = safe_name(&long);
+        assert!(cut.len() <= NAME_BYTES && cut.ends_with(".png"), "{cut}");
+    }
+
+    #[test]
+    fn a_file_over_the_limit_is_not_kept() {
+        let staging = Staging::default();
+        let handle = FileHandle::from_bytes("big.bin", vec![0; 11]);
+        assert!(staging.copy_within(&handle, 10).is_err());
+        let (path, bytes) = staging.copy_within(&handle, 11).unwrap();
+        assert_eq!((std::fs::metadata(path).unwrap().len(), bytes), (11, 11));
     }
 
     #[test]

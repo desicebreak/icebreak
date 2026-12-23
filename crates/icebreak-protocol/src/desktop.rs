@@ -13,6 +13,7 @@ use crate::{
     chat::Alert,
     keybinds::{Action, Status, Watched},
     runtime::BackgroundRuntime,
+    share::{ShareSheet, Sharing},
 };
 /// What the tray's icon or its menu asks for, or says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,6 +63,10 @@ pub enum Heard {
     Microphone(bool),
     /// Where the call can be heard changed ([`calls::Calls::routes`]).
     CallAudio,
+    /// The files the system's photo picker or camera gave
+    /// ([`Desktop::pick_photos`], [`Desktop::take_photo`]), empty when the
+    /// person chose none; none when they couldn't be got.
+    Pictures(Option<Vec<std::path::PathBuf>>),
 }
 
 /// Hands what the desktop heard to the window's event loop.
@@ -254,6 +259,23 @@ pub trait Desktop: Send + Sync {
     fn calls(&self) -> Option<Arc<dyn calls::Calls>> {
         None
     }
+    /// The share sheet this platform has; menus offer Share where it has one.
+    fn share_sheet(&self) -> ShareSheet {
+        ShareSheet::Absent
+    }
+    /// Shows the share sheet, where [`Desktop::share_sheet`] is
+    /// [`ShareSheet::Own`].
+    fn share(&self, _sharing: Sharing) {}
+    /// Whether there is a system photo picker and a camera app, which a
+    /// phone's + offers.
+    fn system_pictures(&self) -> bool {
+        false
+    }
+    /// Shows the system's photo picker; [`Heard::Pictures`] answers.
+    fn pick_photos(&self) {}
+    /// Opens the system's camera app for one photo; [`Heard::Pictures`]
+    /// answers.
+    fn take_photo(&self) {}
     /// Gives back memory freed with the window.
     fn release_memory(&self) {}
     fn updates(&self) -> Option<&dyn Updates> {

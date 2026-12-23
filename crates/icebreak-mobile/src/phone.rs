@@ -1,12 +1,17 @@
 //! What a phone gives the window in place of a desktop: nothing of the
 //! desktop's, but the permission prompts, which Android's activity shows
-//! (`android.rs`) and answers through the [`Tell`] the window hands over, and
-//! Android's side of a call (`android_call.rs`). iOS shows its own prompt
-//! when the microphone is first opened, and has nothing for a call yet.
+//! (`android.rs`) and answers through the [`Tell`] the window hands over, the
+//! share sheet, and on Android the system's photo picker and camera app
+//! (`share.rs`) and its side of a call (`android_call.rs`). iOS shows its own
+//! prompt when the microphone is first opened, Rune shows its share sheet,
+//! and it has nothing for a call yet.
 
 use std::sync::{Mutex, PoisonError};
 
-use icebreak_protocol::desktop::{Desktop, Tell};
+use icebreak_protocol::{
+    desktop::{Desktop, Tell},
+    share::{ShareSheet, Sharing},
+};
 
 /// The window's ear, for the answer to a prompt. The newest window's: Android
 /// makes another with each new activity of the same process.
@@ -20,6 +25,12 @@ pub fn tell(heard: icebreak_protocol::desktop::Heard) {
     if let Some(tell) = tell {
         tell(heard);
     }
+}
+
+/// Hands the window the files the picker or the camera gave.
+#[cfg(target_os = "android")]
+pub fn pictures_taken(files: Option<Vec<std::path::PathBuf>>) {
+    tell(icebreak_protocol::desktop::Heard::Pictures(files));
 }
 
 /// The phone: no tray, updates or second instance, and a microphone that
@@ -41,6 +52,37 @@ impl Desktop for Phone {
     fn ask_microphone(&self) {
         #[cfg(target_os = "android")]
         crate::android::ask_microphone();
+    }
+
+    fn share_sheet(&self) -> ShareSheet {
+        if cfg!(target_os = "android") {
+            ShareSheet::Own
+        } else if cfg!(target_os = "ios") {
+            ShareSheet::Window
+        } else {
+            ShareSheet::Absent
+        }
+    }
+
+    fn share(&self, sharing: Sharing) {
+        #[cfg(target_os = "android")]
+        crate::share::send(sharing);
+        #[cfg(not(target_os = "android"))]
+        let _ = sharing;
+    }
+
+    fn system_pictures(&self) -> bool {
+        cfg!(target_os = "android")
+    }
+
+    fn pick_photos(&self) {
+        #[cfg(target_os = "android")]
+        crate::share::pick_photos();
+    }
+
+    fn take_photo(&self) {
+        #[cfg(target_os = "android")]
+        crate::share::take_photo();
     }
 
     #[cfg(target_os = "android")]

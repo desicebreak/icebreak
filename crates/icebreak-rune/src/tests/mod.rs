@@ -48,6 +48,7 @@ mod name_fonts;
 mod peek;
 mod people;
 mod permissions;
+mod phone_share;
 mod picker;
 #[cfg(feature = "plugins")]
 mod plugin_column;
