@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
 # Runs Icebreak on a headless Android emulator against testing/fake_discord.ts:
 # sign in with the test token, open a server, send a message, press Back,
-# reopen the app, play a video.
+# reopen the app, play a video. Then Matrix, against the homeserver of
+# scripts/test-stack where it runs, and Fluxer, against testing/fake_fluxer.ts
+# (testing/android_networks.py).
 # Usage: scripts/test-android [--apk PATH] [--out DIR]
 # Without --apk it first builds the test APK (scripts/build-android --test
-# x86_64). Screenshots, report.json and the logs go to target/android-test/.
+# x86_64). Screenshots, report.json and the logs go to target/android-test/,
+# and those of Matrix and Fluxer to networks/ inside it.
 # Needs KVM and 5 GiB of free memory; the emulator is held to 3 GiB of it and is
 # shut down when the run ends. See docs/building.md#android.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 apk=
-rest=()
+out=target/android-test
 while [[ $# -gt 0 ]]; do
   case $1 in
     --apk) apk=${2:?--apk needs a path}; shift 2 ;;
-    --out) rest+=(--out "${2:?--out needs a folder}"); shift 2 ;;
+    --out) out=${2:?--out needs a folder}; shift 2 ;;
     *) echo "usage: scripts/test-android [--apk PATH] [--out DIR]" >&2; exit 2 ;;
   esac
 done
@@ -24,5 +27,6 @@ if [[ -z $apk ]]; then
   scripts/build-android --test x86_64
   apk=$(ls -t dist/android/*-android-x86_64-test.apk | head -1)
 fi
-exec nix develop path:./nix#android-emulator --command \
-  python3 testing/android_session.py --apk "$apk" "${rest[@]}"
+exec nix develop path:./nix#android-emulator --command bash -ec '
+  python3 testing/android_session.py --apk "$0" --out "$1"
+  python3 testing/android_networks.py --apk "$0" --out "$1/networks"' "$apk" "$out"
