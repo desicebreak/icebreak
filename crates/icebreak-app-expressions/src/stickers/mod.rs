@@ -341,6 +341,7 @@ impl StickersActions for Application {
         }
         #[cfg(not(feature = "plugins"))]
         let _ = locked;
+        effects.extend(self.show_present_of(&room));
         effects.push(Effect::Backend(Command::Expressions(
             ExpressionCommand::SendSticker {
                 room,

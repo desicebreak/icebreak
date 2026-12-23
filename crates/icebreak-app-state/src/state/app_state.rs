@@ -353,6 +353,9 @@ pub struct AppState {
     /// Changes each time the timeline should bring [`Self::first_unread`]
     /// to its top: once when it's found, and on [`Action::JumpToUnread`].
     pub unread_jump: u64,
+    /// Changes each time the timeline should go to its end: on
+    /// [`Action::JumpToPresent`], and as a message is sent from here.
+    pub present_jump: u64,
     /// The newest message of the selected room is in view, with the window
     /// in front, as [`Action::Reading`] says; a Discord channel is read only
     /// then, as Discord's client reads it.

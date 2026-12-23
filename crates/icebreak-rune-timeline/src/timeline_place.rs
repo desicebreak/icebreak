@@ -7,7 +7,6 @@
 use std::time::Duration;
 
 use icebreak_app_state::{Action, OverlayAction};
-use icebreak_model::chat::Delivery;
 use icebreak_rune_kit::{window::Window, window_mobile::Pane};
 use rune::{El, ScrollPos, Tx};
 
@@ -155,16 +154,8 @@ impl WindowTimelinePlace for Window {
                 jumped = true;
             }
         }
-        let newest = state.messages.last();
-        if place.newest.as_deref() != newest.map(|message| message.item.as_str()) {
-            place.newest = newest.map(|message| message.item.clone());
-            // One's own message on its way shows, wherever the view was. One
-            // sent from another device comes as sent, and leaves the view.
-            place.to_end |= newest.is_some_and(|message| {
-                message.own && !matches!(message.delivery, Delivery::Sent | Delivery::Failed)
-            });
-        }
-        if std::mem::take(&mut place.to_end) {
+        if place.present_jump != state.present_jump {
+            place.present_jump = state.present_jump;
             tx.scroll_to_bottom_instant(KEY);
             jumped = true;
         }
