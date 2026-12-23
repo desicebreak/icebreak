@@ -41,7 +41,8 @@ foreground service kept the process.
 - `android/src/main/java/dev/rune/RuneView.kt`: `detachForBackground` parks
   without the watchdog a configuration change has; `takeBackgroundHost`,
   `destroyBackgroundHost` and `pumpBackgroundHost` claim it, end it, and run
-  what `AppHandle::update` queued for it.
+  what `AppHandle::update` queued for it. Parking runs that once itself, for
+  what was queued as the view went.
 - `src/platform/android/host/jni.rs`: `nativePumpParked`, as a parked runtime
   has no view for its waker to post to.
 

@@ -54,7 +54,7 @@
          return when (event.action) {
              KeyEvent.ACTION_DOWN -> dispatchKeyDown(event)
              KeyEvent.ACTION_UP -> dispatchKeyUp(event)
-@@ -2879,6 +2888,20 @@
+@@ -2879,6 +2888,23 @@
          nativeConfigureInspectSocket(endpoint)
      }
  
@@ -69,18 +69,23 @@
 +        val token = nativeDetachForConfigChange()
 +        parkedHostToken = 0L
 +        backgroundToken = token
++        // What was queued as the view went lost its wake with it. Posted, so
++        // the activity's onDestroy finishes first.
++        if (token != 0L) Handler(Looper.getMainLooper()).post { pumpBackgroundHost() }
 +        return token != 0L
 +    }
 +
      fun onDestroy() {
          destroyed = true
          if (detached) return
-@@ -3241,6 +3264,37 @@
+@@ -3241,6 +3267,39 @@
  
          @JvmStatic
          private external fun nativeDestroyParked(token: Long): Boolean
 +
-+        // Icebreak: the host parked by [detachForBackground]; main thread's.
++        // Icebreak: the host parked by [detachForBackground]. Written on the
++        // main thread; [hostInBackground] reads it from any.
++        @Volatile
 +        private var backgroundToken: Long = 0L
 +
 +        /** Icebreak: whether a runtime runs with no activity. Any thread may ask. */

@@ -126,3 +126,21 @@ fn a_tapped_notification_leaves_settings_for_its_conversation() {
     assert!(!runtime.state.settings.open);
     assert!(runtime.state.around.phone.opening.is_none());
 }
+
+#[test]
+fn only_discord_is_asked_for_a_conversation_no_list_has_yet() {
+    let mut runtime = preview();
+    runtime.state.client.app.state.discord_mut().online = true;
+    // Matrix may still be signing in as Discord is already online.
+    let room = "!later:example.org";
+    runtime.state.open_notified(room.to_owned());
+    assert!(runtime.state.around.phone.opening.is_some());
+    let mut listed = (*runtime.state.client.state().rooms[0]).clone();
+    listed.id = room.to_owned();
+    runtime.state.client.app.state.rooms.push(Arc::new(listed));
+    runtime.state.open_waiting();
+    assert!(runtime.state.around.phone.opening.is_none());
+    // A thread of Discord's needs no list.
+    runtime.state.open_notified("discord:1".to_owned());
+    assert!(runtime.state.around.phone.opening.is_none());
+}

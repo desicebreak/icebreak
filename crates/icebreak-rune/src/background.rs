@@ -132,6 +132,8 @@ impl WindowBackground for Window {
             // What's on screen stays, so coming back draws at once.
             self.give_memory_back();
             icebreak_memory::release_heap();
+            // What arrived just before, whose wake went with the window.
+            self.quiet_poll(tx);
         }
         self.sync_background();
     }
@@ -177,9 +179,11 @@ impl WindowBackground for Window {
             return;
         };
         let state = self.client.state();
-        // A thread no list has opens once Discord can be asked for it.
+        // A thread no list has opens once Discord can be asked for it; another
+        // network's conversation waits until its list has it.
         let listed = state.rooms.iter().any(|listed| listed.id == *room);
-        if !listed && !state.discord().online {
+        let askable = Network::of(room) == Network::Discord && state.discord().online;
+        if !listed && !askable {
             if since.elapsed() > OPENING {
                 self.around.phone.opening = None;
             }

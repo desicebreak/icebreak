@@ -2899,6 +2899,9 @@ open class RuneView @JvmOverloads constructor(
         val token = nativeDetachForConfigChange()
         parkedHostToken = 0L
         backgroundToken = token
+        // What was queued as the view went lost its wake with it. Posted, so
+        // the activity's onDestroy finishes first.
+        if (token != 0L) Handler(Looper.getMainLooper()).post { pumpBackgroundHost() }
         return token != 0L
     }
 
@@ -3265,7 +3268,9 @@ open class RuneView @JvmOverloads constructor(
         @JvmStatic
         private external fun nativeDestroyParked(token: Long): Boolean
 
-        // Icebreak: the host parked by [detachForBackground]; main thread's.
+        // Icebreak: the host parked by [detachForBackground]. Written on the
+        // main thread; [hostInBackground] reads it from any.
+        @Volatile
         private var backgroundToken: Long = 0L
 
         /** Icebreak: whether a runtime runs with no activity. Any thread may ask. */
