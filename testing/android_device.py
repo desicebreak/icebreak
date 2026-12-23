@@ -360,8 +360,9 @@ class Device:
             element = self.find(match)
             if element and element['rect'] and self.bottom(element) < HEIGHT * above:
                 return element
+            # Refused where the software GPU stalls for seconds; the next round swipes again.
             self.shell('input', 'swipe', str(WIDTH // 2), str(HEIGHT * 3 // 5), str(WIDTH // 2),
-                       str(HEIGHT // 5), '400')
+                       str(HEIGHT // 5), '400', check=False)
 
         return until(what, shown, seconds, 1.5)
 
