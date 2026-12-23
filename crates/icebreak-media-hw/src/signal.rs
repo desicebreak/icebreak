@@ -30,6 +30,33 @@ const UNSPECIFIED: i32 = 2;
 const FULL: i32 = 2;
 
 impl Signal {
+    /// A video file's colours, of a picture `height` rows tall: as the file
+    /// says, and BT.709 for HD and BT.601 below it where it names no matrix,
+    /// as the CPU's decoder draws it. HDR is taken as a stream's is.
+    #[cfg(any(target_os = "linux", test))]
+    pub(crate) fn file_color(&self, height: u32, before: Option<Color>) -> Color {
+        if matches!(self.transfer, PQ | HLG) {
+            return self.color(before);
+        }
+        let wide = self.primaries == PRIMARIES_BT2020;
+        Color {
+            matrix: match self.matrix {
+                1 => Matrix::Bt709,
+                9 | 10 => Matrix::Bt2020,
+                UNSPECIFIED if height >= 720 => Matrix::Bt709,
+                _ => Matrix::Bt601,
+            },
+            transfer: Transfer::Bt709,
+            gamut: if wide { Gamut::Bt2020 } else { Gamut::Bt709 },
+            range: if self.range == FULL {
+                Range::Full
+            } else {
+                Range::Limited
+            },
+            peak_nits: None,
+        }
+    }
+
     /// The picture's colours. 8-bit SDR streams are taken as
     /// [`Color::BT601`] whatever they say, as Discord's always were. HDR and
     /// 10-bit ones are taken at their word. `before` is the picture before:
@@ -101,6 +128,30 @@ mod tests {
             };
             assert_eq!(signal.color(None), Color::BT601);
         }
+    }
+
+    #[test]
+    fn a_files_colours_are_its_own() {
+        let said = |matrix, range| Signal {
+            matrix,
+            range,
+            transfer: 1,
+            primaries: UNSPECIFIED,
+            ..Signal::default()
+        };
+        assert_eq!(said(1, 1).file_color(90, None).matrix, Matrix::Bt709);
+        assert_eq!(said(6, 1).file_color(1080, None).matrix, Matrix::Bt601);
+        assert_eq!(
+            said(UNSPECIFIED, 1).file_color(720, None).matrix,
+            Matrix::Bt709
+        );
+        assert_eq!(
+            said(UNSPECIFIED, 1).file_color(480, None).matrix,
+            Matrix::Bt601
+        );
+        assert_eq!(said(1, FULL).file_color(720, None).range, Range::Full);
+        assert_eq!(said(1, 1).file_color(720, None).range, Range::Limited);
+        assert_eq!(pq().file_color(1080, None), pq().color(None));
     }
 
     #[test]

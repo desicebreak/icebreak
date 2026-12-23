@@ -265,6 +265,7 @@ fn perform(
             speakers,
             volume,
             audio,
+            gpu,
         } => {
             let writer = frames_at(&frames)?;
             report(Report::Ready);
@@ -277,6 +278,7 @@ fn perform(
                 audio,
                 speakers,
                 volume,
+                gpu: video_gpu(gpu),
             };
             crate::video_player::play(job, writer, controls, stop, report)
         }
@@ -293,4 +295,21 @@ fn perform(
         // Served by `serve`, whose input carries the cameras' frames.
         Job::Cameras { .. } => Err(anyhow!("cameras decode only in a worker process on Linux")),
     }
+}
+
+/// The GPU a video file decodes on, with the socket the window handed this
+/// worker.
+#[cfg(target_os = "linux")]
+fn video_gpu(target: Option<GpuTarget>) -> Option<crate::video_player::VideoGpu> {
+    let target = target?;
+    Some(crate::video_player::VideoGpu {
+        node: icebreak_media_hw::linux::RenderNode::at(&target.node),
+        importable: target.importable,
+        sender: icebreak_media_hw::linux::FrameSender::from_env()?,
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+fn video_gpu(_: Option<GpuTarget>) -> Option<crate::video_player::VideoGpu> {
+    None
 }

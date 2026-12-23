@@ -80,6 +80,10 @@ pub enum Job {
         volume: f32,
         #[serde(default)]
         audio: bool,
+        /// The GPU to decode the pictures on where it can, sending them
+        /// over the socket the window handed the worker (Linux).
+        #[serde(default)]
+        gpu: Option<GpuTarget>,
     },
     /// Decodes a call's cameras on the GPU `gpu` names, each picture sent
     /// to the window over the socket it handed the worker, as the stream of

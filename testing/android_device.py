@@ -40,6 +40,7 @@ LIMIT = '3G'
 # No emulator is booted with less than this much memory free.
 FLOOR_MIB = 5 * 1024
 INSPECT = 'icebreak-inspect'
+KEY_A, KEY_CTRL = 29, 113
 KEY_BACK, KEY_HOME, KEY_ENTER, KEY_SHIFT = 4, 3, 66, 59
 KEY_SLEEP, KEY_WAKEUP = 223, 224
 # The emulator's name, in the guest, for this machine's loopback.

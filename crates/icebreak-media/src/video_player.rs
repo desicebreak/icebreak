@@ -11,6 +11,9 @@
 //! back. The clock is the system's, held while there's nothing to play, as
 //! when the download falls behind.
 //!
+//! On Linux, a video's pictures decode on the GPU the window draws on where it
+//! can ([`pictures`]), and reach the window as DMA-BUFs.
+//!
 //! On Android the decoder is the phone's own (`android`, reading files through
 //! `demux`): pictures stay on the GPU, and while nothing shows them the codecs
 //! are let go of and playing waits.
@@ -38,7 +41,7 @@ use icebreak_model::frames::Writer;
 
 use crate::{
     stream_worker::{Control, Report},
-    video::{Next, Source, Video, fit},
+    video::{Source, Video, fit},
 };
 
 /// Whether video files play here: iOS has no video decoder yet, so only
@@ -52,7 +55,10 @@ mod decode;
 #[cfg(any(target_os = "android", test))]
 mod demux;
 mod download;
+mod pictures;
 mod player;
+#[cfg(target_os = "linux")]
+mod screen;
 
 pub use decode::Resampler;
 use decode::{decode, play_sound};
@@ -61,6 +67,11 @@ pub use download::Progress;
 pub(crate) use download::Ranges;
 use player::{Opened, Picture, Shared, Sound};
 pub use player::{Playing, play};
+#[cfg(target_os = "linux")]
+pub use screen::VideoGpu;
+/// Elsewhere no video file decodes on a GPU here.
+#[cfg(not(target_os = "linux"))]
+pub enum VideoGpu {}
 
 /// What the sound plays at: 48 kHz stereo, as Icebreak's other sound does.
 const RATE: u32 = 48_000;

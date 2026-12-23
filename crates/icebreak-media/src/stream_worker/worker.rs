@@ -233,6 +233,9 @@ impl Worker {
             path,
             writer,
         } = transport.pictures(held.0, held.1)?;
+        // Its pictures decode on the GPU the window draws on where they can.
+        let display = icebreak_media_hw::display::get().filter(|d| d.gpu && frame.is_some());
+        let gpu = window_gpu(&transport, display, &frames)?;
         let job = Job::Play {
             file,
             size,
@@ -242,8 +245,9 @@ impl Worker {
             speakers,
             volume,
             audio: frame.is_none(),
+            gpu: gpu.as_ref().map(|(target, _)| target.clone()),
         };
-        let (worker, reports) = Self::launch(transport, job, writer, None)?;
+        let (worker, reports) = Self::launch(transport, job, writer, gpu)?;
         Ok((worker, frames, reports))
     }
 

@@ -12,6 +12,10 @@ use std::{
 use anyhow::{Context, Result, bail};
 
 pub use crate::decoders::fit;
+#[cfg(target_os = "linux")]
+mod packets;
+#[cfg(target_os = "linux")]
+pub(crate) use packets::Decodable;
 #[cfg(any(target_os = "android", target_os = "ios", test))]
 mod phone;
 use icebreak_model::chat::{AnimationReader, Picture, Pixels};
@@ -65,6 +69,10 @@ const SEEK_SIZE: c_int = 0x10000;
 
 /// video.c's `SOUND_ONLY`: a file's sound, without pictures.
 const SOUND_ONLY: c_int = 2;
+
+/// video.c's `MAY_PACKET`: the caller can decode pictures' packets itself.
+#[cfg(target_os = "linux")]
+const MAY_PACKET: c_int = 4;
 
 /// How much of a video becomes an animation; the rest is left out.
 const ANIMATION_MS: u64 = 60_000;
@@ -148,6 +156,8 @@ pub enum Next {
     Picture(Option<u64>),
     /// Sound, which [`Video::sound`] gives, starting at this time.
     Sound(Option<u64>),
+    /// A picture's packet, for the caller to decode, once it asked to.
+    Packet,
     End,
 }
 
@@ -259,7 +269,7 @@ impl<'a> Video<'a> {
         match self.next(false)? {
             Some(Next::Sound(time)) => Ok(Some(time)),
             None | Some(Next::End) => Ok(None),
-            Some(Next::Picture(_)) => {
+            Some(Next::Picture(_) | Next::Packet) => {
                 bail!("the video decoder returned a picture in audio-only mode")
             }
         }
@@ -283,6 +293,7 @@ impl<'a> Video<'a> {
             2 => Ok(Some(Next::Sound(time))),
             0 => Ok(Some(Next::End)),
             3 => Ok(None),
+            4 => Ok(Some(Next::Packet)),
             -2 => bail!("the video's pictures are in a format Icebreak doesn't show"),
             _ => bail!("could not decode the video ({got})"),
         }
@@ -397,7 +408,7 @@ pub(crate) fn decode_kept_animation(
     loop {
         let time = match video.decode() {
             Ok(Next::Picture(time)) => time,
-            Ok(Next::Sound(_)) => continue,
+            Ok(Next::Sound(_) | Next::Packet) => continue,
             Ok(Next::End) => {
                 ended = true;
                 break;
@@ -465,7 +476,7 @@ pub(crate) fn frames(
                     video.picture(&mut rgba, width, height).ok()?;
                     return Some(rgba);
                 }
-                Next::Sound(_) => {}
+                Next::Sound(_) | Next::Packet => {}
                 Next::End => return None,
             }
         }

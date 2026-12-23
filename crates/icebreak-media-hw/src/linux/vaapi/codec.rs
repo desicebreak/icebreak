@@ -21,7 +21,19 @@ unsafe extern "C" {
         height: c_int,
         fps: c_int,
         kbps: c_int,
+        parameters: *const c_void,
     ) -> c_int;
+    fn ice_va_send(codec: *mut c_void, packet: *const c_void) -> c_int;
+    fn ice_va_receive(
+        codec: *mut c_void,
+        frame: *mut *mut c_void,
+        surface: *mut u32,
+        dims: *mut u32,
+        changed: *mut c_int,
+        signal: *mut Signal,
+        pts: *mut i64,
+    ) -> c_int;
+    fn ice_va_flush(codec: *mut c_void);
     fn ice_va_close(codec: *mut c_void);
     fn ice_va_release(frame: *mut c_void);
     fn ice_va_decode(
@@ -61,6 +73,16 @@ pub(super) struct Picture {
     _frame: Frame,
 }
 
+/// What a file's decoder gives next.
+pub(super) enum Received {
+    /// A picture, with its time in the packets' units.
+    Picture(Picture, i64),
+    /// It wants a packet first.
+    NeedsPacket,
+    /// Every picture is out, after [`Codec::send`] with none.
+    Drained,
+}
+
 struct Frame {
     raw: *mut c_void,
     _display: Rc<Display>,
@@ -86,6 +108,38 @@ impl Codec {
         fps: u32,
         kbps: u32,
     ) -> Result<Self> {
+        // SAFETY: a stream's decoder and an encoder take no parameters.
+        unsafe { Self::open_with(display, name, (w, h), fps, kbps, ptr::null()) }
+    }
+
+    /// A video file's decoder, set up by its `parameters`, which gives every
+    /// picture in display order with its time.
+    ///
+    /// # Safety
+    ///
+    /// `parameters` must point to a live `AVCodecParameters`, of the FFmpeg
+    /// this crate links.
+    pub(super) unsafe fn open_file(
+        display: Rc<Display>,
+        name: &CStr,
+        parameters: *const c_void,
+    ) -> Result<Self> {
+        ensure!(!parameters.is_null(), "a video without parameters");
+        // SAFETY: the caller's.
+        unsafe { Self::open_with(display, name, (0, 0), 0, 0, parameters) }
+    }
+
+    /// # Safety
+    ///
+    /// `parameters` is null or a live `AVCodecParameters`.
+    unsafe fn open_with(
+        display: Rc<Display>,
+        name: &CStr,
+        (w, h): (u32, u32),
+        fps: u32,
+        kbps: u32,
+        parameters: *const c_void,
+    ) -> Result<Self> {
         let mut raw = ptr::null_mut();
         ensure!(
             w <= 32768 && h <= 32768 && kbps <= i32::MAX as u32 / 1000,
@@ -103,6 +157,7 @@ impl Codec {
                 h as i32,
                 fps,
                 kbps as i32,
+                parameters,
             )
         };
         check(result, "open").with_context(|| format!("opening {name:?}"))?;
@@ -137,7 +192,68 @@ impl Codec {
         if check(result, "decode")? == 0 {
             return Ok(None);
         }
-        let [w, h, cw, ch] = dims;
+        self.picture(frame, id, dims, changed, signal).map(Some)
+    }
+
+    /// The next packet of a video file, or none to drain the decoder at its
+    /// end.
+    ///
+    /// # Safety
+    ///
+    /// `packet` is null or a live `AVPacket` of the FFmpeg this crate links.
+    pub(super) unsafe fn send(&mut self, packet: *const c_void) -> Result<()> {
+        // SAFETY: the caller's; the shim keeps a reference of its own.
+        let result = unsafe { ice_va_send(self.raw, packet) };
+        if result < 0 {
+            self.check_refused()?;
+        }
+        check(result, "decode")?;
+        Ok(())
+    }
+
+    pub(super) fn receive(&mut self) -> Result<Received> {
+        let mut frame = ptr::null_mut();
+        let (mut id, mut dims, mut changed) = (0, [0; 4], 0);
+        let mut signal = Signal::default();
+        let mut pts = 0;
+        // SAFETY: the shim writes one value to each output pointer, four
+        // dimensions and `signal`, laid out as its struct, with a picture.
+        let result = unsafe {
+            ice_va_receive(
+                self.raw,
+                &mut frame,
+                &mut id,
+                dims.as_mut_ptr(),
+                &mut changed,
+                &mut signal,
+                &mut pts,
+            )
+        };
+        if result < 0 {
+            self.check_refused()?;
+        }
+        Ok(match check(result, "decode")? {
+            0 => Received::NeedsPacket,
+            2 => Received::Drained,
+            _ => Received::Picture(self.picture(frame, id, dims, changed, signal)?, pts),
+        })
+    }
+
+    /// Forgets what the decoder holds, for a move.
+    pub(super) fn flush(&mut self) {
+        // SAFETY: the context is live.
+        unsafe { ice_va_flush(self.raw) }
+    }
+
+    /// The decoded picture of the AVFrame the shim handed over.
+    fn picture(
+        &self,
+        frame: *mut c_void,
+        id: u32,
+        [w, h, cw, ch]: [u32; 4],
+        changed: c_int,
+        signal: Signal,
+    ) -> Result<Picture> {
         let owner = Frame {
             raw: frame,
             _display: self.display.clone(),
@@ -147,13 +263,13 @@ impl Codec {
         surface
             .sync()
             .context("synchronizing the decoded VA surface")?;
-        Ok(Some(Picture {
+        Ok(Picture {
             surface,
             shown: (w, h),
             changed: changed != 0,
             signal,
             _frame: owner,
-        }))
+        })
     }
 
     /// Fails with [`Unsupported`] if the last decode met a kind of video
@@ -212,7 +328,7 @@ impl Codec {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "fixtures"))]
 impl Picture {
     pub(super) fn display(&self) -> &Rc<Display> {
         &self._frame._display

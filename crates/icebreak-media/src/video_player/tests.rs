@@ -100,6 +100,7 @@ fn plays_a_sound_file() {
         audio: true,
         speakers: None,
         volume: 1.0,
+        gpu: None,
     };
     let player = {
         let stop = stop.clone();
@@ -189,6 +190,7 @@ fn plays_a_video_as_it_downloads() {
         audio: false,
         speakers: None,
         volume: 1.0,
+        gpu: None,
     };
     let player = {
         let stop = stop.clone();
@@ -340,7 +342,16 @@ fn sound_keeps_ahead_while_pictures_wait() {
         let shared = Arc::new(Shared::new((80, 80), 1.0, interrupt));
         let decoder = {
             let shared = shared.clone();
-            std::thread::spawn(move || decode(download, true, false, &shared))
+            std::thread::spawn(move || {
+                decode(
+                    download,
+                    true,
+                    false,
+                    #[cfg(target_os = "linux")]
+                    None,
+                    &shared,
+                );
+            })
         };
         let started = Instant::now();
         while shared.lock().pictures.len() < QUEUED_PICTURES {
@@ -489,6 +500,7 @@ fn opens_from_an_index_at_the_end() {
         audio: false,
         speakers: None,
         volume: 1.0,
+        gpu: None,
     };
     let player = {
         let stop = stop.clone();

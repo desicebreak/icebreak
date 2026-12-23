@@ -196,6 +196,7 @@ fn timeline(video: &mut Video<'_>) -> (Vec<u64>, Vec<u64>, usize) {
                 sounds.push(time.unwrap());
                 samples += video.sound().samples.len() / channels;
             }
+            Next::Packet => unreachable!("no GPU asked for packets"),
             Next::End => return (pictures, sounds, samples),
         }
     }

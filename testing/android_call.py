@@ -134,8 +134,14 @@ def press(device, button):
 
 
 def shade(device, name):
-    device.shell('cmd', 'statusbar', 'expand-notifications')
-    device.shot(name, settle=2)
+    def opened():
+        # Android ignores this while the shade is still closing.
+        device.shell('cmd', 'statusbar', 'expand-notifications')
+        time.sleep(2)
+        return device.hang_up_button()
+
+    until('the shade with the call\'s notification', opened, 40, 1)
+    device.shot(name, settle=0)
 
 
 def close_shade(device):
@@ -143,22 +149,28 @@ def close_shade(device):
     time.sleep(1)
 
 
-def in_the_background(device, report):
-    """Home, then the screen locked: the call goes on, and the notification mutes it."""
-    device.key(KEY_HOME)
-    device.shot('home-in-a-call', settle=2)
-    holding(device, 'after Home')
+def microphone_failures(device):
+    """How often the emulator's sound driver gave the system no samples."""
+    return (device.out / 'logcat.txt').read_bytes().count(b'pcm_readi failed')
+
+
+def voice_while_locked(device):
+    """Locks the screen; the voice packets the fake has in 20 s. None is a
+    failure, unless the emulator's microphone was the one to fail."""
     device.key(KEY_SLEEP)
     until('the screen off', lambda: 'mWakefulness=Awake' not in device.shell('dumpsys', 'power'), 20, 1)
+    failures = microphone_failures(device)
     before = heard(device)
     time.sleep(20)
     holding(device, 'with the screen locked')
     state(device, 'still in the call when locked', channel=LOUNGE, self_mute=False)
-    report['voice_packets_while_locked'] = packets = heard(device) - before
-    if not packets:
-        # The emulator's own microphone can fail: the logcat says `pcm_readi failed`.
+    packets = heard(device) - before
+    if not packets and microphone_failures(device) == failures:
         raise Failure('no voice reached the fake while the screen was locked')
+    return packets
 
+
+def mute_from_the_lock_screen(device):
     device.key(KEY_WAKEUP)
     shade(device, 'locked')
     press(device, 'mute')
@@ -167,6 +179,22 @@ def in_the_background(device, report):
     device.shot('muted-from-the-lock-screen', settle=2)
     press(device, 'mute')
     state(device, 'unmuted from the locked screen', self_mute=False)
+
+
+def in_the_background(device, report):
+    """Home, then the screen locked: the call goes on, and the notification mutes it."""
+    device.key(KEY_HOME)
+    device.shot('home-in-a-call', settle=2)
+    holding(device, 'after Home')
+    # Unmuting opens the microphone again, where the emulator's own had failed.
+    for _ in range(3):
+        report['voice_packets_while_locked'] = packets = voice_while_locked(device)
+        mute_from_the_lock_screen(device)
+        if packets:
+            break
+        print('test-android: the emulator\'s microphone failed; opening it again', flush=True)
+    else:
+        raise Failure('the emulator\'s microphone failed three times: no voice while the screen was locked')
     device.shell('wm', 'dismiss-keyguard')
     close_shade(device)
 

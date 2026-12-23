@@ -16,7 +16,7 @@ from pathlib import Path
 import android_share
 from android_background import walk_background
 from android_call import walk_call
-from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
+from android_device import (ACTIVITY, INSPECT, KEY_A, KEY_BACK, KEY_CTRL, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
 
 # The fake's test token, and #general of its server called "Server".
 TOKEN = 'icebreak-test-token'
@@ -36,6 +36,10 @@ def keyboard(device, up=True):
           lambda: device.keyboard_shown() == up, 30, 1)
 
 
+def refused(element):
+    return "accept that token" in (element.get('label') or element.get('text') or '')
+
+
 def sign_in(device):
     device.wait('the sign-in screen', 'signin/card', 180)
     device.shot('sign-in', settle=3)
@@ -46,11 +50,24 @@ def sign_in(device):
     keyboard(device)
     device.shot('token-focused', settle=2)
     above_keyboard(device, 'the token field', 'signin/token')
-    device.type_text(TOKEN)
-    device.shot('token-typed', settle=3)
-    # The on-screen keyboard's Go signs in.
-    device.shell('input', 'tap', *map(str, RETURN_KEY))
-    device.wait('the servers after signing in', 'rail/list', 90)
+    # A slow emulator drops a character now and then: the token is typed again
+    # where the server refused it.
+    for attempt in range(3):
+        if attempt:
+            print('test-android: the token was refused; typing it again', flush=True)
+            keyboard(device)
+            device.chord(KEY_CTRL, KEY_A)
+        device.type_text(TOKEN)
+        device.shot('token-typed', settle=3)
+        # The on-screen keyboard's Go signs in.
+        device.shell('input', 'tap', *map(str, RETURN_KEY))
+        # The refusal before stays on screen until the new try begins.
+        time.sleep(5)
+        if until('the servers after signing in, or a refusal',
+                 lambda: 'in' if device.find('rail/list') else device.find(refused) and 'refused', 90, 1) == 'in':
+            break
+    else:
+        raise Failure('the token was refused three times')
     device.shot('home', settle=3)
 
 

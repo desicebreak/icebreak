@@ -16,6 +16,10 @@ fn main() {
         "no_ffmpeg.c",
         "av1.c",
         "video.c",
+        "video_internal.h",
+        "video_packets.c",
+        "video_picture.c",
+        "video_sound.c",
         "camera.cc",
         "hwenc.c",
         "hwenc.h",
@@ -165,7 +169,12 @@ fn main() {
                 .define("ICEBREAK_VPX_DECODER", None);
         }
         _ => {
-            codecs.file("native/decode.c").file("native/video.c");
+            codecs
+                .file("native/decode.c")
+                .file("native/video.c")
+                .file("native/video_packets.c")
+                .file("native/video_picture.c")
+                .file("native/video_sound.c");
         }
     }
     codecs.compile("icebreak_codecs");
