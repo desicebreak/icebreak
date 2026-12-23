@@ -51,7 +51,7 @@ pub fn time_call(w: &mut Window) {
 }
 
 /// `0:42`, `12:05`, or `1:02:03`.
-fn elapsed(time: Duration) -> String {
+pub(super) fn elapsed(time: Duration) -> String {
     let seconds = time.as_secs();
     let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
     if hours > 0 {
@@ -74,16 +74,11 @@ pub fn status(w: &Window) -> &'static str {
     }
 }
 
-/// The dock, while there's a call or what went wrong with the last.
-pub fn view(w: &Window) -> Option<El> {
+/// The signal and what the connection is doing, which open its details once
+/// the call measures it.
+pub(super) fn status_row(w: &Window) -> El {
     let look = &w.look;
-    let state = w.client.state();
-    let voice = &state.voice;
-    let active = voice.active();
-    if !active && voice.error.is_none() {
-        return None;
-    }
-    let ok = ready(voice);
+    let voice = &w.client.state().voice;
     let tone = match voice.phase {
         Phase::Connected => rgb(0x43b581),
         Phase::Disconnected => look.danger,
@@ -119,30 +114,53 @@ pub fn view(w: &Window) -> Option<El> {
             .focusable(true)
             .on_press(|w: &mut Window| open(w, Popup::Link));
     }
+    status
+}
+
+/// Turns noise suppression off and on, in a Discord call. Off shows red, so
+/// it isn't forgotten.
+pub(super) fn noise_button(w: &Window) -> Option<El> {
+    let look = &w.look;
+    if !(w.client.state().voice.active() && discord(w)) {
+        return None;
+    }
+    let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
+    Some(icons::ghost_button(
+        look,
+        "voice/noise",
+        if on {
+            &icons::NOISE_BARS
+        } else {
+            &icons::NOISE_BARS_OFF
+        },
+        if on {
+            tr("Turn off noise suppression")
+        } else {
+            tr("Turn on noise suppression")
+        },
+        (w.tap(32.0), 20.0),
+        if on { look.secondary } else { look.danger },
+        Some(device::toggle_noise),
+    ))
+}
+
+/// The dock, while there's a call or what went wrong with the last.
+pub fn view(w: &Window) -> Option<El> {
+    let look = &w.look;
+    let state = w.client.state();
+    let voice = &state.voice;
+    let active = voice.active();
+    if !active && voice.error.is_none() {
+        return None;
+    }
+    let ok = ready(voice);
     // The status, then noise suppression and Leave voice as icons, as the
     // iced dock had them.
-    let mut top = row().w_full().items_center().child(status);
-    if active && discord(w) {
-        let on = w.prefs.voice.noise_suppression != icebreak_audio::noise::Suppressor::Off;
-        // Off shows red, so it isn't forgotten.
-        top = top.child(icons::ghost_button(
-            look,
-            "voice/noise",
-            if on {
-                &icons::NOISE_BARS
-            } else {
-                &icons::NOISE_BARS_OFF
-            },
-            if on {
-                tr("Turn off noise suppression")
-            } else {
-                tr("Turn on noise suppression")
-            },
-            (32.0, 20.0),
-            if on { look.secondary } else { look.danger },
-            Some(device::toggle_noise),
-        ));
-    }
+    let mut top = row()
+        .w_full()
+        .items_center()
+        .child(w.tapped(status_row(w)))
+        .children(noise_button(w));
     if active {
         let leave = (voice.phase != Phase::Leaving)
             .then_some(|w: &mut Window| w.dispatch(Action::Voice(Command::Leave)));
@@ -151,7 +169,7 @@ pub fn view(w: &Window) -> Option<El> {
             "voice/leave",
             &icons::PHONE_OFF,
             tr("Leave voice"),
-            (32.0, 20.0),
+            (w.tap(32.0), 20.0),
             look.secondary,
             leave,
         ));
@@ -225,13 +243,13 @@ pub fn view(w: &Window) -> Option<El> {
         ));
     }
     if voice.error.is_some() {
-        dock = dock.child(small_button(
+        dock = dock.child(w.tapped(small_button(
             look,
             "voice/dismiss-error",
             tr("Dismiss"),
             Kind::Plain,
             |w| w.dispatch(Action::DismissVoiceError),
-        ));
+        )));
     }
     Some(col().w_full().child(line(look)).child(dock))
 }
@@ -256,8 +274,8 @@ fn detail_line(w: &Window) -> El {
     if voice.room.is_none() {
         return row().child(line);
     }
-    row()
-        .key("voice/dock-room")
+    w.tapped(row().key("voice/dock-room"))
+        .items_center()
         .role("button")
         .label(&voice.name)
         .focusable(true)
@@ -304,7 +322,7 @@ fn sharing_line(w: &Window, sharing: &Sharing) -> El {
             "voice/stop-sharing",
             &icons::SCREEN_SHARE_OFF,
             tr("Stop sharing"),
-            (32.0, 20.0),
+            (w.tap(32.0), 20.0),
             look.secondary,
             Some(|w: &mut Window| w.dispatch(Action::Voice(Command::StopLive))),
         ))
@@ -388,7 +406,8 @@ fn person_row(w: &Window, person: &Participant) -> El {
         ));
     }
     let (user, menu_user) = (person.person.clone(), person.id.clone());
-    line.key(format!("dock/person/{}", person.id))
+    w.tapped(line)
+        .key(format!("dock/person/{}", person.id))
         .role("button")
         .label(&person.user)
         .focusable(true)
@@ -426,7 +445,6 @@ fn signal(look: &Look, quality: Quality) -> (&'static Icon, Color) {
 /// icon each on a line, as the iced dock had them; mute and deafen are the
 /// account card's.
 fn buttons(w: &Window, ok: bool) -> Option<El> {
-    let look = &w.look;
     let voice = &w.client.state().voice;
     let can_share = super::can_share(w);
     let sharing = voice.sharing.is_some();
@@ -437,7 +455,7 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
     if voice.soundboard.is_some() {
         buttons = buttons.child(
             dock_button(
-                look,
+                w,
                 "voice/soundboard",
                 &icons::SOUNDBOARD,
                 tr("Open Soundboard"),
@@ -458,7 +476,7 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
             tr("Turn on camera")
         };
         buttons = buttons.child(dock_button(
-            look,
+            w,
             "voice/camera",
             if on { &icons::VIDEO } else { &icons::VIDEO_OFF },
             label,
@@ -480,7 +498,7 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
             tr("Share your screen")
         };
         buttons = buttons.child(dock_button(
-            look,
+            w,
             "voice/share",
             &icons::SCREEN_SHARE,
             label,
@@ -492,7 +510,7 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
     // lit while it's on.
     let private = w.prefs.streamer.on;
     Some(buttons.child(dock_button(
-        look,
+        w,
         "voice/streamer",
         if private {
             &icons::EYE_OFF
@@ -516,13 +534,14 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
 /// points tall, lit while `on`, greyed without `press`; `label` is its tip
 /// and what a screen reader says.
 fn dock_button(
-    look: &Look,
+    w: &Window,
     key: &str,
     icon: &'static Icon,
     label: &str,
     on: bool,
     press: Press,
 ) -> El {
+    let look = &w.look;
     let ground = if on {
         look.accent.alpha(0.25)
     } else {
@@ -542,7 +561,7 @@ fn dock_button(
         .focusable(enabled)
         .grow(1.0)
         .min_w(0.0)
-        .h(32.0)
+        .h(w.tap(32.0))
         .center()
         .radius(8.0)
         .fill(ground)

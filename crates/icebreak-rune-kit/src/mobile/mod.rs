@@ -23,6 +23,7 @@ use crate::{
 
 pub use bar::{TAP, back, header, tools};
 pub use pages::sections;
+pub use sheet::bottom as bottom_sheet;
 
 /// Records the window's size and insets for this view and for the handlers
 /// that run before the next. Called first by `view::view`.
@@ -87,9 +88,10 @@ pub fn home(w: &Window, piece: fn(&Window) -> El) -> El {
     }
 }
 
-/// The workspace inside the safe area, with the conversation's "more" sheet
-/// over it. The desktop's workspace as it is.
-pub fn frame(w: &Window, workspace: El) -> El {
+/// The workspace inside the safe area, under `bar` (the running call's),
+/// with the conversation's "more" sheet over it. The desktop's workspace as
+/// it is.
+pub fn frame(w: &Window, bar: Option<El>, workspace: El) -> El {
     let layout = w.mobile.layout();
     if !layout.compact {
         return workspace;
@@ -104,7 +106,8 @@ pub fn frame(w: &Window, workspace: El) -> El {
         .pb(bottom)
         .pl(left)
         .fill(w.look.chat)
-        .child(workspace);
+        .children(bar)
+        .child(el().w_full().grow(1.0).min_h(0.0).child(workspace));
     let mut root = el().w_full().h_full().child(page);
     if w.mobile.more_open
         && let Some(tools) = w.mobile.tools.take()

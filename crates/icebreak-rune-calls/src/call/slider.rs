@@ -51,7 +51,7 @@ impl Slider {
             .label(&self.label)
             .focusable(true)
             .w_full()
-            .h(18.0)
+            .h(w.tap(18.0))
             .items_center()
             .on_drag(move |w: &mut Window, d: &mut Drag, _| {
                 let at = (d.x / d.w.max(1.0)).clamp(0.0, 1.0);

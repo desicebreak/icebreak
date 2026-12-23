@@ -72,6 +72,16 @@ impl Window {
         }
     }
 
+    /// `el`, no smaller than a finger's 44 each way on a phone; as it is on
+    /// the desktop.
+    pub fn tapped(&self, el: El) -> El {
+        if self.compact() {
+            el.min_h(TAP).min_w(TAP)
+        } else {
+            el
+        }
+    }
+
     /// What the on-screen keyboard does in a field a message is written in:
     /// sentences start with a capital, and on a phone Return adds a line, as
     /// Discord's phone app does, with a button that sends. A hardware
@@ -222,6 +232,7 @@ impl Window {
             | Action::Open(_)
             | Action::OpenChat(_)
             | Action::Jump(_)
+            | Action::GoToCall
             | Action::JumpInRoom { .. }
             | Action::Overlay(OverlayAction::OpenDmScreen(_))
             | Action::Overlay(OverlayAction::OpenDiscover)

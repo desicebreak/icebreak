@@ -12,6 +12,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
+pub mod bar;
 pub mod corner;
 pub mod details;
 pub mod dm;
@@ -22,6 +23,7 @@ pub mod popups;
 pub mod roster;
 pub mod slider;
 pub mod stage;
+pub mod stage_compact;
 pub mod stage_controls;
 mod stage_layout;
 pub mod stage_view;

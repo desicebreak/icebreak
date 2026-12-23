@@ -39,6 +39,10 @@ fn key(room: &str) -> String {
 
 /// The card of the voice channel the pointer is on.
 pub fn overlay(w: &Window, out: &mut Vec<El>) {
+    // It follows a pointer, and has no room beside a phone's rows.
+    if w.compact() {
+        return;
+    }
     let Some(id) = w.areas.calls.roster.as_deref() else {
         return;
     };

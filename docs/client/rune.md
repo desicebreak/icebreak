@@ -513,8 +513,9 @@ The pages, from the bottom:
 - **A menu** (`crates/icebreak-rune-people/src/menu`) is a sheet from the bottom with the rows across the
   window, 44 points high; a row's submenu replaces the rows under a Back row,
   opened by a press and not by hovering, and Back (Escape) leaves it before it
-  closes the menu. The other popovers (the account card, the server menu, the
-  header's bell, the call popups, the info cards) still open beside what they
+  closes the menu. The call's popups are such sheets too
+  ([calls.md](calls.md#on-a-phone)). The other popovers (the account card, the
+  server menu, the header's bell, the info cards) still open beside what they
   are anchored to.
 
 `view::view` builds the same workspace in both layouts and asks
@@ -554,7 +555,8 @@ voice channel and calling someone included, and recording a voice message
 (`Window::opens_microphone`), wait in `Window::dispatch`, and the mic test in
 `Window::with_microphone`, while `Desktop::ask_microphone` shows the system's
 prompt. They go ahead on `Heard::Microphone`, allowed or not, since the core
-and the Voice page already say when the microphone won't open. The Voice
+and the Voice page already say when the microphone won't open (a phone's call
+screen says it too, [calls.md](calls.md#in-the-background)). The Voice
 page's meter alone asks nothing and waits until it is allowed. Notifications'
 (Android 13 and later) is asked once an account is linked, through
 `rune_notify::request_permission`. `icebreak-mobile` implements the prompt in

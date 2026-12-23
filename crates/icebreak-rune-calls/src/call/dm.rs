@@ -24,6 +24,9 @@ use icebreak_rune_kit::{
 const CALL_HEIGHT: f32 = 380.0;
 const CALL_FOCUSED: f32 = 480.0;
 const INVITE: f32 = 210.0;
+/// A phone's panel while in the call: this much of the room between the
+/// system's bars, so the messages keep the rest.
+const CALL_SHARE: f32 = 0.6;
 /// The incoming call's card.
 const INCOMING_WIDTH: f32 = 300.0;
 
@@ -61,11 +64,14 @@ pub fn panel(w: &Window) -> Option<El> {
     let room = dm_call_shown(w)?;
     let look = &w.look;
     let (body, height) = if voice_here(w) {
-        let focused = w.areas.calls.focus.is_some();
-        (
-            super::stage_view::panel(w),
-            if focused { CALL_FOCUSED } else { CALL_HEIGHT },
-        )
+        let height = if w.compact() {
+            w.card_height(f32::MAX) * CALL_SHARE
+        } else if w.areas.calls.focus.is_some() {
+            CALL_FOCUSED
+        } else {
+            CALL_HEIGHT
+        };
+        (super::stage_view::panel(w), height)
     } else {
         (call_invite(w, room), INVITE)
     };
@@ -114,15 +120,15 @@ fn call_invite(w: &Window, room: &ChatRoom) -> El {
     let id = room.id.clone();
     if incoming {
         let id = id.clone();
-        buttons = buttons.child(icebreak_rune_kit::widgets::small_button(
+        buttons = buttons.child(w.tapped(icebreak_rune_kit::widgets::small_button(
             look,
             "voice/incoming-decline",
             tr("Decline"),
             Kind::Danger,
             move |w| w.dispatch(Action::DeclineCall(id.clone())),
-        ));
+        )));
     }
-    buttons = buttons.child(icebreak_rune_kit::widgets::small_button(
+    buttons = buttons.child(w.tapped(icebreak_rune_kit::widgets::small_button(
         look,
         "voice/incoming-accept",
         if incoming {
@@ -136,7 +142,7 @@ fn call_invite(w: &Window, room: &ChatRoom) -> El {
                 w.dispatch(Action::AcceptCall(id.clone()));
             }
         },
-    ));
+    )));
     col()
         .key("voice/incoming")
         .w_full()
@@ -211,20 +217,20 @@ pub fn incoming_card(w: &Window) -> Option<El> {
             row()
                 .gap(20.0)
                 .pt(6.0)
-                .child(icebreak_rune_kit::widgets::small_button(
+                .child(w.tapped(icebreak_rune_kit::widgets::small_button(
                     look,
                     "voice/incoming-decline",
                     tr("Decline"),
                     Kind::Danger,
                     move |w| w.dispatch(Action::DeclineCall(decline.clone())),
-                ))
-                .child(icebreak_rune_kit::widgets::small_button(
+                )))
+                .child(w.tapped(icebreak_rune_kit::widgets::small_button(
                     look,
                     "voice/incoming-accept",
                     tr("Accept"),
                     Kind::Primary,
                     move |w| w.dispatch(Action::AcceptCall(accept.clone())),
-                )),
+                ))),
         );
     Some(
         col()
@@ -311,14 +317,14 @@ pub fn switch_modal(w: &Window, target: &str) -> El {
                 .w_full()
                 .gap(8.0)
                 .justify_end()
-                .child(button(
+                .child(w.tapped(button(
                     look,
                     "voice/switch-cancel",
                     tr("Cancel"),
                     Kind::Plain,
                     Some(|w| w.dispatch(Action::CancelVoiceSwitch)),
-                ))
-                .child(button(
+                )))
+                .child(w.tapped(button(
                     look,
                     "voice/switch-confirm",
                     if joins {
@@ -328,7 +334,7 @@ pub fn switch_modal(w: &Window, target: &str) -> El {
                     },
                     Kind::Primary,
                     Some(|w| w.dispatch(Action::ConfirmVoiceSwitch)),
-                )),
+                ))),
         );
     col()
         .key("voice/switch-backdrop")

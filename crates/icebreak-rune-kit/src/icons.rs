@@ -27,6 +27,7 @@ macro_rules! kit_icons {
 kit_icons! {
     ACCESSIBILITY => "accessibility",
     APPS => "apps",
+    BLUETOOTH => "bluetooth",
     ARROW_DOWN => "arrow-down",
     ARROW_LEFT => "arrow-left",
     ARROW_RIGHT => "arrow-right",
@@ -329,7 +330,7 @@ mod tests {
 
     #[test]
     fn every_icon_parses_and_draws() {
-        assert_eq!(ALL.len(), 195, "one static for each SVG in assets/icons/ui");
+        assert_eq!(ALL.len(), 196, "one static for each SVG in assets/icons/ui");
         for icon in ALL.iter().copied().chain([&CHEVRON_UP]) {
             assert!(icon.view_box().is_some(), "{} has no viewBox", icon.name);
             let mask = rune::text::icon::icon_coverage(icon, 24);

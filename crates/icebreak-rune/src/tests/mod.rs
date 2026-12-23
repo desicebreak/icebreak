@@ -37,6 +37,7 @@ mod message_keys;
 mod message_lines;
 mod message_prefs;
 mod messages;
+mod mobile_calls;
 mod mobile_fit;
 mod mobile_nav;
 mod mobile_pages;

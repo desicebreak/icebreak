@@ -1575,6 +1575,10 @@ msgstr "Blockierter Benutzer"
 msgid "Blocking {} also removes them as a friend. Their messages show collapsed, and they can't message you."
 msgstr "Wenn du {} blockierst, wird die Freundschaft ebenfalls beendet. Die Nachrichten werden eingeklappt angezeigt, und die Person kann dir nicht schreiben."
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Blurred"
 msgstr "Verschwommen"
@@ -1678,6 +1682,10 @@ msgstr "{} wird angerufen..."
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Calling..."
 msgstr "Rufe an..."
+
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Calls"
+msgstr "Anrufe"
 
 #: crates/icebreak-rune-calls/src/call/roster.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Camera"
@@ -2139,7 +2147,7 @@ msgstr "Mit einem anderen Client verbunden"
 msgid "Connecting to {}'s stream..."
 msgstr "Verbinde mit dem Stream von {}..."
 
-#: crates/icebreak-rune-settings/src/signin/fields.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "Verbindung wird hergestellt ..."
 
@@ -2579,7 +2587,7 @@ msgstr "Datum, Autorentyp und mehr"
 msgid "Day/Month/Year"
 msgstr "Tag/Monat/Jahr"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Ein- und Ausgabe deaktivieren"
 
@@ -2587,7 +2595,7 @@ msgstr "Ein- und Ausgabe deaktivieren"
 msgid "Deafen Members"
 msgstr "Ton und Mikrofon anderer Mitglieder deaktivieren"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
 msgid "Deafened"
 msgstr "Taubgeschaltet"
 
@@ -3070,6 +3078,10 @@ msgstr "Einzelne Töne"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Earlier messages"
 msgstr "Frühere Nachrichten"
+
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Earpiece"
+msgstr "Hörer"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Edit"
@@ -3943,6 +3955,10 @@ msgstr "Hardwarebeschleunigung. Aus zeichnet Icebreak auf dem Prozessor, was etw
 msgid "Headbang"
 msgstr "Headbang"
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Headset"
+msgstr "Headset"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Aufwendige Animationen bleiben statisch. Die übrigen laufen mit bis zu 30 Bildern pro Sekunde und pausieren, wenn Icebreak nicht aktiv ist."
@@ -4178,6 +4194,10 @@ msgstr "Icebreak sucht Spiele unter den laufenden Programmen und nimmt unter Lin
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
 msgstr "Icebreak erkennt Tasten in anderen Apps nicht mehr"
+
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Icebreak may not use the microphone, so others can't hear you. Allow it in the system's settings, then join again."
+msgstr "Icebreak darf das Mikrofon nicht benutzen, deshalb können andere dich nicht hören. Erlaube es in den Systemeinstellungen und tritt dann erneut bei."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4731,6 +4751,10 @@ msgstr "Übersprungene verspätete Bilder:"
 msgid "Lean"
 msgstr "Sparsam"
 
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Leave"
+msgstr "Verlassen"
+
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
 msgstr "„{}“ verlassen"
@@ -4751,7 +4775,7 @@ msgstr "Dieses Konto auf diesem Gerät verlassen."
 msgid "Leave Thread"
 msgstr "Thread verlassen"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "Sprachkanal verlassen"
 
@@ -5419,7 +5443,7 @@ msgstr "Weitere Aktionen"
 msgid "More channels with mentions"
 msgstr "Weitere Kanäle mit Erwähnungen"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "Weitere Optionen"
 
@@ -5491,7 +5515,7 @@ msgstr "Muss eine verifizierte E-Mail-Adresse im Discord-Konto haben."
 msgid "Must have a verified phone on their Discord account."
 msgstr "Muss eine verifizierte Telefonnummer im Discord-Konto haben."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Stummschalten"
 
@@ -5547,7 +5571,7 @@ msgstr "{} stummschalten"
 msgid "Mute, deafen or talk from any app."
 msgstr "Aus jeder App stummschalten, Ton ausschalten oder sprechen."
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
 msgid "Muted"
 msgstr "Stummgeschaltet"
 
@@ -6147,6 +6171,10 @@ msgstr "Benachrichtigungstöne"
 msgid "Notifications"
 msgstr "Benachrichtigungen"
 
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
+msgstr "Benachrichtigungen sind für Icebreak ausgeschaltet, deshalb zeigt ein gesperrtes Telefon keine Taste zum Stummschalten oder Verlassen. Erlaube sie in den Systemeinstellungen."
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "Benachrichtigungen deaktiviert"
@@ -6383,7 +6411,7 @@ msgstr "Link öffnen"
 msgid "Open Server"
 msgstr "Server öffnen"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "Soundboard öffnen"
 
@@ -7341,6 +7369,10 @@ msgstr "Gespeicherte Sitzung erneut versuchen"
 msgid "Return to Icebreak"
 msgstr "Zurück zu Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "Zurück zum Anruf"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "Design zurücksetzen"
@@ -7933,7 +7965,7 @@ msgstr "Teile das Spiel, das du spielst"
 msgid "Share to"
 msgstr "Teilen in"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Bildschirm teilen"
 
@@ -8305,6 +8337,10 @@ msgstr "SOUNDNAME"
 msgid "Sound Name"
 msgstr "Soundname"
 
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Sound output"
+msgstr "Tonausgabe"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Sound set"
 msgstr "Tonset"
@@ -8369,6 +8405,10 @@ msgstr "„Nachricht vorlesen“ ist auf diesem Computer nicht verfügbar."
 msgid "Speak Message needs Speech Dispatcher, which isn't installed or couldn't start."
 msgstr "„Nachricht vorlesen“ benötigt Speech Dispatcher, das nicht installiert ist oder nicht gestartet werden konnte."
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Speaker"
+msgstr "Lautsprecher"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Speaker volume"
 msgstr "Lautsprecherlautstärke"
@@ -8381,7 +8421,7 @@ msgstr "Lautsprecher"
 msgid "Speaking"
 msgstr "Spricht"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "Sprechen ist in diesem Kanal eingeschränkt"
 
@@ -8465,7 +8505,7 @@ msgstr "Wird gestartet"
 msgid "Starting and closing"
 msgstr "Starten und Schließen"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "Kamera wird gestartet ..."
 
@@ -8561,7 +8601,7 @@ msgstr "Nicht mehr zuschauen"
 msgid "Stream"
 msgstr "Stream"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "Stream-Einstellungen"
 
@@ -9533,7 +9573,7 @@ msgstr "Alle ausschalten"
 msgid "Turn all plugins off"
 msgstr "Alle Plugins ausschalten"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "Kamera ausschalten"
 
@@ -9553,7 +9593,7 @@ msgstr "Design deaktivieren"
 msgid "Turn on automatically while sharing screen"
 msgstr "Beim Bildschirmteilen automatisch einschalten"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "Kamera einschalten"
 
@@ -9625,7 +9665,7 @@ msgstr "Sperre aufgehoben"
 msgid "Unblock"
 msgstr "Blockierung aufheben"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Ein- und Ausgabe aktivieren"
 
@@ -9689,7 +9729,7 @@ msgstr "Wird bei Stufe 2 freigeschaltet"
 msgid "Unlocks at Level {}"
 msgstr "Wird bei Stufe {} freigeschaltet"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Stummschaltung aufheben"
 
@@ -10245,7 +10285,7 @@ msgstr "Sprachkanalberechtigungen"
 msgid "VOICE CHANNELS"
 msgstr "SPRACHKANÄLE"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Voice connected"
 msgstr "Sprache verbunden"
 

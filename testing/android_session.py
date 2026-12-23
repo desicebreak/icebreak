@@ -2,8 +2,8 @@
 """The Android smoke run of scripts/test-android: install the test APK on a
 headless emulator, sign in to testing/fake_discord.ts with its token, open a
 server, send messages from the on-screen keyboard and from a hardware one,
-press Back, change the theme, reopen the app and play a video, with a
-screenshot of each step.
+press Back, change the theme, reopen the app, play a video and hold a call with
+the phone locked (android_call.py), with a screenshot of each step.
 """
 import argparse
 import json
@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 import android_share
+from android_call import walk_call
 from android_device import (ACTIVITY, INSPECT, KEY_BACK, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
 
 # The fake's test token, and #general of its server called "Server".
@@ -236,6 +237,10 @@ def walk(device, report):
     open_server(device)
     play_video(device)
     android_share.walk(device)
+    # Last: the call ends with the app swiped away.
+    device.tap(device.wait('the way back', 'mobile/back'))
+    device.tap(device.wait('the server called Server', server_tile))
+    walk_call(device, report)
 
 
 def crashes(device):
@@ -259,6 +264,11 @@ def run(apk, out):
         except Failure:
             (out / 'failure-tree.json').write_text(json.dumps(device.elements(), indent=1))
             device.shot('failure', settle=0)
+            # Android's thread dumps, where "the app isn't responding" says
+            # why. They're root's.
+            device.adb('root', check=False)
+            device.adb('wait-for-device', check=False)
+            device.adb('pull', '/data/anr', str(out / 'anr'), check=False)
             raise
         report['screenshots'] = [str(path) for path in device.shots]
     report['emulator_peak_mib'] = device.peak_mib

@@ -19,7 +19,7 @@ use icebreak_protocol::{
 use rune::Waker;
 use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::uploads::Place as UploadPlace;
+use crate::{call_watch::CallWatch, uploads::Place as UploadPlace};
 
 /// The most events one batch carries, so a burst at sign-in still lets the
 /// window draw between batches.
@@ -34,6 +34,8 @@ pub enum DialogIcon {
 
 pub enum Inbound {
     Events(Vec<Event>),
+    /// Where a phone's newest voice state waits ([`CallWatch`]).
+    Voice(crate::call_watch::Latest),
     /// The backend's events ended: it stopped.
     Stopped,
     /// A picture chosen in the system's file dialog for a server's settings (by local path).
@@ -162,6 +164,7 @@ impl Pump {
         &mut self,
         runtime: &BackgroundRuntime,
         mut events: UnboundedReceiver<Event>,
+        mut calls: Option<CallWatch>,
     ) {
         let Some(waker) = self.waker.clone() else {
             return;
@@ -178,10 +181,19 @@ impl Pump {
                         Err(_) => break,
                     }
                 }
-                if sender.send((generation, Inbound::Events(batch))).is_err() {
+                let voice = calls.as_mut().and_then(|calls| calls.take(&mut batch));
+                let held = voice.is_none() && batch.is_empty();
+                if !batch.is_empty() && sender.send((generation, Inbound::Events(batch))).is_err() {
                     return;
                 }
-                waker();
+                if let Some(voice) = voice
+                    && sender.send((generation, Inbound::Voice(voice))).is_err()
+                {
+                    return;
+                }
+                if !held {
+                    waker();
+                }
             }
             if sender.send((generation, Inbound::Stopped)).is_ok() {
                 waker();
@@ -301,9 +313,19 @@ impl Pump {
                 | Inbound::PluginFile(_) => {
                     return Some(inbound);
                 }
-                Inbound::Events(_) | Inbound::Stopped => self.generation,
+                Inbound::Events(_) | Inbound::Voice(_) | Inbound::Stopped => self.generation,
             };
-            (source == current).then_some(inbound)
+            if source != current {
+                return None;
+            }
+            match inbound {
+                Inbound::Voice(latest) => latest
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .take()
+                    .map(|state| Inbound::Events(vec![Event::Voice(state)])),
+                inbound => Some(inbound),
+            }
         })
     }
 }

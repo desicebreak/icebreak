@@ -725,11 +725,22 @@ on-screen keyboard's Go), opening a server, sending two lines from the
 on-screen keyboard with the send button, sending from a hardware keyboard with
 Shift+Enter and Enter while the on-screen one is up, leaving the channel with
 two presses of Back, choosing the light theme and reopening the app as a new
-activity in the same process, and last playing the fake's video clip, in the
-column and full screen, with the emulator's software decoders, which the run
-allows (its picture stays blank: the emulator's Vulkan can't import a
-decoder's buffers). It checks that the token's field and the composer
-are above the keyboard, that the window is at 100% zoom and that the log holds
+activity in the same process, and playing the fake's video clip, in the column
+and full screen, with the emulator's software decoders, which the run allows
+(its picture stays blank: the emulator's Vulkan can't import a decoder's
+buffers). Last comes a call (`testing/android_call.py`): it joins the fake's
+voice channel, answering the microphone's prompt, unmutes, goes Home and locks
+the screen, mutes and unmutes from the notification, taps it to come back to
+the same activity, takes a phone call, leaves from the notification, joins
+again and swipes the app away. During the call it
+checks with `dumpsys` that the service (of the microphone's type), the
+notification, the wake and Wi-Fi locks, the communication mode, the audio focus
+and a playing voice stream are held, and after leaving each way that none is,
+and that voice still reaches the fake while the screen is locked. It
+taps the notification's buttons by the red Hang up's colour, since
+`uiautomator` can't read a shade with a call's ticking clock. It checks that
+the token's field and the composer are above
+the keyboard, that the window is at 100% zoom and that the log holds
 no crash, and writes a screenshot of each step,
 `report.json`, the logcat, the fake's log and the emulator's to
 `target/android-test/` (on a failure also `failure-tree.json`, what was on
@@ -745,8 +756,13 @@ message and a picture, the photo picker and the camera app.
 
 It needs KVM and 5 GiB of free memory; the guest has 1.25 GiB and, where
 `systemd-run --user` works, is held to 3 GiB of memory (it swaps past that). It is shut down when the
-run ends. The guest's Wi-Fi and data are off and the fake reaches it through
-`adb reverse`, so nothing leaves the machine.
+run ends. The fake reaches the guest through `adb reverse`, and a call's voice,
+which is UDP, over the guest's network to the emulator's name for this machine
+(`10.0.2.2`, which the fake is told to announce with `--voice-address`). A
+firewall in the guest (the run takes root to set it, then drops it, as Android
+passes no file's read grant on from root) rejects everything but
+loopback and UDP to that address, so nothing leaves the machine. The emulator
+runs without sound: the run shows the voice connection, not anything heard.
 
 `scripts/build-android --test` makes that APK, named `-test`: the manifest is
 made debuggable and Rune's `tooling` feature is on. `IcebreakActivity` takes
@@ -762,7 +778,20 @@ in it at all.
 CI type-checks the Android crates for aarch64 (`scripts/check-android
 aarch64`) after Clippy, on the same runner. It doesn't run the emulator.
 
-What isn't there yet: the app does nothing in the
+A call goes on in the background and behind a locked screen
+([calls](client/calls.md#in-the-background)): `CallService.kt` is its
+foreground service and `CallAudio.kt` its audio, driven by
+`src/android_call.rs`. cpal can't say what its AAudio streams are for, so the
+library is linked with `--wrap=AAudioStreamBuilder_openStream`, and
+`src/voice_streams.rs` marks the streams a call opens as voice communication.
+
+A process has about 128 `pthread_key_t`s, Rust takes one for each
+`thread_local!` on Android, and a call with the microphone open passed that,
+which aborts the app (`out of TLS keys`). So the library is linked with
+`--wrap` for the four `pthread_key` calls (`build.rs`), and `src/tls_keys.rs`
+keeps every key made in it, Rust's and libwebrtc's, in one of the system's.
+
+What isn't there yet: outside a call the app does nothing in the
 background. Logins are kept in the Android Keystore through Rune's credential
 store (`docs/sessions.md`), which is part of Rune's `desktop-shell` feature, so
 a phone's build keeps that on; the lean feature set leaves out the rest.

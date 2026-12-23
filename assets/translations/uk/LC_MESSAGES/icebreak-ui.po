@@ -1577,6 +1577,10 @@ msgstr "Заблокований користувач"
 msgid "Blocking {} also removes them as a friend. Their messages show collapsed, and they can't message you."
 msgstr "Блокування {} також видаляє їх як друга. Їхні повідомлення згорають, і вони не можуть вам повідомляти."
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
 #: crates/icebreak-rune-settings/src/settings/theme/window_look.rs
 msgid "Blurred"
 msgstr "Розмите"
@@ -1680,6 +1684,10 @@ msgstr "Проводиться дзвінок до {}..."
 #: crates/icebreak-rune-calls/src/call/stage.rs
 msgid "Calling..."
 msgstr "Виклик..."
+
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Calls"
+msgstr "Виклики"
 
 #: crates/icebreak-rune-calls/src/call/roster.rs crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Camera"
@@ -2141,7 +2149,7 @@ msgstr "Підключено до іншого клієнта"
 msgid "Connecting to {}'s stream..."
 msgstr "Підключення до потоку {}..."
 
-#: crates/icebreak-rune-settings/src/signin/fields.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-settings/src/signin/fields.rs
 msgid "Connecting..."
 msgstr "Підключення..."
 
@@ -2581,7 +2589,7 @@ msgstr "дати, тип автора та інше"
 msgid "Day/Month/Year"
 msgstr "День/місяць/рік"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Deafen"
 msgstr "Вимкнути звук"
 
@@ -2589,7 +2597,7 @@ msgstr "Вимкнути звук"
 msgid "Deafen Members"
 msgstr "Вимикати повідомлення для членів"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs
 msgid "Deafened"
 msgstr "Звук вимкнено"
 
@@ -3072,6 +3080,10 @@ msgstr "Кожен звук"
 #: crates/icebreak-rune-timeline/src/timeline_edges.rs
 msgid "Earlier messages"
 msgstr "Ранні повідомлення"
+
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Earpiece"
+msgstr "Розмовний динамік"
 
 #: crates/icebreak-rune-server-admin/src/server_settings/roles/list.rs crates/icebreak-rune-server-admin/src/server_settings/soundboard.rs crates/icebreak-rune-server-admin/src/server_settings/stickers.rs crates/icebreak-rune-settings/src/settings/account.rs crates/icebreak-rune-settings/src/settings/games.rs crates/icebreak-rune-settings/src/settings/theme/appearance.rs crates/icebreak-rune-timeline/src/actions.rs
 msgid "Edit"
@@ -3947,6 +3959,10 @@ msgstr "Акселерація обладнання. Вимкнено, Icebreak 
 msgid "Headbang"
 msgstr "Головний удар"
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Headset"
+msgstr "Гарнітура"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Heavy animations stay still, the rest run at up to 30 frames a second and pause while Icebreak isn't focused."
 msgstr "Вагомі анімації залишаються статичними, решта працюють зі швидкістю до 30 кадрів на секунду і призупиняються, коли Icebreak не фокусується."
@@ -4182,6 +4198,10 @@ msgstr "Icebreak шукає ігри серед запущених програ�
 #: src/keybinds/hooks.rs
 msgid "Icebreak lost the keys of other apps"
 msgstr "Icebreak більше не бачить клавіші в інших додатках"
+
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Icebreak may not use the microphone, so others can't hear you. Allow it in the system's settings, then join again."
+msgstr "Icebreak не має доступу до мікрофона, тому інші вас не чують. Дозвольте доступ у налаштуваннях системи й приєднайтеся знову."
 
 #: crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Icebreak sends your microphone only while you hold a key."
@@ -4735,6 +4755,10 @@ msgstr "Пропущені запізнілі кадри:"
 msgid "Lean"
 msgstr "Ощадний"
 
+#: crates/icebreak-mobile/src/android_call.rs
+msgid "Leave"
+msgstr "Вийти"
+
 #: crates/icebreak-rune-server-admin/src/server_dialogs/leave.rs
 msgid "Leave '{}'"
 msgstr "Вийти з '{}'"
@@ -4755,7 +4779,7 @@ msgstr "Залишити це облікове запис на цьому при
 msgid "Leave Thread"
 msgstr "Вийти з гілки"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Leave voice"
 msgstr "Вийти з голосового каналу"
 
@@ -5423,7 +5447,7 @@ msgstr "Більше дій"
 msgid "More channels with mentions"
 msgstr "Більше каналів з упомінаннями"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "More Options"
 msgstr "Додаткові параметри"
 
@@ -5495,7 +5519,7 @@ msgstr "Мають мати підтверджену електронну пош
 msgid "Must have a verified phone on their Discord account."
 msgstr "Необхідно мати підтверджений телефон в акаунті Discord."
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Mute"
 msgstr "Вимкнути мікрофон"
 
@@ -5551,7 +5575,7 @@ msgstr "Вимкнути сповіщення від {}"
 msgid "Mute, deafen or talk from any app."
 msgstr "Вимкнути, зглушити або мовити з будь-якого додатку"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_layout.rs crates/icebreak-rune-people/src/menu/notify.rs
 msgid "Muted"
 msgstr "Заглушено"
 
@@ -6151,6 +6175,10 @@ msgstr "Звукові сповіщення"
 msgid "Notifications"
 msgstr "Сповіщення"
 
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
+msgstr "Сповіщення Icebreak вимкнено, тому на заблокованому телефоні немає кнопок вимкнення мікрофона та виходу. Дозвольте їх у налаштуваннях системи."
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "Сповіщення вимкнені"
@@ -6387,7 +6415,7 @@ msgstr "Відкрити посилання"
 msgid "Open Server"
 msgstr "Відкрити сервер"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Open Soundboard"
 msgstr "Відкрити звукову панель"
 
@@ -7346,6 +7374,10 @@ msgstr "Перезавантажити збережену сесію"
 msgid "Return to Icebreak"
 msgstr "Повернутися до Icebreak"
 
+#: crates/icebreak-rune-calls/src/call/bar.rs
+msgid "Return to the call"
+msgstr "Повернутися до дзвінка"
+
 #: crates/icebreak-rune-settings/src/settings/theme/page.rs
 msgid "Revert"
 msgstr "Відмінити"
@@ -7938,7 +7970,7 @@ msgstr "Поділитися грою, яку ви граєте"
 msgid "Share to"
 msgstr "Поділитися в"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Share your screen"
 msgstr "Почати демонстрацію екрану"
 
@@ -8310,6 +8342,10 @@ msgstr "Назва звука"
 msgid "Sound Name"
 msgstr "Назва звука"
 
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs
+msgid "Sound output"
+msgstr "Вивід звуку"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Sound set"
 msgstr "Налаштування звуку"
@@ -8374,6 +8410,10 @@ msgstr "«Озвучити повідомлення» недоступне на 
 msgid "Speak Message needs Speech Dispatcher, which isn't installed or couldn't start."
 msgstr "Для «Озвучити повідомлення» потрібен Speech Dispatcher, який не встановлено або не вдалося запустити."
 
+#: crates/icebreak-rune-calls/src/call/popups/route.rs
+msgid "Speaker"
+msgstr "Гучний зв'язок"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs crates/icebreak-rune-settings/src/settings/voice/mod.rs
 msgid "Speaker volume"
 msgstr "Гучність динаміка"
@@ -8386,7 +8426,7 @@ msgstr "Виходи"
 msgid "Speaking"
 msgstr "Говорить"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Speaking is restricted in this channel"
 msgstr "Мовлення обмежене в цьому каналі"
 
@@ -8470,7 +8510,7 @@ msgstr "Запуск"
 msgid "Starting and closing"
 msgstr "Підключення та відключення"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Starting camera..."
 msgstr "Пускаємо камеру..."
 
@@ -8566,7 +8606,7 @@ msgstr "Припинити перегляд"
 msgid "Stream"
 msgstr "Почати трансляцію"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
 msgstr "Налаштування трансляції"
 
@@ -9538,7 +9578,7 @@ msgstr "Вимкнути все"
 msgid "Turn all plugins off"
 msgstr "Вимкнути всі плагіни"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn off camera"
 msgstr "Вимкнути камеру"
 
@@ -9558,7 +9598,7 @@ msgstr "Вимкнути тему"
 msgid "Turn on automatically while sharing screen"
 msgstr "Вмикати автоматично під час демонстрації екрана"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Turn on camera"
 msgstr "Увімкнути камеру"
 
@@ -9630,7 +9670,7 @@ msgstr "Розблокувати учасника"
 msgid "Unblock"
 msgstr "Розблокувати"
 
-#: crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
+#: crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-nav/src/account.rs
 msgid "Undeafen"
 msgstr "Увімкнути звук"
 
@@ -9694,7 +9734,7 @@ msgstr "Розкривається на рівні 2"
 msgid "Unlocks at Level {}"
 msgstr "Розкривається на рівні {}"
 
-#: crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/popups/person.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-calls/src/voice_message.rs crates/icebreak-rune-nav/src/account.rs crates/icebreak-rune-people/src/menu/labels.rs
 msgid "Unmute"
 msgstr "Увімкнути мікрофон"
 
@@ -10250,7 +10290,7 @@ msgstr "Дозволи для голосового каналу"
 msgid "VOICE CHANNELS"
 msgstr "Голосові канали"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs
+#: crates/icebreak-mobile/src/android_call.rs crates/icebreak-rune-calls/src/call/dock.rs
 msgid "Voice connected"
 msgstr "Голосовий зв'язок підключено"
 

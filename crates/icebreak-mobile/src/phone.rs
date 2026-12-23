@@ -2,33 +2,35 @@
 //! desktop's, but the permission prompts, which Android's activity shows
 //! (`android.rs`) and answers through the [`Tell`] the window hands over, the
 //! share sheet, and on Android the system's photo picker and camera app
-//! (`share.rs`). iOS shows its own prompt when the microphone is first
-//! opened, and Rune shows its share sheet.
+//! (`share.rs`) and its side of a call (`android_call.rs`). iOS shows its own
+//! prompt when the microphone is first opened, Rune shows its share sheet,
+//! and it has nothing for a call yet.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, PoisonError};
 
 use icebreak_protocol::{
     desktop::{Desktop, Tell},
     share::{ShareSheet, Sharing},
 };
 
-/// The window's ear, for the answer to a prompt.
-static TELL: OnceLock<Tell> = OnceLock::new();
+/// The window's ear, for the answer to a prompt. The newest window's: Android
+/// makes another with each new activity of the same process.
+static TELL: Mutex<Option<Tell>> = Mutex::new(None);
 
-/// Tells the window the microphone's prompt was answered.
-#[cfg(target_os = "android")]
-pub fn microphone_answered(granted: bool) {
-    if let Some(tell) = TELL.get() {
-        tell(icebreak_protocol::desktop::Heard::Microphone(granted));
+/// Tells the window what the phone heard.
+#[cfg(any(target_os = "android", test))]
+pub fn tell(heard: icebreak_protocol::desktop::Heard) {
+    // Cloned out, so the lock isn't held while the window is told.
+    let tell = TELL.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    if let Some(tell) = tell {
+        tell(heard);
     }
 }
 
 /// Hands the window the files the picker or the camera gave.
 #[cfg(target_os = "android")]
 pub fn pictures_taken(files: Option<Vec<std::path::PathBuf>>) {
-    if let Some(tell) = TELL.get() {
-        tell(icebreak_protocol::desktop::Heard::Pictures(files));
-    }
+    tell(icebreak_protocol::desktop::Heard::Pictures(files));
 }
 
 /// The phone: no tray, updates or second instance, and a microphone that
@@ -37,7 +39,7 @@ pub struct Phone;
 
 impl Desktop for Phone {
     fn start(&self, tell: Tell) {
-        let _ = TELL.set(tell);
+        *TELL.lock().unwrap_or_else(PoisonError::into_inner) = Some(tell);
     }
 
     fn microphone_allowed(&self) -> bool {
@@ -81,5 +83,35 @@ impl Desktop for Phone {
     fn take_photo(&self) {
         #[cfg(target_os = "android")]
         crate::share::take_photo();
+    }
+
+    #[cfg(target_os = "android")]
+    fn calls(&self) -> Option<std::sync::Arc<dyn icebreak_protocol::desktop::calls::Calls>> {
+        Some(std::sync::Arc::new(crate::android_call::AndroidCalls))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    use icebreak_protocol::desktop::Heard;
+
+    use super::*;
+
+    #[test]
+    fn the_newest_window_hears_the_phone() {
+        let heard = [(); 2].map(|()| Arc::new(AtomicUsize::new(0)));
+        for count in &heard {
+            let count = count.clone();
+            Phone.start(Arc::new(move |_| {
+                count.fetch_add(1, Ordering::Relaxed);
+            }));
+        }
+        tell(Heard::Microphone(true));
+        assert_eq!(heard.map(|count| count.load(Ordering::Relaxed)), [0, 1]);
     }
 }

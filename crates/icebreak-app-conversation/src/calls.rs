@@ -371,7 +371,8 @@ impl CallsActions for Application {
                             streaming: false,
                             video: None,
                         }],
-                        can_film: true,
+                        // No camera or screen capture on a phone yet.
+                        can_film: !cfg!(any(target_os = "android", target_os = "ios")),
                         ..self.preview_voice()
                     };
                 }

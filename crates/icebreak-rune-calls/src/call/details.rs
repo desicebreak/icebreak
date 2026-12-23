@@ -158,7 +158,7 @@ pub fn card(w: &Window) -> El {
                 .role("button")
                 .label(label)
                 .focusable(true)
-                .h(26.0)
+                .h(w.tap(26.0))
                 .items_center()
                 .on_press(move |w: &mut Window| w.areas.calls.details.tab = tab)
                 .child(text(label).font(type_::NAME).color(if shown == tab {
@@ -308,7 +308,7 @@ fn stream_page(w: &Window, stats: &LinkStats) -> El {
     }
     let copied = w.areas.calls.details.copied.is_some();
     let page = col().w_full().gap(8.0).child(list);
-    page.child(copy_button(
+    page.child(w.tapped(copy_button(
         look,
         "call/link-diagnostics",
         if copied {
@@ -330,7 +330,7 @@ fn stream_page(w: &Window, stats: &LinkStats) -> El {
             ));
             w.areas.calls.details.copied = Some(Instant::now());
         },
-    ))
+    )))
 }
 
 fn privacy_page(w: &Window, code: Vec<String>) -> El {
@@ -360,7 +360,7 @@ fn privacy_page(w: &Window, code: Vec<String>) -> El {
         )
         .child(note(look, tr(PRIVACY_NOTE).to_owned(), look.secondary))
         .child(rows)
-        .child(copy_button(
+        .child(w.tapped(copy_button(
             look,
             "call/link-copy",
             if copied { tr("Copied") } else { tr("Copy") },
@@ -368,7 +368,7 @@ fn privacy_page(w: &Window, code: Vec<String>) -> El {
                 tx.copy(&joined);
                 w.areas.calls.details.copied = Some(Instant::now());
             },
-        ))
+        )))
         .child(icebreak_rune_kit::widgets::line(look))
         .child(note(look, tr(PRIVATE_NOTE).to_owned(), look.secondary))
 }
@@ -442,7 +442,7 @@ pub fn region_picker(w: &Window, room: &ChatRoom) -> El {
         .label(region_name(w, room))
         .focusable(enabled)
         .w_full()
-        .h(32.0)
+        .h(w.tap(32.0))
         .px(10.0)
         .items_center()
         .radius(6.0)
@@ -488,7 +488,7 @@ pub fn region_picker(w: &Window, room: &ChatRoom) -> El {
                     .label(&known.name)
                     .focusable(true)
                     .w_full()
-                    .h(28.0)
+                    .h(w.tap(28.0))
                     .px(10.0)
                     .items_center()
                     .radius(6.0)
