@@ -187,7 +187,15 @@ def sign_out(device):
     """Signs out of the account My Account shows."""
     close_conversation(device)
     device.tap(device.wait('the way into Settings', 'account/settings', 60))
-    device.tap(device.scroll_to('My Account', 'settings/nav/account', above=.85))
+    # A tap while the list still moves on a stalled emulator lands beside the row.
+    for left in reversed(range(3)):
+        device.tap(device.scroll_to('My Account', 'settings/nav/account', above=.85))
+        try:
+            device.gone('the list of sections', 'settings/nav/account', 20)
+            break
+        except Failure:
+            if not left:
+                raise
     device.tap(device.scroll_to('Sign out', 'settings/signout', above=.9))
 
 
