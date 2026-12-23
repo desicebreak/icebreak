@@ -32,20 +32,33 @@ fn dark_ground(ground: Color) -> bool {
     ground.luminance() < 0.18
 }
 
-/// A phone or tablet has no wide window to fall back to: it draws compact
-/// at any width.
-const TOUCH_ONLY: bool = cfg!(any(target_os = "android", target_os = "ios"));
+/// A touch screen wider than [`BREAKPOINT`] but lower than this is a phone
+/// on its side: it has no room for the columns.
+const SHORT: f32 = 500.0;
 
-/// Whether a window `width` points wide draws the compact layout. The only
-/// place that decides.
-pub fn is_compact(width: f32) -> bool {
-    TOUCH_ONLY || width < BREAKPOINT
+/// Whether a window `width` by `height` points draws the compact layout. The
+/// only place that decides.
+pub fn is_compact(width: f32, height: f32, touch: bool) -> bool {
+    width < BREAKPOINT || (touch && height < SHORT)
 }
 
 impl Window {
     /// True when the window draws the compact layout.
     pub fn compact(&self) -> bool {
         self.mobile.layout().compact
+    }
+
+    /// True on a phone or a tablet, at any width: the screen is the system's
+    /// to share, so the window keeps clear of its bars and the keyboard.
+    pub fn touch(&self) -> bool {
+        self.mobile.touch
+    }
+
+    /// True when a finger may be what presses: the compact layout, or a
+    /// tablet's wide one. Targets are a finger's size, Return adds a line and
+    /// nothing waits for a pointer to hover.
+    pub fn fingers(&self) -> bool {
+        self.compact() || self.touch()
     }
 
     /// `wide` points on the desktop; across the window in the compact layout,
@@ -65,7 +78,7 @@ impl Window {
     /// `desktop` points on the desktop, and a finger's 44 on a phone: the
     /// height of a row or button that is pressed.
     pub fn tap(&self, desktop: f32) -> f32 {
-        if self.compact() {
+        if self.fingers() {
             desktop.max(crate::mobile::TAP)
         } else {
             desktop
@@ -75,7 +88,7 @@ impl Window {
     /// `el`, no smaller than a finger's 44 each way on a phone; as it is on
     /// the desktop.
     pub fn tapped(&self, el: El) -> El {
-        if self.compact() {
+        if self.fingers() {
             el.min_h(TAP).min_w(TAP)
         } else {
             el
@@ -88,7 +101,7 @@ impl Window {
     /// keyboard's Enter still sends.
     pub fn message_input(&self, field: El) -> El {
         let field = field.autocapitalize(Autocapitalize::Sentences);
-        if self.compact() {
+        if self.fingers() {
             field
                 .enter_key_hint(EnterKeyHint::Enter)
                 .max_h(MESSAGE_FIELD_MAX)
@@ -101,7 +114,7 @@ impl Window {
     /// desktop, which on a phone grows with its lines.
     pub fn message_field(&self, field: El, height: f32) -> El {
         let field = self.message_input(field);
-        if self.compact() {
+        if self.fingers() {
             field.min_h(self.tap(height))
         } else {
             field.h(height)
@@ -140,7 +153,7 @@ impl Window {
     /// caret's line above the keyboard; on a phone this brings the field
     /// around it too.
     pub fn field_margin(&self) -> f32 {
-        if self.compact() { TAP / 2.0 } else { 0.0 }
+        if self.fingers() { TAP / 2.0 } else { 0.0 }
     }
 
     /// The status and navigation bars draw over the window's own ground:
@@ -148,7 +161,7 @@ impl Window {
     /// the theme is now, whatever the system's own setting.
     pub fn sync_system_bars(&mut self, tx: &mut Tx) {
         let dark = dark_ground(self.look.chat);
-        if TOUCH_ONLY && self.mobile.bars_dark.replace(dark) != Some(dark) {
+        if self.touch() && self.mobile.bars_dark.replace(dark) != Some(dark) {
             tx.set_color_scheme(if dark {
                 ColorScheme::Dark
             } else {
@@ -172,7 +185,7 @@ impl Window {
     pub fn card_height(&self, wide: f32) -> f32 {
         let layout = self.mobile.layout();
         let room = layout.height - layout.inset[0] - layout.inset[2] - 48.0;
-        if layout.compact {
+        if layout.compact || self.touch() {
             wide.min(room.max(0.0))
         } else {
             wide
@@ -183,7 +196,7 @@ impl Window {
     /// the system's bars and the keyboard.
     pub fn clear(&self, card: El) -> El {
         let layout = self.mobile.layout();
-        if !layout.compact {
+        if !(layout.compact || self.touch()) {
             return card;
         }
         col().pt(layout.inset[0]).pb(layout.inset[2]).child(card)
@@ -193,7 +206,7 @@ impl Window {
     /// than what shows, and the parts scroll between what is in it already
     /// and what is added after.
     pub fn scrolling(&self, card: El, key: &str, parts: Vec<El>) -> El {
-        if !self.compact() {
+        if !self.fingers() {
             return parts.into_iter().fold(card, |card, part| card.child(part));
         }
         let body = parts.into_iter().fold(
@@ -294,6 +307,7 @@ impl Window {
         }
         if self.mobile.pane == Pane::Conversation {
             self.mobile.pane = Pane::Home;
+            self.glide_home();
             return true;
         }
         false

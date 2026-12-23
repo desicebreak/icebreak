@@ -191,8 +191,8 @@ slash command, where one may write, is written in the composer
   Right move five seconds, Escape brings it back; a right click on it
   opens the video's rows of the menu alone. In the compact layout a
   picture, poster or video is at most as wide as its column and keeps its
-  shape, and the bar's track has a line of its own, its buttons wrapping
-  under it.
+  shape; there, and on a touch screen at any width, the bar's track has
+  a line of its own, its buttons wrapping under it.
 - Stickers show at 160 px, playing if they move (Lottie ones as the core
   renders them).
 - Custom emoji are pictures in the text's line, larger when the message is

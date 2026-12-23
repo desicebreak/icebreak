@@ -235,8 +235,8 @@ fn a_wide_window_is_the_desktop_and_keeps_its_conversation_when_narrowed() {
 #[test]
 fn the_breakpoint_is_decided_in_one_place() {
     use icebreak_rune_kit::window_mobile::{BREAKPOINT, is_compact};
-    assert!(is_compact(BREAKPOINT - 1.0));
-    assert!(!is_compact(BREAKPOINT));
+    assert!(is_compact(BREAKPOINT - 1.0, 800.0, false));
+    assert!(!is_compact(BREAKPOINT, 800.0, false));
 }
 
 #[test]

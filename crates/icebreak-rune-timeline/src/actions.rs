@@ -225,7 +225,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
     let id: std::rc::Rc<str> = item.as_str().into();
     let id_menu = id.clone();
     let toggle = move |w: &mut Window, tx: &mut Tx| {
-        if !w.compact()
+        if !w.fingers()
             && let Some(point) = tx.press_point()
         {
             w.open_message_menu(&id, (point.window_x, point.window_y));
@@ -264,7 +264,7 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         .child(body);
     if w.plugin_hides(Part::MessageMore) {
         row_el
-    } else if w.compact() {
+    } else if w.fingers() {
         row_el.child(more)
     } else {
         toolbar::attach(w, message, row_el, more)
@@ -319,7 +319,7 @@ pub fn editor(w: &Window) -> El {
         .w_full()
         .gap(4.0)
         .child(w.message_input(field))
-        .child(if w.compact() {
+        .child(if w.fingers() {
             phone_edit_buttons(w)
         } else {
             row()

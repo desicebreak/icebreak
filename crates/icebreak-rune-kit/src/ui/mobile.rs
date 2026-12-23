@@ -28,9 +28,15 @@ pub struct Layout {
     pub inset: [f32; 4],
 }
 
-#[derive(Default)]
+const TOUCH: bool = cfg!(any(target_os = "android", target_os = "ios"));
+
 pub struct Mobile {
     pub pane: Pane,
+    /// Whether this is a touch screen: a phone or a tablet. A test sets it
+    /// to draw as one.
+    pub touch: bool,
+    /// The conversation's page under a swiping finger.
+    pub swipe: crate::mobile::Swipe,
     /// The conversation's "more" sheet, holding the header's actions.
     pub more_open: bool,
     /// A settings screen shows a section's page, not its list of sections.
@@ -41,6 +47,21 @@ pub struct Mobile {
     pub layout: Cell<Layout>,
     /// Whether the system bars were last told the theme under them is dark.
     pub bars_dark: Option<bool>,
+}
+
+impl Default for Mobile {
+    fn default() -> Self {
+        Self {
+            pane: Pane::default(),
+            touch: TOUCH,
+            swipe: Default::default(),
+            more_open: false,
+            detail: false,
+            tools: Default::default(),
+            layout: Default::default(),
+            bars_dark: None,
+        }
+    }
 }
 
 impl Mobile {

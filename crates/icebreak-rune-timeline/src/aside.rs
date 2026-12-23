@@ -159,7 +159,7 @@ pub fn panel(w: &Window) -> El {
     }
     input_row = input_row.child(input);
     let written = !w.threads_ui.aside_composer.text.trim().is_empty();
-    if !read_only && w.compact() && (written || !state.aside_staged().is_empty()) {
+    if !read_only && w.fingers() && (written || !state.aside_staged().is_empty()) {
         input_row = input_row.child(w.send_button("aside/send", true, |w| w.send_aside()));
     }
     composer_box = composer_box.child(input_row);

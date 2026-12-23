@@ -145,6 +145,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else {
         conversation::view(w, members, roster)
     };
+    let covered = mobile::panel_open(w, members);
     let workspace = row()
         .key("workspace")
         .w_full()
@@ -157,8 +158,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .on_drop_files(|w: &mut Window, paths, _| {
             w.stage_dropped(uploads::Place::Channel, paths);
         })
-        .child(mobile::home(w, navigation))
-        .child(frame::top(w, main))
+        .child(mobile::under(w, mobile::home(w, navigation), covered))
+        .child(mobile::over(w, frame::top(w, main), covered))
         .children(panel.map(|panel| frame::top(w, panel)));
     let workspace = mobile::frame(w, icebreak_rune_calls::call::bar::view(w), workspace);
     let server_menu_id = w

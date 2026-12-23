@@ -43,7 +43,8 @@ pub fn view(w: &Window) -> El {
         .gap(8.0)
         .pb(8.0)
         .items_center()
-        .child(tile::home(w, &model.home));
+        .child(tile::home(w, &model.home))
+        .children(w.touch().then(|| tile::inbox(w)));
     // The model's line sits under the unread DMs; with none, Home has it.
     let dms = model
         .items

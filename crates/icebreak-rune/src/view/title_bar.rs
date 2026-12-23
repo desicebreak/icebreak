@@ -28,7 +28,8 @@ pub(super) fn plan(w: &Window, cx: &mut Cx<Window>) -> Bar {
     let own = w.areas.titlebar.own;
     let discord = titlebar::discord(&w.prefs);
     let covered = cx.is_full_screen() || w.playback.fullscreen || stage::full_shown(w);
-    let height = if covered || w.compact() {
+    // A tablet has the system's bar at the top and no window to move.
+    let height = if covered || w.fingers() {
         0.0
     } else {
         titlebar::height(own, discord)

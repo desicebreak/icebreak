@@ -79,7 +79,7 @@ impl WindowPluginsRowDrag for Window {
     }
 
     fn plugin_row_drag(&self, item: El, room: &str) -> El {
-        if self.compact() || self.row_drag_taker().is_none() || !self.row_draggable(room) {
+        if self.fingers() || self.row_drag_taker().is_none() || !self.row_draggable(room) {
             return item;
         }
         item.drag_payload(Dragged(room.to_owned()))

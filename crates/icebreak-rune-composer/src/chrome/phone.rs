@@ -47,10 +47,17 @@ pub(super) fn buttons(w: &Window, mut input_row: El, enabled: bool) -> El {
             .on_press(|w: &mut Window| w.open_picker(PickerTab::Emoji)),
         );
     }
+    send(w, input_row, enabled)
+}
+
+/// Send, once there is something to send: after a phone's buttons, and after
+/// a tablet's, whose Return adds a line too.
+pub(super) fn send(w: &Window, input_row: El, enabled: bool) -> El {
     if has_something(w) {
-        input_row = input_row.child(w.send_button("composer/send", enabled, |w| w.send()));
+        input_row.child(w.send_button("composer/send", enabled, |w| w.send()))
+    } else {
+        input_row
     }
-    input_row
 }
 
 /// The "+" menu's rows for the open room.

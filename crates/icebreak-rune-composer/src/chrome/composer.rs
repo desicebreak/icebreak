@@ -332,7 +332,12 @@ pub fn view(w: &Window, room: &ChatRoom) -> El {
         input_row = if w.compact() {
             super::phone::buttons(w, input_row, chrome.enabled)
         } else {
-            buttons(w, room, input_row, &chrome)
+            let row = buttons(w, room, input_row, &chrome);
+            if w.touch() {
+                super::phone::send(w, row, chrome.enabled)
+            } else {
+                row
+            }
         };
     }
     let mut frame = col().key("composer/frame").w_full();
