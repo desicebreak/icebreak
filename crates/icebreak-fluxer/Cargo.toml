@@ -45,7 +45,7 @@ tempfile.workspace = true
 url.workspace = true
 # The account's channels, and cancellable waits for a bucket; `macros` is for
 # `select!`, which is how a wait is cancelled.
-tokio = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["macros", "time"] }
 uuid = { workspace = true, features = ["v5"] }
 # Base64 and hex, for the ALTCHA answer and a security key's challenge, and the
 # percent-encoding of a path segment.
@@ -54,4 +54,4 @@ hex = "0.4"
 percent-encoding = "2"
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }

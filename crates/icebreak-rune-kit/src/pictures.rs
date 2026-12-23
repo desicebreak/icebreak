@@ -393,8 +393,8 @@ impl Window {
     }
 
     /// Keep a six-row margin for previews, as the Iced window does.
-    /// Crossing the end of the viewport doesn't imply keyboard focus, so
-    /// this report alone never marks messages read.
+    /// What's read is `timeline_place`'s to say, as this doesn't tell whether
+    /// the window is in front.
     pub fn timeline_visible(&mut self, range: Range<usize>) -> bool {
         self.note_page(range.len());
         let state = self.client.state();

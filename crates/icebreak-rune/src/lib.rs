@@ -16,6 +16,7 @@ use icebreak_rune_nav::peek::WindowPeek;
 use icebreak_rune_settings::updates::WindowUpdates;
 mod area;
 mod away;
+mod background;
 #[cfg(desktop)]
 mod crash_dialog;
 mod desktop;

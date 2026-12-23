@@ -16,7 +16,7 @@ use icebreak_model::chat::ChatMessage;
 use icebreak_text::i18n::tr;
 use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text};
 
-use super::{message_cards, message_extras, reply_line, timeline_edges};
+use super::{message_cards, message_extras, reply_line, timeline_edges, timeline_place};
 use icebreak_rune_kit::widgets::initials;
 use icebreak_rune_kit::{look::rgb, window::Window};
 use icebreak_rune_plugins_ui::look::Sized;
@@ -30,9 +30,6 @@ pub fn view(w: &Window) -> El {
     let state = w.client.state();
     let messages = &state.messages;
     let mut stack = col().key("timeline/top").w_full();
-    if let Some(bar) = timeline_edges::unread_bar(w) {
-        stack = stack.child(bar);
-    }
     stack = if messages.is_empty() {
         stack.child(timeline_edges::conversation_start(w))
     } else {
@@ -109,7 +106,19 @@ pub fn view(w: &Window) -> El {
     if let Some(newer) = timeline_edges::newer_edge(w) {
         timeline = timeline.child(newer);
     }
-    super::message_keys::follow_press(w, timeline.child(el().h(8.0)))
+    let timeline = timeline_place::follow(timeline.child(el().h(8.0)));
+    let timeline = super::message_keys::follow_press(w, timeline);
+    let Some(bar) = timeline_edges::unread_bar(w) else {
+        return timeline;
+    };
+    // Over the messages, whose place it doesn't move as it comes and goes.
+    col()
+        .key("timeline/under-bar")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .child(timeline)
+        .child(bar.pin(Some(0.0), Some(0.0), Some(0.0), None))
 }
 
 /// Whether `message` sits under `before` without its sender's name again.
@@ -397,6 +406,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
             None,
         ));
     }
+    let container = timeline_place::tinted(w, &message.item, container);
     let container = super::message_keys::light(w, &message.item, container);
     let row = super::actions::message(w, message, body, container);
     let gap = top_pad - between;

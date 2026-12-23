@@ -249,6 +249,7 @@ impl ComposeSendActions for Application {
                 ..sample_actions()
             }));
             self.state.messages = Arc::new(messages.clone());
+            self.state.present_jump += 1;
             self.state.drafts.remove(&id);
             self.state.compose.remove(&id);
             return vec![];
@@ -272,11 +273,7 @@ impl ComposeSendActions for Application {
             .map(|Compose::Reply { item, .. }| item.clone());
         self.sent_files = files.iter().map(|file| file.path.clone()).collect();
         // A message goes after the newest, which show again for it.
-        let mut effects = if self.state.selected.as_ref() == Some(&id) {
-            self.jump_to_present()
-        } else {
-            vec![]
-        };
+        let mut effects = self.show_present_of(&id);
         effects.push(Effect::Backend(Command::Room(RoomCommand::Send {
             room: id,
             body,

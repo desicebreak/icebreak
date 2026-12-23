@@ -24,9 +24,11 @@ use super::{
 use crate::{
     api::Api,
     cache,
-    gateway::{Closed, Dispatch, Gateway, Invalidated, Reconnects, TooManyIdentifies},
+    gateway::{Closed, Dispatch, Gateway, Invalidated, Reconnects, SETTLE, TooManyIdentifies},
     token,
 };
+
+use icebreak_model::link;
 
 use icebreak_discord_proto::{
     event::Event,
@@ -188,9 +190,15 @@ pub(super) async fn run(
         let wait = tokio::time::sleep(reconnects.wait(&error, up));
         tokio::pin!(wait);
         let earliest_retry = Instant::now() + Duration::from_secs(2);
+        let mut link = link::watch();
         loop {
             tokio::select! {
-                () = &mut wait => break,
+                // Without a network there is nothing to try until one comes.
+                () = &mut wait, if link.online() => break,
+                online = link.changed() => if online {
+                    reconnects.network_changed();
+                    wait.as_mut().reset((Instant::now() + SETTLE).max(earliest_retry));
+                },
                 request = requests.recv() => match request {
                     Some(Request::Reconnect) if !error.is::<Invalidated>() => {
                         let deadline = wait.deadline().min(earliest_retry);

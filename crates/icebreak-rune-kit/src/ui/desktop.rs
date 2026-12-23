@@ -9,9 +9,13 @@ use icebreak_protocol::desktop::IconTarget;
 use icebreak_protocol::desktop::Nothing;
 use icebreak_protocol::desktop::Notifier;
 use icebreak_protocol::desktop::Tray;
+use icebreak_protocol::desktop::background::Background;
 use icebreak_protocol::runtime::BackgroundTask;
 use rune::AppHandle;
-use std::sync::Arc;
+use std::{
+    sync::{Arc, atomic::AtomicBool},
+    time::Instant,
+};
 
 pub struct Around {
     pub desktop: Arc<dyn Desktop>,
@@ -56,6 +60,24 @@ pub struct Around {
     pub pending_link: Option<String>,
     /// Whether Discord's links open here, as the system last said.
     pub discord_links: DiscordLinks,
+    /// A phone's running in the background.
+    pub phone: Backgrounding,
+}
+
+/// A phone's running in the background, as the window last saw it.
+#[derive(Default)]
+pub struct Backgrounding {
+    /// The phone's side of it; none on a computer.
+    pub system: Option<Arc<dyn Background>>,
+    /// The window doesn't show.
+    pub hidden: Arc<AtomicBool>,
+    /// Whether the phone was last asked to keep the connection; none to ask
+    /// again.
+    pub told: Option<bool>,
+    /// Whether the system lets notifications show, as last asked.
+    pub allowed: bool,
+    /// A clicked notification's conversation, until it's listed.
+    pub opening: Option<(String, Instant)>,
 }
 
 impl Default for Around {
@@ -82,6 +104,7 @@ impl Default for Around {
             custom_sound_error: None,
             pending_link: None,
             discord_links: Default::default(),
+            phone: Default::default(),
         }
     }
 }

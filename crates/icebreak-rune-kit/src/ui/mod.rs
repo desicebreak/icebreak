@@ -56,6 +56,7 @@ pub mod switcher;
 pub mod theme_art;
 pub mod theme_run;
 pub mod threads;
+pub mod timeline_place;
 pub mod times;
 pub mod updates;
 pub mod viewer_zoom;

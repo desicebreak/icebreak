@@ -146,6 +146,22 @@ fn settle() {
     }
 }
 
+/// Gives the allocator's free pages back, later and on a thread of its own,
+/// without memory being short: for one that won't need them for a while, as
+/// a phone app that was just hidden.
+pub fn release_heap() {
+    let release = || {
+        std::thread::sleep(HEAP_AFTER);
+        tracing::info!(heap_bytes = heap::release(), "gave the free heap back");
+    };
+    if let Err(error) = std::thread::Builder::new()
+        .name("icebreak-memory".to_owned())
+        .spawn(release)
+    {
+        tracing::warn!(%error, "the free heap stays");
+    }
+}
+
 /// Counts what was let go since memory turned short; nothing while it isn't.
 pub fn gave(more: Given) {
     let mut state = state();

@@ -1249,6 +1249,10 @@ msgid "and {} more"
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Android shows a permanent notification meanwhile."
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr ""
 
@@ -1474,6 +1478,10 @@ msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
+msgstr ""
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Background connection"
 msgstr ""
 
 #: crates/icebreak-rune-settings/src/mfa.rs
@@ -3668,6 +3676,10 @@ msgstr ""
 msgid "For Later"
 msgstr ""
 
+#: crates/icebreak-rune/src/background.rs
+msgid "For message notifications. Turn it off in Settings."
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
 msgstr ""
@@ -3678,6 +3690,10 @@ msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "For notifications while Icebreak is in the background or your phone is locked."
 msgstr ""
 
 #: crates/icebreak-rune-people/src/activity.rs
@@ -4182,6 +4198,10 @@ msgstr ""
 
 #: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "Icebreak hasn't seen anyone with this role yet."
+msgstr ""
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Icebreak is connected"
 msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
@@ -6192,8 +6212,16 @@ msgstr ""
 msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
 msgstr ""
 
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications are off."
+msgstr ""
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
+msgstr ""
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
@@ -8134,6 +8162,10 @@ msgstr ""
 msgid "Show Non-Video Participants"
 msgstr ""
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Show notifications"
+msgstr ""
+
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Show post guidelines"
 msgstr ""
@@ -8540,6 +8572,10 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/mod.rs
 msgid "Starting your stream..."
+msgstr ""
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Stay connected in the background"
 msgstr ""
 
 #: crates/icebreak-rune-nav/src/chrome/thread_list.rs
@@ -9336,6 +9372,10 @@ msgstr ""
 
 #: crates/icebreak-media/src/video_player/android.rs
 msgid "This phone can't play this video."
+msgstr ""
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "This phone stops Icebreak in the background, so nothing notifies you until you open it."
 msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
@@ -10504,6 +10544,10 @@ msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "While Icebreak is focused"
+msgstr ""
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "While this is off, nothing notifies you while Icebreak is in the background."
 msgstr ""
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs

@@ -31,6 +31,10 @@ pub(super) struct Record {
     pub instance: String,
     /// The account's user id there.
     pub user: String,
+    /// Its name as it was last reached, which it shows under while the
+    /// instance can't be; empty until then.
+    #[serde(default)]
+    pub name: String,
 }
 
 impl Record {
@@ -132,15 +136,7 @@ pub(super) fn save(
     let old = self::record(root).ok().flatten();
     let name = record.entry()?;
     store.write(&name, token.expose())?;
-    let bytes = serde_json::to_vec(record)?;
-    let written = tempfile::NamedTempFile::new_in(root)
-        .and_then(|mut file| {
-            file.write_all(&bytes)?;
-            file.as_file().sync_all()?;
-            file.persist(root.join(FILE)).map_err(|error| error.error)
-        })
-        .context("could not save the Fluxer account");
-    if let Err(error) = written {
+    if let Err(error) = write(root, record) {
         let _ = store.delete(&name);
         return Err(error);
     }
@@ -150,6 +146,19 @@ pub(super) fn save(
     {
         let _ = store.delete(&old);
     }
+    Ok(())
+}
+
+/// Writes `record` to the file in one step.
+pub(super) fn write(root: &Path, record: &Record) -> Result<()> {
+    let bytes = serde_json::to_vec(record)?;
+    tempfile::NamedTempFile::new_in(root)
+        .and_then(|mut file| {
+            file.write_all(&bytes)?;
+            file.as_file().sync_all()?;
+            file.persist(root.join(FILE)).map_err(|error| error.error)
+        })
+        .context("could not save the Fluxer account")?;
     Ok(())
 }
 
@@ -193,6 +202,7 @@ mod tests {
             account: FluxerAccountId::new().to_string(),
             instance: "https://fluxer.example".into(),
             user: user.into(),
+            name: String::new(),
         }
     }
 

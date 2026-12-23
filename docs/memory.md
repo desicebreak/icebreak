@@ -38,8 +38,8 @@ Once, each time memory turns short, in this order:
    (forum posts, a peek, the profile editor) ask again.
 2. **Spare previews:** the decoded attachment previews kept beside the rooms
    for switching back. What a row shows is the row's, and stays.
-3. **Free heap**, two seconds later (glibc only): `malloc_trim`, on a thread
-   of its own.
+3. **Free heap**, two seconds later (glibc and Android): `malloc_trim`, or
+   bionic's `M_PURGE`, on a thread of its own.
 
 Nothing on screen changes, and drafts, sends, clicks and calls wait for none
 of it.

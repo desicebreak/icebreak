@@ -32,9 +32,9 @@ def heard(device):
 def held(device):
     """What the system holds for the app's call, by name; empty once it's gone."""
     found = []
-    services = device.shell('dumpsys', 'activity', 'services', PACKAGE)
-    if 'CallService' in services:
-        kind = re.search(r'isForeground=true [^\n]*types=0x([0-9a-f]+)', services)
+    service = device.service('CallService')
+    if service:
+        kind = re.search(r'isForeground=true [^\n]*types=0x([0-9a-f]+)', service)
         found.append(f'service type {int(kind[1], 16):#x}' if kind else 'service in the background')
     notifications = device.shell('dumpsys', 'notification', '--noredact')
     if re.search(rf'NotificationRecord\([^\n]*pkg={re.escape(PACKAGE)} [^\n]*id=7102\b', notifications):
@@ -284,10 +284,7 @@ def leave_from_the_notification(device):
 
 def swipe_away(device):
     """The app swiped away from the recent apps takes its call with it."""
-    device.key(187)  # KEYCODE_APP_SWITCH
-    time.sleep(3)
-    device.shot('recent-apps')
-    device.shell('input', 'swipe', '540', '1200', '540', '100', '150')
+    device.swipe_from_recents()
     until('the fake seeing Alice gone with the app', lambda: alice(device) is None, 40, 1)
     let_go(device, 'after the app was swiped away')
 

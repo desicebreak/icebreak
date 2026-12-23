@@ -15,6 +15,7 @@ use super::{
     catalog::{Card, Key},
     form::{self, Words},
     restore::plain_flag,
+    search::keeps_connected,
     voice::linked,
 };
 pub use icebreak_rune_kit::ui::settings::Platform;
@@ -96,12 +97,52 @@ pub(super) fn notifications_page(w: &Window) -> El {
             Key::NotificationText,
             Some(form::pill(w, prefs.notification_text)),
         ));
-        rows.push(form::note(w, tr("Desktop notifications are off.")));
+        rows.push(form::note(
+            w,
+            if cfg!(desktop) {
+                tr("Desktop notifications are off.")
+            } else {
+                tr("Notifications are off.")
+            },
+        ));
+    }
+    if w.around.phone.system.is_some() {
+        phone_rows(w, &mut rows);
     }
     if cfg!(windows) {
         rows.push(flag_switch(w, "settings/flash-taskbar", Key::FlashTaskbar));
     }
     form::card(w, Card::Notifications, rows)
+}
+
+/// A phone's background connection, and what its alerts can and can't do.
+fn phone_rows(w: &Window, rows: &mut Vec<El>) {
+    if !keeps_connected(w) {
+        rows.push(form::note(
+            w,
+            tr("This phone stops Icebreak in the background, so nothing notifies you until you open it."),
+        ));
+        return;
+    }
+    let kept = w.prefs.background_connection;
+    rows.push(form::switch(
+        w,
+        "settings/background-connection",
+        Key::BackgroundConnection,
+        kept,
+        |w| {
+            let on = !w.prefs.background_connection;
+            w.prefs.set_background_connection(on);
+        },
+    ));
+    rows.push(form::note(
+        w,
+        if kept {
+            tr("Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any.")
+        } else {
+            tr("While this is off, nothing notifies you while Icebreak is in the background.")
+        },
+    ));
 }
 
 /// A switch kept under its `layout.toml` key alone.

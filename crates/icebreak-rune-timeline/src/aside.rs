@@ -178,14 +178,15 @@ pub fn panel(w: &Window) -> El {
         })
         .child(header)
         .child(line(look))
-        .child(
+        .child(crate::timeline_place::follow_aside(
             col()
+                .key("aside/list")
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(ScrollSpec { stick_bottom: true })
                 .child(list),
-        )
+        ))
         .child(line(look))
         .child(composer_box)
 }

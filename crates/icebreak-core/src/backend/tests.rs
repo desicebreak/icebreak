@@ -131,8 +131,12 @@ fn each_command_reaches_its_networks_session() {
         assert_eq!(every, ["discord", "matrix"]);
         send(Command::Account(AccountCommand::Unlink));
         assert_eq!(next(&mut taken).await.unwrap().0, "discord");
+        // Whichever is offline tries again.
         send(Command::Account(AccountCommand::RetrySync));
-        assert_eq!(next(&mut taken).await.unwrap().0, "matrix");
+        let mut every =
+            [next(&mut taken).await, next(&mut taken).await].map(|given| given.unwrap().0);
+        every.sort();
+        assert_eq!(every, ["discord", "matrix"]);
         // Signing out goes to the network it names, the window's or not,
         // and the other runs on.
         send(Command::Account(AccountCommand::Logout(

@@ -5,6 +5,7 @@
 //! composer's text meet the core.
 
 use crate::away::WindowAway;
+use crate::background::WindowBackground;
 use crate::desktop::WindowDesktop;
 use crate::reminders::WindowReminders;
 use crate::window::control::WindowControl;
@@ -60,6 +61,8 @@ fn wake_for_frame() {
 pub(crate) trait WindowWindow {
     fn setup(&mut self, waker: rune::Waker);
     fn poll(&mut self, now: f64, tx: &mut Tx) -> bool;
+    /// Takes one of the pump's arrivals into the window.
+    fn take_inbound(&mut self, inbound: Inbound, tx: &mut Tx);
 }
 
 impl WindowWindow for Window {
@@ -72,8 +75,110 @@ impl WindowWindow for Window {
         self.pump.set_waker(waker);
         self.pump.watch_control(self.client.runtime());
         self.start_desktop();
+        // Before the first backend is followed, which calls its quiet hook.
+        self.start_background();
         self.watch_keybinds();
         self.rail_pictures();
+        self.follow();
+    }
+
+    fn take_inbound(&mut self, inbound: Inbound, tx: &mut Tx) {
+        match inbound {
+            Inbound::Events(events) => {
+                for event in events {
+                    // A save with no path is handed over first.
+                    if let Some(event) = self.saved_event(event) {
+                        self.client.apply(event);
+                    }
+                }
+            }
+            // `Pump::next` hands its state on as `Events`.
+            Inbound::Voice(_) => {}
+            Inbound::Stopped => self.client.stopped(),
+            Inbound::Picked(kind, path) => {
+                self.client
+                    .dispatch(Action::Settings(SettingsAction::PickServerPicture {
+                        kind,
+                        path,
+                    }));
+            }
+            Inbound::ProfilePicked(kind, path) => {
+                self.client
+                    .dispatch(Action::Place(PlaceAction::PickProfilePicture {
+                        kind,
+                        path,
+                    }));
+            }
+            Inbound::PickedIcon(target, path) => {
+                self.client.dispatch(match target {
+                    icebreak_rune_kit::pump::DialogIcon::NewServer => {
+                        Action::Place(PlaceAction::CreateServerIcon(Some(path)))
+                    }
+                    icebreak_rune_kit::pump::DialogIcon::Group => {
+                        Action::Place(PlaceAction::GroupEditIcon(Some(path)))
+                    }
+                });
+            }
+            Inbound::PickedSound(path) => {
+                self.client
+                    .dispatch(Action::Settings(SettingsAction::Soundboard(
+                        icebreak_app_state::SoundInput::PickFile(path),
+                    )));
+            }
+            Inbound::CustomSound(slot, result) => {
+                self.custom_sound_ready(slot, result);
+            }
+            Inbound::Fonts(load, files) => self.fonts_loaded(load, files, tx),
+            Inbound::Attached(place, paths) => self.stage_picked(place, paths),
+            Inbound::Shared(seq, files, cut) => self.shared_copied(seq, files, cut),
+            Inbound::ModalFiles(index, files) => {
+                self.dispatch(Action::Overlay(OverlayAction::AddModalFiles {
+                    index,
+                    files,
+                }));
+            }
+            Inbound::SettingsFiles(purpose, paths) => {
+                icebreak_rune_settings::settings::picked(self, purpose, &paths);
+            }
+            Inbound::SettingsSaveFailed(purpose, error) => {
+                icebreak_rune_settings::settings::save_failed(self, purpose, &error);
+            }
+            Inbound::CopyPicture(image) => {
+                tx.copy_rich(rune::ClipboardContent::default().with_image(image));
+            }
+            Inbound::UploadPreview(path, picture) => {
+                self.pump.finish_preview(&path);
+                self.upload_preview(path, picture);
+            }
+            Inbound::CommandFile { index, value } => {
+                self.client
+                    .dispatch(Action::Overlay(OverlayAction::SetCommandOption {
+                        index,
+                        value,
+                    }));
+            }
+            Inbound::Devices(result) => {
+                self.client.app.preview_devices(result);
+            }
+            Inbound::Spoken(id, result) => self.client.speech_ended(id, result),
+            Inbound::Heard(heard) => self.heard(heard),
+            Inbound::Keybind(count, told) => self.keybind_told(count, told),
+            Inbound::Control(command) => self.run_control(&command, tx),
+            #[cfg(feature = "plugins")]
+            Inbound::PluginSaved {
+                plugin,
+                call,
+                saved,
+            } => self.plugin_saved(plugin, call, saved),
+            #[cfg(feature = "plugins")]
+            Inbound::PluginOpened {
+                plugin,
+                call,
+                opened,
+            } => self.plugin_opened(plugin, call, opened),
+            #[cfg(feature = "plugins")]
+            Inbound::PluginFile(path) => self.plugin_file(path),
+        }
         self.follow();
     }
 
@@ -82,103 +187,7 @@ impl WindowWindow for Window {
         self.ask_notifications();
         while let Some(inbound) = self.pump.next() {
             changed = true;
-            match inbound {
-                Inbound::Events(events) => {
-                    for event in events {
-                        // A save with no path is handed over first.
-                        if let Some(event) = self.saved_event(event) {
-                            self.client.apply(event);
-                        }
-                    }
-                }
-                // `Pump::next` hands its state on as `Events`.
-                Inbound::Voice(_) => {}
-                Inbound::Stopped => self.client.stopped(),
-                Inbound::Picked(kind, path) => {
-                    self.client
-                        .dispatch(Action::Settings(SettingsAction::PickServerPicture {
-                            kind,
-                            path,
-                        }));
-                }
-                Inbound::ProfilePicked(kind, path) => {
-                    self.client
-                        .dispatch(Action::Place(PlaceAction::PickProfilePicture {
-                            kind,
-                            path,
-                        }));
-                }
-                Inbound::PickedIcon(target, path) => {
-                    self.client.dispatch(match target {
-                        icebreak_rune_kit::pump::DialogIcon::NewServer => {
-                            Action::Place(PlaceAction::CreateServerIcon(Some(path)))
-                        }
-                        icebreak_rune_kit::pump::DialogIcon::Group => {
-                            Action::Place(PlaceAction::GroupEditIcon(Some(path)))
-                        }
-                    });
-                }
-                Inbound::PickedSound(path) => {
-                    self.client
-                        .dispatch(Action::Settings(SettingsAction::Soundboard(
-                            icebreak_app_state::SoundInput::PickFile(path),
-                        )));
-                }
-                Inbound::CustomSound(slot, result) => {
-                    self.custom_sound_ready(slot, result);
-                }
-                Inbound::Fonts(load, files) => self.fonts_loaded(load, files, tx),
-                Inbound::Attached(place, paths) => self.stage_picked(place, paths),
-                Inbound::Shared(seq, files, cut) => self.shared_copied(seq, files, cut),
-                Inbound::ModalFiles(index, files) => {
-                    self.dispatch(Action::Overlay(OverlayAction::AddModalFiles {
-                        index,
-                        files,
-                    }));
-                }
-                Inbound::SettingsFiles(purpose, paths) => {
-                    icebreak_rune_settings::settings::picked(self, purpose, &paths);
-                }
-                Inbound::SettingsSaveFailed(purpose, error) => {
-                    icebreak_rune_settings::settings::save_failed(self, purpose, &error);
-                }
-                Inbound::CopyPicture(image) => {
-                    tx.copy_rich(rune::ClipboardContent::default().with_image(image));
-                }
-                Inbound::UploadPreview(path, picture) => {
-                    self.pump.finish_preview(&path);
-                    self.upload_preview(path, picture);
-                }
-                Inbound::CommandFile { index, value } => {
-                    self.client
-                        .dispatch(Action::Overlay(OverlayAction::SetCommandOption {
-                            index,
-                            value,
-                        }));
-                }
-                Inbound::Devices(result) => {
-                    self.client.app.preview_devices(result);
-                }
-                Inbound::Spoken(id, result) => self.client.speech_ended(id, result),
-                Inbound::Heard(heard) => self.heard(heard),
-                Inbound::Keybind(count, told) => self.keybind_told(count, told),
-                Inbound::Control(command) => self.run_control(&command, tx),
-                #[cfg(feature = "plugins")]
-                Inbound::PluginSaved {
-                    plugin,
-                    call,
-                    saved,
-                } => self.plugin_saved(plugin, call, saved),
-                #[cfg(feature = "plugins")]
-                Inbound::PluginOpened {
-                    plugin,
-                    call,
-                    opened,
-                } => self.plugin_opened(plugin, call, opened),
-                #[cfg(feature = "plugins")]
-                Inbound::PluginFile(path) => self.plugin_file(path),
-            }
-            self.follow();
+            self.take_inbound(inbound, tx);
         }
         changed |= self.sync_composer();
         self.sync_editor();
@@ -215,6 +224,7 @@ impl WindowWindow for Window {
         }
         changed |= self.sync_updates(now, tx);
         self.poll_away(now, tx);
+        self.sync_background();
         changed |= self.sync_prefs(tx);
         #[cfg(feature = "plugins")]
         self.sync_folds();

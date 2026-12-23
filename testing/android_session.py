@@ -14,6 +14,7 @@ import urllib.request
 from pathlib import Path
 
 import android_share
+from android_background import walk_background
 from android_call import walk_call
 from android_device import (ACTIVITY, INSPECT, KEY_A, KEY_BACK, KEY_CTRL, KEY_ENTER, KEY_SHIFT, RETURN_KEY, ROOT, SCALE, WIDTH, Device, Failure, until)
 
@@ -258,6 +259,8 @@ def walk(device, report):
     device.tap(device.wait('the way back', 'mobile/back'))
     device.tap(device.wait('the server called Server', server_tile))
     walk_call(device, report)
+    # From the app swiped away, which the call's walk ends with.
+    walk_background(device, report)
 
 
 def crashes(device):

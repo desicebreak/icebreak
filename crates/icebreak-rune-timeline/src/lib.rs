@@ -26,5 +26,6 @@ pub mod report;
 pub mod search_filters;
 pub mod timeline;
 pub mod timeline_edges;
+pub mod timeline_place;
 pub mod viewer;
 pub mod viewer_zoom;

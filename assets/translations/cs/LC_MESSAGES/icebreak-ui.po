@@ -1250,6 +1250,10 @@ msgid "and {} more"
 msgstr "a {} další"
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Android shows a permanent notification meanwhile."
+msgstr "Android mezitím zobrazuje trvalé oznámení."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Animate decorations and nameplates"
 msgstr "Animovat dekorace a názvy"
 
@@ -1476,6 +1480,10 @@ msgstr "Zpět k úpravám"
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Back to sign in"
 msgstr "Zpět k přihlášení"
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Background connection"
+msgstr "Spojení na pozadí"
 
 #: crates/icebreak-rune-settings/src/mfa.rs
 msgid "Backup code"
@@ -3671,6 +3679,10 @@ msgstr "Pro zprávy, obrázky a CAPTCHA Discordu a spojení, kterými začínaj�
 msgid "For Later"
 msgstr "Na později"
 
+#: crates/icebreak-rune/src/background.rs
+msgid "For message notifications. Turn it off in Settings."
+msgstr "Pro oznámení o zprávách. Vypnete ho v Nastavení."
+
 #: crates/icebreak-rune-kit/src/ui/call.rs
 msgid "For most sharing"
 msgstr "Pro většinu sdílení"
@@ -3682,6 +3694,10 @@ msgstr "Pro pohyb, více zatěžuje připojení"
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "For new messages while Icebreak isn't in front. Clicking one opens the conversation."
 msgstr "Pro nové zprávy, když Icebreak není na obrazovce. Kliknutím na jednu otevře konverzaci."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "For notifications while Icebreak is in the background or your phone is locked."
+msgstr "Pro oznámení, když je Icebreak na pozadí nebo je telefon zamčený."
 
 #: crates/icebreak-rune-people/src/activity.rs
 msgid "for {} d"
@@ -4186,6 +4202,10 @@ msgstr "Icebreak nemá žádnou složku."
 #: crates/icebreak-rune-kit/src/info_cards.rs
 msgid "Icebreak hasn't seen anyone with this role yet."
 msgstr "Icebreak ještě nikoho s touto rolí neviděl."
+
+#: crates/icebreak-rune/src/background.rs
+msgid "Icebreak is connected"
+msgstr "Icebreak je připojen"
 
 #: crates/icebreak-rune-settings/src/settings/account.rs
 msgid "Icebreak is offline"
@@ -6195,9 +6215,17 @@ msgstr "Oznámení"
 msgid "Notifications are off for Icebreak, so a locked phone shows no mute or leave button. Allow them in the system's settings."
 msgstr "Oznámení pro Icebreak jsou vypnutá, takže zamčený telefon neukáže tlačítko ztlumení ani odchodu. Povolte je v nastavení systému."
 
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications are off."
+msgstr "Oznámení jsou vypnutá."
+
 #: crates/icebreak-rune-nav/src/chrome/unreads.rs
 msgid "Notifications disabled"
 msgstr "Oznámení jsou vypnuta"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "Notifications stop after a restart or a force stop until you open Icebreak, and can be late while the phone sleeps. Fluxer doesn't send any."
+msgstr "Po restartu nebo vynuceném zastavení oznámení nechodí, dokud Icebreak neotevřete, a během spánku telefonu se mohou opozdit. Fluxer žádná neposílá."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Number keys for quick reactions"
@@ -8138,6 +8166,10 @@ msgstr "Zobrazit názvy uživatelů"
 msgid "Show Non-Video Participants"
 msgstr "Zobrazit účastníky nevyužívající video"
 
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Show notifications"
+msgstr "Zobrazovat oznámení"
+
 #: crates/icebreak-rune-timeline/src/forum/post_form.rs
 msgid "Show post guidelines"
 msgstr "Zobrazit pravidla pro příspěvky"
@@ -8545,6 +8577,10 @@ msgstr "Spouštění kamery..."
 #: crates/icebreak-rune-calls/src/call/mod.rs
 msgid "Starting your stream..."
 msgstr "Spouštění streamu..."
+
+#: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
+msgid "Stay connected in the background"
+msgstr "Zůstat připojen na pozadí"
 
 #: crates/icebreak-rune-nav/src/chrome/thread_list.rs
 msgid "Stay focused on a conversation with a thread - a temporary text channel."
@@ -9341,6 +9377,10 @@ msgstr "Tento telefon neumí přehrát video tohoto streamu."
 #: crates/icebreak-media/src/video_player/android.rs
 msgid "This phone can't play this video."
 msgstr "Tento telefon toto video neumí přehrát."
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "This phone stops Icebreak in the background, so nothing notifies you until you open it."
+msgstr "Tento telefon Icebreak na pozadí zastaví, takže vás nic neupozorní, dokud ho neotevřete."
 
 #: crates/icebreak-rune-server-admin/src/server_settings/general.rs
 msgid "This progress bar will display in your channel list, attached to your server name (or server banner if you have one set)."
@@ -10509,6 +10549,10 @@ msgstr "Pomáhá při vývoji aplikací, které používají Discord API."
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "While Icebreak is focused"
 msgstr "Během zaměření Icebreak"
+
+#: crates/icebreak-rune-settings/src/settings/desktop.rs
+msgid "While this is off, nothing notifies you while Icebreak is in the background."
+msgstr "Když je tato volba vypnutá, nic vás neupozorní, dokud je Icebreak na pozadí."
 
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Whispers and shouts still come through as they are."

@@ -50,6 +50,7 @@ mod name_fonts;
 mod peek;
 mod people;
 mod permissions;
+mod phone_background;
 mod phone_share;
 mod picker;
 #[cfg(feature = "plugins")]
@@ -87,6 +88,7 @@ mod shortcuts;
 mod theme_art;
 mod themes;
 mod threads;
+mod timeline_place;
 mod times;
 mod title_bar;
 mod updates;

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs Icebreak on a headless Android emulator against testing/fake_discord.ts:
 # sign in with the test token, open a server, send a message, press Back,
-# reopen the app, play a video, and hold a voice call with the phone locked.
+# reopen the app, play a video, hold a voice call with the phone locked, and
+# open messages from their notifications with the app out of sight.
 # Then Matrix, against the homeserver of scripts/test-stack where it runs, and
 # Fluxer, against testing/fake_fluxer.ts (testing/android_networks.py).
 # Usage: scripts/test-android [--apk PATH] [--out DIR]

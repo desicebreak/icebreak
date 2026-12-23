@@ -20,7 +20,8 @@ against the [fake service](../../testing/fake_fluxer.ts).
 
 One login is kept per data folder
 ([`saved.rs`](../../crates/icebreak-fluxer/src/network/saved.rs)):
-`fluxer.json` names the account, the instance and the user, and the token is
+`fluxer.json` names the account, the instance, the user and the name it was
+last reached under, and the token is
 in the OS credential store, or on a phone in the Android Keystore or the iOS
 Keychain. The file holds no secret. If the store refuses the token, the session
 lasts until Icebreak closes, My Account says "Memory only" and the reason is
@@ -28,5 +29,8 @@ shown.
 
 At the next start the adapter discovers the instance again and asks it who the
 token is. A token the instance no longer takes is forgotten, and Icebreak says
-to sign in again; any other failure keeps the login for another try. Signing
-out revokes the session on the instance and forgets the file and the token.
+to sign in again. Any other failure keeps the login: the account shows signed
+in and offline, with no rooms, and is tried again
+([`retry.rs`](../../crates/icebreak-fluxer/src/network/retry.rs)) a second
+after a phone says it has a network, after a delay that doubles from two
+seconds to five minutes, and at once from **Reconnect**. Signing out revokes the session on the instance and forgets the file and the token.

@@ -161,10 +161,13 @@ catalog! {
         later("As Discord's \"Find or start a conversation\" does."), "find conversation";
 
     // Notifications.
-    Notifications in Notifications: later("Show desktop notifications"),
+    Notifications in Notifications: if cfg!(desktop) { later("Show desktop notifications") } else { later("Show notifications") },
         later("For new messages while Icebreak isn't in front. Clicking one opens the conversation."), "", "";
     NotificationText in Notifications: later("Show what messages say"),
         later("Off shows only who wrote and where, for a screen others can see."), "", "privacy content";
+    BackgroundConnection in Notifications: later("Stay connected in the background"),
+        later("For notifications while Icebreak is in the background or your phone is locked."),
+        later("Android shows a permanent notification meanwhile."), "battery background service";
     FlashTaskbar in Notifications: later("Flash the taskbar"),
         later("With a notification, until you come back to Icebreak."),
         later("The window's title counts mentions and DMs waiting either way."), "";

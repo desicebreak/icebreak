@@ -133,6 +133,15 @@ impl Matrix {
         }
     }
 
+    /// The device moved to another network: sync goes over it at once, not
+    /// once the request waiting on the old one times out.
+    pub async fn network_changed(&mut self) {
+        match &self.sync {
+            Some(sync) => sync.reconnect().await,
+            None => self.restart_sync = true,
+        }
+    }
+
     /// Waits for the SDK. Cancel safe: the chat actor handles what it returns.
     pub async fn wait(&mut self) -> Wake {
         let retry_at = self.queue_retry;

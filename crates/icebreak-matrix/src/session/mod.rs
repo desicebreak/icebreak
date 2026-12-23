@@ -234,6 +234,11 @@ impl SessionSync {
         let initial = states.get();
         futures_util::stream::once(async move { initial }).chain(states)
     }
+    /// Drops the request in flight and asks again.
+    pub async fn reconnect(&self) {
+        self.service.stop().await;
+        self.service.start().await;
+    }
     pub async fn stop(mut self) {
         self.service.stop().await;
         self.store.take();

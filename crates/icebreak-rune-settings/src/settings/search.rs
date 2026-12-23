@@ -142,11 +142,21 @@ pub(super) fn offers(w: &Window, key: Key) -> bool {
         Key::WindowsEffects => linked && cfg!(windows),
         Key::MicTest => icebreak_discord_voice::discord_audio::AVAILABLE,
         Key::FlashTaskbar => cfg!(windows),
+        Key::BackgroundConnection => keeps_connected(w),
         Key::OpenOnStartup | Key::StartMinimized => platform.autostart.is_some(),
         Key::DiscordLinks => platform.discord_links.is_some(),
         _ => true,
     };
     has && key.section().shown(w)
+}
+
+/// Whether this is a phone that can keep the connection in the background.
+pub(super) fn keeps_connected(w: &Window) -> bool {
+    w.around
+        .phone
+        .system
+        .as_ref()
+        .is_some_and(|phone| phone.can_keep())
 }
 
 /// Whether a place is there for this account.

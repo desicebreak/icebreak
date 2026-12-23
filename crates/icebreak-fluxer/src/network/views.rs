@@ -1,12 +1,39 @@
 //! Translate only the channel kinds this session can open.
-use super::{Login, pictures::is_picture};
+use super::{Login, pictures::is_picture, saved};
 use crate::model::{Channel, ChannelKind, Message, message::EmojiRef};
 use icebreak_model::{
     chat::{Attachment, ChatMessage, ChatRoom, ChatServer, Placement, Reaction, Reacts},
     network::Network,
+    secrets,
 };
 use icebreak_protocol::chat::{AccountView, Connection, OwnAccount, SignedIn};
 use std::sync::Arc;
+
+/// The account of a saved login whose instance can't be reached: signed in,
+/// with no rooms until it can.
+pub(super) fn unreachable(record: &saved::Record, reason: String) -> AccountView {
+    let name = if record.name.is_empty() {
+        url::Url::parse(&record.instance)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned))
+            .unwrap_or_else(|| record.instance.clone())
+    } else {
+        record.name.clone()
+    };
+    let mut view = AccountView::new(Network::Fluxer);
+    view.status = Connection::Offline(reason);
+    view.user = Some(record.user.clone());
+    view.account = Some(OwnAccount {
+        name: name.clone(),
+        ..Default::default()
+    });
+    view.signed_in = Some(SignedIn {
+        user: name,
+        trusted: false,
+        storage: secrets::notice(),
+    });
+    view
+}
 
 impl Login {
     pub(super) fn view(&mut self, name: String) -> anyhow::Result<AccountView> {

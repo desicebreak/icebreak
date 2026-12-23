@@ -40,6 +40,7 @@ use tokio_tungstenite::{
 };
 
 use icebreak_discord_proto::{client, event::Event, websocket};
+use icebreak_model::link;
 
 mod connection;
 mod gateway_more;
@@ -185,6 +186,31 @@ const IO_TIMEOUT: Duration = Duration::from_secs(10);
 #[cfg(test)]
 const IO_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// How long the gateway has to answer the heartbeat sent when the network
+/// changes, before the connection counts as lost.
+#[cfg(not(test))]
+const PROBE: Duration = Duration::from_secs(5);
+
+#[cfg(test)]
+const PROBE: Duration = Duration::from_millis(200);
+
+/// How long a resume waits for a network to come back before it tries anyway,
+/// and so lets the window say it is offline.
+const HANDOVER: Duration = Duration::from_secs(30);
+
+/// The network a connection follows: the device's. A test has one of its own,
+/// as tests run side by side.
+fn device_link() -> link::Watch {
+    #[cfg(test)]
+    return tests::NETWORK.with(link::Signal::watch);
+    #[cfg(not(test))]
+    link::watch()
+}
+
+/// How long after the network comes back a new connection is tried, which lets
+/// the device finish joining it.
+pub(crate) const SETTLE: Duration = Duration::from_secs(1);
+
 /// The first wait before connecting again, which doubles with each session
 /// that fails, up to [`LAST_RETRY`].
 const FIRST_RETRY: Duration = Duration::from_secs(2);
@@ -231,6 +257,12 @@ impl Default for Reconnects {
 }
 
 impl Reconnects {
+    /// The network changed, which earlier failures say nothing about: the
+    /// waits start over. The IDENTIFYs still count.
+    pub(crate) fn network_changed(&mut self) {
+        self.retry = FIRST_RETRY;
+    }
+
     /// Counts an IDENTIFY about to go, or refuses it past [`IDENTIFY_LIMIT`].
     fn identify(&mut self, now: Instant) -> Result<()> {
         while self
