@@ -561,8 +561,9 @@ On Android, video files play with the phone's decoders too
 - `re_mp4` reads MP4 and MOV, and `matroska-demuxer` WebM, as they download:
   the `ndk` crate has no `MediaExtractor`. `mp4-atom` reads the header of an
   MP4's Opus track, which `re_mp4` doesn't.
-- Pictures stay in AHardwareBuffers as a watched stream's do; the sound
-  decodes through `MediaCodec` into the player's queue.
+- Pictures stay in AHardwareBuffers as a watched stream's do, in the colours
+  the file says: BT.709 for HD and BT.601 below it where it names no matrix.
+  The sound decodes through `MediaCodec` into the player's queue.
 - While nothing shows the video (scrolled out of the conversation, another
   page, settings or the image viewer over it, or the app behind another),
   nothing decodes: the codecs are let go of and playing waits, then goes on
