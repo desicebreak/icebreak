@@ -264,7 +264,10 @@ def run(apk, out):
         except Failure:
             (out / 'failure-tree.json').write_text(json.dumps(device.elements(), indent=1))
             device.shot('failure', settle=0)
-            # Android's thread dumps, where "the app isn't responding" says why.
+            # Android's thread dumps, where "the app isn't responding" says
+            # why. They're root's.
+            device.adb('root', check=False)
+            device.adb('wait-for-device', check=False)
             device.adb('pull', '/data/anr', str(out / 'anr'), check=False)
             raise
         report['screenshots'] = [str(path) for path in device.shots]

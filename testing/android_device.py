@@ -228,6 +228,10 @@ class Device:
         self.adb('wait-for-device')
         for rule in FIREWALL:
             self.shell(*rule.split())
+        # Back to the shell's user: Android passes no file's read grant on from
+        # root, which a share's steps give.
+        self.adb('unroot')
+        until('adb as the shell again', lambda: self.shell('id', '-u', check=False) == '2000', 60, 1)
         self.shell('svc', 'wifi', 'enable')
         until('the guest on its network', lambda: 'wlan0' in self.shell('ip', 'route', 'get', HOST, check=False), 60, 2)
 
