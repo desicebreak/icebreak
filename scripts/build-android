@@ -70,22 +70,10 @@ if ! grep -A1 -x 'name = "rustls-platform-verifier-android"' Cargo.lock | grep -
   echo "scripts/build-android: rustls-platform-verifier-android moved from $verifier_version; update verifier_version and verifier_sha256 here" >&2
   exit 1
 fi
-verifier=target/rustls-platform-verifier/$verifier_version.jar
-if [[ ! -f $verifier ]]; then
-  mkdir -p target/rustls-platform-verifier
-  curl -fsSL -o "$verifier.aar" "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/org/rustls/rustls-platform-verifier/$verifier_version/rustls-platform-verifier-$verifier_version.aar"
-  echo "$verifier_sha256  $verifier.aar" | sha256sum -c --quiet -
-  unzip -p "$verifier.aar" classes.jar > "$verifier"
-  rm "$verifier.aar"
-fi
-rune=target/rune-cli/bin/rune
-if [[ ! -x $rune ]]; then
-  CARGO_TARGET_DIR=target/rune-cli-build cargo install --locked --root target/rune-cli \
-    --git https://github.com/anomalyco/rune --rev "$rune_revision" rune-cli
-fi
 
 # The release key, if the environment names one. The variables are taken out of
-# it before anything is compiled, so no build script sees them.
+# it before anything is compiled, Rune's packager included, so no build script
+# sees them.
 keystore=
 if [[ -z $test_build && -n ${ICEBREAK_ANDROID_KEYSTORE:-} ]]; then
   keystore=$ICEBREAK_ANDROID_KEYSTORE
@@ -110,6 +98,20 @@ unset ICEBREAK_ANDROID_KEYSTORE ICEBREAK_ANDROID_KEYSTORE_PASSWORD ICEBREAK_ANDR
 # Rune's packager would sign with its own of these.
 unset RUNE_ANDROID_KEYSTORE RUNE_ANDROID_STORE_PASS RUNE_ANDROID_KEYSTORE_PASS RUNE_ANDROID_KEY_ALIAS \
   RUNE_ANDROID_KEY_PASS
+
+verifier=target/rustls-platform-verifier/$verifier_version.jar
+if [[ ! -f $verifier ]]; then
+  mkdir -p target/rustls-platform-verifier
+  curl -fsSL -o "$verifier.aar" "https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/org/rustls/rustls-platform-verifier/$verifier_version/rustls-platform-verifier-$verifier_version.aar"
+  echo "$verifier_sha256  $verifier.aar" | sha256sum -c --quiet -
+  unzip -p "$verifier.aar" classes.jar > "$verifier"
+  rm "$verifier.aar"
+fi
+rune=target/rune-cli/bin/rune
+if [[ ! -x $rune ]]; then
+  CARGO_TARGET_DIR=target/rune-cli-build cargo install --locked --root target/rune-cli \
+    --git https://github.com/anomalyco/rune --rev "$rune_revision" rune-cli
+fi
 
 build_tools=$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
 android_jar=$(ls -d "$ANDROID_HOME"/platforms/android-*/android.jar | sort -V | tail -1)
