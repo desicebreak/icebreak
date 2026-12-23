@@ -124,7 +124,8 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
 }
 
 /// Reacts to `item` with `key` and closes the menu.
-pub(super) fn react(w: &mut Window, _tx: &mut Tx, item: &str, key: &str) {
+pub(super) fn react(w: &mut Window, tx: &mut Tx, item: &str, key: &str) {
+    w.felt(tx);
     w.areas.messages.menu = None;
     w.dispatch(Action::React {
         item: item.to_owned(),

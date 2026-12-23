@@ -209,7 +209,10 @@ fn devices(w: &Window) -> El {
                     toggle_on_join(w, false);
                 }
             })
-            .on_secondary_press(|w: &mut Window, _, _| device_menu(w, true)),
+            .on_secondary_press(|w: &mut Window, _, tx| {
+                w.felt(tx);
+                device_menu(w, true);
+            }),
         )
         .child(caret(
             w,
@@ -244,7 +247,10 @@ fn devices(w: &Window) -> El {
                     }
                 },
             )
-            .on_secondary_press(|w: &mut Window, _, _| device_menu(w, false)),
+            .on_secondary_press(|w: &mut Window, _, tx| {
+                w.felt(tx);
+                device_menu(w, false);
+            }),
         )
         .child(caret(
             w,

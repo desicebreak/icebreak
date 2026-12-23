@@ -68,7 +68,8 @@ pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
         .gap(4.)
         .items_center()
         .on_press(move |w: &mut Window| toggle(w, &category))
-        .on_secondary_press(move |w: &mut Window, at, _| {
+        .on_secondary_press(move |w: &mut Window, at, tx| {
+            w.felt(tx);
             w.open_place_menu(&menu, (at.x, at.y), false);
         })
         .child(

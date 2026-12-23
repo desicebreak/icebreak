@@ -260,7 +260,8 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
         let menu = id.clone();
         let read = id;
         tile = tile
-            .on_secondary_press(move |w: &mut Window, at, _| {
+            .on_secondary_press(move |w: &mut Window, at, tx| {
+                w.felt(tx);
                 w.open_place_menu(&menu, (at.x, at.y), false);
             })
             .on_middle_press(move |w: &mut Window| {

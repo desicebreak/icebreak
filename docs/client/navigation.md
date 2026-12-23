@@ -256,6 +256,10 @@ under a server (who is in which voice channel) isn't drawn: Rune's tooltip is
 a text. The pill is half tall under the pointer (the tile is a hover group,
 and its pointed pill and its dot swap on `group_opacity`).
 
+On a touch screen a long press lifts a tile or a row that may be dragged, so
+it can't also open the menu at once: let go within 10 points of where it was
+lifted, it opens the menu and moves nothing (`Window::held_in_place`).
+
 A channel or category of a Discord server is dragged the same way in the
 sidebar (`crates/icebreak-rune-nav/src/arrange.rs`): the list works out its places (`lists::Places`,
 the categories and channels after the pinned ones and before the voice

@@ -561,6 +561,13 @@ of the width, or flicked, it glides across, and otherwise it glides back.
 Reduce Motion drops the glide. Back glides the same way. A panel, the "more"
 sheet and anything that scrolls sideways keep their own drags.
 
+**Holding and feeling.** A long press opens a message's, a picture's, a
+person's, a channel's or a server's menu. A server, folder or channel that may
+be moved is lifted by the same hold: let go where it was lifted it opens its
+menu, and dragged away it moves (`Window::held_in_place`). Opening a menu this
+way and reacting are felt (`Window::felt`, Rune's haptics, which follow the
+system's touch feedback setting).
+
 **Back is Escape.** The Back button, the Back key and Android's Back (which
 Rune sends as `Key::Escape`, through `App::on_key`) all run
 `Window::escape`, which closes the topmost of the dialogs, menus, panels and

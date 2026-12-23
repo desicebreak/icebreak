@@ -5,6 +5,7 @@
 //! middle, into a folder it makes or joins (`Action::FileServer`).
 
 use icebreak_app_state::Action;
+use icebreak_rune_people::menu::place::WindowMenuPlace;
 use rune::{DragPayload, El, PayloadHover, PointerEvent, Tx, el};
 
 use super::ICON;
@@ -74,7 +75,11 @@ pub fn arm(w: &Window, tile: El, item: &Item) -> El {
         return tile;
     }
     let look = &w.look;
-    let mut tile = tile.drag_payload(Dragged(item.id.clone()));
+    let mut tile = tile
+        .drag_payload(Dragged(item.id.clone()))
+        .on_payload_drag_start(|w: &mut Window, _: &DragPayload, tx: &mut Tx| {
+            w.areas.rail.lifted = tx.active_app_drag().and_then(|drag| drag.pointer());
+        });
     if let Some((over, place)) = &w.areas.rail.over
         && *over == item.id
     {
@@ -113,6 +118,11 @@ pub fn arm(w: &Window, tile: El, item: &Item) -> El {
                     let Some(Dragged(id)) = payload.downcast_ref::<Dragged>() else {
                         return;
                     };
+                    let at_window = [at.window_x, at.window_y];
+                    if *id == dropped.id && w.held_in_place(w.areas.rail.lifted, at_window) {
+                        w.open_place_menu(id, (at.window_x, at.window_y), false);
+                        return;
+                    }
                     if let Some((target, before)) = destination(&dropped, id, at.y, at.h) {
                         w.dispatch(Action::FileServer {
                             server: id.clone(),

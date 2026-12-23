@@ -1,7 +1,7 @@
 //! A phone and a tablet under a finger: swiping between the pages, a tablet
 //! turned between one page and the columns, holding, and the dialogs.
 
-use rune::{Runtime, TouchPhase};
+use rune::{Haptic, ImpactStrength, Runtime, TouchPhase};
 
 use super::keeps_place::{frames, long_with_a_video, rect};
 use super::mobile_nav::phone;
@@ -144,4 +144,59 @@ fn a_phone_on_its_side_keeps_one_page() {
     runtime.invalidate();
     frames(&mut runtime, 4);
     assert!(!runtime.state.compact(), "a desktop window that low isn't");
+}
+
+/// Holds a finger on `key` past a long press and lets go `by` away.
+fn hold(runtime: &mut Runtime<Window>, key: &str, by: (f32, f32)) {
+    let (x, y) = settled(runtime, key);
+    runtime.touch(1, TouchPhase::Started, x, y, 1.0);
+    frames(runtime, 60);
+    runtime.touch(1, TouchPhase::Moved, x + by.0 / 2.0, y + by.1 / 2.0, 2.0);
+    runtime.frame(1.0 / 60.0);
+    runtime.touch(1, TouchPhase::Moved, x + by.0, y + by.1, 2.1);
+    runtime.frame(1.0 / 60.0);
+    runtime.touch(1, TouchPhase::Ended, x + by.0, y + by.1, 2.2);
+    frames(runtime, 10);
+}
+
+#[test]
+fn a_held_server_or_channel_that_may_move_still_has_its_menu() {
+    for key in ["rail/discord:10", "discord:10:11"] {
+        let mut runtime = touch_phone();
+        super::arrange::add_server(&mut runtime);
+        // The preview has no menus: they are a signed in account's.
+        let state = &mut runtime.state.client.app.state;
+        state.primary_mut().signed_in = Some("@alice:example.org".into());
+        state.preview = false;
+        runtime.invalidate();
+        hold(&mut runtime, key, (0.0, 0.0));
+        assert!(shows(&runtime, "menu/sheet"), "no menu for {key}");
+    }
+}
+
+#[test]
+fn a_held_channel_dragged_away_moves_and_opens_no_menu() {
+    let mut runtime = touch_phone();
+    super::arrange::add_server(&mut runtime);
+    let (_, from) = settled(&mut runtime, "discord:10:5");
+    let (_, to) = settled(&mut runtime, "discord:10:21");
+    hold(&mut runtime, "discord:10:5", (0.0, to - from));
+    assert!(!shows(&runtime, "menu/sheet"));
+    assert!(runtime.state.client.state().move_sync.is_some(), "it moved");
+}
+
+#[test]
+fn a_held_message_opens_its_menu_and_is_felt() {
+    let mut runtime = touch_phone();
+    press(&mut runtime, "row");
+    settled(&mut runtime, "conversation");
+    let messages = &runtime.state.client.state().messages;
+    let item = messages.last().expect("a message").item.clone();
+    runtime.take_haptics();
+    hold(&mut runtime, &format!("author/{item}"), (0.0, 0.0));
+    assert!(shows(&runtime, "message-menu"));
+    assert_eq!(
+        runtime.take_haptics(),
+        [Haptic::Impact(ImpactStrength::Light)]
+    );
 }

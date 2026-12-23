@@ -13,10 +13,16 @@ use rune::Runtime;
 use super::preview;
 use crate::window::Window;
 
-/// A Discord server of which user 1, this account, is the owner: #rules
-/// outside any category, Talk with #general and #news, Games with #chess.
 fn with_server() -> Runtime<Window> {
     let mut runtime = preview();
+    add_server(&mut runtime);
+    runtime
+}
+
+/// A Discord server of which user 1, this account, is the owner: #rules
+/// outside any category, Talk with #general and #news, Games with #chess,
+/// shown.
+pub(super) fn add_server(runtime: &mut Runtime<Window>) {
     let bits = |bits: u64| bits.to_string();
     let server = icebreak_discord_proto::ready::server(&serde_json::json!({
         "id": "10", "owner_id": "1",
@@ -60,7 +66,6 @@ fn with_server() -> Runtime<Window> {
     for _ in 0..4 {
         runtime.frame(1.0 / 60.0);
     }
-    runtime
 }
 
 fn centre(runtime: &Runtime<Window>, key: &str) -> (f32, f32) {

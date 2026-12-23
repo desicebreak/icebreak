@@ -350,7 +350,8 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
         .items_center()
         .radius(8.0)
         .hover(look.hover)
-        .on_secondary_press(move |w: &mut Window, at, _| {
+        .on_secondary_press(move |w: &mut Window, at, tx| {
+            w.felt(tx);
             w.open_person_menu(&right_click_id, (at.x, at.y), "Friends");
         })
         .on_press(move |w: &mut Window| w.dispatch(Action::MessagePerson(dm_id.to_string())))

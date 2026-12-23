@@ -373,7 +373,8 @@ pub fn tile(
         tile = tile.border(2.0, rgb(0x43b581));
     }
     if let Some(id) = menu {
-        tile = tile.on_secondary_press(move |w: &mut Window, at: PointerPress, _| {
+        tile = tile.on_secondary_press(move |w: &mut Window, at: PointerPress, tx| {
+            w.felt(tx);
             person::open(w, &id, at);
         });
     }

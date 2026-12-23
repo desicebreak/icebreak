@@ -352,7 +352,8 @@ fn person(w: &Window, member: &ChatMember) -> El {
                     large: false,
                 });
             })
-            .on_secondary_press(move |w: &mut Window, at, _| {
+            .on_secondary_press(move |w: &mut Window, at, tx| {
+                w.felt(tx);
                 w.member_menu = None;
                 w.open_person_menu(&menu_user, (at.x, at.y), super::menu::CONTEXT_MENU);
             }),

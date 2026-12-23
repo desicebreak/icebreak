@@ -131,7 +131,8 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         }
         let target = item.clone();
         return row_el
-            .on_secondary_press(move |w: &mut Window, press, _| {
+            .on_secondary_press(move |w: &mut Window, press, tx| {
+                w.felt(tx);
                 w.open_message_menu(&target, (press.x, press.y));
             })
             .child(body);
@@ -258,7 +259,8 @@ pub fn message(w: &Window, message: &ChatMessage, mut body: El, row_el: El) -> E
         .on_press(toggle);
     let row_el = row_el
         .hover_group()
-        .on_secondary_press(move |w: &mut Window, press, _| {
+        .on_secondary_press(move |w: &mut Window, press, tx| {
+            w.felt(tx);
             w.open_message_menu(&id_menu, (press.x, press.y));
         })
         .child(body);
