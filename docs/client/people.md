@@ -231,7 +231,8 @@ Without a saved account the window opens on the sign-in screen
 left the network's sign-in, on the right "Just looking?" with the preview.
 It starts on a saved account when the core can restore one (a Discord
 login without Matrix, Matrix's `active.toml` with it), so no notice shows
-for one it can't. While that account is restored the window shows only
+for one it can't. Until a network is picked, it offers the first the build
+registered: Matrix on the desktop, Discord on a phone. While that account is restored the window shows only
 the core's notice ("Connecting to Discord..."), not the card: the card
 would show for a moment at each start, and its
 text, at sizes the workspace doesn't use, would stay in the renderer's
@@ -282,11 +283,18 @@ glyph cache. The card shows if the restore fails.
   an account" and Settings' Discord page show the same panel over the
   workspace (see [Dialogs](dialogs.md)).
 - Matrix: the homeserver (starting at matrix.org), Matrix ID and password,
-  and Sign in; the password is let go once it's sent. "Retry saved session"
+  and Sign in; the password is let go once it's sent. There is no sign-in
+  through a browser (SSO), on any platform. "Retry saved session"
   shows when there's one to retry. Until this device is verified, a banner
   over the timeline (`crates/icebreak-rune-settings/src/verify.rs`) takes a
   recovery key ("Recover") or checks again after verifying from another
   device.
+- Fluxer: the instance (starting at the official one), email or username and
+  password, and a code where the account asks for one. It stays signed in
+  until signing out ([Signing in to a Fluxer
+  instance](../fluxer/authentication.md)).
+- A phone's keyboard capitalises and corrects nothing in an address, a
+  username or a Matrix ID.
 - What's typed is kept per network and answer
   (`crates/icebreak-rune-kit/src/ui/signin.rs`). The secrets (token,
   password, recovery key) are overwritten as they go: once used, when an

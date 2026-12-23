@@ -150,3 +150,20 @@ fn stepping_to_another_picture_fits_it() {
     assert!(!runtime.state.areas.messages.zoom.drawn(&item, 1).zoomed);
     assert!(runtime.find("viewer/zoom").is_some());
 }
+
+#[test]
+fn the_picture_shows_at_its_size_shrunk_into_the_room() {
+    // Each test may run in its own process. Install before Pixels::new.
+    icebreak_rune_kit::pictures::install();
+    let (runtime, _) = opened();
+    let elements = runtime.elements();
+    let of = |key: &str| {
+        let element = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        element.unwrap_or_else(|| panic!("no `{key}`")).rect
+    };
+    let [_, _, room_w, room_h] = of("viewer/room");
+    let [_, _, width, height] = of("viewer/picture");
+    // 2000 × 1000 is wider and taller than the room, so the box takes it all
+    // and the picture is letterboxed inside.
+    assert_eq!([width, height], [room_w, room_h]);
+}

@@ -2,12 +2,27 @@
 
 use crate::viewer_zoom::WindowViewerZoom;
 use icebreak_app_state::{Action, Viewer};
+use icebreak_model::chat::Picture;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 use super::viewer_zoom;
 use icebreak_rune_kit::widgets::{Kind, button, small_button};
 use icebreak_rune_kit::{look::type_, pictures, window::Window};
+
+/// `picture` at its own size, shrunk into the room it's in. A picture has no
+/// size of its own to Rune: with only a largest one it draws at 0×0.
+fn sized(picture: &Picture) -> Option<El> {
+    let picture_el = pictures::image(picture)?.key("viewer/picture");
+    Some(
+        picture_el
+            .w(picture.width as f32)
+            .h(picture.height as f32)
+            .max_w_full()
+            .max_h_full()
+            .radius(8.0),
+    )
+}
 
 pub fn view(w: &Window, viewer: &Viewer) -> El {
     let look = &w.look;
@@ -19,15 +34,12 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     let drawn = w.areas.messages.zoom.drawn(&viewer.item, viewer.index);
 
     let content = match viewer.pictures.get(&viewer.index) {
-        Some(Some(Ok(picture))) => pictures::image(picture)
-            .map(|img| viewer_zoom::draw(img.max_w_full().max_h_full().radius(8.0), drawn))
+        Some(Some(Ok(picture))) => sized(picture)
+            .map(|img| viewer_zoom::draw(img, drawn))
             .unwrap_or_else(el),
         Some(Some(Err(error))) => text(*error).font(type_::ROW).color(look.danger),
         _ => {
-            let preview = file
-                .and_then(|f| f.preview.as_deref())
-                .and_then(pictures::image)
-                .map(|img| img.max_w_full().max_h_full().radius(8.0));
+            let preview = file.and_then(|f| f.preview.as_deref()).and_then(sized);
             match preview {
                 Some(img) => col().center().gap(8.0).child(img).child(
                     text(tr("Loading the full image..."))
@@ -41,21 +53,9 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
         }
     };
 
-    let mut header = row()
-        .w_full()
-        .h(48.0)
-        .px(16.0)
-        .gap(8.0)
-        .items_center()
-        .child(
-            text(name)
-                .font(type_::NAME)
-                .color(look.text)
-                .grow(1.0)
-                .truncate(),
-        );
+    let mut buttons = row().gap(8.0).items_center();
     if image_count > 1 {
-        header = header
+        buttons = buttons
             .child(small_button(
                 look,
                 "viewer/prev",
@@ -71,7 +71,7 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                 |w| w.dispatch(Action::StepImage(1)),
             ));
     }
-    header = header.child(small_button(
+    buttons = buttons.child(small_button(
         look,
         "viewer/zoom",
         if drawn.zoomed {
@@ -86,7 +86,7 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
         let item_id = viewer.item.clone();
         let index = viewer.index;
         let file_name = name.to_owned();
-        header = header.child(small_button(
+        buttons = buttons.child(small_button(
             look,
             "viewer/save",
             tr("Save"),
@@ -96,7 +96,7 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     }
     if let Some(url) = file.and_then(|f| f.url.as_deref()) {
         let link = url.to_owned();
-        header = header.child(small_button(
+        buttons = buttons.child(small_button(
             look,
             "viewer/open-link",
             tr("Open Link"),
@@ -107,7 +107,7 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
             },
         ));
     }
-    header = header.child(button(
+    buttons = buttons.child(button(
         look,
         "viewer/close",
         tr("Close"),
@@ -115,11 +115,39 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
         Some(|w| w.dispatch(Action::CloseImage)),
     ));
 
+    let title = text(name).font(type_::NAME).color(look.text).truncate();
+    // A phone's width doesn't hold the name and the buttons on one line.
+    let header = if w.compact() {
+        col()
+            .w_full()
+            .px(16.0)
+            .py(8.0)
+            .gap(8.0)
+            .child(title)
+            .child(buttons.w_full().flex_wrap())
+    } else {
+        row()
+            .w_full()
+            .h(48.0)
+            .px(16.0)
+            .gap(8.0)
+            .items_center()
+            .child(title.grow(1.0))
+            .child(buttons)
+    };
+
+    // The backdrop takes the whole window, and what's on it keeps clear of a
+    // phone's status bar and home indicator. The desktop's insets are zero.
+    let [top, right, bottom, left] = w.mobile.layout().inset;
     col()
         .key("viewer")
         .absolute(0.0, 0.0)
         .w_full()
         .h_full()
+        .pt(top)
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
         .fill(look.rail.alpha(0.92))
         .child(header)
         .child(

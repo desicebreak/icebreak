@@ -16,6 +16,7 @@
 //   GET  /_control/frames      the ops clients sent over the Gateway
 //   POST /_control/close       close every connection with a code
 //   GET  /_control/requests    every request this instance has seen
+// Direct messages and pictures: see fake_fluxer/messages.ts.
 //
 // The Gateway is a WebSocket speaking Fluxer's framing: a JSON envelope with
 // `op`, `d`, `s` and `t`, compressed for the connection's lifetime when the
@@ -28,45 +29,7 @@ import zlib from "node:zlib";
 import { type Connection, type InstanceState, type Message, type Method,
   control, dispatch, instanceOf, instances, json, nextSequence, rateLimited,
   record, write } from "./fake_fluxer/state";
-
-/** A new snowflake, larger than every one before it. */
-function snowflake(state: InstanceState): string {
-  state.snowflake += 1;
-  return `${state.snowflake}`;
-}
-
-/** The user an account is, as a message's author names it. */
-function author(id: string) {
-  return { id, username: `user${id}`, global_name: `User ${id}` };
-}
-
-/** A channel's messages, made the first time it is read: one by someone else
- * and one by the account reading, a minute apart. A guild's second channel
- * has seventy, more than one page holds. */
-function channelMessages(state: InstanceState, channel: string, account: string): Message[] {
-  let kept = state.messages.get(channel);
-  if (!kept) {
-    const at = Date.parse("2026-08-31T09:14:02.000Z");
-    const written = channel.endsWith("1")
-      ? Array.from({ length: 70 }, (_, index) => ["99", `number ${index + 1}`])
-      : [
-          ["99", `first in ${channel}`],
-          [account, `read by ${account}`],
-        ];
-    kept = written.map(([by, content], index) => ({
-      id: `${100 + index}`,
-      channel_id: channel,
-      author: author(by),
-      content,
-      timestamp: new Date(at + index * 60_000).toISOString(),
-      edited_timestamp: null,
-      attachments: [],
-      reactions: [],
-    }));
-    state.messages.set(channel, kept);
-  }
-  return kept;
-}
+import { author, channelMessages, media, messageControl, snowflake } from "./fake_fluxer/messages";
 
 /** The guilds an account is in. */
 function guildsOf(state: InstanceState, account: string) {
@@ -130,7 +93,13 @@ async function api(request: Request, url: URL, state: InstanceState): Promise<Re
     return json(guildsOf(state, account));
   }
   if (path === "/users/@me/channels") {
-    return json([]);
+    return json(
+      (state.dms.get(account) ?? []).map((dm) => ({
+        id: dm.channel,
+        type: 1,
+        recipients: [author(dm.user)],
+      })),
+    );
   }
   let match = path.match(/^\/guilds\/(\d+)\/channels$/);
   if (match) {
@@ -169,6 +138,14 @@ async function api(request: Request, url: URL, state: InstanceState): Promise<Re
     }
     // The session that reacted is not told: it changed its own row.
     return new Response(null, { status: 204 });
+  }
+  match = path.match(/^\/channels\/(\d+)\/messages\/(\d+)\/reactions\/([^/]+)\/users$/);
+  if (match && method === "GET") {
+    const message = channelMessages(state, match[1], account).find((kept) => kept.id === match![2]);
+    if (!message) return json({ code: "UNKNOWN_MESSAGE", message: "no such message" }, 404);
+    const name = decodeURIComponent(match[3]);
+    const reaction = message.reactions.find((kept) => kept.emoji.name === name);
+    return json(reaction?.me ? [author(account)] : []);
   }
   match = path.match(/^\/channels\/(\d+)\/messages\/(\d+)\/ack$/);
   if (match && method === "POST") {
@@ -278,7 +255,15 @@ const server = Bun.serve<Connection>({
   port: port || undefined,
   fetch(request, serverRef) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith("/_control/")) return control(request, url);
+    if (url.pathname.startsWith("/_control/")) {
+      const { state } = instanceOf(request);
+      return messageControl(request, url, state).then((handled) => handled ?? control(request, url));
+    }
+    if (url.pathname.startsWith("/media/")) {
+      const { state } = instanceOf(request);
+      record(state, request, "");
+      return media(state, url);
+    }
     if (url.pathname === "/.well-known/fluxer") {
       const { state } = instanceOf(request);
       record(state, request, "");

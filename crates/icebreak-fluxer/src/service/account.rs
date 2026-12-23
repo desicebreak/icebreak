@@ -9,6 +9,7 @@
 //! whole account against the fake.
 
 mod history;
+mod reactions;
 
 use std::time::Instant;
 

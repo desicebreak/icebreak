@@ -10,10 +10,23 @@ the password. If the service requests a second factor, keep that sign-in
 and pass the code to `spend_code`. The ticket belongs to that attempt.
 The result distinguishes a challenge, a failure and a signed-in session.
 
-The Rune form starts a password session with the selected instance. The
-adapter keeps the token in memory and requests logout when you unlink the
-account. When the instance asks for a second factor, Rune shows a masked code
+The Rune form starts a password session with the selected instance. When the instance asks for a second factor, Rune shows a masked code
 field. The session keeps the ticket and accepts another code after a typo
 without resending the password. Cancelling discards the ticket. The local
 test `the_network_retries_a_second_factor_without_the_password` exercises this
 against the [fake service](../../testing/fake_fluxer.ts).
+
+## The saved login
+
+One login is kept per data folder
+([`saved.rs`](../../crates/icebreak-fluxer/src/network/saved.rs)):
+`fluxer.json` names the account, the instance and the user, and the token is
+in the OS credential store, or on a phone in the Android Keystore or the iOS
+Keychain. The file holds no secret. If the store refuses the token, the session
+lasts until Icebreak closes, My Account says "Memory only" and the reason is
+shown.
+
+At the next start the adapter discovers the instance again and asks it who the
+token is. A token the instance no longer takes is forgotten, and Icebreak says
+to sign in again; any other failure keeps the login for another try. Signing
+out revokes the session on the instance and forgets the file and the token.

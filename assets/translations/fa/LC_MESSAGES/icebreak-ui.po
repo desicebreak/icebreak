@@ -2495,7 +2495,15 @@ msgstr "در حال ساخت سرور..."
 msgid "Creating..."
 msgstr "در حال ساخت..."
 
-#: crates/icebreak-matrix/src/session/store.rs
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the Android Keystore."
+msgstr "اطلاعات ورود در Android Keystore ذخیره می‌شود."
+
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the iOS Keychain."
+msgstr "اطلاعات ورود در دسته‌کلید iOS ذخیره می‌شود."
+
+#: crates/icebreak-model/src/secrets.rs
 msgid "Credentials are stored in the OS credential store."
 msgstr "ورودی‌ها در مخزن ورودی سیستم عامل ذخیره شده‌اند."
 
@@ -4164,8 +4172,8 @@ msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak با GPU رسم می‌کند و اگر GPU شروع نشود، با CPU."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
-msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr "Icebreak ورود شما را در این کامپیوتر فراموش کرد. اگر توکن جای‌گذاری کرده‌اید، برنامه یا مرورگری که توکن را از آن کپی کرده‌اید همچنان وارد است."
+msgid "Icebreak forgot your login on this device. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr "Icebreak ورود شما را در این دستگاه فراموش کرد. اگر توکن جای‌گذاری کرده‌اید، برنامه یا مرورگری که توکن را از آن کپی کرده‌اید همچنان وارد است."
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4210,6 +4218,10 @@ msgstr "Icebreak صدای شما را زمانی که می‌گویید، ارس
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Icebreak sends your voice when it's louder than the handle."
 msgstr "Icebreak صدای شما را زمانی ارسال می‌کند که بیشتر از سطح صدا باشد."
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Icebreak stays signed in until you sign out."
+msgstr "Icebreak تا زمانی که خارج نشوید وارد می‌ماند."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
@@ -4876,8 +4888,8 @@ msgid "Link your Discord account to Icebreak."
 msgstr "حساب دیسکورد خود را به Icebreak وصل کنید."
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
-msgstr "لینک حساب Discord خود را برای دیدن سرورها و چت‌های خصوصی در Icebreak و شرکت در اجتماعات آن ایجاد کنید. ورود در این دستگاه حفظ می‌شود."
+msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this device."
+msgstr "حساب Discord خود را وصل کنید تا سرورها و پیام‌های خصوصی آن را در Icebreak ببینید و به تماس‌هایش بپیوندید. ورود روی همین دستگاه می‌ماند."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
@@ -5024,8 +5036,8 @@ msgid "Local only"
 msgstr "تنها در محل"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
-msgid "Local preview: sample data. Nothing leaves this computer."
-msgstr "نمایش محلی: داده‌های نمونه. هیچ چیز از این دستگاه خارج نمی‌شود."
+msgid "Local preview: sample data. Nothing leaves this device."
+msgstr "پیش‌نمایش محلی: داده‌های نمونه. هیچ چیز از این دستگاه خارج نمی‌شود."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Log"
@@ -5306,6 +5318,10 @@ msgstr "اعضایی که این دسترسی را دارند، تمام دست�
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr "اجازه‌های اعضا"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Memory only"
+msgstr "فقط در حافظه"
 
 #: crates/icebreak-memory/src/rows.rs
 msgid "Memory:"
@@ -8230,8 +8246,8 @@ msgid "SIGNALS"
 msgstr "SIGNALS"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Signs Icebreak out of Discord on this computer."
-msgstr "Icebreak را از Discord در این دستگاه خارج می‌کند."
+msgid "Signs Icebreak out of Discord on this device."
+msgstr "Icebreak را روی این دستگاه از Discord خارج می‌کند."
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -9349,10 +9365,6 @@ msgstr "این سرور هیچ مکانی برای ایموجی باز ندار�
 msgid "This server has every boost perk."
 msgstr "این سرور همه مزایای ارتقا را دارد."
 
-#: crates/icebreak-fluxer/src/network.rs
-msgid "This session lasts until you close Icebreak."
-msgstr "این نشست تا زمانی که Icebreak را ببندید ادامه دارد."
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "این تنظیم به دلیل تنظیم کاهش حرکت شما، خودکار غیرفعال شده است."
@@ -9562,8 +9574,8 @@ msgid "Try sending a new invite"
 msgstr "تلاش کنید یک دعوت جدید ارسال کنید"
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
-msgid "Try the layout with sample conversations. Nothing leaves this computer."
-msgstr "با مکانیسم مثال مکالمه ها آزمایش کنید. هیچ چیز از این دستگاه خارج نمی‌شود."
+msgid "Try the layout with sample conversations. Nothing leaves this device."
+msgstr "چیدمان را با گفت‌وگوهای نمونه امتحان کنید. هیچ چیز از این دستگاه خارج نمی‌شود."
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"

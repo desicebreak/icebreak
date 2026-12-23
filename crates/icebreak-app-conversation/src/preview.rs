@@ -124,7 +124,7 @@ impl PreviewActions for Application {
                 "sam",
                 vec![(
                     "Sam",
-                    "Hey! This is a sample DM. Your preview messages stay on this computer.",
+                    "Hey! This is a sample DM. Your preview messages stay on this device.",
                 )],
             ),
             (

@@ -32,7 +32,7 @@ class IcebreakActivity : RuneActivity() {
     private external fun networkCost(restricted: Boolean)
 
     /**
-     * Points a test build at testing/fake_discord.ts (scripts/test-android):
+     * Points a test build at the fakes in testing/ (scripts/test-android):
      * each extra named in [TEST_ENVIRONMENT] becomes that environment
      * variable, which Rust reads as on the desktop. Only a debuggable APK,
      * which `scripts/build-android --test` alone makes, takes them.
@@ -113,6 +113,7 @@ class IcebreakActivity : RuneActivity() {
             "ICEBREAK_DISCORD_TEST_SERVER",
             "ICEBREAK_DISCORD_TEST_UNLINKED",
             "ICEBREAK_ANDROID_SOFTWARE_VIDEO",
+            "ICEBREAK_FLUXER_TEST_SERVER",
         )
 
         @Volatile

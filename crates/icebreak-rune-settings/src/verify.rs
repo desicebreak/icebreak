@@ -49,7 +49,13 @@ fn recover(w: &mut Window) {
 /// key verifies it, or verifying it in another client and checking again.
 pub fn verify_banner(w: &Window) -> Option<El> {
     let state = w.client.state();
-    if state.preview || state.primary().trusted || !icebreak_app_state::signs_in(Network::Matrix) {
+    let account = state.primary();
+    // Only a Matrix account has a device to verify.
+    if state.preview
+        || account.trusted
+        || account.network != Network::Matrix
+        || !icebreak_app_state::signs_in(Network::Matrix)
+    {
         return None;
     }
     let look = &w.look;

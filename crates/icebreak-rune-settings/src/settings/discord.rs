@@ -35,7 +35,7 @@ pub(super) fn page(w: &Window) -> El {
             .gap(12.0)
             .child(form::note(
                 w,
-                tr("Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."),
+                tr("Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this device."),
             ))
             .child(crate::signin::panel(w, Network::Discord));
     }
@@ -47,7 +47,7 @@ pub(super) fn page(w: &Window) -> El {
             w,
             "settings/discord/unlink",
             tr("Unlink Discord"),
-            tr("Signs Icebreak out of Discord on this computer."),
+            tr("Signs Icebreak out of Discord on this device."),
             Some(button(
                 look,
                 "settings/discord/unlink/button",
