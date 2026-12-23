@@ -42,7 +42,9 @@ def test_extras(device):
     """What a cold start needs to reach the fake and be read. A test build's
     sign-in lasts while it runs, so this one starts with the fake's account."""
     return ['--es', 'ICEBREAK_DISCORD_TEST_SERVER', device.fake_url,
-            '--es', 'dev.rune.INSPECT_SOCKET', f'localabstract:{INSPECT}']
+            '--es', 'dev.rune.INSPECT_SOCKET', f'localabstract:{INSPECT}',
+            # Kept for a process that a tapped notification starts later.
+            '--es', 'RUNE_INSPECT_SOCKET', f'localabstract:{INSPECT}']
 
 
 def messages(device):

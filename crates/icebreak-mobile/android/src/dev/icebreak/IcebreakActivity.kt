@@ -22,16 +22,20 @@ class IcebreakActivity : RuneActivity() {
      * each extra named in [TEST_ENVIRONMENT] becomes that environment
      * variable, which Rust reads as on the desktop. Only a debuggable APK,
      * which `scripts/build-android --test` alone makes, takes them, and it
-     * keeps them: a process that a tapped notification starts has no extras
-     * and must reach the fakes too.
+     * keeps those of the last launch that named any: a process that a tapped
+     * notification starts has none and must reach the fakes too.
      */
     private fun applyTestEnvironment() {
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
         val kept = getSharedPreferences("test-environment", Context.MODE_PRIVATE)
+        val given = TEST_ENVIRONMENT.mapNotNull { name -> intent?.getStringExtra(name)?.let { name to it } }
+        if (given.isNotEmpty()) {
+            val edit = kept.edit().clear()
+            for ((name, value) in given) edit.putString(name, value)
+            edit.commit()
+        }
         for (name in TEST_ENVIRONMENT) {
-            val value = intent?.getStringExtra(name) ?: kept.getString(name, null) ?: continue
-            kept.edit().putString(name, value).commit()
-            Os.setenv(name, value, true)
+            kept.getString(name, null)?.let { Os.setenv(name, it, true) }
         }
     }
 
