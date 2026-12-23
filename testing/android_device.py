@@ -190,9 +190,17 @@ class Device:
             raise Failure(f'{free} MiB of memory is free, and the emulator needs {FLOOR_MIB}')
         if not os.access('/dev/kvm', os.R_OK | os.W_OK):
             raise Failure('/dev/kvm cannot be opened: the x86_64 emulator needs KVM')
-        listed = subprocess.run(['adb', 'devices'], capture_output=True, env=self.env).stdout.decode()
-        if SERIAL in listed:
-            raise Failure(f'{SERIAL} is already running; stop it with `adb -s {SERIAL} emu kill`')
+
+        def free_serial():
+            listed = subprocess.run(['adb', 'devices'], capture_output=True, env=self.env)
+            return SERIAL not in listed.stdout.decode()
+
+        # One that is shutting down, or another run's, which this waits for.
+        try:
+            until(f'{SERIAL} being free', free_serial, 900, 5)
+        except Failure:
+            raise Failure(f'{SERIAL} is already running; stop it with '
+                          f'`adb -s {SERIAL} emu kill`') from None
         self.create_avd()
         command = [*limited(), 'emulator', '-avd', AVD, '-port', str(CONSOLE_PORT), '-no-window',
                    '-no-audio', '-no-snapshot', '-no-boot-anim', '-wipe-data',
@@ -276,12 +284,13 @@ class Device:
         arguments = [part for name, value in extras.items() for part in ('--es', name, value)]
         self.shell('am', 'start', '-W', '-n', ACTIVITY, *arguments)
 
-    def start_app(self):
-        """Starts the app against the fake, signed out, with its inspect socket open."""
+    def start_app(self, **extras):
+        """Starts the app against the fake, signed out, with its inspect socket open
+        and `extras` besides."""
         # An emulator has software video decoders only.
         self.launch(ICEBREAK_DISCORD_TEST_SERVER=self.fake_url, ICEBREAK_DISCORD_TEST_UNLINKED='1',
                     ICEBREAK_ANDROID_SOFTWARE_VIDEO='1',
-                    **{'dev.rune.INSPECT_SOCKET': f'localabstract:{INSPECT}'})
+                    **{'dev.rune.INSPECT_SOCKET': f'localabstract:{INSPECT}'}, **extras)
         answer = self.adb('forward', 'tcp:0', f'localabstract:{INSPECT}')
         self.inspect_port = int(answer.decode().strip())
 
@@ -351,8 +360,9 @@ class Device:
             element = self.find(match)
             if element and element['rect'] and self.bottom(element) < HEIGHT * above:
                 return element
+            # Refused where the software GPU stalls for seconds; the next round swipes again.
             self.shell('input', 'swipe', str(WIDTH // 2), str(HEIGHT * 3 // 5), str(WIDTH // 2),
-                       str(HEIGHT // 5), '400')
+                       str(HEIGHT // 5), '400', check=False)
 
         return until(what, shown, seconds, 1.5)
 

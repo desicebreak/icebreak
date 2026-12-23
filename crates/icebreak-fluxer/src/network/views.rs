@@ -1,8 +1,8 @@
 //! Translate only the channel kinds this session can open.
-use super::Login;
-use crate::model::{Channel, ChannelKind, Message};
+use super::{Login, pictures::is_picture};
+use crate::model::{Channel, ChannelKind, Message, message::EmojiRef};
 use icebreak_model::{
-    chat::{ChatMessage, ChatRoom, ChatServer, Reacts},
+    chat::{Attachment, ChatMessage, ChatRoom, ChatServer, Placement, Reaction, Reacts},
     network::Network,
 };
 use icebreak_protocol::chat::{AccountView, Connection, OwnAccount, SignedIn};
@@ -20,7 +20,8 @@ impl Login {
         view.signed_in = Some(SignedIn {
             user: name,
             trusted: false,
-            storage: "Memory only",
+            // Set by the session once it knows where the login is kept.
+            storage: "",
         });
         let mut rooms = Vec::new();
         let mut servers = Vec::new();
@@ -74,7 +75,7 @@ fn room(id: String, channel: &Channel, direct: bool) -> Arc<ChatRoom> {
         join_locked: false,
         read_only: false,
         can_attach: false,
-        reacts: Reacts::None,
+        reacts: Reacts::Any,
         slowmode: 0,
         slowed: false,
         timed_out_until: None,
@@ -129,6 +130,44 @@ pub(super) fn message(message: Message, user: &str) -> ChatMessage {
         edited: message.edited_timestamp.is_some(),
         timestamp,
         time: icebreak_text::clock::time(timestamp),
+        attachments: message.attachments.iter().map(attachment).collect(),
+        reactions: message
+            .reactions
+            .iter()
+            .map(|reaction| Reaction {
+                key: shown(&reaction.emoji),
+                count: reaction.count as usize,
+                mine: reaction.me,
+            })
+            .collect(),
+        can_react: true,
         ..Default::default()
+    }
+}
+
+/// What a reaction shows: the emoji, or a custom one's name.
+pub(super) fn shown(emoji: &EmojiRef) -> String {
+    match (&emoji.id, &emoji.name) {
+        (Some(_), Some(name)) => format!(":{name}:"),
+        _ => emoji.text().to_owned(),
+    }
+}
+
+fn attachment(file: &crate::model::Attachment) -> Attachment {
+    Attachment {
+        name: file.filename.clone(),
+        size: Some(file.size),
+        image: is_picture(file),
+        dimensions: file.width.zip(file.height),
+        preview: None,
+        preview_failed: false,
+        placement: Placement::default(),
+        from_embed: false,
+        spoiler: false,
+        video: false,
+        audio: false,
+        gif: None,
+        url: None,
+        description: file.description.clone(),
     }
 }

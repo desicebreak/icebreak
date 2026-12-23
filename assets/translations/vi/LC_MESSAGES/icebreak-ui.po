@@ -2493,7 +2493,15 @@ msgstr "Đang tạo server..."
 msgid "Creating..."
 msgstr "Đang tạo..."
 
-#: crates/icebreak-matrix/src/session/store.rs
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the Android Keystore."
+msgstr "Thông tin đăng nhập được lưu trong Android Keystore."
+
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the iOS Keychain."
+msgstr "Thông tin đăng nhập được lưu trong Chuỗi khóa iOS."
+
+#: crates/icebreak-model/src/secrets.rs
 msgid "Credentials are stored in the OS credential store."
 msgstr "Tài khoản được lưu trữ trong kho lưu trữ xác thực của hệ điều hành."
 
@@ -4160,8 +4168,8 @@ msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak vẽ bằng GPU, và bằng CPU nếu không có GPU nào khởi động."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
-msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr "Icebreak đã quên thông tin đăng nhập của bạn trên máy tính này. Nếu bạn đã dán mã token, ứng dụng hoặc trình duyệt mà bạn sao chép mã từ đó vẫn đang đăng nhập."
+msgid "Icebreak forgot your login on this device. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr "Icebreak đã quên thông tin đăng nhập của bạn trên thiết bị này. Nếu bạn đã dán mã token, ứng dụng hoặc trình duyệt mà bạn sao chép mã từ đó vẫn đang đăng nhập."
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4206,6 +4214,10 @@ msgstr "Icebreak gửi giọng nói của bạn khi nghe bạn nói."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Icebreak sends your voice when it's louder than the handle."
 msgstr "Icebreak gửi giọng nói của bạn khi nó lớn hơn mức độ âm lượng của tay cầm."
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Icebreak stays signed in until you sign out."
+msgstr "Icebreak vẫn đăng nhập cho đến khi bạn đăng xuất."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
@@ -4872,8 +4884,8 @@ msgid "Link your Discord account to Icebreak."
 msgstr "Liên kết tài khoản Discord của bạn với Icebreak."
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
-msgstr "Liên kết tài khoản Discord để xem các server và tin nhắn riêng của nó trên Icebreak, và tham gia các cuộc gọi. Đăng nhập sẽ được giữ lại trên máy tính này."
+msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this device."
+msgstr "Liên kết tài khoản Discord để xem các server và tin nhắn riêng của nó trên Icebreak, và tham gia các cuộc gọi. Đăng nhập được giữ trên thiết bị này."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
@@ -5020,8 +5032,8 @@ msgid "Local only"
 msgstr "Chỉ cục bộ"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
-msgid "Local preview: sample data. Nothing leaves this computer."
-msgstr "Xem trước cục bộ: dữ liệu mẫu. Không có gì rời khỏi máy tính này."
+msgid "Local preview: sample data. Nothing leaves this device."
+msgstr "Xem trước cục bộ: dữ liệu mẫu. Không có gì rời khỏi thiết bị này."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Log"
@@ -5302,6 +5314,10 @@ msgstr "Các thành viên có quyền này sẽ có tất cả các quyền và 
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr "Quyền Thành Viên"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Memory only"
+msgstr "Chỉ trong bộ nhớ"
 
 #: crates/icebreak-memory/src/rows.rs
 msgid "Memory:"
@@ -8225,8 +8241,8 @@ msgid "SIGNALS"
 msgstr "Tín hiệu"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Signs Icebreak out of Discord on this computer."
-msgstr "Đăng xuất Icebreak khỏi Discord trên máy tính này."
+msgid "Signs Icebreak out of Discord on this device."
+msgstr "Đăng xuất Icebreak khỏi Discord trên thiết bị này."
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -9344,10 +9360,6 @@ msgstr "Máy chủ này không có ô emoji trống nào!"
 msgid "This server has every boost perk."
 msgstr "Máy chủ này có tất cả các lợi ích nâng cấp."
 
-#: crates/icebreak-fluxer/src/network.rs
-msgid "This session lasts until you close Icebreak."
-msgstr "Phiên này kéo dài đến khi bạn đóng Icebreak."
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Cài đặt này đã được tắt tự động do cài đặt Giảm chuyển động của bạn."
@@ -9557,8 +9569,8 @@ msgid "Try sending a new invite"
 msgstr "Hãy thử gửi một lời mời mới"
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
-msgid "Try the layout with sample conversations. Nothing leaves this computer."
-msgstr "Thử bố cục với các cuộc trò chuyện mẫu. Không có gì rời khỏi máy này."
+msgid "Try the layout with sample conversations. Nothing leaves this device."
+msgstr "Thử bố cục với các cuộc trò chuyện mẫu. Không có gì rời khỏi thiết bị này."
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"

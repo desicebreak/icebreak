@@ -66,6 +66,10 @@ export interface InstanceState {
   messages: Map<string, Message[]>;
   /** Guilds an account joined from discovery, by account. */
   joined: Map<string, string[]>;
+  /** Each account's direct messages, by account. */
+  dms: Map<string, { channel: string; user: string }[]>;
+  /** The files the media route serves, by attachment id. */
+  files: Map<string, Uint8Array<ArrayBuffer>>;
   /** The last snowflake handed out. */
   snowflake: number;
   /** The ops clients sent over the Gateway, in order. */
@@ -128,6 +132,8 @@ function emptyState(origin: string, name: string): InstanceState {
     tickets: new Map(),
     messages: new Map(),
     joined: new Map(),
+    dms: new Map(),
+    files: new Map(),
     snowflake: 1000,
     frames: [],
   };

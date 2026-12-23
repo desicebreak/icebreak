@@ -110,7 +110,7 @@ fn body(w: &Window, room: &icebreak_model::chat::ChatRoom) -> El {
                 ))
                 .child(
                     text(tr(
-                        "Local preview: sample data. Nothing leaves this computer.",
+                        "Local preview: sample data. Nothing leaves this device.",
                     ))
                     .font(rune::TextStyle::new(14.0, 500.0))
                     .shrink()

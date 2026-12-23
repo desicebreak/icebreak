@@ -9,11 +9,19 @@ nix develop path:./nix --command cargo run --locked --profile fast -p icebreak
 ```
 
 Select Fluxer, check the instance address and enter your email or username
-and password. Enter your authenticator code if prompted. The session stays
-in memory. You can open guild text channels
+and password. Enter your authenticator code if prompted. Icebreak [stays
+signed in](authentication.md#the-saved-login) until you sign out, on the
+desktop and on a phone. You can open guild text channels
 and direct messages, send text and scroll back through history in pages of 50.
 The newest page refreshes when you open a room or send a message. The
 window does not yet subscribe to Gateway events or support uploads or calls.
+
+Pictures of the messages on screen are fetched four at a time from the
+instance's media route, without the account's token, and decoded off the
+session's thread; the viewer asks for a larger one, and any file can be saved.
+A reaction is added or taken back from a message, and its list shows those the
+instance names at once. Without the Gateway, what others add shows when the
+room is read again.
 
 See the [default sign-in screen](../images/fluxer-default.webp), the
 [Fluxer form](../images/fluxer-signin.webp), the
@@ -40,8 +48,9 @@ scripts/test-fake-fluxer
 
 The second command starts a local Bun server and runs the integration
 tests serially. It exercises discovery, two accounts with separate sessions,
-MFA, rate limits, search, Gateway identification and a complete adapter
-session from sign-in through sending a message and logging out. The server log is
+MFA, rate limits, search, Gateway identification and complete adapter
+sessions: from sign-in through sending a message and logging out, and a login
+kept across runs that reacts, shows a picture and ends. The server log is
 `target/fake-fluxer.log`. No Fluxer account is needed.
 
 ## Protocol details
