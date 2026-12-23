@@ -54,7 +54,9 @@ export function ready(ws: Socket, clientState?: {
     }
     return g;
   });
-  const partialReadState = clientState?.read_state_version === 1;
+  const heldReads = clientState?.read_state_version ?? 0;
+  // A version from another run of the fake says nothing about this one's.
+  const partialReadState = heldReads > 0 && heldReads <= readStates.version;
   const partialGuildSettings = clientState?.user_guild_settings_version === 1;
   return {
     v: 9,
@@ -79,17 +81,15 @@ export function ready(ws: Socket, clientState?: {
       ? world.guilds.map((guild) => [own(guild.id)])
       : [...(leftServer ? [] : [[alice]]), ...fillers.map((filler) => [{ ...alice, roles: [filler.roles[1]!.id, filler.roles[4]!.id] }])],
     read_state: {
-      entries: partialReadState
-        ? []
-        : [...readStates].map(([id, read]) => ({
-            id,
-            last_message_id: read.last,
-            mention_count: read.mentions,
-            last_pin_timestamp: "1970-01-01T00:00:00+00:00",
-            flags: 0,
-          })),
+      entries: (partialReadState ? readStates.since(heldReads) : [...readStates]).map(([id, read]) => ({
+        id,
+        last_message_id: read.last,
+        mention_count: read.mentions,
+        last_pin_timestamp: "1970-01-01T00:00:00+00:00",
+        flags: 0,
+      })),
       partial: partialReadState,
-      version: 1,
+      version: readStates.version,
     },
     user_guild_settings: {
       entries: partialGuildSettings
