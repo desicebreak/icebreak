@@ -19,7 +19,9 @@ emoji picker, Ctrl+G the GIFs. In the composer, the edit, a thread's and a post'
 click with Shift held extends the selection and the field that took the
 keys last, by any button, holds them alone.
 
-On a phone (the compact layout) the row is the +, the field and the emoji
+On a phone (the compact layout), and on a touch screen whose composer is
+narrower than 520 points, such as a tablet held upright
+(`Window::phone_composer`), the row is the +, the field and the emoji
 button, each 44 points. Once there is a draft, a staged file or a slash
 command, a round Send button follows them, which sends and leaves the keyboard
 up. GIFs, stickers, apps and the preview, buttons beside the field on the

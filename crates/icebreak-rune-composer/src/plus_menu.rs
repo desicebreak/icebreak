@@ -24,7 +24,7 @@ fn phone_rows(w: &Window) -> Vec<crate::chrome::phone::Row> {
     w.client
         .state()
         .selected_room()
-        .filter(|_| w.compact())
+        .filter(|_| w.phone_composer())
         .map(|room| crate::chrome::phone::rows(w, room))
         .unwrap_or_default()
 }

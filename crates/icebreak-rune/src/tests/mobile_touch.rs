@@ -7,6 +7,7 @@ use rune::{Haptic, ImpactStrength, Runtime, TouchPhase};
 
 use super::keeps_place::{frames, long_with_a_video, rect};
 use super::mobile_nav::phone;
+use super::mobile_typing::on_discord;
 use super::{press, settled};
 use crate::window::Window;
 use icebreak_rune_kit::window_mobile::Pane;
@@ -251,4 +252,22 @@ fn dialogs_that_closed_only_from_outside_have_a_button_for_a_finger() {
         text: "CATS".into(),
     });
     closes_with(&mut runtime, "tag-card", "tag-card/close");
+}
+
+#[test]
+fn a_tablet_held_upright_has_the_phones_composer_and_room_to_type() {
+    let mut runtime = touch_phone();
+    press(&mut runtime, "row");
+    settled(&mut runtime, "conversation");
+    on_discord(&mut runtime);
+    for (size, desktops) in [
+        ((800.0, 1200.0), false),
+        ((1280.0, 800.0), true),
+        ((800.0, 1200.0), false),
+    ] {
+        runtime.set_viewport(size, 1.0);
+        frames(&mut runtime, 30);
+        assert!(shows(&runtime, "composer/emoji-toggle"), "{size:?}");
+        assert_eq!(shows(&runtime, "composer/gif"), desktops, "{size:?}");
+    }
 }

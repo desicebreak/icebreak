@@ -30,6 +30,10 @@ pub const BREAKPOINT: f32 = 700.0;
 /// The most a message's field grows to on a phone before it scrolls.
 const MESSAGE_FIELD_MAX: f32 = 144.0;
 
+/// Under this width of its row, a touch screen lays the composer out as a
+/// phone does.
+const NARROW_COMPOSER: f32 = 520.0;
+
 /// Whether a ground is dark enough for light icons to read on it.
 fn dark_ground(ground: Color) -> bool {
     ground.luminance() < 0.18
@@ -80,6 +84,14 @@ impl Window {
     /// nothing waits for a pointer to hover.
     pub fn fingers(&self) -> bool {
         self.compact() || self.touch()
+    }
+
+    /// Whether the composer is laid out as a phone's: in the compact layout,
+    /// and under a finger where the conversation's column leaves too little
+    /// room to type beside the desktop's buttons (a tablet held upright).
+    pub fn phone_composer(&self) -> bool {
+        let narrow = |[_, _, width, _]: [f32; 4]| width < NARROW_COMPOSER;
+        self.compact() || (self.touch() && self.picker.composer_bounds.is_some_and(narrow))
     }
 
     /// `wide` points on the desktop; across the window in the compact layout,
