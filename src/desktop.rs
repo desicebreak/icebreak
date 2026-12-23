@@ -12,13 +12,15 @@ mod provides;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use icebreak_protocol::{
-    desktop::{Heard, Offered, Tell, UpdateChoices, UpdateStatus, UpdatesShown},
+    desktop::{Heard, Offered, Tell, UpdateChoices, UpdatesShown},
     runtime::BackgroundRuntime,
 };
 use icebreak_text::i18n::{self, tr};
 
+use icebreak_releases::Looked;
+
 use crate::update::{
-    self, Outcome, Release, Version,
+    self, Release,
     install::{self, Prepared, Progress, Stage},
 };
 
@@ -33,9 +35,8 @@ pub struct Shell {
 /// tasks write their results here.
 #[derive(Default)]
 struct Updating {
-    /// The releases GitHub listed, or why it couldn't.
-    found: Option<Result<Vec<Release>, String>>,
-    checking: bool,
+    /// The last look at the releases.
+    looked: Looked,
     /// The last look's task and the last update's: dropping one stops it,
     /// and a finished one is replaced by the next.
     look: Option<icebreak_protocol::runtime::BackgroundTask<()>>,
@@ -101,19 +102,6 @@ pub fn release_memory() {
     tracing::info!("memory released");
 }
 
-/// What the releases mean for this build under the layout's choices.
-fn outcome(choices: &UpdateChoices, found: &[Release]) -> Option<Outcome> {
-    let build = crate::build_info::current();
-    let current = Version::parse(build.version())?;
-    Some(update::decide(
-        found,
-        &current,
-        build.channel(),
-        choices.nightlies,
-        choices.skipped.as_deref(),
-    ))
-}
-
 /// Whether Update and restart is offered for `release`, and the line under it:
 /// what it will do, or why this copy can't update itself. A package manager's
 /// copy says so elsewhere on the page.
@@ -137,10 +125,10 @@ fn install_offer(release: &Release) -> (bool, String) {
 impl icebreak_protocol::desktop::Updates for Shell {
     fn look(&self) {
         let mut updating = self.lock_updates();
-        if updating.checking {
+        if updating.looked.checking {
             return;
         }
-        updating.checking = true;
+        updating.looked.checking = true;
         let (shared, tell) = (self.updates.clone(), self.tell.get().cloned());
         updating.look = Some(self.runtime.spawn(async move {
             let found = update::check().await;
@@ -150,8 +138,8 @@ impl icebreak_protocol::desktop::Updates for Shell {
             let mut updating = shared
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
-            updating.checking = false;
-            updating.found = Some(found);
+            updating.looked.checking = false;
+            updating.looked.found = Some(found);
             drop(updating);
             if let Some(tell) = tell {
                 tell(Heard::Updates);
@@ -168,37 +156,17 @@ impl icebreak_protocol::desktop::Updates for Shell {
 
     fn shown(&self, choices: &UpdateChoices) -> UpdatesShown {
         let updating = self.lock_updates();
-        let mut shown = UpdatesShown {
-            manager: tr(update::source().manager().unwrap_or_default()).to_owned(),
-            install_error: updating.install_error.clone(),
-            installing: updating.installing.is_some() || updating.prepared.is_some(),
-            ..UpdatesShown::default()
-        };
-        shown.status = match &updating.found {
-            _ if updating.checking => UpdateStatus::Checking,
-            None => UpdateStatus::Idle,
-            Some(Err(why)) => {
-                shown.error.clone_from(why);
-                UpdateStatus::Failed
-            }
-            Some(Ok(found)) => match outcome(choices, found) {
-                None | Some(Outcome::UpToDate) => UpdateStatus::Current,
-                Some(Outcome::FromSource) => UpdateStatus::Source,
-                Some(Outcome::Available(release)) => {
-                    let (can_install, note) = install_offer(&release);
-                    shown.can_install = can_install && updating.installing.is_none();
-                    shown.install_note = note;
-                    shown.latest = release.tag;
-                    shown.notes = release.notes;
-                    UpdateStatus::Available
-                }
-                Some(Outcome::Skipped(release)) => {
-                    shown.latest = release.tag;
-                    shown.notes = release.notes;
-                    UpdateStatus::Skipped
-                }
-            },
-        };
+        let (mut shown, available) = updating
+            .looked
+            .shown(&crate::build_info::current(), choices);
+        tr(update::source().manager().unwrap_or_default()).clone_into(&mut shown.manager);
+        shown.install_error.clone_from(&updating.install_error);
+        shown.installing = updating.installing.is_some() || updating.prepared.is_some();
+        if let Some(release) = available {
+            let (can_install, note) = install_offer(&release);
+            shown.can_install = can_install && updating.installing.is_none();
+            shown.install_note = note;
+        }
         if let Some(installing) = &updating.installing {
             let (stage, fraction) = installing.read();
             (shown.install_text, shown.install_progress) = match (stage, fraction) {
@@ -220,20 +188,9 @@ impl icebreak_protocol::desktop::Updates for Shell {
     }
 
     fn offered(&self, choices: &UpdateChoices) -> Option<Offered> {
-        let updating = self.lock_updates();
-        let Some(Ok(found)) = &updating.found else {
-            return None;
-        };
-        let (release, skipped) = match outcome(choices, found)? {
-            Outcome::Available(release) => (release, false),
-            Outcome::Skipped(release) => (release, true),
-            Outcome::UpToDate | Outcome::FromSource => return None,
-        };
-        Some(Offered {
-            tag: release.tag,
-            page: release.page,
-            skipped,
-        })
+        self.lock_updates()
+            .looked
+            .offered(&crate::build_info::current(), choices)
     }
 
     fn install(&self, choices: &UpdateChoices) {
@@ -241,10 +198,10 @@ impl icebreak_protocol::desktop::Updates for Shell {
         if updating.installing.is_some() || updating.prepared.is_some() {
             return;
         }
-        let Some(Ok(found)) = &updating.found else {
-            return;
-        };
-        let Some(Outcome::Available(release)) = outcome(choices, found) else {
+        let Some(release) = updating
+            .looked
+            .available(&crate::build_info::current(), choices)
+        else {
             return;
         };
         updating.install_error.clear();

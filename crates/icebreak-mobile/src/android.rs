@@ -79,6 +79,28 @@ pub fn microphone_granted() -> bool {
     .unwrap_or(false)
 }
 
+/// The package that installed this copy, or nothing.
+pub fn installer() -> String {
+    with_class(Class::Activity, |env, class| {
+        let name = env
+            .call_static_method(class, "installer", "()Ljava/lang/String;", &[])?
+            .l()?;
+        Ok(String::from(env.get_string(&JString::from(name))?))
+    })
+    .unwrap_or_default()
+}
+
+/// Gives Rune's notifications the status bar's icon: they would take the
+/// launcher's, which the status bar draws as a white square.
+fn set_status_icon() {
+    let icon = with_class(Class::Activity, |env, class| {
+        env.call_static_method(class, "statusIcon", "()I", &[])?.i()
+    });
+    if let Some(icon) = icon {
+        rune_notify::android::set_small_icon(icon);
+    }
+}
+
 /// Shows the microphone's prompt.
 pub fn ask_microphone() {
     let _ = with_class(Class::Activity, |env, class| {
@@ -90,6 +112,7 @@ pub fn ask_microphone() {
 /// Rune calls this on the main thread once the window's view exists.
 fn start() {
     icebreak_core::logging::init_to_stderr();
+    set_status_icon();
     let root = match icebreak_core::default_directory() {
         Ok(root) => root,
         Err(error) => {

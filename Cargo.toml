@@ -65,7 +65,7 @@ discord = ["dep:icebreak-discord-text", "dep:icebreak-media", "icebreak-media/di
 # what the desktop gives it that Rune doesn't: links, starting at sign-in,
 # updates, the icons' artwork, idle time on Linux and keybinds. Without it
 # the program has only the commands that need no window.
-desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-rune-kit", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "dep:semver", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
+desktop = ["discord", "dep:icebreak-rune", "dep:icebreak-rune-kit", "dep:icebreak-themes", "dep:resvg", "dep:zbus", "dep:windows-sys", "dep:reqwest", "dep:rustls", "dep:sha2", "dep:minisign-verify", "icebreak-releases/check", "dep:wayland-client", "dep:wayland-protocols", "dep:image", "dep:tempfile", "dep:x11rb", "dep:ashpd", "dep:futures-util", "dep:handy-keys", "dep:rune-window", "dep:xdg", "dep:freedesktop-desktop-entry"]
 # The plugin system, on by default: the registry, the permissions and the
 # network gate, the bridge to the `icebreak-plugins` helper, and the window's
 # plugins and plugin-settings screens. `--no-plugins` turns it off for one run,
@@ -74,8 +74,6 @@ plugins = ["icebreak-core/plugins", "icebreak-rune?/plugins", "icebreak-discord-
 
 [dependencies]
 anyhow.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 toml.workspace = true
 icebreak-core = { path = "crates/icebreak-core", default-features = false }
 # What the binary names beside core: the state, the text and the protocol it
@@ -88,6 +86,8 @@ icebreak-matrix = { path = "crates/icebreak-matrix", optional = true }
 icebreak-media = { path = "crates/icebreak-media", optional = true }
 icebreak-fluxer = { path = "crates/icebreak-fluxer", optional = true }
 icebreak-protocol = { path = "crates/icebreak-protocol" }
+# Which build this is, and the releases the About page looks at.
+icebreak-releases = { path = "crates/icebreak-releases", default-features = false }
 icebreak-text = { path = "crates/icebreak-text" }
 icebreak-rune = { path = "crates/icebreak-rune", optional = true }
 icebreak-rune-kit = { path = "crates/icebreak-rune-kit", default-features = false, optional = true }
@@ -108,8 +108,6 @@ rustls = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 # Checks the minisign signature on those sums, with the keys in packaging/keys.
 minisign-verify = { version = "0.3", optional = true }
-# Versions, and which of them is newer.
-semver = { version = "1", optional = true }
 # The tray's and the window's icons drawn from their SVGs; the version
 # icebreak-core already builds, without text.
 resvg = { version = "0.51", default-features = false, optional = true }

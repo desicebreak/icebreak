@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From assets/icons/app/icon.svg by scripts/make-android-icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.756"
+        android:scaleY="0.756"
+        android:translateX="15.439"
+        android:translateY="15.439">
+        <path
+            android:pathData="M50,14 L58,27 L73,19 L72,35 L88,38 L77,50 L87,62 L71,64 L69,78 L56,71 L38,88 L40,71 L26,74 L30,60 L14,52 L27,43 L18,29 L35,31 L37,17 ZM33,51a5,5 0 1,0 10,0a5,5 0 1,0 -10,0ZM46,51a5,5 0 1,0 10,0a5,5 0 1,0 -10,0ZM59,51a5,5 0 1,0 10,0a5,5 0 1,0 -10,0Z"
+            android:fillColor="#000000"
+            android:fillType="evenOdd" />
+        <path
+            android:pathData="M50,14 L58,27 L73,19 L72,35 L88,38 L77,50 L87,62 L71,64 L69,78 L56,71 L38,88 L40,71 L26,74 L30,60 L14,52 L27,43 L18,29 L35,31 L37,17 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="3"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

@@ -22,6 +22,7 @@ mod secrets;
 mod share;
 #[cfg(any(target_os = "android", all(test, unix)))]
 mod tls_keys;
+mod updates;
 #[cfg(target_os = "android")]
 mod voice_streams;
 
@@ -29,7 +30,31 @@ use std::{path::PathBuf, sync::Arc};
 
 use anyhow::Context;
 use icebreak_protocol::{backend::Network, runtime::BackgroundRuntime};
+use icebreak_releases::BuildInfo;
 use icebreak_rune::{Build, Options};
+
+use crate::updates::PhoneUpdates;
+
+/// Which build this is. `scripts/build-android` and `scripts/build-ios` pass
+/// on Icebreak's version (this crate's own is not it), the commit and its
+/// day, and whether they are making a release's files.
+fn build_info() -> BuildInfo<'static> {
+    BuildInfo::new(
+        option_env!("ICEBREAK_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
+        option_env!("ICEBREAK_RELEASE").is_some_and(|release| !release.is_empty()),
+        option_env!("ICEBREAK_COMMIT"),
+        option_env!("ICEBREAK_COMMIT_DATE"),
+    )
+}
+
+/// The update notice, unless what installed this copy updates it.
+fn phone_updates(runtime: &Arc<BackgroundRuntime>) -> Option<PhoneUpdates> {
+    #[cfg(target_os = "android")]
+    if updates::updated_by(&android::installer()) {
+        return None;
+    }
+    Some(PhoneUpdates::new(runtime.clone(), build_info()))
+}
 
 /// Opens the window and runs until Icebreak quits, keeping its data in `root`.
 pub fn run(root: PathBuf) -> anyhow::Result<()> {
@@ -44,7 +69,10 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
     // Before anything reads a login: `keyring` has no store on a phone.
     icebreak_model::secrets::install(Box::new(secrets::Keystore::system()));
     icebreak_core::prepare(&root);
-    let version = env!("CARGO_PKG_VERSION");
+    let build = build_info();
+    let desktop = phone::Phone {
+        updates: phone_updates(&runtime),
+    };
     icebreak_rune::run(
         runtime,
         root,
@@ -52,17 +80,17 @@ pub fn run(root: PathBuf) -> anyhow::Result<()> {
             preview: false,
             rune_args: Vec::new(),
             gpu: None,
-            desktop: Arc::new(phone::Phone),
+            desktop: Arc::new(desktop),
             background: false,
             open_link: None,
             default_theme: false,
             theme_dev: None,
             build: Build {
-                headline: format!("Icebreak {version}"),
-                channel: "Development build",
-                details: String::new(),
-                tone: 2,
-                summary: format!("Icebreak {version} (mobile)"),
+                headline: build.headline(),
+                channel: build.channel().label(),
+                details: build.details(),
+                tone: build.channel().tone(),
+                summary: format!("{} (mobile)", build.summary()),
             },
         },
     )?;

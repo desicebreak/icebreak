@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Draws assets/icons/app/icebreak-ios.png from assets/icons/app/icon.svg: the
+# iOS app's icon and the AltStore source's. iOS rounds the corners itself and
+# draws transparency black, so this one is opaque, over the launcher's
+# background on Android. Needs ImageMagick.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+magick -size 1024x1024 'xc:#1D1607' \
+  \( -background none -density 1200 assets/icons/app/icon.svg -resize 720x720 \) \
+  -gravity center -composite -alpha off -strip PNG24:assets/icons/app/icebreak-ios.png
