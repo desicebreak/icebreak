@@ -79,7 +79,8 @@ def tap_it(device, words, name):
     for left in reversed(range(3)):
         device.shell('input', 'tap', *map(str, at), check=False)
         try:
-            until('Icebreak in front', lambda: in_front(device), 30, 1)
+            # A cold start's activity is in front before its process exists.
+            until('Icebreak in front', lambda: in_front(device) and device.app_pid(), 30, 1)
             break
         except Failure:
             if not left:
@@ -134,8 +135,12 @@ def locked_and_dozing(device, report):
     words = "it's Dave"
     try:
         device.shell('dumpsys', 'battery', 'unplug')
-        device.shell('dumpsys', 'deviceidle', 'force-idle')
-        report['doze_state'] = device.shell('dumpsys', 'deviceidle', 'get', 'deep')
+        # An emulator has Doze switched off, where force-idle changes nothing.
+        device.shell('dumpsys', 'deviceidle', 'enable', 'all')
+        device.shell('dumpsys', 'deviceidle', 'force-idle', 'deep')
+        report['doze_state'] = device.shell('dumpsys', 'deviceidle', 'get', 'deep').strip()
+        if report['doze_state'] != 'IDLE':
+            raise Failure(f'the device did not doze: {report["doze_state"]}')
         time.sleep(30)
         report['network_policy_in_doze'] = blocked(device)
         if not kept(device):
