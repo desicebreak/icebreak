@@ -121,7 +121,7 @@ fn unread_messages_open_at_the_divider_under_their_bar() {
 #[test]
 fn a_message_being_sent_brings_the_view_to_the_end() {
     let mut runtime = long(80);
-    let mut add = |runtime: &mut Runtime<Window>, item: &str, delivery| {
+    let add = |runtime: &mut Runtime<Window>, item: &str, delivery| {
         runtime.update(|_, tx| tx.scroll_to_instant("timeline", 0.0, 0.0));
         run(runtime);
         assert!(!reading(runtime));
