@@ -74,7 +74,7 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
     buttons = buttons.child(small_button(
         look,
         "viewer/zoom",
-        if drawn.zoomed {
+        if drawn.zoomed() {
             tr("Zoom Out")
         } else {
             tr("Zoom In")
@@ -92,6 +92,19 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
             tr("Save"),
             Kind::Plain,
             move |w| w.save_attachment(item_id.clone(), index, file_name.clone()),
+        ));
+    }
+    // A phone's own sheet, where there is one to open.
+    if file.is_some() && w.can_share() {
+        let item_id = viewer.item.clone();
+        let index = viewer.index;
+        let file_name = name.to_owned();
+        buttons = buttons.child(small_button(
+            look,
+            "viewer/share",
+            tr("Share"),
+            Kind::Plain,
+            move |w| w.share_attachment(item_id.clone(), index, file_name.clone()),
         ));
     }
     if let Some(url) = file.and_then(|f| f.url.as_deref()) {
@@ -156,6 +169,6 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                 .min_h(0.0)
                 .w_full()
                 .padding(24.0)
-                .child(viewer_zoom::room(drawn, content)),
+                .child(viewer_zoom::room(w, drawn, content)),
         )
 }

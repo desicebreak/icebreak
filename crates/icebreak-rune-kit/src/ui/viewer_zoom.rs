@@ -1,30 +1,50 @@
 //! State the window keeps between frames for `view/viewer_zoom`.
 
+use rune::Live;
+
 /// The zoom of the picture shown, for the message and place it was made for.
-#[derive(Default)]
 pub struct ViewerZoom {
     pub picture: Option<(String, usize)>,
-    pub zoomed: bool,
+    /// How many times its fitted size the picture is drawn at: 1 as it fits.
+    pub scale: f32,
     /// How far the zoomed picture's middle is from the room's.
     pub offset: [f32; 2],
     /// Where the drag in progress had reached.
     pub last: [f32; 2],
     /// The size of the room, as layout last put it.
     pub room: [f32; 2],
+    /// How far a finger has pulled the picture toward its neighbour.
+    pub slide: Live<[f32; 2]>,
+    /// The drag in progress is such a pull.
+    pub sliding: bool,
+}
+
+impl Default for ViewerZoom {
+    fn default() -> Self {
+        Self {
+            picture: None,
+            scale: 1.0,
+            offset: [0.0; 2],
+            last: [0.0; 2],
+            room: [0.0; 2],
+            slide: Live::new([0.0, 0.0]),
+            sliding: false,
+        }
+    }
 }
 
 impl ViewerZoom {
-    /// What the picture at `place` is drawn at: unzoomed unless this zoom is
+    /// What the picture at `place` is drawn at: fitted unless this zoom is
     /// for it.
     pub fn drawn(&self, item: &str, index: usize) -> Drawn {
         if self.is_for(item, index) {
             Drawn {
-                zoomed: self.zoomed,
+                scale: self.scale,
                 offset: self.offset,
             }
         } else {
             Drawn {
-                zoomed: false,
+                scale: 1.0,
                 offset: [0.0; 2],
             }
         }
@@ -40,17 +60,29 @@ impl ViewerZoom {
     /// another's.
     pub fn take(&mut self, item: &str, index: usize) {
         if !self.is_for(item, index) {
-            *self = Self {
-                picture: Some((item.to_owned(), index)),
-                ..Self::default()
-            };
+            self.picture = Some((item.to_owned(), index));
+            self.scale = 1.0;
+            self.offset = [0.0; 2];
+            self.last = [0.0; 2];
+            self.sliding = false;
+            self.slide.snap([0.0, 0.0]);
         }
+    }
+
+    pub fn zoomed(&self) -> bool {
+        self.scale > 1.0
     }
 }
 
 /// What a picture is drawn at.
 #[derive(Clone, Copy)]
 pub struct Drawn {
-    pub zoomed: bool,
+    pub scale: f32,
     pub offset: [f32; 2],
+}
+
+impl Drawn {
+    pub fn zoomed(self) -> bool {
+        self.scale > 1.0
+    }
 }

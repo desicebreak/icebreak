@@ -160,14 +160,14 @@ slash command, where one may write, is written in the composer
   the core's full picture once it
   comes, the preview until then at the size it opened at, fitted beside
   its bars in the current window layout; its name and place among the
-  message's pictures, Zoom In, Save and Close above, round buttons
+  message's pictures, Zoom In, Save, Share (where the system has a sheet) and Close above, round buttons
   and the arrow keys stepping through them, and a note while the full one
   loads or why it can't. Escape, Close or a click outside closes it, and
   the core lets go of it. Zoom is Discord's one toggle (`crates/icebreak-rune-timeline/src/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
   over as much of the room as it then covers; a drag or the wheel moves it
   there, and a click without a drag or Zoom Out fits it back. Stepping to
-  another picture fits it too. Reduce Motion zooms without the move.
+  another picture fits it too. Reduce Motion zooms without the move. A finger zooms with a pinch or a double tap and steps by pulling a fitted picture sideways ([rune.md](rune.md#compact-layout)).
   A right click on a picture or
   video, there or in the timeline, offers Copy Image, Save Image or Video,
   Copy Link and Open Link, after the message's own rows

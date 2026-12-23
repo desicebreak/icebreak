@@ -512,7 +512,10 @@ The pages, from the bottom:
   desktop; on a phone, where a panel may have the page, it is a dialog over
   everything, with the whole address shown.
 - **The image viewer** covers the whole window and draws inside the safe area.
-  The file's name has its own line, and the buttons wrap below it.
+  The file's name has its own line, and the buttons wrap below it, with Share
+  where the system has a sheet for it. A finger pinches to zoom (up to four
+  times) or double taps, drags a zoomed picture about, and pulls a fitted one
+  sideways to step to the next.
 - **Settings, Server Settings and Channel Settings** are two pages under a Back
   bar (`view::mobile::sections`): the list of sections, then the chosen
   section's page. A section row sets `mobile.detail` (`show_section` for
