@@ -48,11 +48,17 @@ pub fn sound_board(
                 .color(look.muted),
         );
     }
+    // A phone takes a sound a line, its two buttons finger wide.
+    let (height, across) = if w.compact() {
+        (w.tap(SOUND_ROW) + 4.0, 1)
+    } else {
+        (SOUND_ROW, 3)
+    };
     let mut rows = col().w_full().px(10.0);
     let mut count = 0;
     for group in groups {
         rows = rows.child(
-            row().w_full().h(SOUND_ROW).items_end().pb(8.0).child(
+            row().w_full().h(height).items_end().pb(8.0).child(
                 text(group.name.to_uppercase())
                     .font(type_::HEADING)
                     .color(look.muted)
@@ -60,8 +66,8 @@ pub fn sound_board(
             ),
         );
         count += 1;
-        for chunk in group.sounds.chunks(3) {
-            let mut line = row().w_full().h(SOUND_ROW).gap(6.0).items_center();
+        for chunk in group.sounds.chunks(across) {
+            let mut line = row().w_full().h(height).gap(6.0).items_center();
             for sound in chunk {
                 let press = note.is_none();
                 line = line.child(sound_button(w, sound, press, extras, chosen));
@@ -70,8 +76,8 @@ pub fn sound_board(
             count += 1;
         }
     }
-    let listed = (count.max(1) as f32) * SOUND_ROW + 10.0;
-    let room = (TALLEST - 80.0).max(SOUND_ROW);
+    let listed = (count.max(1) as f32) * height + 10.0;
+    let room = (TALLEST - 80.0).max(height);
     col().w_full().pb(10.0).child(top).child(if listed > room {
         rows.h(room).scroll(ScrollSpec {
             stick_bottom: false,
@@ -117,7 +123,7 @@ fn sound_button(
         .focusable(enabled)
         .grow(1.0)
         .min_w(0.0)
-        .h(SOUND)
+        .h(w.tap(SOUND))
         .px(10.0)
         .items_center()
         .gap(4.0)
@@ -139,14 +145,14 @@ fn sound_button(
         let favorite = sound.favorite;
         button = button
             .child(small(
-                look,
+                w,
                 format!("call/sound-preview/{}", sound.id),
                 &icons::PLAY,
                 i18n::fill(tr("Preview {}"), &[&sound.name]),
                 move |w| w.dispatch(Action::Voice(Command::PreviewSound(preview.clone()))),
             ))
             .child(small(
-                look,
+                w,
                 format!("call/sound-star/{}", sound.id),
                 if favorite {
                     &icons::STAR_FILLED
@@ -170,18 +176,19 @@ fn sound_button(
 }
 
 fn small(
-    look: &icebreak_rune_kit::look::Look,
+    w: &Window,
     key: String,
     icon: &'static rune::Icon,
     label: String,
     press: impl Fn(&mut Window) + 'static,
 ) -> El {
+    let look = &w.look;
     row()
         .key(key)
         .role("button")
         .label(label)
         .focusable(true)
-        .size(22.0, 22.0)
+        .size(w.tap(22.0), w.tap(22.0))
         .center()
         .radius(5.0)
         .hover(look.hover)

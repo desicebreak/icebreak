@@ -8,6 +8,9 @@ export const { values: args } = parseArgs({
   options: {
     port: { type: "string", default: "18400" },
     host: { type: "string", default: "127.0.0.1" },
+    // The address the voice server is told to be at, for a client that
+    // reaches this machine by another than `host`, as an Android emulator does.
+    "voice-address": { type: "string" },
     extra: { type: "string", default: "56" },
     servers: { type: "string", default: "1" },
     dms: { type: "string", default: "0" },

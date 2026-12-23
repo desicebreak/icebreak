@@ -28,6 +28,7 @@ icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
 icebreak-memory = { path = "../icebreak-memory" }
 icebreak-model = { path = "../icebreak-model" }
+icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
 # Every Rune line names the same URL and rev (Rune's README, "Depending on
 # Rune"); bump them together. The kit picks Rune's features by platform, and

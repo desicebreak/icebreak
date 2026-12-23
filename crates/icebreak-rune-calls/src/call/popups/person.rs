@@ -8,7 +8,7 @@ use rune::{El, PointerPress, col, row, text};
 use super::{backdrop, close};
 use crate::call::slider;
 pub use icebreak_rune_kit::ui::call::Menu;
-use icebreak_rune_kit::{look::type_, widgets::small_button, window::Window};
+use icebreak_rune_kit::{look::type_, mobile, widgets::small_button, window::Window};
 
 fn slot(kind: Kind) -> usize {
     match kind {
@@ -114,7 +114,7 @@ fn section(w: &Window, menu: &Menu, kind: Kind) -> El {
                 set_volume(w, kind, slider::percent(position), done);
             }),
         )
-        .child(small_button(
+        .child(w.tapped(small_button(
             look,
             format!("call/person-mute/{}", slot(kind)),
             if muted { tr("Unmute") } else { tr("Mute") },
@@ -124,7 +124,7 @@ fn section(w: &Window, menu: &Menu, kind: Kind) -> El {
                 icebreak_rune_kit::widgets::Kind::Plain
             },
             move |w| mute(w, kind, &person, !muted),
-        ))
+        )))
 }
 
 pub fn overlay(w: &Window, out: &mut Vec<El>) {
@@ -132,29 +132,33 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         return;
     };
     let look = &w.look;
-    let mut card = col()
-        .key("call/person")
-        .absolute(menu.at.0, menu.at.1)
-        .w(260.0)
-        .padding(12.0)
-        .gap(10.0)
-        .radius(8.0)
-        .fill(look.raised)
-        .border(1.0, look.line)
-        .child(
-            row().w_full().child(
-                text(&menu.name)
-                    .font(type_::NAME)
-                    .color(look.text)
-                    .truncate(),
-            ),
-        );
+    let mut card = col().padding(12.0).gap(10.0).child(
+        row().w_full().child(
+            text(&menu.name)
+                .font(type_::NAME)
+                .color(look.text)
+                .truncate(),
+        ),
+    );
     if menu.streaming {
         card = card.child(section(w, menu, Kind::Stream));
     }
     card = card.child(section(w, menu, Kind::Voice));
+    // A sheet on a phone, where a card at the finger has no room.
+    if w.compact() {
+        let card = card.w_full();
+        out.push(mobile::bottom_sheet(w, "call/person", card, close));
+        return;
+    }
     out.push(backdrop("call/person-backdrop"));
-    out.push(card);
+    out.push(
+        card.key("call/person")
+            .absolute(menu.at.0, menu.at.1)
+            .w(260.0)
+            .radius(8.0)
+            .fill(look.raised)
+            .border(1.0, look.line),
+    );
 }
 
 /// Closes the menu, if it's open.

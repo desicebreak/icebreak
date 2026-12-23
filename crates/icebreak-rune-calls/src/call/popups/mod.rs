@@ -14,6 +14,7 @@ pub use icebreak_rune_kit::ui::call::Popup;
 use icebreak_rune_kit::{
     icons,
     look::{Look, type_},
+    mobile,
     ui::settings::Section,
     widgets::line,
     window::Window,
@@ -21,6 +22,7 @@ use icebreak_rune_kit::{
 
 pub mod device;
 pub mod person;
+pub mod route;
 pub mod share;
 mod share_view;
 pub mod soundboard;
@@ -59,7 +61,7 @@ pub fn open(w: &mut Window, popup: Popup) {
             w.areas.calls.share = Some(share::Share::open(w));
         }
         Popup::Link => crate::call::details::read_link(w),
-        Popup::SoundboardVolume | Popup::MoreOptions => {}
+        Popup::SoundboardVolume | Popup::MoreOptions | Popup::Route => {}
     }
     w.areas.calls.popup = Some(popup);
 }
@@ -97,9 +99,23 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         Popup::SoundboardVolume => Some(device::soundboard_slider(w)),
         Popup::Soundboard => Some(soundboard::soundboard(w)),
         Popup::Link => Some(crate::call::details::card(w)),
+        Popup::Route => route::menu(w),
     }) else {
         return;
     };
+    // A phone has no room beside a control: each is a sheet from the bottom,
+    // and a setting's choices one more over it.
+    if w.compact() {
+        out.push(mobile::bottom_sheet(w, "call/popup", content, close));
+        if let Some(share) = &w.areas.calls.share
+            && let Some(side) = share_view::side_choices(w, share)
+        {
+            out.push(mobile::bottom_sheet(w, "call/share-side", side, |w| {
+                share::close_side(w);
+            }));
+        }
+        return;
+    }
     out.push(backdrop("call/popup-backdrop"));
     out.push(panel(&w.look, "call/popup", popup.width(), content).above(popup.anchor(), 6.0));
     if let Some(share) = &w.areas.calls.share
@@ -132,13 +148,14 @@ pub fn backdrop(key: &str) -> El {
 /// A row of a popup, lit under the pointer: `label`, what it chooses
 /// beneath, a tick while `ticked`.
 pub fn popup_row(
-    look: &Look,
+    w: &Window,
     key: impl Into<String>,
     label: &str,
     subtitle: Option<String>,
     ticked: Option<bool>,
     press: Option<impl Fn(&mut Window) + 'static>,
 ) -> El {
+    let look = &w.look;
     // The chosen row's tick, and room for it on the others.
     let mark = ticked.map(|ticked| {
         let slot = el().size(16.0, 16.0);
@@ -172,7 +189,7 @@ pub fn popup_row(
         .label(label)
         .focusable(press.is_some())
         .w_full()
-        .min_h(36.0)
+        .min_h(w.tap(36.0))
         .px(10.0)
         .py(4.0)
         .gap(8.0)
@@ -204,7 +221,7 @@ fn more_options(w: &Window) -> Option<El> {
     {
         rows = rows
             .child(popup_row(
-                look,
+                w,
                 "call/invite",
                 tr("Invite to Voice"),
                 None,
@@ -221,7 +238,7 @@ fn more_options(w: &Window) -> Option<El> {
     }
     rows = rows
         .child(popup_row(
-            look,
+            w,
             "call/grid-view",
             tr("Grid View"),
             None,
@@ -232,7 +249,7 @@ fn more_options(w: &Window) -> Option<El> {
             }),
         ))
         .child(popup_row(
-            look,
+            w,
             "call/own-camera",
             tr("Show My Own Camera"),
             None,
@@ -240,7 +257,7 @@ fn more_options(w: &Window) -> Option<El> {
             Some(|w: &mut Window| w.areas.calls.hide_own_camera ^= true),
         ))
         .child(popup_row(
-            look,
+            w,
             "call/non-video",
             tr("Show Non-Video Participants"),
             None,
@@ -249,7 +266,7 @@ fn more_options(w: &Window) -> Option<El> {
         ))
         .child(line(look))
         .child(popup_row(
-            look,
+            w,
             "call/voice-settings",
             tr("Voice & Video Settings"),
             None,

@@ -15,6 +15,7 @@ use icebreak_audio::{sounds::Sound, speech::SpeechError};
 use icebreak_core::{application::new_application, backend::Backend};
 use icebreak_protocol::{
     chat::{Alert, Event},
+    desktop::calls::Ask,
     runtime::BackgroundRuntime,
 };
 use tokio::sync::mpsc::UnboundedReceiver;
@@ -133,6 +134,16 @@ impl Client {
     /// The backend's events once it has started, for the pump.
     pub fn take_events(&mut self) -> Option<UnboundedReceiver<Event>> {
         self.events.take()
+    }
+
+    /// Asks the running backend to act on the call, from any thread.
+    pub fn call_ask(&self) -> Option<Ask> {
+        let commands = self.backend.as_ref()?.commands();
+        Some(Arc::new(move |command| {
+            let command = icebreak_protocol::chat::Command::Voice(command);
+            // Gone with its backend, and the call with it.
+            let _ = commands.send(command);
+        }))
     }
 
     /// An external link the core asked to confirm before leaving Icebreak.

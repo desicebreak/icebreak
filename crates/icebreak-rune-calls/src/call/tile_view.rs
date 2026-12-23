@@ -440,7 +440,8 @@ pub fn tile(
     }
     tile = tile.child(bottom);
     let alongside = watch.is_some() && !voice.watching.is_empty();
-    let pop_out = (width >= 160.0).then(|| stage.tile_of(slot));
+    // A phone has no second window to pop one out into.
+    let pop_out = (width >= 160.0 && !w.compact()).then(|| stage.tile_of(slot));
     // Labelled while the labels fit across the tile; else icons, named by
     // their tooltips.
     let labels = [
@@ -467,12 +468,12 @@ pub fn tile(
         if alongside {
             let alongside = id.clone();
             top = top.child(
-                glass_icon(
+                w.tapped(glass_icon(
                     look,
                     format!("voice/watch-alongside/{id}"),
                     &WATCH_ALONGSIDE,
                     tr("Start watching multiple streams"),
-                )
+                ))
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::WatchAlongside(alongside.clone()));
                 }),
@@ -493,8 +494,10 @@ pub fn tile(
                 .role("button")
                 .label(tr("Watch stream"))
                 .focusable(true)
+                // Its words in the middle where a finger makes it taller.
+                .center()
         };
-        top = top.child(button.on_press(move |w: &mut Window| {
+        top = top.child(w.tapped(button).on_press(move |w: &mut Window| {
             w.areas.calls.focus = Some(Focus::Stream(user.clone()));
             w.dispatch(Action::Voice(Command::Watch(user.clone())));
         }));
@@ -508,25 +511,29 @@ pub fn tile(
         } else {
             glass_face(look, key, tr("Stop watching"))
         };
-        top = top.child(button.on_press(move |w: &mut Window| {
+        top = top.child(w.tapped(button).on_press(move |w: &mut Window| {
             w.dispatch(Action::Voice(Command::StopWatching(user.clone())));
         }));
     }
     if large && zooms {
         any = true;
         top = top
-            .child(glass(look, "stage/zoom-in".into(), tr("Zoom in"), |w| {
-                let zoom = &mut w.areas.calls.zoom;
-                *zoom = (zoom.max(1.0) + 0.25).min(5.0);
-            }))
-            .child(glass(look, "stage/zoom-out".into(), tr("Zoom out"), |w| {
-                let zoom = &mut w.areas.calls.zoom;
-                *zoom = (*zoom - 0.25).max(1.0);
-            }));
+            .child(
+                w.tapped(glass(look, "stage/zoom-in".into(), tr("Zoom in"), |w| {
+                    let zoom = &mut w.areas.calls.zoom;
+                    *zoom = (zoom.max(1.0) + 0.25).min(5.0);
+                })),
+            )
+            .child(
+                w.tapped(glass(look, "stage/zoom-out".into(), tr("Zoom out"), |w| {
+                    let zoom = &mut w.areas.calls.zoom;
+                    *zoom = (*zoom - 0.25).max(1.0);
+                })),
+            );
     }
     if large && (zooms || stop.is_some()) {
         any = true;
-        top = top.child(glass(
+        top = top.child(w.tapped(glass(
             look,
             "stage/full".into(),
             if full {
@@ -537,7 +544,7 @@ pub fn tile(
             move |w| {
                 w.areas.calls.full = !full;
             },
-        ));
+        )));
     }
     if let Some(tile_focus) = pop_out {
         any = true;

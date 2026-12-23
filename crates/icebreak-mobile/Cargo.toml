@@ -37,6 +37,8 @@ icebreak-discord-api = { path = "../icebreak-discord-api" }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
+# What the call's notification says, in the window's language.
+icebreak-text = { path = "../icebreak-text" }
 icebreak-rune = { path = "../icebreak-rune", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]
@@ -47,6 +49,8 @@ jni = "0.21"
 jni_verifier = { package = "jni", version = "0.22" }
 # Its Java half is dexed into the APK; this hands it the application's context.
 rustls-platform-verifier = "0.7"
+# The thread-local keys past Android's limit (`tls_keys.rs`).
+libc = "0.2"
 # Rune's notifications ask for their permission; this crate forwards the answer.
 rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d" }
 
@@ -55,6 +59,10 @@ rune-notify = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15d
 # iOS build unless this store of its is built with `protected`. The phone keeps
 # its logins in Rune's store instead (`secrets`).
 apple-native-keyring-store = { version = "1", features = ["protected"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+# `tls_keys.rs`'s tests run on the desktop.
+libc = "0.2"
 
 [package.metadata.cargo-machete]
 # Only its feature is wanted.

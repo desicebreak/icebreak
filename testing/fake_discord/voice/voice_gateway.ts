@@ -75,7 +75,7 @@ export function voiceMessage(ws: Socket, text: string) {
       } else callSessions.set(String(d.session_id), ws.data.ssrc);
       reply(2, {
         ssrc: ws.data.ssrc,
-        ip: args.host,
+        ip: args["voice-address"] ?? args.host,
         port: udp.port,
         modes: ["aead_aes256_gcm_rtpsize", "aead_xchacha20_poly1305_rtpsize"],
         ...(d.video

@@ -32,7 +32,7 @@ class IcebreakActivity : RuneActivity() {
     private external fun networkCost(restricted: Boolean)
 
     /**
-     * Points a test build at testing/fake_discord.ts (scripts/test-android):
+     * Points a test build at the fakes in testing/ (scripts/test-android):
      * each extra named in [TEST_ENVIRONMENT] becomes that environment
      * variable, which Rust reads as on the desktop. Only a debuggable APK,
      * which `scripts/build-android --test` alone makes, takes them.
@@ -51,6 +51,7 @@ class IcebreakActivity : RuneActivity() {
         System.loadLibrary(nativeLibraryName())
         Share.attach(this)
         initialize(applicationContext, this, filesDir.absolutePath)
+        CallService.attach(applicationContext)
         networkCost(connectivity.isActiveNetworkMetered)
         connectivity.registerDefaultNetworkCallback(cost)
         current = this
@@ -59,6 +60,9 @@ class IcebreakActivity : RuneActivity() {
 
     override fun onDestroy() {
         connectivity.unregisterNetworkCallback(cost)
+        // Before the window goes, and the call with it. A configuration
+        // change keeps both.
+        if (current === this && !isChangingConfigurations) hangUp()
         activityGone()
         Share.detach(this)
         if (current === this) current = null
@@ -72,6 +76,7 @@ class IcebreakActivity : RuneActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (Share.permissionResult(requestCode, grantResults)) return
+        if (requestCode == MICROPHONE) CallService.recordingAnswered()
         permissionResult(requestCode, arrayOf(*permissions), grantResults)
     }
 
@@ -91,6 +96,8 @@ class IcebreakActivity : RuneActivity() {
     /** Rust drops the activity it keeps for the notifications' prompt. */
     private external fun activityGone()
 
+    private external fun hangUp()
+
     /** Rust's `permissionResult`: the answer to a prompt, by its request code. */
     private external fun permissionResult(
         code: Int,
@@ -106,6 +113,7 @@ class IcebreakActivity : RuneActivity() {
             "ICEBREAK_DISCORD_TEST_SERVER",
             "ICEBREAK_DISCORD_TEST_UNLINKED",
             "ICEBREAK_ANDROID_SOFTWARE_VIDEO",
+            "ICEBREAK_FLUXER_TEST_SERVER",
         )
 
         @Volatile

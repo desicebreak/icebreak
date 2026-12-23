@@ -10,7 +10,9 @@ use icebreak_app_state::{Action, ProfileView};
 use icebreak_protocol::chat::RelationshipChange;
 use rune::TextEdit;
 
-use crate::{client::Client, lists::Lists, look::Look, prefs::Prefs, pump::Pump, qr};
+use crate::{
+    call_watch::CallWatch, client::Client, lists::Lists, look::Look, prefs::Prefs, pump::Pump, qr,
+};
 
 pub struct Window {
     pub client: Client,
@@ -248,7 +250,11 @@ impl Window {
         }
         let runtime = self.client.runtime().clone();
         if let Some(events) = self.client.take_events() {
-            self.pump.follow_events(&runtime, events);
+            let calls = self.around.desktop().calls();
+            let watch = calls
+                .zip(self.client.call_ask())
+                .map(|(calls, ask)| CallWatch::new(calls, ask));
+            self.pump.follow_events(&runtime, events, watch);
         }
     }
 }
