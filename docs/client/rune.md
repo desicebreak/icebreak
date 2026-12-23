@@ -496,7 +496,8 @@ The pages, from the bottom:
   starts with Back (`.children(w.back_lead())`, nothing on the desktop); a new
   panel header does the same.
 - **A dialog** never draws wider than the window, scrolls where it is taller
-  than what shows, and can be closed without a keyboard. It takes one of
+  than what shows, and has its own button that closes it, since iOS has no
+  Back (the desktop's outside click is not enough). It takes one of
   these forms, and a new dialog uses one of them:
   - a page under the safe area: `kit::modal_card` (the new-DM, poll, select,
     bot-form and add-people dialogs), or `profile_kit::page`, which

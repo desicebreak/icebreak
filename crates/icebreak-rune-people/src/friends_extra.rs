@@ -222,12 +222,22 @@ pub fn dialog(w: &Window) -> Option<rune::El> {
         Kind::Primary,
         ready.then_some(submit_add as fn(&mut Window)),
     );
+    // A finger has no Escape, and an iPhone no Back.
+    let cancel = w.fingers().then(|| {
+        button(
+            look,
+            "friends/dialog-close",
+            tr("Close"),
+            Kind::Plain,
+            Some(|w: &mut Window| w.dispatch(Action::Settings(SettingsAction::CloseAddFriend))),
+        )
+    });
     let panel = icebreak_rune_kit::chrome::modal::panel(
         w,
         "friends/dialog",
         tr("Add a friend"),
         body,
-        vec![send],
+        cancel.into_iter().chain([send]).collect(),
     );
     Some(icebreak_rune_kit::chrome::modal::backdrop(
         "friends/dialog",

@@ -1,6 +1,8 @@
 //! A phone and a tablet under a finger: swiping between the pages, a tablet
 //! turned between one page and the columns, holding, and the dialogs.
 
+use icebreak_app_state::AddFriend;
+use icebreak_rune_kit::ui::chrome::Shown;
 use rune::{Haptic, ImpactStrength, Runtime, TouchPhase};
 
 use super::keeps_place::{frames, long_with_a_video, rect};
@@ -219,4 +221,34 @@ fn a_held_message_opens_its_menu_and_is_felt() {
         runtime.take_haptics(),
         [Haptic::Impact(ImpactStrength::Light)]
     );
+}
+
+/// Presses `close` and expects `card` gone.
+fn closes_with(runtime: &mut Runtime<Window>, card: &str, close: &str) {
+    runtime.invalidate();
+    settled(runtime, card);
+    press(runtime, close);
+    frames(runtime, 30);
+    assert!(!shows(runtime, card), "{close} leaves {card}");
+}
+
+#[test]
+fn dialogs_that_closed_only_from_outside_have_a_button_for_a_finger() {
+    let mut runtime = touch_phone();
+    runtime.state.client.app.state.add_friend = Some(AddFriend {
+        sending: false,
+        outcome: None,
+    });
+    closes_with(&mut runtime, "friends/dialog", "friends/dialog-close");
+
+    press(&mut runtime, "row");
+    settled(&mut runtime, "conversation");
+    runtime.state.composer_tools.apps_open = true;
+    closes_with(&mut runtime, "composer/apps-panel", "composer/apps-close");
+
+    runtime.state.areas.chrome.tag = Some(Shown {
+        server: "77".into(),
+        text: "CATS".into(),
+    });
+    closes_with(&mut runtime, "tag-card", "tag-card/close");
 }
