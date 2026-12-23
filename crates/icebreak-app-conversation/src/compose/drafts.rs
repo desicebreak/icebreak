@@ -125,13 +125,15 @@ impl ComposeActions for Application {
             Some(Compose::Reply { item, ping, .. }) => (Some(item), ping),
             _ => (None, true),
         };
-        vec![Effect::Backend(Command::Media(
+        let mut effects = self.show_present_of(&room);
+        effects.push(Effect::Backend(Command::Media(
             MediaCommand::SendVoiceRecording {
                 room,
                 reply_to,
                 reply_ping,
             },
-        ))]
+        )));
+        effects
     }
 
     fn mention_query(&mut self, query: Option<(char, String)>) -> Vec<Effect> {

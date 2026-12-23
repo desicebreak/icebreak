@@ -21,6 +21,8 @@ pub trait MessagesHistoryActions {
     /// Shows the newest messages again in place of a window of older ones,
     /// or of the one on its way.
     fn jump_to_present(&mut self) -> Vec<Effect>;
+    /// Jumps to the present of `room` for a message sent there, if it's open.
+    fn show_present_of(&mut self, room: &str) -> Vec<Effect>;
     /// Takes in how loading history for the selected room ended.
     fn history_loaded(&mut self, direction: Direction, history: History) -> Vec<Effect>;
     /// Brings the message being sought into view once the timeline has it.
@@ -116,6 +118,7 @@ impl MessagesHistoryActions for Application {
     }
 
     fn jump_to_present(&mut self) -> Vec<Effect> {
+        self.state.present_jump += 1;
         if !self.state.detached && !self.focusing {
             return vec![];
         }
@@ -132,6 +135,14 @@ impl MessagesHistoryActions for Application {
         // Where the newest messages start is known once they show: until
         // then the window does, and its start isn't theirs to load before.
         vec![Effect::Backend(Command::Room(RoomCommand::Present(room)))]
+    }
+
+    fn show_present_of(&mut self, room: &str) -> Vec<Effect> {
+        if self.state.selected.as_deref() == Some(room) {
+            self.jump_to_present()
+        } else {
+            vec![]
+        }
     }
 
     fn history_loaded(&mut self, direction: Direction, history: History) -> Vec<Effect> {

@@ -14,6 +14,7 @@ use icebreak_rune_calls::call_video::WindowCallVideo;
 use icebreak_rune_settings::autostart::WindowAutostart;
 use icebreak_rune_settings::desktop_scheme::WindowDesktopScheme;
 use icebreak_rune_settings::updates::WindowUpdates;
+use icebreak_rune_timeline::timeline_place::WindowTimelinePlace;
 
 use std::sync::atomic::Ordering;
 
@@ -155,6 +156,7 @@ impl WindowDesktop for Window {
                 tracing::info!("started windowless in the tray");
                 self.around.shown = false;
                 self.client.dispatch(Action::WindowFocused(false));
+                self.sync_reading();
             } else if let Some(handle) = &self.around.handle {
                 tracing::info!("no tray available for background start; opening the window");
                 self.around.shown = true;
@@ -355,6 +357,7 @@ impl WindowDesktop for Window {
             self.keys_lost();
         }
         self.client.dispatch(Action::WindowFocused(focused));
+        self.sync_reading();
         self.background_focus(focused, tx);
     }
 

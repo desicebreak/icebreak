@@ -4,6 +4,7 @@
 
 use crate::message_keys::WindowMessageKeys;
 use crate::reactions::WindowReactions;
+use crate::timeline_place::WindowTimelinePlace;
 use icebreak_app_state::{Action, PickerAction, PlaceAction};
 use icebreak_rune_kit::times::WindowTimes2;
 use rune::{El, TextEdit, Tx};
@@ -67,9 +68,10 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     }
     let day = w.sync_day(tx);
     let stepped = w.sync_keys();
+    let moved = w.sync_place(tx);
     w.reactions_pictures();
     let report = report::sync(w);
-    gone || day || stepped || report
+    gone || day || stepped || moved || report
 }
 
 /// Pushes this area's overlays over the workspace.

@@ -107,10 +107,13 @@ impl PollsActions for Application {
             return vec![];
         }
         draft.posting = true;
-        vec![Effect::Backend(Command::Room(RoomCommand::SendPoll {
-            room: draft.room.clone(),
-            poll: draft.poll(),
-        }))]
+        let (room, poll) = (draft.room.clone(), draft.poll());
+        let mut effects = self.show_present_of(&room);
+        effects.push(Effect::Backend(Command::Room(RoomCommand::SendPoll {
+            room,
+            poll,
+        })));
+        effects
     }
 
     fn poll_posted(&mut self, room: String, result: Result<(), String>) {

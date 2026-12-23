@@ -86,6 +86,7 @@ mod shortcuts;
 mod theme_art;
 mod themes;
 mod threads;
+mod timeline_place;
 mod times;
 mod title_bar;
 mod updates;
