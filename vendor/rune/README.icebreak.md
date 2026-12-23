@@ -45,6 +45,14 @@ foreground service kept the process.
 - `src/platform/android/host/jni.rs`: `nativePumpParked`, as a parked runtime
   has no view for its waker to post to.
 
+On Android a page whose runtime started after its activity had resumed never
+learned it was focused, so the blur after it was dropped and `App::on_focus`
+never said the app went behind another.
+
+- `src/platform/android/page/entry/lifecycle.rs`: `set_host_focused_inner`
+  keeps the focus of a page not started yet, and `ensure_runtime_inner` tells
+  the runtime of it.
+
 The source changes as a patch for Rune, to offer upstream: `upstream.patch`.
 
 ## What differs from the crate besides

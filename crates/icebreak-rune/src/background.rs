@@ -89,14 +89,18 @@ impl WindowBackground for Window {
         // arrives before it gets there.
         let queued = Arc::new(AtomicBool::new(false));
         self.pump.set_quiet(Arc::new(move || {
-            if !hidden.load(Ordering::Acquire) || queued.swap(true, Ordering::AcqRel) {
+            if !hidden.load(Ordering::Acquire) {
                 return;
             }
-            let queued = queued.clone();
-            handle.update(move |w, tx| {
-                queued.store(false, Ordering::Release);
-                w.quiet_poll(tx);
-            });
+            if !queued.swap(true, Ordering::AcqRel) {
+                let queued = queued.clone();
+                handle.update(move |w, tx| {
+                    queued.store(false, Ordering::Release);
+                    w.quiet_poll(tx);
+                });
+            }
+            // Every time: a run still waiting may have lost its wake as the
+            // activity went.
             phone.pump();
         }));
     }
