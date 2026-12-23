@@ -503,6 +503,8 @@ The pages, from the bottom:
   A link's question (`link_tip::leaving`) takes the composer's place on the
   desktop; on a phone, where a panel may have the page, it is a dialog over
   everything, with the whole address shown.
+- **The image viewer** covers the whole window and draws inside the safe area.
+  The file's name has its own line, and the buttons wrap below it.
 - **Settings, Server Settings and Channel Settings** are two pages under a Back
   bar (`view::mobile::sections`): the list of sections, then the chosen
   section's page. A section row sets `mobile.detail` (`show_section` for

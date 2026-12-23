@@ -137,6 +137,9 @@ def open_picture(device):
     device.shot('picture-inline', settle=5)
     device.tap(picture)
     device.wait('the viewer', 'viewer')
+    shown = device.wait('the picture in the viewer', 'viewer/picture')
+    if min(shown['rect'][2:]) < 100:
+        raise Failure(f'the viewer draws the picture at {shown["rect"][2:]}')
     device.shot('picture-open', settle=8)
     device.key(KEY_BACK)
     device.gone('the viewer closing', 'viewer', 60)
@@ -149,7 +152,8 @@ def settings_pages(device, name, pages):
     for page in pages:
         key = f'settings/nav/{page}'
         device.tap(device.scroll_to(f'the {page} section', key, above=.85))
-        device.shot(f'{name}-settings-{page}', settle=3)
+        # A page slides in, and software rendering takes seconds over that.
+        device.shot(f'{name}-settings-{page}', settle=8)
         device.key(KEY_BACK)
         device.wait('the list of sections', 'settings/nav/appearance')
     device.key(KEY_BACK)
