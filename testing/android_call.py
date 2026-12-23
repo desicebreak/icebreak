@@ -104,7 +104,6 @@ def state(device, what, **wanted):
 
 def join(device, report):
     """From Home, a tap on the voice channel, and the microphone's prompt."""
-    device.on_network()
     device.tap(device.wait('the voice channel', lounge))
     if 'asked_for_the_microphone' not in report:
         device.shot('microphone-asked', settle=2)
