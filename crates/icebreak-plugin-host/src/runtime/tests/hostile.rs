@@ -55,13 +55,23 @@ impl Rig {
     /// An export of one body, run with a cancel after 25 ms, as the watchdog
     /// would; answers how it ended and how long it took.
     fn run(&self, name: &str, body: &str) -> (Result<Option<String>, Fault>, Duration) {
+        self.run_for(name, body, Duration::from_millis(25))
+    }
+
+    /// [`Self::run`] with a cancel after `limit`.
+    fn run_for(
+        &self,
+        name: &str,
+        body: &str,
+        limit: Duration,
+    ) -> (Result<Option<String>, Fault>, Duration) {
         let source = format!("icebreak.register({{ exports: {{ go(input) {{ {body} }} }} }})");
         let plugin = self.load(name, &source).expect("loads");
         self.backend.activate(&plugin).expect("activates");
         let cancel = self.backend.cancel_handle(&plugin).unwrap();
         let (done, finished) = mpsc::channel::<()>();
         let timer = thread::spawn(move || {
-            if finished.recv_timeout(Duration::from_millis(25)).is_err() {
+            if finished.recv_timeout(limit).is_err() {
                 cancel();
             }
         });
@@ -167,6 +177,8 @@ fn a_script_that_never_finishes_loading_is_refused() {
 #[test]
 fn memory_and_the_stack_have_limits() {
     let rig = Rig::new();
+    // A busy computer takes a while to fill the heap.
+    let limit = Duration::from_secs(3);
     for (name, body) in [
         (
             "strings",
@@ -177,12 +189,12 @@ fn memory_and_the_stack_have_limits() {
             "const all = []; for (;;) all.push(new Uint8Array(65536))",
         ),
     ] {
-        let (answer, _) = rig.run(name, body);
+        let (answer, _) = rig.run_for(name, body, limit);
         assert_eq!(answer.unwrap_err().kind, FaultKind::OutOfMemory, "{name}");
         let plugin = PluginId::parse(&format!("com.example.{name}")).unwrap();
         assert_eq!(rig.backend.memory_bytes(&plugin), Some(0), "{name}");
     }
-    let (answer, _) = rig.run("deep", "const down = () => down() + 1; down()");
+    let (answer, _) = rig.run_for("deep", "const down = () => down() + 1; down()", limit);
     assert_eq!(answer.unwrap_err().kind, FaultKind::Trap);
 }
 
