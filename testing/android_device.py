@@ -149,6 +149,7 @@ class Device:
     def __init__(self, out):
         self.out = out
         self.emulator = self.fake = self.logcat = None
+        self.linking = threading.Lock()
         self.peak_mib = 0
         self.shots = []
         self.inspect_port = None
@@ -196,23 +197,39 @@ class Device:
     def relink(self):
         """Waits for the emulator adb lost, as it does for a second now and
         then, and passes the ports through again, which adb forgets with it."""
-        print('android: adb lost the emulator; passing the ports through again', flush=True)
-        try:
-            self.run_adb('wait-for-device', timeout=60)
-        except subprocess.TimeoutExpired:
-            raise Failure('adb lost the emulator, which did not come back within 60 s') from None
-        for arguments in self.links:
-            done = self.run_adb(*arguments)
-            if done.returncode:
-                raise Failure(f'adb {" ".join(arguments)}: {done.stderr.decode(errors="replace").strip()}')
-        if self.logcat and self.logcat.poll() is not None:
-            self.follow_log('ab')
+        with self.linking:
+            print('android: adb lost the emulator; passing the ports through again', flush=True)
+            try:
+                self.run_adb('wait-for-device', timeout=60)
+            except subprocess.TimeoutExpired:
+                raise Failure('adb lost the emulator, which did not come back within 60 s') from None
+            for arguments in self.links:
+                done = self.run_adb(*arguments)
+                if done.returncode:
+                    raise Failure(f'adb {" ".join(arguments)}: {done.stderr.decode(errors="replace").strip()}')
+            if self.logcat and self.logcat.poll() is not None:
+                self.follow_log('ab')
 
     def follow_log(self, mode):
-        """Writes Android's log to logcat.txt, from what it still holds."""
+        """Writes Android's log to logcat.txt, from what it still holds. It
+        ends when adb loses the emulator, which says so between commands too."""
         self.logcat = subprocess.Popen(['adb', '-s', SERIAL, 'logcat', '-v', 'threadtime'], env=self.env,
                                        stdout=(self.out / 'logcat.txt').open(mode),
                                        start_new_session=True)
+        threading.Thread(target=self.watch_link, args=(self.logcat,), daemon=True).start()
+
+    def watch_link(self, log):
+        log.wait()
+        # One that end_log stopped isn't `logcat` any more.
+        if self.logcat is log:
+            try:
+                self.relink()
+            except Failure as failure:
+                print(f'android: {failure}', flush=True)
+
+    def end_log(self):
+        log, self.logcat = self.logcat, None
+        stop(log)
 
     def shell(self, *arguments, check=True):
         return self.adb('shell', *arguments, check=check).decode(errors='replace').strip()
@@ -517,7 +534,7 @@ class Device:
         return path
 
     def close(self):
-        stop(self.logcat)
+        self.end_log()
         if self.emulator and self.emulator.poll() is None:
             with contextlib.suppress(Failure, subprocess.TimeoutExpired):
                 self.adb('emu', 'kill', check=False, timeout=30)
