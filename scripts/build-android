@@ -1,20 +1,35 @@
 #!/usr/bin/env bash
-# Builds Icebreak's debug-signed Android APK, one for each ABI, into dist/android/.
+# Builds Icebreak's Android APK, one for each ABI, into dist/android/.
 # Usage: scripts/build-android [--final | --test] [arm64-v8a|x86_64]...
 # With no ABI it builds both. --test makes the APK scripts/test-android drives,
 # named -test: debuggable, so it takes the fake server's address as an intent
 # extra, and with Rune's inspect socket (its `tooling` feature). No other build
 # has either. It enters the `android` Nix shell, builds Rune's
 # packager once into target/rune-cli, and runs `rune android build` for
-# crates/icebreak-mobile: it compiles the crate, dexes the Kotlin host and
-# `android/src`, then aligns and signs the APK. The Java halves of libwebrtc
-# and of rustls-platform-verifier are dexed and added after it
-# (packaging/android/add_dex.py), and the APK signed again with the same
-# debug key, which `rune android build` makes in
-# target/android-<abi>/android/debug.keystore. A key made on one machine isn't
-# another's, so APKs from two machines don't install over each other.
+# crates/icebreak-mobile: it compiles the crate and `res/`, dexes the Kotlin
+# host and `android/src`, then aligns and signs the APK. The Java halves of
+# libwebrtc and of rustls-platform-verifier are dexed and added after it
+# (packaging/android/add_dex.py), and the APK signed again.
 # The build is Cargo's release profile without LTO, as `fast` is to the
 # desktop's; --final builds with the profile a release has.
+#
+# Signing: a debug key, which `rune android build` makes in
+# target/android-<abi>/android/debug.keystore. A key made on one machine isn't
+# another's, so APKs from two machines don't install over each other. A release
+# is signed with the one key that never changes, taken from the environment
+# (never from the command line):
+#   ICEBREAK_ANDROID_KEYSTORE           the keystore file's path
+#   ICEBREAK_ANDROID_KEYSTORE_PASSWORD  its password
+#   ICEBREAK_ANDROID_KEY_ALIAS          the key's alias (default: icebreak)
+#   ICEBREAK_ANDROID_KEY_PASSWORD       its password (default: the keystore's)
+# Where packaging/keys/android.sha256 holds the release certificate's SHA-256,
+# an APK signed by any other key is refused (ICEBREAK_ANDROID_CERT_SHA256
+# names another, for a throwaway key). --test always signs with the debug key.
+#
+# The version is Cargo.toml's (scripts/set-version). The version code is the
+# commit's time in seconds since 2020-01-01 UTC, so every later commit's build
+# installs over an earlier one's; ICEBREAK_VERSION_CODE overrides it. See
+# docs/packaging.md, Android and iOS.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -25,6 +40,8 @@ min_sdk=26
 # with on Android (the crate's Cargo.lock version of rustls-platform-verifier-android).
 verifier_version=0.2.0
 verifier_sha256=aa021794230fbc2f0be355999e2cf67398dd563de066a2e17001ffbd0b69101b
+
+source scripts/phone-version
 
 if [[ -z "${ICEBREAK_ANDROID_WEBRTC_AARCH64:-}" ]]; then
   exec nix develop path:./nix#android --command "$0" "$@"
@@ -53,6 +70,35 @@ if ! grep -A1 -x 'name = "rustls-platform-verifier-android"' Cargo.lock | grep -
   echo "scripts/build-android: rustls-platform-verifier-android moved from $verifier_version; update verifier_version and verifier_sha256 here" >&2
   exit 1
 fi
+
+# The release key, if the environment names one. The variables are taken out of
+# it before anything is compiled, Rune's packager included, so no build script
+# sees them.
+keystore=
+if [[ -z $test_build && -n ${ICEBREAK_ANDROID_KEYSTORE:-} ]]; then
+  keystore=$ICEBREAK_ANDROID_KEYSTORE
+  [[ -f $keystore ]] || { echo "scripts/build-android: no keystore at ICEBREAK_ANDROID_KEYSTORE" >&2; exit 1; }
+  [[ -n ${ICEBREAK_ANDROID_KEYSTORE_PASSWORD:-} ]] ||
+    { echo "scripts/build-android: ICEBREAK_ANDROID_KEYSTORE needs ICEBREAK_ANDROID_KEYSTORE_PASSWORD" >&2; exit 1; }
+  [[ -n $version_code ]] ||
+    { echo "scripts/build-android: a release-signed APK needs a version code: build from a Git checkout or set ICEBREAK_VERSION_CODE" >&2; exit 1; }
+  store_password=$ICEBREAK_ANDROID_KEYSTORE_PASSWORD
+  key_password=${ICEBREAK_ANDROID_KEY_PASSWORD:-$store_password}
+  key_alias=${ICEBREAK_ANDROID_KEY_ALIAS:-icebreak}
+  certificate=${ICEBREAK_ANDROID_CERT_SHA256:-}
+  if [[ -z $certificate && -f packaging/keys/android.sha256 ]]; then
+    certificate=$(cat packaging/keys/android.sha256)
+  fi
+  # keytool writes it with colons and in capitals.
+  certificate=${certificate//:/}
+  export ICEBREAK_RELEASE=${ICEBREAK_RELEASE:-1}
+fi
+unset ICEBREAK_ANDROID_KEYSTORE ICEBREAK_ANDROID_KEYSTORE_PASSWORD ICEBREAK_ANDROID_KEY_ALIAS \
+  ICEBREAK_ANDROID_KEY_PASSWORD
+# Rune's packager would sign with its own of these.
+unset RUNE_ANDROID_KEYSTORE RUNE_ANDROID_STORE_PASS RUNE_ANDROID_KEYSTORE_PASS RUNE_ANDROID_KEY_ALIAS \
+  RUNE_ANDROID_KEY_PASS
+
 verifier=target/rustls-platform-verifier/$verifier_version.jar
 if [[ ! -f $verifier ]]; then
   mkdir -p target/rustls-platform-verifier
@@ -81,30 +127,55 @@ for abi in "${abis[@]}"; do
   echo "=== $abi"
   extra=()
   suffix=
+  mkdir -p "$target_dir"
+  # The manifest with this build's version, and debuggable for a test build.
+  manifest=$target_dir/AndroidManifest.xml
+  sed -e "s/android:versionCode=\"[^\"]*\"/android:versionCode=\"${version_code:-1}\"/" \
+    -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"$version\"/" \
+    crates/icebreak-mobile/AndroidManifest.xml > "$manifest"
+  grep -q "android:versionName=\"$version\"" "$manifest" ||
+    { echo "scripts/build-android: could not set the manifest's version" >&2; exit 1; }
   if [[ -n $test_build ]]; then
-    mkdir -p "$target_dir"
-    manifest=$target_dir/AndroidManifest.test.xml
-    sed 's/<application$/<application android:debuggable="true"/' \
-      crates/icebreak-mobile/AndroidManifest.xml > "$manifest"
+    sed -i 's/<application$/<application android:debuggable="true"/' "$manifest"
     grep -q 'android:debuggable="true"' "$manifest" ||
       { echo "scripts/build-android: could not make the manifest debuggable" >&2; exit 1; }
-    extra=(--features rune/tooling --android-manifest "$manifest")
+    extra=(--features rune/tooling)
     suffix=-test
   fi
   LK_CUSTOM_WEBRTC=$webrtc "${profile[@]}" "$rune" android build --release \
     --abi "$abi" --package icebreak-mobile --manifest-path crates/icebreak-mobile/Cargo.toml \
-    --target-dir "$target_dir" --out-dir "$target_dir/apk" --min-sdk "$min_sdk" "${extra[@]}"
+    --target-dir "$target_dir" --out-dir "$target_dir/apk" --min-sdk "$min_sdk" \
+    --android-manifest "$manifest" "${extra[@]}"
   apk=$(ls "$target_dir"/apk/*.apk)
   packaging/android/add_dex.py "$build_tools/d8" "$android_jar" "$min_sdk" \
     "$webrtc/libwebrtc.jar" "$apk" "$target_dir/with-webrtc.apk"
   packaging/android/add_dex.py "$build_tools/d8" "$android_jar" "$min_sdk" \
     "$verifier" "$target_dir/with-webrtc.apk" "$target_dir/with-jars.apk"
   "$build_tools/zipalign" -f -P 16 4 "$target_dir/with-jars.apk" "$target_dir/aligned.apk"
-  out=dist/android/icebreak-$(grep -m1 '^version' crates/icebreak-mobile/Cargo.toml | cut -d'"' -f2)-android-$abi$suffix.apk
-  RUNE_APKSIGNER_KS_PASS=android RUNE_APKSIGNER_KEY_PASS=android \
-    "$build_tools/apksigner" sign --v4-signing-enabled false --ks "$target_dir/android/debug.keystore" --ks-key-alias androiddebugkey \
-    --ks-pass env:RUNE_APKSIGNER_KS_PASS --key-pass env:RUNE_APKSIGNER_KEY_PASS --out "$out" "$target_dir/aligned.apk"
+  case $abi in
+    arm64-v8a) arch=arm64 ;;
+    *) arch=$abi ;;
+  esac
+  out=dist/android/Icebreak-$version-android-$arch$suffix.apk
+  if [[ -n $keystore ]]; then
+    ICEBREAK_APKSIGNER_KS_PASS=$store_password ICEBREAK_APKSIGNER_KEY_PASS=$key_password \
+      "$build_tools/apksigner" sign --v4-signing-enabled false --ks "$keystore" --ks-key-alias "$key_alias" \
+      --ks-pass env:ICEBREAK_APKSIGNER_KS_PASS --key-pass env:ICEBREAK_APKSIGNER_KEY_PASS \
+      --out "$out" "$target_dir/aligned.apk"
+  else
+    ICEBREAK_APKSIGNER_KS_PASS=android \
+      "$build_tools/apksigner" sign --v4-signing-enabled false --ks "$target_dir/android/debug.keystore" \
+      --ks-key-alias androiddebugkey --ks-pass env:ICEBREAK_APKSIGNER_KS_PASS \
+      --key-pass env:ICEBREAK_APKSIGNER_KS_PASS --out "$out" "$target_dir/aligned.apk"
+  fi
   rm -f "$target_dir/with-webrtc.apk" "$target_dir/with-jars.apk" "$target_dir/aligned.apk"
-  "$build_tools/apksigner" verify "$out"
+  signer=$("$build_tools/apksigner" verify --print-certs "$out" |
+    sed -n 's/^.*certificate SHA-256 digest: //p' | head -1)
+  if [[ -n $keystore && -n ${certificate:-} && ${certificate,,} != "$signer" ]]; then
+    rm -f "$out"
+    echo "scripts/build-android: signed by $signer, not by the release key $certificate" >&2
+    exit 1
+  fi
+  echo "$out: version $version (code ${version_code:-1}), signed by $signer ($([[ -n $keystore ]] && echo release || echo debug) key)"
   ls -l "$out"
 done

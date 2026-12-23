@@ -75,6 +75,7 @@ SERVICE = {
     "icebreak-media",
     "icebreak-themes",
     "icebreak-plugin-host",
+    "icebreak-releases",
 }
 SERVICE_PREFIXES = ("icebreak-discord-", "icebreak-plugins")
 PROGRAMS = {"icebreak", "icebreak-mobile", "icebreak-test-hosts"}

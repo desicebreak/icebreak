@@ -1,7 +1,8 @@
 # Packaging and releases
 
-How the Linux, Windows and macOS releases are made and published. Building and
-checking Icebreak for development is in [building](building.md).
+How the Linux, Windows, macOS, [Android and iOS](#android-and-ios) releases are
+made and published. Building and checking Icebreak for development is in
+[building](building.md).
 
 ## The plugin helper
 
@@ -206,6 +207,10 @@ AppImageUpdate finds no `.zsync` file. The ARM64 builds have had no run on
 ARM64 hardware; try them on a real ARM64 PC before the first stable release
 that carries them.
 
+The [phone files](#android-and-ios) come from the Phone builds workflow, run on
+the release's tag once its draft exists; download the APK, the IPA and
+`altstore.json` from the draft.
+
 Put every build's packages in one clean directory, without the builds' own
 `SHA256SUMS.txt` files. Each build zips the same source snapshot, so `cmp` the
 `Icebreak-VERSION-source.zip` files and keep one.
@@ -243,6 +248,7 @@ are:
 | `linux-x86_64` | self-hosted Linux, Nix | `scripts/build-appimage`: the x86_64 AppImage and its `.zsync`, the source snapshot; `scripts/package-arch`: the Arch package, in an `archlinux:base-devel` container. The AppImage is started with `--smoke-test` in an Ubuntu 24.04 container, which has the GLib and PulseAudio libraries the NixOS guest lacks and the glibc the AppImage is built for |
 | `windows` (x64, ARM64) | self-hosted Linux, Nix | `scripts/build-windows` in the x64 and ARM64 Windows shells, with cargo-xwin's MSVC files downloaded each time: the ZIPs. The x64 ZIP is started with `--smoke-test` under Wine (`scripts/smoke-windows-wine`), then Inno Setup under Wine makes the x64 Setup EXE from it (`--installer-from-zip`), which is installed in a Wine prefix and its `icebreak.exe` started |
 | `macos` | self-hosted macOS (an Intel VM) | `packaging/macos/package.sh` ([macOS app](#macos-app)) |
+| `phones` | both (`.github/workflows/phones.yml`) | the arm64 APK and the IPA ([Android and iOS](#android-and-ios)) |
 | `release` | self-hosted Linux | `scripts/ci-publish-nightly`: publishes what built |
 
 The self-hosted pools are `ci-icebreak-x64` (Linux; three at a time) and
@@ -295,8 +301,110 @@ What a nightly leaves out:
 What the repository needs for it: the `nightly` branch, the runner pools
 registered to the repository with the labels above, and Actions allowed to
 create releases (the `contents: write` the jobs ask for; the repository's
-default token permission can stay read). It uses no secrets and no
-environment.
+default token permission can stay read). It uses no environment, and no
+secrets but the Android signing key's ([Android and iOS](#android-and-ios)).
+
+## Android and iOS
+
+Each release carries two phone files, built by `.github/workflows/phones.yml`,
+which the Nightly workflow calls and which a maintainer runs on a stable
+release's tag:
+
+| File | What it is |
+| --- | --- |
+| `Icebreak-VERSION-android-arm64.apk` | the app for 64-bit ARM phones, Android 8 and later, signed with the release key |
+| `Icebreak-VERSION-ios-arm64.ipa` | the app for iPhone and iPad, iOS 15 and later, unsigned: [AltStore](https://altstore.io) or SideStore signs it with the person's own Apple account |
+
+The names don't change from one release to the next but for the version, so a
+filter such as `android-arm64\.apk$` finds the APK. `SHA256SUMS.txt` lists
+both, like every other file. There is no store, no TestFlight and no paid Apple
+account. An iOS app signed with a free account runs for seven days before
+AltStore has to sign it again, and has no push notifications.
+
+### Versions
+
+Both report Cargo.toml's version, as the desktop does. Their build number
+(Android's `versionCode`, iOS's `CFBundleVersion`) is the commit's time in
+seconds since 2020-01-01 00:00 UTC (`scripts/phone-version`), so it rises with
+every commit, across nightlies and stable releases alike, and two builds of one
+commit have the same one. Android installs a build over another only if its
+`versionCode` is not lower, so a build of an older commit doesn't install over
+a newer one. The number fits `versionCode`'s limit of 2,100,000,000 until 2086.
+A build outside a Git checkout takes `ICEBREAK_VERSION_CODE`, and without it is
+`1`, which a release-signed build refuses.
+
+### The Android signing key
+
+Android installs an update only if the same key signed it, so one key signs
+every release's APK for good. **Losing it means every install has to be
+removed, with its data, before a newer build installs.** Keep the keystore and
+its password backed up, offline and apart from GitHub.
+
+`scripts/build-android` takes it from the environment alone
+(`ICEBREAK_ANDROID_KEYSTORE`, a path, and
+`ICEBREAK_ANDROID_KEYSTORE_PASSWORD`; `ICEBREAK_ANDROID_KEY_ALIAS` if it isn't
+`icebreak`, and `ICEBREAK_ANDROID_KEY_PASSWORD` if it differs), takes the
+variables out of the environment before compiling, and hands the passwords to
+`apksigner` through it, never on a command line. Without the keystore it signs
+with a debug key, as for development. A `--test` build is debuggable and always
+gets the debug key.
+
+Once, to make the key and give it to the workflows:
+
+```sh
+mkdir -p ~/.android-keys && chmod 700 ~/.android-keys
+# Asks for the password; a PKCS12 keystore's key shares it.
+nix shell nixpkgs#jdk -c keytool -genkeypair -storetype PKCS12 \
+  -keystore ~/.android-keys/icebreak-release.keystore -alias icebreak \
+  -keyalg RSA -keysize 4096 -validity 10000 -dname CN=Icebreak
+
+base64 -w0 ~/.android-keys/icebreak-release.keystore |
+  gh secret set ANDROID_KEYSTORE_BASE64 --repo desicebreak/icebreak
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo desicebreak/icebreak   # asks
+gh secret set ANDROID_KEY_ALIAS --repo desicebreak/icebreak --body icebreak
+
+# The certificate's fingerprint, which the builds check; commit the file.
+nix shell nixpkgs#jdk -c keytool -list -v -alias icebreak \
+  -keystore ~/.android-keys/icebreak-release.keystore |
+  sed -n 's/^.*SHA256: //p' > packaging/keys/android.sha256
+```
+
+With `packaging/keys/android.sha256` committed, an APK signed by any other key
+is refused, so a wrong secret can't publish a build nothing updates to. Without
+the `ANDROID_KEYSTORE_BASE64` secret, the workflow builds the APK and doesn't
+attach it.
+
+A stable release's phone files, after its draft release exists:
+
+```sh
+gh workflow run phones.yml --repo desicebreak/icebreak --ref vVERSION
+gh release download vVERSION --repo desicebreak/icebreak \
+  --pattern '*.apk' --pattern '*.ipa' --pattern altstore.json
+```
+
+### Installing and updating
+
+**Android.** Download the APK from the release, or add
+`https://github.com/desicebreak/icebreak` to
+[Obtainium](https://obtainium.imranr.dev): filter APKs with
+`android-arm64\.apk$`, and turn on prereleases to follow the nightlies. The
+repository keeps the newest 14 nightlies, and a nightly whose Android build
+failed has no APK.
+
+**iOS.** Open the IPA with AltStore or SideStore, or add a source there, which
+also brings updates: `scripts/altstore-source` writes it from the IPA.
+
+- Stable releases:
+  `https://github.com/desicebreak/icebreak/releases/latest/download/altstore.json`
+- Nightlies:
+  `https://github.com/desicebreak/icebreak/releases/download/altstore/nightly.json`,
+  which `scripts/ci-publish-nightly` replaces on each nightly, in a prerelease
+  tagged `altstore` that holds nothing else.
+
+**In the app.** About on a phone says whether a newer release is out and opens
+its page ([Newer releases](#newer-releases)). Nothing downloads or installs,
+and the app asks for no permission to. A copy Obtainium installed shows no
+updates at all, as Obtainium does that.
 
 ## Which build is running
 
@@ -312,14 +420,17 @@ Icebreak v0.4.0-nightly.20261107.12 · Nightly · 59391f96 · 2026-11-07
 The channel is Stable, Nightly, Pre-release (a release whose version has some
 other prerelease part, such as `0.5.0-rc.1`) or Development build, and the
 commit and its day, in UTC, follow. A development build's first line names its
-commit, not the version of the release it grew from. `src/build_info.rs` makes
-the text, and `build.rs` gives it the commit.
+commit, not the version of the release it grew from.
+`crates/icebreak-releases/src/build_info.rs` makes the text;
+`src/build_info.rs` hands it this build's parts, which `build.rs` gives the
+commit, and on a phone the build scripts do (`scripts/phone-version`).
 
 A build is a release only when its packaging says so. `Cargo.toml` holds a
 stable release's version between releases too, so the version alone would call
 every build from source a stable release. `scripts/build-windows`, the
-`release` package in the flake (which the AppImage holds) and the Arch
-PKGBUILD set `ICEBREAK_RELEASE`; a plain `cargo run` doesn't, and is a
+`release` package in the flake (which the AppImage holds), the Arch PKGBUILD,
+a release-signed `scripts/build-android` and the Phone builds workflow set
+`ICEBREAK_RELEASE`; a plain `cargo run` doesn't, and is a
 development build. A nightly says what it is in its version, which only the
 Nightly workflow sets.
 
@@ -357,9 +468,11 @@ source is never offered an update: its version is that of the release it grew
 from, so every later release would look new. A nightly is offered the stable
 release that follows it.
 
-`src/update.rs` compares versions with the `semver` crate and decides from the list
-what to offer, in functions the tests call without a network;
-`src/desktop.rs` keeps the last list for the session (its `Updates`), and
+`crates/icebreak-releases` reads the list, compares versions with the `semver`
+crate and decides what to offer, in functions the tests call without a network.
+`src/desktop.rs` keeps the last list for the session (its `Updates`), as
+`crates/icebreak-mobile/src/updates.rs` does on a phone, which only ever opens
+the release's page; and
 `crates/icebreak-rune-settings/src/updates.rs` asks for a look on its timer and shows
 what was found, which About draws (`crates/icebreak-rune-settings/src/settings/about.rs`).
 The saved choices are `check_for_updates`,
@@ -374,8 +487,8 @@ About then says to update through that package manager.
 
 The text comes from the release's own description on GitHub, which the release
 workflow writes: for a stable release a summary and a "What's new" list, for a
-nightly the commits since the previous nightly. `update::notes_of` makes plain
-lines of it: it leaves out the Install section, the folded "Other changes", the
+nightly the commits since the previous nightly. `icebreak_releases`' `notes_of`
+makes plain lines of it: it leaves out the Install section, the folded "Other changes", the
 link to the full comparison and the footer, and it takes the `feat(scope):`
 before a commit line and the `by @name in <sha>` after it off. Only the newest
 stable release and the newest nightly keep their text in memory. The release's

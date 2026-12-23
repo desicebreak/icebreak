@@ -9,7 +9,7 @@ const NOTES_LIMIT: usize = 4000;
 /// instructions, the commit list's folded part, links and the footer, and
 /// with a changelog line's `feat(scope): ` before and ` by @name in <sha>`
 /// after it taken off. Headings of the release's own sections stay as lines.
-pub(super) fn notes_of(body: &str) -> String {
+pub(crate) fn notes_of(body: &str) -> String {
     let mut lines: Vec<String> = Vec::new();
     let mut install = false;
     let mut folded = false;

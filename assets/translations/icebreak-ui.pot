@@ -2820,7 +2820,7 @@ msgstr ""
 msgid "Developer Mode"
 msgstr ""
 
-#: src/build_info.rs
+#: crates/icebreak-releases/src/build_info.rs
 msgid "Development build"
 msgstr ""
 
@@ -5736,7 +5736,7 @@ msgstr ""
 msgid "Nickname for {}"
 msgstr ""
 
-#: src/build_info.rs
+#: crates/icebreak-releases/src/build_info.rs
 msgid "Nightly"
 msgstr ""
 
@@ -6798,7 +6798,7 @@ msgstr ""
 msgid "Posting..."
 msgstr ""
 
-#: src/build_info.rs
+#: crates/icebreak-releases/src/build_info.rs
 msgid "Pre-release"
 msgstr ""
 
@@ -8462,7 +8462,7 @@ msgstr ""
 msgid "Spoiler"
 msgstr ""
 
-#: src/build_info.rs
+#: crates/icebreak-releases/src/build_info.rs
 msgid "Stable"
 msgstr ""
 

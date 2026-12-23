@@ -1,0 +1,22 @@
+# shellcheck shell=bash
+# Sourced by scripts/build-android and scripts/build-ios: the version a phone
+# build reports, and what it passes on to crates/icebreak-mobile about itself.
+# Sets $version (Cargo.toml's, which scripts/set-version writes) and
+# $version_code, which rises with every commit: its time in seconds since
+# 2020-01-01 UTC, or ICEBREAK_VERSION_CODE; empty outside a Git checkout.
+# Runs under macOS's bash 3.2 too.
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+[ -n "$version" ] || { echo "scripts/phone-version: Cargo.toml names no version" >&2; exit 1; }
+version_code=${ICEBREAK_VERSION_CODE:-}
+if [ -z "$version_code" ] && commit_time=$(git log -1 --format=%ct 2>/dev/null); then
+  version_code=$((commit_time - 1577836800))
+fi
+case $version_code in
+  *[!0-9]*) echo "scripts/phone-version: the version code $version_code isn't a number" >&2; exit 1 ;;
+esac
+export ICEBREAK_VERSION=$version
+if [ -z "${ICEBREAK_COMMIT:-}" ] && commit=$(git rev-parse HEAD 2>/dev/null); then
+  export ICEBREAK_COMMIT=$commit
+  ICEBREAK_COMMIT_DATE=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%d --format=%cd 2>/dev/null)
+  export ICEBREAK_COMMIT_DATE
+fi
