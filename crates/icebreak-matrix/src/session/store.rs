@@ -25,7 +25,7 @@ pub enum SecretStorage {
 impl SecretStorage {
     pub fn notice(self) -> &'static str {
         match self {
-            Self::Keyring => later("Credentials are stored in the OS credential store."),
+            Self::Keyring => secrets::notice(),
             Self::PrivateFile => later(
                 "Secret Service is unavailable. Credentials are in a private file readable by your Linux user.",
             ),
@@ -94,7 +94,8 @@ impl SessionStore {
         if active.version != 1 {
             bail!("this session was written by an unsupported Icebreak version")
         }
-        if matches!(active.storage, SecretStorage::Keyring) {
+        // A phone's store is the app's own, and never held an older name's.
+        if self.installed.is_none() && matches!(active.storage, SecretStorage::Keyring) {
             // Logins saved before the rename move to Icebreak's own entries.
             use crate::legacy::{Kind, carry};
             carry(SERVICE, &active.id.to_string(), Kind::Secret);
@@ -139,7 +140,10 @@ impl SessionStore {
         }
         #[cfg(not(target_os = "linux"))]
         {
-            bail!("the OS credential store is unavailable; unlock it before signing in")
+            bail!(
+                "the {} is unavailable; unlock it before signing in",
+                secrets::PLACE
+            )
         }
     }
 
@@ -168,7 +172,8 @@ impl SessionStore {
                 }
                 .map_err(|_| {
                     anyhow::anyhow!(
-                        "could not preserve the crypto store password in the OS credential store"
+                        "could not preserve the crypto store password in the {}",
+                        secrets::PLACE
                     )
                 })?;
             }
@@ -200,9 +205,7 @@ impl SessionStore {
                 Some(store) => store.write(&id.to_string(), &encoded),
                 None => entry(id)?.set_secret(bytes).map_err(anyhow::Error::from),
             }
-            .map_err(|_| {
-                anyhow::anyhow!("could not save credentials in the OS credential store")
-            })?,
+            .map_err(|_| anyhow::anyhow!("could not save credentials in the {}", secrets::PLACE))?,
             SecretStorage::PrivateFile => {
                 #[cfg(not(target_os = "linux"))]
                 bail!("private-file credentials are supported only on Linux");
@@ -245,9 +248,12 @@ impl SessionStore {
                 .map(String::into_bytes),
             None => entry(id)?.get_secret().ok(),
         };
-        found.context(
-            "session credentials are unavailable in the OS credential store; unlock it and retry",
-        )
+        found.with_context(|| {
+            format!(
+                "session credentials are unavailable in the {}; unlock it and retry",
+                secrets::PLACE
+            )
+        })
     }
 
     fn forget_secret(&self, id: Uuid) -> Result<()> {
@@ -259,7 +265,10 @@ impl SessionStore {
             ),
         };
         if !gone {
-            bail!("could not remove session credentials from the OS credential store")
+            bail!(
+                "could not remove session credentials from the {}",
+                secrets::PLACE
+            )
         }
         Ok(())
     }
@@ -267,7 +276,7 @@ impl SessionStore {
 
 fn entry(id: Uuid) -> Result<Entry> {
     Entry::new(SERVICE, &id.to_string())
-        .map_err(|_| anyhow::anyhow!("could not access the OS credential store"))
+        .map_err(|_| anyhow::anyhow!("could not access the {}", secrets::PLACE))
 }
 
 fn reject_symlink(path: &Path) -> Result<()> {

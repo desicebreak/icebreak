@@ -2487,7 +2487,15 @@ msgstr "Sunucu oluşturuluyor..."
 msgid "Creating..."
 msgstr "Oluşturuluyor..."
 
-#: crates/icebreak-matrix/src/session/store.rs
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the Android Keystore."
+msgstr "Kimlik bilgileri Android Keystore'da saklanıyor."
+
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the iOS Keychain."
+msgstr "Kimlik bilgileri iOS Anahtar Zinciri'nde saklanıyor."
+
+#: crates/icebreak-model/src/secrets.rs
 msgid "Credentials are stored in the OS credential store."
 msgstr "Kimlik bilgileri işletim sistemi kimlik depolarında saklanmaktadır."
 
@@ -4148,8 +4156,8 @@ msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak, GPU ile çizim yapar; GPU başlamazsa CPU ile."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
-msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr "Icebreak bu bilgisayardaki girişini unuttu. Bir token yapıştırdıysan, onu kopyaladığın uygulama veya tarayıcıda oturumun hâlâ açık."
+msgid "Icebreak forgot your login on this device. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr "Icebreak bu cihazdaki girişini unuttu. Bir token yapıştırdıysan, onu kopyaladığın uygulama veya tarayıcıda oturumun hâlâ açık."
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4190,6 +4198,10 @@ msgstr "Icebreak siz konuşurken sesinizi gönderir."
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Icebreak sends your voice when it's louder than the handle."
 msgstr "Sesin elinizi aşan zaman Icebreak sesi gönderir."
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Icebreak stays signed in until you sign out."
+msgstr "Icebreak, sen çıkış yapana kadar oturumu açık tutar."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
@@ -4852,8 +4864,8 @@ msgid "Link your Discord account to Icebreak."
 msgstr "Discord hesabınızı Icebreak'e bağlayın."
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
-msgstr "Discord hesabınızı bağlayarak Icebreak'ta sunucularınıza ve DM'lerinize erişebilir ve toplantılarına katılabilirsiniz. Giriş bu bilgisayarda kalır."
+msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this device."
+msgstr "Discord hesabını bağlayarak sunucularını ve DM'lerini Icebreak'te gör, aramalarına katıl. Giriş bu cihazda kalır."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
@@ -5000,8 +5012,8 @@ msgid "Local only"
 msgstr "Yerel sadece"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
-msgid "Local preview: sample data. Nothing leaves this computer."
-msgstr "Yerel önizleme: örnek veri. Bu bilgisayardan hiçbir şey çıkmaz."
+msgid "Local preview: sample data. Nothing leaves this device."
+msgstr "Yerel önizleme: örnek veri. Bu cihazdan hiçbir şey çıkmaz."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Log"
@@ -5282,6 +5294,10 @@ msgstr "Bu izine sahip üyeler, her izni alacak ve kanal özel izinlerini veya k
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr "Üyelik İzinleri"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Memory only"
+msgstr "Yalnızca bellekte"
 
 #: crates/icebreak-memory/src/rows.rs
 msgid "Memory:"
@@ -8198,8 +8214,8 @@ msgid "SIGNALS"
 msgstr "Sinyaller"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Signs Icebreak out of Discord on this computer."
-msgstr "Bu bilgisayarda Discord'tan Icebreak'ı çıkarır."
+msgid "Signs Icebreak out of Discord on this device."
+msgstr "Bu cihazda Icebreak'in Discord oturumunu kapatır."
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -9309,10 +9325,6 @@ msgstr "Bu sunucuda hiç açık emoji yuvası yok!"
 msgid "This server has every boost perk."
 msgstr "Bu sunucu her bir yükseltme faydasına sahiptir."
 
-#: crates/icebreak-fluxer/src/network.rs
-msgid "This session lasts until you close Icebreak."
-msgstr "Bu oturum, Icebreak'i kapatana kadar sürer."
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Az hareket ayarı ayarınız nedeniyle bu ayar otomatik olarak devre dışı bırakıldı."
@@ -9522,8 +9534,8 @@ msgid "Try sending a new invite"
 msgstr "Yeni bir davet göndermeyi dene"
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
-msgid "Try the layout with sample conversations. Nothing leaves this computer."
-msgstr "Örnek konularla düzeni deneyin. Bu bilgisayarda hiçbir şey kaybolmaz."
+msgid "Try the layout with sample conversations. Nothing leaves this device."
+msgstr "Düzeni örnek konuşmalarla dene. Bu cihazdan hiçbir şey çıkmaz."
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"

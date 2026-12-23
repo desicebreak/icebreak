@@ -113,6 +113,7 @@ pub extern "system" fn Java_dev_icebreak_IcebreakActivity_initialize<'local>(
         let _ = icebreak_core::set_default_directory(PathBuf::from(String::from(files)));
     }
     certificate_verifier(&env, &context);
+    crate::test_environment::apply(&mut env, &activity);
     // SAFETY: the VM is live for the process, and the activity is a local
     // reference of this call, which Rune's notifications promote to their own.
     if let Ok(vm) = env.get_java_vm() {

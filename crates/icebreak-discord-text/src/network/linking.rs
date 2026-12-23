@@ -34,7 +34,7 @@ pub(super) static SIGN_IN: SignInFlow = SignInFlow {
         "Discord doesn't allow apps like Icebreak on personal accounts. Linking puts your account at some risk of being suspended.",
     )),
     kept: Some(later(
-        "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in.",
+        "Icebreak forgot your login on this device. If you pasted a token, the app or browser you copied it from is still signed in.",
     )),
     beside: true,
     steps: &[
@@ -108,7 +108,12 @@ pub fn login_storage() -> &'static str {
             "The Discord token is stored in a file on this computer that only your user can read.",
         )
     } else {
-        later("The Discord token is stored in the OS credential store.")
+        // A phone's store has its own name, as every network's line says it.
+        if cfg!(any(target_os = "android", target_os = "ios")) {
+            icebreak_model::secrets::notice()
+        } else {
+            later("The Discord token is stored in the OS credential store.")
+        }
     }
 }
 

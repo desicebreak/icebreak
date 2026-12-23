@@ -34,7 +34,7 @@ pub fn view(w: &Window, form: El) -> El {
         )
         .child(
             text(tr(
-                "Try the layout with sample conversations. Nothing leaves this computer.",
+                "Try the layout with sample conversations. Nothing leaves this device.",
             ))
             .font(type_::BODY)
             .color(look.secondary)

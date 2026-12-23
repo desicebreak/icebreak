@@ -2489,7 +2489,15 @@ msgstr "Створення сервера..."
 msgid "Creating..."
 msgstr "Створення..."
 
-#: crates/icebreak-matrix/src/session/store.rs
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the Android Keystore."
+msgstr "Облікові дані зберігаються в Android Keystore."
+
+#: crates/icebreak-model/src/secrets.rs
+msgid "Credentials are stored in the iOS Keychain."
+msgstr "Облікові дані зберігаються у В’язці ключів iOS."
+
+#: crates/icebreak-model/src/secrets.rs
 msgid "Credentials are stored in the OS credential store."
 msgstr "Даних зберігаються в системному зберіганні автентифікації."
 
@@ -4152,8 +4160,8 @@ msgid "Icebreak draws with the GPU, and with the CPU if no GPU starts."
 msgstr "Icebreak малює на GPU, а якщо GPU не запуститься, то на CPU."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
-msgid "Icebreak forgot your login on this computer. If you pasted a token, the app or browser you copied it from is still signed in."
-msgstr "Icebreak забув ваш вхід на цьому комп'ютері. Якщо ви вставляли токен, у програмі чи браузері, звідки ви його скопіювали, вхід зберігається."
+msgid "Icebreak forgot your login on this device. If you pasted a token, the app or browser you copied it from is still signed in."
+msgstr "Icebreak забув ваш вхід на цьому пристрої. Якщо ви вставляли токен, у програмі чи браузері, звідки ви його скопіювали, вхід зберігається."
 
 #: src/update/install.rs
 msgid "Icebreak has no folder."
@@ -4194,6 +4202,10 @@ msgstr "Icebreak відсилає ваш голос, коли він чує, я�
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Icebreak sends your voice when it's louder than the handle."
 msgstr "Icebreak відправляє ваш голос, якщо він гучніший, ніж рівень гучності."
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Icebreak stays signed in until you sign out."
+msgstr "Icebreak залишається в системі, доки ви не вийдете."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Icebreak switches to the GPU when it restarts. Restarting leaves any call."
@@ -4856,8 +4868,8 @@ msgid "Link your Discord account to Icebreak."
 msgstr "Зв'яжіть свій обліковий запис Discord з Icebreak."
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this computer."
-msgstr "Під'єднайте Discord-аккаунт, щоб бачити сервери та особисті повідомлення в Icebreak, та участь у зв'язках. Увійдено залишається на цьому комп'ютері."
+msgid "Link your Discord account to see its servers and DMs in Icebreak, and join its calls. The login stays on this device."
+msgstr "Прив’яжіть обліковий запис Discord, щоб бачити його сервери та особисті повідомлення в Icebreak і долучатися до дзвінків. Вхід залишається на цьому пристрої."
 
 #: crates/icebreak-discord-text/src/network/linking.rs
 msgid "Link your Discord account with your phone."
@@ -5004,8 +5016,8 @@ msgid "Local only"
 msgstr "Локальний режим"
 
 #: crates/icebreak-rune-timeline/src/conversation.rs
-msgid "Local preview: sample data. Nothing leaves this computer."
-msgstr "Локальний перегляд: приклад даних. Нічого не виходить з цього комп'ютера."
+msgid "Local preview: sample data. Nothing leaves this device."
+msgstr "Локальний перегляд: приклади даних. Ніщо не залишає цей пристрій."
 
 #: crates/icebreak-rune-settings/src/settings/advanced.rs
 msgid "Log"
@@ -5286,6 +5298,10 @@ msgstr "Учасники з цим дозволом матимуть усі до
 #: crates/icebreak-app-admin/src/channel_settings/permissions.rs crates/icebreak-app-state/src/state/server_settings/permissions.rs
 msgid "Membership Permissions"
 msgstr "Дозволи для учасників"
+
+#: crates/icebreak-fluxer/src/network.rs
+msgid "Memory only"
+msgstr "Лише в пам’яті"
 
 #: crates/icebreak-memory/src/rows.rs
 msgid "Memory:"
@@ -8203,8 +8219,8 @@ msgid "SIGNALS"
 msgstr "Сигнали"
 
 #: crates/icebreak-rune-settings/src/settings/discord.rs
-msgid "Signs Icebreak out of Discord on this computer."
-msgstr "Вихід з Discord на цьому комп'ютері"
+msgid "Signs Icebreak out of Discord on this device."
+msgstr "Виходить із Discord в Icebreak на цьому пристрої."
 
 #: crates/icebreak-rune-composer/src/picker/tools.rs
 msgid "Skin Tone"
@@ -9314,10 +9330,6 @@ msgstr "На цьому сервері немає відкритих слоті�
 msgid "This server has every boost perk."
 msgstr "Цей сервер має всі вигоди."
 
-#: crates/icebreak-fluxer/src/network.rs
-msgid "This session lasts until you close Icebreak."
-msgstr "Цей сеанс триває, доки ви не закриєте Icebreak."
-
 #: crates/icebreak-rune-settings/src/settings/accessibility.rs
 msgid "This setting has been automatically disabled because of your Reduced Motion setting."
 msgstr "Це налаштування було автоматично вимкнено через налаштування зменшення руху."
@@ -9527,8 +9539,8 @@ msgid "Try sending a new invite"
 msgstr "Спробуйте надіслати нове запрошення"
 
 #: crates/icebreak-rune-settings/src/signin.rs crates/icebreak-rune-settings/src/signin_compact.rs
-msgid "Try the layout with sample conversations. Nothing leaves this computer."
-msgstr "Спробуйте розміщення з прикладними чатами. Нічого не залишиться на цьому комп'ютері."
+msgid "Try the layout with sample conversations. Nothing leaves this device."
+msgstr "Спробуйте інтерфейс із прикладами розмов. Ніщо не залишає цей пристрій."
 
 #: crates/icebreak-rune-settings/src/settings/plugins/mod.rs
 msgid "Turn all off"

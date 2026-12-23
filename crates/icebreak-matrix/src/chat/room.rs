@@ -2,6 +2,10 @@
 //! read receipts, members and the room list's index.
 use super::*;
 
+/// Whether a call room is offered as one. Not on phones, where the call's
+/// audio doesn't run yet: the room is listed and read as any other.
+const CALLS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
 /// Says who else is typing in the open room until it closes.
 pub(super) fn watch_typing(active: &mut OpenRoom, room: &Room, events: &UnboundedSender<Event>) {
     let (room, events) = (room.clone(), events.clone());
@@ -285,7 +289,7 @@ pub(super) async fn room_index(client: &Client, powers: &mut Powers) -> RoomInde
                 .map(|name| name.to_string())
                 .unwrap_or_else(|| room.room_id().to_string()),
             direct,
-            voice: room.is_call(),
+            voice: CALLS && room.is_call(),
             encrypted: room.encryption_state().is_encrypted(),
             members: room.joined_members_count(),
             // Counted on this device from read receipts. For a room that isn't open,

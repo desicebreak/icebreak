@@ -18,6 +18,10 @@ doctest = false
 [dependencies]
 anyhow.workspace = true
 chrono.workspace = true
+# The desktop's credential store; a phone brings its own (icebreak-model).
+keyring.workspace = true
+# Decoding the pictures of messages.
+icebreak-media = { path = "../icebreak-media" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }
 icebreak-text = { path = "../icebreak-text" }
@@ -35,6 +39,8 @@ rustls-platform-verifier = "0.7"
 zstd = "0.13"
 serde.workspace = true
 serde_json.workspace = true
+# Writing the saved account in one step.
+tempfile.workspace = true
 # Instance origins, endpoint URLs and query strings.
 url.workspace = true
 # The account's channels, and cancellable waits for a bucket; `macros` is for

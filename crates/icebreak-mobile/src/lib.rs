@@ -16,6 +16,8 @@ mod phone;
 mod secrets;
 #[cfg(target_os = "android")]
 mod share;
+#[cfg(target_os = "android")]
+mod test_environment;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -27,8 +29,9 @@ use icebreak_rune::{Build, Options};
 pub fn run(root: PathBuf) -> anyhow::Result<()> {
     icebreak_core::init_tls()?;
     icebreak_core::chat::register(Arc::new([
-        Arc::new(icebreak_matrix::chat::MatrixNetwork) as Arc<dyn Network>,
-        Arc::new(icebreak_discord_text::network::DiscordNetwork),
+        // The first is what the sign-in screen offers.
+        Arc::new(icebreak_discord_text::network::DiscordNetwork) as Arc<dyn Network>,
+        Arc::new(icebreak_matrix::chat::MatrixNetwork),
         Arc::new(icebreak_fluxer::network::FluxerNetwork),
     ]));
     let runtime = Arc::new(BackgroundRuntime::new().context("could not start background workers")?);
