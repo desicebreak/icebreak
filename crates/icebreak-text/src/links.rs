@@ -12,19 +12,23 @@ pub const LEAVE: &str = "icebreak:leave/";
 /// says so.
 pub const LEAVE_AS: &str = "icebreak:leave-as/";
 
+/// Strips an ASCII case-insensitive `https://` or `http://` prefix.
+fn strip_scheme(link: &str) -> Option<&str> {
+    ["https://", "http://"].into_iter().find_map(|scheme| {
+        let head = link.get(..scheme.len())?;
+        head.eq_ignore_ascii_case(scheme)
+            .then(|| &link[scheme.len()..])
+    })
+}
+
 /// Whether a link's text is its address, with or without the scheme or a
 /// trailing slash.
 pub(crate) fn shows(text: &str, dest: &str) -> bool {
-    let bare = |link: &str| {
+    fn bare(link: &str) -> &str {
         let link = link.trim().trim_end_matches('/');
-        let lower = link.to_ascii_lowercase();
-        let scheme = ["https://", "http://"]
-            .into_iter()
-            .find(|scheme| lower.starts_with(scheme))
-            .map_or(0, str::len);
-        link[scheme..].to_ascii_lowercase()
-    };
-    bare(text) == bare(dest)
+        strip_scheme(link).unwrap_or(link)
+    }
+    bare(text).eq_ignore_ascii_case(bare(dest))
 }
 
 /// The address a masked link goes to, when it is one Icebreak opens: the
@@ -68,11 +72,7 @@ pub fn host(link: &str) -> &str {
 /// `https://discord.com@evil.example`, and invisible or direction-changing
 /// characters only serve to make a link look like it goes somewhere else.
 pub fn openable(link: &str) -> bool {
-    let lower = link.to_ascii_lowercase();
-    let Some(rest) = lower
-        .strip_prefix("https://")
-        .or_else(|| lower.strip_prefix("http://"))
-    else {
+    let Some(rest) = strip_scheme(link) else {
         return false;
     };
     let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
@@ -125,23 +125,33 @@ fn untracked(link: &str) -> Option<String> {
         None => (link, None),
     };
     let (base, query) = address.split_once('?')?;
-    let host = host(link).to_ascii_lowercase();
-    let host = host.strip_prefix("www.").unwrap_or(&host);
-    let parameters = query.split('&');
-    let kept: Vec<&str> = parameters
-        .clone()
-        .filter(|parameter| {
-            let name = parameter.split('=').next().unwrap_or_default();
-            !tracks(host, &name.to_ascii_lowercase())
-        })
-        .collect();
-    if kept.len() == parameters.count() {
+    let raw_host = host(link);
+    let host = if raw_host
+        .get(..4)
+        .is_some_and(|head| head.eq_ignore_ascii_case("www."))
+    {
+        &raw_host[4..]
+    } else {
+        raw_host
+    };
+    let shared = shared_tracking_params(host);
+    let is_tracking = |parameter: &str| {
+        let name = parameter.split('=').next().unwrap_or_default();
+        tracks(shared, name)
+    };
+    if !query.split('&').any(is_tracking) {
         return None;
     }
-    let mut clean = base.to_owned();
-    if !kept.is_empty() {
-        clean.push('?');
-        clean.push_str(&kept.join("&"));
+    let mut clean = String::with_capacity(link.len());
+    clean.push_str(base);
+    let mut first = true;
+    for parameter in query.split('&') {
+        if is_tracking(parameter) {
+            continue;
+        }
+        clean.push(if first { '?' } else { '&' });
+        clean.push_str(parameter);
+        first = false;
     }
     if let Some(fragment) = fragment {
         clean.push('#');
@@ -150,10 +160,29 @@ fn untracked(link: &str) -> Option<String> {
     Some(clean)
 }
 
-/// Whether a query parameter named `name` on `host` only tracks: the
-/// campaign tags any site gets, the click ids ad networks add, and the
-/// share ids a few big sites add to links copied from them.
-fn tracks(host: &str, name: &str) -> bool {
+/// Site-specific share/tracking query parameters for `host` (without `www.`).
+fn shared_tracking_params(host: &str) -> &'static [&'static str] {
+    const TABLE: &[(&str, &[&str])] = &[
+        ("youtube.com", &["si"]),
+        ("m.youtube.com", &["si"]),
+        ("music.youtube.com", &["si"]),
+        ("youtu.be", &["si"]),
+        ("open.spotify.com", &["si"]),
+        ("instagram.com", &["igsh"]),
+        ("twitter.com", &["s", "t", "ref_src"]),
+        ("x.com", &["s", "t", "ref_src"]),
+        ("reddit.com", &["share_id", "utm_name"]),
+        ("old.reddit.com", &["share_id", "utm_name"]),
+    ];
+    TABLE
+        .iter()
+        .find(|(domain, _)| domain.eq_ignore_ascii_case(host))
+        .map_or(&[], |(_, params)| params)
+}
+
+/// Whether a query parameter named `name` only tracks: the campaign tags any
+/// site gets, the click ids ad networks add, and the site's `shared` ids.
+fn tracks(shared: &[&str], name: &str) -> bool {
     const ANYWHERE: &[&str] = &[
         "fbclid",
         "gclid",
@@ -172,16 +201,12 @@ fn tracks(host: &str, name: &str) -> bool {
         "mkt_tok",
         "igshid",
     ];
-    let shared = match host {
-        "youtube.com" | "m.youtube.com" | "music.youtube.com" | "youtu.be" | "open.spotify.com" => {
-            &["si"][..]
-        }
-        "instagram.com" => &["igsh"][..],
-        "twitter.com" | "x.com" => &["s", "t", "ref_src"][..],
-        "reddit.com" | "old.reddit.com" => &["share_id", "utm_name"][..],
-        _ => &[][..],
-    };
-    name.starts_with("utm_") || ANYWHERE.contains(&name) || shared.contains(&name)
+    name.get(..4)
+        .is_some_and(|head| head.eq_ignore_ascii_case("utm_"))
+        || ANYWHERE
+            .iter()
+            .any(|param| param.eq_ignore_ascii_case(name))
+        || shared.iter().any(|param| param.eq_ignore_ascii_case(name))
 }
 /// Byte ranges of `http://` and `https://` addresses, without the
 /// punctuation that usually follows one in a sentence.

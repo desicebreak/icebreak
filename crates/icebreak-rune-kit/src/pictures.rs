@@ -260,6 +260,33 @@ fn held(picture: &Picture) -> bool {
             .is_some_and(|pixels| Arc::strong_count(&pixels.source) > 1)
 }
 
+/// A stamp identifying `picture`'s current pixel source (handle id and, for
+/// animating pictures of `kind`, animation playback state). Zero when
+/// `picture` has no Rune [`Shared`] pixel buffer yet.
+pub(crate) fn picture_stamp(picture: &Picture, kind: Kind) -> u64 {
+    let Some(shared) = picture.rgba.buffer::<Shared>() else {
+        return 0;
+    };
+    let mut stamp = shared.id;
+    if let Some(anim) = &picture.animation
+        && anim.delays.len() > 1
+    {
+        let playing = plays(kind);
+        stamp = stamp.rotate_left(1) ^ u64::from(playing);
+        if playing
+            && let Some((index, has_frame)) = ANIMS.with(|map| {
+                map.borrow()
+                    .get(&shared.id)
+                    .map(|entry| (entry.index, entry.current.is_some()))
+            })
+        {
+            let bits = (index as u64) << 1 | u64::from(has_frame);
+            stamp = stamp.rotate_left(17) ^ bits.wrapping_add(1);
+        }
+    }
+    stamp
+}
+
 impl Window {
     /// The addresses of the pictures the view holds, which stay whatever
     /// else is let go.
@@ -299,14 +326,14 @@ impl Window {
                     .discord()
                     .decoration
                     .as_deref()
-                    .filter(|_| self.prefs.flag("decorations", true)),
+                    .filter(|_| self.prefs.decorations()),
             )
             .chain(
                 state
                     .discord()
                     .nameplate
                     .as_ref()
-                    .filter(|_| self.prefs.flag("nameplates", true))
+                    .filter(|_| self.prefs.nameplates())
                     .map(|plate| plate.picture.as_ref()),
             )
             .chain(self.areas.rail.model.items.iter().flat_map(|item| {
@@ -349,14 +376,42 @@ impl Window {
 
     pub fn sidebar_visible(&mut self, range: Range<usize>) -> bool {
         let rows = self.lists.rows.get(range).unwrap_or_default();
-        let decorations = self.prefs.flag("decorations", true);
-        let tags = self.prefs.flag("server_tags", true);
+        let decorations = self.prefs.decorations();
+        let tags = self.prefs.server_tags();
+        let callers = &self.client.state().voice.participants;
+        let mut callers_map: Option<HashMap<&str, usize>> = None;
+        let mut people_room: *const icebreak_model::chat::ChatRoom = std::ptr::null();
+        let mut people_map: HashMap<&str, usize> = HashMap::new();
         let mut wanted = Vec::new();
         for row in rows {
             if let Row::Person(room, id) = row {
-                let listed = room.people.iter().find(|person| person.id == *id);
-                let callers = &self.client.state().voice.participants;
-                let caller = callers.iter().find(|caller| caller.is(id));
+                let listed = if room.people.len() > 8 {
+                    let ptr = Arc::as_ptr(room);
+                    if ptr != people_room {
+                        people_room = ptr;
+                        people_map.clear();
+                        people_map.reserve(room.people.len());
+                        for (i, person) in room.people.iter().enumerate() {
+                            people_map.entry(person.id.as_str()).or_insert(i);
+                        }
+                    }
+                    people_map.get(id.as_str()).map(|&i| &room.people[i])
+                } else {
+                    room.people.iter().find(|person| person.id == *id)
+                };
+                let caller = if callers.len() > 8 {
+                    let map = callers_map.get_or_insert_with(|| {
+                        let mut map = HashMap::with_capacity(callers.len() * 2);
+                        for (i, caller) in callers.iter().enumerate() {
+                            map.entry(caller.person.as_str()).or_insert(i);
+                            map.entry(caller.id.as_str()).or_insert(i);
+                        }
+                        map
+                    });
+                    map.get(id.as_str()).map(|&i| &callers[i])
+                } else {
+                    callers.iter().find(|caller| caller.is(id))
+                };
                 wanted.extend(
                     listed
                         .and_then(|person| person.avatar.as_deref())

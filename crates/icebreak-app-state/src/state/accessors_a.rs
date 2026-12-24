@@ -29,10 +29,19 @@ impl AppState {
     }
 
     pub fn selected_room(&self) -> Option<&ChatRoom> {
-        self.rooms
-            .iter()
-            .map(Arc::as_ref)
-            .find(|room| Some(&room.id) == self.selected.as_ref())
+        let selected = self.selected.as_deref()?;
+        let hint = self
+            .selected_room_hint
+            .load(std::sync::atomic::Ordering::Relaxed);
+        if let Some(room) = self.rooms.get(hint)
+            && room.id == selected
+        {
+            return Some(room.as_ref());
+        }
+        let idx = self.rooms.iter().position(|room| room.id == selected)?;
+        self.selected_room_hint
+            .store(idx, std::sync::atomic::Ordering::Relaxed);
+        Some(self.rooms[idx].as_ref())
     }
 
     pub fn draft(&self) -> &str {

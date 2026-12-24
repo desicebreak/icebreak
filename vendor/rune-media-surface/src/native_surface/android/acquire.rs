@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub(crate) use vk_sync_fd::WaitSemGuard;
-pub(super) use vk_sync_fd::{destroy_semaphores, make_wait_step, stage_wait_semaphores};
+pub(super) use vk_sync_fd::{destroy_semaphores, stage_wait_semaphores};
 
 use super::ndk::OwnedAhb;
 use super::ycbcr_blit::BlitInFlight;

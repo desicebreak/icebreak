@@ -45,7 +45,7 @@ pub fn full_overlay(w: &Window) -> Option<El> {
             .w_full()
             .h_full()
             .fill(icebreak_rune_kit::look::rgb(0x000000))
-            .child(stage_el(w))
+            .child(stage_el(w).0)
     })
 }
 
@@ -63,7 +63,7 @@ pub fn panel(w: &Window) -> El {
         .items_center()
         .pt(12.0)
         .px(16.0);
-    if !(hint && w.prefs.value::<bool>("hide_voice_hint").unwrap_or(false)) {
+    if !(hint && w.prefs.hide_voice_hint()) {
         let mut said = text(description).font(type_::ROW).color(look.muted).wrap();
         // On a phone it's wider than the window unless it may give way.
         if compact {
@@ -86,13 +86,13 @@ pub fn panel(w: &Window) -> El {
             );
         }
     }
-    let stage = if full_shown(w) {
-        el().grow(1.0)
+    let (stage, strip) = if full_shown(w) {
+        (el().grow(1.0), false)
     } else {
         stage_el(w)
     };
     let mut middle = el().w_full().grow(1.0).min_h(0.0).child(stage);
-    if has_strip(w) && members_hidden(w) {
+    if strip && members_hidden(w) {
         middle = middle.child(
             col()
                 .absolute(0.0, 0.0)
@@ -183,14 +183,18 @@ fn join_view(w: &Window, room: &ChatRoom) -> El {
 
 /// The stage: the tiles where they go, scrolled when they're taller than
 /// it, with the Hide/Show Members toggle when a tile is focused beside
-/// others.
-fn stage_el(w: &Window) -> El {
+/// others. Returns the stage element and whether the bottom strip exists.
+fn stage_el(w: &Window) -> (El, bool) {
     let calls = &w.areas.calls;
     let size = calls.stage_seen.unwrap_or(Size::new(900.0, 420.0));
     let full = full_shown(w);
     let stage = call_stage(w);
     let slots = stage.slots();
-    let focused = calls.focus.as_ref().and_then(|focus| stage.slot(focus));
+    let focused = calls
+        .focus
+        .as_ref()
+        .and_then(|focus| stage.slot_in(&slots, focus));
+    let strip = focused.is_some() && !full && slots.len() > 1;
     let (rects, content) = tiles(slots.len(), focused, size, full, !full && members_hidden(w));
     let look = &w.look;
     let measured = |el: El| {
@@ -203,13 +207,16 @@ fn stage_el(w: &Window) -> El {
     };
     // Every tile in a window of its own leaves the stage saying so, as
     // Discord's client does.
-    if slots.is_empty() && !calls.popped.is_empty() && !stage.slots().is_empty() {
-        return measured(
-            col().key("voice/media").w_full().h_full().center().child(
-                text(tr("All Participants Are Popped Out"))
-                    .font(type_::TITLE)
-                    .color(look.text),
+    if slots.is_empty() && !calls.popped.is_empty() && stage.has_any() {
+        return (
+            measured(
+                col().key("voice/media").w_full().h_full().center().child(
+                    text(tr("All Participants Are Popped Out"))
+                        .font(type_::TITLE)
+                        .color(look.text),
+                ),
             ),
+            false,
         );
     }
     let mut layer = el().w(size.width).h(content);
@@ -226,7 +233,7 @@ fn stage_el(w: &Window) -> El {
                 .absolute(bounds.x, bounds.y),
         );
     }
-    if has_strip(w)
+    if strip
         && !members_hidden(w)
         && let Some(top) = rects
             .iter()
@@ -240,28 +247,15 @@ fn stage_el(w: &Window) -> El {
             layer.child(members_toggle(w).absolute(((size.width - MEMBERS.0) / 2.0).max(0.0), y));
     }
     let area = measured(col().key("voice/media").w_full().grow(1.0).min_h(0.0));
-    if content <= size.height + 0.5 {
+    let el = if content <= size.height + 0.5 {
         area.child(layer)
     } else {
         area.scroll(ScrollSpec {
             stick_bottom: false,
         })
         .child(layer)
-    }
-}
-
-/// Whether the Hide/Show Members pill shows: a tile is large beside
-/// others, not full screen.
-fn has_strip(w: &Window) -> bool {
-    let stage = call_stage(w);
-    let count = stage.slots().len();
-    w.areas
-        .calls
-        .focus
-        .as_ref()
-        .is_some_and(|focus| stage.slot(focus).is_some())
-        && !full_shown(w)
-        && count > 1
+    };
+    (el, strip)
 }
 
 /// The pill toggling the bottom participant strip under a large tile.

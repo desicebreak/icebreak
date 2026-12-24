@@ -54,6 +54,7 @@ fn sanitized_bucket(f: &FaceInfo) -> ((f32, f32), FontStyle, (f32, f32)) {
 #[derive(Clone, Copy)]
 struct Candidate {
     index: usize,
+    width_range: (f32, f32),
     width_min: i32,
     width_max: i32,
     style: FontStyle,
@@ -72,8 +73,14 @@ impl Candidate {
     fn contains_weight(self, weight: f32) -> bool {
         self.weight_min <= weight && weight <= self.weight_max
     }
+
+    #[inline]
+    fn bucket(self) -> ((f32, f32), FontStyle, (f32, f32)) {
+        (self.width_range, self.style, (self.weight_min, self.weight_max))
+    }
 }
 
+#[derive(Clone)]
 enum CandidateBuf {
     Stack { items: [Candidate; STACK_CAP], len: usize },
     Heap(Vec<Candidate>),
@@ -85,6 +92,7 @@ impl CandidateBuf {
             let ((w_min, w_max), style, (wt_min, wt_max)) = sanitized_bucket(f);
             Candidate {
                 index: i,
+                width_range: (w_min, w_max),
                 width_min: (w_min * 100.0).round() as i32,
                 width_max: (w_max * 100.0).round() as i32,
                 style,
@@ -96,6 +104,7 @@ impl CandidateBuf {
         if faces.len() <= STACK_CAP {
             let mut items = [Candidate {
                 index: 0,
+                width_range: (1.0, 1.0),
                 width_min: 100,
                 width_max: 100,
                 style: FontStyle::Normal,
@@ -333,9 +342,9 @@ fn select_style(set: &[Candidate], style: FontStyle, synthesize_style: bool) -> 
     Some(set[0].style)
 }
 
-fn select_weight(set: &[Candidate], weight: f32) -> Option<usize> {
+fn select_weight(set: &[Candidate], weight: f32) -> Option<Candidate> {
     if let Some(f) = set.iter().find(|f| f.contains_weight(weight)) {
-        return Some(f.index);
+        return Some(*f);
     }
     if (400.0..=500.0).contains(&weight) {
         if let Some(f) = set
@@ -343,21 +352,21 @@ fn select_weight(set: &[Candidate], weight: f32) -> Option<usize> {
             .filter(|f| f.weight_min >= weight && f.weight_min <= 500.0)
             .min_by(|x, y| cmp_f32(x.weight_min, y.weight_min))
         {
-            return Some(f.index);
+            return Some(*f);
         }
         if let Some(f) = set
             .iter()
             .filter(|f| f.weight_max < weight)
             .max_by(|x, y| cmp_f32(x.weight_max, y.weight_max))
         {
-            return Some(f.index);
+            return Some(*f);
         }
         if let Some(f) = set
             .iter()
             .filter(|f| f.weight_min > 500.0)
             .min_by(|x, y| cmp_f32(x.weight_min, y.weight_min))
         {
-            return Some(f.index);
+            return Some(*f);
         }
     } else if weight < 400.0 {
         if let Some(f) = set
@@ -365,14 +374,14 @@ fn select_weight(set: &[Candidate], weight: f32) -> Option<usize> {
             .filter(|f| f.weight_max <= weight)
             .max_by(|x, y| cmp_f32(x.weight_max, y.weight_max))
         {
-            return Some(f.index);
+            return Some(*f);
         }
         if let Some(f) = set
             .iter()
             .filter(|f| f.weight_min > weight)
             .min_by(|x, y| cmp_f32(x.weight_min, y.weight_min))
         {
-            return Some(f.index);
+            return Some(*f);
         }
     } else {
         if let Some(f) = set
@@ -380,17 +389,30 @@ fn select_weight(set: &[Candidate], weight: f32) -> Option<usize> {
             .filter(|f| f.weight_min >= weight)
             .min_by(|x, y| cmp_f32(x.weight_min, y.weight_min))
         {
-            return Some(f.index);
+            return Some(*f);
         }
         if let Some(f) = set
             .iter()
             .filter(|f| f.weight_max < weight)
             .max_by(|x, y| cmp_f32(x.weight_max, y.weight_max))
         {
-            return Some(f.index);
+            return Some(*f);
         }
     }
     None
+}
+
+fn match_candidates(
+    set: &mut CandidateBuf,
+    attrs: Attributes,
+    synthesize_style: bool,
+) -> Option<Candidate> {
+    let width = (attrs.width.ratio() * 100.0).round() as i32;
+    retain_best_width(set, width);
+    if let Some(use_style) = select_style(set.as_slice(), attrs.style, synthesize_style) {
+        set.retain(|f| f.style == use_style);
+    }
+    select_weight(set.as_slice(), attrs.weight.value())
 }
 
 /// Selects the best face index in `faces` for `attrs` per CSS Fonts Level 4 § 5.2.
@@ -406,12 +428,7 @@ pub fn match_face(
         _ => {}
     }
     let mut set = CandidateBuf::from_faces(faces);
-    let width = (attrs.width.ratio() * 100.0).round() as i32;
-    retain_best_width(&mut set, width);
-    if let Some(use_style) = select_style(set.as_slice(), attrs.style, synthesize_style) {
-        set.retain(|f| f.style == use_style);
-    }
-    select_weight(set.as_slice(), attrs.weight.value())
+    match_candidates(&mut set, attrs, synthesize_style).map(|c| c.index)
 }
 
 /// Visits every face in `faces` matching the winning `(width_range, style, weight_range)` bucket
@@ -430,25 +447,35 @@ pub fn visit_matching_faces<B>(
         1 => return visit(&faces[0]),
         _ => {}
     }
-    let winning_bucket = if let Some(best_idx) = match_face(faces, attrs, synthesize_style) {
-        let bucket = sanitized_bucket(&faces[best_idx]);
-        for face in faces {
-            if sanitized_bucket(face) == bucket {
-                visit(face)?;
+    let default_attrs = Attributes::default();
+    let mut all = CandidateBuf::from_faces(faces);
+    if attrs == default_attrs {
+        if let Some(best) = match_candidates(&mut all, attrs, synthesize_style) {
+            let bucket = best.bucket();
+            for cand in all.as_slice() {
+                if cand.bucket() == bucket {
+                    visit(&faces[cand.index])?;
+                }
+            }
+        }
+        return ControlFlow::Continue(());
+    }
+    let mut query = all.clone();
+    let winning_bucket = if let Some(best) = match_candidates(&mut query, attrs, synthesize_style) {
+        let bucket = best.bucket();
+        for cand in query.as_slice() {
+            if cand.bucket() == bucket {
+                visit(&faces[cand.index])?;
             }
         }
         Some(bucket)
     } else {
         None
     };
-    let default_attrs = Attributes::default();
-    if (winning_bucket.is_none() || attrs != default_attrs)
-        && let Some(def_idx) = match_face(faces, default_attrs, synthesize_style)
-    {
-        let def = &faces[def_idx];
-        let def_bucket = sanitized_bucket(def);
+    if let Some(def) = match_candidates(&mut all, default_attrs, synthesize_style) {
+        let def_bucket = def.bucket();
         if winning_bucket != Some(def_bucket) {
-            visit(def)?;
+            visit(&faces[def.index])?;
         }
     }
     ControlFlow::Continue(())
@@ -463,7 +490,9 @@ pub fn compute_synthesis(face: &FaceInfo, attrs: Attributes) -> Synthesis {
         synth.vars[len] = (*b"wdth", attrs.width.percentage());
         len += 1;
     }
-    if let Some(weight_axis) = face.axes().iter().find(|a| a.tag == *b"wght") {
+    if face.has_weight_axis()
+        && let Some(weight_axis) = face.axes().iter().find(|a| a.tag == *b"wght")
+    {
         if weight_axis.default != attrs.weight.value() {
             synth.vars[len] = (*b"wght", attrs.weight.value());
             len += 1;

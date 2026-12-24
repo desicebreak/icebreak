@@ -2,7 +2,7 @@ use super::*;
 
 impl MemberLists {
     pub(in super::super) fn new(
-        kept: Vec<MemberList>,
+        kept: Vec<Arc<MemberList>>,
         live: broadcast::Sender<Live>,
         names: Arc<RwLock<Names>>,
         own: Presence,
@@ -20,7 +20,49 @@ impl MemberLists {
             ranges: FIRST_RANGE.to_vec(),
             subscribed: HashMap::new(),
             stale: Box::pin(tokio::time::sleep(LIST_FRESH)),
+            dirty: false,
+            published: Instant::now()
+                .checked_sub(PUBLISH_GAP)
+                .unwrap_or_else(Instant::now),
+            flush_at: Box::pin(tokio::time::sleep(Duration::ZERO)),
             own,
+        }
+    }
+
+    /// Whether a coalesced presence or member change is waiting to publish.
+    #[cfg(test)]
+    pub(in super::super) fn dirty(&self) -> bool {
+        self.dirty
+    }
+
+    /// Whether either the coalesced flush timer or stale-list timer is armed.
+    pub(in super::super) fn has_timer(&self) -> bool {
+        self.dirty || self.unsent()
+    }
+
+    /// Waits for whichever armed member-list timer fires first.
+    pub(in super::super) async fn next_timer(&mut self) -> ListTick {
+        let dirty = self.dirty;
+        let unsent = self.unsent();
+        tokio::select! {
+            () = self.flush_at.as_mut(), if dirty => ListTick::Flush,
+            () = self.stale.as_mut(), if unsent => ListTick::Stale,
+        }
+    }
+
+    /// Publishes any coalesced presence or member changes to the list on screen.
+    pub(in super::super) fn flush(&mut self, tracker: &Tracker) {
+        if self.dirty {
+            self.publish(tracker);
+        }
+    }
+
+    fn mark_dirty(&mut self) {
+        if !self.dirty {
+            self.dirty = true;
+            self.flush_at
+                .as_mut()
+                .reset((self.published + PUBLISH_GAP).max(Instant::now()));
         }
     }
 
@@ -82,6 +124,7 @@ impl MemberLists {
         }
         self.subscribed.clear();
         self.asked.clear();
+        self.dirty = false;
     }
 
     /// Asks when `guild`'s busy voice channels' calls started, once a
@@ -196,11 +239,6 @@ impl MemberLists {
         })
     }
 
-    /// Waits until the list on screen went stale without Discord sending it.
-    pub(in super::super) async fn went_stale(&mut self) {
-        self.stale.as_mut().await;
-    }
-
     /// Asks Discord for the member list on screen, its ranges in view,
     /// unless Discord already sends them, or sent the list within
     /// [`LIST_FRESH`] and only its first range is in view; then it's asked
@@ -289,54 +327,64 @@ impl MemberLists {
         }
         // Or a list kept from before, which Discord still sends.
         if !changed {
+            let guild = data["guild_id"].as_str();
+            let readers = data["id"].as_str();
             for kept in &mut self.kept {
-                if kept.apply(data, &mut names, false) {
+                if guild == Some(kept.guild())
+                    && readers == Some(kept.readers())
+                    && Arc::make_mut(kept).apply(data, &mut names, false)
+                {
                     break;
                 }
             }
         }
         drop(names);
-        // A list Discord just sent is saved for the next start.
-        let sent = data["ops"]
-            .as_array()
-            .is_some_and(|ops| ops.iter().any(|op| op["op"] == "SYNC"));
-        if changed && sent {
-            cache::keep_lists(
-                self.kept
-                    .iter()
-                    .cloned()
-                    .chain(self.shown.as_ref().map(MemberList::first_range))
-                    .collect(),
-            );
-        }
         if changed {
+            // A list Discord just sent is saved for the next start, unless the
+            // sync only refreshed rows beyond the first range kept on disk.
+            let sent = data["ops"].as_array().is_some_and(|ops| {
+                ops.iter().any(|op| {
+                    op["op"] == "SYNC"
+                        && op["range"][0]
+                            .as_u64()
+                            .is_none_or(|start| start < member_list::ROWS as u64)
+                })
+            });
+            if sent {
+                cache::keep_lists(
+                    self.kept
+                        .iter()
+                        .cloned()
+                        .chain(self.shown.as_ref().map(|list| Arc::new(list.first_range())))
+                        .collect(),
+                );
+            }
             self.publish(tracker);
         }
         counted
     }
 
     /// Takes in a presence for the list on screen.
-    pub(in super::super) fn presence(&mut self, tracker: &Tracker, data: &Value) {
+    pub(in super::super) fn presence(&mut self, data: &Value) {
         if self.shown.as_mut().is_some_and(|list| list.presence(data)) {
-            self.publish(tracker);
+            self.mark_dirty();
         }
     }
 
     /// Shows the list on screen again after a change to someone it lists
     /// that came without a list operation, as GUILD_MEMBER_UPDATE's roles,
     /// nickname or timeout may.
-    pub(in super::super) fn member_changed(&self, tracker: &Tracker, data: &Value) {
+    pub(in super::super) fn member_changed(&mut self, data: &Value) {
         if let Some(guild) = data["guild_id"].as_str() {
             let user = data["user"]["id"]
                 .as_str()
                 .or_else(|| data["user_id"].as_str());
-            self.members_changed(tracker, guild, user.into_iter());
+            self.members_changed(guild, user.into_iter());
         }
     }
 
     pub(in super::super) fn members_changed<'a>(
-        &self,
-        tracker: &Tracker,
+        &mut self,
         guild: &str,
         mut users: impl Iterator<Item = &'a str>,
     ) {
@@ -345,20 +393,20 @@ impl MemberLists {
             .as_ref()
             .is_some_and(|list| guild == list.guild() && users.any(|user| list.lists(user)))
         {
-            self.publish(tracker);
+            self.mark_dirty();
         }
     }
 
     /// Shows the list on screen again after USER_UPDATE changed this
     /// account's display name or avatar, if it lists it.
-    pub(in super::super) fn user_changed(&self, tracker: &Tracker, data: &Value) {
+    pub(in super::super) fn user_changed(&mut self, data: &Value) {
         let user = data["id"].as_str();
         if self
             .shown
             .as_ref()
             .is_some_and(|list| user.is_some_and(|user| list.lists(user)))
         {
-            self.publish(tracker);
+            self.mark_dirty();
         }
     }
 
@@ -396,7 +444,9 @@ impl MemberLists {
         }
     }
 
-    pub(super) fn publish(&self, tracker: &Tracker) {
+    pub(super) fn publish(&mut self, tracker: &Tracker) {
+        self.dirty = false;
+        self.published = Instant::now();
         let Some(list) = &self.shown else {
             return;
         };
@@ -473,7 +523,7 @@ impl MemberLists {
         if !list.synced() {
             return;
         }
-        let list = list.first_range();
+        let list = Arc::new(list.first_range());
         self.kept
             .retain(|kept| kept.guild() != list.guild() || kept.readers() != list.readers());
         self.kept.push(list);
@@ -494,7 +544,7 @@ impl MemberLists {
             .position(|list| list.guild() == guild && list.readers() == readers)
         {
             Some(index) => {
-                let mut list = self.kept.remove(index);
+                let mut list = Arc::unwrap_or_clone(self.kept.remove(index));
                 list.show_for(channel);
                 list
             }

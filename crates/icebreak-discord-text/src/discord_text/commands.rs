@@ -2,7 +2,10 @@
 //! events, carried out on the channels.
 
 use super::{
-    render::{chat_member, found_in, mention_groups, notification, publish, send_topic, sent_id},
+    render::{
+        chat_member, found_in, mention_groups, notification, publish, publish_if_changed,
+        send_topic, sent_id,
+    },
     *,
 };
 use icebreak_discord_proto::server_settings::GuildSettings as DiscordSettings;
@@ -161,9 +164,6 @@ pub fn command(
     let Some(command) = super::ownership::command(command, discord, events) else {
         return;
     };
-    let Some(command) = super::interactions::command(command, discord, events) else {
-        return;
-    };
     let Some(command) = super::app_commands::command(command, discord, events) else {
         return;
     };
@@ -239,20 +239,24 @@ pub fn command(
             groups: mention_groups(discord, &room),
         }));
         // The member list follows as Live::Members, unless Discord sends none.
-        let (late, waiting) = (room.clone(), done.clone());
-        tokio::spawn(async move {
-            tokio::time::sleep(MEMBERS_WAIT).await;
-            let _ = waiting.send(Done::MembersLate { room: late });
-        });
-        // Only a channel that followed live events can skip the network.
+        // DMs have no server member list to wait for.
+        if discord::parse_room(&room).is_some_and(|(guild, _)| guild != discord::DM_GUILD) {
+            let (late, waiting) = (room.clone(), done.clone());
+            tokio::spawn(async move {
+                tokio::time::sleep(MEMBERS_WAIT).await;
+                let _ = waiting.send(Done::MembersLate { room: late });
+            });
+        }
+        // Show any kept messages immediately (stale-while-revalidate) and
+        // refresh when live events may have been missed.
         if let Some(mut channel) = channels.reopen(&room) {
             discord.view(&channel.guild, Some(&channel.channel));
+            if channel.loaded {
+                publish(&mut channel, discord, done, events);
+            }
             if !channel.synced {
                 channel.refresh(discord, done);
             } else {
-                publish(&mut channel, discord, done, events);
-            }
-            if channel.synced {
                 let _ = events.send(Event::Room(RoomEvent::HistoryLoaded {
                     room: room.clone(),
                     direction: Direction::Latest,
@@ -469,7 +473,8 @@ fn aside(
     let (Some(room), Ok(discord)) = (room, discord) else {
         return;
     };
-    // Only a thread that kept up with live events can show immediately.
+    // Show kept messages immediately (stale-while-revalidate) while refreshing
+    // if live events may have been missed.
     let channel = match channels.reopen(&room) {
         Some(mut channel) => {
             discord.beside(&channel.guild, Some(&channel.channel));
@@ -487,7 +492,7 @@ fn aside(
         }));
         return;
     };
-    if channel.synced {
+    if channel.loaded {
         publish(&mut channel, discord, done, events);
     }
     channels.aside = Some(channel);

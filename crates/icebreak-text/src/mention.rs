@@ -136,23 +136,58 @@ enum Rank {
     WithinUsername,
 }
 
-fn rank(candidate: &Candidate, query: &str) -> Option<Rank> {
-    let name = candidate.name.to_lowercase();
-    if name.starts_with(query) {
+fn starts_with_ci(haystack: &str, needle_lower: &str) -> bool {
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        return haystack
+            .get(..needle_lower.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(needle_lower));
+    }
+    let mut hay = haystack.chars().flat_map(char::to_lowercase);
+    for want in needle_lower.chars() {
+        if hay.next() != Some(want) {
+            return false;
+        }
+    }
+    true
+}
+
+fn find_ci(haystack: &str, needle_lower: &str) -> Option<usize> {
+    if needle_lower.is_empty() {
+        return Some(0);
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let needle = needle_lower.as_bytes();
+        return haystack
+            .as_bytes()
+            .windows(needle.len())
+            .position(|window| window.eq_ignore_ascii_case(needle));
+    }
+    haystack
+        .char_indices()
+        .find_map(|(at, _)| starts_with_ci(&haystack[at..], needle_lower).then_some(at))
+}
+
+fn lower_query(query: &str) -> std::borrow::Cow<'_, str> {
+    if query.is_ascii() && query.bytes().all(|b| !b.is_ascii_uppercase()) {
+        std::borrow::Cow::Borrowed(query)
+    } else {
+        std::borrow::Cow::Owned(query.to_lowercase())
+    }
+}
+
+fn rank_str(name: &str, username: Option<&str>, query: &str) -> Option<Rank> {
+    if starts_with_ci(name, query) {
         return Some(Rank::Name);
     }
-    let username_at = candidate
-        .username
-        .as_ref()
-        .and_then(|username| username.to_lowercase().find(query));
+    let username_at = username.and_then(|username| find_ci(username, query));
     if username_at == Some(0) {
         return Some(Rank::Username);
     }
-    if name.contains(query) {
+    if find_ci(name, query).is_some() {
         if name
             .split_whitespace()
             .skip(1)
-            .any(|word| word.starts_with(query))
+            .any(|word| starts_with_ci(word, query))
         {
             return Some(Rank::LaterWord);
         }
@@ -161,10 +196,14 @@ fn rank(candidate: &Candidate, query: &str) -> Option<Rank> {
     username_at.map(|_| Rank::WithinUsername)
 }
 
+fn rank(candidate: &Candidate, query: &str) -> Option<Rank> {
+    rank_str(&candidate.name, candidate.username.as_deref(), query)
+}
+
 /// A full list of substring matches can still have room for better matches
 /// from Discord's member search.
 pub fn enough_member_prefixes(candidates: &[Candidate], query: &str, limit: usize) -> bool {
-    let query = query.to_lowercase();
+    let query = lower_query(query);
     candidates
         .iter()
         .filter(|candidate| !candidate.group)
@@ -175,24 +214,26 @@ pub fn enough_member_prefixes(candidates: &[Candidate], query: &str, limit: usiz
 }
 
 /// Match anywhere in a name or username, keeping prefixes first and the
-/// original order within each rank.
-pub fn matching<'a, C: std::borrow::Borrow<Candidate>>(
-    candidates: &'a [C],
+/// original order within each rank, over lightweight or borrowed items so
+/// callers only construct owned [`Candidate`]s for the winning `limit`.
+pub fn match_by<T>(
+    items: impl IntoIterator<Item = T>,
     query: &str,
     limit: usize,
-) -> Vec<&'a Candidate> {
-    if query.is_empty() {
-        return candidates
-            .iter()
-            .take(limit)
-            .map(std::borrow::Borrow::borrow)
-            .collect();
+    mut fields: impl FnMut(&T) -> (&str, Option<&str>),
+) -> Vec<T> {
+    if limit == 0 {
+        return Vec::new();
     }
-    let query = query.to_lowercase();
+    if query.is_empty() {
+        return items.into_iter().take(limit).collect();
+    }
+    let query = lower_query(query);
     // Keep only the best few, even when a single letter matches most members.
-    let mut found = Vec::new();
-    for candidate in candidates.iter().map(std::borrow::Borrow::borrow) {
-        let Some(rank) = rank(candidate, &query) else {
+    let mut found: Vec<(Rank, T)> = Vec::with_capacity(limit);
+    for item in items {
+        let (name, username) = fields(&item);
+        let Some(rank) = rank_str(name, username, &query) else {
             continue;
         };
         let at = found.partition_point(|(other, _)| *other <= rank);
@@ -200,10 +241,25 @@ pub fn matching<'a, C: std::borrow::Borrow<Candidate>>(
             if found.len() == limit {
                 found.pop();
             }
-            found.insert(at, (rank, candidate));
+            found.insert(at, (rank, item));
         }
     }
-    found.into_iter().map(|(_, candidate)| candidate).collect()
+    found.into_iter().map(|(_, item)| item).collect()
+}
+
+/// Match anywhere in a name or username, keeping prefixes first and the
+/// original order within each rank.
+pub fn matching<'a, C: std::borrow::Borrow<Candidate>>(
+    candidates: &'a [C],
+    query: &str,
+    limit: usize,
+) -> Vec<&'a Candidate> {
+    match_by(
+        candidates.iter().map(std::borrow::Borrow::borrow),
+        query,
+        limit,
+        |candidate| (candidate.name.as_str(), candidate.username.as_deref()),
+    )
 }
 
 /// `text` with each `@name` or `#channel` of a candidate, outside code, in its
@@ -237,13 +293,23 @@ pub fn marks(text: &str, candidates: &[Candidate]) -> Vec<(Range<usize>, Option<
 /// writes it, so `#General` isn't taken for `#general`. Two names written alike
 /// can't be told apart: the first listed wins.
 fn found<'a>(text: &str, candidates: &'a [Candidate]) -> Vec<(Range<usize>, &'a Candidate)> {
-    if !text.contains(['@', '#']) {
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let has_at = text.contains('@');
+    let has_hash = text.contains('#');
+    if !has_at && !has_hash {
         return Vec::new();
     }
     let mut sorted: Vec<&Candidate> = candidates
         .iter()
-        .filter(|candidate| !candidate.name.is_empty())
+        .filter(|candidate| {
+            !candidate.name.is_empty() && if candidate.channel { has_hash } else { has_at }
+        })
         .collect();
+    if sorted.is_empty() {
+        return Vec::new();
+    }
     sorted.sort_by_key(|candidate| std::cmp::Reverse(candidate.name.len()));
     let mut found = Vec::new();
     let mut code = false;

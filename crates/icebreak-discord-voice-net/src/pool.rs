@@ -155,6 +155,9 @@ impl Encoded {
     /// The whole buffer, for an encoder to write a frame into: [`Self::finish`]
     /// says how much of it the frame is.
     pub fn spare(&mut self) -> &mut [u8] {
+        if self.buffer.len() < self.buffer.capacity() {
+            self.buffer.resize(self.buffer.capacity(), 0);
+        }
         &mut self.buffer
     }
 
@@ -162,6 +165,22 @@ impl Encoded {
     pub fn finish(&mut self, len: usize) {
         debug_assert!(len <= self.buffer.len());
         self.len = len;
+    }
+
+    /// Clears the underlying buffer and lets `fill` append an encoded frame
+    /// into it, updating pool accounting if the buffer grows.
+    pub fn write_with<T>(&mut self, fill: impl FnOnce(&mut Vec<u8>) -> T) -> T {
+        let before = self.buffer.capacity();
+        self.buffer.clear();
+        let result = fill(&mut self.buffer);
+        let after = self.buffer.capacity();
+        if after > before
+            && let Some(pool) = &self.pool
+        {
+            pool.hold(after - before);
+        }
+        self.len = self.buffer.len();
+        result
     }
 }
 

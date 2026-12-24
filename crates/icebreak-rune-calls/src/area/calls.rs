@@ -34,9 +34,19 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let mut changed = false;
     call::dock::time_call(w);
     w.sync_popouts();
-    if w.areas.calls.since.is_some() {
-        tx.wake_after_key(CLOCK, Duration::from_secs(1));
-        changed = true;
+    if let Some((_, since)) = w.areas.calls.since {
+        let elapsed = since.elapsed();
+        let secs = elapsed.as_secs();
+        if w.areas.calls.last_call_secs != Some(secs) {
+            w.areas.calls.last_call_secs = Some(secs);
+            changed = true;
+        }
+        let wait_ms = 1000u64
+            .saturating_sub(u64::from(elapsed.subsec_millis()))
+            .max(1);
+        tx.wake_after_key(CLOCK, Duration::from_millis(wait_ms));
+    } else {
+        w.areas.calls.last_call_secs = None;
     }
     let voice = &w.client.state().voice;
     if !voice.active()
@@ -52,22 +62,33 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     changed |= call::dm::sync(w, tx);
     call::stage::keep_focus(w);
     if w.client.state().voice.active() {
-        let disabled = w
-            .prefs
-            .value::<BTreeSet<String>>("video_disabled_people")
-            .unwrap_or_default();
-        if disabled != w.areas.calls.disabled_video {
-            w.areas.calls.disabled_video = disabled;
-            changed = true;
+        let rev = w.prefs.revision();
+        if w.areas.calls.disabled_video_rev != Some(rev) {
+            w.areas.calls.disabled_video_rev = Some(rev);
+            let disabled = w
+                .prefs
+                .value::<BTreeSet<String>>("video_disabled_people")
+                .unwrap_or_default();
+            if disabled != w.areas.calls.disabled_video {
+                w.areas.calls.disabled_video = disabled;
+                changed = true;
+            }
         }
     } else if w.areas.calls.full {
         w.areas.calls.full = false;
     }
     changed |= call::popups::share::sync(w, tx);
     changed |= call::details::sync(w, tx);
-    if w.areas.calls.meter.is_some() {
+    if let Some(meter) = &w.areas.calls.meter {
+        let lit = (meter.level() * 24.0 + 0.5).floor().clamp(0.0, 24.0) as u8;
+        let state = Some((lit, meter.failed()));
+        if w.areas.calls.last_meter != state {
+            w.areas.calls.last_meter = state;
+            changed = true;
+        }
         tx.wake_after_key(LEVEL, Duration::from_millis(50));
-        changed = true;
+    } else {
+        w.areas.calls.last_meter = None;
     }
     changed
 }

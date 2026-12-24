@@ -34,7 +34,7 @@ impl Dave {
     /// out as they are, as Discord's clients send audio, and receivers pass them
     /// through during the transition. None when a ready group couldn't
     /// encrypt it: the frame is dropped rather than sent in the clear.
-    pub fn encrypt(&mut self, codec: rtp::Codec, frame: &[u8]) -> Option<Vec<u8>> {
+    pub fn encrypt<'a>(&mut self, codec: rtp::Codec, frame: &'a [u8]) -> Option<Cow<'a, [u8]>> {
         let codec = match codec {
             rtp::Codec::Vp8 => Codec::VP8,
             rtp::Codec::Vp9 => Codec::VP9,
@@ -47,14 +47,14 @@ impl Dave {
             && session.is_ready()
         {
             return match session.encrypt(MediaType::VIDEO, codec, frame) {
-                Ok(encrypted) => Some(encrypted.into_owned()),
+                Ok(encrypted) => Some(encrypted),
                 Err(error) => {
                     tracing::warn!(?error, "could not end-to-end encrypt a frame");
                     None
                 }
             };
         }
-        Some(frame.to_vec())
+        Some(Cow::Borrowed(frame))
     }
 
     /// End-to-end encrypts an Opus frame once the group is ready, as

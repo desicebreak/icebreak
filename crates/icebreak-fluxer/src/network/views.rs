@@ -61,13 +61,16 @@ impl Login {
                 ));
             }
         }
-        for guild in self.account.guilds(&self.http)? {
+        let guilds = self.account.guilds(&self.http)?;
+        let guild_ids: Vec<_> = guilds.iter().map(|guild| guild.id.clone()).collect();
+        let guild_channels = self.account.channels_many(&self.http, &guild_ids)?;
+        for (guild, channels) in guilds.into_iter().zip(guild_channels) {
             let mut server = ChatServer {
                 id: format!("f:{}.{}", self.id, guild.id.0),
                 name: guild.name,
                 ..Default::default()
             };
-            for channel in self.account.channels(&self.http, &guild.id)? {
+            for channel in channels {
                 if channel.kind != ChannelKind::Text {
                     continue;
                 }

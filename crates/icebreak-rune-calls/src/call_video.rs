@@ -3,7 +3,7 @@
 //! `icebreak_model::frames::Frames` (screen shares).
 
 use icebreak_model::voice::Command;
-use std::any::Any;
+use std::{any::Any, cell::RefCell, collections::HashSet, sync::Arc};
 
 use icebreak_app_state::Action;
 use icebreak_model::frames::Frames;
@@ -17,9 +17,13 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
+thread_local! {
+    static STREAM_BUFFERS: RefCell<Vec<Arc<[u8]>>> = const { RefCell::new(Vec::new()) };
+}
+
 struct Frame {
     size: (u32, u32),
-    pixels: Vec<u8>,
+    pixels: Arc<[u8]>,
 }
 
 impl FrameBuffer for Frame {
@@ -28,7 +32,11 @@ impl FrameBuffer for Frame {
     }
 
     fn pixels_mut(&mut self) -> &mut [u8] {
-        &mut self.pixels
+        if Arc::strong_count(&self.pixels) > 1 || Arc::weak_count(&self.pixels) > 0 {
+            let len = self.size.0 as usize * self.size.1 as usize * 4;
+            self.pixels = vec![0; len].into();
+        }
+        Arc::get_mut(&mut self.pixels).expect("unique frame buffer")
     }
 }
 
@@ -38,7 +46,7 @@ pub fn install_frames() {
     picture::set_frame_buffers(|width, height| {
         Box::new(Frame {
             size: (width, height),
-            pixels: vec![0; width as usize * height as usize * 4],
+            pixels: vec![0; width as usize * height as usize * 4].into(),
         })
     });
 }
@@ -46,10 +54,10 @@ pub fn install_frames() {
 pub fn take_feed_frame(feed: &Feed) -> Option<Pixels> {
     feed.take(|buffer| {
         let frame = (buffer as &dyn Any).downcast_ref::<Frame>()?;
-        Some(Pixels::from_rgba(
+        Some(Pixels::from_shared(
             frame.size.0,
             frame.size.1,
-            frame.pixels.clone(),
+            Arc::clone(&frame.pixels),
         ))
     })
     .flatten()
@@ -122,8 +130,13 @@ impl WindowCallVideo for Window {
             changed = true;
         }
 
-        let voice = &self.client.state().voice;
+        let state = self.client.state();
+        let voice = &state.voice;
+        let video_active = state.video.is_some();
         if !voice.active() {
+            if !video_active {
+                STREAM_BUFFERS.with(|pool| pool.borrow_mut().clear());
+            }
             if !self.call_video.participant_frames.is_empty()
                 || self.call_video.share_frame.is_some()
                 || !self.call_video.watching_frames.is_empty()
@@ -149,13 +162,25 @@ impl WindowCallVideo for Window {
         let visible = &self.call_video.cameras_visible;
         let filmed = &mut self.call_video.participant_frames;
         let before = filmed.len();
-        filmed.retain(|id, _| {
-            voice
-                .participants
-                .iter()
-                .any(|person| person.video.is_some() && person.id == *id)
-        });
-        changed |= filmed.len() != before;
+        if before > 0 {
+            if voice.participants.len() <= 16 {
+                filmed.retain(|id, _| {
+                    voice
+                        .participants
+                        .iter()
+                        .any(|person| person.video.is_some() && person.id == *id)
+                });
+            } else {
+                let filmed_ids: HashSet<&str> = voice
+                    .participants
+                    .iter()
+                    .filter(|person| person.video.is_some())
+                    .map(|person| person.id.as_str())
+                    .collect();
+                filmed.retain(|id, _| filmed_ids.contains(id.as_str()));
+            }
+            changed |= filmed.len() != before;
+        }
         for person in &voice.participants {
             if let Some(feed) = &person.video {
                 let shown = person.local
@@ -198,8 +223,19 @@ impl WindowCallVideo for Window {
 
         let watching = &mut self.call_video.watching_frames;
         let before = watching.len();
-        watching.retain(|id, _| voice.watching.iter().any(|stream| stream.user == *id));
-        changed |= watching.len() != before;
+        if before > 0 {
+            if voice.watching.len() <= 16 {
+                watching.retain(|id, _| voice.watching.iter().any(|stream| stream.user == *id));
+            } else {
+                let watching_ids: HashSet<&str> = voice
+                    .watching
+                    .iter()
+                    .map(|stream| stream.user.as_str())
+                    .collect();
+                watching.retain(|id, _| watching_ids.contains(id.as_str()));
+            }
+            changed |= watching.len() != before;
+        }
         for stream in &voice.watching {
             if let Some(frames) = &stream.frames {
                 frames.want(640, 360);
@@ -208,6 +244,34 @@ impl WindowCallVideo for Window {
         }
         changed
     }
+}
+
+/// Copies a stream frame into a pooled `Arc<[u8]>` when one is exclusively owned,
+/// avoiding per-frame large allocations (`malloc`/`mmap`) for RGBA streams.
+pub(crate) fn copy_stream_frame(w: u32, h: u32, rgba: &[u8]) -> Pixels {
+    let bytes = STREAM_BUFFERS.with(|pool| {
+        let mut pool = pool.borrow_mut();
+        if let Some(buf) = pool
+            .iter_mut()
+            .find(|b| b.len() == rgba.len() && Arc::strong_count(b) == 1 && Arc::weak_count(b) == 0)
+        {
+            Arc::get_mut(buf)
+                .expect("unique stream buffer")
+                .copy_from_slice(rgba);
+            return Arc::clone(buf);
+        }
+        let buf: Arc<[u8]> = Arc::from(rgba);
+        if pool.len() < 8 {
+            pool.push(Arc::clone(&buf));
+        } else if let Some(slot) = pool
+            .iter_mut()
+            .find(|b| Arc::strong_count(b) == 1 && Arc::weak_count(b) == 0)
+        {
+            *slot = Arc::clone(&buf);
+        }
+        buf
+    });
+    Pixels::from_shared(w, h, bytes)
 }
 
 /// Keep the key and imported GPU buffers across frames.
@@ -231,25 +295,24 @@ pub(crate) fn take_stream(
 ) -> Option<StreamPicture> {
     #[cfg(any(target_os = "linux", target_os = "android", windows))]
     let gpu = crate::gpu_pictures::take(frames);
-    let next =
-        if let Some(pixels) = frames.take(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec())) {
-            *changed = true;
-            StreamPicture::Pixels(pixels)
-        } else {
-            #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
-            return None;
-            #[cfg(any(target_os = "linux", target_os = "android", windows))]
-            {
-                let frame = gpu?;
-                if let Some(StreamPicture::Gpu(stream)) = current {
-                    *changed |= crate::gpu_pictures::show(frame, stream);
-                    return None;
-                }
-                let mut stream = GpuStream::default();
-                *changed |= crate::gpu_pictures::show(frame, &mut stream);
-                StreamPicture::Gpu(stream)
+    let next = if let Some(pixels) = frames.take(copy_stream_frame) {
+        *changed = true;
+        StreamPicture::Pixels(pixels)
+    } else {
+        #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+        return None;
+        #[cfg(any(target_os = "linux", target_os = "android", windows))]
+        {
+            let frame = gpu?;
+            if let Some(StreamPicture::Gpu(stream)) = current {
+                *changed |= crate::gpu_pictures::show(frame, stream);
+                return None;
             }
-        };
+            let mut stream = GpuStream::default();
+            *changed |= crate::gpu_pictures::show(frame, &mut stream);
+            StreamPicture::Gpu(stream)
+        }
+    };
     if let Some(slot) = current {
         *slot = next;
         None

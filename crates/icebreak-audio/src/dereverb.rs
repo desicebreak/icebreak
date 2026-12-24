@@ -5,7 +5,7 @@
 //! [`DELAY`] to [`DELAY`] + [`TAPS`] before it and subtracted; the prediction
 //! follows the room as it changes. Early reflections, which the voice needs to
 //! sound whole, stay. Output is one 10 ms block behind input.
-use std::{collections::VecDeque, sync::Arc};
+use std::sync::Arc;
 
 use realfft::{ComplexToReal, RealFftPlanner, RealToComplex, num_complex::Complex};
 
@@ -20,9 +20,11 @@ const DELAY: usize = 2;
 /// Frames the prediction draws on: 200 ms of history. 10 took a third less
 /// reverb out; 30 no more than 20.
 const TAPS: usize = 20;
+const HISTORY: usize = DELAY + TAPS;
 /// How much each frame's statistics carry to the next: about 5 s of memory.
 /// Shorter memory took more out of speech in noise.
 const FORGET: f64 = 0.998;
+const INV_FORGET: f64 = 1.0 / FORGET;
 /// The bands it works on: up to 5 kHz, where a room's sound on a voice is.
 /// Up to 24 kHz took no more reverb out, at 1.7 times the cost.
 const BANDS: usize = 101;
@@ -33,11 +35,12 @@ const FLOOR: f64 = 1e-10;
 type C = Complex<f64>;
 const ZERO: C = C::new(0.0, 0.0);
 
-/// One frequency band's prediction filter and the inverse of its history's
-/// weighted correlation.
+/// One frequency band's prediction filter, the inverse of its history's
+/// weighted correlation, and its contiguous tap ring buffer.
 struct Band {
     filter: [C; TAPS],
     inverse: [[C; TAPS]; TAPS],
+    history: [C; HISTORY],
 }
 
 impl Band {
@@ -49,6 +52,7 @@ impl Band {
         Self {
             filter: [ZERO; TAPS],
             inverse,
+            history: [ZERO; HISTORY],
         }
     }
 
@@ -78,13 +82,21 @@ impl Band {
             .map(|(value, gain)| (value.conj() * gain).re)
             .sum();
         let scale = 1.0 / (FORGET * power + spread);
-        for (row, entries) in self.inverse.iter_mut().enumerate() {
-            for (column, entry) in entries.iter_mut().enumerate() {
-                *entry = (*entry - gain[row] * gain[column].conj() * scale) / FORGET;
+        // `self.inverse` is Hermitian: compute upper triangle and mirror its conjugate.
+        for row in 0..TAPS {
+            let diag = (self.inverse[row][row].re - gain[row].norm_sqr() * scale) * INV_FORGET;
+            self.inverse[row][row] = C::new(diag, 0.0);
+            let row_factor = gain[row] * scale;
+            for column in (row + 1)..TAPS {
+                let updated =
+                    (self.inverse[row][column] - row_factor * gain[column].conj()) * INV_FORGET;
+                self.inverse[row][column] = updated;
+                self.inverse[column][row] = updated.conj();
             }
         }
+        let step = clean.conj() * scale;
         for (weight, gain) in self.filter.iter_mut().zip(&gain) {
-            *weight += gain * scale * clean.conj();
+            *weight += gain * step;
         }
         clean
     }
@@ -103,9 +115,8 @@ pub struct Dereverb {
     frame: Vec<f32>,
     spectrum: Vec<Complex<f32>>,
     scratch: Vec<Complex<f32>>,
-    /// The bands' past spectra as heard, newest first, and the last frame's
-    /// power in each.
-    history: VecDeque<[C; BANDS]>,
+    /// Ring head index into each band's `history` (most recently written frame).
+    head: usize,
     power: [f64; BANDS],
     bands: Vec<Band>,
 }
@@ -135,7 +146,7 @@ impl Dereverb {
             overlap: vec![0.0; BLOCK],
             frame: vec![0.0; FRAME],
             scratch,
-            history: VecDeque::from(vec![[ZERO; BANDS]; DELAY + TAPS]),
+            head: 0,
             power: [0.0; BANDS],
             bands: (0..BANDS).map(|_| Band::new()).collect(),
         }
@@ -155,20 +166,28 @@ impl Dereverb {
         {
             return;
         }
-        let heard: [C; BANDS] = std::array::from_fn(|bin| {
-            let value = self.spectrum[bin];
-            C::new(f64::from(value.re), f64::from(value.im))
-        });
+        let start = (self.head + DELAY - 1) % HISTORY;
+        let first = TAPS.min(HISTORY - start);
+        let next_head = if self.head == 0 {
+            HISTORY - 1
+        } else {
+            self.head - 1
+        };
+        let mut past = [ZERO; TAPS];
         for (bin, band) in self.bands.iter_mut().enumerate() {
-            let past: [C; TAPS] = std::array::from_fn(|tap| self.history[DELAY - 1 + tap][bin]);
+            let value = self.spectrum[bin];
+            let heard = C::new(f64::from(value.re), f64::from(value.im));
+            past[..first].copy_from_slice(&band.history[start..start + first]);
+            past[first..].copy_from_slice(&band.history[..TAPS - first]);
+            band.history[next_head] = heard;
             // The weight: the voice's power now, from this frame and the last.
-            let power = (heard[bin].norm_sqr() + self.power[bin]) / 2.0;
-            self.power[bin] = heard[bin].norm_sqr();
-            let clean = band.frame(heard[bin], power, &past);
+            let heard_power = heard.norm_sqr();
+            let power = (heard_power + self.power[bin]) * 0.5;
+            self.power[bin] = heard_power;
+            let clean = band.frame(heard, power, &past);
             self.spectrum[bin] = Complex::new(clean.re as f32, clean.im as f32);
         }
-        self.history.pop_back();
-        self.history.push_front(heard);
+        self.head = next_head;
         // The transform's edges must be real.
         self.spectrum[0].im = 0.0;
         self.spectrum[BINS - 1].im = 0.0;

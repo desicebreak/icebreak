@@ -170,7 +170,12 @@ impl DescriptorArena {
         let layouts = [layout];
         {
             let mut state = lock_unpoison(&self.state);
-            if let Some(chunk) = state.chunks.last_mut() {
+            // Icebreak: probe existing chunks with free capacity (newest first) before allocating
+            // a new 256-set descriptor pool.
+            for chunk in state.chunks.iter_mut().rev() {
+                if chunk.live_sets >= MAX_SETS_PER_CHUNK {
+                    continue;
+                }
                 let info = vk::DescriptorSetAllocateInfo { descriptor_pool: chunk.raw, descriptor_set_count: layouts.len() as u32, p_set_layouts: layouts.as_ptr(), ..Default::default() };
                 // SAFETY: `chunk.raw` and `layout` are live handles on `raw`, synchronized by mutex.
                 match unsafe { raw.allocate_descriptor_sets(&info) } {
@@ -752,6 +757,7 @@ pub(crate) fn binding_type_to_vk(ty: &BindingType) -> (vk::DescriptorType, bool)
 pub(crate) struct VulkanTextureViewInner {
     pub(crate) shared: Arc<VulkanDeviceShared>,
     pub(crate) raw: vk::ImageView,
+    pub(crate) owns_raw_view: bool,
     pub(crate) texture: Option<Arc<VulkanTextureInner>>,
     pub(crate) format: TextureFormat,
     pub(crate) usage: TextureUsages,
@@ -776,8 +782,11 @@ impl VulkanTextureViewInner {
 
 impl Drop for VulkanTextureViewInner {
     fn drop(&mut self) {
-        let used = self.last_used_serial.load(Ordering::Acquire);
-        self.shared.sync.retire_at(&self.shared, used, RetainedObject::ImageView(self.raw));
+        if self.owns_raw_view {
+            let used = self.last_used_serial.load(Ordering::Acquire);
+            self.shared.evict_framebuffers_for_view(self.raw, used);
+            self.shared.sync.retire_at(&self.shared, used, RetainedObject::ImageView(self.raw));
+        }
     }
 }
 

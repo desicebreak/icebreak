@@ -376,8 +376,8 @@ impl VulkanCommandEncoder {
         } else {
             self.emit_transfer_write_barrier();
         }
-        self.uses.textures.push(src.clone());
-        self.uses.textures.push(dst.clone());
+        self.uses.push_texture(src);
+        self.uses.push_texture(dst);
         self.record_cmd(2);
         Ok(())
     }
@@ -409,7 +409,7 @@ impl VulkanCommandEncoder {
                 .cmd_fill_buffer(self.active, buffer.raw(), offset, len, 0);
         }
         self.emit_transfer_write_barrier();
-        self.uses.buffers.push(buffer.clone());
+        self.uses.push_buffer(buffer);
         self.record_cmd(2);
         Ok(())
     }
@@ -464,7 +464,7 @@ impl VulkanCommandEncoder {
         } else {
             self.emit_transfer_write_barrier();
         }
-        self.uses.textures.push(texture.clone());
+        self.uses.push_texture(texture);
         self.record_cmd(2);
         Ok(())
     }
@@ -488,7 +488,7 @@ impl VulkanCommandEncoder {
                 .cmd_reset_query_pool(self.active, query_set.raw(), range.start, count);
         }
         self.record_query_reset(query_set, range);
-        self.uses.query_sets.push(query_set.clone());
+        self.uses.push_query_set(query_set);
         self.record_cmd(1);
         Ok(())
     }
@@ -521,7 +521,7 @@ impl VulkanCommandEncoder {
             );
         }
         self.record_query_write(query_set, query_index);
-        self.uses.query_sets.push(query_set.clone());
+        self.uses.push_query_set(query_set);
         self.record_cmd(2);
         Ok(())
     }
@@ -572,8 +572,8 @@ impl VulkanCommandEncoder {
             );
         }
         self.emit_transfer_write_barrier();
-        self.uses.query_sets.push(query_set.clone());
-        self.uses.buffers.push(destination.clone());
+        self.uses.push_query_set(query_set);
+        self.uses.push_buffer(destination);
         self.record_cmd(2);
         Ok(())
     }
@@ -648,7 +648,7 @@ impl VulkanRenderPass<'_> {
                 .raw
                 .cmd_draw_indirect(self.encoder.active, buffer.raw(), offset, 1, 16);
         }
-        self.encoder.uses.buffers.push(buffer.clone());
+        self.encoder.uses.push_buffer(buffer);
         self.encoder.record_cmd(1);
         Ok(())
     }
@@ -671,7 +671,7 @@ impl VulkanRenderPass<'_> {
                 20,
             );
         }
-        self.encoder.uses.buffers.push(buffer.clone());
+        self.encoder.uses.push_buffer(buffer);
         self.encoder.record_cmd(1);
         Ok(())
     }
@@ -713,7 +713,7 @@ impl VulkanRenderPass<'_> {
             );
         }
         self.encoder.record_query_write(&qs_clone, query_index);
-        self.encoder.uses.query_sets.push(qs_clone);
+        self.encoder.uses.push_query_set(&qs_clone);
         self.active_occlusion_query = Some(query_index);
         self.encoder.record_cmd(1);
         Ok(())
@@ -760,7 +760,7 @@ impl VulkanComputePass<'_> {
                 .cmd_dispatch_indirect(self.encoder.active, buffer.raw(), offset);
         }
         self.encoder.emit_compute_write_barrier();
-        self.encoder.uses.buffers.push(buffer.clone());
+        self.encoder.uses.push_buffer(buffer);
         self.encoder.record_cmd(2);
         Ok(())
     }

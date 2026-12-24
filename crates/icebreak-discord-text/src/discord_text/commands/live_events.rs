@@ -141,16 +141,17 @@ pub fn live(
         return;
     }
     // A message ends its author's typing.
-    if let Ok(Live::Created(message)) = &event {
-        let room = channels
-            .typing
-            .keys()
-            .find(|room| {
-                discord::parse_room(room).is_some_and(|(_, channel)| channel == message.channel_id)
-            })
-            .cloned();
-        if let Some(room) = room
-            && let Some(typing) = channels.typing.get_mut(&room)
+    if let Ok(Live::Created(message)) = &event
+        && !channels.typing.is_empty()
+    {
+        let room = discord::room_id(
+            message
+                .guild_id
+                .as_deref()
+                .unwrap_or(icebreak_discord_proto::ready::PRIVATE),
+            &message.channel_id,
+        );
+        if let Some(typing) = channels.typing.get_mut(&room)
             && typing.remove(&message.author_id).is_some()
         {
             channels.typing_changed(&room, events);
@@ -164,9 +165,9 @@ pub fn live(
     // The thread beside the open channel follows as it does.
     if let Some(aside) = channels.aside.as_mut() {
         match &event {
-            Ok(Live::Members { .. }) => {
+            Ok(Live::Members { .. } | Live::Names) => {
                 if aside.names_changed(discord) {
-                    publish(aside, discord, done, events);
+                    publish_if_changed(aside, discord, done, events);
                 }
             }
             Ok(event) => {
@@ -208,7 +209,12 @@ pub fn live(
             // The list taught Names its members' roles and nicknames, which
             // the messages show: their authors' colours follow.
             if channel.names_changed(discord) {
-                publish(channel, discord, done, events);
+                publish_if_changed(channel, discord, done, events);
+            }
+        }
+        Ok(Live::Names) => {
+            if channel.names_changed(discord) {
+                publish_if_changed(channel, discord, done, events);
             }
         }
         Ok(event) => {

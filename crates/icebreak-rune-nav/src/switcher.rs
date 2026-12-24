@@ -18,6 +18,16 @@ struct Entry {
 }
 
 fn collect_entries(state: &AppState) -> Vec<Entry> {
+    let channel_server: std::collections::HashMap<&str, &str> = state
+        .servers
+        .iter()
+        .flat_map(|server| {
+            server
+                .channels
+                .iter()
+                .map(move |ch| (ch.as_str(), server.name.as_str()))
+        })
+        .collect();
     let mut entries = Vec::new();
     let mentioned = state.switcher_mentions().into_iter().map(Place::Room);
     for place in state.switcher_places().into_iter().chain(mentioned) {
@@ -30,11 +40,10 @@ fn collect_entries(state: &AppState) -> Vec<Entry> {
                 } else {
                     &icons::HASH
                 };
-                let detail = state
-                    .servers
-                    .iter()
-                    .find(|s| !room.direct && s.channels.contains(&room.id))
-                    .map(|s| s.name.clone())
+                let detail = (!room.direct)
+                    .then(|| channel_server.get(room.id.as_str()).copied())
+                    .flatten()
+                    .map(str::to_owned)
                     .unwrap_or_else(|| {
                         if room.direct {
                             tr("Direct message").to_owned()

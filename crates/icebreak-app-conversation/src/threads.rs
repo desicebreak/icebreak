@@ -242,19 +242,21 @@ impl ThreadsActions for Application {
             (_, true) => list.archived.iter().map(|thread| thread.last).min(),
             (_, false) => Some(0),
         };
-        for thread in &known {
+        let known_ids: HashSet<&str> = known.iter().map(|thread| thread.room.as_str()).collect();
+        for thread in &list.archived {
+            if !known_ids.contains(thread.room.as_str()) {
+                sections.older.push(thread.clone());
+            }
+        }
+        drop(known_ids);
+        for thread in known {
             let section = match (thread.archived, thread.joined) {
                 (false, true) => &mut sections.joined,
                 (false, false) => &mut sections.other,
                 (true, _) if reach.is_some_and(|reach| thread.last >= reach) => &mut sections.older,
                 (true, _) => continue,
             };
-            section.push(thread.clone());
-        }
-        for thread in &list.archived {
-            if !known.iter().any(|known| known.room == thread.room) {
-                sections.older.push(thread.clone());
-            }
+            section.push(thread);
         }
         for section in [
             &mut sections.joined,

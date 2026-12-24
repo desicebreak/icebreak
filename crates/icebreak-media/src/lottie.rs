@@ -153,12 +153,21 @@ impl Iterator for Frames {
             success(tvg::tvg_canvas_sync(self.canvas))?;
         }
         self.index += 1;
-        Some(
-            self.pixels
-                .iter()
-                .flat_map(|pixel| pixel.to_le_bytes())
-                .collect(),
-        )
+        if cfg!(target_endian = "little") {
+            // SAFETY: `self.pixels` contains initialized `u32` values written
+            // by ThorVG before `tvg_canvas_sync`, with no padding bits; on
+            // little-endian hosts their bytes match `to_le_bytes()`.
+            let bytes = unsafe {
+                std::slice::from_raw_parts(self.pixels.as_ptr().cast::<u8>(), self.pixels.len() * 4)
+            };
+            Some(bytes.to_vec())
+        } else {
+            let mut out = Vec::with_capacity(self.pixels.len() * 4);
+            for &pixel in &self.pixels {
+                out.extend_from_slice(&pixel.to_le_bytes());
+            }
+            Some(out)
+        }
     }
 }
 

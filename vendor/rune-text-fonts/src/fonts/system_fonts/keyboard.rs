@@ -7,11 +7,10 @@
 //! families (`Inter`) and non-emoji symbol fallbacks gives prose, keycaps, and inline code one
 //! consistent, baseline-matched glyph set.
 
-use crate::fonts::css::FontFamilyName;
+use std::rc::Rc;
 
 use crate::fonts::collection::FamilyId;
 
-use super::family_list;
 use crate::fonts::FontState;
 
 #[cfg(target_vendor = "apple")]
@@ -74,27 +73,12 @@ impl FontState {
             }
         }
 
-        let sans_candidates: Vec<FamilyId> = {
-            let system = self.system_mono.as_deref().unwrap_or_default();
-            let list = family_list(slot.0, system, slot.0);
-            let mut ids = Vec::new();
-            for entry in list {
-                if let FontFamilyName::Named(name) = entry
-                    && let Some(id) = self.family_aliases.resolve_id(&self.fonts, &name)
-                    && !ids.contains(&id)
-                {
-                    ids.push(id);
-                }
-            }
-            if let Some(inter_id) = self.family_aliases.resolve_id(&self.fonts, "Inter")
-                && !ids.contains(&inter_id)
-            {
-                ids.push(inter_id);
-            }
-            ids
-        };
-        for id in sans_candidates {
+        let sans_ids = self.slot_named_family_ids(slot, false);
+        for &id in sans_ids.iter() {
             self.push_proportional_text_id(id, &mut out);
+        }
+        if let Some(inter_id) = self.family_aliases.resolve_id(&self.fonts, "Inter") {
+            self.push_proportional_text_id(inter_id, &mut out);
         }
 
         let symbol_candidates: Vec<FamilyId> = {
@@ -114,19 +98,27 @@ impl FontState {
         out
     }
 
-    /// `FamilyId`s counted as already covering a `Route::Keyboard` character during
-    /// `load_fallbacks`.
-    ///
-    /// On Apple platforms, when `prefer_apple_ui` is true and `SYMBOL_FAMILIES` has not loaded
-    /// yet, only `.SF NS` / `.SF UI` satisfies coverage so glyphs SF Pro defines load it instead
-    /// of short-circuiting on bundled `Inter`. Glyphs SF Pro lacks (`↩ ↵ ⇥ ⇤ ⇞ ⇟`) pass
-    /// `prefer_apple_ui = false` so `Inter` covers them without eager fallback loading.
-    ///
-    /// Once `SYMBOL_FAMILIES` is loaded, non-emoji `symbol_families` (including fixed-pitch
-    /// last-resort families such as `DejaVu Sans Mono` or `Menlo`) also count as covered because
-    /// `Route::Keyboard` chains the run's base stack after `keyboard_families`, preventing a
-    /// repeated `TextStage::SystemFallback` loop on every shape call.
-    pub fn keyboard_coverage_ids(&mut self, slot: (&str, &str), prefer_apple_ui: bool) -> Vec<FamilyId> {
+    /// Cached `Rc<[FamilyId]>` form of [`Self::keyboard_coverage_ids`] backed by
+    /// [`crate::fonts::ActiveFamilyIdCache`].
+    pub(crate) fn keyboard_coverage_ids_rc(
+        &mut self,
+        slot: (&str, &str),
+        prefer_apple_ui: bool,
+    ) -> Rc<[FamilyId]> {
+        self.sync_active_ids(slot);
+        if let Some(cached) = self.active_ids.keyboard_cov_ids(prefer_apple_ui) {
+            return cached;
+        }
+        let ids: Rc<[FamilyId]> = Rc::from(self.keyboard_coverage_ids_uncached(slot, prefer_apple_ui));
+        self.active_ids.set_keyboard_cov_ids(prefer_apple_ui, Rc::clone(&ids));
+        ids
+    }
+
+    fn keyboard_coverage_ids_uncached(
+        &mut self,
+        slot: (&str, &str),
+        prefer_apple_ui: bool,
+    ) -> Vec<FamilyId> {
         #[cfg(target_vendor = "apple")]
         if prefer_apple_ui && !self.fallbacks.symbols {
             #[cfg(all(any(test, feature = "test-hooks"), not(target_arch = "wasm32")))]
@@ -167,6 +159,22 @@ impl FontState {
             }
         }
         out
+    }
+
+    /// `FamilyId`s counted as already covering a `Route::Keyboard` character during
+    /// `load_fallbacks`.
+    ///
+    /// On Apple platforms, when `prefer_apple_ui` is true and `SYMBOL_FAMILIES` has not loaded
+    /// yet, only `.SF NS` / `.SF UI` satisfies coverage so glyphs SF Pro defines load it instead
+    /// of short-circuiting on bundled `Inter`. Glyphs SF Pro lacks (`↩ ↵ ⇥ ⇤ ⇞ ⇟`) pass
+    /// `prefer_apple_ui = false` so `Inter` covers them without eager fallback loading.
+    ///
+    /// Once `SYMBOL_FAMILIES` is loaded, non-emoji `symbol_families` (including fixed-pitch
+    /// last-resort families such as `DejaVu Sans Mono` or `Menlo`) also count as covered because
+    /// `Route::Keyboard` chains the run's base stack after `keyboard_families`, preventing a
+    /// repeated `TextStage::SystemFallback` loop on every shape call.
+    pub fn keyboard_coverage_ids(&mut self, slot: (&str, &str), prefer_apple_ui: bool) -> Vec<FamilyId> {
+        self.keyboard_coverage_ids_rc(slot, prefer_apple_ui).to_vec()
     }
 
     /// Resolved family names for `Route::Keyboard`, in shaping order.

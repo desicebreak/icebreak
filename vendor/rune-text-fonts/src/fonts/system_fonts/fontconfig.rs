@@ -203,28 +203,35 @@ pub fn family_files(names: &[&str]) -> Vec<PathBuf> {
     if names.is_empty() {
         return Vec::new();
     }
-    if let Some(hit) = try_cached_family_files(names) {
-        return hit;
+    let mut resolved: Vec<Option<Vec<PathBuf>>> = Vec::with_capacity(names.len());
+    let mut misses: Vec<(usize, &str)> = Vec::new();
+    {
+        let cache = family_cache().lock().unwrap_or_else(|e| e.into_inner());
+        for (i, &name) in names.iter().enumerate() {
+            match with_lowercase(name, |key| cache.get(key)) {
+                Some(paths) => resolved.push(Some(paths)),
+                None => {
+                    resolved.push(None);
+                    misses.push((i, name));
+                }
+            }
+        }
+    }
+    if !misses.is_empty() {
+        let fetched: Vec<(usize, &str, Vec<PathBuf>)> = with_system(|system| {
+            misses
+                .into_iter()
+                .map(|(i, name)| (i, name, system.family_files(name)))
+                .collect()
+        });
+        let mut cache = family_cache().lock().unwrap_or_else(|e| e.into_inner());
+        for (i, name, paths) in fetched {
+            cache.insert(to_lowercase_owned(name), paths.clone());
+            resolved[i] = Some(paths);
+        }
     }
     let mut out = Vec::new();
-    for name in names {
-        let cached = with_lowercase(name, |key| {
-            family_cache()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(key)
-        });
-        let paths = match cached {
-            Some(paths) => paths,
-            None => {
-                let resolved = with_system(|system| system.family_files(name));
-                family_cache()
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(to_lowercase_owned(name), resolved.clone());
-                resolved
-            }
-        };
+    for paths in resolved.into_iter().flatten() {
         push_unique(&mut out, paths);
     }
     out
@@ -317,29 +324,41 @@ pub fn fallback_family_files(chars: &[char], locale: Option<&str>) -> Vec<PathBu
     if scripts.is_empty() {
         return Vec::new();
     }
-    if let Some(hit) = try_cached_fallback_family_files(chars, locale) {
-        return hit;
+    let mut resolved: Vec<Option<Vec<PathBuf>>> = Vec::with_capacity(scripts.len());
+    let mut misses: Vec<(usize, ([u8; 4], Option<Language>))> = Vec::new();
+    {
+        let cache = script_cache().lock().unwrap_or_else(|e| e.into_inner());
+        for (i, script) in scripts.into_iter().enumerate() {
+            let key = canonical_script_cache_key(script, locale);
+            match cache.get(&key) {
+                Some(paths) => resolved.push(Some(paths)),
+                None => {
+                    resolved.push(None);
+                    misses.push((i, key));
+                }
+            }
+        }
+    }
+    if !misses.is_empty() {
+        let fetched: Vec<(usize, ([u8; 4], Option<Language>), Vec<PathBuf>)> =
+            with_system(|system| {
+                misses
+                    .into_iter()
+                    .map(|(i, key)| {
+                        let paths =
+                            system.fallback_family_files(Script::from_bytes(key.0), key.1);
+                        (i, key, paths)
+                    })
+                    .collect()
+            });
+        let mut cache = script_cache().lock().unwrap_or_else(|e| e.into_inner());
+        for (i, key, paths) in fetched {
+            cache.insert(key, paths.clone());
+            resolved[i] = Some(paths);
+        }
     }
     let mut out = Vec::new();
-    for script in scripts {
-        let key = canonical_script_cache_key(script, locale);
-        let cached = script_cache()
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(&key);
-        let paths = match cached {
-            Some(paths) => paths,
-            None => {
-                let resolved = with_system(|system| {
-                    system.fallback_family_files(Script::from_bytes(script), key.1)
-                });
-                script_cache()
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .insert(key, resolved.clone());
-                resolved
-            }
-        };
+    for paths in resolved.into_iter().flatten() {
         push_unique(&mut out, paths);
     }
     out

@@ -213,7 +213,7 @@ impl SurfaceRenderer {
             .staging
             .as_ref()
             .map_or(0, rune_staging::Staging::lost);
-        let mut tracked = Vec::with_capacity(draws.len());
+        let mut tracked = extras.damage.take_scratch(draws.len());
         let mut count = 0;
         for d in draws {
             let Some((frame, mirrored, revision, byte_delta)) = d.surface.latest_draw_snapshot()
@@ -655,9 +655,9 @@ fn bind_group(
     uniform: &rune_gpu::Buffer,
     textures: &[rune_gpu::Texture; 2],
 ) -> rune_gpu::BindGroup {
-    let views = textures
-        .each_ref()
-        .map(|t| t.create_view(&Default::default()));
+    let view0 = textures[0].create_view(&Default::default());
+    let view1 = (textures[0] != textures[1]).then(|| textures[1].create_view(&Default::default()));
+    let view1_ref = view1.as_ref().unwrap_or(&view0);
     device.create_bind_group(&rune_gpu::BindGroupDescriptor {
         label: Some("video frame"),
         layout,
@@ -668,11 +668,11 @@ fn bind_group(
             },
             rune_gpu::BindGroupEntry {
                 binding: 1,
-                resource: rune_gpu::BindingResource::TextureView(&views[0]),
+                resource: rune_gpu::BindingResource::TextureView(&view0),
             },
             rune_gpu::BindGroupEntry {
                 binding: 2,
-                resource: rune_gpu::BindingResource::TextureView(&views[1]),
+                resource: rune_gpu::BindingResource::TextureView(view1_ref),
             },
             rune_gpu::BindGroupEntry {
                 binding: 3,

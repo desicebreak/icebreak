@@ -81,7 +81,7 @@ pub fn read(plugin: &PluginId, call: &HostCall) -> Option<HostReturn> {
                 return Some(HostReturn::Ok(Value::Null));
             };
             // A value larger than one answer goes to the parent, which says so.
-            if value.to_string().len() > icebreak_plugin_api::frame::MAX_FRAME - 4096 {
+            if exceeds_json_bytes(value, icebreak_plugin_api::frame::MAX_FRAME - 4096) {
                 return None;
             }
             Some(HostReturn::Ok(value.clone()))
@@ -150,6 +150,33 @@ fn apply(storage: &mut BTreeMap<String, Value>, call: &HostCall) {
         method::STORAGE_CLEAR => storage.clear(),
         _ => {}
     }
+}
+
+struct CountWriter {
+    count: usize,
+    limit: usize,
+}
+
+impl std::io::Write for CountWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.count = self.count.saturating_add(buf.len());
+        if self.count > self.limit {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::WriteZero,
+                "limit exceeded",
+            ));
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn exceeds_json_bytes(value: &Value, limit: usize) -> bool {
+    let mut writer = CountWriter { count: 0, limit };
+    serde_json::to_writer(&mut writer, value).is_err() || writer.count > limit
 }
 
 #[cfg(test)]

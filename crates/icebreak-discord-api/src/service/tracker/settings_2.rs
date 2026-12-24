@@ -95,6 +95,7 @@ impl Tracker {
     }
 
     pub(super) fn set_server_list(&mut self, list: Arc<settings::ServerList>) {
+        self.folders = Arc::from(list.folders.as_slice());
         self.server_list = list;
         self.sort_servers();
     }
@@ -125,7 +126,7 @@ impl Tracker {
                 (None, Some(_)) => std::cmp::Ordering::Less,
                 (None, None) => b.joined_at.cmp(&a.joined_at),
             }
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| cmp_ignore_case(&a.name, &b.name))
             .then_with(|| a.id.cmp(&b.id))
         });
     }
@@ -219,13 +220,14 @@ impl Tracker {
             .and_then(icebreak_discord_proto::message::iso_ms);
         let Some(kind) = relationship["type"].as_u64() else {
             if let Some(since) = since
-                && self.friends.iter().any(|friend| friend == id)
+                && self.friend_set.contains(id)
             {
                 self.friends_since.insert(id.to_owned(), since);
             }
             return;
         };
         self.friends.retain(|friend| friend != id);
+        self.friend_set.remove(id);
         self.blocked.retain(|blocked| blocked != id);
         self.requests.remove(id);
         if kind != FRIEND {
@@ -234,6 +236,7 @@ impl Tracker {
         match kind {
             FRIEND => {
                 self.friends.push(id.to_owned());
+                self.friend_set.insert(id.to_owned());
                 if let Some(since) = since {
                     self.friends_since.insert(id.to_owned(), since);
                 }
@@ -254,7 +257,7 @@ impl Tracker {
 
     /// The lists of people a snapshot gives: those that stayed the same
     /// since the last are shared with it.
-    pub(super) fn people(&self, names: &Names, kept: &mut Kept) -> People {
+    pub(super) fn people(&self, names: &Names, kept: &mut Kept, now: u64) -> People {
         let friends = shared(&mut kept.friends, fingerprint(&self.friends), || {
             self.friends.as_slice().into()
         });
@@ -307,7 +310,7 @@ impl Tracker {
             self.friend_requests(names).into()
         });
         People {
-            conversations: self.conversations(names, &mut kept.conversations),
+            conversations: self.conversations(names, &mut kept.conversations, now),
             friends,
             friend_list,
             blocked,
@@ -362,7 +365,9 @@ impl Tracker {
                 }
             })
             .collect();
-        friends.sort_by_cached_key(|friend| (friend.name.to_lowercase(), friend.user_id.clone()));
+        friends.sort_by(|a, b| {
+            cmp_ignore_case(&a.name, &b.name).then_with(|| a.user_id.cmp(&b.user_id))
+        });
         friends
     }
 
@@ -384,7 +389,9 @@ impl Tracker {
                 }
             })
             .collect();
-        list.sort_by_cached_key(|user| (user.name.to_lowercase(), user.user_id.clone()));
+        list.sort_by(|a, b| {
+            cmp_ignore_case(&a.name, &b.name).then_with(|| a.user_id.cmp(&b.user_id))
+        });
         list
     }
 
@@ -394,6 +401,7 @@ impl Tracker {
         &self,
         names: &Names,
         kept: &mut HashMap<String, (u64, Arc<Conversation>)>,
+        now: u64,
     ) -> Vec<Arc<Conversation>> {
         let mut private: Vec<&Private> = self.private.iter().collect();
         // Discord orders by the newest message, or when the DM opened.
@@ -404,7 +412,7 @@ impl Tracker {
         let conversations: Vec<_> = private
             .into_iter()
             .map(|private| {
-                let marks = self.unreads.private_marks(&private.id);
+                let marks = self.unreads.private_marks_at(&private.id, now);
                 let inputs = self.conversation_inputs(private, marks, names);
                 let made = || Arc::new(self.conversation(private, marks, names));
                 match kept.get_mut(private.id.as_str()) {

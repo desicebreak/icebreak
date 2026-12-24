@@ -7,7 +7,7 @@ use std::{rc::Rc, sync::Arc, sync::Weak};
 
 use anyhow::{Context as _, Result};
 use libva::{
-    self, BufferType, COLOUR_STANDARD_BT601, COLOUR_STANDARD_SRGB, Colour, Context, Display, Image,
+    self, BufferType, COLOUR_STANDARD_BT601, COLOUR_STANDARD_SRGB, Colour, Context, Display,
     Picture, ProcPipelineParameterBuffer, Rectangle, Surface, UsageHint, VAEntrypoint, VAProfile,
     VASurfaceID,
 };
@@ -44,6 +44,9 @@ pub struct Converter {
     /// What a camera's self-view is scaled into and read back through,
     /// kept while its size stays.
     preview: Option<((u32, u32), Surface<()>)>,
+    image_formats: Option<Vec<libva::VAImageFormat>>,
+    upload_image: Option<KeptImage>,
+    readback_image: Option<KeptImage>,
     rgba: Vec<u8>,
     pictures: u64,
 }
@@ -72,9 +75,27 @@ impl Converter {
             imported: Vec::new(),
             uploaded: None,
             preview: None,
+            image_formats: None,
+            upload_image: None,
+            readback_image: None,
             rgba: Vec::new(),
             pictures: 0,
         })
+    }
+
+    fn image_format(&mut self, fourcc: u32, missing: &str) -> Result<libva::VAImageFormat> {
+        if self.image_formats.is_none() {
+            self.image_formats = Some(self.display.query_image_formats()?);
+        }
+        self.image_formats
+            .as_ref()
+            .and_then(|formats| {
+                formats
+                    .iter()
+                    .find(|format| format.fourcc == fourcc)
+                    .copied()
+            })
+            .with_context(|| missing.to_owned())
     }
 
     /// `buffer` as a surface, imported the first time it's seen.
@@ -148,50 +169,55 @@ impl Converter {
         let (half_width, half_height) = (width.div_ceil(2), height.div_ceil(2));
         // The format, each plane's bytes a row, rows and stride in the
         // picture, and its colours.
-        let (fourcc, rt_format, planes) = match picture.fourcc {
+        let (fourcc, rt_format, planes_buf, plane_count) = match picture.fourcc {
             DRM_FORMAT_YUYV => (
                 libva::VA_FOURCC_YUY2,
                 libva::VA_RT_FORMAT_YUV422,
-                vec![(width * 2, height, stride)],
+                [(width * 2, height, stride), (0, 0, 0), (0, 0, 0)],
+                1,
             ),
             DRM_FORMAT_NV12 => (
                 libva::VA_FOURCC_NV12,
                 libva::VA_RT_FORMAT_YUV420,
-                vec![
+                [
                     (width, height, stride),
                     (half_width * 2, half_height, stride),
+                    (0, 0, 0),
                 ],
+                2,
             ),
             // Chroma rows half as long as luma's, as V4L2 and PipeWire lay
             // them.
             DRM_FORMAT_YUV420 => (
                 libva::VA_FOURCC_I420,
                 libva::VA_RT_FORMAT_YUV420,
-                vec![
+                [
                     (width, height, stride),
                     (half_width, half_height, stride / 2),
                     (half_width, half_height, stride / 2),
                 ],
+                3,
             ),
             drm => (
                 prime::va_fourcc(drm).context("not a format VA-API reads")?,
                 libva::VA_RT_FORMAT_RGB32,
-                vec![(width * 4, height, stride)],
+                [(width * 4, height, stride), (0, 0, 0), (0, 0, 0)],
+                1,
             ),
         };
+        let planes = &planes_buf[..plane_count];
         // Where each plane starts in the picture's bytes, one after another.
-        let starts: Vec<usize> = planes
-            .iter()
-            .scan(0, |at, &(_, rows, stride)| {
-                let start = *at;
-                *at += stride as usize * rows as usize;
-                Some(start)
-            })
-            .collect();
+        let mut starts_buf = [0usize; 3];
+        let mut at = 0usize;
+        for (slot, &(_, rows, stride)) in starts_buf.iter_mut().zip(planes) {
+            *slot = at;
+            at += stride as usize * rows as usize;
+        }
+        let starts = &starts_buf[..plane_count];
         let short = planes
             .iter()
-            .zip(&starts)
-            .any(|(&(row, rows, stride), start)| {
+            .zip(starts)
+            .any(|(&(row, rows, stride), &start)| {
                 let needed = start + (stride * rows.saturating_sub(1) + row) as usize;
                 stride < row || picture.bytes.len() < needed
             });
@@ -216,19 +242,18 @@ impl Converter {
                 .context("VA-API made no surface to upload to")?;
             self.uploaded = Some((made, surface));
         }
-        let (_, surface) = self.uploaded.as_ref().context("made above")?;
-        let format = self
-            .display
-            .query_image_formats()?
-            .into_iter()
-            .find(|format| format.fourcc == fourcc)
-            .context("VA-API has no image of this format")?;
         let size_of = (picture.width, picture.height);
-        {
-            let mut image = Image::create_from(surface, format, size_of, size_of)?;
-            let (pitches, offsets) = (image.image().pitches, image.image().offsets);
-            let into = image.as_mut();
-            for (plane, (&(row, rows, stride), &start)) in planes.iter().zip(&starts).enumerate() {
+        let mut image = match self.upload_image.take() {
+            Some(kept) if kept.matches(fourcc, size_of) => kept,
+            _ => {
+                let format = self.image_format(fourcc, "VA-API has no image of this format")?;
+                KeptImage::new(&self.display, format, size_of)?
+            }
+        };
+        let (_, surface) = self.uploaded.as_ref().context("made above")?;
+        let written = image.write_to(surface, |va_image, into| {
+            let (pitches, offsets) = (va_image.pitches, va_image.offsets);
+            for (plane, (&(row, rows, stride), &start)) in planes.iter().zip(starts).enumerate() {
                 let row = row as usize;
                 for (y, from) in picture.bytes[start..]
                     .chunks(stride as usize)
@@ -239,8 +264,11 @@ impl Converter {
                     into[at..at + row].copy_from_slice(&from[..row]);
                 }
             }
+        });
+        if written.is_ok() {
+            self.upload_image = Some(image);
         }
-        Ok(())
+        written
     }
 
     /// A small copy of `buffer`, scaled to `size` on the GPU and read back
@@ -303,24 +331,38 @@ impl Converter {
         rgba: &mut Vec<u8>,
     ) -> Result<()> {
         self.process(source, target, size, SRGB)?;
-        let format = self
-            .display
-            .query_image_formats()?
-            .into_iter()
-            .find(|format| format.fourcc == libva::VA_FOURCC_BGRX)
-            .context("VA-API reads back no BGRx")?;
-        let image = Image::create_from(target, format, size, size)?;
-        let (pitch, offset) = (image.image().pitches[0], image.image().offsets[0]);
-        let bytes = image.as_ref();
-        rgba.clear();
-        rgba.reserve(size.0 as usize * size.1 as usize * 4);
-        for y in 0..size.1 {
-            let at = (offset + y * pitch) as usize;
-            for [b, g, r, _] in bytes[at..at + size.0 as usize * 4].as_chunks::<4>().0 {
-                rgba.extend_from_slice(&[*r, *g, *b, 255]);
+        let mut image = match self.readback_image.take() {
+            Some(kept) if kept.matches(libva::VA_FOURCC_BGRX, size) => kept,
+            _ => {
+                let format =
+                    self.image_format(libva::VA_FOURCC_BGRX, "VA-API reads back no BGRx")?;
+                KeptImage::new(&self.display, format, size)?
             }
+        };
+        let read = image.read_from(target, |va_image, bytes| {
+            let (pitch, offset) = (va_image.pitches[0] as usize, va_image.offsets[0] as usize);
+            let row_bytes = size.0 as usize * 4;
+            let total = row_bytes * size.1 as usize;
+            if rgba.len() != total {
+                rgba.resize(total, 0);
+            }
+            for (y, dst_row) in rgba.chunks_exact_mut(row_bytes).enumerate() {
+                let at = offset + y * pitch;
+                let src_row = &bytes[at..at + row_bytes];
+                for (dst, &[b, g, r, _]) in dst_row
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(src_row.as_chunks::<4>().0)
+                {
+                    *dst = [r, g, b, 255];
+                }
+            }
+        });
+        if read.is_ok() {
+            self.readback_image = Some(image);
         }
-        Ok(())
+        read
     }
 
     fn process(
@@ -358,6 +400,140 @@ impl Converter {
             .map_err(|(error, _)| error)
             .context("VA-API didn't finish converting the capture")?;
         Ok(())
+    }
+}
+
+/// Reusable `VAImage` allocation kept across frames of the same format and size.
+/// Unmapped between frames so drivers never see `vaGetImage`/`vaPutImage` on a
+/// mapped buffer.
+struct KeptImage {
+    display: Rc<Display>,
+    image: libva::VAImage,
+    fourcc: u32,
+    size: (u32, u32),
+}
+
+impl KeptImage {
+    fn new(
+        display: &Rc<Display>,
+        mut format: libva::VAImageFormat,
+        size: (u32, u32),
+    ) -> Result<Self> {
+        let fourcc = format.fourcc;
+        let mut image = libva::VAImage::default();
+        // SAFETY: `display.handle()` is live, `format` and `image` are valid
+        // pointers for the duration of the call, and dimensions are checked on
+        // success via `va_ok`.
+        let status = unsafe {
+            libva::vaCreateImage(
+                display.handle(),
+                &mut format,
+                size.0 as i32,
+                size.1 as i32,
+                &mut image,
+            )
+        };
+        va_ok(status, "VA-API could not create image")?;
+        Ok(Self {
+            display: display.clone(),
+            image,
+            fourcc,
+            size,
+        })
+    }
+
+    fn matches(&self, fourcc: u32, size: (u32, u32)) -> bool {
+        self.fourcc == fourcc && self.size == size
+    }
+
+    fn write_to(
+        &mut self,
+        surface: &Surface<()>,
+        fill: impl FnOnce(&libva::VAImage, &mut [u8]),
+    ) -> Result<()> {
+        let dpy = self.display.handle();
+        let mut addr = std::ptr::null_mut();
+        // SAFETY: `dpy` and `self.image.buf` are valid and unmapped.
+        let status = unsafe { libva::vaMapBuffer(dpy, self.image.buf, &mut addr) };
+        va_ok(status, "VA-API could not map upload image")?;
+        // SAFETY: `vaMapBuffer` succeeded for `self.image.data_size` bytes.
+        let bytes = unsafe {
+            std::slice::from_raw_parts_mut(addr.cast::<u8>(), self.image.data_size as usize)
+        };
+        fill(&self.image, bytes);
+        // SAFETY: matches the successful `vaMapBuffer` above.
+        let status = unsafe { libva::vaUnmapBuffer(dpy, self.image.buf) };
+        va_ok(status, "VA-API could not unmap upload image")?;
+        // SAFETY: `dpy`, `surface.id()`, and `self.image.image_id` are valid,
+        // and the image buffer has been unmapped.
+        let status = unsafe {
+            libva::vaPutImage(
+                dpy,
+                surface.id(),
+                self.image.image_id,
+                0,
+                0,
+                self.size.0,
+                self.size.1,
+                0,
+                0,
+                self.size.0,
+                self.size.1,
+            )
+        };
+        va_ok(status, "VA-API could not upload image")
+    }
+
+    fn read_from(
+        &mut self,
+        surface: &Surface<()>,
+        read: impl FnOnce(&libva::VAImage, &[u8]),
+    ) -> Result<()> {
+        let dpy = self.display.handle();
+        // SAFETY: `dpy`, `surface.id()`, and `self.image.image_id` are valid
+        // and the image buffer is unmapped.
+        let status = unsafe {
+            libva::vaGetImage(
+                dpy,
+                surface.id(),
+                0,
+                0,
+                self.size.0,
+                self.size.1,
+                self.image.image_id,
+            )
+        };
+        va_ok(status, "VA-API could not read image")?;
+        let mut addr = std::ptr::null_mut();
+        // SAFETY: `dpy` and `self.image.buf` are valid and unmapped.
+        let status = unsafe { libva::vaMapBuffer(dpy, self.image.buf, &mut addr) };
+        va_ok(status, "VA-API could not map readback image")?;
+        // SAFETY: `vaMapBuffer` succeeded for `self.image.data_size` bytes.
+        let bytes =
+            unsafe { std::slice::from_raw_parts(addr.cast::<u8>(), self.image.data_size as usize) };
+        read(&self.image, bytes);
+        // SAFETY: matches the successful `vaMapBuffer` above.
+        let status = unsafe { libva::vaUnmapBuffer(dpy, self.image.buf) };
+        va_ok(status, "VA-API could not unmap readback image")
+    }
+}
+
+impl Drop for KeptImage {
+    fn drop(&mut self) {
+        // SAFETY: `self.image` was created on `self.display` and is unmapped.
+        unsafe {
+            libva::vaDestroyImage(self.display.handle(), self.image.image_id);
+        }
+    }
+}
+
+fn va_ok(code: libva::VAStatus, what: &str) -> Result<()> {
+    if code as u32 == libva::VA_STATUS_SUCCESS {
+        Ok(())
+    } else {
+        // SAFETY: `vaErrorStr` returns a static null-terminated C string.
+        let message = unsafe { std::ffi::CStr::from_ptr(libva::vaErrorStr(code)) };
+        anyhow::bail!("{what}: {}", message.to_string_lossy());
     }
 }
 

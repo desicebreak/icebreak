@@ -273,7 +273,7 @@ pub struct Snapshot {
     /// The folders in the account's server list. Their servers sit together
     /// in [`Self::servers`], in the folder's order.
     #[serde(default)]
-    pub folders: Vec<settings::Folder>,
+    pub folders: Arc<[settings::Folder]>,
     /// Shared until the account's Favorites change, including empty updates.
     #[serde(default)]
     pub favorites: Arc<crate::favorites::Favorites>,
@@ -338,7 +338,7 @@ pub struct Snapshot {
     pub friend_requests: Arc<[FriendRequest]>,
     /// Who is in each voice channel, by channel id and then by name.
     #[serde(skip)]
-    pub voice: HashMap<String, Vec<VoiceMember>>,
+    pub voice: VoiceStates,
     /// When each busy server voice channel's session started, in Unix
     /// seconds, by channel id, as Discord says: the time its first person
     /// joined, which a channel's row counts from.
@@ -355,6 +355,55 @@ pub struct Snapshot {
     /// Who is who, as the service knows them; see [`SharedNames`].
     #[serde(skip)]
     pub names: SharedNames,
+}
+
+/// Who is in each voice channel, by channel id and then by name, shared
+/// across snapshots via [`Arc`] while voice membership is unchanged.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct VoiceStates(Arc<HashMap<String, Vec<VoiceMember>>>);
+
+impl VoiceStates {
+    /// Wraps a voice-channel map for shared ownership across snapshots.
+    pub fn new(states: HashMap<String, Vec<VoiceMember>>) -> Self {
+        Self(Arc::new(states))
+    }
+
+    /// Whether two voice maps share the exact same underlying allocation.
+    pub fn ptr_eq(this: &Self, other: &Self) -> bool {
+        Arc::ptr_eq(&this.0, &other.0)
+    }
+}
+
+impl std::ops::Deref for VoiceStates {
+    type Target = HashMap<String, Vec<VoiceMember>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for VoiceStates {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+impl From<HashMap<String, Vec<VoiceMember>>> for VoiceStates {
+    fn from(states: HashMap<String, Vec<VoiceMember>>) -> Self {
+        Self(Arc::new(states))
+    }
+}
+
+impl From<Arc<HashMap<String, Vec<VoiceMember>>>> for VoiceStates {
+    fn from(states: Arc<HashMap<String, Vec<VoiceMember>>>) -> Self {
+        Self(states)
+    }
+}
+
+impl<const N: usize> From<[(String, Vec<VoiceMember>); N]> for VoiceStates {
+    fn from(entries: [(String, Vec<VoiceMember>); N]) -> Self {
+        Self(Arc::new(HashMap::from(entries)))
+    }
 }
 
 /// The service's [`Names`], shared with each snapshot rather than copied

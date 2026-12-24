@@ -22,7 +22,7 @@ mod submit;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use submit::submit_empty_drain;
+pub(crate) use submit::{PendingUploadBatch, submit_empty_drain};
 pub use submit::{VulkanQueue, VulkanQueueWait};
 
 /// Cycle-free raw GPU handle kept alive until its submission serial finishes on the GPU (P1-4).
@@ -34,6 +34,7 @@ pub enum RetainedObject {
     Buffer { raw: vk::Buffer, allocation: Option<VulkanAllocation> },
     Image { raw: vk::Image, allocation: Option<VulkanAllocation> },
     ImageView(vk::ImageView),
+    Framebuffer(vk::Framebuffer),
     Sampler(vk::Sampler),
     DescriptorSet { pool_id: u64, set: vk::DescriptorSet },
     Pipeline(vk::Pipeline),
@@ -59,6 +60,27 @@ impl RetainedResources {
         } else {
             self.entries.push_back((serial, resources));
         }
+    }
+
+    /// Appends a single object for `serial`, merging into an existing batch for the same serial
+    /// when present to avoid allocating a single-element `Vec` on every drop.
+    pub(crate) fn push_one(&mut self, serial: u64, obj: RetainedObject) {
+        if let Some((last, batch)) = self.entries.back_mut() {
+            if *last == serial {
+                batch.push(obj);
+                return;
+            }
+            if serial < *last {
+                let idx = self.entries.partition_point(|&(s, _)| s <= serial);
+                if idx > 0 && self.entries[idx - 1].0 == serial {
+                    self.entries[idx - 1].1.push(obj);
+                } else {
+                    self.entries.insert(idx, (serial, vec![obj]));
+                }
+                return;
+            }
+        }
+        self.entries.push_back((serial, vec![obj]));
     }
 
     pub(crate) fn push_deferred(&mut self, obj: RetainedObject) { self.deferred.push(obj); }
@@ -264,7 +286,7 @@ impl VulkanSync {
     /// outside the mutex if `serial` already completed or device is lost).
     pub(crate) fn retire_at(&self, shared: &VulkanDeviceShared, serial: u64, obj: RetainedObject) {
         if serial == 0 || shared.is_hardware_lost() {
-            release_retained(shared, vec![obj]);
+            release_one_retained(shared, obj);
             return;
         }
         let immediate = {
@@ -274,12 +296,12 @@ impl VulkanSync {
                     .then(|| self.callback_retires.begin(serial));
                 Some((obj, guard))
             } else {
-                state.retained.push(serial, vec![obj]);
+                state.retained.push_one(serial, obj);
                 None
             }
         };
         if let Some((item, _guard)) = immediate {
-            release_retained(shared, vec![item]);
+            release_one_retained(shared, item);
         }
     }
 
@@ -446,7 +468,7 @@ impl VulkanSync {
 
     /// Keeps `obj` queued without immediate destruction until a confirmed idle drain or device teardown.
     pub(crate) fn defer_retire(&self, shared: &VulkanDeviceShared, obj: RetainedObject) {
-        if shared.is_hardware_lost() { release_retained(shared, vec![obj]); return; }
+        if shared.is_hardware_lost() { release_one_retained(shared, obj); return; }
         lock_unpoison(&self.state).retained.push_deferred(obj);
     }
 
@@ -552,49 +574,58 @@ enum WaitTarget {
     Fences(FenceWaitGuard),
 }
 
+/// Drops or recycles a single cycle-free `RetainedObject` strictly outside any sync or pool mutex.
+pub(crate) fn release_one_retained(shared: &VulkanDeviceShared, item: RetainedObject) {
+    match item {
+        RetainedObject::CommandPool(pool) => shared.recycle_command_pool(pool),
+        RetainedObject::UploadSlabPin(slab) => shared.upload_ring.unpin_slab(&shared.raw, &shared.allocator, &slab),
+        RetainedObject::Buffer { raw, allocation } => {
+            // SAFETY: submission using `raw` has completed (or device is lost).
+            unsafe { shared.raw.destroy_buffer(raw) };
+            // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
+            if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
+        }
+        RetainedObject::Image { raw, allocation } => {
+            // SAFETY: submission using `raw` has completed (or device is lost).
+            unsafe { shared.raw.destroy_image(raw) };
+            // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
+            if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
+        }
+        RetainedObject::ImageView(view) => {
+            // SAFETY: submission using `view` has completed.
+            unsafe { shared.raw.destroy_image_view(view) };
+        }
+        RetainedObject::Framebuffer(fb) => {
+            // SAFETY: submission using `fb` has completed.
+            unsafe { shared.raw.destroy_framebuffer(fb) };
+        }
+        RetainedObject::Sampler(sampler) => {
+            // SAFETY: submission using `sampler` has completed.
+            unsafe { shared.raw.destroy_sampler(sampler) };
+        }
+        RetainedObject::DescriptorSet { pool_id, set } => {
+            shared.descriptor_arena.free(&shared.raw, pool_id, set);
+        }
+        RetainedObject::Pipeline(pipe) => {
+            // SAFETY: submission using `pipe` has completed.
+            unsafe { shared.raw.destroy_pipeline(pipe) };
+        }
+        RetainedObject::Semaphore(sem) => {
+            // SAFETY: submission using `sem` has completed.
+            unsafe { shared.raw.destroy_semaphore(sem) };
+        }
+        RetainedObject::QueryPool(qp) => {
+            // SAFETY: submission using `qp` has completed.
+            unsafe { shared.raw.destroy_query_pool(qp) };
+        }
+        RetainedObject::SwapchainGen(retired) => retired.destroy(shared),
+        RetainedObject::Callback(cb) => cb(),
+    }
+}
+
 /// Drops or recycles cycle-free `RetainedObject`s strictly outside any sync or pool mutex.
 pub(crate) fn release_retained(shared: &VulkanDeviceShared, resources: Vec<RetainedObject>) {
     for item in resources {
-        match item {
-            RetainedObject::CommandPool(pool) => shared.recycle_command_pool(pool),
-            RetainedObject::UploadSlabPin(slab) => shared.upload_ring.unpin_slab(&shared.raw, &shared.allocator, &slab),
-            RetainedObject::Buffer { raw, allocation } => {
-                // SAFETY: submission using `raw` has completed (or device is lost).
-                unsafe { shared.raw.destroy_buffer(raw) };
-                // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
-                if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
-            }
-            RetainedObject::Image { raw, allocation } => {
-                // SAFETY: submission using `raw` has completed (or device is lost).
-                unsafe { shared.raw.destroy_image(raw) };
-                // SAFETY: `alloc` belongs to `shared.allocator` on live `shared.raw`.
-                if let Some(alloc) = allocation { unsafe { shared.allocator.free(&shared.raw, alloc) }; }
-            }
-            RetainedObject::ImageView(view) => {
-                // SAFETY: submission using `view` has completed.
-                unsafe { shared.raw.destroy_image_view(view) };
-            }
-            RetainedObject::Sampler(sampler) => {
-                // SAFETY: submission using `sampler` has completed.
-                unsafe { shared.raw.destroy_sampler(sampler) };
-            }
-            RetainedObject::DescriptorSet { pool_id, set } => {
-                shared.descriptor_arena.free(&shared.raw, pool_id, set);
-            }
-            RetainedObject::Pipeline(pipe) => {
-                // SAFETY: submission using `pipe` has completed.
-                unsafe { shared.raw.destroy_pipeline(pipe) };
-            }
-            RetainedObject::Semaphore(sem) => {
-                // SAFETY: submission using `sem` has completed.
-                unsafe { shared.raw.destroy_semaphore(sem) };
-            }
-            RetainedObject::QueryPool(qp) => {
-                // SAFETY: submission using `qp` has completed.
-                unsafe { shared.raw.destroy_query_pool(qp) };
-            }
-            RetainedObject::SwapchainGen(retired) => retired.destroy(shared),
-            RetainedObject::Callback(cb) => cb(),
-        }
+        release_one_retained(shared, item);
     }
 }

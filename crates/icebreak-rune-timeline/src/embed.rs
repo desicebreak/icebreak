@@ -14,7 +14,51 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
+pub(crate) fn group_attachments(
+    attachments: &[icebreak_model::chat::Attachment],
+    embeds: usize,
+) -> Vec<(Vec<usize>, Option<usize>)> {
+    let mut grouped = vec![(Vec::new(), None); embeds];
+    for (i, file) in attachments.iter().enumerate() {
+        match file.placement {
+            Placement::Embed(at) => {
+                if let Some((files, _)) = grouped.get_mut(at) {
+                    files.push(i);
+                }
+            }
+            Placement::Thumbnail(at) => {
+                if let Some((_, thumbnail)) = grouped.get_mut(at) {
+                    *thumbnail = Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    grouped
+}
+
 pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> El {
+    view_inner(w, message, index, embed, None)
+}
+
+pub(crate) fn view_grouped(
+    w: &Window,
+    message: &ChatMessage,
+    index: usize,
+    embed: &Embed,
+    files: &[usize],
+    thumbnail: Option<usize>,
+) -> El {
+    view_inner(w, message, index, embed, Some((files, thumbnail)))
+}
+
+fn view_inner(
+    w: &Window,
+    message: &ChatMessage,
+    index: usize,
+    embed: &Embed,
+    precomputed: Option<(&[usize], Option<usize>)>,
+) -> El {
     let look = &w.look;
     let key = format!("embed/{}/{index}", message.item);
     let mut card = col().grow(1.0).shrink().min_w(0.0).padding(12.0).gap(6.0);
@@ -84,12 +128,16 @@ pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> E
         card = card.child(line);
     }
     let mut thumbnail = None;
-    for (i, file) in message.attachments.iter().enumerate() {
-        match file.placement {
-            Placement::Embed(at) if at == index => {
-                card = card.child(attachment::view(w, &message.item, i, file));
+    match precomputed {
+        Some((files, thumb_index)) => {
+            for &i in files {
+                if let Some(file) = message.attachments.get(i) {
+                    card = card.child(attachment::view(w, &message.item, i, file));
+                }
             }
-            Placement::Thumbnail(at) if at == index => {
+            if let Some(i) = thumb_index
+                && let Some(file) = message.attachments.get(i)
+            {
                 thumbnail = Some(col().w(92.0).padding(6.0).child(attachment::view(
                     w,
                     &message.item,
@@ -97,7 +145,24 @@ pub fn view(w: &Window, message: &ChatMessage, index: usize, embed: &Embed) -> E
                     file,
                 )));
             }
-            _ => {}
+        }
+        None => {
+            for (i, file) in message.attachments.iter().enumerate() {
+                match file.placement {
+                    Placement::Embed(at) if at == index => {
+                        card = card.child(attachment::view(w, &message.item, i, file));
+                    }
+                    Placement::Thumbnail(at) if at == index => {
+                        thumbnail = Some(col().w(92.0).padding(6.0).child(attachment::view(
+                            w,
+                            &message.item,
+                            i,
+                            file,
+                        )));
+                    }
+                    _ => {}
+                }
+            }
         }
     }
     if !embed.footer.is_empty() {

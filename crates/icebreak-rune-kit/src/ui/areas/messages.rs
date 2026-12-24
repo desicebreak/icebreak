@@ -1,5 +1,7 @@
 //! State the window keeps between frames for `area/messages`.
 
+use std::sync::Arc;
+
 use crate::ui::media_menu;
 use crate::ui::message_menu;
 use rune::TextEdit;
@@ -8,7 +10,9 @@ use rune::TextEdit;
 #[derive(Default)]
 pub struct Ui {
     /// The desktop row under the pointer and its three quick reactions.
-    pub hovered: Option<(String, Vec<crate::ui::message_quick::Quick>)>,
+    pub hovered: Option<(String, Arc<[crate::ui::message_quick::Quick]>)>,
+    /// Cached quick reactions for the currently selected room.
+    pub quick_cache: Option<(String, Arc<[crate::ui::message_quick::Quick]>)>,
     /// The message menu, while it's open.
     pub menu: Option<message_menu::Menu>,
     /// The menu of a picture or video, while it's open.

@@ -42,7 +42,7 @@ use matrix_sdk_ui::{
     timeline::{
         AttachmentConfig, AttachmentSource, EventSendState, EventTimelineItem, MsgLikeKind,
         SendTarget, Timeline, TimelineBuilder, TimelineDetails, TimelineEventFocusThreadMode,
-        TimelineEventItemId, TimelineFocus, TimelineItemContent,
+        TimelineEventItemId, TimelineFocus, TimelineItem, TimelineItemContent,
     },
 };
 use tokio::{
@@ -82,6 +82,8 @@ use crate::{
 const MAX_ATTACHMENT_BYTES: u64 = 50 * 1024 * 1024;
 /// How long a recoverable send failure pauses a room's queue before Icebreak retries.
 const QUEUE_RETRY: Duration = Duration::from_secs(10);
+/// How long bursts of room-list updates coalesce before rebuilding [`room_index`].
+const ROOMS_DEBOUNCE: Duration = Duration::from_millis(60);
 /// How many events a page of earlier history asks the homeserver for.
 const HISTORY_PAGE: u16 = 30;
 
@@ -98,6 +100,9 @@ struct OpenRoom {
     pictures: HashMap<String, Option<Arc<Picture>>>,
     requested: HashSet<String>,
     visible: HashSet<String>,
+    /// Rendered messages keyed by timeline item `unique_id`, reused across updates
+    /// when the underlying SDK [`TimelineItem`] and image preview state are unchanged.
+    rendered: HashMap<String, CachedRow>,
     // Dropping the set when the room closes cancels its downloads and requests.
     tasks: JoinSet<()>,
     /// The member list being read; a newer membership change replaces it.
@@ -159,6 +164,7 @@ impl OpenRoom {
         self.timeline = Arc::new(timeline);
         self.focused = focused;
         self.start = false;
+        self.rendered.clear();
         true
     }
 }
@@ -210,6 +216,8 @@ pub struct Matrix {
     trusted: bool,
     queue_errors: broadcast::Receiver<SendQueueRoomError>,
     queue_retry: Option<Instant>,
+    /// Coalesced deadline for rebuilding [`room_index`] after room/space updates.
+    rooms_refresh_at: Option<Instant>,
     // The SDK's room list stream borrows the client, so a task forwards it.
     rooms_changes: UnboundedReceiver<()>,
     _rooms_task: AbortOnDrop,

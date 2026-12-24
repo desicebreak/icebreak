@@ -55,10 +55,15 @@ fn destination_of(url: &Url) -> Option<Destination> {
                 return None;
             }
             let registrable = registrable(&host);
-            let (unicode, result) = idna::domain_to_unicode(&host);
-            // A name `idna` can't decode back is odd enough to flag.
-            let mixed = result.is_err() || unicode.split('.').any(mixes_alphabets);
-            let unicode = (!mixed && unicode != host).then_some(unicode);
+            let (mixed, unicode) = if host.is_ascii() && !host.contains("xn--") {
+                (false, None)
+            } else {
+                let (unicode, result) = idna::domain_to_unicode(&host);
+                // A name `idna` can't decode back is odd enough to flag.
+                let mixed = result.is_err() || unicode.split('.').any(mixes_alphabets);
+                let unicode = (!mixed && unicode != host).then_some(unicode);
+                (mixed, unicode)
+            };
             (host, registrable, mixed, unicode)
         }
         Host::Ipv4(address) => (address.to_string(), Some(address.to_string()), false, None),
@@ -89,25 +94,34 @@ fn registrable(host: &str) -> Option<String> {
 /// writing count as one, and as the only one that may mix with Latin letters,
 /// as in Unicode's "highly restrictive" profile (UTS 39).
 fn mixes_alphabets(label: &str) -> bool {
+    if label.is_ascii() {
+        return false;
+    }
     let scripts = CodePointMapData::<Script>::new();
-    let mut found: Vec<Script> = Vec::with_capacity(2);
+    let mut first = None;
+    let mut second = None;
     for character in label.chars() {
         let script = match scripts.get(character) {
             Script::Common | Script::Inherited | Script::Unknown => continue,
             Script::Hiragana | Script::Katakana | Script::Bopomofo | Script::Hangul => Script::Han,
             script => script,
         };
-        if !found.contains(&script) {
-            found.push(script);
+        if first.is_none() {
+            first = Some(script);
+        } else if first == Some(script) {
+            continue;
+        } else if second.is_none() {
+            second = Some(script);
+        } else if second != Some(script) {
+            return true;
         }
     }
-    match found.as_slice() {
-        [] | [_] => false,
-        [first, second] => !matches!(
-            (*first, *second),
+    match (first, second) {
+        (Some(first), Some(second)) => !matches!(
+            (first, second),
             (Script::Latin, Script::Han) | (Script::Han, Script::Latin)
         ),
-        _ => true,
+        _ => false,
     }
 }
 

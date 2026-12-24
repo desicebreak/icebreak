@@ -11,11 +11,17 @@ struct SwizzlePipelines {
     opaque: rune_gpu::RenderPipeline,
 }
 
+struct ScratchCache {
+    size: [u32; 2],
+    texture: rune_gpu::Texture,
+    bind_group: rune_gpu::BindGroup,
+}
+
 #[derive(Default)]
 pub(super) struct PostProcess {
     alpha_pipelines: Vec<(rune_gpu::TextureFormat, rune_gpu::RenderPipeline)>,
     swizzle: Option<SwizzlePipelines>,
-    scratch: Option<([u32; 2], rune_gpu::Texture)>,
+    scratch: Option<ScratchCache>,
 }
 
 impl PostProcess {
@@ -25,14 +31,22 @@ impl PostProcess {
         device: &rune_gpu::Device,
         encoder: &mut rune_gpu::CommandEncoder,
         target: &rune_gpu::Texture,
+        target_view: Option<&rune_gpu::TextureView>,
         format: rune_gpu::TextureFormat,
     ) {
         let idx = self.ensure_alpha_pipeline(device, format);
-        let dst_view = target.create_view(&Default::default());
+        let owned_view;
+        let dst_view = match target_view {
+            Some(v) => v,
+            None => {
+                owned_view = target.create_view(&Default::default());
+                &owned_view
+            }
+        };
         let mut pass = encoder.begin_render_pass(&rune_gpu::RenderPassDescriptor {
             label: Some("dmabuf alpha fill"),
             color_attachments: &[Some(rune_gpu::RenderPassColorAttachment {
-                view: &dst_view,
+                view: dst_view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: rune_gpu::Operations { load: rune_gpu::LoadOp::Load, store: rune_gpu::StoreOp::Store },
@@ -45,36 +59,40 @@ impl PostProcess {
 
     /// Copies raw 32-bit `A2R10G10B10` texels from `source` into a reusable `Rgb10a2Unorm` scratch
     /// texture, then swaps R and B into `target` (forcing alpha to `1.0` when `opaque` is true).
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn copy_swap_rb_10bit(
         &mut self,
         device: &rune_gpu::Device,
         encoder: &mut rune_gpu::CommandEncoder,
         source: &rune_gpu::Texture,
         target: &rune_gpu::Texture,
+        target_view: Option<&rune_gpu::TextureView>,
         size: [u32; 2],
         opaque: bool,
     ) {
         self.ensure_swizzle_pipelines(device);
-        let scratch = self.acquire_scratch(device, size);
-        let extent = rune_gpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 };
-        encoder.copy_texture_to_texture(source.as_image_copy(), scratch.as_image_copy(), extent);
-        let Some(swizzle) = self.swizzle.as_ref() else {
+        self.ensure_scratch(device, size);
+        let (Some(swizzle), Some(scratch)) = (self.swizzle.as_ref(), self.scratch.as_ref()) else {
             return;
         };
-        let src_view = scratch.create_view(&Default::default());
-        let dst_view = target.create_view(&Default::default());
-        let bind = device.create_bind_group(&rune_gpu::BindGroupDescriptor {
-            label: Some("dmabuf swap rb"),
-            layout: &swizzle.layout,
-            entries: &[rune_gpu::BindGroupEntry {
-                binding: 0,
-                resource: rune_gpu::BindingResource::TextureView(&src_view),
-            }],
-        });
+        let extent = rune_gpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 };
+        encoder.copy_texture_to_texture(
+            source.as_image_copy(),
+            scratch.texture.as_image_copy(),
+            extent,
+        );
+        let owned_view;
+        let dst_view = match target_view {
+            Some(v) => v,
+            None => {
+                owned_view = target.create_view(&Default::default());
+                &owned_view
+            }
+        };
         let mut pass = encoder.begin_render_pass(&rune_gpu::RenderPassDescriptor {
             label: Some("dmabuf swap rb"),
             color_attachments: &[Some(rune_gpu::RenderPassColorAttachment {
-                view: &dst_view,
+                view: dst_view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: rune_gpu::Operations {
@@ -85,7 +103,7 @@ impl PostProcess {
             ..Default::default()
         });
         pass.set_pipeline(if opaque { &swizzle.opaque } else { &swizzle.alpha });
-        pass.set_bind_group(0, &bind, &[]);
+        pass.set_bind_group(0, &scratch.bind_group, &[]);
         pass.draw(0..3, 0..1);
     }
 
@@ -193,16 +211,25 @@ impl PostProcess {
         });
     }
 
-    fn acquire_scratch(&mut self, device: &rune_gpu::Device, size: [u32; 2]) -> rune_gpu::Texture {
-        if let Some((cached, tex)) = &self.scratch
-            && *cached == size
-        {
-            return tex.clone();
+    fn ensure_scratch(&mut self, device: &rune_gpu::Device, size: [u32; 2]) {
+        if self.scratch.as_ref().is_some_and(|s| s.size == size) {
+            return;
         }
+        let Some(swizzle) = self.swizzle.as_ref() else {
+            return;
+        };
         let mut desc = pipeline::descriptor(size[0], size[1], rune_gpu::TextureFormat::Rgb10a2Unorm);
         desc.usage |= rune_gpu::TextureUsages::COPY_DST;
-        let tex = device.create_texture(&desc);
-        self.scratch = Some((size, tex.clone()));
-        tex
+        let texture = device.create_texture(&desc);
+        let src_view = texture.create_view(&Default::default());
+        let bind_group = device.create_bind_group(&rune_gpu::BindGroupDescriptor {
+            label: Some("dmabuf swap rb"),
+            layout: &swizzle.layout,
+            entries: &[rune_gpu::BindGroupEntry {
+                binding: 0,
+                resource: rune_gpu::BindingResource::TextureView(&src_view),
+            }],
+        });
+        self.scratch = Some(ScratchCache { size, texture, bind_group });
     }
 }

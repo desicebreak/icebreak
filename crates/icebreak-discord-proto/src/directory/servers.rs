@@ -294,7 +294,7 @@ impl Servers for Snapshot {
             .iter()
             .filter(|channel| voice || (channel.forum.is_none() && !channel.announcement))
             .collect();
-        found.sort_by_key(|channel| (channel.position, channel.id.clone()));
+        found.sort_by_key(|channel| (channel.position, channel.id.as_str()));
         found
             .into_iter()
             .map(|channel| (channel.id.clone(), channel.name.clone()))

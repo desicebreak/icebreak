@@ -168,18 +168,30 @@ impl Views {
 /// The list before when `now` holds the same items, else `now` as a list.
 fn shared<'a, T: 'a>(
     before: Option<&Arc<[Arc<T>]>>,
-    now: impl Iterator<Item = &'a Arc<T>> + Clone,
+    mut now: impl Iterator<Item = &'a Arc<T>>,
 ) -> Arc<[Arc<T>]> {
-    if let Some(before) = before
-        && before.len() == now.clone().count()
-        && before
-            .iter()
-            .zip(now.clone())
-            .all(|(a, b)| Arc::ptr_eq(a, b))
-    {
-        return before.clone();
+    let Some(before) = before else {
+        return now.cloned().collect();
+    };
+    let mut index = 0;
+    while let Some(item) = now.next() {
+        if let Some(prev) = before.get(index)
+            && Arc::ptr_eq(prev, item)
+        {
+            index += 1;
+            continue;
+        }
+        let mut items = Vec::with_capacity(before.len().max(index + 1));
+        items.extend(before[..index].iter().cloned());
+        items.push(item.clone());
+        items.extend(now.cloned());
+        return items.into();
     }
-    now.cloned().collect()
+    if index == before.len() {
+        before.clone()
+    } else {
+        before[..index].iter().cloned().collect()
+    }
 }
 
 /// What changed in the servers since `earlier`: their categories and
@@ -194,20 +206,39 @@ fn changes(earlier: Option<&Snapshot>, now: &Snapshot) -> ViewChanges {
             privacy: true,
         };
     };
-    let servers = |same: fn(&MarkedServer, &MarkedServer) -> bool| {
-        now.servers.len() != earlier.servers.len()
-            || now
-                .servers
-                .iter()
-                .zip(&earlier.servers)
-                .any(|(now, then)| now.id != then.id || !same(now, then))
-    };
+    let len_diff = now.servers.len() != earlier.servers.len();
+    let mut categories = len_diff;
+    let mut emoji = len_diff;
+    let mut stickers = len_diff;
+    if !len_diff {
+        for (now, then) in now.servers.iter().zip(&earlier.servers) {
+            if now.id != then.id {
+                categories = true;
+                emoji = true;
+                stickers = true;
+                break;
+            }
+            if !categories
+                && (!Arc::ptr_eq(&now.categories, &then.categories)
+                    || !Arc::ptr_eq(&now.roles, &then.roles))
+            {
+                categories = true;
+            }
+            if !emoji && !Arc::ptr_eq(&now.emojis, &then.emojis) {
+                emoji = true;
+            }
+            if !stickers && !Arc::ptr_eq(&now.stickers, &then.stickers) {
+                stickers = true;
+            }
+            if categories && emoji && stickers {
+                break;
+            }
+        }
+    }
     ViewChanges {
-        categories: servers(|a, b| {
-            Arc::ptr_eq(&a.categories, &b.categories) && Arc::ptr_eq(&a.roles, &b.roles)
-        }),
-        emoji: servers(|a, b| Arc::ptr_eq(&a.emojis, &b.emojis)),
-        stickers: servers(|a, b| Arc::ptr_eq(&a.stickers, &b.stickers)),
+        categories,
+        emoji,
+        stickers,
         privacy: !Arc::ptr_eq(&earlier.privacy, &now.privacy),
     }
 }

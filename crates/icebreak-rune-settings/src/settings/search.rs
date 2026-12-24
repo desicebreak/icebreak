@@ -87,33 +87,81 @@ pub(super) fn field(w: &Window) -> El {
         )
 }
 
+struct CachedSearch {
+    query: String,
+    language: i18n::Language,
+    places: Vec<usize>,
+    entries: Vec<usize>,
+}
+
+thread_local! {
+    static SEARCH_CACHE: std::cell::RefCell<Option<CachedSearch>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_cached<R>(query: &str, f: impl FnOnce(&CachedSearch) -> R) -> R {
+    let language = i18n::language();
+    SEARCH_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let fresh = slot
+            .as_ref()
+            .is_some_and(|cached| cached.query == query && cached.language == language);
+        if !fresh {
+            let words = catalog::search_words(query);
+            let places = catalog::PLACES
+                .iter()
+                .enumerate()
+                .filter_map(|(i, place)| catalog::place_matches(place, &words).then_some(i))
+                .collect();
+            let entries = catalog::CATALOG
+                .iter()
+                .enumerate()
+                .filter_map(|(i, entry)| catalog::entry_matches(entry, &words).then_some(i))
+                .collect();
+            *slot = Some(CachedSearch {
+                query: query.to_owned(),
+                language,
+                places,
+                entries,
+            });
+        }
+        f(slot.as_ref().expect("search cache populated"))
+    })
+}
+
 /// The sections the list shows: under each group's name, or while
 /// searching, only those a search names or finds something on.
 pub(super) fn sections(w: &Window, nav: &mut Vec<El>, row_of: impl Fn(Section, bool) -> El) {
     let look = &w.look;
     let query = query(w);
-    let lower = query.to_lowercase();
-    for (group, sections) in GROUPS {
-        if query.is_empty() {
+    if query.is_empty() {
+        for (group, sections) in GROUPS {
             if !nav.is_empty() {
                 nav.push(sheet::nav_divider(look));
             }
             nav.push(sheet::nav_heading(look, tr(group)));
-        }
-        for &section in sections {
-            if !section.shown(w) {
-                continue;
+            for &section in sections {
+                if section.shown(w) {
+                    nav.push(row_of(section, w.settings.section == section));
+                }
             }
-            let named = section.label().to_lowercase().contains(&lower);
-            if !query.is_empty() && !named && !finds(w, section, query) {
-                continue;
-            }
-            nav.push(row_of(
-                section,
-                query.is_empty() && w.settings.section == section,
-            ));
         }
+        return;
     }
+    let lower = query.to_lowercase();
+    with_cached(query, |cached| {
+        for (_, sections) in GROUPS {
+            for &section in sections {
+                if !section.shown(w) {
+                    continue;
+                }
+                let named = catalog::contains_lower(section.label(), &lower);
+                if !named && !finds_cached(w, section, cached) {
+                    continue;
+                }
+                nav.push(row_of(section, false));
+            }
+        }
+    });
 }
 
 /// Whether `key` has a row on this desktop and account, which a search
@@ -165,61 +213,70 @@ fn has_place(w: &Window, place: &Place) -> bool {
     place.section.shown(w) && (!place.linked || (state.discord().linked && !state.preview))
 }
 
-fn finds(w: &Window, section: Section, query: &str) -> bool {
-    catalog::found(query).any(|entry| entry.card.section() == section && offers(w, entry.key))
-        || catalog::places(query).any(|(_, place)| place.section == section && has_place(w, place))
+fn finds_cached(w: &Window, section: Section, cached: &CachedSearch) -> bool {
+    cached.entries.iter().any(|&i| {
+        let entry = &catalog::CATALOG[i];
+        entry.card.section() == section && offers(w, entry.key)
+    }) || cached.places.iter().any(|&i| {
+        let place = &catalog::PLACES[i];
+        place.section == section && has_place(w, place)
+    })
 }
 
 /// What a search found, under the pages it's on.
 pub(super) fn page(w: &Window) -> El {
     let look = &w.look;
     let query = query(w);
-    let mut page = col().key("settings/results").w_full().gap(16.0);
-    let mut any = false;
-    for section in GROUPS.iter().flat_map(|(_, sections)| sections.iter()) {
-        let mut rows = Vec::new();
-        for (index, place) in catalog::places(query) {
-            if place.section != *section || !has_place(w, place) {
-                continue;
+    with_cached(query, |cached| {
+        let mut page = col().key("settings/results").w_full().gap(16.0);
+        let mut any = false;
+        for section in GROUPS.iter().flat_map(|(_, sections)| sections.iter()) {
+            let mut rows = Vec::new();
+            for &index in &cached.places {
+                let place = &catalog::PLACES[index];
+                if place.section != *section || !has_place(w, place) {
+                    continue;
+                }
+                rows.push(result(
+                    w,
+                    &format!("settings/place/{index}"),
+                    tr(place.label),
+                    tr(place.hint),
+                    None,
+                    move |w| open_place(w, index),
+                ));
             }
-            rows.push(result(
-                w,
-                &format!("settings/place/{index}"),
-                tr(place.label),
-                tr(place.hint),
-                None,
-                move |w| open_place(w, index),
-            ));
-        }
-        for entry in catalog::found(query) {
-            if entry.card.section() != *section || !offers(w, entry.key) {
-                continue;
+            for &index in &cached.entries {
+                let entry = &catalog::CATALOG[index];
+                if entry.card.section() != *section || !offers(w, entry.key) {
+                    continue;
+                }
+                let key = entry.key;
+                rows.push(result(
+                    w,
+                    &format!("settings/found/{key:?}"),
+                    tr(entry.label),
+                    tr(entry.hint),
+                    Some(tr(entry.card.title())),
+                    move |w| jump(w, key),
+                ));
             }
-            let key = entry.key;
-            rows.push(result(
-                w,
-                &format!("settings/found/{key:?}"),
-                tr(entry.label),
-                tr(entry.hint),
-                Some(tr(entry.card.title())),
-                move |w| jump(w, key),
-            ));
+            if !rows.is_empty() {
+                any = true;
+                page = page.child(form::titled(w, section.label(), rows));
+            }
         }
-        if !rows.is_empty() {
-            any = true;
-            page = page.child(form::titled(w, section.label(), rows));
+        if !any {
+            page = page.child(
+                text(i18n::fill(tr("No settings match \"{}\"."), &[&query]))
+                    .font(type_::ROW)
+                    .color(look.muted)
+                    .w_full()
+                    .wrap(),
+            );
         }
-    }
-    if !any {
-        page = page.child(
-            text(i18n::fill(tr("No settings match \"{}\"."), &[&query]))
-                .font(type_::ROW)
-                .color(look.muted)
-                .w_full()
-                .wrap(),
-        );
-    }
-    page
+        page
+    })
 }
 
 fn result(

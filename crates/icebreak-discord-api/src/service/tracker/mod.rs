@@ -11,11 +11,12 @@ use serde_json::Value;
 
 use super::{
     Account, BlockedUser, Conversation, DO_NOT_DISTURB, Friend, FriendRequest, GroupMemberAvatar,
-    Live, Preview, Snapshot, Status, VoiceMember, VoiceServer, marks::Published, now_ms, server,
+    Live, Preview, Snapshot, Status, VoiceMember, VoiceServer, VoiceStates, marks::Published,
+    now_ms, server,
 };
 
 use icebreak_discord_proto::{
-    activity::{self, Activities},
+    activity::Activities,
     event::Event,
     marked::{MarkedServer, ServerMarks},
     member_list::{self, ListedMember, Presence},
@@ -95,6 +96,14 @@ fn fingerprint(value: &impl Hash) -> u64 {
     hasher.finish()
 }
 
+/// Zero-allocation case-insensitive comparison matching
+/// `a.to_lowercase().cmp(&b.to_lowercase())`.
+pub(super) fn cmp_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
+}
+
 /// What Discord says of a friend or a DM's person.
 #[derive(Clone, Default, PartialEq, Eq, Hash)]
 struct Known {
@@ -104,6 +113,7 @@ struct Known {
     activities: Activities,
 }
 
+#[derive(PartialEq, Eq)]
 struct VoiceEntry {
     channel: String,
     /// The voice session, which a stream connection reuses.
@@ -153,9 +163,14 @@ pub(super) struct Tracker {
     /// The lists of people the last snapshot gave.
     kept: Kept,
     names: Arc<RwLock<Names>>,
-    /// Where each user is in voice, by server and user id; DM and group DM
+    /// Where each user is in voice, by server then user id; DM and group DM
     /// calls go under [`PRIVATE`].
-    voice: HashMap<(String, String), VoiceEntry>,
+    voice: HashMap<String, HashMap<String, VoiceEntry>>,
+    /// Monotonic counter bumped when `voice`, `heard`, or `session` changes.
+    voice_gen: u64,
+    /// Cached snapshot voice map keyed by `(voice_gen, names.version())`,
+    /// stored only when every listed voice user had known names.
+    voice_cache: Option<(u64, u64, VoiceStates)>,
     /// When each busy server voice channel's session started, in Unix
     /// seconds, by channel id; shared with snapshots while it stays the
     /// same.
@@ -173,11 +188,15 @@ pub(super) struct Tracker {
     pub(super) unreads: Unreads,
     /// DMs and group DMs.
     private: Vec<Private>,
+    /// Maintained set of all recipient user IDs across `private`.
+    private_users: HashSet<String>,
     /// What friends and DM people are doing: whether they're around, the
     /// line under their name, and their activities in full.
     presences: HashMap<String, Known>,
     /// The account's friends, by user id.
     friends: Vec<String>,
+    /// Maintained set of friend user IDs for O(1) presence checks.
+    friend_set: HashSet<String>,
     /// Those this account blocked, by user id.
     blocked: Vec<String>,
     /// Those this account ignores, by user id.
@@ -188,6 +207,8 @@ pub(super) struct Tracker {
     friends_since: HashMap<String, u64>,
     /// The server list's order and folders, from the settings.
     server_list: Arc<settings::ServerList>,
+    /// Folders from `server_list`, shared across snapshots until settings change.
+    folders: Arc<[settings::Folder]>,
     favorites: Arc<icebreak_discord_proto::favorites::Favorites>,
     /// This account's status and custom status, from its settings.
     pub(super) status: String,

@@ -90,8 +90,15 @@ impl PluginsEventsWorld for Application {
         let wants_game =
             plugins.subscribes(EventKind::GameStart) || plugins.subscribes(EventKind::GameStop);
         let state = &self.state;
+        let account = state.discord().user.as_deref().or_else(|| {
+            state
+                .primary()
+                .signed_in
+                .as_deref()
+                .filter(|account| *account != OLD_ACCOUNT)
+        });
         world.publish_account(
-            plugin_account(state).as_deref(),
+            account,
             state.discord().name.as_deref(),
             state.discord().username.as_deref(),
             state.discord().avatar.as_deref(),
@@ -376,6 +383,29 @@ impl PluginsEventsWorld for Application {
     }
 
     fn plugins_profile_open(&mut self) {
+        if self.state.profile.is_none()
+            && self.state.panel_profile.is_none()
+            && self.plugin_profiles_told.is_empty()
+        {
+            return;
+        }
+        let current_ids = [
+            self.state
+                .profile
+                .as_ref()
+                .map(|view| view.profile.id.as_str()),
+            self.state
+                .panel_profile
+                .as_ref()
+                .map(|view| view.profile.id.as_str()),
+        ];
+        if current_ids
+            .into_iter()
+            .flatten()
+            .eq(self.plugin_profiles_told.iter().map(String::as_str))
+        {
+            return;
+        }
         let open: Vec<(String, bool, bool)> = [
             (&self.state.profile, false),
             (&self.state.panel_profile, true),
@@ -387,9 +417,6 @@ impl PluginsEventsWorld for Application {
         })
         .collect();
         let ids: Vec<String> = open.iter().map(|(id, ..)| id.clone()).collect();
-        if ids == self.plugin_profiles_told {
-            return;
-        }
         let told = std::mem::replace(&mut self.plugin_profiles_told, ids);
         if !self.plugins_want(EventKind::ProfileOpen) {
             return;

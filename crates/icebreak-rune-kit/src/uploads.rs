@@ -144,6 +144,13 @@ impl Window {
         let staged = state.staged();
         let aside = state.aside_staged();
         let first = state.new_thread().map_or(&[][..], |form| &form.files);
+        if staged.is_empty()
+            && aside.is_empty()
+            && first.is_empty()
+            && self.uploads.thumbnails.is_empty()
+        {
+            return;
+        }
         self.uploads.thumbnails.retain(|path, _| {
             staged
                 .iter()

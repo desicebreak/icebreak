@@ -7,7 +7,7 @@ const EPS_RGBA: f32 = 0.002;
 const MIN_DUR: f32 = 1e-6;
 
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Prop {
     X,
     Y,
@@ -54,21 +54,26 @@ impl SpringTable {
             return;
         }
         let snap = !valid_params(params);
-        if let Some((_, t)) = self.tracks.iter_mut().find(|(k, _)| *k == (id, prop)) {
-            (t.target, t.params, t.seen_gen) = (target, params, self.generation);
-            if snap {
-                (t.pos, t.vel) = (target, 0.0);
+        let key = (id, prop);
+        match self.tracks.binary_search_by_key(&key, |(k, _)| *k) {
+            Ok(idx) => {
+                let t = &mut self.tracks[idx].1;
+                (t.target, t.params, t.seen_gen) = (target, params, self.generation);
+                if snap {
+                    (t.pos, t.vel) = (target, 0.0);
+                }
             }
-            return;
+            Err(pos) => {
+                let t = Track {
+                    pos: target,
+                    vel: 0.0,
+                    target,
+                    params,
+                    seen_gen: self.generation,
+                };
+                self.tracks.insert(pos, (key, t));
+            }
         }
-        let t = Track {
-            pos: target,
-            vel: 0.0,
-            target,
-            params,
-            seen_gen: self.generation,
-        };
-        self.tracks.push(((id, prop), t));
     }
 
     pub(crate) fn gc(&mut self) {
@@ -90,9 +95,11 @@ impl SpringTable {
     }
 
     pub(crate) fn get(&self, id: u64, prop: Prop) -> Option<f32> {
+        let key = (id, prop);
         self.tracks
-            .iter()
-            .find_map(|(k, t)| (*k == (id, prop)).then_some(t.pos))
+            .binary_search_by_key(&key, |(k, _)| *k)
+            .ok()
+            .map(|idx| self.tracks[idx].1.pos)
     }
 }
 

@@ -245,7 +245,13 @@ fn time_in<Tz: TimeZone>(zone: &Tz, seconds: u64, twelve_hour: bool, with_second
 where
     Tz::Offset: std::fmt::Display,
 {
-    let then = at(zone, seconds);
+    time_of(&at(zone, seconds), twelve_hour, with_seconds)
+}
+
+fn time_of<Tz: TimeZone>(then: &DateTime<Tz>, twelve_hour: bool, with_seconds: bool) -> String
+where
+    Tz::Offset: std::fmt::Display,
+{
     let format = match (twelve_hour, with_seconds) {
         (true, false) => "%-I:%M",
         (true, true) => "%-I:%M:%S",
@@ -297,7 +303,7 @@ where
 {
     let then = at(zone, seconds);
     let days = (then.date_naive() - at(zone, now).date_naive()).num_days();
-    let time = time_in(zone, seconds, twelve_hour, false);
+    let time = time_of(&then, twelve_hour, false);
     let language = language();
     let weekday = weekday_name(then.weekday(), language);
     let say = |text: &'static str| phrase(language, text, &time, weekday, "");
@@ -339,8 +345,9 @@ where
 {
     let when = |seconds: u64| {
         near_in(zone, seconds, now, twelve_hour).unwrap_or_else(|| {
-            let time = time_in(zone, seconds, twelve_hour, false);
-            let day = day_in(zone, seconds, dates);
+            let then = at(zone, seconds);
+            let time = time_of(&then, twelve_hour, false);
+            let day = date_text(&then, dates, true);
             phrase(language(), "{day} at {time}", &time, "", &day)
         })
     };
@@ -387,7 +394,7 @@ where
 {
     let then = at(zone, seconds);
     let days = (then.date_naive() - at(zone, now).date_naive()).num_days();
-    let time = time_in(zone, seconds, twelve_hour, with_seconds);
+    let time = time_of(&then, twelve_hour, with_seconds);
     match days {
         0 => time,
         -1 => phrase(language(), "Yesterday at {time}", &time, "", ""),
@@ -422,9 +429,9 @@ where
     let then = at(zone, seconds);
     let days = (then.date_naive() - at(zone, now).date_naive()).num_days();
     match days {
-        0 => time_in(zone, seconds, twelve_hour, false),
+        0 => time_of(&then, twelve_hour, false),
         -1 => {
-            let time = time_in(zone, seconds, twelve_hour, false);
+            let time = time_of(&then, twelve_hour, false);
             phrase(language(), "Yesterday at {time}", &time, "", "")
         }
         days if days > -7 => weekday_name(then.weekday(), language()).to_owned(),
@@ -447,9 +454,50 @@ pub fn lasted(started: u64, now: u64) -> String {
     }
 }
 
+const DATE_CACHE_SETS: usize = 32;
+const DATE_BUCKET_SECS: u64 = 900;
+// Modern Unix range: after Liberia's 1972 offset alignment (all IANA UTC
+// offsets and DST transitions are multiples of 15 minutes) through year 9999.
+const DATE_CACHE_MIN_SECS: u64 = 100_000_000;
+const DATE_CACHE_MAX_SECS: u64 = 253_402_300_799;
+
+type DateCacheSet = [(u64, Option<chrono::NaiveDate>); 2];
+type DateCacheTable = [DateCacheSet; DATE_CACHE_SETS];
+
+thread_local! {
+    static DATE_CACHE: std::cell::RefCell<DateCacheTable> =
+        const { std::cell::RefCell::new([[(0, None); 2]; DATE_CACHE_SETS]) };
+}
+
 /// The local calendar date of a Unix time, which [`day`] names; none when unknown.
 pub fn date(seconds: u64) -> Option<chrono::NaiveDate> {
-    (seconds != 0).then(|| at(&Local, seconds).date_naive())
+    if seconds == 0 {
+        return None;
+    }
+    if !(DATE_CACHE_MIN_SECS..=DATE_CACHE_MAX_SECS).contains(&seconds) {
+        return Some(at(&Local, seconds).date_naive());
+    }
+    let bucket = seconds / DATE_BUCKET_SECS;
+    let set = (bucket.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 59) as usize;
+    DATE_CACHE.with(|cache| {
+        let mut sets = cache.borrow_mut();
+        let slot = &mut sets[set];
+        if slot[0].0 == bucket
+            && let Some(date) = slot[0].1
+        {
+            return Some(date);
+        }
+        if slot[1].0 == bucket
+            && let Some(date) = slot[1].1
+        {
+            slot.swap(0, 1);
+            return Some(date);
+        }
+        let date = at(&Local, seconds).date_naive();
+        slot[1] = slot[0];
+        slot[0] = (bucket, Some(date));
+        Some(date)
+    })
 }
 
 fn day_in<Tz: TimeZone>(zone: &Tz, seconds: u64, dates: DateFormat) -> String

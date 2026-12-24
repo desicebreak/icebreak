@@ -1,6 +1,5 @@
 //! A message's Discord markup as the text Icebreak shows, and where its tags are in it.
 
-use super::render::emoji_in;
 use super::*;
 use icebreak_text::{
     discord_markdown,
@@ -27,12 +26,21 @@ pub(super) fn rendered(
     server: Option<&icebreak_discord_proto::ready::Server>,
     content: &str,
 ) -> Rendered {
-    let emoji = emoji_in(content);
+    discord.with_names(|names| rendered_with(names, server, content))
+}
+
+/// Like [`rendered`], reusing a caller-held [`Names`] read guard and
+/// collecting custom emoji in the same single `discord_markdown::tags` pass.
+pub(super) fn rendered_with(
+    names: &Names,
+    server: Option<&icebreak_discord_proto::ready::Server>,
+    content: &str,
+) -> Rendered {
     let mut rendered = Rendered {
         body: String::with_capacity(content.len()),
         mentions: Vec::new(),
         marks: Vec::new(),
-        emoji,
+        emoji: Vec::new(),
     };
     let mut last = 0;
     for (range, tag) in discord_markdown::tags(content) {
@@ -40,7 +48,7 @@ pub(super) fn rendered(
             .strip_prefix('<')
             .and_then(|tag| tag.strip_suffix('>'))
             .unwrap_or(&content[range.clone()]);
-        let Some(text) = discord.tag_text(server, inner) else {
+        let Some(text) = names.tag_text(server, inner) else {
             continue;
         };
         let target = match &tag {
@@ -88,11 +96,28 @@ pub(super) fn rendered(
                 rendered.mentions[index].at.push(at);
                 Marked::Mention(index as u32)
             }
-            (discord_markdown::Tag::Emoji { id, .. }, None) => {
-                match rendered.emoji.iter().position(|known| known.id == *id) {
-                    Some(index) => Marked::Emoji(index as u32),
-                    None => continue,
-                }
+            (discord_markdown::Tag::Emoji { id, animated, .. }, None) => {
+                let index = rendered
+                    .emoji
+                    .iter()
+                    .position(|known| known.id == *id)
+                    .unwrap_or_else(|| {
+                        rendered.emoji.push(CustomEmoji {
+                            text: text.clone(),
+                            // Its address says whether it moves, which is how its frames come:
+                            // Discord serves an animated emoji as a GIF and a still one as a PNG.
+                            picture: icebreak_discord_proto::ready::custom_emoji(
+                                id,
+                                *animated,
+                                icebreak_model::chat::EMOJI_PICTURE_SIZE,
+                            ),
+                            id: (*id).to_owned(),
+                            animated: *animated,
+                            usable: true,
+                        });
+                        rendered.emoji.len() - 1
+                    });
+                Marked::Emoji(index as u32)
             }
             (discord_markdown::Tag::Time { .. }, None) => Marked::Time,
             (discord_markdown::Tag::Command { .. }, None) => Marked::Command,

@@ -370,10 +370,15 @@ pub(super) fn system_time_zone() -> Option<String> {
             return Some(zone.to_owned());
         }
     }
-    let target = std::fs::read_link("/etc/localtime").ok()?;
-    let target = target.to_str()?;
-    let (_, zone) = target.split_once("zoneinfo/")?;
-    (!zone.is_empty()).then(|| zone.to_owned())
+    static LOCALTIME_ZONE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    LOCALTIME_ZONE
+        .get_or_init(|| {
+            let target = std::fs::read_link("/etc/localtime").ok()?;
+            let target = target.to_str()?;
+            let (_, zone) = target.split_once("zoneinfo/")?;
+            (!zone.is_empty()).then(|| zone.to_owned())
+        })
+        .clone()
 }
 
 /// The person's language, from the environment: `LC_ALL` first, then `LANG`,

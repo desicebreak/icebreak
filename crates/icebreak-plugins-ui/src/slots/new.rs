@@ -268,20 +268,14 @@ impl Slots {
             return false;
         };
         let mut changed = false;
-        let kept: VecDeque<Decoration> = self
-            .decorations
-            .iter()
-            .filter(|kept| kept.plugin != plugin)
-            .cloned()
-            .collect();
-        if kept.len() != self.decorations.len() {
+        if self.decorations.iter().any(|kept| kept.plugin == plugin) {
             let gone: Vec<String> = self
                 .decorations
                 .iter()
                 .filter(|kept| kept.plugin == plugin)
                 .map(|kept| kept.message.clone())
                 .collect();
-            self.decorations = kept;
+            self.decorations.retain(|kept| kept.plugin != plugin);
             // What it hid goes with it: a row it alone hid comes back, and a
             // row another plugin still filters keeps what that one asked.
             for message in &gone {

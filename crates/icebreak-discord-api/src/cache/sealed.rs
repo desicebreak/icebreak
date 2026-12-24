@@ -188,6 +188,10 @@ impl<R: Read + Seek> Opening<R> {
         self.length
     }
 
+    pub(super) fn inner(&self) -> &R {
+        &self.input
+    }
+
     fn load(&mut self, index: u64) -> std::io::Result<()> {
         self.open = None;
         self.chunk.clear();

@@ -451,7 +451,9 @@ pub(crate) fn prepare_direct_submit<'a>(
     queue: &rune_gpu::Queue,
     dmabufs: impl IntoIterator<Item = &'a Dmabuf>,
 ) -> (Option<DirectBarriers>, Option<acquire::WaitSemGuard>) {
-    let mut raw_images: Vec<(rune_gpu::vk::Image, BarrierAspects)> = Vec::new();
+    let mut inline_unique = [(rune_gpu::vk::Image::null(), BarrierAspects::Color); 8];
+    let mut inline_len = 0usize;
+    let mut overflow_unique: Vec<(rune_gpu::vk::Image, BarrierAspects)> = Vec::new();
     let mut wait_sems: Vec<rune_gpu::vk::Semaphore> = Vec::new();
     let mut barrier_params: Option<(ExternalQueueFamily, u32)> = None;
 
@@ -465,7 +467,22 @@ pub(crate) fn prepare_direct_submit<'a>(
         }
         ds.sampled = true;
         barrier_params.get_or_insert((ds.external_queue_family, ds.queue_family_index));
-        raw_images.extend(ds.images);
+        for entry in ds.images {
+            if !overflow_unique.is_empty() {
+                if !overflow_unique.contains(&entry) {
+                    overflow_unique.push(entry);
+                }
+            } else if !inline_unique[..inline_len].contains(&entry) {
+                if inline_len < inline_unique.len() {
+                    inline_unique[inline_len] = entry;
+                    inline_len += 1;
+                } else {
+                    overflow_unique.reserve(inline_len + 2);
+                    overflow_unique.extend_from_slice(&inline_unique);
+                    overflow_unique.push(entry);
+                }
+            }
+        }
         if let Some(sem) = ds.wait_sem.take() {
             wait_sems.push(sem);
         }
@@ -473,15 +490,18 @@ pub(crate) fn prepare_direct_submit<'a>(
     let Some((external, qfi)) = barrier_params else {
         return (None, None);
     };
-    let mut unique_images = Vec::with_capacity(raw_images.len());
-    dmabuf_barrier::dedup_handles_into(&raw_images, &mut unique_images);
+    let unique_images: &[(rune_gpu::vk::Image, BarrierAspects)] = if !overflow_unique.is_empty() {
+        &overflow_unique
+    } else {
+        &inline_unique[..inline_len]
+    };
     let acquire = vulkan::encode_barrier_cb(
         device,
         TransferPhase::Acquire,
         ReadTarget::DirectSample,
         external,
         qfi,
-        &unique_images,
+        unique_images,
     );
     let release = vulkan::encode_barrier_cb(
         device,
@@ -489,7 +509,7 @@ pub(crate) fn prepare_direct_submit<'a>(
         ReadTarget::DirectSample,
         external,
         qfi,
-        &unique_images,
+        unique_images,
     );
     acquire::stage_wait_semaphores(queue, &wait_sems);
     let sem_guard =
@@ -506,15 +526,7 @@ pub(crate) fn submit_with_barriers(
 ) -> rune_gpu::SubmissionIndex {
     match barriers {
         Some(DirectBarriers { acquire, release }) => {
-            let mut cbs = Vec::with_capacity(3);
-            if let Some(acq) = acquire {
-                cbs.push(acq);
-            }
-            cbs.push(encoder.finish());
-            if let Some(rel) = release {
-                cbs.push(rel);
-            }
-            queue.submit(cbs)
+            queue.submit([acquire, Some(encoder.finish()), release].into_iter().flatten())
         }
         None => queue.submit([encoder.finish()]),
     }

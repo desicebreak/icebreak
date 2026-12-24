@@ -4,7 +4,7 @@ use crate::prelude::*;
 use crate::*;
 use icebreak_audio::sounds::Sound;
 use icebreak_media::voice_devices::ShareAudio;
-use icebreak_model::voice::{CameraPhase, Participant, State};
+use icebreak_model::voice::{CameraPhase, Participant, Sharing, State, Watching};
 
 #[doc(hidden)]
 pub trait CallsActions {
@@ -40,26 +40,62 @@ pub trait CallsActions {
     fn voice_command_quietly(&mut self, command: icebreak_model::voice::Command) -> Vec<Effect>;
 }
 
+fn same_participants(before: &[Participant], after: &[Participant]) -> bool {
+    before.len() == after.len()
+        && before.iter().zip(after).all(|(a, b)| {
+            a.id == b.id
+                && a.local == b.local
+                && a.connected == b.connected
+                && a.streaming == b.streaming
+        })
+}
+
+fn same_sharing(before: Option<&Sharing>, after: Option<&Sharing>) -> bool {
+    match (before, after) {
+        (None, None) => true,
+        (Some(a), Some(b)) => a.viewers == b.viewers,
+        _ => false,
+    }
+}
+
+fn same_watching(before: &[Watching], after: &[Watching]) -> bool {
+    before.len() == after.len()
+        && before
+            .iter()
+            .zip(after)
+            .all(|(a, b)| a.user == b.user && a.viewers == b.viewers)
+}
+
 /// The sound a change in the call makes: this account joining or leaving it,
 /// or, while it's there, someone else connecting or going, or starting or
 /// stopping a stream. People arriving together make one sound. Reconnecting makes none,
 /// and nor do those a DM call is still ringing, until they answer.
 pub fn call_sounds(before: &State, after: &State) -> Vec<Effect> {
+    let participants_same = same_participants(&before.participants, &after.participants);
+    let viewers_same = same_sharing(before.sharing.as_ref(), after.sharing.as_ref())
+        && same_watching(&before.watching, &after.watching);
+    if before.phase == after.phase && before.room == after.room && participants_same && viewers_same
+    {
+        return Vec::new();
+    }
     let here = |state: &State| matches!(state.phase, Phase::Connected | Phase::Reconnecting);
-    let others = |state: &State| -> HashSet<String> {
+    fn others(state: &State) -> HashSet<&str> {
         state
             .participants
             .iter()
             .filter(|person| !person.local && person.connected)
-            .map(|person| person.id.clone())
+            .map(|person| person.id.as_str())
             .collect()
-    };
+    }
     let sound =
         if after.phase == Phase::Connected && (!here(before) || before.room != after.room) {
             Some(Sound::Join)
         } else if here(before) && !here(after) {
             Some(Sound::Leave)
-        } else if before.phase == Phase::Connected && after.phase == Phase::Connected {
+        } else if before.phase == Phase::Connected
+            && after.phase == Phase::Connected
+            && !participants_same
+        {
             let (before, after) = (others(before), others(after));
             if !after.is_subset(&before) {
                 Some(Sound::Join)
@@ -71,8 +107,16 @@ pub fn call_sounds(before: &State, after: &State) -> Vec<Effect> {
         } else {
             None
         }
-        .or_else(|| stream_sound(before, after))
-        .or_else(|| viewer_sound(before, after));
+        .or_else(|| {
+            (!participants_same)
+                .then(|| stream_sound(before, after))
+                .flatten()
+        })
+        .or_else(|| {
+            (!viewers_same || !participants_same)
+                .then(|| viewer_sound(before, after))
+                .flatten()
+        });
     sound.map(Effect::Sound).into_iter().collect()
 }
 
@@ -108,6 +152,13 @@ fn stream_sound(before: &State, after: &State) -> Option<Sound> {
 /// Someone else starting or stopping watching this account's stream, or the
 /// one it watches, while that stream goes on.
 fn viewer_sound(before: &State, after: &State) -> Option<Sound> {
+    if before.sharing.is_none()
+        && after.sharing.is_none()
+        && before.watching.is_empty()
+        && after.watching.is_empty()
+    {
+        return None;
+    }
     let me = after
         .participants
         .iter()
@@ -115,34 +166,36 @@ fn viewer_sound(before: &State, after: &State) -> Option<Sound> {
         .map(|person| person.id.as_str());
     // Each viewer by the stream they watch: this account's, as none, or the
     // streamer's id.
-    let viewers = |state: &State| -> HashSet<(Option<String>, String)> {
+    fn viewers<'a>(state: &'a State, me: Option<&str>) -> HashSet<(Option<&'a str>, &'a str)> {
         let mine = state
             .sharing
             .iter()
-            .flat_map(|sharing| sharing.viewers.iter().map(|viewer| (None, viewer)));
+            .flat_map(|sharing| sharing.viewers.iter().map(|viewer| (None, viewer.as_str())));
         let watched = state.watching.iter().flat_map(|watching| {
             watching
                 .viewers
                 .iter()
-                .map(|viewer| (Some(watching.user.clone()), viewer))
+                .map(|viewer| (Some(watching.user.as_str()), viewer.as_str()))
         });
         mine.chain(watched)
-            .filter(|(_, viewer)| Some(viewer.as_str()) != me)
-            .map(|(stream, viewer)| (stream, viewer.clone()))
+            .filter(|&(_, viewer)| Some(viewer) != me)
             .collect()
-    };
-    let streams = |state: &State| -> HashSet<Option<String>> {
+    }
+    fn streams(state: &State) -> HashSet<Option<&str>> {
         let mine = state.sharing.as_ref().map(|_| None);
         let watched = state
             .watching
             .iter()
-            .map(|watching| Some(watching.user.clone()));
+            .map(|watching| Some(watching.user.as_str()));
         mine.into_iter().chain(watched).collect()
-    };
+    }
     let lasting = streams(before);
-    let lasting: HashSet<_> = lasting.intersection(&streams(after)).cloned().collect();
-    let (before, after) = (viewers(before), viewers(after));
-    let changed = |from: &HashSet<(Option<String>, String)>, to: &HashSet<_>| {
+    let lasting: HashSet<Option<&str>> = lasting.intersection(&streams(after)).copied().collect();
+    if lasting.is_empty() {
+        return None;
+    }
+    let (before, after) = (viewers(before, me), viewers(after, me));
+    let changed = |from: &HashSet<(Option<&str>, &str)>, to: &HashSet<(Option<&str>, &str)>| {
         from.difference(to)
             .any(|(stream, _)| lasting.contains(stream))
     };

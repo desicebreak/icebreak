@@ -209,10 +209,11 @@ impl Sending {
 /// One person's camera on its way to whole frames.
 struct Incoming {
     user: u64,
-    rtx: Option<u32>,
     reorder: rtp::Reorder,
     assembler: Option<Assembler>,
     asked: Instant,
+    /// Packet or frame loss seen on the in-order fast path, awaiting repair's PLI check.
+    lost: bool,
     /// The orientation the sender last gave, which holds until it gives
     /// another: libwebrtc leaves it out of upright frames' packets.
     orientation: Orientation,
@@ -223,6 +224,8 @@ struct Incoming {
 pub(crate) struct Receiving {
     /// By video SSRC.
     incoming: HashMap<u32, Incoming>,
+    /// Direct RTX SSRC -> video SSRC map to avoid linear scanning per packet.
+    rtx_to_video: HashMap<u32, u32>,
     /// The quality asked for each person's camera, 0 to 100, and the
     /// pixels it shows at.
     wants: HashMap<u64, (u8, u32)>,
@@ -233,6 +236,7 @@ impl Receiving {
     pub fn new(frames: channel::SyncSender<VideoFrame>) -> Self {
         Self {
             incoming: HashMap::new(),
+            rtx_to_video: HashMap::new(),
             wants: HashMap::new(),
             frames,
         }
@@ -241,6 +245,7 @@ impl Receiving {
     /// A new connection: SSRCs start over, and are announced again.
     pub fn reset(&mut self) {
         self.incoming.clear();
+        self.rtx_to_video.clear();
     }
 
     /// Learns who films on which SSRC from op 12; a zero video SSRC means
@@ -256,6 +261,8 @@ impl Receiving {
             return false;
         };
         self.incoming.retain(|_, incoming| incoming.user != user);
+        self.rtx_to_video
+            .retain(|_, video| self.incoming.contains_key(video));
         let Some(video) = data["video_ssrc"].as_u64().filter(|&ssrc| ssrc != 0) else {
             return false;
         };
@@ -269,14 +276,15 @@ impl Receiving {
         let rtx = stream
             .and_then(|stream| stream["rtx_ssrc"].as_u64())
             .map_or(video.wrapping_add(1), |ssrc| ssrc as u32);
+        self.rtx_to_video.insert(rtx, video);
         self.incoming.insert(
             video,
             Incoming {
                 user,
-                rtx: Some(rtx),
                 reorder: rtp::Reorder::default(),
                 assembler: None,
                 asked: Instant::now() - KEYFRAME_REQUESTS,
+                lost: false,
                 orientation: Orientation::default(),
             },
         );
@@ -302,6 +310,7 @@ impl Receiving {
             asked.insert(ssrc.to_string(), json!(quality));
             // The decoder starts from a keyframe.
             incoming.assembler = None;
+            incoming.lost = false;
             if quality > 0 {
                 pixels.insert(ssrc.to_string(), json!(shown));
             } else {
@@ -313,16 +322,51 @@ impl Receiving {
         send_json(&mut connection.ws, 15, Value::Object(asked)).await
     }
 
+    fn deliver_packet(
+        connection: &mut Connection,
+        incoming: &mut Incoming,
+        codec: Codec,
+        packet: &rtp::Packet<'_>,
+        frames: &channel::SyncSender<VideoFrame>,
+    ) {
+        // Orientation rides on a frame's last packet, so it's known by the
+        // time the frame is whole.
+        if let Some(orientation) = packet.orientation {
+            incoming.orientation = orientation;
+        }
+        let Some(assembler) = incoming.assembler.as_mut() else {
+            return;
+        };
+        let pushed = assembler.push(packet);
+        incoming.lost |= pushed.lost;
+        let Some(frame) = pushed.frame else { return };
+        let Some(data) = connection.dave.decrypt(incoming.user, frame.data) else {
+            return;
+        };
+        let frame = VideoFrame {
+            user: incoming.user,
+            codec,
+            data,
+            keyframe: frame.keyframe,
+            orientation: incoming.orientation,
+        };
+        if let Err(channel::TrySendError::Full(_)) = frames.try_send(frame) {
+            // Decoding is behind; what follows needs this frame.
+            assembler.wait_for_keyframe();
+            incoming.lost = true;
+        }
+    }
+
     /// Takes a received video packet, if it's a camera's.
     pub async fn receive(
         &mut self,
-        connection: &Connection,
+        connection: &mut Connection,
         packet: &rtp::Packet<'_>,
     ) -> Result<bool> {
         let video = self
-            .incoming
-            .iter()
-            .find_map(|(&video, incoming)| (incoming.rtx == Some(packet.ssrc)).then_some(video))
+            .rtx_to_video
+            .get(&packet.ssrc)
+            .copied()
             .unwrap_or(packet.ssrc);
         let Some(incoming) = self.incoming.get_mut(&video) else {
             return Ok(false);
@@ -335,13 +379,47 @@ impl Receiving {
         {
             return Ok(true);
         }
-        let held = if video == packet.ssrc {
-            rtp::Held::new(packet)
-        } else {
-            let Some(held) = rtp::Held::unwrap_rtx(packet, video) else {
+        if video == packet.ssrc {
+            let Some(codec) = Codec::from_payload_type(packet.payload_type)
+                .or(connection.codec)
+                .or_else(|| incoming.assembler.as_ref().map(Assembler::codec))
+            else {
                 return Ok(true);
             };
-            held
+            if incoming
+                .assembler
+                .as_ref()
+                .is_none_or(|assembler| assembler.codec() != codec)
+            {
+                incoming.assembler = Some(Assembler::new(codec));
+            }
+            if incoming
+                .reorder
+                .try_take_in_order(packet.sequence)
+                .is_some()
+            {
+                Self::deliver_packet(connection, incoming, codec, packet, &self.frames);
+                if incoming.reorder.has_held() {
+                    let (ready, _) = incoming.reorder.ready(std::time::Instant::now());
+                    for held in ready {
+                        Self::deliver_packet(
+                            connection,
+                            incoming,
+                            codec,
+                            &held.packet(),
+                            &self.frames,
+                        );
+                    }
+                }
+            } else {
+                incoming
+                    .reorder
+                    .insert(rtp::Held::new(packet), std::time::Instant::now());
+            }
+            return Ok(true);
+        }
+        let Some(held) = rtp::Held::unwrap_rtx(packet, video) else {
+            return Ok(true);
         };
         let Some(codec) = Codec::from_payload_type(held.packet().payload_type)
             .or(connection.codec)
@@ -365,37 +443,14 @@ impl Receiving {
     pub async fn repair(&mut self, connection: &mut Connection) -> Result<()> {
         let now = std::time::Instant::now();
         for (&ssrc, incoming) in &mut self.incoming {
-            let Some(assembler) = incoming.assembler.as_mut() else {
+            let Some(codec) = incoming.assembler.as_ref().map(Assembler::codec) else {
                 continue;
             };
-            let codec = assembler.codec();
-            let mut lost = false;
             let (ready, _) = incoming.reorder.ready(now);
             for held in ready {
-                // It rides on a frame's last packet, so it's known by the
-                // time the frame is whole.
-                if let Some(orientation) = held.orientation {
-                    incoming.orientation = orientation;
-                }
-                let pushed = assembler.push(&held.packet());
-                lost |= pushed.lost;
-                let Some(frame) = pushed.frame else { continue };
-                let Some(data) = connection.dave.decrypt(incoming.user, frame.data) else {
-                    continue;
-                };
-                let frame = VideoFrame {
-                    user: incoming.user,
-                    codec,
-                    data,
-                    keyframe: frame.keyframe,
-                    orientation: incoming.orientation,
-                };
-                if let Err(channel::TrySendError::Full(_)) = self.frames.try_send(frame) {
-                    // Decoding is behind; what follows needs this frame.
-                    assembler.wait_for_keyframe();
-                    lost = true;
-                }
+                Self::deliver_packet(connection, incoming, codec, &held.packet(), &self.frames);
             }
+            let lost = std::mem::take(&mut incoming.lost);
             let missing = incoming.reorder.to_ask(now);
             if !missing.is_empty() {
                 let mut request = rtp::nack(connection.ssrc, ssrc, &missing);
@@ -426,14 +481,14 @@ mod tests {
             &json!({"user_id": "7", "audio_ssrc": 100, "video_ssrc": 101,
                     "streams": [{"type": "video", "rid": "100", "ssrc": 101, "rtx_ssrc": 102, "active": true}]})
         ));
-        assert_eq!(receiving.incoming[&101].rtx, Some(102));
+        assert_eq!(receiving.rtx_to_video.get(&102), Some(&101));
         assert!(receiving.learn(
             12,
             &json!({"user_id": "8", "audio_ssrc": 200, "video_ssrc": 201, "streams": []})
         ));
         assert_eq!(
-            receiving.incoming[&201].rtx,
-            Some(202),
+            receiving.rtx_to_video.get(&202),
+            Some(&201),
             "RTX follows when unsaid"
         );
         assert!(!receiving.learn(
@@ -441,6 +496,7 @@ mod tests {
             &json!({"user_id": "7", "audio_ssrc": 100, "video_ssrc": 0, "streams": []})
         ));
         assert!(!receiving.incoming.contains_key(&101), "camera off");
+        assert!(!receiving.rtx_to_video.contains_key(&102), "rtx cleaned up");
         assert!(!receiving.learn(5, &json!({"user_id": "9", "ssrc": 300})));
     }
 }

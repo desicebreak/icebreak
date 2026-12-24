@@ -265,16 +265,51 @@ pub(crate) fn build_interleaved_layout_fixups(
             continue;
         }
         let mut enc = VulkanCommandEncoder::new(shared)?;
-        for mb in plan.memory_barriers {
-            // SAFETY: global memory barrier synchronizing prior GPU accesses before `cb_i`.
-            unsafe {
-                enc.pipeline_barrier_raw(mb.src_stage, mb.dst_stage, &[mb.barrier], &[], &[]);
+        if !plan.memory_barriers.is_empty() {
+            let mut mem_groups: Vec<(
+                vk::PipelineStageFlags,
+                vk::PipelineStageFlags,
+                vk::MemoryBarrier,
+            )> = Vec::new();
+            for mb in plan.memory_barriers {
+                if let Some((_, _, existing)) = mem_groups
+                    .iter_mut()
+                    .find(|(s, d, _)| *s == mb.src_stage && *d == mb.dst_stage)
+                {
+                    existing.src_access_mask |= mb.barrier.src_access_mask;
+                    existing.dst_access_mask |= mb.barrier.dst_access_mask;
+                } else {
+                    mem_groups.push((mb.src_stage, mb.dst_stage, mb.barrier));
+                }
+            }
+            for (src_stage, dst_stage, barrier) in mem_groups {
+                // SAFETY: global memory barrier synchronizing prior GPU accesses before `cb_i`.
+                unsafe {
+                    enc.pipeline_barrier_raw(src_stage, dst_stage, &[barrier], &[], &[]);
+                }
             }
         }
-        for ib in plan.image_barriers {
-            // SAFETY: `ib.barrier.image` belongs to `cb_i` in the same `vkQueueSubmit` batch.
-            unsafe {
-                enc.pipeline_barrier_raw(ib.src_stage, ib.dst_stage, &[], &[], &[ib.barrier]);
+        if !plan.image_barriers.is_empty() {
+            let mut img_groups: Vec<(
+                vk::PipelineStageFlags,
+                vk::PipelineStageFlags,
+                Vec<vk::ImageMemoryBarrier>,
+            )> = Vec::new();
+            for ib in plan.image_barriers {
+                if let Some((_, _, barriers)) = img_groups
+                    .iter_mut()
+                    .find(|(s, d, _)| *s == ib.src_stage && *d == ib.dst_stage)
+                {
+                    barriers.push(ib.barrier);
+                } else {
+                    img_groups.push((ib.src_stage, ib.dst_stage, vec![ib.barrier]));
+                }
+            }
+            for (src_stage, dst_stage, barriers) in img_groups {
+                // SAFETY: every image in `barriers` belongs to `cb_i` in the same `vkQueueSubmit` batch.
+                unsafe {
+                    enc.pipeline_barrier_raw(src_stage, dst_stage, &[], &[], &barriers);
+                }
             }
         }
         preambles.push(Some(enc.finish()?));

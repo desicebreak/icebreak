@@ -19,7 +19,7 @@ pub enum Order {
 /// gives a dark banner, as on Discord. None for a picture with no such
 /// pixel.
 pub fn dominant(pixels: &[u8], order: Order) -> Option<u32> {
-    let samples: Vec<[u8; 3]> = pixels
+    let samples = pixels
         .as_chunks::<4>()
         .0
         .iter()
@@ -29,9 +29,8 @@ pub fn dominant(pixels: &[u8], order: Order) -> Option<u32> {
             Order::Rgba => [pixel[0], pixel[1], pixel[2]],
             Order::Bgra => [pixel[2], pixel[1], pixel[0]],
         })
-        .filter(|[r, g, b]| !(*r > 250 && *g > 250 && *b > 250))
-        .collect();
-    let [red, green, blue] = mmcq::palette(&samples, 5)?;
+        .filter(|[r, g, b]| !(*r > 250 && *g > 250 && *b > 250));
+    let [red, green, blue] = mmcq::palette(samples, 5)?;
     Some((u32::from(red) << 16) | (u32::from(green) << 8) | u32::from(blue))
 }
 
@@ -41,9 +40,22 @@ mod mmcq {
     const SIGBITS: u32 = 5;
     const RSHIFT: u32 = 8 - SIGBITS;
     const MAX_ITERATIONS: usize = 1000;
+    const BINS: usize = 1 << SIGBITS;
 
     fn index(r: usize, g: usize, b: usize) -> usize {
         (r << (2 * SIGBITS)) + (g << SIGBITS) + b
+    }
+
+    fn count_region(histo: &[u32], low: [usize; 3], high: [usize; 3]) -> u64 {
+        let mut sum = 0u64;
+        for r in low[0]..=high[0] {
+            for g in low[1]..=high[1] {
+                for b in low[2]..=high[2] {
+                    sum += u64::from(histo[index(r, g, b)]);
+                }
+            }
+        }
+        sum
     }
 
     #[derive(Clone, Copy)]
@@ -51,6 +63,8 @@ mod mmcq {
         /// Low and high ends, inclusive, in red, green and blue.
         low: [usize; 3],
         high: [usize; 3],
+        /// Cached sum of `histo` inside this box.
+        count: u64,
     }
 
     impl VBox {
@@ -65,12 +79,6 @@ mod mmcq {
                 (self.low[1]..=self.high[1])
                     .flat_map(move |g| (self.low[2]..=self.high[2]).map(move |b| [r, g, b]))
             })
-        }
-
-        fn count(&self, histo: &[u32]) -> u64 {
-            self.cells()
-                .map(|[r, g, b]| u64::from(histo[index(r, g, b)]))
-                .sum()
         }
 
         fn average(&self, histo: &[u32]) -> [u8; 3] {
@@ -96,7 +104,7 @@ mod mmcq {
         /// Cuts it in two across its widest side, at its median, as
         /// `medianCutApply`; the second is none for a single pixel.
         fn cut(&self, histo: &[u32]) -> Option<(VBox, Option<VBox>)> {
-            let count = self.count(histo);
+            let count = self.count;
             if count == 0 {
                 return None;
             }
@@ -109,13 +117,13 @@ mod mmcq {
             let axis = (0..3).find(|&at| widths[at] == widest).unwrap_or(0);
             let (low, high) = (self.low[axis], self.high[axis]);
             // partial[i]: pixels in the slices up to i along the axis.
-            let mut partial = vec![0u64; high + 2];
+            let mut partial = [0u64; BINS + 1];
             let mut total = 0;
             for (slice, sum) in partial.iter_mut().enumerate().take(high + 1).skip(low) {
-                let mut part = *self;
-                part.low[axis] = slice;
-                part.high[axis] = slice;
-                total += part.count(histo);
+                let (mut part_low, mut part_high) = (self.low, self.high);
+                part_low[axis] = slice;
+                part_high[axis] = slice;
+                total += count_region(histo, part_low, part_high);
                 *sum = total;
             }
             let ahead = |at: usize| total - partial[at];
@@ -137,7 +145,9 @@ mod mmcq {
             }
             let (mut first, mut second) = (*self, *self);
             first.high[axis] = cut;
+            first.count = partial[cut];
             second.low[axis] = cut + 1;
+            second.count = count2;
             Some((first, Some(second)))
         }
     }
@@ -170,13 +180,12 @@ mod mmcq {
     }
 
     /// The first colour of a palette of `colors` for `pixels`.
-    pub(crate) fn palette(pixels: &[[u8; 3]], colors: usize) -> Option<[u8; 3]> {
-        if pixels.is_empty() {
-            return None;
-        }
+    pub(crate) fn palette(pixels: impl Iterator<Item = [u8; 3]>, colors: usize) -> Option<[u8; 3]> {
         let mut histo = vec![0u32; 1 << (3 * SIGBITS)];
         let (mut low, mut high) = ([1_000_000usize; 3], [0usize; 3]);
+        let mut any = false;
         for pixel in pixels {
+            any = true;
             let cell = pixel.map(|channel| usize::from(channel >> RSHIFT));
             histo[index(cell[0], cell[1], cell[2])] += 1;
             for side in 0..3 {
@@ -189,16 +198,16 @@ mod mmcq {
                 }
             }
         }
+        if !any {
+            return None;
+        }
         // Where that leaves a maximum under its minimum, as with one colour
         // only, the box is empty and its colour its middle, as there.
-        let mut boxes = vec![VBox { low, high }];
-        split(&mut boxes, &histo, 0.75 * colors as f64, |b| {
-            b.count(&histo)
-        });
-        split(&mut boxes, &histo, colors as f64, |b| {
-            b.count(&histo) * b.volume()
-        });
-        boxes.sort_by_key(|b| b.count(&histo) * b.volume());
+        let count = count_region(&histo, low, high);
+        let mut boxes = vec![VBox { low, high, count }];
+        split(&mut boxes, &histo, 0.75 * colors as f64, |b| b.count);
+        split(&mut boxes, &histo, colors as f64, |b| b.count * b.volume());
+        boxes.sort_by_key(|b| b.count * b.volume());
         boxes.last().map(|b| b.average(&histo))
     }
 }

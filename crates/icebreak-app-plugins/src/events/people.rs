@@ -132,15 +132,20 @@ impl PluginsEventsPeople for Application {
         if changes.is_empty() {
             return;
         }
+        let names: std::collections::HashMap<&str, &str> = {
+            let mut map = std::collections::HashMap::with_capacity(members.len());
+            for member in members.iter() {
+                map.entry(member.id.as_str())
+                    .or_insert(member.name.as_str());
+            }
+            map
+        };
         let network = plugin_network(Network::of(&room));
         let envelopes: Vec<EventEnvelope> = changes
             .into_iter()
             .map(|(person, presence)| {
                 let own = account.as_deref() == Some(person.as_str());
-                let name = members
-                    .iter()
-                    .find(|member| member.id == person)
-                    .map(|member| member.name.clone());
+                let name = names.get(person.as_str()).copied();
                 envelope(
                     EventKind::Presence,
                     network.clone(),
@@ -170,7 +175,7 @@ impl PluginsEventsPeople for Application {
         // draw it: the interface makes them once it has built the enabled
         // plugins, and until then asking would cost a helper round trip per
         // row on screen for an answer that is dropped.
-        if self.state.plugin_slots.is_none() {
+        if items.is_empty() || self.state.plugin_slots.is_none() {
             return;
         }
         // The timeline is the open room's, which is the room these rows are in:
@@ -181,10 +186,17 @@ impl PluginsEventsPeople for Application {
             .as_ref()
             .filter(|kept| Arc::ptr_eq(&kept.messages_shown, &self.state.messages))
             .map_or(&self.state.messages, |kept| &kept.messages_made);
+        let positions: std::collections::HashMap<&str, usize> = {
+            let mut map = std::collections::HashMap::with_capacity(timeline.len());
+            for (at, message) in timeline.iter().enumerate() {
+                map.entry(message.item.as_str()).or_insert(at);
+            }
+            map
+        };
         let rows: Vec<icebreak_plugin_api::message::DecorateRequest> = items
             .iter()
             .filter_map(|item| {
-                let at = timeline.iter().position(|message| &message.item == item)?;
+                let &at = positions.get(item.as_str())?;
                 let before = at.checked_sub(1).and_then(|before| timeline.get(before));
                 Some(decorate_request(
                     room,
@@ -274,20 +286,25 @@ impl PluginsEventsPeople for Application {
     }
 
     fn plugins_colour_code_visible(&mut self, room: &str, items: &[String]) {
+        if items.is_empty() {
+            return;
+        }
         let Some(plugins) = self.state.plugins.as_ref() else {
             return;
         };
         if !plugins.colours_code() {
             return;
         }
+        let messages_by_item: std::collections::HashMap<&str, &icebreak_model::chat::ChatMessage> = {
+            let mut map = std::collections::HashMap::with_capacity(self.state.messages.len());
+            for message in self.state.messages.iter() {
+                map.entry(message.item.as_str()).or_insert(message.as_ref());
+            }
+            map
+        };
         let mut asked: Vec<icebreak_plugin_api::code::CodeBlockRequest> = Vec::new();
         for item in items {
-            let Some(message) = self
-                .state
-                .messages
-                .iter()
-                .find(|message| &message.item == item)
-            else {
+            let Some(message) = messages_by_item.get(item.as_str()) else {
                 continue;
             };
             for (language, text) in icebreak_plugins_store::code_block::fences(&message.body) {
@@ -325,7 +342,29 @@ impl PluginsEventsPeople for Application {
                 slots.members_refreshed();
             }
         }
-        if !self.plugins_on() {
+        if !self.plugins_on() || ids.is_empty() {
+            return;
+        }
+        let decorators = match self.state.plugins.as_ref() {
+            Some(plugins) if plugins.decorates_members() => {
+                let count = plugins.member_decorator_count();
+                if count == 0 {
+                    return;
+                }
+                count
+            }
+            _ => return,
+        };
+        let pending_ids: Vec<&str> = {
+            let Some(slots) = self.state.plugin_slots.as_deref() else {
+                return;
+            };
+            ids.iter()
+                .map(String::as_str)
+                .filter(|id| slots.members_asked(id) < decorators)
+                .collect()
+        };
+        if pending_ids.is_empty() {
             return;
         }
         // The server's owner, role names and role permissions, which a badge
@@ -333,70 +372,60 @@ impl PluginsEventsPeople for Application {
         let guild = self.state.directory_of(room).role_table(room);
         // The people as Icebreak made them, not as a plugin's identity dressed
         // them.
-        let Some(members) = self.members_made().cloned() else {
+        let Some(members) = self.members_made() else {
             return;
         };
-        let me = self.state.discord().user.clone();
-        let Some(slots) = self.state.plugin_slots.as_deref_mut() else {
-            return;
+        let me = self.state.discord().user.as_deref();
+        let members_by_id: std::collections::HashMap<&str, &icebreak_model::chat::ChatMember> = {
+            let mut map = std::collections::HashMap::with_capacity(members.len());
+            for member in members.iter() {
+                map.entry(member.id.as_str()).or_insert(member);
+            }
+            map
         };
-        let Some(plugins) = self.state.plugins.as_ref() else {
-            return;
-        };
-        if !plugins.decorates_members() {
-            return;
-        }
-        let decorators = plugins.member_decorator_count();
-        if decorators == 0 {
-            return;
-        }
         let server = ids::split_room(room)
             .map(|(guild, _)| guild.to_owned())
             .filter(|guild| guild != ids::DM)
             .unwrap_or_default();
-        let asked: Vec<icebreak_plugin_api::message::DecorateMemberRequest> = ids
-            .iter()
-            .filter(|id| slots.members_asked(id) < decorators)
+        let asked: Vec<icebreak_plugin_api::message::DecorateMemberRequest> = pending_ids
+            .into_iter()
             .filter_map(|id| {
-                members
-                    .iter()
-                    .find(|member| &member.id == id)
-                    .map(
-                        |member| icebreak_plugin_api::message::DecorateMemberRequest {
-                            server: server.clone(),
-                            room: room.to_owned(),
-                            member: member.id.clone(),
-                            name: member.name.clone(),
-                            own: me.as_deref() == Some(member.id.as_str()),
-                            bot: member.bot,
-                            roles: member.roles.to_vec(),
-                            role_names: guild
-                                .as_ref()
-                                .map(|RoleTable { names, .. }| {
-                                    member
-                                        .roles
-                                        .iter()
-                                        .map(|role| names.get(role).cloned().unwrap_or_default())
-                                        .collect()
-                                })
-                                .unwrap_or_default(),
-                            owner: guild.as_ref().is_some_and(|table| {
-                                table.owner.as_deref() == Some(member.id.as_str())
-                            }),
-                            permissions: guild
-                                .as_ref()
-                                .map(|RoleTable { bits, everyone, .. }| {
-                                    let everyone = bits.get(everyone).copied().unwrap_or(0);
-                                    member
-                                        .roles
-                                        .iter()
-                                        .filter_map(|role| bits.get(role))
-                                        .fold(everyone, |all, bits| all | bits)
-                                        .to_string()
-                                })
-                                .unwrap_or_default(),
-                        },
-                    )
+                members_by_id.get(id).copied().map(|member| {
+                    icebreak_plugin_api::message::DecorateMemberRequest {
+                        server: server.clone(),
+                        room: room.to_owned(),
+                        member: member.id.clone(),
+                        name: member.name.clone(),
+                        own: me == Some(member.id.as_str()),
+                        bot: member.bot,
+                        roles: member.roles.to_vec(),
+                        role_names: guild
+                            .as_ref()
+                            .map(|RoleTable { names, .. }| {
+                                member
+                                    .roles
+                                    .iter()
+                                    .map(|role| names.get(role).cloned().unwrap_or_default())
+                                    .collect()
+                            })
+                            .unwrap_or_default(),
+                        owner: guild.as_ref().is_some_and(|table| {
+                            table.owner.as_deref() == Some(member.id.as_str())
+                        }),
+                        permissions: guild
+                            .as_ref()
+                            .map(|RoleTable { bits, everyone, .. }| {
+                                let everyone = bits.get(everyone).copied().unwrap_or(0);
+                                member
+                                    .roles
+                                    .iter()
+                                    .filter_map(|role| bits.get(role))
+                                    .fold(everyone, |all, bits| all | bits)
+                                    .to_string()
+                            })
+                            .unwrap_or_default(),
+                    }
+                })
             })
             .collect();
         if asked.is_empty() {

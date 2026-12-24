@@ -97,6 +97,8 @@ impl Rows {
 #[derive(Default)]
 pub struct Strip {
     pub over: Option<(usize, bool)>,
+    /// Last `(slots_ptr, pref_changes)` for which `load_strip_pictures` ran.
+    pub pictures_slots: Option<(usize, u64)>,
     /// What the plugin was told, for the tests.
     pub told: Vec<icebreak_plugins_ui::Input>,
 }

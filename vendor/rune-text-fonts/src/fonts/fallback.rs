@@ -283,13 +283,23 @@ pub fn strip_keyboard_routes(routes: &mut Vec<(Range<usize>, Route)>, excluded: 
     }
     let prev = std::mem::take(routes);
     routes.reserve(prev.len());
+    let prev_sorted = prev.windows(2).all(|w| w[0].0.start <= w[1].0.start);
+    let mut ex_cursor = 0usize;
     for (range, route) in prev {
         if route != Route::Keyboard {
             routes.push((range, route));
             continue;
         }
         let mut cursor = range.start;
-        for ex in excluded {
+        let start_idx = if prev_sorted {
+            while ex_cursor < excluded.len() && excluded[ex_cursor].end <= cursor {
+                ex_cursor += 1;
+            }
+            ex_cursor
+        } else {
+            excluded.partition_point(|ex| ex.end <= cursor)
+        };
+        for ex in &excluded[start_idx..] {
             if ex.end <= cursor {
                 continue;
             }

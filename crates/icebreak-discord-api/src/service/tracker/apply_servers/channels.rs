@@ -11,12 +11,18 @@ impl Tracker {
                 };
                 match *event {
                     Event::ChannelDelete => {
+                        let before = self.private.len();
                         self.private.retain(|private| private.id != id);
+                        if self.private.len() != before {
+                            self.rebuild_private_users();
+                            true
+                        } else {
+                            false
+                        }
                     }
                     Event::ChannelUpdate => self.update_private(data),
                     _ => self.put_private(data),
                 }
-                true
             }
             Event::ChannelRecipientAdd | Event::ChannelRecipientRemove => {
                 let (Some(channel), Some(user)) =
@@ -25,19 +31,34 @@ impl Tracker {
                     return false;
                 };
                 self.learn_user(&data["user"]);
-                let Some(private) = self
-                    .private
-                    .iter_mut()
-                    .find(|private| private.id == channel)
-                else {
-                    return false;
+                let (add_user, removed) = {
+                    let Some(private) = self
+                        .private
+                        .iter_mut()
+                        .find(|private| private.id == channel)
+                    else {
+                        return false;
+                    };
+                    if *event == Event::ChannelRecipientAdd && user != self.me {
+                        if private.recipients.iter().any(|known| known == user) {
+                            (false, false)
+                        } else {
+                            private.recipients.push(user.to_owned());
+                            ready::sort_snowflakes(&mut private.recipients);
+                            (true, false)
+                        }
+                    } else {
+                        let before = private.recipients.len();
+                        private.recipients.retain(|known| known != user);
+                        (false, private.recipients.len() != before)
+                    }
                 };
-                private.recipients.retain(|known| known != user);
-                if *event == Event::ChannelRecipientAdd && user != self.me {
-                    private.recipients.push(user.to_owned());
-                    ready::sort_snowflakes(&mut private.recipients);
+                if add_user {
+                    self.private_users.insert(user.to_owned());
+                } else if removed {
+                    self.rebuild_private_users();
                 }
-                true
+                add_user || removed
             }
             // A DM moves to the top of the list with each new message.
             Event::MessageCreate if data["guild_id"].is_null() => {
@@ -49,16 +70,27 @@ impl Tracker {
                 else {
                     return false;
                 };
-                let Some(server) = self.server_mut(guild) else {
+                let Some(known) = self.servers.iter().find(|server| server.id == guild) else {
                     return false;
                 };
                 if *event == Event::ChannelDelete {
-                    server.remove_channel(id);
-                    self.voice_start(id, None);
+                    let had = known.channel(id).is_some()
+                        || known.categories.contains_key(id)
+                        || known
+                            .threads
+                            .iter()
+                            .any(|thread| thread.parent.as_deref() == Some(id));
+                    if had && let Some(server) = self.server_mut(guild) {
+                        server.remove_channel(id);
+                    }
+                    let stopped = self.voice_start(id, None);
+                    had || stopped
+                } else if known.will_change_channel(data) {
+                    self.server_mut(guild)
+                        .is_some_and(|server| server.put_channel_changed(data))
                 } else {
-                    server.put_channel(data);
+                    false
                 }
-                true
             }
             // The answer to op 43, which lists each of the server's voice
             // channels, with a start time only while one is busy.
@@ -101,66 +133,94 @@ impl Tracker {
                 else {
                     return false;
                 };
-                let Some(server) = self.server_mut(guild) else {
+                let Some(known) = self.servers.iter().find(|server| server.id == guild) else {
                     return false;
                 };
                 if *event == Event::ThreadDelete {
-                    server.remove_channel(id);
+                    if known.channel(id).is_some()
+                        && let Some(server) = self.server_mut(guild)
+                    {
+                        server.remove_channel(id);
+                        true
+                    } else {
+                        false
+                    }
+                } else if known.will_change_thread(data) {
+                    self.server_mut(guild)
+                        .is_some_and(|server| server.put_thread_changed(data))
                 } else {
-                    server.put_thread(data);
+                    false
                 }
-                true
             }
             Event::ThreadListSync => {
-                let Some(server) = data["guild_id"]
-                    .as_str()
-                    .and_then(|guild| self.server_mut(guild))
-                else {
+                let Some(guild) = data["guild_id"].as_str() else {
                     return false;
                 };
-                for thread in data["threads"].as_array().into_iter().flatten() {
-                    server.put_thread(thread);
-                }
-                for member in data["members"].as_array().into_iter().flatten() {
-                    if let Some(thread) = member["id"].as_str().and_then(|id| server.thread_mut(id))
-                    {
-                        thread.join(member);
+                let threads = data["threads"].as_array().map_or(&[][..], Vec::as_slice);
+                let members = data["members"].as_array().map_or(&[][..], Vec::as_slice);
+                let recent = data["most_recent_messages"]
+                    .as_array()
+                    .map_or(&[][..], Vec::as_slice);
+                let needs_server = self
+                    .servers
+                    .iter()
+                    .find(|server| server.id == guild)
+                    .is_some_and(|server| {
+                        !members.is_empty()
+                            || !recent.is_empty()
+                            || threads
+                                .iter()
+                                .any(|thread| server.will_change_thread(thread))
+                    });
+                let mut changed = false;
+                if needs_server && let Some(server) = self.server_mut(guild) {
+                    for thread in threads {
+                        changed |= server.put_thread_changed(thread);
+                    }
+                    for member in members {
+                        if let Some(thread) =
+                            member["id"].as_str().and_then(|id| server.thread_mut(id))
+                        {
+                            changed |= thread.join_changed(member);
+                        }
+                    }
+                    // Each thread's newest message, which its row in a list of
+                    // threads shows.
+                    for message in recent {
+                        if let Some(thread) = message["channel_id"]
+                            .as_str()
+                            .and_then(|id| server.thread_mut(id))
+                        {
+                            changed |= thread.sent_changed(message);
+                        }
                     }
                 }
-                // Each thread's newest message, which its row in a list of
-                // threads shows.
-                let recent = data["most_recent_messages"].as_array();
-                for message in recent.into_iter().flatten() {
-                    if let Some(thread) = message["channel_id"]
-                        .as_str()
-                        .and_then(|id| server.thread_mut(id))
-                    {
-                        thread.sent(message);
+                if !recent.is_empty() {
+                    let mut names = self.write_names();
+                    let before = names.version();
+                    for message in recent {
+                        names.learn_message(Some(guild), message);
                     }
+                    changed |= names.version() != before;
                 }
-                let guild = data["guild_id"].as_str();
-                let mut names = self
-                    .names
-                    .write()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                for message in recent.into_iter().flatten() {
-                    names.learn_message(guild, message);
-                }
-                true
+                changed
             }
             Event::ThreadMemberUpdate => {
                 let (Some(guild), Some(id)) = (data["guild_id"].as_str(), data["id"].as_str())
                 else {
                     return false;
                 };
-                let Some(thread) = self
-                    .server_mut(guild)
-                    .and_then(|server| server.thread_mut(id))
-                else {
+                let has_thread = self
+                    .servers
+                    .iter()
+                    .find(|server| server.id == guild)
+                    .is_some_and(|server| server.threads.iter().any(|thread| thread.id == id));
+                if !has_thread {
                     return false;
-                };
-                thread.join(data);
-                true
+                }
+                self.server_mut(guild)
+                    .and_then(|server| server.thread_mut(id))
+                    .is_some_and(|thread| thread.join_changed(data))
             }
             // Whether this account joined or left; others' only change
             // the thread's member count, which Icebreak doesn't show.
@@ -202,7 +262,7 @@ impl Tracker {
                     return false;
                 }
                 if let Some(member) = added {
-                    self.unreads.joined_thread(id, member);
+                    self.unreads.joined_thread_for(guild, id, member);
                 }
                 let Some(thread) = self
                     .server_mut(guild)

@@ -41,6 +41,23 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
+pub(crate) fn contains_lower(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let needle = needle_lower.as_bytes();
+        return haystack
+            .as_bytes()
+            .windows(needle.len())
+            .any(|w| w.eq_ignore_ascii_case(needle));
+    }
+    haystack.char_indices().any(|(start, _)| {
+        let mut hay_chars = haystack[start..].chars().flat_map(char::to_lowercase);
+        needle_lower.chars().all(|nc| hay_chars.next() == Some(nc))
+    })
+}
+
 /// A page's name in the column, and the group it's under.
 fn section_look(section: SettingsSection) -> (&'static str, &'static str) {
     match section {

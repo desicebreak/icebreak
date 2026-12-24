@@ -146,17 +146,34 @@ impl<'a> Stage<'a> {
 
     /// The tiles the stage shows, the popped out ones left out.
     pub fn slots(&self) -> Vec<Slot> {
-        self.every()
-            .filter(|&slot| self.out.is_empty() || !self.out.contains(&self.popped_as(slot)))
-            .collect()
+        self.every().filter(|&slot| !self.is_popped(slot)).collect()
     }
 
-    /// What a tile is popped out as: someone's tile whose stream is out
+    /// Whether there is any tile on the stage, ignoring whether it's popped out.
+    pub fn has_any(&self) -> bool {
+        self.every().next().is_some()
+    }
+
+    /// Whether `slot` is popped out: someone's tile whose stream is out
     /// keeps them, and goes only with them.
-    fn popped_as(&self, slot: Slot) -> Focus {
+    fn is_popped(&self, slot: Slot) -> bool {
+        if self.out.is_empty() {
+            return false;
+        }
         match slot {
-            Slot::Person(person) => Focus::Person(self.participants[person].id.clone()),
-            slot => self.tile_of(slot),
+            Slot::OwnScreen => self.out.iter().any(|tile| matches!(tile, Focus::OwnScreen)),
+            Slot::Stream(person) => {
+                let id = self.participants[person].id.as_str();
+                self.out
+                    .iter()
+                    .any(|tile| matches!(tile, Focus::Stream(out_id) if out_id == id))
+            }
+            Slot::Person(person) => {
+                let id = self.participants[person].id.as_str();
+                self.out
+                    .iter()
+                    .any(|tile| matches!(tile, Focus::Person(out_id) if out_id == id))
+            }
         }
     }
 
@@ -175,29 +192,40 @@ impl<'a> Stage<'a> {
         }
     }
 
+    /// Where `focus` is within precomputed `slots`, if it shows it.
+    pub fn slot_in(&self, slots: &[Slot], focus: &Focus) -> Option<usize> {
+        slots.iter().position(|&slot| self.names(slot, focus))
+    }
+
     /// Where `focus` is, if the stage shows it.
     pub fn slot(&self, focus: &Focus) -> Option<usize> {
-        self.slots()
-            .into_iter()
+        self.every()
+            .filter(|&slot| !self.is_popped(slot))
             .position(|slot| self.names(slot, focus))
     }
 
     /// What the tile at `slot` shows, to show it large.
     pub fn focus_at(&self, slot: usize) -> Option<Focus> {
-        Some(match *self.slots().get(slot)? {
-            Slot::Person(person) => {
-                let person = &self.participants[person];
-                let id = person.id.clone();
-                if person.local && person.streaming && person.video.is_none() && self.sharing {
-                    Focus::OwnScreen
-                } else if self.stream_in_tile(person) {
-                    Focus::Stream(id)
-                } else {
-                    Focus::Person(id)
+        Some(
+            match self
+                .every()
+                .filter(|&entry| !self.is_popped(entry))
+                .nth(slot)?
+            {
+                Slot::Person(person) => {
+                    let person = &self.participants[person];
+                    let id = person.id.clone();
+                    if person.local && person.streaming && person.video.is_none() && self.sharing {
+                        Focus::OwnScreen
+                    } else if self.stream_in_tile(person) {
+                        Focus::Stream(id)
+                    } else {
+                        Focus::Person(id)
+                    }
                 }
-            }
-            slot => self.tile_of(slot),
-        })
+                slot => self.tile_of(slot),
+            },
+        )
     }
 }
 

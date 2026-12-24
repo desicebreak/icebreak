@@ -4,7 +4,7 @@
 //! that key reacts from the menu.
 
 use icebreak_app_account::prelude::*;
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::Arc};
 
 use icebreak_app_state::Action;
 use rune::{El, Tx, row, text};
@@ -21,21 +21,33 @@ pub trait WindowMessageQuick {
     /// The reactions to offer on `item`'s menu, if it may be reacted to with
     /// any, with their pictures asked for.
     fn quick_reactions(&mut self, item: &str) -> Vec<Quick>;
+    /// Cached shared quick reactions for `item`, avoiding recomputation across
+    /// hovered message rows in the same room.
+    fn quick_reactions_shared(&mut self, item: &str) -> Arc<[Quick]>;
     /// The quick reaction a digit key picks, when digits are on.
     fn quick_for_digit<'a>(&self, quick: &'a [Quick], text: &str) -> Option<&'a Quick>;
 }
 
 impl WindowMessageQuick for Window {
     fn quick_reactions(&mut self, item: &str) -> Vec<Quick> {
+        self.quick_reactions_shared(item).to_vec()
+    }
+
+    fn quick_reactions_shared(&mut self, item: &str) -> Arc<[Quick]> {
         let state = self.client.state();
         let Some(room) = state.selected.clone() else {
-            return Vec::new();
+            return Arc::from([]);
         };
         let reacts = state.message(item).is_some_and(|message| {
             message.can_react && state.reacts_in(&room) == icebreak_model::chat::Reacts::Any
         });
         if !reacts {
-            return Vec::new();
+            return Arc::from([]);
+        }
+        if let Some((cached_room, cached)) = &self.areas.messages.quick_cache
+            && cached_room == &room
+        {
+            return Arc::clone(cached);
         }
         let keys = self.client.app.frequent_reactions_in(Some(&room), QUICK);
         let ids: HashSet<&str> = keys
@@ -43,7 +55,7 @@ impl WindowMessageQuick for Window {
             .filter_map(|key| key.split_once(':').map(|(_, id)| id))
             .collect();
         let custom = self.client.app.emoji_by_id_in(Some(&room), &ids);
-        let quick: Vec<Quick> = keys
+        let quick: Arc<[Quick]> = keys
             .into_iter()
             .map(|key| {
                 let picture = key
@@ -52,9 +64,11 @@ impl WindowMessageQuick for Window {
                     .map(|emoji| emoji.picture.clone());
                 Quick { key, picture }
             })
-            .collect();
+            .collect::<Vec<_>>()
+            .into();
         let urls = self.missing(quick.iter().filter_map(|q| q.picture.as_deref()));
         self.load(urls);
+        self.areas.messages.quick_cache = Some((room, Arc::clone(&quick)));
         quick
     }
 
@@ -127,6 +141,7 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
 pub(super) fn react(w: &mut Window, tx: &mut Tx, item: &str, key: &str) {
     w.felt(tx);
     w.areas.messages.menu = None;
+    w.areas.messages.quick_cache = None;
     w.dispatch(Action::React {
         item: item.to_owned(),
         key: key.to_owned(),

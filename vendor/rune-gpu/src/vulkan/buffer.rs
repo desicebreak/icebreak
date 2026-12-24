@@ -3,7 +3,7 @@
 //! Persistently mapped upload-ring types live in `upload_ring` and are re-exported here; CPU
 //! mapping and mapped-range lease guards live in `readback`.
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::allocator::{AllocationKind, MemoryClass, VulkanAllocation};
@@ -25,6 +25,8 @@ pub(crate) struct VulkanBufferInner {
     pub(crate) size: u64,
     pub(crate) usage: BufferUsages,
     pub(crate) map_state: Mutex<BufferMapState>,
+    /// Lock-free mirror of `map_state.is_mapped_or_pending()`, updated under `map_state` lock.
+    pub(crate) is_mapped_or_pending: AtomicBool,
     pub(crate) last_used_serial: AtomicU64,
     _live: super::query::VkLive,
 }
@@ -32,6 +34,11 @@ pub(crate) struct VulkanBufferInner {
 impl VulkanBufferInner {
     pub(crate) fn mark_used(&self, serial: u64) {
         self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
+    }
+
+    #[inline]
+    pub(crate) fn is_mapped_or_pending_fast(&self) -> bool {
+        self.is_mapped_or_pending.load(Ordering::Acquire)
     }
 }
 
@@ -143,6 +150,7 @@ impl VulkanBuffer {
                 size,
                 usage: desc.usage,
                 map_state: Mutex::new(map_state),
+                is_mapped_or_pending: AtomicBool::new(desc.mapped_at_creation),
                 last_used_serial: AtomicU64::new(0),
                 _live: super::query::VkLive::new(&shared.counters.buffers),
             }),
@@ -173,6 +181,10 @@ impl VulkanBuffer {
     }
 
     pub fn destroy(&self) {
-        lock_unpoison(&self.inner.map_state).unmap().ok();
+        let mut state = lock_unpoison(&self.inner.map_state);
+        state.unmap().ok();
+        self.inner
+            .is_mapped_or_pending
+            .store(state.is_mapped_or_pending(), Ordering::Release);
     }
 }

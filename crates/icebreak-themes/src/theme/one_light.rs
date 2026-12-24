@@ -362,7 +362,17 @@ pub fn chosen<'a>(id: Option<&str>, custom: &'a [Custom]) -> (&'a str, Theme, Pa
 
 /// A colour's name as `layout.toml` has it.
 pub fn token(name: &str) -> String {
-    name.replace('_', "-")
+    if !name.as_bytes().contains(&b'_') {
+        return name.to_owned();
+    }
+    let mut out = String::with_capacity(name.len());
+    for (i, part) in name.split('_').enumerate() {
+        if i > 0 {
+            out.push('-');
+        }
+        out.push_str(part);
+    }
+    out
 }
 
 /// Where a colour named as `layout.toml` has it is in [`Theme::colour`].

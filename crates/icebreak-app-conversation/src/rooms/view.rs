@@ -135,22 +135,62 @@ impl RoomsViewActions for Application {
     fn show_lists(&mut self) -> Vec<Effect> {
         // Every account's lists, as their views share them.
         let state = &mut self.state;
-        let rooms = sync_list(
-            &mut state.rooms,
+        let same_rooms = same_slices(
+            &self.shown_rooms_ptrs,
             state
                 .accounts
                 .iter()
                 .filter_map(|account| account.view.as_ref())
-                .flat_map(|view| view.rooms.iter()),
-        );
-        let servers = sync_list(
-            &mut state.servers,
+                .map(|view| &view.rooms),
+        ) && (!self.shown_rooms_ptrs.is_empty() || state.rooms.is_empty());
+        let rooms = if same_rooms {
+            false
+        } else {
+            self.shown_rooms_ptrs.clear();
+            self.shown_rooms_ptrs.extend(
+                state
+                    .accounts
+                    .iter()
+                    .filter_map(|account| account.view.as_ref())
+                    .map(|view| Arc::downgrade(&view.rooms)),
+            );
+            sync_list(
+                &mut state.rooms,
+                state
+                    .accounts
+                    .iter()
+                    .filter_map(|account| account.view.as_ref())
+                    .flat_map(|view| view.rooms.iter()),
+            )
+        };
+        let same_servers = same_slices(
+            &self.shown_servers_ptrs,
             state
                 .accounts
                 .iter()
                 .filter_map(|account| account.view.as_ref())
-                .flat_map(|view| view.servers.iter()),
-        );
+                .map(|view| &view.servers),
+        ) && (!self.shown_servers_ptrs.is_empty() || state.servers.is_empty());
+        let servers = if same_servers {
+            false
+        } else {
+            self.shown_servers_ptrs.clear();
+            self.shown_servers_ptrs.extend(
+                state
+                    .accounts
+                    .iter()
+                    .filter_map(|account| account.view.as_ref())
+                    .map(|view| Arc::downgrade(&view.servers)),
+            );
+            sync_list(
+                &mut state.servers,
+                state
+                    .accounts
+                    .iter()
+                    .filter_map(|account| account.view.as_ref())
+                    .flat_map(|view| view.servers.iter()),
+            )
+        };
         if rooms || servers {
             self.state.list_changes = self.state.list_changes.wrapping_add(1);
         }
@@ -227,6 +267,21 @@ impl RoomsViewActions for Application {
                 }))]
             }
             _ => vec![],
+        }
+    }
+}
+
+fn same_slices<'a, T: 'a>(
+    cached: &[std::sync::Weak<[Arc<T>]>],
+    current: impl Iterator<Item = &'a Arc<[Arc<T>]>>,
+) -> bool {
+    let mut cached = cached.iter();
+    let mut current = current;
+    loop {
+        match (cached.next(), current.next()) {
+            (Some(was), Some(now)) if std::ptr::eq(was.as_ptr(), Arc::as_ptr(now)) => {}
+            (None, None) => return true,
+            _ => return false,
         }
     }
 }

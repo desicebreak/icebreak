@@ -346,7 +346,7 @@ pub(super) async fn room_index(client: &Client, powers: &mut Powers) -> RoomInde
         b.direct
             .cmp(&a.direct)
             .then_with(|| a.voice.cmp(&b.voice))
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| cmp_ignore_case(&a.name, &b.name))
     });
     let joined: HashSet<_> = result.iter().map(|room| room.id.as_str()).collect();
     powers.keep(&joined);
@@ -365,14 +365,15 @@ pub(super) async fn room_index(client: &Client, powers: &mut Powers) -> RoomInde
         }
         server.channels.sort();
     }
-    servers.sort_by(|a, b| {
-        a.name
-            .to_lowercase()
-            .cmp(&b.name.to_lowercase())
-            .then_with(|| a.id.cmp(&b.id))
-    });
+    servers.sort_by(|a, b| cmp_ignore_case(&a.name, &b.name).then_with(|| a.id.cmp(&b.id)));
     RoomIndex {
         rooms: result,
         servers,
     }
+}
+
+fn cmp_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
 }

@@ -23,13 +23,21 @@ impl AppState {
     /// where it changed since `before`.
     pub fn show_discord_view(&mut self, before: Option<&AccountView>, view: &AccountView) {
         let discord = self.discord_mut();
-        discord.stopped = match &view.status {
-            Connection::Stopped { reason, relink } => Some(DiscordStopped {
-                reason: reason.clone(),
-                relink: *relink,
-            }),
-            _ => None,
-        };
+        match &view.status {
+            Connection::Stopped { reason, relink } => {
+                if !discord
+                    .stopped
+                    .as_ref()
+                    .is_some_and(|stopped| stopped.relink == *relink && stopped.reason == *reason)
+                {
+                    discord.stopped = Some(DiscordStopped {
+                        reason: reason.clone(),
+                        relink: *relink,
+                    });
+                }
+            }
+            _ => discord.stopped = None,
+        }
         discord.presence = view.presence;
         let mut people = false;
         if fresh(before.map(|before| &before.friends), &view.friends) {
@@ -64,8 +72,12 @@ impl AppState {
             discord.favorites_visible = view.favorites_visible;
             discord.favorites_muted = view.favorites_muted;
         }
-        discord.ignored = view.ignored.clone();
-        discord.custom_status.clone_from(&view.custom_status);
+        if fresh(before.map(|before| &before.ignored), &view.ignored) {
+            discord.ignored = view.ignored.clone();
+        }
+        if discord.custom_status != view.custom_status {
+            discord.custom_status.clone_from(&view.custom_status);
+        }
         discord.show_game = view.show_game;
         discord.soundboard_volume = view.soundboard_volume;
         if fresh(before.map(|before| &before.join_sounds), &view.join_sounds) {

@@ -228,6 +228,14 @@ impl SurfaceImporter {
                     .get(&key)
                     .map(|e| (e.imported.clone(), e.revision, retired)))
             }
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            Ok(ImportResult::DeferredFd(fd)) => {
+                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
+                Ok(self
+                    .cache
+                    .get(&key)
+                    .map(|e| (e.imported.clone(), e.revision, retired)))
+            }
             Err(e) => {
                 #[cfg(all(
                     not(target_arch = "wasm32"),
@@ -418,6 +426,24 @@ impl SurfaceImporter {
                     Ok(None)
                 }
             }
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            Ok(ImportResult::DeferredFd(fd)) => {
+                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
+                if let Some(entry) = self.cache.get_mut(&key) {
+                    entry.direct = true;
+                    entry.last_direct_gen = current_gen;
+                    let (imported, prev_rev) = (entry.imported.clone(), entry.revision);
+                    byte_rings.mark_exported(key, &imported.textures[0]);
+                    self.record_pending(&imported);
+                    Ok(Some(ImportedSurface {
+                        imported,
+                        mirrored,
+                        revision: prev_rev,
+                    }))
+                } else {
+                    Ok(None)
+                }
+            }
             Err(e) => {
                 #[cfg(all(
                     not(target_arch = "wasm32"),
@@ -490,6 +516,7 @@ impl SurfaceImporter {
                 match linux::import(&mut self.linux, device, queue, surface, d, max_dim, batch)? {
                     fence::ImportStep::Ready((textures, reusable)) => (textures, reusable, None),
                     fence::ImportStep::Deferred(step) => return Ok(ImportResult::Deferred(step)),
+                    fence::ImportStep::DeferredFd(fd) => return Ok(ImportResult::DeferredFd(fd)),
                 }
             }
             #[cfg(target_os = "android")]
@@ -501,6 +528,7 @@ impl SurfaceImporter {
                         (textures, reusable, lease)
                     }
                     fence::ImportStep::Deferred(step) => return Ok(ImportResult::Deferred(step)),
+                    fence::ImportStep::DeferredFd(fd) => return Ok(ImportResult::DeferredFd(fd)),
                 }
             }
             _ if frame.size.iter().any(|v| *v > max_dim) => {
@@ -778,4 +806,6 @@ pub(super) enum ImportResult {
         target_os = "windows"
     ))]
     Deferred(fence::WaitStep),
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    DeferredFd(std::os::fd::OwnedFd),
 }

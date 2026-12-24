@@ -121,26 +121,53 @@ pub fn column(w: &Window) -> El {
     w.plugin_column_view().unwrap_or_else(el)
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum KindTag {
+    Dm,
+    Divider,
+    Favorites,
+    Server,
+    Folder,
+    Nested,
+    Add,
+    Discover,
+}
+
+impl KindTag {
+    pub(super) fn of(kind: &Kind) -> Self {
+        match kind {
+            Kind::Dm => Self::Dm,
+            Kind::Divider => Self::Divider,
+            Kind::Favorites => Self::Favorites,
+            Kind::Server => Self::Server,
+            Kind::Folder { .. } => Self::Folder,
+            Kind::Nested { .. } => Self::Nested,
+            Kind::Add => Self::Add,
+            Kind::Discover => Self::Discover,
+        }
+    }
+}
+
 /// What pressing a tile does.
-fn press(w: &mut Window, item: &Item) {
+fn press(w: &mut Window, id: &str, kind: KindTag) {
     // A plugin's own tile goes nowhere but to the plugin.
-    if item.id.starts_with(icebreak_rune_kit::rail::PLUGIN_ITEM) {
+    if id.starts_with(icebreak_rune_kit::rail::PLUGIN_ITEM) {
         return;
     }
-    match &item.kind {
-        Kind::Dm => w.dispatch(Action::Open(item.id.clone())),
-        Kind::Favorites => w.dispatch(Action::Overlay(OverlayAction::Navigate(
+    match kind {
+        KindTag::Dm => w.dispatch(Action::Open(id.to_owned())),
+        KindTag::Favorites => w.dispatch(Action::Overlay(OverlayAction::Navigate(
             Navigation::Favorites,
         ))),
-        Kind::Server | Kind::Nested { .. } => {
+        KindTag::Server | KindTag::Nested => {
             w.dispatch(Action::Overlay(OverlayAction::Navigate(
-                Navigation::Server(item.id.clone()),
+                Navigation::Server(id.to_owned()),
             )));
         }
-        Kind::Folder { .. } => w.toggle_folder(&item.id),
-        Kind::Add => w.dispatch(Action::Place(PlaceAction::OpenJoinServer)),
-        Kind::Discover => w.dispatch(Action::Overlay(OverlayAction::OpenDiscover)),
-        Kind::Divider => {}
+        KindTag::Folder => w.toggle_folder(id),
+        KindTag::Add => w.dispatch(Action::Place(PlaceAction::OpenJoinServer)),
+        KindTag::Discover => w.dispatch(Action::Overlay(OverlayAction::OpenDiscover)),
+        KindTag::Divider => {}
     }
 }
 

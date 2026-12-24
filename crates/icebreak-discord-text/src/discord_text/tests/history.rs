@@ -194,7 +194,11 @@ fn changes_render_again_only_the_messages_they_change() {
     open.live(&Live::Names);
     assert_eq!(kept(&open), [3, 5, 7], "publishing checks for new names");
     open.shelve();
-    assert!(open.rendered.is_empty(), "closed, it keeps fewer previews");
+    assert_eq!(
+        kept(&open),
+        [3, 5, 7],
+        "closed, it keeps text-only rendered rows"
+    );
 }
 
 #[test]

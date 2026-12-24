@@ -198,6 +198,7 @@ pub trait Decoder: Send {
 #[derive(Debug, Default)]
 pub struct Plain {
     pending: Vec<u8>,
+    scan: Scan,
 }
 
 impl Plain {
@@ -213,9 +214,10 @@ impl Decoder for Plain {
         self.pending.extend_from_slice(bytes);
         // A frame ends at the end of a complete JSON value, which is what
         // makes fragmented delivery work without compression.
-        if let Some(end) = complete_value(&self.pending) {
+        if let Some(end) = self.scan.complete(&self.pending) {
             let frame = self.pending[..end].to_vec();
             self.pending.drain(..end);
+            self.scan.reset();
             return Ok(Some(frame));
         }
         Ok(None)
@@ -226,43 +228,64 @@ impl Decoder for Plain {
     }
 }
 
-/// How many bytes of `bytes` hold one complete JSON value, if one does.
-fn complete_value(bytes: &[u8]) -> Option<usize> {
-    let mut depth = 0usize;
-    let mut quoted = false;
-    let mut escaped = false;
-    let mut started = false;
-    for (index, byte) in bytes.iter().enumerate() {
-        if quoted {
-            if escaped {
-                escaped = false;
-            } else if *byte == b'\\' {
-                escaped = true;
-            } else if *byte == b'"' {
-                quoted = false;
-            }
-            continue;
-        }
-        match byte {
-            b' ' | b'\n' | b'\r' | b'\t' => {}
-            b'"' => {
-                quoted = true;
-                started = true;
-            }
-            b'{' | b'[' => {
-                depth += 1;
-                started = true;
-            }
-            b'}' | b']' => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 && started {
-                    return Some(index + 1);
-                }
-            }
-            _ => started = true,
-        }
+/// Incremental scanner tracking JSON nesting across fragmented reads so each
+/// incoming byte is inspected once.
+#[derive(Clone, Copy, Debug, Default)]
+struct Scan {
+    at: usize,
+    depth: usize,
+    quoted: bool,
+    escaped: bool,
+    started: bool,
+}
+
+impl Scan {
+    fn reset(&mut self) {
+        *self = Self::default();
     }
-    None
+
+    /// How many leading bytes of `bytes` hold one complete JSON value, if one
+    /// finishes in the bytes appended since the previous call.
+    fn complete(&mut self, bytes: &[u8]) -> Option<usize> {
+        while self.at < bytes.len() {
+            let index = self.at;
+            let byte = bytes[index];
+            self.at += 1;
+            if self.quoted {
+                if self.escaped {
+                    self.escaped = false;
+                } else if byte == b'\\' {
+                    self.escaped = true;
+                } else if byte == b'"' {
+                    self.quoted = false;
+                }
+                continue;
+            }
+            match byte {
+                b' ' | b'\n' | b'\r' | b'\t' => {}
+                b'"' => {
+                    self.quoted = true;
+                    self.started = true;
+                }
+                b'{' | b'[' => {
+                    self.depth += 1;
+                    self.started = true;
+                }
+                b'}' | b']' => {
+                    let Some(depth) = self.depth.checked_sub(1) else {
+                        self.at = index;
+                        return None;
+                    };
+                    self.depth = depth;
+                    if self.depth == 0 && self.started {
+                        return Some(index + 1);
+                    }
+                }
+                _ => self.started = true,
+            }
+        }
+        None
+    }
 }
 
 /// A connection's compressor, kept for its whole life for the same reason.
@@ -306,6 +329,8 @@ pub struct Zstd {
     /// the decoder, and it is the same one for the connection's life.
     decoder: zstd::stream::write::Decoder<'static, Vec<u8>>,
     pending: Vec<u8>,
+    scan: Scan,
+    queued: std::collections::VecDeque<Vec<u8>>,
     max_output: usize,
 }
 
@@ -313,6 +338,7 @@ impl std::fmt::Debug for Zstd {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Zstd")
             .field("pending", &self.pending.len())
+            .field("queued", &self.queued.len())
             .field("max_output", &self.max_output)
             .finish()
     }
@@ -327,17 +353,17 @@ impl Zstd {
         Ok(Self {
             decoder,
             pending: Vec::new(),
+            scan: Scan::default(),
+            queued: std::collections::VecDeque::new(),
             max_output,
         })
     }
 
-    /// Feeds the bytes of one frame, returning every complete JSON value in it.
-    ///
-    /// A `zstd-stream` frame may end in the middle of a JSON value, so this
-    /// keeps the rest until more arrives. The output is bounded, so an instance
-    /// that decompresses to a bomb fails the connection rather than the process.
-    pub fn decode(&mut self, bytes: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
+    fn feed(&mut self, bytes: &[u8]) -> Result<(), Error> {
         use std::io::Write as _;
+        if bytes.is_empty() {
+            return Ok(());
+        }
         self.decoder.write_all(bytes).map_err(|err| {
             Error::api(format!("a Gateway frame could not be decompressed: {err}"))
         })?;
@@ -349,37 +375,35 @@ impl Zstd {
         if self.pending.len() > self.max_output {
             return Err(Error::ability_frame(self.max_output));
         }
-        let mut out = Vec::new();
-        while let Some(end) = complete_value(&self.pending) {
-            out.push(self.pending[..end].to_vec());
+        while let Some(end) = self.scan.complete(&self.pending) {
+            self.queued.push_back(self.pending[..end].to_vec());
             self.pending.drain(..end);
+            self.scan.reset();
         }
-        Ok(out)
+        Ok(())
+    }
+
+    /// Feeds the bytes of one frame, returning every complete JSON value in it.
+    ///
+    /// A `zstd-stream` frame may end in the middle of a JSON value, so this
+    /// keeps the rest until more arrives. The output is bounded, so an instance
+    /// that decompresses to a bomb fails the connection rather than the process.
+    pub fn decode(&mut self, bytes: &[u8]) -> Result<Vec<Vec<u8>>, Error> {
+        self.feed(bytes)?;
+        Ok(self.queued.drain(..).collect())
     }
 
     /// Whether bytes of a frame are still waiting.
     #[must_use]
     pub fn is_partial(&self) -> bool {
-        !self.pending.is_empty()
+        !self.pending.is_empty() || !self.queued.is_empty()
     }
 }
 
 impl Decoder for Zstd {
     fn push(&mut self, bytes: &[u8]) -> Result<Option<Vec<u8>>, Error> {
-        let mut frames = self.decode(bytes)?;
-        if frames.is_empty() {
-            Ok(None)
-        } else {
-            let first = frames.remove(0);
-            if !frames.is_empty() {
-                // The rest go back in front of what is waiting, in order, so the
-                // next call hands them out before anything newer.
-                let mut rest = frames.concat();
-                rest.extend_from_slice(&self.pending);
-                self.pending = rest;
-            }
-            Ok(Some(first))
-        }
+        self.feed(bytes)?;
+        Ok(self.queued.pop_front())
     }
 
     fn is_partial(&self) -> bool {

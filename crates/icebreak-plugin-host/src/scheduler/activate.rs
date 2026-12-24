@@ -298,7 +298,12 @@ impl<B: Backend + 'static> Shared<B> {
     ///
     /// The row is drawn plain while this runs: a decoration is worth a frame
     /// and not a wait, which is why the budget is the plan's 16 ms.
-    pub(super) fn decorate(&self, task: &Task, message: &str, request: &serde_json::Value) {
+    pub(super) fn decorate(
+        &self,
+        task: &Task,
+        message: &str,
+        request: &icebreak_plugin_api::message::DecorateRequest,
+    ) {
         let slot = task.owner();
         let plugin = self.id(slot);
         let nothing = || FromHelper::Decorated {
@@ -389,10 +394,10 @@ impl<B: Backend + 'static> Shared<B> {
     pub(super) fn identity(
         &self,
         task: &Task,
-        person: &str,
-        server: Option<&str>,
-        request: &serde_json::Value,
+        request: &icebreak_plugin_api::identity::IdentityRequest,
     ) {
+        let person = request.person.as_str();
+        let server = request.server.as_deref();
         let slot = task.owner();
         let plugin = self.id(slot);
         let nothing = || FromHelper::Identity {

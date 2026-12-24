@@ -402,12 +402,12 @@ pub(super) unsafe fn submit(
         let commands = [vk::CommandBufferSubmitInfo::builder()
             .command_buffer(command)
             .build()];
-        let waits: Vec<_> = wait.into_iter().collect();
-        let signals: Vec<_> = signal.into_iter().collect();
+        let waits = wait.as_slice();
+        let signals = signal.as_slice();
         let info = vk::SubmitInfo2::builder()
             .command_buffer_infos(&commands)
-            .wait_semaphore_infos(&waits)
-            .signal_semaphore_infos(&signals);
+            .wait_semaphore_infos(waits)
+            .signal_semaphore_infos(signals);
         context.device.queue_submit2(queue, &[info], done)?;
         Ok(())
     }

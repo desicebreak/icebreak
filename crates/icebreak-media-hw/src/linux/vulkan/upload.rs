@@ -108,6 +108,8 @@ pub(super) struct Upload {
     planes: Vec<Plane>,
     staging: Buffer,
     images: Vec<Image>,
+    to_copy: Vec<vk::ImageMemoryBarrier2>,
+    to_sample: Vec<vk::ImageMemoryBarrier2>,
 }
 
 impl Upload {
@@ -130,7 +132,10 @@ impl Upload {
             planes: planes.clone(),
             staging: Buffer::default(),
             images: Vec::new(),
+            to_copy: Vec::with_capacity(planes.len()),
+            to_sample: Vec::with_capacity(planes.len()),
         };
+        let ignored = (vk::QUEUE_FAMILY_IGNORED, vk::QUEUE_FAMILY_IGNORED);
         // SAFETY: each object is made as the spec gives it and kept in
         // `made`, which destroys it, whether this finishes or not.
         unsafe {
@@ -145,6 +150,40 @@ impl Upload {
                 made.images.push(Image::default());
                 let image = made.images.last_mut().expect("pushed");
                 make_image(context, plane, image)?;
+                made.to_copy.push(image_barrier(
+                    image.image,
+                    (
+                        vk::ImageLayout::UNDEFINED,
+                        vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                    ),
+                    (
+                        vk::PipelineStageFlags2::COMPUTE_SHADER,
+                        vk::AccessFlags2::NONE,
+                    ),
+                    (
+                        vk::PipelineStageFlags2::COPY,
+                        vk::AccessFlags2::TRANSFER_WRITE,
+                    ),
+                    ignored,
+                    1,
+                ));
+                made.to_sample.push(image_barrier(
+                    image.image,
+                    (
+                        vk::ImageLayout::TRANSFER_DST_OPTIMAL,
+                        vk::ImageLayout::GENERAL,
+                    ),
+                    (
+                        vk::PipelineStageFlags2::COPY,
+                        vk::AccessFlags2::TRANSFER_WRITE,
+                    ),
+                    (
+                        vk::PipelineStageFlags2::COMPUTE_SHADER,
+                        vk::AccessFlags2::SHADER_SAMPLED_READ,
+                    ),
+                    ignored,
+                    1,
+                ));
             }
         }
         Ok(made)
@@ -181,31 +220,7 @@ impl Upload {
             // reads it: the last frame's work was waited for.
             std::ptr::copy_nonoverlapping(rows.as_ptr(), self.staging.mapped.cast_mut(), bytes);
             let context = &*self.context;
-            let ignored = (vk::QUEUE_FAMILY_IGNORED, vk::QUEUE_FAMILY_IGNORED);
-            let to_copy: Vec<_> = self
-                .images
-                .iter()
-                .map(|image| {
-                    image_barrier(
-                        image.image,
-                        (
-                            vk::ImageLayout::UNDEFINED,
-                            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                        ),
-                        (
-                            vk::PipelineStageFlags2::COMPUTE_SHADER,
-                            vk::AccessFlags2::NONE,
-                        ),
-                        (
-                            vk::PipelineStageFlags2::COPY,
-                            vk::AccessFlags2::TRANSFER_WRITE,
-                        ),
-                        ignored,
-                        1,
-                    )
-                })
-                .collect();
-            barriers(context, command, &to_copy, &[]);
+            barriers(context, command, &self.to_copy, &[]);
             for (plane, image) in self.planes.iter().zip(&self.images) {
                 let region = vk::BufferImageCopy {
                     buffer_offset: plane.offset,
@@ -232,30 +247,7 @@ impl Upload {
                     &[region],
                 );
             }
-            let to_sample: Vec<_> = self
-                .images
-                .iter()
-                .map(|image| {
-                    image_barrier(
-                        image.image,
-                        (
-                            vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                            vk::ImageLayout::GENERAL,
-                        ),
-                        (
-                            vk::PipelineStageFlags2::COPY,
-                            vk::AccessFlags2::TRANSFER_WRITE,
-                        ),
-                        (
-                            vk::PipelineStageFlags2::COMPUTE_SHADER,
-                            vk::AccessFlags2::SHADER_SAMPLED_READ,
-                        ),
-                        ignored,
-                        1,
-                    )
-                })
-                .collect();
-            barriers(context, command, &to_sample, &[]);
+            barriers(context, command, &self.to_sample, &[]);
             Ok(())
         }
     }

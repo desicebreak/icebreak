@@ -21,6 +21,7 @@ impl Encoders {
             encoder: None,
             applied: Vec::new(),
             unsent: Vec::new(),
+            keyframes: Vec::new(),
             outs: Vec::new(),
             failing: false,
         }
@@ -37,6 +38,8 @@ pub struct GpuLayers {
     /// Which layers have encoded nothing since the encoder opened, whose
     /// next frame is a keyframe.
     unsent: Vec<bool>,
+    /// Reused per-frame keyframe flags for the encoder.
+    keyframes: Vec<bool>,
     /// Each layer's last frame.
     outs: Vec<Vec<u8>>,
     /// Whether the last picture failed, so a failing camera says so once.
@@ -82,11 +85,13 @@ impl GpuLayers {
         wanted: &[bool],
         keyframes: &[bool],
     ) -> Result<Vec<Option<bool>>> {
-        let sizes: Vec<_> = layers.iter().map(|(size, _)| *size).collect();
-        let fresh = self
-            .encoder
-            .as_ref()
-            .is_none_or(|(_, opened)| *opened != sizes);
+        let fresh = self.encoder.as_ref().is_none_or(|(_, opened)| {
+            opened.len() != layers.len()
+                || opened
+                    .iter()
+                    .zip(layers)
+                    .any(|(opened, &(size, _))| *opened != size)
+        });
         if fresh {
             self.encoder = None;
             let found = &self.found;
@@ -94,6 +99,7 @@ impl GpuLayers {
             else {
                 anyhow::bail!("no GPU opened an encoder for the camera's layers");
             };
+            let sizes = layers.iter().map(|(size, _)| *size).collect();
             self.encoder = Some((encoder, sizes));
             self.applied = layers.iter().map(|(_, kbps)| *kbps).collect();
             self.unsent = vec![true; layers.len()];
@@ -107,10 +113,12 @@ impl GpuLayers {
                 *applied = *kbps;
             }
         }
-        let keyframes: Vec<bool> = (0..layers.len())
-            .map(|layer| self.unsent[layer] || keyframes.get(layer).copied().unwrap_or(false))
-            .collect();
-        let encoded = encoder.encode_shared(picture, wanted, &keyframes, &mut self.outs)?;
+        self.keyframes.clear();
+        self.keyframes.extend(
+            (0..layers.len())
+                .map(|layer| self.unsent[layer] || keyframes.get(layer).copied().unwrap_or(false)),
+        );
+        let encoded = encoder.encode_shared(picture, wanted, &self.keyframes, &mut self.outs)?;
         for (unsent, encoded) in self.unsent.iter_mut().zip(&encoded) {
             *unsent &= encoded.is_none();
         }

@@ -1,5 +1,46 @@
 use super::*;
 
+/// Converts an optional guild id to `None` when it is `PRIVATE`, matching
+/// `Names::avatar`/`decoration`/`style` conventions.
+pub(in super::super) fn guild_id(guild: Option<&str>) -> Option<&str> {
+    guild.filter(|guild| *guild != icebreak_discord_proto::ready::PRIVATE)
+}
+
+/// The name and avatar shown together on a post or its reply quote, using an
+/// already-held [`Names`] read guard.
+pub(in super::super) fn author_with(
+    names: &Names,
+    guild: Option<&str>,
+    id: &str,
+    name: &str,
+    webhook: Option<&icebreak_discord_proto::message::Webhook>,
+) -> (String, String) {
+    if let Some(webhook) = webhook {
+        return (name.to_owned(), webhook.avatar(id));
+    }
+    (
+        names
+            .name(guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE), id)
+            .unwrap_or(name)
+            .to_owned(),
+        names.avatar(guild_id(guild), id),
+    )
+}
+
+pub(in super::super) fn message_author_with(
+    names: &Names,
+    guild: Option<&str>,
+    message: &Message,
+) -> (String, String) {
+    author_with(
+        names,
+        guild,
+        &message.author_id,
+        &message.author,
+        message.webhook.as_deref(),
+    )
+}
+
 /// A new Discord message as a notification: who wrote it, by their name in the server,
 /// and what it says, or what it carries when it has no text.
 pub(in super::super) fn notification(
@@ -9,7 +50,6 @@ pub(in super::super) fn notification(
 ) -> Notification {
     let snapshot = discord.snapshots().borrow().clone();
     let server = guild.and_then(|guild| snapshot.servers.iter().find(|server| server.id == guild));
-    let (author, avatar) = discord.message_author(guild, message);
     // A message of components says what its first text does.
     let text = match message.content.as_str() {
         "" => message
@@ -20,9 +60,35 @@ pub(in super::super) fn notification(
             .unwrap_or_default(),
         content => content,
     };
-    let mut body = icebreak_model::chat::notification_text(&icebreak_text::spoiler::hide(
-        &discord.render(server.map(|server| &*server.server), text),
-    ));
+    let ((author, avatar), rendered_text, (reply_author_id, reply_author)) =
+        discord.with_names(|names| {
+            let author = message_author_with(names, guild, message);
+            let rendered_text = names.render(server.map(|server| &*server.server), text);
+            // Who the message it replies to is by, by their name where it was sent.
+            let reply_author = match &message.reply {
+                Some(icebreak_discord_proto::message::Reply::Message {
+                    author_id,
+                    author,
+                    webhook: Some(_),
+                    ..
+                }) => (author_id.clone(), author.clone()),
+                Some(icebreak_discord_proto::message::Reply::Message {
+                    author_id, author, ..
+                }) => (
+                    author_id.clone(),
+                    names
+                        .name(
+                            guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
+                            author_id,
+                        )
+                        .map_or_else(|| author.clone(), str::to_owned),
+                ),
+                _ => (String::new(), String::new()),
+            };
+            (author, rendered_text, reply_author)
+        });
+    let mut body =
+        icebreak_model::chat::notification_text(&icebreak_text::spoiler::hide(&rendered_text));
     if body.is_empty() {
         body = if message
             .attachments
@@ -47,27 +113,6 @@ pub(in super::super) fn notification(
             "Sent a message".into()
         };
     }
-    // Who the message it replies to is by, by their name where it was sent.
-    let (reply_author_id, reply_author) = match &message.reply {
-        Some(icebreak_discord_proto::message::Reply::Message {
-            author_id,
-            author,
-            webhook: Some(_),
-            ..
-        }) => (author_id.clone(), author.clone()),
-        Some(icebreak_discord_proto::message::Reply::Message {
-            author_id, author, ..
-        }) => (
-            author_id.clone(),
-            discord
-                .name(
-                    guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
-                    author_id,
-                )
-                .unwrap_or_else(|| author.clone()),
-        ),
-        _ => (String::new(), String::new()),
-    };
     Notification {
         room: crate::discord::room_id(
             guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
@@ -101,90 +146,98 @@ pub(in super::super) fn found(
     message: &Message,
 ) -> ChatMessage {
     let guild = server.map(|server| server.id.as_str());
-    let (author, avatar) = discord.message_author(guild, message);
-    let ordinary = message.system.is_none();
-    let timestamp = message.timestamp();
-    let Rendered {
-        body,
-        mentions,
-        marks,
-        ..
-    } = rendered(discord, server, &message.content);
-    let notice = chat_notice(discord, guild, server, message);
-    let body = match notice
-        .as_ref()
-        .map(|notice| notice.text.as_str())
-        .or(message.system.as_deref())
-    {
-        Some(system) => system_body(&author, system),
-        None => body,
-    };
-    ChatMessage {
-        id: format!("d:{}", message.id),
-        item: format!("d:{}", message.id),
-        application_id: message.application_id.clone(),
-        flags: message.flags,
-        sender: discord::sender_id(&message.author_id),
-        spoilers: true,
-        avatar: Some(avatar),
-        decoration: discord.decoration(guild, &message.author_id),
-        style: discord
-            .style(guild, &message.author_id)
-            .map(|style| Arc::new(style.into())),
-        color: server.and_then(|server| discord.color(server, &message.author_id)),
-        color_end: server.and_then(|server| discord.gradient(server, &message.author_id)),
-        bot: message.bot,
-        webhook: message.webhook.is_some(),
-        body,
-        author,
-        formatted: ordinary,
-        time: icebreak_text::clock::time(timestamp),
-        timestamp,
-        edited: message.edited,
-        attachments: message
-            .attachments
-            .iter()
-            .filter(|attachment| attachment.shown == Shown::Message)
-            .map(|attachment| Attachment {
-                name: attachment.name.clone(),
-                size: attachment.size,
-                image: attachment.image,
-                dimensions: attachment.dimensions,
-                preview: None,
-                preview_failed: false,
-                placement: Placement::Message,
-                from_embed: attachment.from_embed,
-                spoiler: attachment.spoiler,
-                video: attachment.video_url.is_some(),
-                audio: attachment.audio,
-                gif: super::gifs::favorite_gif(attachment),
-                url: Some(
-                    attachment
-                        .link_url
-                        .clone()
-                        .unwrap_or_else(|| attachment.url.clone()),
-                ),
-                description: attachment.description.clone(),
-            })
-            .collect(),
-        mentions,
-        marks,
-        emoji: custom_emoji(message),
-        left_out: message.left_out.clone().unwrap_or_default(),
-        // Shown, not voted in: its author can't end it from here either.
-        poll: message.poll.as_ref().map(|poll| chat_poll(poll, false)),
-        voice: chat_voice(message),
-        notice,
-        used: used_command(discord, guild, server, message).map(Box::new),
-        ..Default::default()
-    }
+    discord.with_names(|names| {
+        let (author, avatar) = message_author_with(names, guild, message);
+        let ordinary = message.system.is_none();
+        let timestamp = message.timestamp();
+        let Rendered {
+            body,
+            mentions,
+            marks,
+            emoji,
+        } = rendered_with(names, server, &message.content);
+        let notice = chat_notice(names, guild, server, message);
+        let body = match notice
+            .as_ref()
+            .map(|notice| notice.text.as_str())
+            .or(message.system.as_deref())
+        {
+            Some(system) => system_body(&author, system),
+            None => body,
+        };
+        let guild_ref = guild_id(guild);
+        let roles = server.map(|server| names.roles(&server.id, &message.author_id));
+        ChatMessage {
+            id: format!("d:{}", message.id),
+            item: format!("d:{}", message.id),
+            application_id: message.application_id.clone(),
+            flags: message.flags,
+            sender: discord::sender_id(&message.author_id),
+            spoilers: true,
+            avatar: Some(avatar),
+            decoration: names.decoration(guild_ref, &message.author_id),
+            style: names
+                .style(guild_ref, &message.author_id)
+                .map(|style| Arc::new(style.into())),
+            color: server
+                .zip(roles)
+                .and_then(|(server, roles)| server.color(roles)),
+            color_end: server
+                .zip(roles)
+                .and_then(|(server, roles)| server.gradient(roles)),
+            bot: message.bot,
+            webhook: message.webhook.is_some(),
+            body,
+            author,
+            formatted: ordinary,
+            time: icebreak_text::clock::time(timestamp),
+            timestamp,
+            edited: message.edited,
+            attachments: message
+                .attachments
+                .iter()
+                .filter(|attachment| attachment.shown == Shown::Message)
+                .map(|attachment| Attachment {
+                    name: attachment.name.clone(),
+                    size: attachment.size,
+                    image: attachment.image,
+                    dimensions: attachment.dimensions,
+                    preview: None,
+                    preview_failed: false,
+                    placement: Placement::Message,
+                    from_embed: attachment.from_embed,
+                    spoiler: attachment.spoiler,
+                    video: attachment.video_url.is_some(),
+                    audio: attachment.audio,
+                    gif: super::gifs::favorite_gif(attachment),
+                    url: Some(
+                        attachment
+                            .link_url
+                            .clone()
+                            .unwrap_or_else(|| attachment.url.clone()),
+                    ),
+                    description: attachment.description.clone(),
+                })
+                .collect(),
+            mentions,
+            marks,
+            emoji: custom_emoji_with(message, emoji),
+            left_out: message.left_out.clone().unwrap_or_default(),
+            // Shown, not voted in: its author can't end it from here either.
+            poll: message.poll.as_ref().map(|poll| chat_poll(poll, false)),
+            voice: chat_voice(message),
+            notice,
+            used: used_command(names, guild, server, message).map(Box::new),
+            ..Default::default()
+        }
+    })
 }
 
 /// The line above an app's answer: who used which command, in `guild`'s
 /// names and `server`'s colours, unless it quotes a message instead, as
 /// one to a message's command or a button does.
 pub(in super::super) fn used_command(
-    discord: &Discord,
+    names: &Names,
     guild: Option<&str>,
     server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
@@ -196,12 +249,13 @@ pub(in super::super) fn used_command(
     let name = interaction.name.as_deref()?;
     let user = interaction.user_id.as_str();
     let named = |user: &str, fallback: &str| {
-        discord
+        names
             .name(
                 guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE),
                 user,
             )
-            .unwrap_or_else(|| fallback.to_owned())
+            .unwrap_or(fallback)
+            .to_owned()
     };
     // The deprecated object, without a type, answers a slash command.
     let slash = interaction
@@ -210,8 +264,8 @@ pub(in super::super) fn used_command(
     Some(icebreak_model::chat::UsedCommand {
         user: named(user, &interaction.user),
         sender: discord::sender_id(user),
-        avatar: (!user.is_empty()).then(|| discord.avatar(guild, user)),
-        color: server.and_then(|server| discord.color(server, user)),
+        avatar: (!user.is_empty()).then(|| names.avatar(guild_id(guild), user)),
+        color: server.and_then(|server| server.color(names.roles(&server.id, user))),
         name: if slash {
             format!("/{name}")
         } else {
@@ -244,7 +298,7 @@ pub(in super::super) fn chat_voice(
 /// message's server, none in a DM; `server` is that server as far as it's
 /// known, which tells a forum post's renaming from a thread's.
 pub(in super::super) fn chat_notice(
-    discord: &Discord,
+    names: &Names,
     guild: Option<&str>,
     server: Option<&icebreak_discord_proto::ready::Server>,
     message: &Message,
@@ -254,9 +308,9 @@ pub(in super::super) fn chat_notice(
     let group = guild.is_none();
     let resolve = |target: &Option<(String, String)>| {
         target.as_ref().map(|(id, fallback)| {
-            let name = discord
+            let name = names
                 .name(guild.unwrap_or(icebreak_discord_proto::ready::PRIVATE), id)
-                .unwrap_or_else(|| fallback.clone());
+                .map_or_else(|| fallback.clone(), str::to_owned);
             (id.clone(), name)
         })
     };

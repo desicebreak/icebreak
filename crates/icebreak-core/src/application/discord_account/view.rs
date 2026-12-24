@@ -25,6 +25,16 @@ pub trait DiscordViews {
     fn follow_discord_view(&mut self, view: &AccountView) -> Vec<Effect>;
 }
 
+#[doc(hidden)]
+pub(crate) trait DiscordViewSince {
+    /// What the app asks for after a Discord view replaces `before`.
+    fn follow_discord_view_since(
+        &mut self,
+        before: Option<&AccountView>,
+        view: &AccountView,
+    ) -> Vec<Effect>;
+}
+
 trait DiscordAccountHelpers {
     /// Fetches every server's icon into the disk cache ahead of the sticker
     /// and emoji pickers, whose rails show them all: each is a small picture,
@@ -43,8 +53,10 @@ impl DiscordViews for Application {
             self.plugins_startup_timing();
         }
         if let Some(account) = &view.account {
-            self.state.discord_mut().username =
-                Some(account.username.clone()).filter(|name| !name.is_empty());
+            let username = (!account.username.is_empty()).then_some(account.username.as_str());
+            if self.state.discord().username.as_deref() != username {
+                self.state.discord_mut().username = username.map(str::to_owned);
+            }
             self.describe_active_account(&account.username, &account.name, &account.avatar);
         }
         if self.state.primary().network == Network::Discord {
@@ -63,8 +75,8 @@ impl DiscordViews for Application {
         }
         if self.state.discord().user != view.user {
             self.forget_activity_links();
+            self.state.discord_mut().user.clone_from(&view.user);
         }
-        self.state.discord_mut().user.clone_from(&view.user);
         #[cfg(feature = "plugins")]
         if let Some(user) = self.state.discord().user.clone()
             && let Some(trusted) = self.plugin_account_waiting.take()
@@ -78,27 +90,81 @@ impl DiscordViews for Application {
         self.state.online = self.state.discord().online;
         let discord = self.state.discord_mut();
         if let Some(account) = &view.account {
-            discord.name = Some(account.name.clone());
-            discord.avatar = Some(account.avatar.clone());
-            discord.decoration.clone_from(&account.decoration);
-            discord.nameplate.clone_from(&account.nameplate);
+            if discord.name.as_deref() != Some(account.name.as_str()) {
+                discord.name = Some(account.name.clone());
+            }
+            if discord.avatar.as_deref() != Some(account.avatar.as_str()) {
+                discord.avatar = Some(account.avatar.clone());
+            }
+            if discord.decoration != account.decoration {
+                discord.decoration.clone_from(&account.decoration);
+            }
+            if discord.nameplate != account.nameplate {
+                discord.nameplate.clone_from(&account.nameplate);
+            }
         }
-        discord.status = Some(match &view.status {
-            Connection::Online => "Online".into(),
-            Connection::Connecting => "Connecting to Discord...".into(),
-            Connection::Offline(reason) | Connection::Stopped { reason, .. } => reason.clone(),
-        });
+        let status = match &view.status {
+            Connection::Online => "Online",
+            Connection::Connecting => "Connecting to Discord...",
+            Connection::Offline(reason) | Connection::Stopped { reason, .. } => reason.as_str(),
+        };
+        if discord.status.as_deref() != Some(status) {
+            discord.status = Some(status.to_owned());
+        }
     }
 
     fn follow_discord_view(&mut self, view: &AccountView) -> Vec<Effect> {
+        self.follow_discord_view_since(None, view)
+    }
+}
+
+impl DiscordViewSince for Application {
+    fn follow_discord_view_since(
+        &mut self,
+        before: Option<&AccountView>,
+        view: &AccountView,
+    ) -> Vec<Effect> {
+        let rooms_changed = before.is_none_or(|before| !Arc::ptr_eq(&before.rooms, &view.rooms));
+        let servers_changed =
+            before.is_none_or(|before| !Arc::ptr_eq(&before.servers, &view.servers));
+        let directory_changed = before.is_none_or(|before| {
+            !std::ptr::addr_eq(Arc::as_ptr(&before.directory), Arc::as_ptr(&view.directory))
+        });
+        let online_changed = before.is_none_or(|before| before.online() != view.online());
         let mut effects = vec![];
-        self.refresh_browse();
-        effects.extend(self.follow_server_settings());
-        effects.extend(self.follow_channel_settings());
+        if self.state.browse.is_some()
+            && (rooms_changed
+                || servers_changed
+                || directory_changed
+                || view.changes.categories
+                || online_changed)
+        {
+            self.refresh_browse();
+        }
+        if self.state.server_settings.is_some()
+            && (servers_changed
+                || directory_changed
+                || view.changes.categories
+                || view.changes.emoji
+                || online_changed)
+        {
+            effects.extend(self.follow_server_settings());
+        }
+        if self.state.channel_settings.is_some()
+            && (rooms_changed
+                || servers_changed
+                || directory_changed
+                || view.changes.categories
+                || online_changed)
+        {
+            effects.extend(self.follow_channel_settings());
+        }
         effects.extend(self.mark_discord_read());
         effects.extend(self.mark_aside_read());
         // Posts that came to the forum on screen want their first messages.
-        effects.extend(self.ask_starters());
+        if self.state.forum.is_some() && (rooms_changed || directory_changed || online_changed) {
+            effects.extend(self.ask_starters());
+        }
         // The account's custom emoji cache, warmed even if avatars or some
         // emoji were cached already. The URL set shared with the picker
         // also catches emoji added by a later view without queuing the old
@@ -108,7 +174,9 @@ impl DiscordViews for Application {
             effects.extend(self.cache_emoji_pictures());
         }
         effects.extend(self.prefetch_gifs());
-        effects.extend(self.prefetch_server_icons());
+        if servers_changed {
+            effects.extend(self.prefetch_server_icons());
+        }
         // The sticker picker's default packs, their pictures fetched ahead,
         // so it opens at once.
         effects.extend(self.load_sticker_packs());

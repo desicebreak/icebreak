@@ -1,8 +1,17 @@
 use super::*;
 
 /// The custom emoji in a message's text and reactions.
+#[cfg(test)]
 pub(in super::super) fn custom_emoji(message: &Message) -> Vec<CustomEmoji> {
-    let mut found = emoji_in(&message.content);
+    custom_emoji_with(message, emoji_in(&message.content))
+}
+
+/// Extends `found` (the custom emoji already parsed from `message.content`)
+/// with custom emoji from the message's components, reactions, and poll answers.
+pub(in super::super) fn custom_emoji_with(
+    message: &Message,
+    mut found: Vec<CustomEmoji>,
+) -> Vec<CustomEmoji> {
     for card in &message.components {
         for text in card.texts().chain(card.rows.iter().flat_map(button_emoji)) {
             for emoji in emoji_in(text) {
@@ -47,11 +56,11 @@ pub(in super::super) fn custom_emoji(message: &Message) -> Vec<CustomEmoji> {
 /// A reply quote's first line as plain text, with the Discord custom emoji
 /// that appear in it (each once, with its static or animated picture URL).
 pub(in super::super) fn reply_snippet(
-    discord: &Discord,
+    names: &Names,
     server: Option<&icebreak_discord_proto::ready::Server>,
     content: &str,
 ) -> (String, Vec<CustomEmoji>) {
-    reply_snippet_with(|text| discord.render(server, text), content)
+    reply_snippet_with(|text| names.render(server, text), content)
 }
 
 pub(super) fn reply_snippet_with(

@@ -304,7 +304,11 @@ impl PicturesHelpers for Application {
             return;
         }
         let before = state.pictures.len();
-        let own = state.discord().profile.clone();
+        let own = state
+            .accounts
+            .iter()
+            .find(|account| account.network == Network::Discord)
+            .and_then(|account| account.profile.as_deref());
         self.effect_pictures.retain(|url| {
             let shown = views().any(|view| {
                 let profile = &view.profile;

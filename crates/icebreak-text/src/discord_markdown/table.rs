@@ -11,7 +11,7 @@ pub const MAX_ROWS: usize = 50;
 pub const MAX_COLUMNS: usize = 12;
 
 /// Where a table's cells are.
-struct Shape {
+pub(super) struct Shape {
     align: Vec<Align>,
     header: Vec<Range<usize>>,
     rows: Vec<Vec<Range<usize>>>,
@@ -20,15 +20,9 @@ struct Shape {
 }
 
 impl<'a> Parser<'a> {
-    /// Whether a table starts at the line at `at`.
-    pub(super) fn is_table(&self, at: usize, end: usize) -> bool {
-        self.shape(at, end).is_some()
-    }
-
-    /// The table that starts at the line at `at`, and where the text after it
-    /// starts.
-    pub(super) fn table(&mut self, at: usize, end: usize) -> Option<(Table<'a>, usize)> {
-        let shape = self.shape(at, end)?;
+    /// Builds a table from a shape already parsed by [`Self::table_shape`],
+    /// and returns where the text after it starts.
+    pub(super) fn build_table(&mut self, shape: Shape) -> (Table<'a>, usize) {
         let cell = |parser: &mut Self, range: Range<usize>| {
             let mut inlines: Vec<Inline<'a>> = Vec::new();
             parser.inlines(range, Style::default(), None, &mut inlines);
@@ -54,10 +48,10 @@ impl<'a> Parser<'a> {
             header,
             rows,
         };
-        Some((table, shape.next))
+        (table, shape.next)
     }
 
-    fn shape(&self, at: usize, end: usize) -> Option<Shape> {
+    pub(super) fn table_shape(&self, at: usize, end: usize) -> Option<Shape> {
         let text = &self.src[..end];
         let line_end = |from: usize| text[from..].find('\n').map_or(end, |found| from + found);
         let first_end = line_end(at);
@@ -117,12 +111,13 @@ impl<'a> Parser<'a> {
         let mut cells = Vec::new();
         let mut cell_start = from + usize::from(trimmed.starts_with('|'));
         let mut i = cell_start;
+        let mut no_closer = super::rules::NoCloser::new();
         while i < to {
             match bytes[i] {
                 b'\\' => i += 2,
                 b'`' => {
                     i = self
-                        .code_span(i, to)
+                        .code_span(i, to, &mut no_closer)
                         .map_or_else(|| i + self.run(i, to, b'`'), |(_, after)| after);
                 }
                 b'|' => {

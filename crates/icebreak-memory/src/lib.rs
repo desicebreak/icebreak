@@ -188,7 +188,59 @@ pub fn status() -> Status {
 
 /// The share of memory available, where the system says.
 fn free_percent() -> Option<u64> {
-    let mut system = sysinfo::System::new().ok()?;
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    if let Some(percent) = proc_meminfo_free_percent() {
+        return Some(percent);
+    }
+    sysinfo_free_percent()
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn proc_meminfo_free_percent() -> Option<u64> {
+    use std::io::Read;
+    let mut file = std::fs::File::open("/proc/meminfo").ok()?;
+    let mut buf = [0u8; 512];
+    let n = file.read(&mut buf).ok()?;
+    if let Ok(head) = std::str::from_utf8(&buf[..n])
+        && let Some(percent) = parse_meminfo_free_percent(head)
+    {
+        return Some(percent);
+    }
+    if n < buf.len() {
+        return None;
+    }
+    let all = std::fs::read_to_string("/proc/meminfo").ok()?;
+    parse_meminfo_free_percent(&all)
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn parse_meminfo_free_percent(contents: &str) -> Option<u64> {
+    let mut total = None;
+    let mut available = None;
+    for line in contents.lines() {
+        if let Some(rest) = line.strip_prefix("MemTotal:") {
+            total = rest.split_whitespace().next()?.parse::<u64>().ok();
+        } else if let Some(rest) = line.strip_prefix("MemAvailable:") {
+            available = rest.split_whitespace().next()?.parse::<u64>().ok();
+        }
+        if let (Some(avail), Some(tot)) = (available, total) {
+            return avail.checked_mul(100)?.checked_div(tot);
+        }
+    }
+    None
+}
+
+fn sysinfo_free_percent() -> Option<u64> {
+    static SYSTEM: std::sync::LazyLock<Mutex<Option<sysinfo::System>>> =
+        std::sync::LazyLock::new(|| Mutex::new(sysinfo::System::new().ok()));
+    let mut guard = SYSTEM.lock().unwrap_or_else(PoisonError::into_inner);
+    let system = match guard.as_mut() {
+        Some(sys) => sys,
+        None => guard.insert(sysinfo::System::new().ok()?),
+    };
     system.refresh_memory();
-    (system.available_memory() * 100).checked_div(system.total_memory())
+    system
+        .available_memory()
+        .checked_mul(100)?
+        .checked_div(system.total_memory())
 }

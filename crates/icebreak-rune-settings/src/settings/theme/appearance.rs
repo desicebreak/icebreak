@@ -270,7 +270,7 @@ fn theme_card(w: &Window) -> El {
         .iter()
         .filter(|custom| includes(&custom.theme))
         .collect();
-    custom.sort_by_cached_key(|custom| custom.name.to_lowercase());
+    custom.sort_by(|a, b| super::super::catalog::cmp_ignore_case(&a.name, &b.name));
     let tiles: Vec<El> = custom
         .into_iter()
         .map(|custom| tile(w, &custom.id, &custom.name, &custom.theme, true))

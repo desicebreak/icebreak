@@ -30,7 +30,7 @@ impl Session<'_> {
                     refresh_after_ms: data["refresh_after_ms"].as_u64(),
                 });
             }
-            Event::PresenceUpdate => self.shared.lists.presence(&self.tracker, data),
+            Event::PresenceUpdate => self.shared.lists.presence(data),
             Event::GuildMemberListUpdate => {
                 if self.shared.lists.update(&self.tracker, data) {
                     self.publisher.changed();
@@ -95,11 +95,11 @@ impl Session<'_> {
         // Names took the change in, so what shows the member follows; and
         // this account's messages its new display name and avatar.
         if matches!(event, Event::GuildMemberUpdate | Event::GuildMemberRemove) {
-            self.shared.lists.member_changed(&self.tracker, data);
+            self.shared.lists.member_changed(data);
             let _ = self.shared.live.send(Live::Names);
         }
         if *event == Event::UserUpdate {
-            self.shared.lists.user_changed(&self.tracker, data);
+            self.shared.lists.user_changed(data);
             let _ = self.shared.live.send(Live::Names);
         }
         if !awaited && let Some(moved) = self.tracker.moved(event, data) {

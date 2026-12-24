@@ -256,6 +256,7 @@ impl FontState {
             let present = self.present_font_families(fallback::MONO_SCRIPT_FAMILIES);
             changed |= !present.is_empty();
             self.mono_scripts = Some(present);
+            self.bump_state_epoch();
             self.fallbacks.async_load.mark_loaded(FallbackSlot::MonoScripts);
         }
         changed
@@ -291,6 +292,7 @@ impl FontState {
                 if let Some((family, emoji_src)) = emoji { self.add_fallback_emoji_source(&family, emoji_src); }
             }
         }
+        self.bump_state_epoch();
         was_pending
     }
 
@@ -316,6 +318,7 @@ impl FontState {
         let present = self.present_font_families(fallback::MATH_FAMILIES);
         let changed = !present.is_empty();
         self.math = Some(present);
+        self.bump_state_epoch();
         self.fallbacks.async_load.mark_loaded(FallbackSlot::Math);
         changed
     }
@@ -327,6 +330,7 @@ impl FontState {
         names.retain(|name| self.family_aliases.resolve_id(&self.fonts, name).is_some());
         let changed = !names.is_empty();
         self.system_mono = Some(names);
+        self.bump_state_epoch();
         self.fallbacks.async_load.mark_loaded(FallbackSlot::SystemMono);
         changed
     }
@@ -646,6 +650,7 @@ impl FontState {
         if self.system_mono.is_some() { return self.system_mono.as_deref().unwrap_or_default(); }
         if !self.allows_system_fonts() {
             self.system_mono = Some(Vec::new());
+            self.bump_state_epoch();
             return self.system_mono.as_deref().unwrap_or_default();
         }
         if !self.resolve_three_tier(
@@ -695,6 +700,7 @@ impl FontState {
                 }
                 if !names.is_empty() {
                     self.system_mono = Some(names);
+                    self.bump_state_epoch();
                     return self.system_mono.as_deref().unwrap_or_default();
                 }
             }

@@ -85,47 +85,44 @@ impl ForumQueries for Application {
         let forum = self.state.forum()?;
         let info = self.forum_info(&forum.list.room).unwrap_or_default();
         let sections = self.sections(&forum.list);
-        let post = |thread: &ListedThread| ForumPost {
-            tags: info
-                .tags
-                .iter()
-                .filter(|tag| thread.tags.contains(&tag.id))
-                .cloned()
-                .collect(),
-            starter: forum.starters.get(&thread.room).cloned(),
-            new: !thread.archived && !thread.opened && created(thread) > forum.read,
-            thread: thread.clone(),
-        };
-        // The tags picked keep the posts with some of them, or all, as the
-        // forum's tag setting says, as Discord's client filters its posts.
         let picked = &forum.list.tags;
-        let matches_tags = |post: &ForumPost| {
-            let has = |tag: &String| post.thread.tags.contains(tag);
-            picked.is_empty()
-                || match forum.list.match_all {
-                    true => picked.iter().all(has),
-                    false => picked.iter().any(has),
-                }
-        };
-        let order = |post: &ForumPost| match forum.by_creation {
-            true => created(&post.thread),
-            false => post.thread.last,
+        let match_all = forum.list.match_all;
+        let by_creation = forum.by_creation;
+        let matches = |thread: &ListedThread| thread_matches_tags(thread, picked, match_all);
+        let post = |thread: ListedThread| ForumPost {
+            tags: if thread.tags.is_empty() {
+                Vec::new()
+            } else {
+                info.tags
+                    .iter()
+                    .filter(|tag| thread.tags.contains(&tag.id))
+                    .cloned()
+                    .collect()
+            },
+            starter: forum.starters.get(&thread.room).cloned(),
+            new: !thread.archived && !thread.opened && created(&thread) > forum.read,
+            thread,
         };
         let mut active: Vec<_> = sections
             .joined
-            .iter()
-            .chain(&sections.other)
+            .into_iter()
+            .chain(sections.other)
+            .filter(matches)
             .map(post)
-            .filter(matches_tags)
             .collect();
-        active.sort_by_key(|post| (!post.thread.pinned, std::cmp::Reverse(order(post))));
+        active.sort_by_key(|post| {
+            (
+                !post.thread.pinned,
+                std::cmp::Reverse(thread_order(&post.thread, by_creation)),
+            )
+        });
         let mut older: Vec<_> = sections
             .older
-            .iter()
+            .into_iter()
+            .filter(matches)
             .map(post)
-            .filter(matches_tags)
             .collect();
-        older.sort_by_key(|post| std::cmp::Reverse(order(post)));
+        older.sort_by_key(|post| std::cmp::Reverse(thread_order(&post.thread, by_creation)));
         let found = forum.list.search.as_ref().map(|search| {
             let found = search.found.as_ref()?;
             let directory = self.state.directory_of(&forum.list.room);
@@ -133,15 +130,13 @@ impl ForumQueries for Application {
                 found
                     .iter()
                     .map(|thread| {
-                        let post = post(thread);
+                        let mut post = post(thread.clone());
                         // Search pages carry no read marks. Use the current snapshot
                         // so opening a result updates its card without another search.
-                        if let Some(marks) = directory.read_marks(&thread.room) {
-                            let mut post = post;
+                        if let Some(marks) = directory.read_marks(&post.thread.room) {
                             post.thread.opened = marks.opened;
                             post.thread.unread = marks.opened && marks.unread;
                             post.new &= !marks.opened;
-                            return post;
                         }
                         post
                     })
@@ -315,15 +310,34 @@ impl ForumActions for Application {
     fn ask_starters(&mut self) -> Vec<Effect> {
         let wanted: Vec<String> = match self.state.forum.as_ref() {
             Some(forum) if forum.asking.is_empty() && !forum.stalled => {
-                let posts = self.forum_posts().unwrap_or_default();
-                posts
-                    .active
-                    .iter()
-                    .chain(&posts.older)
+                let sections = self.sections(&forum.list);
+                let picked = &forum.list.tags;
+                let match_all = forum.list.match_all;
+                let by_creation = forum.by_creation;
+                let matches =
+                    |thread: &ListedThread| thread_matches_tags(thread, picked, match_all);
+                let mut active: Vec<ListedThread> = sections
+                    .joined
+                    .into_iter()
+                    .chain(sections.other)
+                    .filter(matches)
+                    .collect();
+                active.sort_by_key(|thread| {
+                    (
+                        !thread.pinned,
+                        std::cmp::Reverse(thread_order(thread, by_creation)),
+                    )
+                });
+                let mut older: Vec<ListedThread> =
+                    sections.older.into_iter().filter(matches).collect();
+                older.sort_by_key(|thread| std::cmp::Reverse(thread_order(thread, by_creation)));
+                active
+                    .into_iter()
+                    .chain(older)
                     .take(forum.shown)
-                    .filter(|post| post.starter.is_none())
+                    .filter(|thread| !forum.starters.contains_key(&thread.room))
                     .take(STARTERS_PER_ASK)
-                    .map(|post| post.thread.room.clone())
+                    .map(|thread| thread.room)
                     .collect()
             }
             _ => return vec![],
@@ -361,6 +375,26 @@ impl ForumHelpers for Application {
             .directory_of(room)
             .read_marks(room)
             .map_or(0, |marks| marks.last_read)
+    }
+}
+
+/// The tags picked keep the posts with some of them, or all, as the forum's
+/// tag setting says, as Discord's client filters its posts.
+fn thread_matches_tags(thread: &ListedThread, picked: &[String], match_all: bool) -> bool {
+    let has = |tag: &String| thread.tags.contains(tag);
+    picked.is_empty()
+        || if match_all {
+            picked.iter().all(has)
+        } else {
+            picked.iter().any(has)
+        }
+}
+
+fn thread_order(thread: &ListedThread, by_creation: bool) -> u64 {
+    if by_creation {
+        created(thread)
+    } else {
+        thread.last
     }
 }
 

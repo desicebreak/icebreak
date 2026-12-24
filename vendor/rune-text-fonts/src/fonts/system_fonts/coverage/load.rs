@@ -115,14 +115,11 @@ impl FontState {
         let mut preferred_emoji_cov: Option<FamilyCoverage> = None;
         let mut color_covs: [Option<FamilyCoverage>; 2] = [None, None]; // [primary, mono-span]
         let mut keyboard_covs: [Option<FamilyCoverage>; 2] = [None, None]; // [default, Apple UI]
-        let mut span_covs: Vec<(usize, std::ops::Range<usize>, FamilyCoverage)> = span_styles
-            .iter()
-            .enumerate()
-            .filter_map(|(si, s)| {
-                let ids = self.span_family_ids(slot, s.span_family()?);
-                Some((si, s.range(), FamilyCoverage::from_ids(ids, attributes)))
-            })
-            .collect();
+        let has_span_families = span_styles.iter().any(|s| s.span_family().is_some());
+        let span_styles_disjoint_sorted = has_span_families
+            && span_styles.windows(2).all(|w| w[0].range().end <= w[1].range().start);
+        let mut span_cursor = 0usize;
+        let mut span_covs: Vec<(usize, FamilyCoverage)> = Vec::new();
         let mut span_explicit_covs: Vec<(usize, FamilyCoverage)> = Vec::new();
         let mut script_covs: rune_core::HashMap<[u8; 4], FamilyCoverage> = rune_core::HashMap::default();
 
@@ -154,12 +151,33 @@ impl FontState {
             };
             let mut has_span_family = false;
             if !matches!(route, Some(fallback::Route::Emoji | fallback::Route::Keyboard)) {
-                if let Some((si, _, cov)) = span_covs.iter_mut().find(|(_, r, _)| r.start <= idx && idx < r.end) {
+                let matched_si = if !has_span_families {
+                    None
+                } else if span_styles_disjoint_sorted {
+                    while span_cursor < span_styles.len() && span_styles[span_cursor].range().end <= idx {
+                        span_cursor += 1;
+                    }
+                    span_styles
+                        .get(span_cursor)
+                        .filter(|s| s.range().start <= idx && s.span_family().is_some())
+                        .map(|_| span_cursor)
+                } else {
+                    span_styles
+                        .iter()
+                        .enumerate()
+                        .find(|(_, s)| {
+                            s.span_family().is_some() && {
+                                let r = s.range();
+                                r.start <= idx && idx < r.end
+                            }
+                        })
+                        .map(|(si, _)| si)
+                };
+                if let Some(si) = matched_si {
                     has_span_family = true;
                     // Exclude symbol/math tails so e.g. `Apple Symbols` (CJK punctuation) or
                     // `DejaVu Sans` (Hebrew/Arabic) does not suppress loading a script fallback.
                     let covered = if cjk_ch || script_idx.is_some() {
-                        let si = *si;
                         if let Some(pos) = span_explicit_covs.iter().position(|(k, _)| *k == si) {
                             span_explicit_covs[pos].1.covers(&self.fonts, ch)
                         } else if let Some(sf) = span_styles[si].span_family() {
@@ -170,8 +188,15 @@ impl FontState {
                         } else {
                             false
                         }
+                    } else if let Some(pos) = span_covs.iter().position(|(k, _)| *k == si) {
+                        span_covs[pos].1.covers(&self.fonts, ch)
+                    } else if let Some(sf) = span_styles[si].span_family() {
+                        let mut c = FamilyCoverage::from_ids(self.span_family_ids(slot, sf), attributes);
+                        let hit = c.covers(&self.fonts, ch);
+                        span_covs.push((si, c));
+                        hit
                     } else {
-                        cov.covers(&self.fonts, ch)
+                        false
                     };
                     if covered {
                         continue;
@@ -207,7 +232,7 @@ impl FontState {
                     // Exclude symbol/math tails so `Apple Symbols` covering fullwidth punctuation
                     // (`？，！：；`) does not suppress loading a real CJK fallback font.
                     let run_cov = cjk_run_covs[usize::from(mono)].get_or_insert_with(|| {
-                        FamilyCoverage::from_ids(self.active_family_ids_inner(slot, style.family, mono, false), attributes)
+                        FamilyCoverage::from_ids(self.active_explicit_family_ids(slot, style.family, mono), attributes)
                     });
                     if run_cov.covers(&self.fonts, ch) {
                         continue;
@@ -327,7 +352,7 @@ impl FontState {
                 #[cfg(not(target_vendor = "apple"))]
                 let apple_ui = false;
                 let cov = keyboard_covs[usize::from(apple_ui)].get_or_insert_with(|| {
-                    FamilyCoverage::from_ids(self.keyboard_coverage_ids(slot, apple_ui), attributes)
+                    FamilyCoverage::from_ids(self.keyboard_coverage_ids_rc(slot, apple_ui), attributes)
                 });
                 cov.covers(&self.fonts, ch)
             } else if !has_span_family {
@@ -360,7 +385,7 @@ impl FontState {
                         } else {
                             let mono = in_mono && style.family != rune_core::tok::Family::Mono;
                             let cov = no_sym_covs[usize::from(mono)].get_or_insert_with(|| {
-                                let ids = self.active_family_ids_inner(slot, style.family, mono, false);
+                                let ids = self.active_explicit_family_ids(slot, style.family, mono);
                                 FamilyCoverage::from_ids(ids, attributes)
                             });
                             cov.covers(&self.fonts, ch)
@@ -510,7 +535,7 @@ impl FontState {
                 if symbols_ready {
                     let non_emoji = non_emoji(SYMBOL_FAMILIES, self.emoji);
                     let mut sym_cov = FamilyCoverage::from_names(&self.fonts, &self.family_aliases, non_emoji, attributes);
-                    let kc = kb_cov.get_or_insert_with(|| FamilyCoverage::from_ids(self.keyboard_coverage_ids(slot, false), attributes));
+                    let kc = kb_cov.get_or_insert_with(|| FamilyCoverage::from_ids(self.keyboard_coverage_ids_rc(slot, false), attributes));
                     missing.retain(|&ch| {
                         let by_kb = fallback::is_keyboard_symbol(ch) && kc.covers(&self.fonts, ch);
                         let by_sym = !by_kb && sym_cov.covers(&self.fonts, ch);
@@ -537,7 +562,7 @@ impl FontState {
                 let any_uncovered = symbol_math_chars.iter().any(|&ch| {
                     !sym_cov.covers(&self.fonts, ch)
                         && !(fallback::is_keyboard_symbol(ch)
-                            && kb_cov.get_or_insert_with(|| FamilyCoverage::from_ids(self.keyboard_coverage_ids(slot, false), attributes)).covers(&self.fonts, ch))
+                            && kb_cov.get_or_insert_with(|| FamilyCoverage::from_ids(self.keyboard_coverage_ids_rc(slot, false), attributes)).covers(&self.fonts, ch))
                 });
                 if any_uncovered {
                     let _ = self.load_math_maybe_async();

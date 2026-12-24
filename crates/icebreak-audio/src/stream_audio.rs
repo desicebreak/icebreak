@@ -96,13 +96,35 @@ impl Input {
     /// samples: the oldest go first, so a long callback's chunk needs no more
     /// room than its last [`BACKLOG`] samples ever take. How many went.
     fn push(&mut self, samples: impl IntoIterator<Item = f32>) -> u64 {
+        // A driver that lost its place can hand over a number that isn't
+        // one, and the mix would carry it: a clamp returns a NaN as it
+        // came, and Opus has no way to answer for it. Silence costs one
+        // sample of one application, which the rest of the frame covers.
+        let sanitize = |sample: f32| if sample.is_finite() { sample } else { 0.0 };
+        let iter = samples.into_iter();
+        if let (lower, Some(upper)) = iter.size_hint()
+            && lower == upper
+        {
+            if lower == 0 {
+                return 0;
+            }
+            if lower >= BACKLOG {
+                let skip = lower - BACKLOG;
+                let dropped = (self.samples.len() + skip) as u64;
+                self.samples.clear();
+                self.samples.extend(iter.skip(skip).map(sanitize));
+                return dropped;
+            }
+            let drop = (self.samples.len() + lower).saturating_sub(BACKLOG);
+            if drop > 0 {
+                self.samples.drain(..drop);
+            }
+            self.samples.extend(iter.map(sanitize));
+            return drop as u64;
+        }
         let mut dropped = 0;
-        for sample in samples {
-            // A driver that lost its place can hand over a number that isn't
-            // one, and the mix would carry it: a clamp returns a NaN as it
-            // came, and Opus has no way to answer for it. Silence costs one
-            // sample of one application, which the rest of the frame covers.
-            let sample = if sample.is_finite() { sample } else { 0.0 };
+        for sample in iter {
+            let sample = sanitize(sample);
             if self.samples.len() >= BACKLOG {
                 self.samples.pop_front();
                 dropped += 1;
@@ -153,8 +175,10 @@ fn mix(inputs: &mut HashMap<u32, Input>, out: &mut [f32]) -> bool {
         // Ran dry: wait to fill up again rather than crackle.
         input.primed = taken == out.len();
     }
-    for sample in out.iter_mut() {
-        *sample = bend(*sample);
+    if heard {
+        for sample in out.iter_mut() {
+            *sample = bend(*sample);
+        }
     }
     heard
 }

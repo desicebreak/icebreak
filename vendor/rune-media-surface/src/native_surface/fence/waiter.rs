@@ -5,6 +5,9 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::thread::{JoinHandle, ThreadId};
 
+#[cfg(any(target_os = "linux", target_os = "android"))]
+use super::fd_wait;
+
 /// Non-blocking or bounded-timeout outcome of probing one deferred producer fence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum PollStatus {
@@ -20,7 +23,16 @@ pub(crate) type WaitStep = Box<dyn FnMut(u32) -> PollStatus + Send>;
 #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows"))]
 pub(crate) enum ImportStep<T> {
     Ready(T),
+    #[cfg_attr(any(target_os = "linux", target_os = "android"), allow(dead_code, reason = "Linux/Android defer via DeferredFd"))]
     Deferred(WaitStep),
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    DeferredFd(std::os::fd::OwnedFd),
+}
+
+enum WaitTarget {
+    Step(WaitStep),
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    Fd(std::os::fd::OwnedFd),
 }
 
 struct WaitJob {
@@ -28,7 +40,7 @@ struct WaitJob {
     frame_ptr: usize,
     frame: Weak<Frame>,
     surface: NativeSurface,
-    step: WaitStep,
+    target: WaitTarget,
 }
 
 struct InFlight {
@@ -40,9 +52,9 @@ struct InFlight {
 #[derive(Default)]
 struct WaiterState {
     jobs: VecDeque<WaitJob>,
-    /// Most recent job actively being polled off-lock so duplicate `watch` calls coalesce
-    /// without spawning duplicates and surface removal discards an in-flight wait.
-    in_flight: Option<InFlight>,
+    /// Jobs actively being polled off-lock so duplicate `watch` calls coalesce without spawning
+    /// duplicates and surface removal discards in-flight waits.
+    in_flight: Vec<InFlight>,
     /// When true, the worker exits cleanly once `jobs` drains instead of parking.
     exit_when_idle: bool,
     /// Immediate shutdown requested (or worker exiting); `run_waiter` returns promptly and only
@@ -55,6 +67,29 @@ struct WaiterState {
 struct WaiterShared {
     state: Mutex<WaiterState>,
     wake: Condvar,
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    wake_fd: Option<fd_wait::WakeFd>,
+}
+
+impl WaiterShared {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    fn notify_fd(&self) {
+        if let Some(fd) = &self.wake_fd {
+            fd.notify();
+        }
+    }
+
+    fn notify_one(&self) {
+        self.wake.notify_one();
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        self.notify_fd();
+    }
+
+    fn notify_all(&self) {
+        self.wake.notify_all();
+        #[cfg(any(target_os = "linux", target_os = "android"))]
+        self.notify_fd();
+    }
 }
 
 /// Marks a [`DeferredWaiter`] `stopped` on every thread exit path (normal stop, idle retirement,
@@ -64,21 +99,13 @@ struct WaiterExitGuard(Arc<WaiterShared>);
 impl Drop for WaiterExitGuard {
     fn drop(&mut self) {
         let pending = {
-            let mut st = self
-                .0
-                .state
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut st = self.0.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             st.stop_requested = true;
-            st.in_flight = None;
+            st.in_flight.clear();
             std::mem::take(&mut st.jobs)
         };
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || drop(pending))).ok();
-        let mut st = self
-            .0
-            .state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut st = self.0.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         st.stopped = true;
         self.0.wake.notify_all();
     }
@@ -106,6 +133,27 @@ impl DeferredWaiter {
         frame: &Arc<Frame>,
         step: WaitStep,
     ) {
+        self.watch_target(surface_key, surface, frame, WaitTarget::Step(step));
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    pub(crate) fn watch_fd(
+        &mut self,
+        surface_key: usize,
+        surface: NativeSurface,
+        frame: &Arc<Frame>,
+        fd: std::os::fd::OwnedFd,
+    ) {
+        self.watch_target(surface_key, surface, frame, WaitTarget::Fd(fd));
+    }
+
+    fn watch_target(
+        &mut self,
+        surface_key: usize,
+        surface: NativeSurface,
+        frame: &Arc<Frame>,
+        target: WaitTarget,
+    ) {
         let frame_ptr = Arc::as_ptr(frame).addr();
         if let Some(shared) = &self.shared {
             let need_respawn = {
@@ -115,7 +163,7 @@ impl DeferredWaiter {
                     true
                 } else {
                     st.exit_when_idle = false;
-                    if st.in_flight.as_ref().is_some_and(|f| {
+                    if st.in_flight.iter().any(|f| {
                         !f.cancelled && f.surface_key == surface_key && f.frame_ptr == frame_ptr
                     }) || st.jobs.iter().any(|j| {
                         j.surface_key == surface_key
@@ -124,10 +172,10 @@ impl DeferredWaiter {
                     }) {
                         return;
                     }
-                    if let Some(f) = &mut st.in_flight
-                        && f.surface_key == surface_key
-                    {
-                        f.cancelled = true;
+                    for f in &mut st.in_flight {
+                        if f.surface_key == surface_key {
+                            f.cancelled = true;
+                        }
                     }
                     st.jobs.retain(|j| j.surface_key != surface_key);
                     st.jobs.push_back(WaitJob {
@@ -135,9 +183,9 @@ impl DeferredWaiter {
                         frame_ptr,
                         frame: Arc::downgrade(frame),
                         surface,
-                        step,
+                        target,
                     });
-                    shared.wake.notify_one();
+                    shared.notify_one();
                     return;
                 }
             };
@@ -152,14 +200,16 @@ impl DeferredWaiter {
                     frame_ptr,
                     frame: Arc::downgrade(frame),
                     surface,
-                    step,
+                    target,
                 }]),
-                in_flight: None,
+                in_flight: Vec::new(),
                 exit_when_idle: false,
                 stop_requested: false,
                 stopped: false,
             }),
             wake: Condvar::new(),
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            wake_fd: fd_wait::WakeFd::new(),
         });
         let worker_shared = shared.clone();
         match std::thread::Builder::new()
@@ -172,8 +222,6 @@ impl DeferredWaiter {
                 self.thread = Some(handle);
             }
             Err(_) => {
-                // If the OS cannot spawn a thread, immediately wake the surface so the caller
-                // can retry on the next turn without leaking the job.
                 let dropped = {
                     let mut st =
                         shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -192,26 +240,21 @@ impl DeferredWaiter {
         let Some(shared) = &self.shared else {
             return;
         };
+        let mut notify = false;
         let removed = {
             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(f) = &mut st.in_flight
-                && f.surface_key == surface_key
-            {
-                f.cancelled = true;
-            }
-            let mut out = Vec::new();
-            let mut i = 0;
-            while i < st.jobs.len() {
-                if st.jobs[i].surface_key == surface_key {
-                    if let Some(job) = st.jobs.remove(i) {
-                        out.push(job);
-                    }
-                } else {
-                    i += 1;
+            for f in &mut st.in_flight {
+                if f.surface_key == surface_key && !f.cancelled {
+                    f.cancelled = true;
+                    notify = true;
                 }
             }
-            out
+            drain_matching(&mut st.jobs, |j| j.surface_key == surface_key)
         };
+        if notify {
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            shared.notify_fd();
+        }
         drop(removed);
     }
 
@@ -219,25 +262,21 @@ impl DeferredWaiter {
         let Some(shared) = &self.shared else {
             return;
         };
+        let mut notify = false;
         let removed = {
             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(f) = &mut st.in_flight
-                && !f.cancelled
-                && !keep(f.surface_key)
-            {
-                f.cancelled = true;
-            }
-            let mut out = Vec::new();
-            let mut i = 0;
-            while i < st.jobs.len() {
-                if keep(st.jobs[i].surface_key) {
-                    i += 1;
-                } else if let Some(job) = st.jobs.remove(i) {
-                    out.push(job);
+            for f in &mut st.in_flight {
+                if !f.cancelled && !keep(f.surface_key) {
+                    f.cancelled = true;
+                    notify = true;
                 }
             }
-            out
+            drain_matching(&mut st.jobs, |j| !keep(j.surface_key))
         };
+        if notify {
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            shared.notify_fd();
+        }
         drop(removed);
     }
 
@@ -245,13 +284,21 @@ impl DeferredWaiter {
         let Some(shared) = &self.shared else {
             return;
         };
+        let mut notify = false;
         let removed = {
             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if let Some(f) = &mut st.in_flight {
-                f.cancelled = true;
+            for f in &mut st.in_flight {
+                if !f.cancelled {
+                    f.cancelled = true;
+                    notify = true;
+                }
             }
             std::mem::take(&mut st.jobs)
         };
+        if notify {
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            shared.notify_fd();
+        }
         drop(removed);
     }
 
@@ -267,7 +314,7 @@ impl DeferredWaiter {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         st.stopped
-            || (st.in_flight.is_none() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0))
+            || (st.in_flight.is_empty() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0))
     }
 
     /// Stops and joins the waiter immediately if idle or already stopped (returning `true`), or
@@ -278,23 +325,27 @@ impl DeferredWaiter {
         let Some(shared) = &self.shared else {
             return true;
         };
-        let stop_now = {
+        let (stop_now, notify) = {
             let mut st = shared
                 .state
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if st.stopped {
-                true
+                (true, false)
             } else if st.stop_requested {
-                false
-            } else if st.in_flight.is_none() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0)
+                (false, false)
+            } else if st.in_flight.is_empty() && !st.jobs.iter().any(|j| j.frame.strong_count() > 0)
             {
-                true
+                (true, false)
             } else {
                 st.exit_when_idle = true;
-                false
+                (false, true)
             }
         };
+        if notify {
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            shared.notify_fd();
+        }
         if stop_now {
             self.stop();
             true
@@ -311,13 +362,13 @@ impl DeferredWaiter {
                 let mut st =
                     shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
                 st.stop_requested = true;
-                if let Some(f) = &mut st.in_flight {
+                for f in &mut st.in_flight {
                     f.cancelled = true;
                 }
                 std::mem::take(&mut st.jobs)
             };
             drop(removed);
-            shared.wake.notify_all();
+            shared.notify_all();
         }
         let current = std::thread::current().id();
         let worker_tid = self.worker_tid.take();
@@ -364,26 +415,78 @@ impl Drop for DeferredWaiter {
     }
 }
 
+fn drain_matching(jobs: &mut VecDeque<WaitJob>, mut remove: impl FnMut(&WaitJob) -> bool) -> Vec<WaitJob> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < jobs.len() {
+        if remove(&jobs[i]) {
+            if let Some(job) = jobs.remove(i) {
+                out.push(job);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+enum Popped {
+    Step(WaitJob, u32),
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    Fds(Vec<WaitJob>),
+}
+
+fn deliver_status(job: &WaitJob, status: PollStatus) {
+    match status {
+        PollStatus::Pending => {}
+        PollStatus::Ready => {
+            if let Some(frame) = job.frame.upgrade() {
+                job.surface.note_fence_ready(&frame);
+            }
+        }
+        PollStatus::Failed(msg) => {
+            if let Some(frame) = job.frame.upgrade() {
+                job.surface.note_fence_error(&frame, msg);
+            }
+        }
+    }
+}
+
 fn run_waiter(shared: Arc<WaiterShared>) {
     let _exit = WaiterExitGuard(shared.clone());
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    let (mut fds, mut statuses) = (Vec::new(), Vec::new());
     loop {
-        let (mut job, slice_ms) = {
+        let popped = {
             let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            st.in_flight = None;
+            st.in_flight.clear();
             loop {
                 st.jobs.retain(|j| j.frame.strong_count() > 0);
                 if st.stop_requested {
                     return;
                 }
+                #[cfg(any(target_os = "linux", target_os = "android"))]
+                if !st.jobs.is_empty() && st.jobs.iter().all(|j| matches!(j.target, WaitTarget::Fd(_))) {
+                    let mut batch = Vec::with_capacity(st.jobs.len());
+                    while let Some(job) = st.jobs.pop_front() {
+                        st.in_flight.push(InFlight {
+                            surface_key: job.surface_key,
+                            frame_ptr: job.frame_ptr,
+                            cancelled: false,
+                        });
+                        batch.push(job);
+                    }
+                    break Popped::Fds(batch);
+                }
                 let count = st.jobs.len();
                 if let Some(job) = st.jobs.pop_front() {
-                    st.in_flight = Some(InFlight {
+                    st.in_flight.push(InFlight {
                         surface_key: job.surface_key,
                         frame_ptr: job.frame_ptr,
                         cancelled: false,
                     });
                     let slice_ms = if count == 1 { 8 } else { 2 };
-                    break (job, slice_ms);
+                    break Popped::Step(job, slice_ms);
                 }
                 if st.exit_when_idle {
                     st.stop_requested = true;
@@ -393,43 +496,69 @@ fn run_waiter(shared: Arc<WaiterShared>) {
             }
         };
 
-        if job.frame.strong_count() == 0 {
-            continue;
-        }
-        let status = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            (job.step)(slice_ms)
-        }))
-        .unwrap_or_else(|_| PollStatus::Failed("producer fence wait panicked".into()));
-
-        let cancelled = {
-            let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            let in_flight_cancelled = st.in_flight.take().is_none_or(|f| f.cancelled);
-            let cancelled = st.stop_requested || in_flight_cancelled;
-            if !cancelled
-                && matches!(status, PollStatus::Pending)
-                && job.frame.strong_count() > 0
-            {
-                let superseded = st.jobs.iter().any(|j| j.surface_key == job.surface_key);
-                if !superseded {
-                    st.jobs.push_back(job);
+        match popped {
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            Popped::Fds(mut batch) => {
+                use std::os::fd::AsRawFd;
+                fds.clear();
+                fds.extend(batch.iter().filter_map(|j| match &j.target {
+                    WaitTarget::Fd(fd) => Some(fd.as_raw_fd()),
+                    WaitTarget::Step(_) => None,
+                }));
+                let timeout_ms = if shared.wake_fd.is_some() { 1000 } else { 50 };
+                fd_wait::poll_fds(shared.wake_fd.as_ref(), &fds, timeout_ms, &mut statuses);
+                let mut notify = Vec::new();
+                {
+                    let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let in_flight = std::mem::take(&mut st.in_flight);
+                    for ((job, inflight), status) in batch.drain(..).zip(in_flight).zip(statuses.drain(..)) {
+                        if st.stop_requested || inflight.cancelled || job.frame.strong_count() == 0 {
+                            continue;
+                        }
+                        if matches!(status, PollStatus::Pending) {
+                            if !st.jobs.iter().any(|j| j.surface_key == job.surface_key) {
+                                st.jobs.push_back(job);
+                            }
+                        } else {
+                            notify.push((job, status));
+                        }
+                    }
+                }
+                for (job, status) in notify {
+                    deliver_status(&job, status);
+                }
+            }
+            Popped::Step(mut job, slice_ms) => {
+                if job.frame.strong_count() == 0 {
                     continue;
                 }
-            }
-            cancelled
-        };
-        if cancelled {
-            continue;
-        }
-        match status {
-            PollStatus::Pending => {}
-            PollStatus::Ready => {
-                if let Some(frame) = job.frame.upgrade() {
-                    job.surface.note_fence_ready(&frame);
-                }
-            }
-            PollStatus::Failed(msg) => {
-                if let Some(frame) = job.frame.upgrade() {
-                    job.surface.note_fence_error(&frame, msg);
+                let status = match &mut job.target {
+                    WaitTarget::Step(step) => std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        step(slice_ms)
+                    }))
+                    .unwrap_or_else(|_| PollStatus::Failed("producer fence wait panicked".into())),
+                    #[cfg(any(target_os = "linux", target_os = "android"))]
+                    WaitTarget::Fd(fd) => {
+                        use std::os::fd::AsRawFd;
+                        super::poll_sync_fd(fd.as_raw_fd(), i32::try_from(slice_ms).unwrap_or(i32::MAX))
+                    }
+                };
+                let cancelled = {
+                    let mut st = shared.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                    let in_flight_cancelled = st.in_flight.pop().is_none_or(|f| f.cancelled);
+                    let cancelled = st.stop_requested || in_flight_cancelled;
+                    if !cancelled
+                        && matches!(status, PollStatus::Pending)
+                        && job.frame.strong_count() > 0
+                        && !st.jobs.iter().any(|j| j.surface_key == job.surface_key)
+                    {
+                        st.jobs.push_back(job);
+                        continue;
+                    }
+                    cancelled
+                };
+                if !cancelled {
+                    deliver_status(&job, status);
                 }
             }
         }

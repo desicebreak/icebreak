@@ -140,8 +140,8 @@ fn font_scale_and_family(blob: &(impl BlobBytes + ?Sized), index: u32) -> Option
     }
     let resolved = resolve_blob_scale(blob, index);
     let mut cache = blob_scales().write().unwrap_or_else(|e| e.into_inner());
-    if cache.len() >= MAX_BLOB_CACHE {
-        cache.clear();
+    if !cache.contains_key(&cache_key) && cache.len() >= MAX_BLOB_CACHE {
+        super::state::evict_half(&mut cache);
     }
     cache.insert(cache_key, resolved.clone());
     resolved
@@ -208,7 +208,45 @@ impl super::FontState {
         if !HAS_SCALES.load(Ordering::Acquire) || !layout_scale.is_finite() || layout_scale <= 0.0 {
             return Vec::new();
         }
+        struct PreparsedLists<'a> {
+            sans: Vec<crate::fonts::css::FontFamilyName<'a>>,
+            mono: Vec<crate::fonts::css::FontFamilyName<'a>>,
+            base_named: Option<Vec<crate::fonts::css::FontFamilyName<'a>>>,
+        }
+        fn matches_name(
+            collection: &FontCollection,
+            aliases: &crate::fonts::aliases::FamilyAliases,
+            name: &str,
+            family_key: &str,
+        ) -> bool {
+            let trimmed = name.trim();
+            if trimmed.eq_ignore_ascii_case(family_key) {
+                return true;
+            }
+            aliases.resolve_name(collection, trimmed).trim().eq_ignore_ascii_case(family_key)
+        }
+        fn matches_list(
+            collection: &FontCollection,
+            aliases: &crate::fonts::aliases::FamilyAliases,
+            list: &[crate::fonts::css::FontFamilyName<'_>],
+            family_key: &str,
+        ) -> bool {
+            list.iter().any(|f| match f {
+                crate::fonts::css::FontFamilyName::Named(name) => {
+                    matches_name(collection, aliases, name.as_ref(), family_key)
+                }
+                crate::fonts::css::FontFamilyName::Generic(_) => false,
+            })
+        }
+
         let len = text.len();
+        let flat_sorted = flat_styles.windows(2).all(|w| w[0].end() <= w[1].start());
+        let script_sorted = script_runs.windows(2).all(|w| w[0].0.end <= w[1].0.start);
+        let system = self.system_mono.as_deref().unwrap_or_default();
+        let fonts = &self.fonts;
+        let aliases = &self.family_aliases;
+        let script_fallbacks = &self.script_fallbacks;
+        let mut parsed: Option<PreparsedLists<'_>> = None;
         let mut out: Vec<(Range<usize>, f32)> = Vec::new();
         let mut cuts: Vec<usize> = Vec::new();
         let mut last_unscaled_face: Option<(u64, u32)> = None;
@@ -224,13 +262,31 @@ impl super::FontState {
                 last_unscaled_face = Some(face);
                 return ControlFlow::Continue(());
             };
+            let lists = parsed.get_or_insert_with(|| PreparsedLists {
+                sans: crate::fonts::system_fonts::family_list(slot.0, system, slot.0),
+                mono: crate::fonts::system_fonts::family_list(slot.1, system, slot.0),
+                base_named: match base_family {
+                    rune_core::tok::Family::Named(list) => {
+                        Some(crate::fonts::system_fonts::named_list(list, system))
+                    }
+                    _ => None,
+                },
+            });
             cuts.clear();
             cuts.push(range.start);
-            for s in flat_styles {
+            let first_flat = if flat_sorted {
+                flat_styles.partition_point(|s| (s.end() as usize).min(len) <= range.start)
+            } else {
+                0
+            };
+            for s in &flat_styles[first_flat..] {
+                let start = (s.start() as usize).min(len);
+                if flat_sorted && start >= range.end {
+                    break;
+                }
                 if s.span_family().is_none() {
                     continue;
                 }
-                let start = (s.start() as usize).min(len);
                 let end = (s.end() as usize).min(len);
                 if start >= end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
                     continue;
@@ -252,7 +308,15 @@ impl super::FontState {
                     }
                 });
             }
-            for (r, _) in script_runs {
+            let first_script = if script_sorted {
+                script_runs.partition_point(|(r, _)| r.end <= range.start)
+            } else {
+                0
+            };
+            for (r, _) in &script_runs[first_script..] {
+                if script_sorted && r.start >= range.end {
+                    break;
+                }
                 if r.start > range.start && r.start < range.end && text.is_char_boundary(r.start) {
                     cuts.push(r.start);
                 }
@@ -266,18 +330,103 @@ impl super::FontState {
                 cuts.dedup();
             }
             let scaled_pt = (font_px / layout_scale) * factor;
+            let mut flat_idx = first_flat;
+            let mut script_idx = first_script;
             for w in cuts.windows(2) {
                 let sub = w[0]..w[1];
-                if self.is_explicit_family_at(
-                    slot,
-                    sub.start,
-                    text,
-                    &family_key,
-                    base_family,
-                    flat_styles,
-                    mono_spans,
-                    script_runs,
-                ) {
+                let at = sub.start;
+                let span_fam = if flat_sorted {
+                    while flat_idx < flat_styles.len()
+                        && (flat_styles[flat_idx].end() as usize).min(len) <= at
+                    {
+                        flat_idx += 1;
+                    }
+                    flat_styles
+                        .get(flat_idx)
+                        .filter(|s| {
+                            s.span_family().is_some() && {
+                                let start = (s.start() as usize).min(len);
+                                let end = (s.end() as usize).min(len);
+                                (start..end).contains(&at)
+                                    && text.is_char_boundary(start)
+                                    && text.is_char_boundary(end)
+                            }
+                        })
+                        .and_then(rune_text_types::SpanStyle::span_family)
+                } else {
+                    flat_styles
+                        .iter()
+                        .rev()
+                        .find(|s| {
+                            if s.span_family().is_none() {
+                                return false;
+                            }
+                            let start = (s.start() as usize).min(len);
+                            let end = (s.end() as usize).min(len);
+                            (start..end).contains(&at)
+                                && text.is_char_boundary(start)
+                                && text.is_char_boundary(end)
+                        })
+                        .and_then(rune_text_types::SpanStyle::span_family)
+                };
+                let explicit = match span_fam {
+                    Some(rune_text_types::SpanFamily::Named(list)) => {
+                        let parsed_span =
+                            crate::fonts::system_fonts::named_list(list.as_str(), system);
+                        matches_list(fonts, aliases, &parsed_span, &family_key)
+                            || matches_list(fonts, aliases, &lists.sans, &family_key)
+                    }
+                    Some(rune_text_types::SpanFamily::Sans) => {
+                        matches_list(fonts, aliases, &lists.sans, &family_key)
+                    }
+                    Some(rune_text_types::SpanFamily::Mono) => {
+                        matches_list(fonts, aliases, &lists.mono, &family_key)
+                    }
+                    Some(rune_text_types::SpanFamily::SystemMono) => {
+                        system.iter().any(|n| matches_name(fonts, aliases, n, &family_key))
+                            || matches_list(fonts, aliases, &lists.mono, &family_key)
+                    }
+                    None if mono_spans.get(at).is_some() => {
+                        matches_list(fonts, aliases, &lists.mono, &family_key)
+                    }
+                    None => match base_family {
+                        rune_core::tok::Family::Named(_) => {
+                            lists
+                                .base_named
+                                .as_deref()
+                                .is_some_and(|l| matches_list(fonts, aliases, l, &family_key))
+                                || matches_list(fonts, aliases, &lists.sans, &family_key)
+                        }
+                        rune_core::tok::Family::Sans => {
+                            matches_list(fonts, aliases, &lists.sans, &family_key)
+                        }
+                        rune_core::tok::Family::Mono => {
+                            matches_list(fonts, aliases, &lists.mono, &family_key)
+                        }
+                        rune_core::tok::Family::SystemMono => {
+                            system.iter().any(|n| matches_name(fonts, aliases, n, &family_key))
+                                || matches_list(fonts, aliases, &lists.mono, &family_key)
+                        }
+                    },
+                };
+                if explicit {
+                    continue;
+                }
+                let script_tag = if script_sorted {
+                    while script_idx < script_runs.len() && script_runs[script_idx].0.end <= at {
+                        script_idx += 1;
+                    }
+                    script_runs
+                        .get(script_idx)
+                        .filter(|(r, _)| r.start <= at)
+                        .map(|&(_, tag)| tag)
+                } else {
+                    script_runs.iter().find(|(r, _)| r.contains(&at)).map(|&(_, tag)| tag)
+                };
+                if let Some(tag) = script_tag
+                    && let Some(names) = script_fallbacks.get(&tag)
+                    && names.iter().any(|n| matches_name(fonts, aliases, n, &family_key))
+                {
                     continue;
                 }
                 match out.last_mut() {
@@ -292,112 +441,5 @@ impl super::FontState {
             ControlFlow::Continue(())
         });
         out
-    }
-
-    /// Returns whether `family_key` (trimmed ASCII-lowercase) was explicitly chosen by the caller
-    /// at byte offset `at` (via `SpanFamily`, `Span::mono`, element `style.family`, app
-    /// `sans`/`mono` slots, or app-registered `script_fallbacks`), rather than reached via
-    /// automatic system fallback.
-    #[allow(clippy::too_many_arguments)]
-    #[cfg(any(windows, any(test, feature = "test-hooks")))]
-    fn is_explicit_family_at(
-        &mut self,
-        slot: (&str, &str),
-        at: usize,
-        text: &str,
-        family_key: &str,
-        base_family: rune_core::tok::Family,
-        flat_styles: &[rune_text_types::SpanStyle],
-        mono_spans: &rune_text_types::span::map::SpanMap<()>,
-        script_runs: &[(Range<usize>, [u8; 4])],
-    ) -> bool {
-        fn matches_name(
-            collection: &FontCollection,
-            aliases: &crate::fonts::aliases::FamilyAliases,
-            name: &str,
-            family_key: &str,
-        ) -> bool {
-            let trimmed = name.trim();
-            if trimmed.eq_ignore_ascii_case(family_key) {
-                return true;
-            }
-            aliases.resolve_name(collection, trimmed).trim().eq_ignore_ascii_case(family_key)
-        }
-        fn matches_list(
-            collection: &FontCollection,
-            aliases: &crate::fonts::aliases::FamilyAliases,
-            list: Vec<crate::fonts::css::FontFamilyName<'_>>,
-            family_key: &str,
-        ) -> bool {
-            list.into_iter().any(|f| match f {
-                crate::fonts::css::FontFamilyName::Named(name) => {
-                    matches_name(collection, aliases, name.as_ref(), family_key)
-                }
-                crate::fonts::css::FontFamilyName::Generic(_) => false,
-            })
-        }
-
-        let len = text.len();
-        let system = self.system_mono.as_deref().unwrap_or_default();
-        let span_fam = flat_styles
-            .iter()
-            .rev()
-            .find(|s| {
-                if s.span_family().is_none() {
-                    return false;
-                }
-                let start = (s.start() as usize).min(len);
-                let end = (s.end() as usize).min(len);
-                (start..end).contains(&at)
-                    && text.is_char_boundary(start)
-                    && text.is_char_boundary(end)
-            })
-            .and_then(rune_text_types::SpanStyle::span_family);
-        let explicit = match span_fam {
-            Some(rune_text_types::SpanFamily::Named(list)) => {
-                matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::named_list(list.as_str(), system), family_key)
-                    || matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.0, system, slot.0), family_key)
-            }
-            Some(rune_text_types::SpanFamily::Sans) => {
-                matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.0, system, slot.0), family_key)
-            }
-            Some(rune_text_types::SpanFamily::Mono) => {
-                matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.1, system, slot.0), family_key)
-            }
-            Some(rune_text_types::SpanFamily::SystemMono) => {
-                system.iter().any(|n| matches_name(&self.fonts, &self.family_aliases, n, family_key))
-                    || matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.1, system, slot.0), family_key)
-            }
-            None if mono_spans.get(at).is_some() => {
-                matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.1, system, slot.0), family_key)
-            }
-            None => match base_family {
-                rune_core::tok::Family::Named(list) => {
-                    matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::named_list(list, system), family_key)
-                        || matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.0, system, slot.0), family_key)
-                }
-                rune_core::tok::Family::Sans => {
-                    matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.0, system, slot.0), family_key)
-                }
-                rune_core::tok::Family::Mono => {
-                    matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.1, system, slot.0), family_key)
-                }
-                rune_core::tok::Family::SystemMono => {
-                    system.iter().any(|n| matches_name(&self.fonts, &self.family_aliases, n, family_key))
-                        || matches_list(&self.fonts, &self.family_aliases, crate::fonts::system_fonts::family_list(slot.1, system, slot.0), family_key)
-                }
-            },
-        };
-        if explicit {
-            return true;
-        }
-        if let Some(&(_, tag)) = script_runs.iter().find(|(r, _)| r.contains(&at))
-            && let Some(names) = self.script_fallbacks.get(&tag)
-        {
-            return names
-                .iter()
-                .any(|n| matches_name(&self.fonts, &self.family_aliases, n, family_key));
-        }
-        false
     }
 }

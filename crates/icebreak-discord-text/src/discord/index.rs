@@ -3,17 +3,6 @@ use super::*;
 use icebreak_model::chat::sync_list;
 use icebreak_model::chat::{ServerFolder, share_list};
 
-/// When the session of a voice channel with people in it started; none
-/// once it's empty, though Discord's word that it ended may lag.
-pub(super) fn voice_started(snapshot: &Snapshot, channel: &str) -> Option<u64> {
-    snapshot
-        .voice
-        .get(channel)
-        .is_some_and(|members| !members.is_empty())
-        .then(|| snapshot.voice_started.get(channel).copied())
-        .flatten()
-}
-
 /// Who is in a voice channel or DM call.
 pub(super) fn in_voice(snapshot: &Snapshot, channel: &str) -> Vec<VoicePerson> {
     snapshot
@@ -91,6 +80,11 @@ pub struct Index {
     /// Who the DMs were listed for: those a call rings leave this account out.
     pub(super) me: String,
     pub(super) servers: Vec<Indexed>,
+    /// Shared voice, voice-start, and folder allocations from the last update,
+    /// used to skip per-channel voice lookups and folder map rebuilds via pointer equality.
+    last_voice: Option<VoiceStates>,
+    last_voice_started: Option<Arc<HashMap<String, u64>>>,
+    last_folders: Option<Arc<[icebreak_discord_proto::settings::Folder]>>,
 }
 
 /// One DM's room, and what it was made from.
@@ -142,7 +136,7 @@ impl Indexed {
                 .voice
                 .get_key_value(&channel.id)
                 .filter(|(_, members)| !members.is_empty())
-                .map(|(id, members)| (id, members, voice_started(snapshot, id)))
+                .map(|(id, members)| (id, members, snapshot.voice_started.get(id).copied()))
         })
     }
 
@@ -156,16 +150,15 @@ impl Indexed {
             .filter(|(channel, _)| server.text_channels.iter().any(|text| &text.id == channel))
     }
 
-    pub(super) fn viewing(
-        snapshot: &Snapshot,
-        server: &icebreak_discord_proto::ready::Server,
-    ) -> Vec<String> {
+    pub(super) fn viewing_iter<'a>(
+        snapshot: &'a Snapshot,
+        server: &'a icebreak_discord_proto::ready::Server,
+    ) -> impl Iterator<Item = &'a str> {
         snapshot
             .viewing
             .iter()
             .filter(|viewing| server.threads.iter().any(|thread| &thread.id == *viewing))
-            .cloned()
-            .collect()
+            .map(String::as_str)
     }
 
     /// Whether these rooms still show `server` in `snapshot`.
@@ -175,25 +168,104 @@ impl Indexed {
         server: &MarkedServer,
         show_hidden: bool,
         premium: u8,
+        voice_unchanged: bool,
     ) -> bool {
         Arc::ptr_eq(&self.source.server, &server.server)
             && Arc::ptr_eq(&self.source.marks, &server.marks)
             && self.show_hidden == show_hidden
             && self.premium == premium
             && self.listed.as_ref() == Self::listed(snapshot, server)
-            && self.viewing == Self::viewing(snapshot, server)
-            && Self::voice(snapshot, server)
-                .map(Some)
-                .chain(std::iter::once(None))
-                .zip(self.voice.iter().map(Some).chain(std::iter::once(None)))
-                .all(|(now, then)| match (now, then) {
-                    (Some((id, members, started)), Some((was_id, was, was_started))) => {
-                        id == was_id && members == was && started == *was_started
-                    }
-                    (None, None) => true,
-                    _ => false,
-                })
+            && Self::viewing_iter(snapshot, server).eq(self.viewing.iter().map(String::as_str))
+            && (voice_unchanged
+                || Self::voice(snapshot, server)
+                    .map(Some)
+                    .chain(std::iter::once(None))
+                    .zip(self.voice.iter().map(Some).chain(std::iter::once(None)))
+                    .all(|(now, then)| match (now, then) {
+                        (Some((id, members, started)), Some((was_id, was, was_started))) => {
+                            id == was_id && members == was && started == *was_started
+                        }
+                        (None, None) => true,
+                        _ => false,
+                    }))
     }
+
+    fn build(
+        snapshot: &Snapshot,
+        server: &MarkedServer,
+        show_hidden: bool,
+        premium: u8,
+        folder: Option<ServerFolder>,
+    ) -> Self {
+        let (made, mut listed) = server_rooms(snapshot, server, show_hidden, premium);
+        listed.folder = folder;
+        let mut rooms = Vec::new();
+        share_list(&mut rooms, made);
+        Self {
+            source: server.clone(),
+            show_hidden,
+            premium,
+            voice: Self::voice(snapshot, server)
+                .map(|(id, members, started)| (id.clone(), members.clone(), started))
+                .collect(),
+            listed: Self::listed(snapshot, server).cloned(),
+            viewing: Self::viewing_iter(snapshot, server)
+                .map(str::to_owned)
+                .collect(),
+            rooms,
+            server: Arc::new(listed),
+        }
+    }
+
+    fn rebuild(
+        &mut self,
+        snapshot: &Snapshot,
+        server: &MarkedServer,
+        show_hidden: bool,
+        premium: u8,
+        folder: &Option<ServerFolder>,
+    ) {
+        let (made, mut listed) = server_rooms(snapshot, server, show_hidden, premium);
+        listed.folder.clone_from(folder);
+        if *self.server != listed {
+            self.server = Arc::new(listed);
+        }
+        share_list(&mut self.rooms, made);
+        self.source = server.clone();
+        self.show_hidden = show_hidden;
+        self.premium = premium;
+        self.voice = Self::voice(snapshot, server)
+            .map(|(id, members, started)| (id.clone(), members.clone(), started))
+            .collect();
+        self.listed = Self::listed(snapshot, server).cloned();
+        self.viewing = Self::viewing_iter(snapshot, server)
+            .map(str::to_owned)
+            .collect();
+    }
+}
+
+fn folder_map(
+    folders: &[icebreak_discord_proto::settings::Folder],
+) -> HashMap<&str, &icebreak_discord_proto::settings::Folder> {
+    if folders.is_empty() {
+        HashMap::new()
+    } else {
+        folders
+            .iter()
+            .flat_map(|folder| folder.servers.iter().map(move |id| (id.as_str(), folder)))
+            .collect()
+    }
+}
+
+fn folder_for(
+    folders: &HashMap<&str, &icebreak_discord_proto::settings::Folder>,
+    server_id: &str,
+) -> Option<ServerFolder> {
+    folders.get(server_id).map(|folder| ServerFolder {
+        id: format!("{FOLDER_PREFIX}{}", folder.id),
+        name: folder.name.clone(),
+        color: folder.color,
+    })
 }
 
 impl Index {
@@ -222,74 +294,133 @@ impl Index {
         if self.me != me {
             self.servers.clear();
         }
-        let mut kept: std::collections::HashMap<String, Indexed> =
-            std::mem::take(&mut self.servers)
-                .into_iter()
-                .map(|indexed| (indexed.source.id.clone(), indexed))
-                .collect();
-        let folders: std::collections::HashMap<&str, &icebreak_discord_proto::settings::Folder> =
-            snapshot
-                .folders
+        let dm_voice_unchanged = self
+            .last_voice
+            .as_ref()
+            .is_some_and(|voice| VoiceStates::ptr_eq(voice, &snapshot.voice));
+        let voice_unchanged = dm_voice_unchanged
+            && self
+                .last_voice_started
+                .as_ref()
+                .is_some_and(|started| Arc::ptr_eq(started, &snapshot.voice_started));
+        let folders_unchanged = self
+            .last_folders
+            .as_ref()
+            .is_some_and(|folders| Arc::ptr_eq(folders, &snapshot.folders));
+        let mut folders = (!folders_unchanged).then(|| folder_map(&snapshot.folders));
+        let same_order = self.servers.len() == snapshot.servers.len()
+            && self
+                .servers
                 .iter()
-                .flat_map(|folder| folder.servers.iter().map(move |id| (id.as_str(), folder)))
-                .collect();
-        for server in &snapshot.servers {
-            let folder = folders.get(server.id.as_str()).map(|folder| ServerFolder {
-                id: format!("{FOLDER_PREFIX}{}", folder.id),
-                name: folder.name.clone(),
-                color: folder.color,
-            });
-            let mut indexed = match kept.remove(&server.id) {
-                Some(indexed) if indexed.current(snapshot, server, show_hidden, premium) => indexed,
-                last => {
-                    let (made, mut listed) = server_rooms(snapshot, server, show_hidden, premium);
-                    listed.folder.clone_from(&folder);
-                    let (mut rooms, shown) = match last {
-                        Some(last) if *last.server == listed => (last.rooms, last.server),
-                        Some(last) => (last.rooms, Arc::new(listed)),
-                        None => (vec![], Arc::new(listed)),
-                    };
-                    share_list(&mut rooms, made);
-                    Indexed {
-                        source: server.clone(),
-                        show_hidden,
-                        premium,
-                        voice: Indexed::voice(snapshot, server)
-                            .map(|(id, members, started)| (id.clone(), members.clone(), started))
-                            .collect(),
-                        listed: Indexed::listed(snapshot, server).cloned(),
-                        viewing: Indexed::viewing(snapshot, server),
-                        rooms,
-                        server: shown,
+                .zip(&snapshot.servers)
+                .all(|(indexed, server)| indexed.source.id == server.id);
+        if same_order {
+            for (indexed, server) in self.servers.iter_mut().zip(&snapshot.servers) {
+                if folders_unchanged {
+                    if !indexed.current(snapshot, server, show_hidden, premium, voice_unchanged) {
+                        let folder = indexed.server.folder.clone();
+                        indexed.rebuild(snapshot, server, show_hidden, premium, &folder);
+                    }
+                } else {
+                    let folder = folder_for(
+                        folders
+                            .as_ref()
+                            .expect("folder map built when folders changed"),
+                        &server.id,
+                    );
+                    if !indexed.current(snapshot, server, show_hidden, premium, voice_unchanged) {
+                        indexed.rebuild(snapshot, server, show_hidden, premium, &folder);
+                    } else if indexed.server.folder != folder {
+                        // A folder changes without its servers.
+                        Arc::make_mut(&mut indexed.server).folder = folder;
                     }
                 }
-            };
-            // A folder changes without its servers.
-            if indexed.server.folder != folder {
-                Arc::make_mut(&mut indexed.server).folder = folder;
             }
-            self.servers.push(indexed);
+        } else {
+            let mut old: Vec<Option<Indexed>> = self.servers.drain(..).map(Some).collect();
+            let matches: Vec<Option<usize>> = {
+                let mut by_id: HashMap<&str, usize> = old
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, item)| Some((item.as_ref()?.source.id.as_str(), i)))
+                    .collect();
+                snapshot
+                    .servers
+                    .iter()
+                    .map(|server| by_id.remove(server.id.as_str()))
+                    .collect()
+            };
+            self.servers.reserve(snapshot.servers.len());
+            for (server, matched) in snapshot.servers.iter().zip(matches) {
+                let indexed = match matched.and_then(|i| old[i].take()) {
+                    Some(mut indexed) => {
+                        if folders_unchanged {
+                            if !indexed.current(
+                                snapshot,
+                                server,
+                                show_hidden,
+                                premium,
+                                voice_unchanged,
+                            ) {
+                                let folder = indexed.server.folder.clone();
+                                indexed.rebuild(snapshot, server, show_hidden, premium, &folder);
+                            }
+                        } else {
+                            let folder = folder_for(
+                                folders
+                                    .as_ref()
+                                    .expect("folder map built when folders changed"),
+                                &server.id,
+                            );
+                            if !indexed.current(
+                                snapshot,
+                                server,
+                                show_hidden,
+                                premium,
+                                voice_unchanged,
+                            ) {
+                                indexed.rebuild(snapshot, server, show_hidden, premium, &folder);
+                            } else if indexed.server.folder != folder {
+                                Arc::make_mut(&mut indexed.server).folder = folder;
+                            }
+                        }
+                        indexed
+                    }
+                    None => {
+                        let folders = folders.get_or_insert_with(|| folder_map(&snapshot.folders));
+                        let folder = folder_for(folders, &server.id);
+                        Indexed::build(snapshot, server, show_hidden, premium, folder)
+                    }
+                };
+                self.servers.push(indexed);
+            }
         }
-        self.update_dms(snapshot, premium, me);
+        self.update_dms(snapshot, premium, me, dm_voice_unchanged);
+        self.last_voice = Some(snapshot.voice.clone());
+        self.last_voice_started = Some(Arc::clone(&snapshot.voice_started));
+        self.last_folders = Some(Arc::clone(&snapshot.folders));
     }
 
     /// Lists the DMs of `snapshot`, making again only those that changed.
-    fn update_dms(&mut self, snapshot: &Snapshot, premium: u8, me: &str) {
+    fn update_dms(&mut self, snapshot: &Snapshot, premium: u8, me: &str, voice_unchanged: bool) {
         if self.me != me {
             self.dm_sources.clear();
             me.clone_into(&mut self.me);
         }
         self.dms.clear();
         for dm in &snapshot.conversations {
-            let voice = snapshot.voice.get(&dm.id).map_or(&[][..], Vec::as_slice);
-            let current = |indexed: &IndexedDm| {
-                Arc::ptr_eq(&indexed.source, dm)
-                    && indexed.premium == premium
-                    && indexed.voice == voice
-            };
             let room = match self.dm_sources.get_mut(dm.id.as_str()) {
-                Some(indexed) if current(indexed) => indexed.room.clone(),
+                Some(indexed)
+                    if Arc::ptr_eq(&indexed.source, dm)
+                        && indexed.premium == premium
+                        && (voice_unchanged
+                            || indexed.voice
+                                == snapshot.voice.get(&dm.id).map_or(&[][..], Vec::as_slice)) =>
+                {
+                    indexed.room.clone()
+                }
                 Some(indexed) => {
+                    let voice = snapshot.voice.get(&dm.id).map_or(&[][..], Vec::as_slice);
                     // A call starting changes the DM but not its room.
                     let room = dm_room(snapshot, dm, premium, me);
                     if *indexed.room != room {
@@ -301,6 +432,7 @@ impl Index {
                     indexed.room.clone()
                 }
                 None => {
+                    let voice = snapshot.voice.get(&dm.id).map_or(&[][..], Vec::as_slice);
                     let room = Arc::new(dm_room(snapshot, dm, premium, me));
                     let indexed = IndexedDm {
                         source: dm.clone(),

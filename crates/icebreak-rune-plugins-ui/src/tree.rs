@@ -70,44 +70,22 @@ fn render_row(
         line = line.pl((r.indent.min(3) as f32) * 14.0);
     }
     if r.framed {
-        let mut frame = el()
+        if let Some(accent) = parse_hex(&r.colour) {
+            return row()
+                .w_full()
+                .radius(8.0)
+                .fill(look.chat)
+                .border(1.0, look.line)
+                .child(el().w(3.0).fill(accent))
+                .child(el().grow(1.0).padding(10.0).child(line));
+        }
+        return el()
             .w_full()
             .padding(10.0)
             .radius(8.0)
             .fill(look.chat)
             .border(1.0, look.line)
             .child(line);
-        if let Some(accent) = parse_hex(&r.colour) {
-            frame = row()
-                .w_full()
-                .radius(8.0)
-                .fill(look.chat)
-                .border(1.0, look.line)
-                .child(el().w(3.0).fill(accent))
-                .child(
-                    el().grow(1.0)
-                        .padding(10.0)
-                        .child(frame_inner(w, plugin, slot, subject, r, index, depth)),
-                );
-        }
-        return frame;
-    }
-    line
-}
-
-fn frame_inner(
-    w: &Window,
-    plugin: &str,
-    slot: Slot,
-    subject: &str,
-    r: &Row,
-    index: usize,
-    depth: usize,
-) -> El {
-    let mut line = row().w_full().gap(8.0).items_center();
-    for (ci, cell) in r.cells.iter().enumerate() {
-        let key = format!("ptf/{plugin}/{slot:?}/{depth}/{index}/{ci}");
-        line = line.child(render_cell(w, plugin, slot, subject, cell, &key, depth));
     }
     line
 }

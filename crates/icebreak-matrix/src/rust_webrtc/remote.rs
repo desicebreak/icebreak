@@ -13,7 +13,7 @@
 //! while it's watched: a stream the program disables (`enabled: false`) is
 //! unsubscribed, again each time the server subscribes it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -36,13 +36,13 @@ pub struct Remote {
 
 #[derive(Default)]
 struct Received {
-    tracks: HashMap<(String, MediaStreamKind), RemoteVideoTrack>,
+    tracks: HashMap<String, Vec<(MediaStreamKind, RemoteVideoTrack)>>,
     /// The SFU's sessions of each identity: two while one replaces another.
     present: HashMap<String, usize>,
     /// Each published track's sid, by identity and kind.
-    published: HashMap<(String, MediaStreamKind), String>,
+    published: HashMap<String, Vec<(MediaStreamKind, String)>>,
     /// The streams the program disabled.
-    declined: HashSet<(String, MediaStreamKind)>,
+    declined: HashMap<String, Vec<MediaStreamKind>>,
 }
 
 impl Remote {
@@ -50,8 +50,10 @@ impl Remote {
     pub fn get(&self, identity: &str, kind: MediaStreamKind) -> Option<RemoteVideoTrack> {
         self.locked()
             .tracks
-            .get(&(identity.to_owned(), kind))
-            .cloned()
+            .get(identity)?
+            .iter()
+            .find(|(of, _)| *of == kind)
+            .map(|(_, track)| track.clone())
     }
 
     /// Every received track of `kind`, by identity.
@@ -59,23 +61,43 @@ impl Remote {
         self.locked()
             .tracks
             .iter()
-            .filter(|((_, of), _)| *of == kind)
-            .map(|((identity, _), track)| (identity.clone(), track.clone()))
+            .filter_map(|(identity, tracks)| {
+                tracks
+                    .iter()
+                    .find(|(of, _)| *of == kind)
+                    .map(|(_, track)| (identity.clone(), track.clone()))
+            })
             .collect()
     }
 
     pub(super) fn insert(&self, identity: String, kind: MediaStreamKind, track: RemoteVideoTrack) {
-        self.locked().tracks.insert((identity, kind), track);
+        let mut received = self.locked();
+        let entry = received.tracks.entry(identity).or_default();
+        if let Some((_, existing)) = entry.iter_mut().find(|(of, _)| *of == kind) {
+            *existing = track;
+        } else {
+            entry.push((kind, track));
+        }
+        drop(received);
         self.changed.notify_one();
     }
 
     pub(super) fn remove(&self, identity: &str, kind: MediaStreamKind) {
-        if self
-            .locked()
-            .tracks
-            .remove(&(identity.to_owned(), kind))
-            .is_some()
+        let mut received = self.locked();
+        let mut removed = false;
+        let mut empty = false;
+        if let Some(tracks) = received.tracks.get_mut(identity)
+            && let Some(pos) = tracks.iter().position(|(of, _)| *of == kind)
         {
+            tracks.swap_remove(pos);
+            removed = true;
+            empty = tracks.is_empty();
+        }
+        if empty {
+            received.tracks.remove(identity);
+        }
+        drop(received);
+        if removed {
             self.changed.notify_one();
         }
     }
@@ -84,25 +106,40 @@ impl Remote {
     pub fn is_published(&self, identity: &str, kind: MediaStreamKind) -> bool {
         self.locked()
             .published
-            .contains_key(&(identity.to_owned(), kind))
+            .get(identity)
+            .is_some_and(|tracks| tracks.iter().any(|(of, _)| *of == kind))
     }
 
     /// Records a published track. Returns whether the program disabled its
     /// stream, which then needs unsubscribing.
     pub(super) fn published(&self, identity: String, kind: MediaStreamKind, sid: String) -> bool {
         let mut received = self.locked();
-        let key = (identity, kind);
-        let declined = received.declined.contains(&key);
-        received.published.insert(key, sid);
+        let declined = received
+            .declined
+            .get(&identity)
+            .is_some_and(|kinds| kinds.contains(&kind));
+        let entry = received.published.entry(identity).or_default();
+        if let Some((_, existing)) = entry.iter_mut().find(|(of, _)| *of == kind) {
+            *existing = sid;
+        } else {
+            entry.push((kind, sid));
+        }
         drop(received);
         self.changed.notify_one();
         declined
     }
 
     pub(super) fn unpublished(&self, identity: &str, sid: &str) {
-        self.locked()
-            .published
-            .retain(|(who, _), published| who != identity || published != sid);
+        let mut received = self.locked();
+        let mut empty = false;
+        if let Some(tracks) = received.published.get_mut(identity) {
+            tracks.retain(|(_, published)| published != sid);
+            empty = tracks.is_empty();
+        }
+        if empty {
+            received.published.remove(identity);
+        }
+        drop(received);
         self.changed.notify_one();
     }
 
@@ -110,7 +147,8 @@ impl Remote {
     pub(super) fn is_declined(&self, identity: &str, kind: MediaStreamKind) -> bool {
         self.locked()
             .declined
-            .contains(&(identity.to_owned(), kind))
+            .get(identity)
+            .is_some_and(|kinds| kinds.contains(&kind))
     }
 
     /// Records whether the program wants `identity`'s stream of `kind`.
@@ -123,15 +161,40 @@ impl Remote {
         wanted: bool,
     ) -> Option<String> {
         let mut received = self.locked();
-        let key = (identity.to_owned(), kind);
         let changed = if wanted {
-            received.declined.remove(&key)
+            let mut removed = false;
+            let mut empty = false;
+            if let Some(kinds) = received.declined.get_mut(identity)
+                && let Some(pos) = kinds.iter().position(|&of| of == kind)
+            {
+                kinds.swap_remove(pos);
+                removed = true;
+                empty = kinds.is_empty();
+            }
+            if empty {
+                received.declined.remove(identity);
+            }
+            removed
+        } else if let Some(kinds) = received.declined.get_mut(identity) {
+            if kinds.contains(&kind) {
+                false
+            } else {
+                kinds.push(kind);
+                true
+            }
         } else {
-            received.declined.insert(key.clone())
+            received.declined.insert(identity.to_owned(), vec![kind]);
+            true
         };
-        changed
-            .then(|| received.published.get(&key).cloned())
-            .flatten()
+        if !changed {
+            return None;
+        }
+        received
+            .published
+            .get(identity)?
+            .iter()
+            .find(|(of, _)| *of == kind)
+            .map(|(_, sid)| sid.clone())
     }
 
     /// Whether `identity` is in the SFU's room.

@@ -257,17 +257,26 @@ pub fn search(w: &Window, search: &Search) -> El {
         if let Some(bots) = super::chrome::search::bots(w, search) {
             body = body.child(bots);
         }
+        let room_names = search
+            .results
+            .iter()
+            .any(|hit| hit.thread.is_none())
+            .then(|| {
+                state
+                    .rooms
+                    .iter()
+                    .map(|r| (r.id.as_str(), r.name.as_str()))
+                    .collect::<std::collections::HashMap<&str, &str>>()
+            });
         for hit in &search.results {
             let room_name = hit
                 .thread
                 .as_ref()
                 .map(|(name, _)| name.as_str())
                 .or_else(|| {
-                    state
-                        .rooms
-                        .iter()
-                        .find(|r| r.id == hit.room)
-                        .map(|r| r.name.as_str())
+                    room_names
+                        .as_ref()
+                        .and_then(|map| map.get(hit.room.as_str()).copied())
                 })
                 .unwrap_or("");
             let room = hit.room.clone();

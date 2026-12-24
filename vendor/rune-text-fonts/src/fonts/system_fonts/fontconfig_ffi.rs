@@ -465,8 +465,9 @@ impl FontconfigSystem {
                         unsafe { pat_get_cstr(lib, pat, FC_FAMILY, name_i) }
                     {
                         let alias = alias_cstr.to_string_lossy();
-                        let key = to_lowercase_owned(&alias);
-                        by_lower.entry(key).or_insert(fam_idx);
+                        if !with_lowercase(&alias, |l| by_lower.contains_key(l)) {
+                            by_lower.insert(to_lowercase_owned(&alias), fam_idx);
+                        }
                         name_i += 1;
                     }
                     families[fam_idx].faces.push(FcFaceEntry {
@@ -548,12 +549,16 @@ impl FontconfigSystem {
         out
     }
 
-    fn sort_generic_families(&self, generic_name: &CStr) -> Vec<usize> {
+    fn find_generic_family(
+        &self,
+        generic_name: &CStr,
+        mut predicate: impl FnMut(usize) -> bool,
+    ) -> Option<usize> {
         let (Some(lib), Some(config)) = (self.lib, self.config) else {
-            return Vec::new();
+            return None;
         };
         let Some(mut pat) = PatternGuard::new(lib) else {
-            return Vec::new();
+            return None;
         };
         pat.add_string(FC_FAMILY, generic_name);
         // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
@@ -571,68 +576,78 @@ impl FontconfigSystem {
                 &raw mut result,
             )
         };
-        let Some(set_ptr) = NonNull::new(raw_set) else {
-            return Vec::new();
-        };
+        let set_ptr = NonNull::new(raw_set)?;
         let _set = FontSetGuard { lib, ptr: set_ptr };
         if result != FC_RESULT_MATCH {
-            return Vec::new();
+            return None;
         }
         // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
         let nfont = unsafe { (*set_ptr.as_ptr()).nfont }.max(0) as usize;
         // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
         let fonts_ptr = unsafe { (*set_ptr.as_ptr()).fonts };
         if fonts_ptr.is_null() {
-            return Vec::new();
+            return None;
         }
-        let mut out = Vec::new();
         for i in 0..nfont {
             // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
             let font_pat = unsafe { *fonts_ptr.add(i) };
             if font_pat.is_null() {
                 continue;
             }
-            // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
-            let prepared = unsafe {
-                (lib.font_render_prepare)(config.as_ptr(), pat.ptr.as_ptr(), font_pat)
+            // Icebreak: read `FC_FAMILY[0]` directly from the `FcFontSet` pattern to avoid
+            // `FcFontRenderPrepare` + `FcPatternDestroy` for every font when already present.
+            // SAFETY: `font_pat` is a live non-null `FcPattern` owned by `_set`.
+            let idx = if let Some(name_cstr) = unsafe { pat_get_cstr(lib, font_pat, FC_FAMILY, 0) } {
+                let name = name_cstr.to_string_lossy();
+                self.lookup_family_idx(&name)
+            } else {
+                // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
+                let prepared = unsafe {
+                    (lib.font_render_prepare)(config.as_ptr(), pat.ptr.as_ptr(), font_pat)
+                };
+                let Some(prep) = PatternGuard::from_owned(lib, prepared) else {
+                    continue;
+                };
+                // SAFETY: `prep` outlives `name_cstr` within this block.
+                let Some(name_cstr) =
+                    (unsafe { pat_get_cstr(lib, prep.ptr.as_ptr(), FC_FAMILY, 0) })
+                else {
+                    continue;
+                };
+                let name = name_cstr.to_string_lossy();
+                self.lookup_family_idx(&name)
             };
-            let Some(prep) = PatternGuard::from_owned(lib, prepared) else {
-                continue;
-            };
-            // SAFETY: Valid dlopened libfontconfig handle and live non-null Fc* pointers.
-            let Some(name_cstr) = (unsafe { pat_get_cstr(lib, prep.ptr.as_ptr(), FC_FAMILY, 0) })
-            else {
-                continue;
-            };
-            let name = name_cstr.to_string_lossy();
-            if let Some(idx) = self.lookup_family_idx(&name)
-                && !out.contains(&idx)
+            if let Some(idx) = idx
+                && predicate(idx)
             {
-                out.push(idx);
+                return Some(idx);
             }
         }
-        out
+        None
     }
 
     pub fn monospace(&self) -> Option<(String, Vec<PathBuf>)> {
-        let idx = *self.sort_generic_families(c"monospace").first()?;
+        let idx = self.find_generic_family(c"monospace", |_| true)?;
         let fam = &self.families[idx];
         Some((fam.name.clone(), Self::unique_paths(fam)))
     }
 
     pub fn emoji(&self) -> Option<(String, Vec<PathBuf>)> {
-        for idx in self.sort_generic_families(c"emoji") {
+        let mut seen = Vec::new();
+        let idx = self.find_generic_family(c"emoji", |idx| {
+            if seen.contains(&idx) {
+                return false;
+            }
+            seen.push(idx);
             let fam = &self.families[idx];
-            let has_color = fam.faces.first().is_some_and(|f| {
+            fam.faces.first().is_some_and(|f| {
                 std::fs::File::open(&f.path).ok().is_some_and(|mut file| {
                     super::reader_has_color_table(&mut file, Some(f.index))
                 })
-            });
-            if has_color {
-                return Some((fam.name.clone(), Self::unique_paths(fam)));
-            }
-        }
-        None
+            })
+        })?;
+        let fam = &self.families[idx];
+        Some((fam.name.clone(), Self::unique_paths(fam)))
     }
 
     pub fn fallback_family_files(&self, script: Script, locale: Option<Language>) -> Vec<PathBuf> {

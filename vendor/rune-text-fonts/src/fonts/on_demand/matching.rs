@@ -11,15 +11,66 @@ use rune_core::tok::TextStyle;
 
 use crate::fonts::aliases::FamilyAliases;
 use crate::fonts::fallback::Route;
+use crate::fonts::system_fonts::coverage::FamilyCoverage;
 use crate::fonts::system_fonts::emoji_family_list;
 use rune_text_types::Span;
 
 use super::{FetchStatus, OnDemandState};
 
-fn span_weight_italic(style: TextStyle, spans: &[Span], at: usize) -> (f32, bool) {
+fn spans_are_disjoint(spans: &[Span]) -> bool {
+    spans
+        .windows(2)
+        .all(|w| w[0].start <= w[0].end && w[0].end <= w[1].start)
+        && spans.last().is_none_or(|s| s.start <= s.end)
+}
+
+fn spans_are_sorted(spans: &[Span]) -> bool {
+    spans.windows(2).all(|w| w[0].start <= w[1].start)
+}
+
+fn ranges_are_disjoint<T>(ranges: &[(Range<usize>, T)]) -> bool {
+    ranges
+        .windows(2)
+        .all(|w| w[0].0.start <= w[0].0.end && w[0].0.end <= w[1].0.start)
+        && ranges.last().is_none_or(|(r, _)| r.start <= r.end)
+}
+
+fn span_attrs_from(
+    style: TextStyle,
+    spans: &[Span],
+    at: usize,
+    disjoint: bool,
+    sorted: bool,
+    cursor: &mut usize,
+) -> (f32, bool, bool) {
     let mut weight = style.weight;
     let mut italic = style.italic;
+    let mut is_mono = false;
+    if disjoint {
+        while *cursor < spans.len() && (spans[*cursor].end as usize) <= at {
+            *cursor += 1;
+        }
+        if let Some(s) = spans.get(*cursor)
+            && s.start < s.end
+            && (s.start as usize) <= at
+            && at < (s.end as usize)
+        {
+            if let Some(w) = s.weight {
+                weight = w;
+            }
+            if s.italic {
+                italic = true;
+            }
+            if s.mono {
+                is_mono = true;
+            }
+        }
+        return (weight, italic, is_mono);
+    }
     for s in spans {
+        if sorted && (s.start as usize) > at {
+            break;
+        }
         if s.start < s.end && (s.start as usize) <= at && at < (s.end as usize) {
             if let Some(w) = s.weight {
                 weight = w;
@@ -27,43 +78,35 @@ fn span_weight_italic(style: TextStyle, spans: &[Span], at: usize) -> (f32, bool
             if s.italic {
                 italic = true;
             }
+            if s.mono {
+                is_mono = true;
+            }
         }
     }
-    (weight, italic)
+    (weight, italic, is_mono)
+}
+
+fn span_weight_italic_at(
+    style: TextStyle,
+    spans: &[Span],
+    at: usize,
+    disjoint: bool,
+    sorted: bool,
+) -> (f32, bool) {
+    if disjoint {
+        let mut cursor = spans.partition_point(|s| (s.end as usize) <= at);
+        let (w, it, _) = span_attrs_from(style, spans, at, true, true, &mut cursor);
+        return (w, it);
+    }
+    let mut cursor = 0;
+    let (w, it, _) = span_attrs_from(style, spans, at, false, sorted, &mut cursor);
+    (w, it)
 }
 
 fn stack_mentions_family(stack: &[FontFamilyName<'_>], target: &str) -> bool {
     stack.iter().any(|f| {
         matches!(f, FontFamilyName::Named(name) if name.eq_ignore_ascii_case(target))
     })
-}
-
-fn family_covers_char(
-    aliases: &FamilyAliases,
-    fonts: &FontCollection,
-    family: &str,
-    ch: char,
-    weight: f32,
-    italic: bool,
-) -> bool {
-    let Some(id) = aliases.resolve_id(fonts, family) else {
-        return false;
-    };
-    let font_style = if italic { FontStyle::Italic } else { FontStyle::Normal };
-    let attributes = Attributes::new(FontWidth::NORMAL, font_style, FontWeight::new(weight));
-    fonts
-        .for_each_matching_face(id, attributes, |face| {
-            if face
-                .charmap_index()
-                .charmap(face.blob().as_ref())
-                .is_some_and(|map| map.map(ch).is_some_and(|gid| gid != 0))
-            {
-                std::ops::ControlFlow::Break(())
-            } else {
-                std::ops::ControlFlow::Continue(())
-            }
-        })
-        .is_break()
 }
 
 fn match_uncovered(
@@ -108,6 +151,8 @@ pub fn collect_matching_urls(
         return Vec::new();
     }
     let mut urls = Vec::new();
+    let spans_disjoint = spans_are_disjoint(spans);
+    let spans_sorted = spans_disjoint || spans_are_sorted(spans);
 
     if state.has_idle_family_rules() {
         let emoji_families = match preferred_emoji {
@@ -164,34 +209,82 @@ pub fn collect_matching_urls(
         rune_core::sort::sort_usize(&mut cuts);
         cuts.dedup();
 
+        let span_fam_disjoint = ranges_are_disjoint(span_families);
+        let script_fam_disjoint = ranges_are_disjoint(script_families);
+        let routes_disjoint = has_any_emoji_route && ranges_are_disjoint(routes);
+        let mut span_cursor = 0usize;
+        let mut span_fam_cursor = 0usize;
+        let mut script_fam_cursor = 0usize;
+        let mut route_cursor = 0usize;
+
         for win in cuts.windows(2) {
             let (a, b) = (win[0], win[1]);
             if a >= b || !state.has_idle_family_rules() {
                 continue;
             }
             let seg = &text[a..b];
-            let (weight, italic) = span_weight_italic(style, spans, a);
-            let active_stack: &[FontFamilyName<'_>] = if let Some((_, sf)) =
-                span_families.iter().rfind(|(r, _)| r.start <= a && a < r.end)
-            {
-                sf.as_slice()
-            } else if !mono.is_empty()
-                && spans
+            let (weight, italic, is_mono) =
+                span_attrs_from(style, spans, a, spans_disjoint, spans_sorted, &mut span_cursor);
+            let span_fam_stack = if span_fam_disjoint {
+                while span_fam_cursor < span_families.len()
+                    && span_families[span_fam_cursor].0.end <= a
+                {
+                    span_fam_cursor += 1;
+                }
+                span_families
+                    .get(span_fam_cursor)
+                    .filter(|(r, _)| r.start <= a && a < r.end)
+                    .map(|(_, sf)| sf.as_slice())
+            } else {
+                span_families
                     .iter()
-                    .any(|s| s.mono && s.start < s.end && (s.start as usize) <= a && a < (s.end as usize))
-            {
+                    .rfind(|(r, _)| r.start <= a && a < r.end)
+                    .map(|(_, sf)| sf.as_slice())
+            };
+            let active_stack: &[FontFamilyName<'_>] = if let Some(sf) = span_fam_stack {
+                sf
+            } else if !mono.is_empty() && is_mono {
                 mono
             } else {
                 sans
             };
-            let script_stack = script_families
-                .iter()
-                .rfind(|(r, _)| r.start <= a && a < r.end)
-                .map(|(_, s)| s.as_slice());
-            let seg_has_emoji = has_any_emoji_route
-                && routes
+            let script_stack = if script_fam_disjoint {
+                while script_fam_cursor < script_families.len()
+                    && script_families[script_fam_cursor].0.end <= a
+                {
+                    script_fam_cursor += 1;
+                }
+                script_families
+                    .get(script_fam_cursor)
+                    .filter(|(r, _)| r.start <= a && a < r.end)
+                    .map(|(_, s)| s.as_slice())
+            } else {
+                script_families
                     .iter()
-                    .any(|(r, route)| *route == Route::Emoji && r.start < b && a < r.end);
+                    .rfind(|(r, _)| r.start <= a && a < r.end)
+                    .map(|(_, s)| s.as_slice())
+            };
+            let seg_has_emoji = if !has_any_emoji_route {
+                false
+            } else if routes_disjoint {
+                while route_cursor < routes.len() && routes[route_cursor].0.end <= a {
+                    route_cursor += 1;
+                }
+                let mut k = route_cursor;
+                let mut found = false;
+                while k < routes.len() && routes[k].0.start < b {
+                    if routes[k].1 == Route::Emoji && a < routes[k].0.end {
+                        found = true;
+                        break;
+                    }
+                    k += 1;
+                }
+                found
+            } else {
+                routes
+                    .iter()
+                    .any(|(r, route)| *route == Route::Emoji && r.start < b && a < r.end)
+            };
 
             for i in 0..state.rules.len() {
                 let url_idx = state.rules[i].url_idx;
@@ -213,9 +306,21 @@ pub fn collect_matching_urls(
                 let matched = if state.rules[i].unicode_ranges.is_empty() {
                     true
                 } else {
+                    let mut cov: Option<Option<FamilyCoverage>> = None;
+                    let rule = &state.rules[i];
                     seg.chars().any(|ch| {
-                        state.rules[i].matches_char(ch)
-                            && !family_covers_char(aliases, fonts, target, ch, weight, italic)
+                        if !rule.matches_char(ch) {
+                            return false;
+                        }
+                        let cov = cov.get_or_insert_with(|| {
+                            let id = aliases.resolve_id(fonts, target)?;
+                            let font_style =
+                                if italic { FontStyle::Italic } else { FontStyle::Normal };
+                            let attributes =
+                                Attributes::new(FontWidth::NORMAL, font_style, FontWeight::new(weight));
+                            Some(FamilyCoverage::from_ids([id], attributes))
+                        });
+                        !cov.as_mut().is_some_and(|c| c.covers(fonts, ch))
                     })
                 };
                 if matched && let Some(url) = state.mark_loading(url_idx) {
@@ -236,7 +341,8 @@ pub fn collect_matching_urls(
             let end = range.end.min(text.len());
             if start < end && text.is_char_boundary(start) && text.is_char_boundary(end) {
                 for (rel, ch) in text[start..end].char_indices() {
-                    let (weight, italic) = span_weight_italic(style, spans, start + rel);
+                    let (weight, italic) =
+                        span_weight_italic_at(style, spans, start + rel, spans_disjoint, spans_sorted);
                     match_uncovered(state, &mut urls, ch, weight, italic);
                     if !state.has_idle_fallback_rules() {
                         return ControlFlow::Break(());

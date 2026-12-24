@@ -56,6 +56,10 @@ pub struct Names {
     /// what was shown with them can tell it's out of date. Someone new
     /// changes nothing shown, which was rendered after learning them.
     pub(super) version: u64,
+    /// Changes whenever any field persisted in [`SavedNames`] changes,
+    /// including newly learned users and eviction, so disk saves can skip
+    /// re-serializing unchanged names.
+    pub(super) save_version: u64,
     /// When each person was last learned or looked up, by user id, counted
     /// in `ticks`; those not seen for longest go first once there are too
     /// many. Looking up only reads, so these count atomically.
@@ -69,6 +73,10 @@ pub struct Names {
 /// more. One person in one server, with two roles, takes about 260 bytes.
 pub(super) const KEPT_PEOPLE: usize = 20_000;
 
+/// Only update a person's `seen` timestamp once `ticks` has moved at least
+/// this far past it (small compared to `KEPT_PEOPLE / 4` eviction).
+pub(super) const TOUCH_STEP: u64 = 64;
+
 /// Sets `key` to `value`, or removes it for none; whether that changed it.
 pub(super) fn changed<K: std::hash::Hash + Eq, V: PartialEq>(
     map: &mut HashMap<K, V>,
@@ -79,6 +87,23 @@ pub(super) fn changed<K: std::hash::Hash + Eq, V: PartialEq>(
         Some(value) if map.get(&key) == Some(&value) => false,
         Some(value) => {
             map.insert(key, value);
+            true
+        }
+        None => map.remove(&key).is_some(),
+    }
+}
+
+/// Sets `key` to `value` without allocating when unchanged, or removes it for
+/// none; whether that changed it.
+pub(super) fn changed_str<K: std::hash::Hash + Eq>(
+    map: &mut HashMap<K, String>,
+    key: K,
+    value: Option<&str>,
+) -> bool {
+    match value {
+        Some(value) if map.get(&key).map(String::as_str) == Some(value) => false,
+        Some(value) => {
+            map.insert(key, value.to_owned());
             true
         }
         None => map.remove(&key).is_some(),

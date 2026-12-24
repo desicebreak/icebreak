@@ -64,6 +64,67 @@ impl Account {
         read_list::<Channel>("channel", &body)
     }
 
+    /// The channels this account may see in each guild of `guilds`, fetched
+    /// concurrently while preserving guild order and rate-limit observations.
+    pub(crate) fn channels_many(
+        &mut self,
+        http: &crate::transport::Http,
+        guilds: &[Id],
+    ) -> Result<Vec<Vec<Channel>>, Error> {
+        const MAX_CONCURRENT_CHANNELS: usize = 8;
+        if guilds.is_empty() {
+            return Ok(Vec::new());
+        }
+        let operation = named("GET /v1/guilds/{guild_id}/channels")?;
+        let bounds = self.bounds;
+        let calls: Vec<_> = {
+            let client = self.client(http);
+            guilds
+                .iter()
+                .map(|guild| client.prepare(operation, &[guild.as_str()], &[], None, None))
+                .collect::<Result<_, _>>()?
+        };
+        let handle = tokio::runtime::Handle::try_current().map_err(|_| {
+            Error::transport("the Fluxer transport was used outside a Tokio runtime")
+        })?;
+        let responses: Vec<Result<crate::http::Response, Error>> =
+            tokio::task::block_in_place(|| {
+                handle.block_on(async {
+                    use futures_util::stream::{self, StreamExt as _};
+                    stream::iter(
+                        calls
+                            .iter()
+                            .map(|call| http.execute_async(&call.request, &bounds)),
+                    )
+                    .buffered(MAX_CONCURRENT_CHANNELS)
+                    .collect()
+                    .await
+                })
+            });
+        let mut client = self.client(http);
+        let mut out = Vec::with_capacity(calls.len());
+        let mut first_err = None;
+        for (call, response) in calls.iter().zip(responses) {
+            let body = match response.and_then(|response| client.finish(call, response)) {
+                Ok(body) => body,
+                Err(err) => {
+                    first_err.get_or_insert(err);
+                    continue;
+                }
+            };
+            match read_list::<Channel>("channel", &body) {
+                Ok(channels) => out.push(channels),
+                Err(err) => {
+                    first_err.get_or_insert(err);
+                }
+            }
+        }
+        if let Some(err) = first_err {
+            return Err(err);
+        }
+        Ok(out)
+    }
+
     /// A room's pinned messages.
     ///
     /// Each may come as the message itself or inside an entry that says when

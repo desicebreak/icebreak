@@ -5,7 +5,10 @@
 //! and words in `[brackets]` as they are. One pattern per day: the same day,
 //! the day before, the week before, and any other.
 
-use std::sync::RwLock;
+use std::sync::{
+    RwLock,
+    atomic::{AtomicBool, AtomicU64, Ordering},
+};
 
 use chrono::{DateTime, Datelike, Local, TimeZone, Timelike};
 
@@ -29,17 +32,32 @@ impl TimeFormats {
 }
 
 static FORMATS: RwLock<Option<TimeFormats>> = RwLock::new(None);
+static HAS_FORMATS: AtomicBool = AtomicBool::new(false);
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Generation counter bumped whenever [`set`] changes the active formats.
+pub fn generation() -> u64 {
+    GENERATION.load(Ordering::Relaxed)
+}
 
 /// Sets the patterns for what follows; none goes back to Icebreak's own.
 pub fn set(formats: Option<TimeFormats>) {
-    *FORMATS
+    let next = formats.filter(|formats| !formats.is_empty());
+    let mut guard = FORMATS
         .write()
-        .unwrap_or_else(std::sync::PoisonError::into_inner) =
-        formats.filter(|formats| !formats.is_empty());
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if *guard != next {
+        HAS_FORMATS.store(next.is_some(), Ordering::Release);
+        *guard = next;
+        GENERATION.fetch_add(1, Ordering::Relaxed);
+    }
 }
 
 /// `seconds` in the pattern for its day from `now`, when a plugin gave one.
 pub fn sent(seconds: u64, now: u64) -> Option<String> {
+    if !HAS_FORMATS.load(Ordering::Acquire) {
+        return None;
+    }
     let formats = FORMATS
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -71,6 +89,7 @@ fn sent_in<Tz: TimeZone>(
 
 /// `time` in a moment.js `pattern`.
 pub fn format<Tz: TimeZone>(time: &DateTime<Tz>, pattern: &str) -> String {
+    use std::fmt::Write;
     const MONTHS: [&str; 12] = [
         "January",
         "February",
@@ -94,49 +113,9 @@ pub fn format<Tz: TimeZone>(time: &DateTime<Tz>, pattern: &str) -> String {
         "Saturday",
         "Sunday",
     ];
-    let month = MONTHS[time.month0() as usize];
-    let weekday = DAYS[time.weekday().num_days_from_monday() as usize];
-    let hour12 = match time.hour() % 12 {
-        0 => 12,
-        hour => hour,
-    };
-    let ordinal = |day: u32| {
-        let suffix = match (day % 10, day % 100) {
-            (_, 11..=13) => "th",
-            (1, _) => "st",
-            (2, _) => "nd",
-            (3, _) => "rd",
-            _ => "th",
-        };
-        format!("{day}{suffix}")
-    };
-    // The longest tokens first, so `MMMM` isn't read as two `MM`s.
-    let tokens: [(&str, String); 21] = [
-        ("YYYY", format!("{:04}", time.year())),
-        ("MMMM", month.to_owned()),
-        ("dddd", weekday.to_owned()),
-        ("MMM", month[..3].to_owned()),
-        ("ddd", weekday[..3].to_owned()),
-        ("YY", format!("{:02}", time.year().rem_euclid(100))),
-        ("MM", format!("{:02}", time.month())),
-        ("DD", format!("{:02}", time.day())),
-        ("Do", ordinal(time.day())),
-        ("HH", format!("{:02}", time.hour())),
-        ("hh", format!("{hour12:02}")),
-        ("mm", format!("{:02}", time.minute())),
-        ("ss", format!("{:02}", time.second())),
-        ("M", time.month().to_string()),
-        ("D", time.day().to_string()),
-        ("H", time.hour().to_string()),
-        ("h", hour12.to_string()),
-        ("m", time.minute().to_string()),
-        ("s", time.second().to_string()),
-        ("A", if time.hour() < 12 { "AM" } else { "PM" }.to_owned()),
-        ("a", if time.hour() < 12 { "am" } else { "pm" }.to_owned()),
-    ];
     let mut out = String::with_capacity(pattern.len() + 8);
     let mut rest = pattern;
-    'next: while !rest.is_empty() {
+    while !rest.is_empty() {
         if let Some(inner) = rest.strip_prefix('[')
             && let Some(end) = inner.find(']')
         {
@@ -144,12 +123,113 @@ pub fn format<Tz: TimeZone>(time: &DateTime<Tz>, pattern: &str) -> String {
             rest = &inner[end + 1..];
             continue;
         }
-        for (token, value) in &tokens {
-            if let Some(after) = rest.strip_prefix(token) {
-                out.push_str(value);
-                rest = after;
-                continue 'next;
+        // Check longest tokens first, so `MMMM` isn't read as two `MM`s.
+        let consumed = match rest.as_bytes()[0] {
+            b'Y' if rest.starts_with("YYYY") => {
+                let _ = write!(out, "{:04}", time.year());
+                4
             }
+            b'M' if rest.starts_with("MMMM") => {
+                out.push_str(MONTHS[time.month0() as usize]);
+                4
+            }
+            b'd' if rest.starts_with("dddd") => {
+                out.push_str(DAYS[time.weekday().num_days_from_monday() as usize]);
+                4
+            }
+            b'M' if rest.starts_with("MMM") => {
+                out.push_str(&MONTHS[time.month0() as usize][..3]);
+                3
+            }
+            b'd' if rest.starts_with("ddd") => {
+                out.push_str(&DAYS[time.weekday().num_days_from_monday() as usize][..3]);
+                3
+            }
+            b'Y' if rest.starts_with("YY") => {
+                let _ = write!(out, "{:02}", time.year().rem_euclid(100));
+                2
+            }
+            b'M' if rest.starts_with("MM") => {
+                let _ = write!(out, "{:02}", time.month());
+                2
+            }
+            b'D' if rest.starts_with("DD") => {
+                let _ = write!(out, "{:02}", time.day());
+                2
+            }
+            b'D' if rest.starts_with("Do") => {
+                let day = time.day();
+                let suffix = match (day % 10, day % 100) {
+                    (_, 11..=13) => "th",
+                    (1, _) => "st",
+                    (2, _) => "nd",
+                    (3, _) => "rd",
+                    _ => "th",
+                };
+                let _ = write!(out, "{day}{suffix}");
+                2
+            }
+            b'H' if rest.starts_with("HH") => {
+                let _ = write!(out, "{:02}", time.hour());
+                2
+            }
+            b'h' if rest.starts_with("hh") => {
+                let hour12 = match time.hour() % 12 {
+                    0 => 12,
+                    hour => hour,
+                };
+                let _ = write!(out, "{hour12:02}");
+                2
+            }
+            b'm' if rest.starts_with("mm") => {
+                let _ = write!(out, "{:02}", time.minute());
+                2
+            }
+            b's' if rest.starts_with("ss") => {
+                let _ = write!(out, "{:02}", time.second());
+                2
+            }
+            b'M' => {
+                let _ = write!(out, "{}", time.month());
+                1
+            }
+            b'D' => {
+                let _ = write!(out, "{}", time.day());
+                1
+            }
+            b'H' => {
+                let _ = write!(out, "{}", time.hour());
+                1
+            }
+            b'h' => {
+                let hour12 = match time.hour() % 12 {
+                    0 => 12,
+                    hour => hour,
+                };
+                let _ = write!(out, "{hour12}");
+                1
+            }
+            b'm' => {
+                let _ = write!(out, "{}", time.minute());
+                1
+            }
+            b's' => {
+                let _ = write!(out, "{}", time.second());
+                1
+            }
+            b'A' => {
+                out.push_str(if time.hour() < 12 { "AM" } else { "PM" });
+                1
+            }
+            b'a' => {
+                out.push_str(if time.hour() < 12 { "am" } else { "pm" });
+                1
+            }
+            _ => 0,
+        };
+        if consumed > 0 {
+            rest = &rest[consumed..];
+            continue;
         }
         let mut chars = rest.chars();
         if let Some(c) = chars.next() {

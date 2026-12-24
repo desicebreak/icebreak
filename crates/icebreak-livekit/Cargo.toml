@@ -27,6 +27,7 @@ anyhow.workspace = true
 # LiveKit's GCM frame encryption, in RustCrypto.
 aes-gcm = "0.11"
 bytes = "1"
+futures-util.workspace = true
 hkdf = "0.13"
 # Opus, the ropus wrapper Discord's calls use, behind the `AudioCodecs` seam.
 icebreak-opus = { path = "../icebreak-opus" }
@@ -57,7 +58,6 @@ uuid.workspace = true
 # The live test joins the same room through the libwebrtc path Icebreak uses
 # today; LiveKit's server API (in livekit-api's default features, which its
 # signal client needs) creates the room and the tokens.
-futures-util.workspace = true
 livekit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 tracing-subscriber = { workspace = true, features = ["env-filter"] }

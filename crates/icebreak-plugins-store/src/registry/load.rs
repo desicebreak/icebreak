@@ -417,9 +417,7 @@ impl Registry {
     /// How many plugins badge people in the member list, which the list compares
     /// against what it has already been told about a person.
     pub fn member_decorator_count(&self) -> usize {
-        self.running()
-            .filter(|entry| entry.decorates_members())
-            .count()
+        self.summary.member_decorator_count
     }
 
     /// Every command the enabled plugins with a module declare, in the order
@@ -490,10 +488,27 @@ impl Registry {
             summary.wanted |=
                 entry.subscriptions.mask() & permitted_mask(&entry.manifest.permissions);
             summary.decorates_members |= entry.decorates_members();
+            summary.member_decorator_count += usize::from(entry.decorates_members());
             summary.intercepts |= entry
                 .manifest
                 .permissions
                 .allows(Capability::MessagesIntercept);
+            summary.intercepts_edits |= entry
+                .manifest
+                .permissions
+                .allows(HookKind::MessagePreEdit.capability());
+            summary.intercepts_typing |= entry
+                .manifest
+                .permissions
+                .allows(HookKind::TypingPreSend.capability());
+            summary.intercepts_uploads |= entry
+                .manifest
+                .permissions
+                .allows(HookKind::AttachmentPreUpload.capability());
+            summary.ranks_switcher |= entry
+                .manifest
+                .permissions
+                .allows(HookKind::SwitcherRank.capability());
             summary.decorates |= entry.decorates();
             summary.identifies |= entry.identifies();
             summary.colours_code |= entry.colours_code();

@@ -184,33 +184,96 @@ impl Tracker {
         }
     }
 
-    pub(super) fn learn_member(&mut self, guild: &str, member: &Value) {
-        self.write_names().learn_member(guild, member);
+    pub(super) fn learn_member(&mut self, guild: &str, member: &Value) -> bool {
+        let names = Arc::clone(&self.names);
+        let mut names = names
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.learn_member_with(&mut names, guild, member)
+    }
+
+    pub(super) fn learn_member_batch(&mut self, guild: &str, members: &[Value]) -> bool {
+        if members.is_empty() {
+            return false;
+        }
+        let names = Arc::clone(&self.names);
+        let mut names = names
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut changed = false;
+        for member in members {
+            changed |= self.learn_member_with(&mut names, guild, member);
+        }
+        changed
+    }
+
+    fn learn_member_with(&mut self, names: &mut Names, guild: &str, member: &Value) -> bool {
         let user = member["user_id"]
             .as_str()
             .or_else(|| member["user"]["id"].as_str());
+        let before = names.version();
+        names.learn_member(guild, member);
+        let names_changed = names.version() != before;
+        let in_voice = user.is_some_and(|user| {
+            self.voice
+                .get(guild)
+                .is_some_and(|members| members.contains_key(user))
+                || self.heard.as_ref().is_some_and(|heard| {
+                    heard.guild == guild && heard.users.iter().any(|u| u == user)
+                })
+        });
+        if in_voice {
+            // A newly learned user may not bump Names::version().
+            self.voice_cache = None;
+        }
+        let mut own_changed = false;
         if user == Some(self.me.as_str()) {
+            let unreads_gen = self.unreads.guild_generation(guild);
             self.unreads.learn_own_member(guild, member);
-            if let Some(pending) = member["pending"].as_bool() {
+            own_changed |= self.unreads.guild_generation(guild) != unreads_gen;
+            if let Some(pending) = member["pending"].as_bool()
+                && self.my_pending.get(guild).copied() != Some(pending)
+            {
                 self.my_pending.insert(guild.to_owned(), pending);
+                own_changed = true;
             }
-            if let Some(flags) = member["flags"].as_u64() {
+            if let Some(flags) = member["flags"].as_u64()
+                && self.my_member_flags.get(guild).copied() != Some(flags)
+            {
                 self.my_member_flags.insert(guild.to_owned(), flags);
+                own_changed = true;
+            }
+            if let Some(roles) = member["roles"].as_array() {
+                let same = self.my_roles.get(guild).is_some_and(|held| {
+                    let mut iter = roles.iter().filter_map(Value::as_str);
+                    held.iter().all(|old| iter.next() == Some(old.as_str()))
+                        && iter.next().is_none()
+                });
+                if !same {
+                    let roles = roles
+                        .iter()
+                        .filter_map(|role| role.as_str().map(str::to_owned))
+                        .collect();
+                    self.my_roles.insert(guild.to_owned(), roles);
+                    own_changed = true;
+                }
             }
         }
-        if user == Some(self.me.as_str())
-            && let Some(roles) = member["roles"].as_array()
-        {
-            let roles = roles
-                .iter()
-                .filter_map(|role| role.as_str().map(str::to_owned))
-                .collect();
-            self.my_roles.insert(guild.to_owned(), roles);
-        }
+        let visible_user = in_voice
+            || user.is_some_and(|user| {
+                user == self.me.as_str()
+                    || self.private_users.contains(user)
+                    || self.friend_set.contains(user)
+            });
+        own_changed || (names_changed && visible_user)
     }
 
     /// `merged_members` lists members per guild, in the same order as `guilds`.
     pub(super) fn learn_members(&mut self, guilds: &Value, merged: &Value) {
+        let names = Arc::clone(&self.names);
+        let mut names = names
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let guilds = guilds.as_array().into_iter().flatten();
         let merged = merged.as_array().into_iter().flatten();
         for (guild, members) in guilds.zip(merged) {
@@ -218,7 +281,7 @@ impl Tracker {
                 continue;
             };
             for member in members.as_array().into_iter().flatten() {
-                self.learn_member(guild, member);
+                self.learn_member_with(&mut names, guild, member);
             }
         }
     }
@@ -261,82 +324,99 @@ impl Tracker {
     /// The account as it is now, but for [`Snapshot::listed`], which the
     /// member lists know.
     pub(in super::super) fn snapshot(&mut self) -> Snapshot {
+        let now = now_ms();
         let names = self
             .names
             .read()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut voice: HashMap<String, Vec<VoiceMember>> = HashMap::new();
-        for ((guild, user), entry) in &self.voice {
-            voice
-                .entry(entry.channel.clone())
-                .or_default()
-                .push(VoiceMember {
-                    user_id: user.clone(),
-                    name: names.name(guild, user).unwrap_or("Discord user").to_owned(),
-                    avatar: names.avatar(server(guild), user),
-                    muted: entry.muted || entry.server_muted,
-                    deafened: entry.deafened || entry.server_deafened,
-                    server_muted: entry.server_muted,
-                    speaking_blocked: entry.speaking_blocked,
-                    server_deafened: entry.server_deafened,
-                    streaming: entry.streaming,
-                    video: entry.video,
-                    elsewhere: *user == self.me && self.elsewhere(entry),
-                    joined: entry.joined,
-                    style: names.style(server(guild), user),
-                    tag: names.server_tag(user).cloned(),
-                });
-        }
-        // Those connected to this account's call whom the gateway's voice
-        // states miss; once it reports them, its state stands.
-        if let Some(heard) = &self.heard {
-            let mut key = (heard.guild.clone(), String::new());
-            for user in &heard.users {
-                key.1.clear();
-                key.1.push_str(user);
-                if self.voice.contains_key(&key) {
-                    continue;
+        let names_version = names.version();
+        static EMPTY_VOICE: std::sync::LazyLock<VoiceStates> =
+            std::sync::LazyLock::new(VoiceStates::default);
+        let voice = if self.voice.is_empty() && self.heard.is_none() {
+            EMPTY_VOICE.clone()
+        } else if let Some((v_gen, n_ver, cached)) = &self.voice_cache
+            && *v_gen == self.voice_gen
+            && *n_ver == names_version
+        {
+            cached.clone()
+        } else {
+            let mut voice: HashMap<String, Vec<VoiceMember>> = HashMap::new();
+            let mut all_known = true;
+            for (guild, members) in &self.voice {
+                let guild_ref = server(guild);
+                for (user, entry) in members {
+                    let display = names.name(guild, user);
+                    all_known &= display.is_some() && names.user_name(user).is_some();
+                    voice
+                        .entry(entry.channel.clone())
+                        .or_default()
+                        .push(VoiceMember {
+                            user_id: user.clone(),
+                            name: display.unwrap_or("Discord user").to_owned(),
+                            avatar: names.avatar(guild_ref, user),
+                            muted: entry.muted || entry.server_muted,
+                            deafened: entry.deafened || entry.server_deafened,
+                            server_muted: entry.server_muted,
+                            speaking_blocked: entry.speaking_blocked,
+                            server_deafened: entry.server_deafened,
+                            streaming: entry.streaming,
+                            video: entry.video,
+                            elsewhere: *user == self.me && self.elsewhere(entry),
+                            joined: entry.joined,
+                            style: names.style(guild_ref, user),
+                            tag: names.server_tag(user).cloned(),
+                        });
                 }
-                voice
-                    .entry(heard.channel.clone())
-                    .or_default()
-                    .push(VoiceMember {
-                        joined: None,
-                        user_id: user.clone(),
-                        name: names
-                            .name(&heard.guild, user)
-                            .unwrap_or("Discord user")
-                            .to_owned(),
-                        avatar: names.avatar(server(&heard.guild), user),
-                        muted: false,
-                        deafened: false,
-                        server_muted: false,
-                        speaking_blocked: false,
-                        server_deafened: false,
-                        streaming: false,
-                        video: false,
-                        elsewhere: false,
-                        style: names.style(server(&heard.guild), user),
-                        tag: names.server_tag(user).cloned(),
-                    });
             }
-        }
-        for members in voice.values_mut() {
-            members.sort_by(|a, b| {
-                a.name
-                    .to_lowercase()
-                    .cmp(&b.name.to_lowercase())
-                    .then_with(|| a.user_id.cmp(&b.user_id))
-            });
-        }
+            // Those connected to this account's call whom the gateway's voice
+            // states miss; once it reports them, its state stands.
+            if let Some(heard) = &self.heard {
+                let guild_voice = self.voice.get(&heard.guild);
+                let guild_ref = server(&heard.guild);
+                for user in &heard.users {
+                    if guild_voice.is_some_and(|members| members.contains_key(user)) {
+                        continue;
+                    }
+                    let display = names.name(&heard.guild, user);
+                    all_known &= display.is_some() && names.user_name(user).is_some();
+                    voice
+                        .entry(heard.channel.clone())
+                        .or_default()
+                        .push(VoiceMember {
+                            joined: None,
+                            user_id: user.clone(),
+                            name: display.unwrap_or("Discord user").to_owned(),
+                            avatar: names.avatar(guild_ref, user),
+                            muted: false,
+                            deafened: false,
+                            server_muted: false,
+                            speaking_blocked: false,
+                            server_deafened: false,
+                            streaming: false,
+                            video: false,
+                            elsewhere: false,
+                            style: names.style(guild_ref, user),
+                            tag: names.server_tag(user).cloned(),
+                        });
+                }
+            }
+            for members in voice.values_mut() {
+                members.sort_by(|a, b| {
+                    cmp_ignore_case(&a.name, &b.name).then_with(|| a.user_id.cmp(&b.user_id))
+                });
+            }
+            let voice = VoiceStates::new(voice);
+            self.voice_cache = all_known.then(|| (self.voice_gen, names_version, voice.clone()));
+            voice
+        };
         // Mark what this account may do in each channel, reusing the servers
         // and marks the last snapshot published the same. Each moves from
         // the last snapshot's map to this one's with its id.
         let mut published = std::mem::take(&mut self.emptied);
         published.reserve(self.servers.len());
         let mut servers = Vec::with_capacity(self.servers.len());
-        let now = now_ms();
         for server in &self.servers {
+            let unreads_gen = self.unreads.guild_generation(&server.id);
             let roles = self.my_roles.get(&server.id).map_or(&[][..], Vec::as_slice);
             let owner = server.owner_id.as_deref() == Some(self.me.as_str());
             let member_flags = self.my_member_flags.get(&server.id).copied();
@@ -369,21 +449,22 @@ impl Tracker {
                     && last.timeout == timeout
             });
             // What the account may do stays while the server, its roles,
-            // onboarding/verification state, and its timeout do.
-            let listed = match last {
+            // onboarding/verification state, and its timeout do; marks stay
+            // while unreads haven't changed and no mute/quiet timer expired.
+            let (listed, next_change) = match last {
+                Some(last) if last.unreads_gen == unreads_gen && now < last.next_change => {
+                    (last.listed, last.next_change)
+                }
                 Some(last) => {
                     let MarkedServer { server, marks } = last.listed;
-                    match marks.unread(&server, &self.unreads, now) {
-                        Some(marks) => MarkedServer {
-                            server,
-                            marks: Arc::new(marks),
-                        },
-                        None => MarkedServer { server, marks },
-                    }
+                    let marks = match marks.unread(&server, &self.unreads, now) {
+                        Some(marks) => Arc::new(marks),
+                        None => marks,
+                    };
+                    let next_change = next_server_change(&server, &self.unreads, now);
+                    (MarkedServer { server, marks }, next_change)
                 }
                 None => {
-                    // A timeout in force takes what the account may do
-                    // away; a copy of the server carries it while it lasts.
                     let server = match timeout {
                         Some(until) => Arc::new(Server {
                             my_timeout: Some(ready::Timeout {
@@ -403,10 +484,14 @@ impl Tracker {
                         &self.unreads,
                         now,
                     );
-                    MarkedServer {
-                        server,
-                        marks: Arc::new(marks),
-                    }
+                    let next_change = next_server_change(&server, &self.unreads, now);
+                    (
+                        MarkedServer {
+                            server,
+                            marks: Arc::new(marks),
+                        },
+                        next_change,
+                    )
                 }
             };
             servers.push(listed.clone());
@@ -415,6 +500,8 @@ impl Tracker {
                 Published {
                     source: server.clone(),
                     timeout,
+                    unreads_gen,
+                    next_change,
                     listed,
                 },
             );
@@ -423,7 +510,7 @@ impl Tracker {
         self.published.clear();
         self.emptied = std::mem::replace(&mut self.published, published);
         let mut kept = std::mem::take(&mut self.kept);
-        let people = self.people(&names, &mut kept);
+        let people = self.people(&names, &mut kept, now);
         self.kept = kept;
         Snapshot {
             status: Status::Online,
@@ -441,7 +528,7 @@ impl Tracker {
                 nsfw_commands_in_dms: self.nsfw_commands_in_dms,
             }),
             servers,
-            folders: self.server_list.folders.clone(),
+            folders: self.folders.clone(),
             favorites: self.favorites.clone(),
             conversations: people.conversations,
             friends: people.friends,
@@ -454,7 +541,7 @@ impl Tracker {
             custom_status: self
                 .custom_status
                 .clone()
-                .filter(|custom| !custom.expired(now_ms())),
+                .filter(|custom| !custom.expired(now)),
             show_game: self.show_game,
             connections_changed: self.connections_changed,
             status_settings: self.status_settings.clone(),
@@ -471,4 +558,29 @@ impl Tracker {
             names: super::super::SharedNames::new(self.names.clone()),
         }
     }
+}
+
+/// Soonest timestamp after `now` (Unix ms) when any mute or thread quiet
+/// state on `server` changes by itself.
+fn next_server_change(server: &Server, unreads: &Unreads, now: u64) -> u64 {
+    let mut next = unreads
+        .settings(&server.id)
+        .and_then(|settings| settings.next_end(now))
+        .unwrap_or(u64::MAX);
+    for thread in server.threads.iter() {
+        if let Some(details) = thread.thread.as_deref() {
+            let quiet = details.quiet_at(&thread.id);
+            if quiet > now && quiet < next {
+                next = quiet;
+            }
+            if details.mute.muted
+                && let Some(until) = details.mute.until
+                && until > now
+                && until < next
+            {
+                next = until;
+            }
+        }
+    }
+    next
 }

@@ -93,6 +93,7 @@ impl Matrix {
             trusted,
             queue_errors,
             queue_retry: None,
+            rooms_refresh_at: None,
             rooms_changes,
             _rooms_task: AbortOnDrop(rooms_task.abort_handle()),
             room_info: Box::pin(room_info),
@@ -144,19 +145,35 @@ impl Matrix {
 
     /// Waits for the SDK. Cancel safe: the chat actor handles what it returns.
     pub async fn wait(&mut self) -> Wake {
-        let retry_at = self.queue_retry;
-        tokio::select! {
-            Some(_) = self.rooms_changes.recv() => Wake::Rooms,
-            Some(_) = self.room_info.next() => Wake::Rooms,
-            Some(_) = self.space_changes.recv() => Wake::Rooms,
-            Some(room) = self.member_changes.recv() => Wake::Members(room),
-            Some(_) = self.updates.next() => Wake::Timeline,
-            Some((room, key, picture)) = self.media.recv() => Wake::Picture(room, key, picture),
-            error = self.queue_errors.recv() => Wake::QueueError(error),
-            _ = tokio::time::sleep_until(retry_at.unwrap_or_else(Instant::now)), if retry_at.is_some() => Wake::RetryQueue,
-            Some(state) = self.sync_states.next() => Wake::Sync(state),
-            Some(room) = self.powers.changed() => Wake::Powers(room),
-            else => std::future::pending().await,
+        loop {
+            let retry_at = self.queue_retry;
+            let rooms_at = self.rooms_refresh_at;
+            tokio::select! {
+                Some(_) = self.rooms_changes.recv() => {
+                    self.rooms_refresh_at
+                        .get_or_insert_with(|| Instant::now() + ROOMS_DEBOUNCE);
+                }
+                Some(_) = self.room_info.next() => {
+                    self.rooms_refresh_at
+                        .get_or_insert_with(|| Instant::now() + ROOMS_DEBOUNCE);
+                }
+                Some(_) = self.space_changes.recv() => {
+                    self.rooms_refresh_at
+                        .get_or_insert_with(|| Instant::now() + ROOMS_DEBOUNCE);
+                }
+                _ = tokio::time::sleep_until(rooms_at.unwrap_or_else(Instant::now)), if rooms_at.is_some() => {
+                    self.rooms_refresh_at = None;
+                    return Wake::Rooms;
+                }
+                Some(room) = self.member_changes.recv() => return Wake::Members(room),
+                Some(_) = self.updates.next() => return Wake::Timeline,
+                Some((room, key, picture)) = self.media.recv() => return Wake::Picture(room, key, picture),
+                error = self.queue_errors.recv() => return Wake::QueueError(error),
+                _ = tokio::time::sleep_until(retry_at.unwrap_or_else(Instant::now)), if retry_at.is_some() => return Wake::RetryQueue,
+                Some(state) = self.sync_states.next() => return Wake::Sync(state),
+                Some(room) = self.powers.changed() => return Wake::Powers(room),
+                else => std::future::pending().await,
+            }
         }
     }
 
@@ -164,13 +181,16 @@ impl Matrix {
         let client = &self.client;
         match wake {
             Wake::Rooms => {
+                self.rooms_refresh_at = None;
+                while self.rooms_changes.try_recv().is_ok() {}
+                while self.space_changes.try_recv().is_ok() {}
                 let index = room_index(client, &mut self.powers).await;
                 self.view = rooms_view(&self.view, index, events);
             }
             Wake::Powers(room) => {
                 self.powers.forget(&room);
-                let index = room_index(client, &mut self.powers).await;
-                self.view = rooms_view(&self.view, index, events);
+                self.rooms_refresh_at
+                    .get_or_insert_with(|| Instant::now() + ROOMS_DEBOUNCE);
             }
             Wake::Members(room) => {
                 if let Some(active) = &mut self.open
@@ -181,7 +201,7 @@ impl Matrix {
             }
             Wake::Timeline => {
                 if let Some(active) = &mut self.open {
-                    publish_timeline(active, client, &self.media_sender, events).await;
+                    publish_timeline(active, client, &self.media_sender, events, false).await;
                 }
             }
             Wake::Picture(room, key, picture) => {
@@ -190,7 +210,7 @@ impl Matrix {
                     && active.requested.contains(&key)
                 {
                     active.pictures.insert(key, picture);
-                    publish_timeline(active, client, &self.media_sender, events).await;
+                    publish_timeline(active, client, &self.media_sender, events, false).await;
                 }
             }
             Wake::QueueError(error) => match error {

@@ -4,10 +4,22 @@
 //! Anything else has no guess, and stays plain. The name is one
 //! `rune_highlights::Lang::from_name` knows.
 
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    hash::{DefaultHasher, Hash, Hasher},
+};
+
 use serde::de::IgnoredAny;
 
 /// Past this a block is not read for a guess.
 const MAX_BYTES: usize = 64 * 1024;
+const GUESS_CACHE_LIMIT: usize = 256;
+
+thread_local! {
+    static GUESS_CACHE: RefCell<HashMap<(u64, usize), Option<&'static str>>> =
+        RefCell::new(HashMap::new());
+}
 
 /// Tags that open and close nothing.
 const VOID: [&str; 14] = [
@@ -25,12 +37,25 @@ pub fn language(text: &str) -> Option<&'static str> {
     if text.len() > MAX_BYTES {
         return None;
     }
+    let mut hasher = DefaultHasher::new();
+    text.hash(&mut hasher);
+    let key = (hasher.finish(), text.len());
+    if let Some(hit) = GUESS_CACHE.with_borrow(|cache| cache.get(&key).copied()) {
+        return hit;
+    }
     let first = text.lines().next().unwrap_or("").trim();
-    first_line(first)
+    let found = first_line(first)
         .or_else(|| diff(text))
         .or_else(|| json(text))
         .or_else(|| toml(text))
-        .or_else(|| markup(text))
+        .or_else(|| markup(text));
+    GUESS_CACHE.with_borrow_mut(|cache| {
+        if cache.len() >= GUESS_CACHE_LIMIT {
+            cache.clear();
+        }
+        cache.insert(key, found);
+    });
+    found
 }
 
 fn first_line(line: &str) -> Option<&'static str> {

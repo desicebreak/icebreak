@@ -60,6 +60,7 @@ impl Encoders {
         GpuEncoder {
             found: self,
             encoder: None,
+            last_len: 16 * 1024,
             failing: false,
         }
     }
@@ -70,6 +71,8 @@ pub struct GpuEncoder {
     found: Encoders,
     /// The encoder and the size it codes.
     encoder: Option<(ShareEncoder, (u32, u32))>,
+    /// Capacity hint from recent frames so `encode` avoids repeated growth reallocs.
+    last_len: usize,
     /// Whether the last picture failed, so a failing camera says so once.
     failing: bool,
 }
@@ -84,11 +87,28 @@ impl GpuEncoder {
         bounds: (u32, u32),
         keyframe: bool,
     ) -> Option<(Vec<u8>, bool)> {
-        let encoded = self.try_encode(picture, bounds, keyframe);
+        let mut out = Vec::with_capacity(self.last_len);
+        let keyframe = self.encode_into(picture, bounds, keyframe, &mut out)?;
+        Some((out, keyframe))
+    }
+
+    /// Encodes `picture` into `out`, reusing `out`'s allocation, and returns
+    /// whether the frame is a keyframe.
+    pub fn encode_into(
+        &mut self,
+        picture: &Shared<'_>,
+        bounds: (u32, u32),
+        keyframe: bool,
+        out: &mut Vec<u8>,
+    ) -> Option<bool> {
+        let encoded = self.try_encode_into(picture, bounds, keyframe, out);
         match encoded {
-            Ok(encoded) => {
+            Ok(keyframe) => {
                 self.failing = false;
-                Some(encoded)
+                if !out.is_empty() {
+                    self.last_len = out.len().max(16 * 1024);
+                }
+                Some(keyframe)
             }
             Err(error) => {
                 if !std::mem::replace(&mut self.failing, true) {
@@ -99,12 +119,13 @@ impl GpuEncoder {
         }
     }
 
-    fn try_encode(
+    fn try_encode_into(
         &mut self,
         picture: &Shared<'_>,
         bounds: (u32, u32),
         keyframe: bool,
-    ) -> Result<(Vec<u8>, bool)> {
+        out: &mut Vec<u8>,
+    ) -> Result<bool> {
         // Encoders take even sizes.
         let (width, height) = fit(picture.width, picture.height, bounds);
         let size = ((width & !1).max(2), (height & !1).max(2));
@@ -130,9 +151,8 @@ impl GpuEncoder {
             self.found.vulkan = None;
         }
         let (encoder, _) = self.encoder.as_mut().expect("opened above");
-        let mut out = Vec::new();
-        let keyframe = encoder.encode_shared(picture, keyframe || fresh, &mut out)?;
-        Ok((out, keyframe))
+        out.clear();
+        encoder.encode_shared(picture, keyframe || fresh, out)
     }
 
     /// Writes the picture encoded last into `feed`, mirrored, as people see

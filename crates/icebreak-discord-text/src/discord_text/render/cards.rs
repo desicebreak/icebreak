@@ -34,13 +34,24 @@ pub(in super::super) fn chat_profile(
         .find(|server| server.id == guild)
         .map(|server| &*server.server);
     let bio_emoji = profile.bio.as_deref().map(emoji_in).unwrap_or_default();
+    let (decoration, style, bio) = discord.with_names(|names| {
+        let guild_ref = guild_id(Some(guild));
+        (
+            names.decoration(guild_ref, &profile.user_id),
+            names
+                .style(guild_ref, &profile.user_id)
+                .map(|style| Arc::new(style.into())),
+            profile
+                .bio
+                .map(|bio| names.render(server, &bio))
+                .unwrap_or_default(),
+        )
+    });
     Profile {
         name: profile.name,
         avatar: Some(profile.avatar),
-        decoration: discord.decoration(Some(guild), &profile.user_id),
-        style: discord
-            .style(Some(guild), &profile.user_id)
-            .map(|style| Arc::new(style.into())),
+        decoration,
+        style,
         effect: profile.effect,
         // `chat_profile`'s caller adds the frame's layers, which the shop
         // describes.
@@ -50,10 +61,7 @@ pub(in super::super) fn chat_profile(
         banner: profile.banner,
         accent: profile.accent,
         pronouns: profile.pronouns.unwrap_or_default(),
-        bio: profile
-            .bio
-            .map(|bio| discord.render(server, &bio))
-            .unwrap_or_default(),
+        bio,
         roles: server
             .map(|server| server.named_roles_with_ids(&profile.roles))
             .unwrap_or_default()
@@ -186,14 +194,14 @@ pub(super) fn button_emoji(row: &icebreak_discord_proto::components::Row) -> Vec
 /// A message's components as Icebreak shows them, their mentions written as
 /// names.
 pub(in super::super) fn chat_card(
-    discord: &Discord,
+    names: &Names,
     server: Option<&icebreak_discord_proto::ready::Server>,
     card: &icebreak_discord_proto::components::Card,
 ) -> Card {
     use icebreak_discord_proto::components::{Beside as DiscordBeside, Row, Style};
     let button = |button: &icebreak_discord_proto::components::Button| CardButton {
         label: match &button.emoji {
-            Some(emoji) => format!("{} {}", discord.render(server, emoji), button.label)
+            Some(emoji) => format!("{} {}", names.render(server, emoji), button.label)
                 .trim_end()
                 .to_owned(),
             None => button.label.clone(),
@@ -221,7 +229,7 @@ pub(in super::super) fn chat_card(
             .iter()
             .map(|row| match row {
                 Row::Text { text, beside } => CardRow::Text {
-                    text: discord.render(server, text),
+                    text: names.render(server, text),
                     beside: beside.as_ref().map(|beside| match beside {
                         DiscordBeside::Thumbnail(slot) => Beside::Thumbnail(*slot),
                         DiscordBeside::Button(each) => Beside::Button(button(each)),
@@ -244,7 +252,7 @@ pub(in super::super) fn chat_card(
                     min_values,
                     max_values,
                 } => CardRow::Select {
-                    text: discord.render(server, text),
+                    text: names.render(server, text),
                     disabled: *disabled,
                     kind: *kind,
                     custom_id: custom_id.clone(),
@@ -258,7 +266,7 @@ pub(in super::super) fn chat_card(
                             emoji: option
                                 .emoji
                                 .as_ref()
-                                .map(|emoji| discord.render(server, emoji)),
+                                .map(|emoji| names.render(server, emoji)),
                         })
                         .collect(),
                     defaults: defaults.clone(),
@@ -274,7 +282,7 @@ pub(in super::super) fn chat_card(
 
 /// An embed as Icebreak shows it, its mentions written as names.
 pub(in super::super) fn chat_embed(
-    discord: &Discord,
+    names: &Names,
     server: Option<&icebreak_discord_proto::ready::Server>,
     embed: &icebreak_discord_proto::embed::Embed,
 ) -> Embed {
@@ -288,14 +296,14 @@ pub(in super::super) fn chat_embed(
         description: embed
             .description
             .as_deref()
-            .map(|description| discord.render(server, description))
+            .map(|description| names.render(server, description))
             .unwrap_or_default(),
         fields: embed
             .fields
             .iter()
             .map(|field| EmbedField {
                 name: field.name.clone(),
-                value: discord.render(server, &field.value),
+                value: names.render(server, &field.value),
                 inline: field.inline,
             })
             .collect(),
@@ -346,6 +354,24 @@ pub(in super::super) fn publish(
         room: channel.room.clone(),
         messages,
     }));
+}
+
+/// Publishes the channel's timeline only when at least one row changed.
+pub(in super::super) fn publish_if_changed(
+    channel: &mut OpenChannel,
+    discord: &Discord,
+    done: &UnboundedSender<Done>,
+    events: &UnboundedSender<Event>,
+) {
+    if channel.focusing || !channel.loaded {
+        return;
+    }
+    if let Some(messages) = channel.publish_if_changed(discord, done) {
+        let _ = events.send(Event::Room(RoomEvent::Timeline {
+            room: channel.room.clone(),
+            messages,
+        }));
+    }
 }
 
 /// The Discord message id of a sent message's timeline item.

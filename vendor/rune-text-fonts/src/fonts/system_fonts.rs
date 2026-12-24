@@ -400,21 +400,26 @@ impl super::FontState {
     /// Adds `name` to `symbol_families`, keeping colour emoji families at the end so a symbol
     /// with a text form keeps it.
     fn push_symbol_family(&mut self, name: &'static str, is_emoji: bool) {
-        if is_emoji {
-            self.emoji.get_or_insert(name);
+        let mut changed = false;
+        if is_emoji && self.emoji.is_none() {
+            self.emoji = Some(name);
+            changed = true;
         }
-        if self.symbol_families.contains(&name) {
-            return;
+        if !self.symbol_families.contains(&name) {
+            if is_emoji {
+                self.symbol_families.push(name);
+            } else {
+                let at = self
+                    .symbol_families
+                    .iter()
+                    .position(|f| self.emoji == Some(*f) || f.contains("Emoji"))
+                    .unwrap_or(self.symbol_families.len());
+                self.symbol_families.insert(at, name);
+            }
+            changed = true;
         }
-        if is_emoji {
-            self.symbol_families.push(name);
-        } else {
-            let at = self
-                .symbol_families
-                .iter()
-                .position(|f| self.emoji == Some(*f) || f.contains("Emoji"))
-                .unwrap_or(self.symbol_families.len());
-            self.symbol_families.insert(at, name);
+        if changed {
+            self.bump_state_epoch();
         }
     }
 

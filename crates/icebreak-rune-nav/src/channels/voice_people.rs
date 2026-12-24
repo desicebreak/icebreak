@@ -3,8 +3,13 @@
 //! call this account is in, the marks of its own row come from the call,
 //! which knows them before Discord's listing does.
 
+use std::{cell::RefCell, collections::HashMap};
+
 use super::*;
-use icebreak_model::{chat::VoicePerson, voice::Participant};
+use icebreak_model::{
+    chat::VoicePerson,
+    voice::{self, Participant},
+};
 use icebreak_rune_calls::call::{popups::person, speaking};
 use icebreak_rune_kit::{fonts, look::rgb, widgets::avatar};
 use icebreak_rune_people::{members::tag_chip, menu::person::WindowMenuPerson};
@@ -15,6 +20,67 @@ use rune::Icon;
 pub(super) const HEIGHT: f32 = 32.0;
 const INDENT: f32 = 28.0;
 const FACE: f32 = 24.0;
+
+const LINEAR_THRESHOLD: usize = 12;
+
+fn str_hash(s: &str) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    for &byte in s.as_bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+#[derive(Default)]
+pub(super) struct PeopleIndex {
+    rooms: HashMap<usize, HashMap<u64, usize>>,
+    live: Option<HashMap<u64, usize>>,
+}
+
+impl PeopleIndex {
+    fn listed<'a>(&mut self, room: &'a ChatRoom, id: &str) -> Option<&'a VoicePerson> {
+        if room.people.len() <= LINEAR_THRESHOLD {
+            return room.people.iter().find(|person| person.id == id);
+        }
+        let room_key = room as *const ChatRoom as usize;
+        let map = self.rooms.entry(room_key).or_insert_with(|| {
+            let mut map = HashMap::with_capacity(room.people.len());
+            for (index, person) in room.people.iter().enumerate() {
+                map.entry(str_hash(&person.id)).or_insert(index);
+            }
+            map
+        });
+        if let Some(&index) = map.get(&str_hash(id))
+            && let Some(person) = room.people.get(index)
+            && person.id == id
+        {
+            return Some(person);
+        }
+        room.people.iter().find(|person| person.id == id)
+    }
+
+    fn live<'a>(&mut self, voice: &'a voice::State, id: &str) -> Option<&'a Participant> {
+        if voice.participants.len() <= LINEAR_THRESHOLD {
+            return voice.participants.iter().find(|live| live.is(id));
+        }
+        let map = self.live.get_or_insert_with(|| {
+            let mut map = HashMap::with_capacity(voice.participants.len() * 2);
+            for (index, participant) in voice.participants.iter().enumerate() {
+                map.entry(str_hash(&participant.person)).or_insert(index);
+                map.entry(str_hash(&participant.id)).or_insert(index);
+            }
+            map
+        });
+        if let Some(&index) = map.get(&str_hash(id))
+            && let Some(participant) = voice.participants.get(index)
+            && participant.is(id)
+        {
+            return Some(participant);
+        }
+        voice.participants.iter().find(|live| live.is(id))
+    }
+}
 
 /// What a row marks its person with.
 #[derive(Default)]
@@ -57,13 +123,16 @@ impl Marks {
 }
 
 /// The row of the person `id` in the voice channel `room`.
-pub(super) fn row_of(w: &Window, room: &ChatRoom, id: &str) -> El {
+pub(super) fn row_of(w: &Window, room: &ChatRoom, id: &str, index: &RefCell<PeopleIndex>) -> El {
     let look = &w.look;
     let voice = &w.client.state().voice;
-    let listed = room.people.iter().find(|person| person.id == id);
-    let live = (voice.active() && voice.room.as_deref() == Some(room.id.as_str()))
-        .then(|| voice.participants.iter().find(|live| live.is(id)))
-        .flatten();
+    let in_call = voice.active() && voice.room.as_deref() == Some(room.id.as_str());
+    let (listed, live) = {
+        let mut index = index.borrow_mut();
+        let listed = index.listed(room, id);
+        let live = in_call.then(|| index.live(voice, id)).flatten();
+        (listed, live)
+    };
     let Some(name) = listed
         .map(|person| person.name.as_str())
         .or(live.map(|live| live.user.as_str()))
@@ -102,7 +171,7 @@ pub(super) fn row_of(w: &Window, room: &ChatRoom, id: &str) -> El {
         }));
     let font = listed
         .and_then(|person| person.style.as_deref())
-        .filter(|_| w.prefs.flag("name_styles", true))
+        .filter(|_| w.prefs.name_styles())
         .map_or(11, |style| style.font);
     let weight = if speaking { 600.0 } else { 500.0 };
     let words = fonts::name_text(font, name, rune::TextStyle::new(14.0, weight))
@@ -110,7 +179,7 @@ pub(super) fn row_of(w: &Window, room: &ChatRoom, id: &str) -> El {
         .truncate();
     let tag = listed
         .and_then(|person| person.tag.as_ref())
-        .filter(|_| w.prefs.flag("server_tags", true));
+        .filter(|_| w.prefs.server_tags());
     let mut line = row()
         .key("person")
         .role("button")

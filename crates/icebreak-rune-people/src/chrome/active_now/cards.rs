@@ -95,15 +95,36 @@ enum Group<'a> {
 
 /// Discord's order: cards of more than one person first, then those in
 /// voice, then those doing something, Spotify's after the rest, then by name.
-type Order = (Reverse<bool>, Reverse<bool>, Reverse<bool>, bool, String);
+type Order = (Reverse<bool>, Reverse<bool>, Reverse<bool>, bool);
 
 struct Doing<'a> {
     activity: &'a Activity,
     friends: Vec<&'a Friend>,
 }
 
-/// The voice channel someone's in: its room, its name and its server's.
-type Spot<'a> = (&'a str, &'a str, &'a str);
+/// The voice channel someone's in: its room and its server's metadata.
+#[derive(Clone, Copy)]
+struct Spot<'a> {
+    room: &'a ChatRoom,
+    server_name: &'a str,
+    server_icon: Option<&'a str>,
+}
+
+fn cmp_friends_lower(a: &[&Friend], b: &[&Friend]) -> std::cmp::Ordering {
+    let ia = a.iter().enumerate().flat_map(|(i, f)| {
+        (i > 0)
+            .then_some(' ')
+            .into_iter()
+            .chain(f.name.chars().flat_map(char::to_lowercase))
+    });
+    let ib = b.iter().enumerate().flat_map(|(i, f)| {
+        (i > 0)
+            .then_some(' ')
+            .into_iter()
+            .chain(f.name.chars().flat_map(char::to_lowercase))
+    });
+    ia.cmp(ib)
+}
 
 fn voice_spots(state: &AppState) -> HashMap<&str, Spot<'_>> {
     let rooms: HashMap<&str, &ChatRoom> = state
@@ -118,14 +139,16 @@ fn voice_spots(state: &AppState) -> HashMap<&str, Spot<'_>> {
     }
     for server in &state.servers {
         for channel in &server.channels {
-            let Some(room) = rooms.get(channel.as_str()) else {
+            let Some(&room) = rooms.get(channel.as_str()) else {
                 continue;
             };
+            let spot = Spot {
+                room,
+                server_name: server.name.as_str(),
+                server_icon: server.icon.as_deref(),
+            };
             for person in &room.people {
-                spots.insert(
-                    person.id.as_str(),
-                    (room.id.as_str(), room.name.as_str(), server.name.as_str()),
-                );
+                spots.insert(person.id.as_str(), spot);
             }
         }
     }
@@ -140,7 +163,7 @@ pub(super) fn cards(state: &AppState) -> Vec<Card> {
     let mut index: HashMap<Group<'_>, usize> = HashMap::new();
     for friend in state.discord().friends.iter() {
         let group = match spots.get(friend.id.as_str()) {
-            Some(spot) => Group::Voice(spot.0),
+            Some(spot) => Group::Voice(spot.room.id.as_str()),
             None => match friend
                 .activities
                 .first()
@@ -158,26 +181,23 @@ pub(super) fn cards(state: &AppState) -> Vec<Card> {
             }
         }
     }
-    let mut cards: Vec<(Order, Card)> = groups
+    let mut cards: Vec<(Order, &[&Friend], Card)> = groups
         .iter()
         .filter_map(|friends| {
-            let room = spots.get(friends[0].id.as_str()).and_then(|spot| {
-                let room = state.rooms.iter().find(|room| room.id == spot.0)?;
-                Some((*spot, &**room))
-            });
-            group_card(state, room, friends)
+            let spot = spots.get(friends[0].id.as_str()).copied();
+            let (order, card) = group_card(spot, friends)?;
+            Some((order, friends.as_slice(), card))
         })
         .collect();
-    cards.sort_by(|(one, _), (other, _)| one.cmp(other));
-    cards.into_iter().map(|(_, card)| card).collect()
+    cards.sort_by(|(one, one_f, _), (other, other_f, _)| {
+        one.cmp(other)
+            .then_with(|| cmp_friends_lower(one_f, other_f))
+    });
+    cards.into_iter().map(|(_, _, card)| card).collect()
 }
 
-fn group_card(
-    state: &AppState,
-    room: Option<(Spot<'_>, &ChatRoom)>,
-    friends: &[&Friend],
-) -> Option<(Order, Card)> {
-    let mut doing: Vec<(String, Doing<'_>)> = Vec::new();
+fn group_card(spot: Option<Spot<'_>>, friends: &[&Friend]) -> Option<(Order, Card)> {
+    let mut doing: Vec<(AppKey<'_>, Doing<'_>)> = Vec::new();
     let mut spotify = false;
     for &friend in friends {
         let Some(activity) = friend.activities.first() else {
@@ -198,7 +218,7 @@ fn group_card(
             )),
         }
     }
-    if room.is_none() && doing.is_empty() {
+    if spot.is_none() && doing.is_empty() {
         return None;
     }
     let mut doing: Vec<Doing<'_>> = doing.into_iter().map(|(_, doing)| doing).collect();
@@ -210,41 +230,42 @@ fn group_card(
             .cmp(&one.activity.start.unwrap_or_default())
             .then_with(|| one.activity.name.cmp(&other.activity.name))
     });
-    let people = room.map_or(friends.len(), |(_, room)| {
-        room.people.len().max(friends.len())
-    });
+    let people = spot.map_or(friends.len(), |s| s.room.people.len().max(friends.len()));
     let order = (
         Reverse(people > 1),
-        Reverse(room.is_some()),
+        Reverse(spot.is_some()),
         Reverse(!doing.is_empty()),
         spotify,
-        friends
-            .iter()
-            .map(|friend| friend.name.to_lowercase())
-            .collect::<Vec<_>>()
-            .join(" "),
     );
-    let card = match room {
-        Some((spot, room)) => voice_card(state, spot, room, friends, doing.first()),
+    let card = match spot {
+        Some(spot) => voice_card(spot, friends, doing.first()),
         None => doing_card(friends, &doing),
     };
     Some((order, card))
 }
 
+#[derive(PartialEq, Eq)]
+enum AppKey<'a> {
+    Spotify,
+    Url(&'a str),
+    XboxName(&'a str),
+    Id(&'a str),
+}
+
 /// What Discord's Active Now tells an activity by: Spotify, a Twitch or
 /// YouTube stream, its application, or an Xbox game's name.
-fn application(activity: &Activity) -> Option<String> {
+fn application(activity: &Activity) -> Option<AppKey<'_>> {
     if activity.spotify() {
-        return Some("spotify".to_owned());
+        return Some(AppKey::Spotify);
     }
     if activity.kind == ActivityKind::Streaming
         && let Some(url) = activity.url.as_deref().filter(|url| stream_link(url))
     {
-        return Some(format!("url:{url}"));
+        return Some(AppKey::Url(url));
     }
     match activity.application_id.as_deref()? {
-        XBOX => Some(format!("name:{}", activity.name)),
-        id => Some(id.to_owned()),
+        XBOX => Some(AppKey::XboxName(&activity.name)),
+        id => Some(AppKey::Id(id)),
     }
 }
 
@@ -262,32 +283,22 @@ fn stream_link(url: &str) -> bool {
         || rest.starts_with("youtube.com/watch?v=")
 }
 
-fn voice_card(
-    state: &AppState,
-    (room_id, channel, server_name): Spot<'_>,
-    room: &ChatRoom,
-    friends: &[&Friend],
-    doing: Option<&Doing<'_>>,
-) -> Card {
-    let server = state
-        .servers
-        .iter()
-        .find(|server| server.channels.iter().any(|each| each == room_id));
-    let (faces, more) = faces(room.people.iter().map(|person| Someone {
+fn voice_card(spot: Spot<'_>, friends: &[&Friend], doing: Option<&Doing<'_>>) -> Card {
+    let (faces, more) = faces(spot.room.people.iter().map(|person| Someone {
         id: person.id.clone(),
         name: person.name.clone(),
         avatar: person.avatar.clone(),
     }));
     let mut rows = vec![CardRow {
         kind: RowKind::Voice,
-        title: server_name.to_owned(),
-        detail: channel.to_owned(),
-        icon: server.and_then(|server| server.icon.clone()),
-        named: server_name.to_owned(),
+        title: spot.server_name.to_owned(),
+        detail: spot.room.name.clone(),
+        icon: spot.server_icon.map(str::to_owned),
+        named: spot.server_name.to_owned(),
         start: None,
         faces,
         more,
-        room: Some(room_id.to_owned()),
+        room: Some(spot.room.id.clone()),
     }];
     let activity = doing.map(|doing| doing.activity);
     rows.extend(

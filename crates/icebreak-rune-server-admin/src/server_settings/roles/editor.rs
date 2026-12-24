@@ -346,12 +346,8 @@ fn permissions_tab(
     notice: &'static str,
 ) -> El {
     let look = &w.look;
-    let query = w
-        .server_settings_ui
-        .role_perm_search
-        .edit
-        .text
-        .to_lowercase();
+    let raw_query = &w.server_settings_ui.role_perm_search.edit.text;
+    let query = (!raw_query.is_empty()).then(|| raw_query.to_lowercase());
     let clearable = (0..64)
         .map(|bit| 1u64 << bit)
         .filter(|bit| draft.permissions & bit != 0)
@@ -397,9 +393,10 @@ fn permissions_tab(
             .iter()
             .filter(|perm| page.original.community || !perm.community)
             .filter(|perm| {
-                query.is_empty()
-                    || tr(perm.title).to_lowercase().contains(&query)
-                    || tr(perm.description).to_lowercase().contains(&query)
+                query.as_deref().is_none_or(|q| {
+                    crate::server_settings::contains_lower(tr(perm.title), q)
+                        || crate::server_settings::contains_lower(tr(perm.description), q)
+                })
             })
             .collect();
         if matches.is_empty() {

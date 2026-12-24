@@ -306,6 +306,9 @@ pub struct AppState {
     pub people_changes: u64,
     pub navigation: Navigation,
     pub selected: Option<String>,
+    /// Cached index of [`Self::selected`] in [`Self::rooms`]; validated on read
+    /// and refreshed on miss so any mutation to `selected` or `rooms` stays sound.
+    pub(crate) selected_room_hint: std::sync::atomic::AtomicUsize,
     /// The selected voice channel shows its chat in place of its call.
     pub voice_chat: bool,
     /// A Discord thread shown beside the selected channel.

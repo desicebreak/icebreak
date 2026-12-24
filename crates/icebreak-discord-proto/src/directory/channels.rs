@@ -268,13 +268,13 @@ impl Channels for Snapshot {
             .filter(|(_, channel)| channel.marks.access != Access::Hidden)
             .map(|(voice, channel)| (voice, channel.channel))
             .collect();
-        channels.sort_by_cached_key(|(voice, channel)| {
-            (
-                known.category_order(channel),
-                *voice,
-                channel.position,
-                channel.id.clone(),
-            )
+        channels.sort_by(|(av, a), (bv, b)| {
+            (known.category_order_ref(a), *av, a.position, a.id.as_str()).cmp(&(
+                known.category_order_ref(b),
+                *bv,
+                b.position,
+                b.id.as_str(),
+            ))
         });
         let mut rows = Vec::with_capacity(channels.len());
         let mut heading: Option<&str> = None;

@@ -25,7 +25,7 @@ use super::{
 use crate::look::Look;
 
 /// Source bytes, lines and parts a diagram may have.
-const MAX_BYTES: usize = 16 * 1024;
+pub const MAX_BYTES: usize = 16 * 1024;
 const MAX_LINES: usize = 400;
 const MAX_PARTS: usize = 150;
 /// The SVG it makes, at most.

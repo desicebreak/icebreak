@@ -43,8 +43,21 @@ use icebreak_media::{
     voice_devices::Chosen,
 };
 use icebreak_model::voice::{
-    CameraPhase, Command, Link, LinkStats, Phase, Quality, State, StreamStats, WatchStats,
+    CameraPhase, Command, Link, LinkStats, Phase, Quality, SharePhase, State, StreamStats,
+    WatchStats,
 };
+
+/// Inputs to `discord_participants`; rebuilding is skipped when unchanged.
+pub(super) struct ParticipantsKey {
+    snapshot: std::sync::Weak<Snapshot>,
+    channel: String,
+    muted: bool,
+    deafened: bool,
+    sharing_phase: Option<SharePhase>,
+    filming: bool,
+    talking: bool,
+    speaking: Vec<u64>,
+}
 
 /// How long the call's details show a shared screen's last report: the
 /// worker sends one each second while the stream is live.
@@ -124,6 +137,7 @@ pub(super) struct CallSession<'a> {
     pub(super) endings: mpsc::UnboundedReceiver<String>,
     pub(super) me: String,
     pub(super) discord_states: watch::Receiver<Arc<Snapshot>>,
+    pub(super) participants_key: Option<ParticipantsKey>,
 }
 
 impl CallSession<'_> {
@@ -220,24 +234,57 @@ impl CallSession<'_> {
         }
         self.by_myself = idle_now;
         let talking = self.capture.as_ref().is_some_and(Capture::talking);
-        let participants = discord_participants(
-            &self.discord_states.borrow(),
-            &self.channel,
-            &self.me,
-            self.state,
-            &self.hearing.speaking(),
-            talking,
-            self.filming.as_ref().map(|filming| &filming.feed),
-            &self.cameras,
-        );
+        let mut speaking = self.hearing.speaking();
+        speaking.sort_unstable();
+        let sharing_phase = self.state.sharing.as_ref().map(|sharing| sharing.phase);
+        let filming = self.filming.is_some();
+        let snapshot = Arc::clone(&self.discord_states.borrow());
+        let unchanged = self.participants_key.as_ref().is_some_and(|key| {
+            key.snapshot
+                .upgrade()
+                .is_some_and(|prev| Arc::ptr_eq(&prev, &snapshot))
+                && key.channel == self.channel
+                && key.muted == self.state.muted
+                && key.deafened == self.state.deafened
+                && key.sharing_phase == sharing_phase
+                && key.filming == filming
+                && key.talking == talking
+                && key.speaking == speaking
+        });
+        if !unchanged {
+            let participants = discord_participants(
+                &snapshot,
+                &self.channel,
+                &self.me,
+                self.state,
+                &speaking,
+                talking,
+                self.filming.as_ref().map(|filming| &filming.feed),
+                &self.cameras,
+            );
+            self.participants_key = Some(ParticipantsKey {
+                snapshot: Arc::downgrade(&snapshot),
+                channel: self.channel.clone(),
+                muted: self.state.muted,
+                deafened: self.state.deafened,
+                sharing_phase,
+                filming,
+                talking,
+                speaking,
+            });
+            if participants != self.state.participants {
+                self.state.participants = participants;
+                self.send_state();
+            }
+        }
         self.cameras.ask(
             &mut self.call,
-            participants.iter().filter(|person| !person.local).count(),
+            self.state
+                .participants
+                .iter()
+                .filter(|person| !person.local)
+                .count(),
         );
-        if participants != self.state.participants {
-            self.state.participants = participants;
-            self.send_state();
-        }
         if let Some(groups) = self.soundboard.groups(
             &self.discord_states.borrow(),
             &self.me,

@@ -20,6 +20,13 @@ pub(super) fn parse_item(key: &str) -> Option<TimelineEventItemId> {
     }
 }
 
+fn matches_item(id: &TimelineEventItemId, key: &str) -> bool {
+    match id {
+        TimelineEventItemId::EventId(id) => key.strip_prefix("e:") == Some(id.as_str()),
+        TimelineEventItemId::TransactionId(id) => key.strip_prefix("t:") == Some(id.as_str()),
+    }
+}
+
 /// Who reacted to `item` with `key`, in the order they reacted: up to
 /// `limit` of them, after the one with id `after`. The timeline holds them
 /// all, so only their names are looked up.
@@ -35,7 +42,7 @@ pub(super) async fn reactors(
         let Some(event) = items
             .iter()
             .filter_map(|item| item.as_event())
-            .find(|event| item_key(&event.identifier()) == item)
+            .find(|event| matches_item(&event.identifier(), item))
         else {
             return Vec::new();
         };

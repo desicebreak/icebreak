@@ -46,6 +46,7 @@ pub fn view(w: &Window) -> El {
             .wrap()
             .padding(12.0)
     } else {
+        let row_prefs = art::RowPrefs::read(w);
         col()
             .key("members/rows")
             .w_full()
@@ -57,7 +58,7 @@ pub fn view(w: &Window) -> El {
                     Line::Person(person) => format!("member/{}", person.id).into(),
                     _ => format!("position/{i}").into(),
                 },
-                |w: &Window, i| match w.roster.line(w.client.state(), i) {
+                move |w: &Window, i| match w.roster.line(w.client.state(), i) {
                     Line::Heading(label) => {
                         let icon = match w.roster.line(w.client.state(), i + 1) {
                             Line::Person(m) => w.icon(m.group_icon.as_deref(), 16., 2.),
@@ -78,7 +79,7 @@ pub fn view(w: &Window) -> El {
                                     .truncate(),
                             )
                     }
-                    Line::Person(member) => person(w, member),
+                    Line::Person(member) => person(w, member, row_prefs),
                     Line::Waiting => row()
                         .h(HEIGHT)
                         .w_full()
@@ -232,6 +233,9 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
     let Some(room) = state.selected.as_ref() else {
         return false;
     };
+    let decorations = w.prefs.decorations();
+    let nameplates = w.prefs.nameplates();
+    let server_tags = w.prefs.server_tags();
     let mut ids = Vec::new();
     let urls = w.missing(
         range
@@ -243,7 +247,7 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
                 ids.push(member.id.clone());
                 Some(member)
             })
-            .flat_map(|member| art::urls(w, member)),
+            .flat_map(|member| art::urls(member, decorations, nameplates, server_tags)),
     );
     let shown = Action::Overlay(OverlayAction::VisibleMembers {
         room: room.clone(),
@@ -263,7 +267,7 @@ fn visible(w: &mut Window, range: Range<usize>) -> bool {
     false
 }
 
-fn person(w: &Window, member: &ChatMember) -> El {
+fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs) -> El {
     let look = &w.look;
     let ring = if w.compact() { look.sidebar } else { look.chat };
     let face = avatar(w, member.avatar.as_deref(), &member.name, 32., None, ring);
@@ -277,7 +281,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
     let style = member.style.as_ref().filter(|_| {
         member.presence != Some(Presence::Offline)
             && member.color_end.is_none()
-            && w.prefs.flag("name_styles", true)
+            && prefs.name_styles
     });
     let font = style.map_or(11, |style| style.font);
     let mut label = fonts::name_text(font, &member.name, rune::TextStyle::new(16., 500.))
@@ -286,7 +290,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
         .truncate();
     if let Some((end, third)) = member.color_end
         && member.presence != Some(Presence::Offline)
-        && w.prefs.flag("name_colours", true)
+        && prefs.name_colours
     {
         label = label.text_gradient(match third {
             Some(last) => {
@@ -302,10 +306,11 @@ fn person(w: &Window, member: &ChatMember) -> El {
         w,
         member,
         row().w_full().gap(4.).items_center().child(label),
+        prefs,
     );
     // Discord's boost gem, which says since when, where Settings shows it.
     if let Some(since) = member.boosting_since
-        && w.prefs.flag("boost_gems", true)
+        && prefs.boost_gems
     {
         name = name.child(
             rune::icon(&icons::GEM, 14.0)
@@ -313,13 +318,13 @@ fn person(w: &Window, member: &ChatMember) -> El {
                 .key("member/boost-gem")
                 .help(i18n::fill(
                     tr("Server boosting since {}"),
-                    &[&icebreak_text::clock::day(since / 1000)],
+                    &[&icebreak_rune_kit::times::day(since / 1000)],
                 )),
         );
     }
     let mut details = col().grow(1.0).shrink().min_w(0.0).child(name);
     if let Some(activity) = &member.activity {
-        let plated = member.nameplate.is_some() && w.prefs.flag("nameplates", true);
+        let plated = member.nameplate.is_some() && prefs.nameplates;
         let ink = if plated { look.secondary } else { look.muted };
         details = details.child(row_line::view(w, member, activity, ink).pr(if plated {
             40.
@@ -340,7 +345,7 @@ fn person(w: &Window, member: &ChatMember) -> El {
         .gap(12.)
         .radius(6.0)
         .hover(look.hover);
-    let (item, face) = art::adorn(w, member, item, face);
+    let (item, face) = art::adorn(w, member, item, face, prefs);
     let face = icebreak_rune_kit::widgets::with_presence(face, look, 32., member.presence, ring);
     row().w_full().h(HEIGHT).child(
         item.child(face)

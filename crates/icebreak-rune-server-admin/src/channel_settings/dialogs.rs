@@ -157,13 +157,19 @@ pub fn add_dialog(w: &Window, core: &ChannelSettingsScreen) -> El {
         return el();
     };
     let listed = app.listed_overwrites();
-    let free = |id: &str| !listed.iter().any(|known| known.id == id);
-    let q = adding.query.trim().to_lowercase();
+    let taken: std::collections::HashSet<&str> =
+        listed.iter().map(|known| known.id.as_str()).collect();
+    let free = |id: &str| !taken.contains(id);
+    let trimmed = adding.query.trim();
+    let q = (!trimmed.is_empty()).then(|| trimmed.to_lowercase());
     let roles: Vec<_> = app
         .server_roles(&core.room)
         .into_iter()
         .filter(|r| free(&r.id))
-        .filter(|r| q.is_empty() || r.name.to_lowercase().contains(&q))
+        .filter(|r| {
+            q.as_deref()
+                .is_none_or(|needle| crate::server_settings::contains_lower(&r.name, needle))
+        })
         .collect();
     let members: Vec<_> = adding.found.iter().filter(|m| free(&m.id)).collect();
 

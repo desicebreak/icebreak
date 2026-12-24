@@ -43,12 +43,29 @@ const STREAM_NAME: &str = "Icebreak voice";
 pub(super) type Voices = Arc<Mutex<HashMap<Heard, VecDeque<i16>>>>;
 pub(super) type Heard = (String, MediaStreamKind);
 /// The gain each is mixed at, where it isn't 1.
-pub(super) type Gains = Arc<Mutex<HashMap<Heard, f32>>>;
+pub(super) type Gains = Arc<Mutex<Arc<HashMap<Heard, f32>>>>;
 /// What mixes each into the speakers.
 pub(super) type Listening = HashMap<Heard, tokio::task::JoinHandle<()>>;
 /// What the speakers played, 20 ms a frame, for the microphone's echo
-/// canceller; whichever microphone thread is running holds it.
-pub(super) type Played = Arc<Mutex<Receiver<Vec<i16>>>>;
+/// canceller, paired with the return channel for reusing those buffers;
+/// whichever microphone thread is running holds it.
+pub(super) struct PlayedQueue {
+    filled: Receiver<Vec<i16>>,
+    free: SyncSender<Vec<i16>>,
+}
+pub(super) type Played = Arc<Mutex<PlayedQueue>>;
+
+pub(super) type Recycled = Arc<Mutex<Receiver<Vec<i16>>>>;
+
+/// Ends of the recycled AEC reference-buffer ring shared by playback and capture.
+pub(super) fn played_channel() -> ((SyncSender<Vec<i16>>, Recycled), Played) {
+    let (playing, filled) = std::sync::mpsc::sync_channel(PLAYED_WAITING);
+    let (free, recycle) = std::sync::mpsc::sync_channel(PLAYED_WAITING);
+    (
+        (playing, Arc::new(Mutex::new(recycle))),
+        Arc::new(Mutex::new(PlayedQueue { filled, free })),
+    )
+}
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
@@ -94,7 +111,7 @@ pub(super) fn set_gains(gains: &Gains, people: &[matrix_rtc_media::Participant])
             }
         }
     }
-    *locked(gains) = set;
+    *locked(gains) = Arc::new(set);
 }
 
 /// Stops mixing `heard`.
@@ -161,13 +178,16 @@ impl Capture {
                 };
                 let played = locked(&played);
                 // Drop what played before the microphone opened.
-                while played.try_recv().is_ok() {}
+                while let Ok(frame) = played.filled.try_recv() {
+                    let _ = played.free.try_send(frame);
+                }
                 // The suppressors aren't Send, so the chain lives on this thread.
                 let mut chain = Chain::new(1, denoiser);
                 let mut waiting = VecDeque::<f32>::with_capacity(
                     (icebreak_audio::microphone::BEFORE_OPENING + PAIR) * BLOCK * 2,
                 );
                 let mut sending = false;
+                let mut reusable: Option<Vec<i16>> = None;
                 // The channels last asked for, opened or not, so a microphone
                 // that won't open in stereo isn't asked again every block.
                 let mut asked = channels;
@@ -194,8 +214,9 @@ impl Capture {
                         channels,
                         |block| failed |= input.read(block).is_err(),
                         |hear| {
-                            while let Ok(frame) = played.try_recv() {
+                            while let Ok(frame) = played.filled.try_recv() {
                                 hear(&frame);
+                                let _ = played.free.try_send(frame);
                             }
                         },
                     );
@@ -211,13 +232,19 @@ impl Capture {
                     sending = open;
                     waiting.extend(sent.unwrap_or_default());
                     let length = FRAME * usize::from(channels);
-                    let mut data = vec![0i16; length];
+                    // `LocalTrackHandle::capture_audio` takes `AudioFrame` by value,
+                    // so we can only reclaim `data` when the send queue is full.
+                    let mut data = reusable.take().unwrap_or_default();
+                    data.clear();
                     if open {
                         let take = waiting.len().min(length);
-                        for (sample, value) in data.iter_mut().zip(waiting.drain(..take)) {
-                            *sample = (value * 32768.0).clamp(-32768.0, 32767.0) as i16;
-                        }
+                        data.extend(
+                            waiting
+                                .drain(..take)
+                                .map(|value| (value * 32768.0).clamp(-32768.0, 32767.0) as i16),
+                        );
                     }
+                    data.resize(length, 0);
                     let frame = AudioFrame {
                         data,
                         sample_rate: RATE,
@@ -225,8 +252,12 @@ impl Capture {
                         samples_per_channel: FRAME as u32,
                     };
                     // A full queue means the network is behind: drop, as it would.
-                    if let Err(mpsc::error::TrySendError::Closed(_)) = frames.try_send(frame) {
-                        break;
+                    match frames.try_send(frame) {
+                        Ok(()) => {}
+                        Err(mpsc::error::TrySendError::Full(frame)) => {
+                            reusable = Some(frame.data);
+                        }
+                        Err(mpsc::error::TrySendError::Closed(_)) => break,
                     }
                 }
                 Some(chain.processing.denoiser)
@@ -264,6 +295,7 @@ impl Playback {
         (voices, gains): (Voices, Gains),
         deafened: Arc<AtomicBool>,
         played: SyncSender<Vec<i16>>,
+        recycle: Recycled,
     ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let stopping = Arc::clone(&stop);
@@ -285,17 +317,19 @@ impl Playback {
                         return;
                     }
                 };
+                let recycle = locked(&recycle);
                 let mut mix = vec![0i32; FRAME];
                 let mut out = vec![0i16; FRAME];
+                let mut spare: Option<Vec<i16>> = None;
                 while !stopping.load(Ordering::Relaxed) {
                     mix.fill(0);
+                    let current_gains = Arc::clone(&locked(&gains));
                     {
                         let mut voices = locked(&voices);
-                        let gains = locked(&gains);
                         for (heard, waiting) in voices.iter_mut() {
                             let take = waiting.len().min(FRAME);
                             let samples = mix.iter_mut().zip(waiting.drain(..take));
-                            match gains.get(heard) {
+                            match current_gains.get(heard) {
                                 None => samples.for_each(|(sum, sample)| *sum += i32::from(sample)),
                                 Some(&gain) => samples.for_each(|(sum, sample)| {
                                     *sum += (f32::from(sample) * gain) as i32;
@@ -313,7 +347,19 @@ impl Playback {
                     }
                     // Silence played is silence the canceller should expect;
                     // with the microphone closed, nothing hears it.
-                    let _ = played.try_send(out.clone());
+                    let mut ref_buf = spare
+                        .take()
+                        .or_else(|| recycle.try_recv().ok())
+                        .unwrap_or_else(|| Vec::with_capacity(FRAME));
+                    ref_buf.clear();
+                    ref_buf.extend_from_slice(&out);
+                    if let Err(
+                        std::sync::mpsc::TrySendError::Full(buf)
+                        | std::sync::mpsc::TrySendError::Disconnected(buf),
+                    ) = played.try_send(ref_buf)
+                    {
+                        spare = Some(buf);
+                    }
                     if output.write(&out).is_err() {
                         break;
                     }
@@ -358,7 +404,7 @@ mod tests {
             person("m2", "@as-is-rust-engine-test:example.org"),
         ];
         set_gains(&gains, &people);
-        let gains = locked(&gains);
+        let gains = Arc::clone(&locked(&gains));
         let voice = |member: &str| gains.get(&(member.to_owned(), MediaStreamKind::Microphone));
         assert_eq!(voice("m1"), Some(&0.5));
         // Voices as they come aren't scaled; a share's sound starts quieter,

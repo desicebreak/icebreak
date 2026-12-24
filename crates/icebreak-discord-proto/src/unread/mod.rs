@@ -11,12 +11,13 @@ use crate::{
     event::Event,
     message::{iso_ms, snowflake_at},
     notifications::{Level, Notifications},
-    ready::{Access, Channel, PRIVATE, Thread},
+    ready::{Access, Channel, PRIVATE, Server, Thread},
 };
 
+mod apply;
 mod from_ready;
 
-#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Read {
     /// The last read message's snowflake.
     last: u64,
@@ -52,6 +53,17 @@ pub struct Unreads {
     settings: HashMap<String, Arc<Notifications>>,
     /// Each server's default notification level, for accounts that kept it.
     default_levels: HashMap<String, Level>,
+    /// Which server (or [`PRIVATE`]) each known channel or thread belongs to,
+    /// so channel-only updates bump only that server's generation.
+    channel_guild: HashMap<String, String>,
+    /// Monotonic counter bumped on full resets or updates whose server is
+    /// unknown.
+    global_gen: u64,
+    /// Per-server monotonic generation counter (including [`PRIVATE`] for DMs).
+    guild_gen: HashMap<String, u64>,
+    /// Monotonic counter bumped whenever any unread, read, join, settings, or
+    /// default-level state changes.
+    generation: u64,
 }
 
 /// Discord sends some lists as `{"entries": [...]}` with versioning capabilities.

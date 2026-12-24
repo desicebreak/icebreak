@@ -19,22 +19,22 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
 
 /// True when this area changed what the view shows.
 pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
-    let place = w.client.state().navigation.clone();
+    let place = &w.client.state().navigation;
     let ui = &mut w.areas.server_admin;
-    if ui.filtered_in.as_ref() != Some(&place) {
+    if ui.filtered_in.as_ref() != Some(place) {
         ui.filtered_in = Some(place.clone());
         ui.filter = TextEdit::new("");
         ui.events_open = false;
         ui.boosts_open = false;
     }
-    let voice_all = matches!(&place, Navigation::Server(id) if ui.voice_all.contains(id));
+    let voice_all = matches!(place, Navigation::Server(id) if ui.voice_all.contains(id));
     // With the quick switcher doing the DM search, the list isn't filtered.
-    let query = if w.prefs.flag("dm_search_switcher", true) {
-        String::new()
+    let query = if w.prefs.dm_search_switcher() {
+        ""
     } else {
-        ui.filter.text.clone()
+        ui.filter.text.as_str()
     };
-    let mut changed = w.lists.options(&query, voice_all);
+    let mut changed = w.lists.options(query, voice_all);
     changed |= mfa_wait(w, tx);
     verification_answers(w);
     changed

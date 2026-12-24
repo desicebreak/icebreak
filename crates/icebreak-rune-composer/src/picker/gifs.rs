@@ -19,37 +19,77 @@ const HEIGHT: f32 = 110.;
 const TILE_W: f32 = 152.0;
 const TILE_H: f32 = 104.0;
 
-pub fn wanted_pictures(state: &AppState, limit: usize) -> Vec<(String, u32, u32)> {
-    let mut out = Vec::new();
+fn for_each_wanted(state: &AppState, limit: usize, mut f: impl FnMut(&str, u32, u32) -> bool) {
+    let mut count = 0;
+    let mut push = |src: &str, w: u32, h: u32| -> bool {
+        if count >= limit {
+            return false;
+        }
+        count += 1;
+        f(src, w, h)
+    };
     match state.gifs.view {
         GifView::Home => {
-            if let Some(fav) = state.favorite_gifs.as_deref().and_then(|list| list.first()) {
-                out.push((fav.src.clone(), WIDTH as u32, HEIGHT as u32));
-            }
-            if let Some(gif) = &state.gifs.trending_preview {
-                out.push((gif.src.clone(), WIDTH as u32, HEIGHT as u32));
-            }
-            for cat in state
-                .gifs
-                .categories
-                .iter()
-                .take(limit.saturating_sub(out.len()))
+            if let Some(fav) = state.favorite_gifs.as_deref().and_then(|list| list.first())
+                && !push(&fav.src, WIDTH as u32, HEIGHT as u32)
             {
-                out.push((cat.src.clone(), WIDTH as u32, HEIGHT as u32));
+                return;
+            }
+            if let Some(gif) = &state.gifs.trending_preview
+                && !push(&gif.src, WIDTH as u32, HEIGHT as u32)
+            {
+                return;
+            }
+            for cat in &state.gifs.categories {
+                if !push(&cat.src, WIDTH as u32, HEIGHT as u32) {
+                    return;
+                }
             }
         }
         GifView::Trending | GifView::Search => {
             for gif in state.gifs.results.iter().take(limit) {
-                out.push((gif.src.clone(), TILE_W as u32, TILE_H as u32));
+                if !push(&gif.src, TILE_W as u32, TILE_H as u32) {
+                    return;
+                }
             }
         }
         GifView::Favorites => {
             for fav in state.shown_favorite_gifs().into_iter().take(limit) {
-                out.push((fav.src.clone(), TILE_W as u32, TILE_H as u32));
+                if !push(&fav.src, TILE_W as u32, TILE_H as u32) {
+                    return;
+                }
             }
         }
     }
+}
+
+pub fn wanted_pictures(state: &AppState, limit: usize) -> Vec<(String, u32, u32)> {
+    let mut out = Vec::new();
+    for_each_wanted(state, limit, |src, w, h| {
+        out.push((src.to_owned(), w, h));
+        true
+    });
     out
+}
+
+pub(super) fn matches_shown(
+    state: &AppState,
+    limit: usize,
+    current: &[(String, u32, u32)],
+) -> bool {
+    let mut idx = 0;
+    let mut same = true;
+    for_each_wanted(state, limit, |src, w, h| match current.get(idx) {
+        Some((cur_src, cur_w, cur_h)) if cur_src == src && *cur_w == w && *cur_h == h => {
+            idx += 1;
+            true
+        }
+        _ => {
+            same = false;
+            false
+        }
+    });
+    same && idx == current.len()
 }
 
 pub fn view(w: &Window) -> (El, El) {

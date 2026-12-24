@@ -210,8 +210,7 @@ pub fn finished(
             changed = true;
         }
         (Done::Picture { url, picture, .. }, Some(channel)) => {
-            channel.picture(url, picture);
-            changed = true;
+            changed = channel.apply_picture(url, picture);
         }
         (Done::Failed { message, .. }, Some(_)) => {
             let _ = events.send(Event::Room(RoomEvent::RoomError { room, message }));

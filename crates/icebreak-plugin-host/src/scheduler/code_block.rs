@@ -9,10 +9,10 @@ impl<B: Backend + 'static> Shared<B> {
     pub(super) fn code_block(
         &self,
         task: &Task,
-        block: &str,
-        text: &str,
-        request: &serde_json::Value,
+        request: &icebreak_plugin_api::code::CodeBlockRequest,
     ) {
+        let block = request.block.as_str();
+        let text = request.text.as_str();
         let slot = task.owner();
         let plugin = self.id(slot);
         let nothing = || FromHelper::CodeBlock {
@@ -63,7 +63,12 @@ impl<B: Backend + 'static> Shared<B> {
         }
     }
 
-    pub(super) fn decorate_member(&self, task: &Task, member: &str, request: &serde_json::Value) {
+    pub(super) fn decorate_member(
+        &self,
+        task: &Task,
+        member: &str,
+        request: &icebreak_plugin_api::message::DecorateMemberRequest,
+    ) {
         let slot = task.owner();
         let plugin = self.id(slot);
         let nothing = || FromHelper::MemberDecorated {

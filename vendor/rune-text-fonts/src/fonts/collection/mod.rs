@@ -165,11 +165,19 @@ impl FaceInfo {
     #[inline] pub const fn has_slant_axis(&self) -> bool { (self.flags & FLAG_AXIS_SLNT) != 0 }
     #[inline] pub const fn has_italic_axis(&self) -> bool { (self.flags & FLAG_AXIS_ITAL) != 0 }
 
+    #[inline]
     pub fn weight_range(&self) -> (f32, f32) {
+        if !self.has_weight_axis() {
+            return (self.weight, self.weight);
+        }
         self.axes().iter().find(|a| a.tag == *b"wght").map_or((self.weight, self.weight), |a| (a.min, a.max))
     }
 
+    #[inline]
     pub fn width_range(&self) -> (f32, f32) {
+        if !self.has_width_axis() {
+            return (self.width, self.width);
+        }
         self.axes().iter().find(|a| a.tag == *b"wdth").map_or((self.width, self.width), |a| (a.min / 100.0, a.max / 100.0))
     }
 
@@ -460,6 +468,43 @@ impl FamilyFaces<'_> {
     }
 }
 
+#[derive(Default)]
+struct FamilyBitset {
+    inline: [u64; 8],
+    spill: Vec<u64>,
+}
+
+impl FamilyBitset {
+    const INLINE_BITS: usize = 8 * 64;
+
+    /// Marks `id` as seen; returns `true` if it was newly inserted.
+    #[inline]
+    fn insert(&mut self, id: FamilyId) -> bool {
+        let bit_idx = id.0 as usize;
+        let word_idx = bit_idx >> 6;
+        let mask = 1u64 << (bit_idx & 63);
+        if bit_idx < Self::INLINE_BITS {
+            let w = &mut self.inline[word_idx];
+            if (*w & mask) != 0 {
+                return false;
+            }
+            *w |= mask;
+            true
+        } else {
+            let spill_idx = word_idx - self.inline.len();
+            if spill_idx >= self.spill.len() {
+                self.spill.resize(spill_idx + 1, 0);
+            }
+            let w = &mut self.spill[spill_idx];
+            if (*w & mask) != 0 {
+                return false;
+            }
+            *w |= mask;
+            true
+        }
+    }
+}
+
 #[derive(Clone)]
 enum CollectionStorage {
     /// Private collection with O(1) COW cloning (`Arc::clone` + `Arc::make_mut`).
@@ -642,12 +687,29 @@ impl FontCollection {
         out
     }
 
-    fn fill_cluster_families(d: &CollectionData, families: &[FamilyId], explicit_len: usize, is_emoji: bool, script: Script, language: Option<Language>, out: &mut Vec<FamilyId>) {
+    fn fill_cluster_families(
+        d: &CollectionData,
+        families: &[FamilyId],
+        explicit_len: usize,
+        is_emoji: bool,
+        script: Script,
+        language: Option<Language>,
+        out: &mut Vec<FamilyId>,
+        seen: &mut FamilyBitset,
+    ) {
         let split = explicit_len.min(families.len());
         out.clear();
-        out.extend_from_slice(&families[..split]);
+        for &id in &families[..split] {
+            if seen.insert(id) {
+                out.push(id);
+            }
+        }
         let mut push_unique = |slice: &[FamilyId]| {
-            for &id in slice { if !out.contains(&id) { out.push(id); } }
+            for &id in slice {
+                if seen.insert(id) {
+                    out.push(id);
+                }
+            }
         };
         if is_emoji { push_unique(&d.generics[GenericFamily::Emoji.index()]); }
         let fb_key = FallbackKey::new(script, language.as_ref());
@@ -665,7 +727,8 @@ impl FontCollection {
         mut stop_before_generics: impl FnMut() -> bool,
     ) -> ControlFlow<B> {
         self.with_read(|d| {
-            Self::fill_cluster_families(d, families, explicit_len, is_emoji, script, language, family_buf);
+            let mut seen = FamilyBitset::default();
+            Self::fill_cluster_families(d, families, explicit_len, is_emoji, script, language, family_buf, &mut seen);
             let mut visit_family = |fid: FamilyId| -> ControlFlow<B> {
                 let Some(entry) = d.families.get(fid.0 as usize) else { return ControlFlow::Continue(()) };
                 matching::visit_matching_faces(&entry.faces, attrs, true, |face| visit(fid, face))
@@ -673,10 +736,18 @@ impl FontCollection {
             for &fid in family_buf.iter() { visit_family(fid)?; }
             if stop_before_generics() { return ControlFlow::Continue(()); }
             for generic in [GenericFamily::SansSerif, GenericFamily::Serif, GenericFamily::Monospace] {
-                for &fid in &d.generics[generic.index()] { visit_family(fid)?; }
+                for &fid in &d.generics[generic.index()] {
+                    if seen.insert(fid) {
+                        visit_family(fid)?;
+                    }
+                }
                 if stop_before_generics() { return ControlFlow::Continue(()); }
             }
-            for fid in (0..d.families.len() as u32).map(FamilyId::new) { visit_family(fid)?; }
+            for fid in (0..d.families.len() as u32).map(FamilyId::new) {
+                if seen.insert(fid) {
+                    visit_family(fid)?;
+                }
+            }
             ControlFlow::Continue(())
         })
     }
@@ -691,9 +762,16 @@ impl FontCollection {
     ) {
         let attrs = matching::sanitize_attributes(attrs);
         self.with_read(|d| {
-            Self::fill_cluster_families(d, families, explicit_len, is_emoji, script, language, family_buf);
+            let mut seen = FamilyBitset::default();
+            Self::fill_cluster_families(d, families, explicit_len, is_emoji, script, language, family_buf, &mut seen);
+            let mut cached = FamilyBitset::default();
+            for &(f, a, _, _) in buckets.iter() {
+                if a == attrs {
+                    let _ = cached.insert(f);
+                }
+            }
             for &fid in family_buf.iter() {
-                if buckets.iter().any(|&(f, a, _, _)| f == fid && a == attrs) { continue; }
+                if !cached.insert(fid) { continue; }
                 let start = faces_out.len() as u32;
                 if let Some(entry) = d.families.get(fid.0 as usize) {
                     let _cf = matching::visit_matching_faces(&entry.faces, attrs, true, |face| {

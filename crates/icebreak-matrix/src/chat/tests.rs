@@ -58,6 +58,7 @@ async fn opened(session: &Session, id: &OwnedRoomId) -> OpenRoom {
         pictures: HashMap::new(),
         requested: HashSet::new(),
         visible: HashSet::new(),
+        rendered: HashMap::new(),
         tasks: JoinSet::new(),
         members: None,
     }

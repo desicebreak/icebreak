@@ -104,16 +104,18 @@ pub(super) fn server_rooms(
     let mut listed: Vec<_> = text
         .chain(voice)
         .filter(|(_, channel)| show_hidden || channel.marks.access != Access::Hidden)
+        .map(|(voice, channel)| (server.category_order_ref(channel.channel), voice, channel))
         .collect();
     let mut rooms = Vec::with_capacity(listed.len());
-    listed.sort_by_cached_key(|(voice, channel)| {
-        (
-            server.category_order(channel),
-            *voice,
-            channel.position,
-            channel.id.clone(),
-        )
+    listed.sort_unstable_by(|(cat_a, voice_a, a), (cat_b, voice_b, b)| {
+        (*cat_a, *voice_a, a.position, a.id.as_str()).cmp(&(
+            *cat_b,
+            *voice_b,
+            b.position,
+            b.id.as_str(),
+        ))
     });
+    let viewing: HashSet<&str> = snapshot.viewing.iter().map(String::as_str).collect();
     // Threads list under their channels, as in Discord's client: those this
     // account is in that are still active, while they're new enough, unread
     // and not muted, or mention it; and those on screen.
@@ -125,8 +127,8 @@ pub(super) fn server_rooms(
         };
         let marks = thread.marks;
         let relevant = !marks.quiet || marks.unread && !marks.muted || marks.mentions > 0;
-        let shown = details.joined && !details.archived && relevant
-            || snapshot.viewing.contains(&thread.id);
+        let shown =
+            details.joined && !details.archived && relevant || viewing.contains(thread.id.as_str());
         if shown
             && marks.access != Access::Hidden
             && let Some(parent) = thread.channel.parent.as_deref()
@@ -138,8 +140,8 @@ pub(super) fn server_rooms(
     // by their own position, voice channels after text ones.
     let mut pinned: Vec<_> = listed
         .iter()
-        .filter(|(_, channel)| server.marks.notifications.of(&channel.id).pinned())
-        .map(|&(voice, channel)| (voice, channel.position, &channel.channel.id))
+        .filter(|(_, _, channel)| server.marks.notifications.of(&channel.id).pinned())
+        .map(|&(_, voice, channel)| (voice, channel.position, &channel.channel.id))
         .collect();
     pinned.sort_unstable();
     let pinned = pinned
@@ -179,8 +181,9 @@ pub(super) fn server_rooms(
         })
         .collect();
     categories.sort_unstable_by(|a, b| a.0.cmp(b.0));
-    for (voice, MarkedChannel { channel, marks }) in listed {
+    for (_, voice, MarkedChannel { channel, marks }) in listed {
         let id = room_id(&server.id, &channel.id);
+        let perms = channel_perms(server, channel, me);
         let category = server.category(channel);
         let category_id = category.and(channel.parent.as_deref()).and_then(|parent| {
             let at = categories
@@ -192,6 +195,13 @@ pub(super) fn server_rooms(
             .map(|category| category.name.clone())
             .unwrap_or_default();
         rooms.push(if voice {
+            let voice_members = snapshot
+                .voice
+                .get(&channel.id)
+                .map_or(&[][..], Vec::as_slice);
+            let voice_started = (!voice_members.is_empty())
+                .then(|| snapshot.voice_started.get(&channel.id).copied())
+                .flatten();
             ChatRoom {
                 id: id.clone(),
                 network: Network::Discord,
@@ -202,30 +212,27 @@ pub(super) fn server_rooms(
                 // Its chat isn't end-to-end encrypted, as no Discord
                 // channel's is; its calls are, as `call_encrypted` says.
                 encrypted: false,
-                members: snapshot
-                    .voice
-                    .get(&channel.id)
-                    .map_or(0, |members| members.len() as u64),
+                members: voice_members.len() as u64,
                 unread: u64::from(marks.unread),
                 mentions: marks.mentions,
                 muted: marks.muted,
                 last_read: read_item(marks.last_read),
                 locked: marks.access == Access::Hidden,
                 join_locked: marks.access != Access::Join,
-                read_only: !server.may_send(channel, me, &server.marks.roles),
-                can_attach: server.may_attach(channel, me, &server.marks.roles),
-                reacts: reacts(server, channel, me),
+                read_only: !may_send_with(server, perms),
+                can_attach: may_attach_with(server, perms),
+                reacts: reacts_with(server, channel, perms),
                 voice_limit: channel.voice_limit,
                 slowmode: channel.slowmode,
-                slowed: server.slowed(channel, me, &server.marks.roles),
+                slowed: slowed_with(channel, perms),
                 timed_out_until: server.my_timeout.as_ref().map(|timeout| timeout.until),
                 category,
                 category_id,
                 request: false,
                 person: None,
-                people: in_voice(snapshot, &channel.id),
-                voice_started: voice_started(snapshot, &channel.id),
-                allowed: room_allowed(server, channel, me),
+                people: voice_members.iter().map(voice_person).collect(),
+                voice_started,
+                allowed: room_allowed_with(me, perms),
                 ringing: vec![],
                 recipients: Vec::new(),
                 call_region: None,
@@ -277,10 +284,10 @@ pub(super) fn server_rooms(
                 voice_limit: None,
                 join_locked: false,
                 read_only: marks.access == Access::Locked,
-                can_attach: server.may_attach(channel, me, &server.marks.roles),
-                reacts: reacts(server, channel, me),
+                can_attach: may_attach_with(server, perms),
+                reacts: reacts_with(server, channel, perms),
                 slowmode: channel.slowmode,
-                slowed: server.slowed(channel, me, &server.marks.roles),
+                slowed: slowed_with(channel, perms),
                 timed_out_until: server.my_timeout.as_ref().map(|timeout| timeout.until),
                 category,
                 category_id,
@@ -313,7 +320,7 @@ pub(super) fn server_rooms(
                 empty: false,
                 preview: None,
                 voice_started: None,
-                allowed: room_allowed(server, channel, me),
+                allowed: room_allowed_with(me, perms),
             }
         });
         channels.push(id);
@@ -388,18 +395,42 @@ pub(super) fn server_rooms(
     (rooms, server)
 }
 
-/// What `me` may do in a server's channel or thread, as its roles, the
-/// channel's overwrites and a timeout say; nothing before the account is
-/// known, as `Application::may` answers then.
-fn room_allowed(
+/// Computes a channel's effective permission bits once when needed.
+fn channel_perms(
     server: &MarkedServer,
     channel: &icebreak_discord_proto::ready::Channel,
     me: &str,
-) -> Permissions {
+) -> u64 {
+    if !server.roles.is_empty() || !me.is_empty() || channel.slowmode > 0 {
+        server.channel_permissions(channel, me, &server.marks.roles)
+    } else {
+        0
+    }
+}
+
+fn may_send_with(server: &MarkedServer, perms: u64) -> bool {
+    server.roles.is_empty() || perms & icebreak_discord_proto::ready::permission::SEND_MESSAGES != 0
+}
+
+fn may_attach_with(server: &MarkedServer, perms: u64) -> bool {
+    server.roles.is_empty() || perms & icebreak_discord_proto::ready::permission::ATTACH_FILES != 0
+}
+
+fn slowed_with(channel: &icebreak_discord_proto::ready::Channel, perms: u64) -> bool {
+    use icebreak_discord_proto::ready::permission::{
+        BYPASS_SLOWMODE, MANAGE_CHANNELS, MANAGE_MESSAGES,
+    };
+    channel.slowmode > 0 && perms & (BYPASS_SLOWMODE | MANAGE_MESSAGES | MANAGE_CHANNELS) == 0
+}
+
+/// What `me` may do in a server's channel or thread, as its roles, the
+/// channel's overwrites and a timeout say; nothing before the account is
+/// known, as `Application::may` answers then.
+fn room_allowed_with(me: &str, perms: u64) -> Permissions {
     if me.is_empty() {
         return Permissions::empty();
     }
-    allowed(server.channel_permissions(channel, me, &server.marks.roles))
+    allowed(perms)
 }
 
 /// What reacting `me` may do in a server's channel or thread, as Discord's
@@ -408,10 +439,24 @@ fn room_allowed(
 /// thread that's locked or that `me` couldn't open again by sending in it;
 /// any reaction with Add Reactions; and else only adding to those already
 /// there.
+#[cfg(test)]
 pub(super) fn reacts(
     server: &MarkedServer,
     channel: &icebreak_discord_proto::ready::Channel,
     me: &str,
+) -> Reacts {
+    let perms = if server.roles.is_empty() {
+        0
+    } else {
+        server.channel_permissions(channel, me, &server.marks.roles)
+    };
+    reacts_with(server, channel, perms)
+}
+
+fn reacts_with(
+    server: &MarkedServer,
+    channel: &icebreak_discord_proto::ready::Channel,
+    perms: u64,
 ) -> Reacts {
     use icebreak_discord_proto::ready::permission::{
         ADD_REACTIONS, ALL, READ_MESSAGE_HISTORY, SEND_MESSAGES, SEND_MESSAGES_IN_THREADS,
@@ -420,7 +465,7 @@ pub(super) fn reacts(
     let permissions = if server.roles.is_empty() {
         ADD_REACTIONS | READ_MESSAGE_HISTORY | SEND_MESSAGES | SEND_MESSAGES_IN_THREADS
     } else {
-        server.channel_permissions(channel, me, &server.marks.roles)
+        perms
     };
     let reopens = SEND_MESSAGES | SEND_MESSAGES_IN_THREADS;
     let shut = channel.thread.as_ref().is_some_and(|thread| {
@@ -471,6 +516,7 @@ pub(super) fn thread_room(
     me: &str,
     premium: u8,
 ) -> ChatRoom {
+    let perms = channel_perms(server, &thread, me);
     ChatRoom {
         id: room_id(&server.id, &thread.id),
         network: Network::Discord,
@@ -489,11 +535,11 @@ pub(super) fn thread_room(
         join_locked: false,
         // Locked, or this account may not write in threads here.
         read_only: thread.marks.access == Access::Locked,
-        can_attach: server.may_attach(&thread, me, &server.marks.roles),
-        reacts: reacts(server, &thread, me),
+        can_attach: may_attach_with(server, perms),
+        reacts: reacts_with(server, &thread, perms),
         voice_limit: None,
         slowmode: thread.slowmode,
-        slowed: server.slowed(&thread, me, &server.marks.roles),
+        slowed: slowed_with(&thread, perms),
         timed_out_until: server.my_timeout.as_ref().map(|timeout| timeout.until),
         category: parent.category.clone(),
         category_id: parent.category_id.clone(),
@@ -523,6 +569,6 @@ pub(super) fn thread_room(
         empty: false,
         preview: None,
         voice_started: None,
-        allowed: room_allowed(server, &thread, me),
+        allowed: room_allowed_with(me, perms),
     }
 }

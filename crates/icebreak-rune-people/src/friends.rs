@@ -76,8 +76,26 @@ fn friends_view(w: &Window, screen: DmScreen) -> El {
         .children(header::menu(w))
 }
 
+pub(crate) fn contains_lower(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let needle = needle_lower.as_bytes();
+        return haystack
+            .as_bytes()
+            .windows(needle.len())
+            .any(|w| w.eq_ignore_ascii_case(needle));
+    }
+    haystack.char_indices().any(|(start, _)| {
+        let mut hay_chars = haystack[start..].chars().flat_map(char::to_lowercase);
+        needle_lower.chars().all(|nc| hay_chars.next() == Some(nc))
+    })
+}
+
 fn matching_friends(state: &AppState, tab: FriendTab, query: &str) -> Rc<[usize]> {
-    let needle = query.trim().to_lowercase();
+    let trimmed = query.trim();
+    let needle = (!trimmed.is_empty()).then(|| trimmed.to_lowercase());
     state
         .discord()
         .friends
@@ -86,7 +104,9 @@ fn matching_friends(state: &AppState, tab: FriendTab, query: &str) -> Rc<[usize]
         .filter(|(_, friend)| {
             let online_ok = tab != FriendTab::Online
                 || !matches!(friend.presence, None | Some(Presence::Offline));
-            let query_ok = needle.is_empty() || friend.name.to_lowercase().contains(&needle);
+            let query_ok = needle
+                .as_deref()
+                .is_none_or(|n| contains_lower(&friend.name, n));
             online_ok && query_ok
         })
         .map(|(i, _)| i)
@@ -94,19 +114,21 @@ fn matching_friends(state: &AppState, tab: FriendTab, query: &str) -> Rc<[usize]
 }
 
 fn matching_blocked(state: &AppState, query: &str) -> Rc<[usize]> {
-    let needle = query.trim().to_lowercase();
+    let trimmed = query.trim();
+    let needle = (!trimmed.is_empty()).then(|| trimmed.to_lowercase());
     state
         .discord()
         .blocked
         .iter()
         .enumerate()
         .filter(|(_, person)| {
-            needle.is_empty()
-                || person.name.to_lowercase().contains(&needle)
-                || person
-                    .username
-                    .as_deref()
-                    .is_some_and(|u| u.to_lowercase().contains(&needle))
+            needle.as_deref().is_none_or(|n| {
+                contains_lower(&person.name, n)
+                    || person
+                        .username
+                        .as_deref()
+                        .is_some_and(|u| contains_lower(u, n))
+            })
         })
         .map(|(i, _)| i)
         .collect()
@@ -158,6 +180,23 @@ pub(crate) fn count_text(look: &Look, label: &str, count: usize) -> El {
         .color(look.text)
 }
 
+#[derive(Clone, Copy)]
+struct FriendFlags {
+    decorations: bool,
+    name_styles: bool,
+    server_tags: bool,
+}
+
+impl FriendFlags {
+    fn read(w: &Window) -> Self {
+        Self {
+            decorations: w.prefs.decorations(),
+            name_styles: w.prefs.name_styles(),
+            server_tags: w.prefs.server_tags(),
+        }
+    }
+}
+
 fn friends_list(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -196,23 +235,22 @@ fn friends_list(w: &Window) -> El {
             };
             text(empty).font(type_::ROW).color(look.muted).padding(16.0)
         } else {
+            let flags = FriendFlags::read(w);
             roster(
                 state.discord().friends.clone(),
                 list,
                 |p| format!("friend/{}", p.id),
-                |w, p| {
+                |flags, p| {
                     [
                         p.avatar.as_deref(),
-                        p.decoration
-                            .as_deref()
-                            .filter(|_| w.prefs.flag("decorations", true)),
+                        p.decoration.as_deref().filter(|_| flags.decorations),
                         p.tag
                             .as_ref()
-                            .filter(|_| w.prefs.flag("server_tags", true))
+                            .filter(|_| flags.server_tags)
                             .and_then(|tag| tag.badge.as_deref()),
                     ]
                 },
-                friend_row,
+                move |w, p| friend_row(w, p, flags),
             )
         };
         (heading, body)
@@ -246,8 +284,8 @@ fn roster<T: 'static>(
     people: std::sync::Arc<[T]>,
     indices: Rc<[usize]>,
     key: fn(&T) -> String,
-    pictures: for<'a> fn(&Window, &'a T) -> [Option<&'a str>; 3],
-    draw: fn(&Window, &T) -> El,
+    pictures: impl Fn(FriendFlags, &T) -> [Option<&str>; 3] + 'static,
+    draw: impl Fn(&Window, &T) -> El + 'static,
 ) -> El {
     let keyed = people.clone();
     let visible = people.clone();
@@ -265,12 +303,13 @@ fn roster<T: 'static>(
         )
         .on_visible_rows(move |w: &mut Window, range| {
             if !w.client.state().preview && !range.is_empty() {
+                let flags = FriendFlags::read(w);
                 let urls = w.missing(
                     indices
                         .get(range)
                         .unwrap_or_default()
                         .iter()
-                        .flat_map(|&i| pictures(w, &visible[i]))
+                        .flat_map(|&i| pictures(flags, &visible[i]))
                         .flatten(),
                 );
                 w.load(urls);
@@ -288,7 +327,7 @@ fn presence_words(presence: Option<Presence>) -> &'static str {
     }
 }
 
-fn friend_row(w: &Window, friend: &Friend) -> El {
+fn friend_row(w: &Window, friend: &Friend, flags: FriendFlags) -> El {
     let look = &w.look;
     let mut face = avatar(
         w,
@@ -298,7 +337,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
         None,
         look.chat,
     );
-    if w.prefs.flag("decorations", true)
+    if flags.decorations
         && let Some(art) = w.icon(friend.decoration.as_deref(), 40., 0.)
     {
         face = el().size(32., 32.).child(face).child(
@@ -308,10 +347,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
     }
     let face =
         icebreak_rune_kit::widgets::with_presence(face, look, 32., friend.presence, look.chat);
-    let style = friend
-        .style
-        .as_ref()
-        .filter(|_| w.prefs.flag("name_styles", true));
+    let style = friend.style.as_ref().filter(|_| flags.name_styles);
     let font = style.map_or(11, |style| style.font);
     let mut name = fonts::name_text(font, &friend.name, type_::NAME)
         .color(look.text)
@@ -322,11 +358,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
         name = crate::members::art::styled(name, style.colors());
     }
     let mut title = row().w_full().items_center().gap(6.).child(name);
-    if let Some(tag) = friend
-        .tag
-        .as_ref()
-        .filter(|_| w.prefs.flag("server_tags", true))
-    {
+    if let Some(tag) = friend.tag.as_ref().filter(|_| flags.server_tags) {
         title = title
             .child(crate::members::art::tag_chip(w, tag).key(format!("friend-tag/{}", friend.id)));
     }

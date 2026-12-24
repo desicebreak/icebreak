@@ -217,6 +217,8 @@ fn map_subrect_to_screen(
 pub(super) struct SurfaceDamageTracker {
     committed: Vec<TrackedSurfaceDraw>,
     latest: Vec<TrackedSurfaceDraw>,
+    scratch_tracked: Vec<TrackedSurfaceDraw>,
+    matched_prev: Vec<bool>,
     committed_mode: Option<(bool, u32, (u32, u32))>,
     latest_mode: Option<(bool, u32, (u32, u32))>,
     committed_flag: AtomicBool,
@@ -231,6 +233,17 @@ impl SurfaceDamageTracker {
     #[inline]
     pub(super) fn mark_committed(&self) {
         self.committed_flag.store(true, Ordering::Relaxed);
+    }
+
+    /// Takes a cleared scratch `Vec<TrackedSurfaceDraw>` preserving capacity across `prepare` calls.
+    #[inline]
+    pub(super) fn take_scratch(&mut self, cap: usize) -> Vec<TrackedSurfaceDraw> {
+        let mut buf = std::mem::take(&mut self.scratch_tracked);
+        buf.clear();
+        if buf.capacity() < cap {
+            buf.reserve(cap - buf.len());
+        }
+        buf
     }
 
     #[inline]
@@ -274,13 +287,16 @@ impl SurfaceDamageTracker {
         edr_headroom: f32,
         viewport: (u32, u32),
     ) -> bool {
-        if std::mem::replace(self.committed_flag.get_mut(), false) {
-            self.committed.clear();
-            self.committed.extend(self.latest.iter().cloned());
+        let recycled = if std::mem::replace(self.committed_flag.get_mut(), false) {
+            let prev_latest = std::mem::replace(&mut self.latest, next_draws);
             self.committed_mode = self.latest_mode;
-        }
+            std::mem::replace(&mut self.committed, prev_latest)
+        } else {
+            std::mem::replace(&mut self.latest, next_draws)
+        };
+        self.scratch_tracked = recycled;
+        self.scratch_tracked.clear();
         let mode = (srgb_blend, edr_headroom.to_bits(), viewport);
-        self.latest = next_draws;
         self.latest_mode = Some(mode);
         self.recompute()
     }
@@ -334,19 +350,20 @@ impl SurfaceDamageTracker {
             }
         }
 
-        let mut matched_prev = vec![false; self.committed.len()];
+        self.matched_prev.clear();
+        self.matched_prev.resize(self.committed.len(), false);
         for (idx, curr) in self.latest.iter().enumerate() {
             let match_idx = if self
                 .committed
                 .get(idx)
-                .is_some_and(|p| !matched_prev[idx] && p.key == curr.key)
+                .is_some_and(|p| !self.matched_prev[idx] && p.key == curr.key)
             {
                 Some(idx)
             } else {
                 self.committed
                     .iter()
                     .enumerate()
-                    .position(|(i, p)| !matched_prev[i] && p.key == curr.key)
+                    .position(|(i, p)| !self.matched_prev[i] && p.key == curr.key)
             };
 
             let Some(pi) = match_idx else {
@@ -357,7 +374,7 @@ impl SurfaceDamageTracker {
                 }
                 continue;
             };
-            matched_prev[pi] = true;
+            self.matched_prev[pi] = true;
             let prev = &self.committed[pi];
 
             // Painter-order index, UI `before_instance` anchor, and enclosing `Kind::Layer` scope
@@ -411,7 +428,7 @@ impl SurfaceDamageTracker {
         }
 
         for (pi, prev) in self.committed.iter().enumerate() {
-            if !matched_prev[pi] {
+            if !self.matched_prev[pi] {
                 scope_forces_whole |= !prev.in_plain_scope;
                 self.changed_befores.push(prev.before_instance);
                 if let Some(ob) = prev.screen_bounds {

@@ -1,5 +1,7 @@
 //! Who is in a call, as the UI lists them.
 
+use std::collections::HashSet;
+
 use icebreak_discord_api::service::Snapshot;
 
 use crate::discord_video::Watching as Cameras;
@@ -22,24 +24,28 @@ pub(super) fn discord_participants(
     own: Option<&icebreak_model::picture::Feed>,
     cameras: &Cameras,
 ) -> Vec<Participant> {
-    let members = snapshot.voice.get(channel).into_iter().flatten();
-    let filming: Vec<u64> = members
-        .clone()
-        .filter(|member| member.video && member.user_id != me)
-        .filter_map(|member| member.user_id.parse().ok())
+    let parsed: Vec<_> = snapshot
+        .voice
+        .get(channel)
+        .into_iter()
+        .flatten()
+        .map(|member| (member, member.user_id.parse::<u64>().ok()))
+        .collect();
+    let filming: HashSet<u64> = parsed
+        .iter()
+        .filter(|(member, _)| member.video && member.user_id != me)
+        .filter_map(|(_, id)| *id)
         .collect();
     cameras.film(&filming);
-    let mut participants: Vec<Participant> = members
-        .map(|member| {
+    let speaking: HashSet<u64> = speaking.iter().copied().collect();
+    let mut participants: Vec<Participant> = parsed
+        .into_iter()
+        .map(|(member, user_id)| {
             let local = member.user_id == me;
             let video = if local {
                 own.cloned()
             } else {
-                member
-                    .user_id
-                    .parse()
-                    .ok()
-                    .and_then(|user| cameras.feed(user))
+                user_id.and_then(|user| cameras.feed(user))
             };
             Participant {
                 id: member.user_id.clone(),
@@ -63,10 +69,7 @@ pub(super) fn discord_participants(
                     && if local {
                         talking && !state.muted
                     } else {
-                        member
-                            .user_id
-                            .parse()
-                            .is_ok_and(|user: u64| speaking.contains(&user))
+                        user_id.is_some_and(|user| speaking.contains(&user))
                     },
                 connected: true,
                 problem: None,

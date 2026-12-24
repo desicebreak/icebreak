@@ -75,7 +75,7 @@ pub fn system(prefs: &Prefs) -> bool {
 /// Whether Discord's bar shows, in Icebreak's own frame or under the desktop's.
 /// The tests lay the window out without it until one asks.
 pub fn discord(prefs: &Prefs) -> bool {
-    prefs.flag("discord_bar", !TESTING)
+    prefs.discord_bar().unwrap_or(!TESTING)
 }
 
 /// Whether the window opens without the desktop's frame, for Icebreak's own.

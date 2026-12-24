@@ -26,9 +26,10 @@ impl Tracker {
                 for state in states {
                     self.voice_state(&server.id, state, event);
                 }
-                for member in data["members"].as_array().into_iter().flatten() {
-                    self.learn_member(&server.id, member);
+                if let Some(members) = data["members"].as_array() {
+                    self.learn_member_batch(&server.id, members);
                 }
+                self.unreads.register_server(&server);
                 self.servers.retain(|known| known.id != server.id);
                 self.servers.push(Arc::new(server));
                 self.sort_servers();
@@ -38,8 +39,7 @@ impl Tracker {
                 let Some(guild) = data["guild_id"].as_str() else {
                     return false;
                 };
-                self.learn_member(guild, data);
-                true
+                self.learn_member(guild, data)
             }
             // A server this account left goes with its GUILD_DELETE.
             Event::GuildMemberRemove => {
@@ -172,12 +172,14 @@ impl Tracker {
                     self.my_pending.remove(id);
                     self.my_member_flags.remove(id);
                 }
-                let before = self.voice.len();
-                self.voice.retain(|(guild, _), _| guild != id);
+                let removed = self.voice.remove(id).map_or(0, |members| members.len());
+                if removed > 0 {
+                    self.voice_gen = self.voice_gen.wrapping_add(1);
+                }
                 tracing::debug!(
                     target: VOICE_PRESENCE,
                     guild = id,
-                    removed = before - self.voice.len(),
+                    removed,
                     "GUILD_DELETE"
                 );
                 true
@@ -196,12 +198,9 @@ impl Tracker {
                         let user = member["user"]["id"].as_str();
                         if let (Some(user), true) = (user, member["presence"].is_object()) {
                             self.platforms(user, &member["presence"]);
-                        }
-                        if member["presence"].is_object()
-                            && user.is_some_and(|user| self.in_private(user))
-                        {
-                            changed |= self.presence(user, &member["presence"])
-                                && self.shows_presence(user);
+                            if self.in_private(user) {
+                                changed |= self.presence_known(user, &member["presence"]);
+                            }
                         }
                     }
                 }
@@ -212,11 +211,12 @@ impl Tracker {
                 let Some(guild) = data["guild_id"].as_str() else {
                     return false;
                 };
+                let mut changed = false;
                 let members = data["members"]
                     .as_array()
                     .or_else(|| data["updated_members"].as_array());
-                for member in members.into_iter().flatten() {
-                    self.learn_member(guild, member);
+                if let Some(members) = members {
+                    changed |= self.learn_member_batch(guild, members);
                 }
                 let states = data["voice_states"]
                     .as_array()
@@ -232,9 +232,11 @@ impl Tracker {
                         .filter_map(|state| state["user_id"].as_str())
                         .collect();
                     self.voice
-                        .keys()
-                        .filter(|(server, user)| server == guild && !listed.contains(user.as_str()))
-                        .map(|(_, user)| user.clone())
+                        .get(guild)
+                        .into_iter()
+                        .flat_map(HashMap::keys)
+                        .filter(|user| !listed.contains(user.as_str()))
+                        .cloned()
                         .collect()
                 } else {
                     Vec::new()
@@ -248,22 +250,21 @@ impl Tracker {
                     event.name()
                 );
                 for state in states {
-                    self.voice_state(guild, state, event);
+                    changed |= self.voice_state(guild, state, event);
                 }
                 let removed = removed.iter().filter_map(Value::as_str);
                 for user in gone.iter().map(String::as_str).chain(removed) {
-                    self.voice_left(guild, user, event);
+                    changed |= self.voice_left(guild, user, event);
                 }
-                true
+                changed
             }
             Event::GuildMembersChunk => {
                 let Some(guild) = data["guild_id"].as_str() else {
                     return false;
                 };
-                for member in data["members"].as_array().into_iter().flatten() {
-                    self.learn_member(guild, member);
-                }
-                true
+                data["members"]
+                    .as_array()
+                    .is_some_and(|members| self.learn_member_batch(guild, members))
             }
             _ => false,
         }

@@ -94,15 +94,15 @@ impl GpuShare {
             return Ok(());
         }
         self.owed = false;
-        let mut data = Vec::new();
-        let keyframe = match self.last.as_ref().expect("a picture") {
+        let mut data = self.pool.checkout();
+        let keyframe = data.write_with(|buf| match self.last.as_ref().expect("a picture") {
             Last::Gpu(buffer, _) => {
                 let frame = GpuFrame::Dmabuf(DmabufFrame {
                     buffer: buffer.clone(),
                     orientation: Orientation::default(),
                     hold: Hold::none(),
                 });
-                encoder.encode(&frame, keyframe, &mut data)?
+                encoder.encode(&frame, keyframe, buf)
             }
             Last::Memory(frame) => {
                 let picture = Shared {
@@ -112,9 +112,9 @@ impl GpuShare {
                     stride: frame.stride,
                     bytes: frame.bytes(),
                 };
-                encoder.encode_shared(&picture, keyframe, &mut data)?
+                encoder.encode_shared(&picture, keyframe, buf)
             }
-        };
+        })?;
         if self.sent.is_none() {
             let after_ms = self.sink.started.elapsed().as_millis() as u64;
             tracing::info!(
@@ -127,7 +127,7 @@ impl GpuShare {
         let pts = self.sink.started.elapsed().as_micros() as u64 * encode::CLOCK / 1_000_000;
         video.sender.send_at(
             stream_connection::Frame {
-                data: data.into(),
+                data,
                 codec,
                 timestamp: pts as u32,
                 keyframe,

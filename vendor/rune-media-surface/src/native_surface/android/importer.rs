@@ -202,7 +202,7 @@ impl Importer {
                         Some(acquire::import_sync_file_semaphore(&self.device, acq.dup_fd()?)?);
                 }
                 fence::WaitStrategy::DeferOffThread => {
-                    return Ok(fence::ImportStep::Deferred(acquire::make_wait_step(acq.dup_fd()?)));
+                    return Ok(fence::ImportStep::DeferredFd(acq.dup_fd()?));
                 }
             }
         }

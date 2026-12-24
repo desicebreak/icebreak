@@ -64,6 +64,7 @@ pub(super) async fn receive_stream(
             let ended: Result<()> = async {
                 loop {
                     let mut lost = false;
+                    let mut loop_now: Option<std::time::Instant> = None;
                     tokio::select! {
                         _ = &mut stopped => {
                             let _ = connection.ws.close(None).await;
@@ -130,6 +131,7 @@ pub(super) async fn receive_stream(
                         length = connection.udp.recv(&mut datagram) => {
                             let packet = &mut datagram[..length?];
                             let arrived = std::time::Instant::now();
+                            loop_now = Some(arrived);
                             received.packets += 1;
                             if rtp::is_rtcp(packet) {
                                 received.rtcp += 1;
@@ -152,17 +154,18 @@ pub(super) async fn receive_stream(
                                 received.unopened += 1;
                                 continue;
                             };
-                            // Every numbered packet counts for the path, whatever it carries.
-                            received.extensions |= rtp::extension_ids(plain);
-                            if let Some(sequence) = rtp::transport_sequence(plain) {
-                                arrivals.arrived(sequence, arrived);
-                                received.numbered += 1;
-                                numbered_ssrc = plain.get(8..12).map(|ssrc| u32::from_be_bytes([ssrc[0], ssrc[1], ssrc[2], ssrc[3]]));
-                            }
-                            let Some(packet) = rtp::parse(plain) else {
+                            let Some(parsed) = rtp::parse_full(plain) else {
                                 received.unparsed += 1;
                                 continue;
                             };
+                            // Every numbered packet counts for the path, whatever it carries.
+                            received.extensions |= parsed.extensions;
+                            if let Some(sequence) = parsed.transport_sequence {
+                                arrivals.arrived(sequence, arrived);
+                                received.numbered += 1;
+                                numbered_ssrc = Some(parsed.packet.ssrc);
+                            }
+                            let packet = parsed.packet;
                             received.payload_types.insert(packet.payload_type);
                             if received.ssrcs.len() < 64 {
                                 received.ssrcs.insert(packet.ssrc);
@@ -176,77 +179,99 @@ pub(super) async fn receive_stream(
                                         sequence: packet.sequence,
                                         timestamp: packet.timestamp,
                                         ssrc: packet.ssrc,
-                                        arrived: std::time::Instant::now(),
+                                        arrived,
                                     })),
                                     None => received.unheard += 1,
                                 }
                                 continue;
                             }
-                            let held = if streamer.rtx.is_some() && Some(packet.ssrc) == streamer.rtx {
-                                received.resent += 1;
-                                match streamer.video.and_then(|video| rtp::Held::unwrap_rtx(&packet, video)) {
-                                    Some(held) => held,
-                                    None => {
-                                        received.padding += 1;
-                                        continue;
+                            let resent = streamer.rtx.is_some() && Some(packet.ssrc) == streamer.rtx;
+                            if !resent {
+                                let Some(codec) = streamer.codec(&packet) else {
+                                    received.other += 1;
+                                    continue;
+                                };
+                                received.video += 1;
+                                received.video_bytes += packet.payload.len() as u64;
+                                streamer.video.get_or_insert(packet.ssrc);
+                                if incoming.len() >= MAX_SSRCS && !incoming.contains_key(&packet.ssrc) {
+                                    received.other += 1;
+                                    continue;
+                                }
+                                let video = incoming.entry(packet.ssrc).or_insert_with(|| Video::new(codec));
+                                if !packet.payload.is_empty()
+                                    && (video.started || !video.reorder.before_start(packet.sequence))
+                                    && let Some(arrival) = video.reorder.try_take_in_order(packet.sequence)
+                                {
+                                    if matches!(arrival, rtp::Arrival::Recovered) {
+                                        received.reordered += 1;
+                                    }
+                                    if video.assembler.codec() != codec {
+                                        video.assembler = rtp::Assembler::new(codec);
+                                    }
+                                    let pushed = video.push(&packet);
+                                    lost |= deliver_pushed(
+                                        &mut connection.dave,
+                                        streamer_id,
+                                        packet.ssrc,
+                                        codec,
+                                        video,
+                                        pushed,
+                                        &frames,
+                                        &mut received,
+                                    );
+                                } else {
+                                    let held = rtp::Held::new(&packet);
+                                    match video.insert(held, codec, false, arrived) {
+                                        rtp::Arrival::New => {}
+                                        rtp::Arrival::Recovered => received.reordered += 1,
+                                        rtp::Arrival::Late => received.late += 1,
                                     }
                                 }
                             } else {
-                                rtp::Held::new(&packet)
-                            };
-                            let Some(codec) = streamer.codec(&held.packet()) else {
-                                received.other += 1;
-                                continue;
-                            };
-                            received.video += 1;
-                            received.video_bytes += packet.payload.len() as u64;
-                            streamer.video.get_or_insert(held.ssrc);
-                            // Packets can name any SSRC: past a few, a new one isn't
-                            // given buffers of its own.
-                            if incoming.len() >= MAX_SSRCS && !incoming.contains_key(&held.ssrc) {
-                                received.other += 1;
-                                continue;
-                            }
-                            let video = incoming.entry(held.ssrc).or_insert_with(|| Video::new(codec));
-                            let resent = Some(packet.ssrc) == streamer.rtx;
-                            match video.insert(held, codec, resent, std::time::Instant::now()) {
-                                rtp::Arrival::New if !resent => {}
-                                rtp::Arrival::New | rtp::Arrival::Recovered if resent => received.recovered += 1,
-                                rtp::Arrival::New | rtp::Arrival::Recovered => received.reordered += 1,
-                                rtp::Arrival::Late => received.late += 1,
+                                received.resent += 1;
+                                let Some(held) = streamer.video.and_then(|video| rtp::Held::unwrap_rtx(&packet, video)) else {
+                                    received.padding += 1;
+                                    continue;
+                                };
+                                let Some(codec) = streamer.codec(&held.packet()) else {
+                                    received.other += 1;
+                                    continue;
+                                };
+                                received.video += 1;
+                                received.video_bytes += packet.payload.len() as u64;
+                                streamer.video.get_or_insert(held.ssrc);
+                                // Packets can name any SSRC: past a few, a new one isn't
+                                // given buffers of its own.
+                                if incoming.len() >= MAX_SSRCS && !incoming.contains_key(&held.ssrc) {
+                                    received.other += 1;
+                                    continue;
+                                }
+                                let video = incoming.entry(held.ssrc).or_insert_with(|| Video::new(codec));
+                                match video.insert(held, codec, true, arrived) {
+                                    rtp::Arrival::New | rtp::Arrival::Recovered => received.recovered += 1,
+                                    rtp::Arrival::Late => received.late += 1,
+                                }
                             }
                         }
                     }
-                    let now = std::time::Instant::now();
+                    let now = loop_now.unwrap_or_else(std::time::Instant::now);
                     for (&ssrc, video) in &mut incoming {
                         let codec = video.assembler.codec();
                         let (ready, skipped) = video.reorder.ready(now);
                         received.given_up += skipped;
                         for held in ready {
                             let pushed = video.push(&held.packet());
-                            lost |= pushed.lost;
-                            let Some(frame) = pushed.frame else { continue };
-                            received.frames += 1;
-                            let Some(data) = connection.dave.decrypt(streamer_id, frame.data) else {
-                                received.unreadable += 1;
-                                continue;
-                            };
-                            received.decoded += 1;
-                            let frame = ReceivedFrame {
-                                codec,
-                                data,
-                                keyframe: frame.keyframe,
-                                timestamp: frame.timestamp,
+                            lost |= deliver_pushed(
+                                &mut connection.dave,
+                                streamer_id,
                                 ssrc,
-                                orientation: video.orientation,
-                            };
-                            if let Err(channel::TrySendError::Full(_)) = frames.try_send(frame) {
-                                // The decoder is behind; the frames after this one
-                                // need it, so wait for a keyframe.
-                                received.behind += 1;
-                                video.assembler.wait_for_keyframe();
-                                lost = true;
-                            }
+                                codec,
+                                video,
+                                pushed,
+                                &frames,
+                                &mut received,
+                            );
                         }
                         let missing = video.reorder.to_ask(now);
                         if !missing.is_empty() {
@@ -295,4 +320,45 @@ pub(super) async fn receive_stream(
         // The new connection's first frame to decode is a keyframe.
         shared.keyframe.store(true, Ordering::Relaxed);
     }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "shares frame delivery between fast and reorder paths"
+)]
+fn deliver_pushed(
+    dave: &mut crate::dave::Dave,
+    streamer_id: u64,
+    ssrc: u32,
+    codec: rtp::Codec,
+    video: &mut Video,
+    pushed: rtp::Pushed,
+    frames: &channel::SyncSender<ReceivedFrame>,
+    received: &mut Received,
+) -> bool {
+    let mut lost = pushed.lost;
+    let Some(frame) = pushed.frame else {
+        return lost;
+    };
+    received.frames += 1;
+    let Some(data) = dave.decrypt(streamer_id, frame.data) else {
+        received.unreadable += 1;
+        return lost;
+    };
+    received.decoded += 1;
+    let frame = ReceivedFrame {
+        codec,
+        data,
+        keyframe: frame.keyframe,
+        timestamp: frame.timestamp,
+        ssrc,
+        orientation: video.orientation,
+    };
+    if let Err(channel::TrySendError::Full(_)) = frames.try_send(frame) {
+        // The decoder is behind; the frames after this one need it, so wait for a keyframe.
+        received.behind += 1;
+        video.assembler.wait_for_keyframe();
+        lost = true;
+    }
+    lost
 }

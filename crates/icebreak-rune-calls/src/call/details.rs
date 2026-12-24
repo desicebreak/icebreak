@@ -66,12 +66,19 @@ pub fn measured(w: &Window) -> bool {
     voice.active() && voice.link.is_some() && super::ready(voice)
 }
 
+const REFRESH_EVERY: Duration = Duration::from_secs(1);
+
+thread_local! {
+    static LAST_READ: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+}
+
 /// The details read again from the call, while they show.
 pub fn read_link(w: &mut Window) {
     let shown = w.areas.calls.popup == Some(Popup::Link);
     w.areas.calls.details.stats = shown
         .then(|| w.client.state().voice.link.as_ref().map(|link| link.read()))
         .flatten();
+    LAST_READ.with(|last| last.set(shown.then(Instant::now)));
 }
 
 /// Each frame: the details read again each second while they show, and
@@ -80,21 +87,38 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let mut changed = false;
     if w.areas.calls.popup == Some(Popup::Link) {
         if measured(w) {
-            read_link(w);
-            tx.wake_after_key(SECOND, Duration::from_secs(1));
-            changed = true;
+            let now = Instant::now();
+            let last = LAST_READ.with(|cell| cell.get());
+            let due = w.areas.calls.details.stats.is_none()
+                || last.is_none_or(|at| now.saturating_duration_since(at) >= REFRESH_EVERY);
+            if due {
+                let next = w.client.state().voice.link.as_ref().map(|link| link.read());
+                if next != w.areas.calls.details.stats {
+                    w.areas.calls.details.stats = next;
+                    changed = true;
+                }
+                LAST_READ.with(|cell| cell.set(Some(now)));
+                tx.wake_after_key(SECOND, REFRESH_EVERY);
+            } else if let Some(at) = last {
+                let remaining = REFRESH_EVERY.saturating_sub(now.saturating_duration_since(at));
+                tx.wake_after_key(SECOND, remaining);
+            }
         } else {
             super::popups::close(w);
+            LAST_READ.with(|cell| cell.set(None));
             changed = true;
         }
+    } else if LAST_READ.with(|cell| cell.get().is_some()) {
+        LAST_READ.with(|cell| cell.set(None));
     }
     let details = &mut w.areas.calls.details;
     if let Some(at) = details.copied {
-        if at.elapsed() >= COPIED_FOR {
+        let elapsed = at.elapsed();
+        if elapsed >= COPIED_FOR {
             details.copied = None;
             changed = true;
         } else {
-            tx.wake_after_key(SECOND, COPIED_FOR);
+            tx.wake_after_key(SECOND, COPIED_FOR.saturating_sub(elapsed));
         }
     }
     changed

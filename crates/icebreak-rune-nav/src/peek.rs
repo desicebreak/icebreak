@@ -47,7 +47,7 @@ fn alt_only(mods: Mods) -> bool {
 /// `item`, a sidebar room's row, hearing the pointer: a room it rests on
 /// loads ahead of a click, and with the setting on it can be peeked at.
 pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
-    let enabled = w.prefs.flag("peek_channels", false);
+    let enabled = w.prefs.peek_channels();
     // Row actions also use this pointer state with peeking off.
     let item = item.on_hover_change(move |w: &mut Window, over: bool, tx: &mut Tx| {
         let peek = &mut w.areas.server_admin.peek;
@@ -110,7 +110,7 @@ impl WindowPeek for Window {
 
     fn peek_wanted(&self) -> Option<String> {
         let peek = &self.areas.server_admin.peek;
-        if !peek.alt || !self.around.focused || !self.prefs.flag("peek_channels", false) {
+        if !peek.alt || !self.around.focused || !self.prefs.peek_channels() {
             return None;
         }
         let id = peek.row.as_deref()?;

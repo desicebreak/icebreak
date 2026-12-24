@@ -504,33 +504,30 @@ unsafe fn picture(state: &State, buffer: *mut pw::sys::pw_buffer) -> Option<Pict
     });
     if first.type_ == spa_sys::SPA_DATA_DmaBuf {
         let modifier = format.modifier?;
-        let planes: Vec<(i64, u32, i32)> = datas
-            .iter()
-            // SAFETY: as above.
-            .map(|data| unsafe { (data.fd, (*data.chunk).offset, (*data.chunk).stride) })
-            .collect();
         let same = known.as_ref().is_some_and(|known| {
             known.color == state.color
-                && known.planes.len() == planes.len()
-                && known
-                    .planes
-                    .iter()
-                    .zip(&planes)
-                    .all(|(plane, (_, offset, stride))| {
-                        plane.offset == *offset && plane.stride as i32 == *stride
-                    })
+                && known.planes.len() == datas.len()
+                && known.planes.iter().zip(datas).all(|(plane, data)| {
+                    // SAFETY: every data in a dequeued spa_buffer has a valid chunk.
+                    let chunk = unsafe { &*data.chunk };
+                    plane.offset == chunk.offset && plane.stride as i32 == chunk.stride
+                })
         });
         if !same {
-            let planes = planes
+            let planes = datas
                 .iter()
-                .map(|&(fd, offset, stride)| {
-                    // SAFETY: the compositor's file, open while the buffer is
-                    // the stream's; the copy is the capture's own.
-                    let fd = unsafe { BorrowedFd::borrow_raw(fd as i32) }.try_clone_to_owned()?;
+                .map(|data| {
+                    // SAFETY: as above; the compositor's file is open while
+                    // the buffer is the stream's, and the copy is the capture's own.
+                    let chunk = unsafe { &*data.chunk };
+                    // SAFETY: PipeWire owns this DMA-BUF fd for the duration of the buffer borrow,
+                    // and `try_clone_to_owned` duplicates it immediately without taking ownership.
+                    let fd =
+                        unsafe { BorrowedFd::borrow_raw(data.fd as i32) }.try_clone_to_owned()?;
                     Ok(DmabufPlane {
                         fd,
-                        offset,
-                        stride: stride as u32,
+                        offset: chunk.offset,
+                        stride: chunk.stride as u32,
                         modifier,
                     })
                 })

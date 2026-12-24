@@ -17,8 +17,10 @@
 //! OBU headers, which an encrypted AV1 frame keeps none of, and LiveKit's
 //! cryptor names no clear bytes for H265.
 
+use std::borrow::Cow;
+
 use super::sps::{self, Bits};
-use super::{EncryptionState, FrameEncryptor, IV_LENGTH, KeyRing, TRAILER, open};
+use super::{EncryptionState, FrameEncryptor, IV_LENGTH, KeyRing, TRAILER, open_into};
 use crate::video::VideoCodec;
 
 /// H264's coded slices: an IDR picture's, and any other's.
@@ -37,24 +39,31 @@ pub(crate) fn encrypts(codec: VideoCodec) -> bool {
 }
 
 impl FrameEncryptor {
-    /// Encrypts an H264 frame sent at RTP time `timestamp`, as LiveKit's
-    /// cryptor does: in the clear up to the first slice's header and a byte
-    /// more, and everything after escaped as RBSP. `MissingKey` while
+    /// Encrypts an H264 frame sent at RTP time `timestamp` into `sealed`, as
+    /// LiveKit's cryptor does: in the clear up to the first slice's header and
+    /// a byte more, and everything after escaped as RBSP. `MissingKey` while
     /// there's no key, `EncryptionFailed` for a codec this side doesn't
     /// encrypt or a frame without a slice: the frame is dropped, not sent in
     /// the clear.
-    pub(crate) fn encrypt_video(
+    pub(crate) fn encrypt_video_into(
         &self,
         keys: &KeyRing,
         codec: VideoCodec,
         timestamp: u32,
         frame: &[u8],
-    ) -> Result<Vec<u8>, EncryptionState> {
+        sealed: &mut Vec<u8>,
+        escape_positions: &mut Vec<usize>,
+    ) -> Result<(), EncryptionState> {
         if !encrypts(codec) {
             return Err(EncryptionState::EncryptionFailed);
         }
-        let frame = &as_received(frame).ok_or(EncryptionState::EncryptionFailed)?;
-        let clear = h264_clear_bytes(frame);
+        let (frame, clear) =
+            as_received_with_clear(frame).ok_or(EncryptionState::EncryptionFailed)?;
+        if clear > frame.len() {
+            return Err(EncryptionState::EncryptionFailed);
+        }
+        let index = keys.local_index();
+        let key = keys.local_key(index).ok_or(EncryptionState::MissingKey)?;
         // An IV must leave the frame readable: receivers read the IV and
         // trailer at the frame's end before they unescape, so they must come
         // out of escaping as they went in, and no start code may straddle
@@ -65,6 +74,11 @@ impl FrameEncryptor {
         // Receivers take any IV, so a random one is tried until all hold:
         // about two for a keyframe, one for anything else.
         let header = slice_header(&frame[clear - 1..]);
+        let needed = frame.len() + super::TAG + TRAILER + frame.len() / 64;
+        sealed.clear();
+        if sealed.capacity() < needed {
+            sealed.reserve(needed);
+        }
         let mut readable = None;
         for attempt in 0..SEAL_ATTEMPTS {
             let iv = if attempt == 0 {
@@ -74,32 +88,80 @@ impl FrameEncryptor {
                 iv.copy_from_slice(&uuid::Uuid::new_v4().as_bytes()[..IV_LENGTH]);
                 iv
             };
-            let sealed = self.seal(keys, frame, clear, iv)?;
-            let escaped = escape(&sealed[clear..]);
-            if escaped[escaped.len() - TRAILER..] != sealed[sealed.len() - TRAILER..] {
+            self.seal_into_with_key(&key, index, &frame, clear, iv, sealed)?;
+            if !find_escape_positions(&sealed[clear..], escape_positions) {
                 continue;
             }
-            let mut out = Vec::with_capacity(clear + escaped.len());
-            out.extend_from_slice(&sealed[..clear]);
-            out.extend_from_slice(&escaped);
-            if out[clear - 2..(clear + 2).min(out.len())]
+            // Escaping never inserts 03 before index 2 of ciphertext, so
+            // `sealed[clear - 2..clear + 2]` matches the escaped output.
+            if sealed[clear - 2..(clear + 2).min(sealed.len())]
                 .windows(3)
                 .any(|window| window == [0, 0, 1])
             {
                 continue;
             }
-            if slice_header(&out[clear - 1..]) == header {
-                return Ok(out);
+            let header_matches =
+                preview_slice_header(sealed[clear - 1], &sealed[clear..]) == header;
+            if !header_matches && readable.is_some() {
+                continue;
             }
-            readable = Some(out);
+            escape_in_place(sealed, clear, escape_positions);
+            if header_matches {
+                return Ok(());
+            }
+            readable = Some(std::mem::take(sealed));
         }
-        readable.ok_or(EncryptionState::EncryptionFailed)
+        match readable {
+            Some(buf) => {
+                *sealed = buf;
+                Ok(())
+            }
+            None => Err(EncryptionState::EncryptionFailed),
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn encrypt_video(
+        &self,
+        keys: &KeyRing,
+        codec: VideoCodec,
+        timestamp: u32,
+        frame: &[u8],
+    ) -> Result<Vec<u8>, EncryptionState> {
+        let mut sealed = Vec::new();
+        let mut escape_positions = Vec::new();
+        self.encrypt_video_into(
+            keys,
+            codec,
+            timestamp,
+            frame,
+            &mut sealed,
+            &mut escape_positions,
+        )?;
+        Ok(sealed)
     }
 }
 
-/// Decrypts a video frame from `identity`, failing as `decrypt_audio`
-/// does. LiveKit's cryptor names no clear bytes for H265, so encrypted H265
-/// isn't decrypted.
+/// Decrypts a video frame from `identity` in place into `out`, failing as
+/// `decrypt_audio` does. LiveKit's cryptor names no clear bytes for H265, so
+/// encrypted H265 isn't decrypted.
+pub(crate) fn decrypt_video_into(
+    keys: &KeyRing,
+    identity: &str,
+    codec: VideoCodec,
+    keyframe: bool,
+    frame: &[u8],
+    out: &mut Vec<u8>,
+) -> Result<(), EncryptionState> {
+    match codec {
+        VideoCodec::H264 => open_into(keys, identity, frame, h264_clear_bytes(frame), true, out),
+        VideoCodec::Av1 => open_into(keys, identity, frame, 0, false, out),
+        VideoCodec::Vp8 => open_into(keys, identity, frame, vp8_clear_bytes(keyframe), false, out),
+        VideoCodec::H265 => Err(EncryptionState::DecryptionFailed),
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn decrypt_video(
     keys: &KeyRing,
     identity: &str,
@@ -107,12 +169,9 @@ pub(crate) fn decrypt_video(
     keyframe: bool,
     frame: &[u8],
 ) -> Result<Vec<u8>, EncryptionState> {
-    match codec {
-        VideoCodec::H264 => open(keys, identity, frame, h264_clear_bytes(frame), true),
-        VideoCodec::Av1 => open(keys, identity, frame, 0, false),
-        VideoCodec::Vp8 => open(keys, identity, frame, vp8_clear_bytes(keyframe), false),
-        VideoCodec::H265 => Err(EncryptionState::DecryptionFailed),
-    }
+    let mut out = Vec::new();
+    decrypt_video_into(keys, identity, codec, keyframe, frame, &mut out)?;
+    Ok(out)
 }
 
 /// The bytes a VP8 frame keeps in the clear, as libwebrtc's cryptor does.
@@ -121,59 +180,113 @@ fn vp8_clear_bytes(keyframe: bool) -> usize {
 }
 
 /// An H264 frame as a depacketizer gives it back, up to its first slice and
-/// as it is from there: each NAL unit after a four-byte start code, any
-/// zeros before the start code gone, delimiters dropped, the SPS as
-/// libwebrtc's leaves it. `None` for a frame
-/// without a slice.
-fn as_received(frame: &[u8]) -> Option<Vec<u8>> {
-    let mut out = Vec::with_capacity(frame.len() + 16);
-    for (start, end) in nal_units(frame) {
-        let Some(&header) = frame.get(start).filter(|_| start < end) else {
-            continue;
-        };
-        let kind = header & 0x1F;
-        if kind == H264_DELIMITER {
-            continue;
-        }
-        out.extend_from_slice(&START_CODE);
-        if H264_SLICES.contains(&kind) {
-            out.extend_from_slice(&frame[start..]);
-            return Some(out);
-        }
-        let unit = &frame[start..end];
-        match (kind == H264_SPS)
-            .then(|| sps::as_libwebrtc_reads(unit))
-            .flatten()
-        {
-            Some(rewritten) => out.extend_from_slice(&rewritten),
-            None => out.extend_from_slice(unit),
-        }
-    }
-    None
-}
+/// as it is from there, paired with the offset past its clear bytes: each NAL
+/// unit after a four-byte start code, any zeros before the start code gone,
+/// delimiters dropped, the SPS as libwebrtc's leaves it. Borrows `frame`
+/// without copying when it already has that form. `None` for a frame without
+/// a slice.
+fn as_received_with_clear(frame: &[u8]) -> Option<(Cow<'_, [u8]>, usize)> {
+    let mut out: Option<Vec<u8>> = None;
+    let mut zeros = 0usize;
+    let mut unit_start: Option<usize> = None;
+    let mut unit_code_start = 0usize;
+    let mut unit_zeros = 0usize;
+    let mut prev_end = 0usize;
 
-/// Each NAL unit's payload, from its header to the zeros of the next start
-/// code, as str0m's packetizer splits a frame.
-fn nal_units(frame: &[u8]) -> Vec<(usize, usize)> {
-    let mut units = Vec::new();
-    let (mut zeros, mut start) = (0, None);
     for (at, &byte) in frame.iter().enumerate() {
         if byte == 0 {
             zeros += 1;
             continue;
         }
         if byte == 1 && zeros >= 2 {
-            if let Some(start) = start {
-                units.push((start, at - zeros));
+            let code_start = at - zeros;
+            if let Some(start) = unit_start {
+                flush_non_slice(
+                    frame,
+                    start,
+                    code_start,
+                    unit_code_start,
+                    unit_zeros,
+                    &mut prev_end,
+                    &mut out,
+                );
             }
-            start = Some(at + 1);
+            if let Some(&header) = frame.get(at + 1)
+                && H264_SLICES.contains(&(header & 0x1F))
+            {
+                let start = at + 1;
+                let exact = out.is_none() && code_start == prev_end && zeros == 3;
+                if let Some(mut buf) = out {
+                    let slice_start = buf.len() + START_CODE.len();
+                    buf.extend_from_slice(&START_CODE);
+                    buf.extend_from_slice(&frame[start..]);
+                    return Some((Cow::Owned(buf), slice_start + 2));
+                }
+                if exact {
+                    return Some((Cow::Borrowed(frame), start + 2));
+                }
+                let mut buf = Vec::with_capacity(frame.len() + 16);
+                buf.extend_from_slice(&frame[..prev_end]);
+                let slice_start = buf.len() + START_CODE.len();
+                buf.extend_from_slice(&START_CODE);
+                buf.extend_from_slice(&frame[start..]);
+                return Some((Cow::Owned(buf), slice_start + 2));
+            }
+            unit_start = Some(at + 1);
+            unit_code_start = code_start;
+            unit_zeros = zeros;
         }
         zeros = 0;
     }
-    if let Some(start) = start {
-        units.push((start, frame.len()));
+    None
+}
+
+fn flush_non_slice(
+    frame: &[u8],
+    start: usize,
+    end: usize,
+    code_start: usize,
+    code_zeros: usize,
+    prev_end: &mut usize,
+    out: &mut Option<Vec<u8>>,
+) {
+    let Some(&header) = frame.get(start).filter(|_| start < end) else {
+        if out.is_none() {
+            out.replace(frame[..*prev_end].to_vec());
+        }
+        return;
+    };
+    let kind = header & 0x1F;
+    if kind == H264_DELIMITER {
+        if out.is_none() {
+            out.replace(frame[..*prev_end].to_vec());
+        }
+        return;
     }
-    units
+    let exact = out.is_none() && code_start == *prev_end && code_zeros == 3;
+    let unit = &frame[start..end];
+    let rewritten = (kind == H264_SPS)
+        .then(|| sps::as_libwebrtc_reads(unit))
+        .flatten();
+    if exact && rewritten.is_none() {
+        *prev_end = end;
+        return;
+    }
+    let buf = out.get_or_insert_with(|| {
+        let mut buf = Vec::with_capacity(frame.len() + 16);
+        buf.extend_from_slice(&frame[..*prev_end]);
+        buf
+    });
+    buf.extend_from_slice(&START_CODE);
+    match rewritten {
+        Some(rewritten) => buf.extend_from_slice(&rewritten),
+        None => buf.extend_from_slice(unit),
+    }
+}
+
+#[cfg(test)]
+fn as_received(frame: &[u8]) -> Option<Vec<u8>> {
+    as_received_with_clear(frame).map(|(frame, _)| frame.into_owned())
 }
 
 /// The first slice NAL unit's payload offset plus two, or nothing if the
@@ -198,13 +311,108 @@ fn nal_payloads(frame: &[u8]) -> impl Iterator<Item = usize> + '_ {
 /// past its NAL header: `first_mb_in_slice`, `slice_type` and
 /// `pic_parameter_set_id`.
 fn slice_header(data: &[u8]) -> Option<[u32; 3]> {
-    let rbsp = unescape(&data[..data.len().min(16)]);
-    let mut bits = Bits::new(&rbsp);
+    let src = &data[..data.len().min(16)];
+    let mut rbsp = [0u8; 16];
+    let mut len = 0;
+    let mut at = 0;
+    while at < src.len() {
+        if src.len() - at >= 3 && src[at] == 0 && src[at + 1] == 0 && src[at + 2] == 3 {
+            rbsp[len] = 0;
+            rbsp[len + 1] = 0;
+            len += 2;
+            at += 3;
+        } else {
+            rbsp[len] = src[at];
+            len += 1;
+            at += 1;
+        }
+    }
+    let mut bits = Bits::new(&rbsp[..len]);
     Some([bits.golomb()?, bits.golomb()?, bits.golomb()?])
 }
 
-/// `data` escaped as RBSP: `03` after any two zeros that a byte up to
-/// `03` follows, so no start code appears in it.
+/// Evaluates [`slice_header`] on `[clear_tail] ++ escape(ciphertext)` using a
+/// 16-byte stack buffer, avoiding full-frame escaping before checking the IV.
+fn preview_slice_header(clear_tail: u8, ciphertext: &[u8]) -> Option<[u32; 3]> {
+    let mut preview = [0u8; 16];
+    preview[0] = clear_tail;
+    let mut len = 1;
+    let mut zeros = 0usize;
+    for &byte in ciphertext {
+        if zeros >= 2 && byte <= 3 {
+            if len == preview.len() {
+                break;
+            }
+            preview[len] = 3;
+            len += 1;
+            zeros = 0;
+        }
+        if len == preview.len() {
+            break;
+        }
+        preview[len] = byte;
+        len += 1;
+        zeros = if byte == 0 { zeros + 1 } else { 0 };
+    }
+    slice_header(&preview[..len])
+}
+
+/// Finds every index in `data` where RBSP escaping must insert `03`. Returns
+/// `false` if any insertion would fall inside the trailing [`TRAILER`] bytes.
+fn find_escape_positions(data: &[u8], positions: &mut Vec<usize>) -> bool {
+    positions.clear();
+    let trailer_start = data.len() - TRAILER;
+    let mut zeros = 0usize;
+    for (at, &byte) in data.iter().enumerate() {
+        if zeros >= 2 && byte <= 3 {
+            if at > trailer_start {
+                return false;
+            }
+            positions.push(at);
+            zeros = 0;
+        }
+        zeros = if byte == 0 { zeros + 1 } else { 0 };
+    }
+    true
+}
+
+/// Inserts `03` at each offset in `positions` (relative to `clear`) in place.
+fn escape_in_place(sealed: &mut Vec<u8>, clear: usize, positions: &[usize]) {
+    if positions.is_empty() {
+        return;
+    }
+    let old_len = sealed.len();
+    let extra = positions.len();
+    sealed.resize(old_len + extra, 0);
+    let mut src_end = old_len;
+    let mut dst_end = old_len + extra;
+    for &pos in positions.iter().rev() {
+        let abs = clear + pos;
+        let chunk_len = src_end - abs;
+        dst_end -= chunk_len;
+        sealed.copy_within(abs..src_end, dst_end);
+        dst_end -= 1;
+        sealed[dst_end] = 3;
+        src_end = abs;
+    }
+}
+
+/// Appends `data` to `out` with each emulation prevention byte removed.
+pub(super) fn unescape_into(data: &[u8], out: &mut Vec<u8>) {
+    let mut copied = 0;
+    let mut at = 0;
+    while at + 3 <= data.len() {
+        if data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 3 {
+            out.extend_from_slice(&data[copied..at + 2]);
+            at += 3;
+            copied = at;
+        } else {
+            at += 1;
+        }
+    }
+    out.extend_from_slice(&data[copied..]);
+}
+
 pub(super) fn escape(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len() + data.len() / 64);
     let mut zeros = 0;
@@ -219,24 +427,14 @@ pub(super) fn escape(data: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Whether `data` holds an emulation prevention sequence, `00 00 03`.
-pub(super) fn needs_unescaping(data: &[u8]) -> bool {
+#[cfg(test)]
+fn needs_unescaping(data: &[u8]) -> bool {
     data.windows(3).any(|window| window == [0, 0, 3])
 }
 
-/// `data` with each emulation prevention byte taken out.
 pub(super) fn unescape(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
-    let mut at = 0;
-    while at < data.len() {
-        if data.len() - at >= 3 && data[at] == 0 && data[at + 1] == 0 && data[at + 2] == 3 {
-            out.extend_from_slice(&[0, 0]);
-            at += 3;
-        } else {
-            out.push(data[at]);
-            at += 1;
-        }
-    }
+    unescape_into(data, &mut out);
     out
 }
 

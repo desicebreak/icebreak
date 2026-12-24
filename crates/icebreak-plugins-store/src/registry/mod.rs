@@ -162,6 +162,14 @@ pub struct Summary {
     /// Whether an enabled plugin changes or stops outgoing messages, which is
     /// the only reason the send path has to wait for anything.
     pub intercepts: bool,
+    /// Whether an enabled plugin intercepts message edits.
+    pub intercepts_edits: bool,
+    /// Whether an enabled plugin intercepts typing indicators.
+    pub intercepts_typing: bool,
+    /// Whether an enabled plugin intercepts attachment uploads.
+    pub intercepts_uploads: bool,
+    /// Whether an enabled plugin ranks the quick switcher.
+    pub ranks_switcher: bool,
     /// Whether an enabled plugin draws under messages, which is the only
     /// reason a row asks anyone anything when it comes on screen.
     pub decorates: bool,
@@ -177,6 +185,8 @@ pub struct Summary {
     /// Whether an enabled plugin badges people in the member list, which is the
     /// only reason a member row asks anyone anything.
     pub decorates_members: bool,
+    /// How many enabled plugins with a module badge people in the member list.
+    pub member_decorator_count: usize,
 }
 
 /// One installed plugin, copied out of the registry for the settings page

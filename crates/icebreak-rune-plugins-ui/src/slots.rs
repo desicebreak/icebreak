@@ -14,10 +14,8 @@ use icebreak_rune_kit::{
 
 fn render_slot(w: &Window, slot: Slot, horizontal: bool) -> Option<El> {
     let slots = w.client.state().plugin_slots.as_deref()?;
-    let drawn: Vec<_> = slots.drawn(slot).collect();
-    if drawn.is_empty() {
-        return None;
-    }
+    let mut drawn = slots.drawn(slot).peekable();
+    drawn.peek()?;
     let mut wrap = if horizontal {
         row().gap(6.0).items_center()
     } else {

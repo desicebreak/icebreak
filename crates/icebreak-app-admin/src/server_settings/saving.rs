@@ -356,19 +356,21 @@ impl ServerSettingsSaveActions for Application {
         };
         let sections = self.settings_sections(&server);
         let known = self.state.servers.iter().find(|known| known.id == server);
-        let (name, icon) = match known {
-            Some(known) => (known.name.clone(), known.icon.clone()),
-            None => (String::new(), None),
-        };
         let Some(settings) = self.state.server_settings.as_mut() else {
             return vec![];
         };
-        if known.is_none() || !sections.contains(&settings.section) {
+        let Some(known) = known else {
+            self.state.server_settings = None;
+            return vec![];
+        };
+        if !sections.contains(&settings.section) {
             self.state.server_settings = None;
             return vec![];
         }
-        if let Some(Page::Profile(page)) = &mut settings.page {
-            page.follow(name, icon);
+        if let Some(Page::Profile(page)) = &mut settings.page
+            && (page.original.name != known.name || page.original.icon != known.icon)
+        {
+            page.follow(known.name.clone(), known.icon.clone());
         }
         self.follow_emojis()
     }

@@ -148,12 +148,40 @@ int icebreak_video_picture(struct icebreak_video *video, unsigned char *rgba, in
   if (unrotated_picture(video, video->oriented, source_width, source_height) < 0) return FAILED;
   int offset_x = (video->xx < 0 || video->xy < 0) ? width - 1 : 0;
   int offset_y = (video->yx < 0 || video->yy < 0) ? height - 1 : 0;
-  for (int y = 0; y < source_height; y++) {
-    for (int x = 0; x < source_width; x++) {
-      int to_x = video->xx * x + video->xy * y + offset_x;
-      int to_y = video->yx * x + video->yy * y + offset_y;
-      memcpy(rgba + ((size_t)to_y * width + to_x) * 4,
-             video->oriented + ((size_t)y * source_width + x) * 4, 4);
+  enum { TILE = 16 };
+  const uint8_t *src = video->oriented;
+  if (video->xy) {
+    /* Quarter-turn transpose: 16x16 tiles keep strided destination writes in L1 cache. */
+    for (int by = 0; by < source_height; by += TILE) {
+      int y_end = by + TILE < source_height ? by + TILE : source_height;
+      for (int bx = 0; bx < source_width; bx += TILE) {
+        int x_end = bx + TILE < source_width ? bx + TILE : source_width;
+        for (int y = by; y < y_end; y++) {
+          size_t to_x = (size_t)(video->xy * y + offset_x);
+          const uint8_t *src_row = src + (size_t)y * (size_t)source_width * 4;
+          for (int x = bx; x < x_end; x++) {
+            size_t to_y = (size_t)(video->yx * x + offset_y);
+            uint32_t pixel;
+            memcpy(&pixel, src_row + (size_t)x * 4, 4);
+            memcpy(rgba + (to_y * (size_t)width + to_x) * 4, &pixel, 4);
+          }
+        }
+      }
+    }
+  } else {
+    for (int y = 0; y < source_height; y++) {
+      size_t to_y = (size_t)(video->yy * y + offset_y);
+      const uint8_t *src_row = src + (size_t)y * (size_t)source_width * 4;
+      uint8_t *dst_row = rgba + to_y * (size_t)width * 4;
+      if (video->xx > 0) {
+        memcpy(dst_row, src_row, (size_t)width * 4);
+      } else {
+        for (int x = 0; x < source_width; x++) {
+          uint32_t pixel;
+          memcpy(&pixel, src_row + (size_t)x * 4, 4);
+          memcpy(dst_row + (size_t)(offset_x - x) * 4, &pixel, 4);
+        }
+      }
     }
   }
   return 0;

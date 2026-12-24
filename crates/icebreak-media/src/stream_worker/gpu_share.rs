@@ -158,6 +158,8 @@ pub(super) struct GpuShare {
     /// The Vulkan instance the probes made, kept until the first encoder
     /// opens, which takes it up rather than load the drivers again.
     vulkan: Option<vulkan::Keep>,
+    /// Reusable bitstream buffers for encoded frames handed to the sender.
+    pool: Arc<icebreak_discord_voice_net::pool::Pool>,
 }
 
 impl GpuShare {
@@ -176,6 +178,7 @@ impl GpuShare {
             sent: None,
             owed: false,
             vulkan: None,
+            pool: Arc::new(icebreak_discord_voice_net::pool::Pool::new(512 * 1024)),
         }
     }
 

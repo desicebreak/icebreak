@@ -133,11 +133,16 @@ pub(super) fn page(w: &Window) -> El {
                 |w| &mut w.areas.profile.apps.search,
             )),
     ];
-    let search = apps_ui.search.text.trim().to_lowercase();
+    let raw_search = apps_ui.search.text.trim();
+    let search = if raw_search.is_empty() {
+        String::new()
+    } else {
+        raw_search.to_lowercase()
+    };
     let shown: Vec<&AuthorizedApp> = page
         .apps
         .iter()
-        .filter(|app| search.is_empty() || app.name.to_lowercase().contains(&search))
+        .filter(|app| search.is_empty() || super::catalog::contains_lower(&app.name, &search))
         .collect();
     if shown.is_empty() {
         apps.push(form::note(
@@ -164,8 +169,13 @@ fn service_grid(w: &Window) -> El {
     let look = &w.look;
     let page = &w.client.state().connected_apps;
     let linking = page.linking.is_some();
+    let linked: std::collections::HashSet<&str> = page
+        .accounts
+        .iter()
+        .map(|account| account.kind.as_str())
+        .collect();
     let mut kinds: Vec<&str> = ADDABLE_SERVICES.to_vec();
-    kinds.sort_by_key(|kind| page.accounts.iter().any(|account| account.kind == *kind));
+    kinds.sort_by_key(|kind| linked.contains(kind));
     let mut grid = row().w_full().gap(8.0).flex_wrap();
     for kind in kinds {
         let mut face = row()

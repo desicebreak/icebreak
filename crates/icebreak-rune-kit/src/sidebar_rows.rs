@@ -5,7 +5,11 @@
 //! them once Show All is on), and what the list says when it has no rows.
 use icebreak_model::capability::Capability;
 
-use std::{collections::HashMap, ops::Range, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+    sync::Arc,
+};
 
 use icebreak_app_state::{AppState, Navigation};
 use icebreak_model::chat::ChatRoom;
@@ -74,13 +78,19 @@ pub fn rows(
                 .filter(|room| room.direct && matches(room))
                 .collect();
             // Pinned DMs come first, in the order they were pinned.
-            listed.sort_by_key(|room| {
-                state
-                    .pinned
-                    .iter()
-                    .position(|id| *id == room.id)
-                    .unwrap_or(usize::MAX)
-            });
+            if !state.pinned.is_empty() {
+                let mut pinned_pos: HashMap<&str, usize> =
+                    HashMap::with_capacity(state.pinned.len());
+                for (i, id) in state.pinned.iter().enumerate() {
+                    pinned_pos.entry(id.as_str()).or_insert(i);
+                }
+                listed.sort_by_key(|room| {
+                    pinned_pos
+                        .get(room.id.as_str())
+                        .copied()
+                        .unwrap_or(usize::MAX)
+                });
+            }
             rows.extend(listed.into_iter().map(|room| Row::Room(Arc::clone(room))));
         }
         Navigation::Favorites => {
@@ -137,22 +147,30 @@ fn server_rows(
         .copied()
         .filter(|room| voice_open || !room.people.is_empty())
         .collect();
+    let voice_ids: HashSet<&str> = voice_section.iter().map(|room| room.id.as_str()).collect();
     let mut listed: Vec<&Arc<ChatRoom>> = server
         .channels
         .iter()
         .filter_map(|id| rooms.get(id.as_str()).copied())
         .filter(|room| matches(room))
-        .filter(|room| !voice_section.iter().any(|moved| moved.id == room.id))
+        .filter(|room| voice_ids.is_empty() || !voice_ids.contains(room.id.as_str()))
         .collect();
     // The channels pinned to the top, each with its threads.
-    let pinned_at = |room: &ChatRoom| {
-        server
-            .pinned
-            .iter()
-            .position(|id| *id == room.id || room.parent.as_ref() == Some(id))
-    };
     let mut in_pinned = 0;
     if !server.pinned.is_empty() {
+        let mut pinned_pos: HashMap<&str, usize> = HashMap::with_capacity(server.pinned.len());
+        for (i, id) in server.pinned.iter().enumerate() {
+            pinned_pos.entry(id.as_str()).or_insert(i);
+        }
+        let pinned_at = |room: &ChatRoom| match (
+            pinned_pos.get(room.id.as_str()).copied(),
+            room.parent
+                .as_deref()
+                .and_then(|parent| pinned_pos.get(parent).copied()),
+        ) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
         listed.sort_by_key(|room| pinned_at(room).unwrap_or(usize::MAX));
         in_pinned = listed
             .iter()
@@ -275,12 +293,31 @@ fn push_people(state: &AppState, room: &Arc<ChatRoom>, rows: &mut Vec<Row>) {
     } else {
         &[]
     };
+    if callers.is_empty() {
+        for person in &room.people {
+            push(&person.id);
+        }
+        return;
+    }
+    let mut people_index: HashMap<&str, usize> = HashMap::with_capacity(room.people.len());
+    for (i, person) in room.people.iter().enumerate() {
+        people_index.entry(person.id.as_str()).or_insert(i);
+    }
+    let mut caller_ids: HashSet<&str> = HashSet::with_capacity(callers.len() * 2);
     for caller in callers {
-        let listed = room.people.iter().find(|person| caller.is(&person.id));
-        push(listed.map_or(&caller.person, |person| &person.id));
+        caller_ids.insert(caller.person.as_str());
+        caller_ids.insert(caller.id.as_str());
+        let idx = match (
+            people_index.get(caller.person.as_str()).copied(),
+            people_index.get(caller.id.as_str()).copied(),
+        ) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+        push(idx.map_or(caller.person.as_str(), |i| room.people[i].id.as_str()));
     }
     for person in &room.people {
-        if !callers.iter().any(|caller| caller.is(&person.id)) {
+        if !caller_ids.contains(person.id.as_str()) {
             push(&person.id);
         }
     }

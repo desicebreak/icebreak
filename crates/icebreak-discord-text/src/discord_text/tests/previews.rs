@@ -324,7 +324,15 @@ async fn previews_follow_the_view_and_share_cache_across_channels() {
     assert!(rows[1].attachments[0].preview.is_none());
     drop(rows);
     open.shelve();
-    assert!(open.pictures.is_empty() && open.rendered.is_empty());
+    assert!(open.pictures.is_empty());
+    assert!(
+        !open.rendered.contains_key(&1)
+            && open
+                .rendered
+                .values()
+                .all(|row| row.attachments.iter().all(|a| a.preview.is_none())),
+        "closed channels drop rows holding decoded previews"
+    );
     // A different chat using the same URL also reuses the cached allocation.
     let mut other = OpenChannel::new("discord:10:12").unwrap();
     other.previews = previews;

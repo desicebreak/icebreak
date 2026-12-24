@@ -11,7 +11,7 @@ use std::{
     collections::{HashMap, HashSet},
     sync::{
         LazyLock, RwLock,
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicU32, AtomicU64, Ordering},
     },
 };
 
@@ -75,6 +75,8 @@ static MUTED: LazyLock<[RwLock<HashSet<String>>; 2]> = LazyLock::new(Default::de
 /// Those whose soundboard sounds this account doesn't hear.
 static SOUNDBOARD_MUTED: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(RwLock::default);
 static CHANGED: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(0).0);
+/// Monotonic counter bumped on every mutation to volumes, mutes, or speaker gain.
+static VERSION: AtomicU64 = AtomicU64::new(1);
 
 /// The microphone's and the speakers' gains in every call, as f32 bits.
 static MICROPHONE: AtomicU32 = AtomicU32::new(1f32.to_bits());
@@ -82,6 +84,12 @@ static SPEAKERS: AtomicU32 = AtomicU32::new(1f32.to_bits());
 
 fn volumes(kind: Kind) -> &'static RwLock<HashMap<String, f32>> {
     &VOLUMES[kind as usize]
+}
+
+/// Monotonic version of per-person volumes, mutes, and master speaker gain,
+/// so RT audio threads can cache computed gains with a single atomic load.
+pub fn version() -> u64 {
+    VERSION.load(Ordering::Acquire)
 }
 
 /// Sets how loud `person` sounds; the default gain forgets the choice.
@@ -95,6 +103,7 @@ pub fn set(kind: Kind, person: &str, volume: f32) {
             volumes.insert(person.to_owned(), volume);
         }
     }
+    VERSION.fetch_add(1, Ordering::Release);
     CHANGED.send_modify(|changes| *changes += 1);
 }
 
@@ -120,6 +129,7 @@ pub fn mute(kind: Kind, person: &str, muted: bool) {
         }
     };
     if changed {
+        VERSION.fetch_add(1, Ordering::Release);
         CHANGED.send_modify(|changes| *changes += 1);
     }
 }
@@ -155,6 +165,22 @@ pub fn heard(kind: Kind, person: &str) -> f32 {
     }
 }
 
+/// Like [`heard`], formatting a numeric user ID on the stack without allocating.
+pub fn heard_u64(kind: Kind, mut person: u64) -> f32 {
+    let mut buf = [0u8; 20];
+    let mut pos = buf.len();
+    loop {
+        pos -= 1;
+        buf[pos] = b'0' + (person % 10) as u8;
+        person /= 10;
+        if person == 0 {
+            break;
+        }
+    }
+    let id = std::str::from_utf8(&buf[pos..]).expect("ASCII digits");
+    heard(kind, id)
+}
+
 /// Sets how loud the microphone sends in every call, from 0.0 to [`MAX`].
 pub fn set_microphone(gain: f32) {
     MICROPHONE.store(gain.clamp(0.0, MAX).to_bits(), Ordering::Relaxed);
@@ -169,6 +195,7 @@ pub fn microphone() -> f32 {
 pub fn set_speakers(gain: f32) {
     let gain = gain.clamp(0.0, MAX).to_bits();
     if SPEAKERS.swap(gain, Ordering::Relaxed) != gain {
+        VERSION.fetch_add(1, Ordering::Release);
         CHANGED.send_modify(|changes| *changes += 1);
     }
 }

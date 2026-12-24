@@ -176,6 +176,7 @@ impl<'a> CallSession<'a> {
             endings,
             me,
             discord_states,
+            participants_key: None,
         }))
     }
 }

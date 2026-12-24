@@ -103,8 +103,9 @@ fn decibels(energy: f32) -> f32 {
 fn median(values: impl Iterator<Item = f32>, scratch: &mut Vec<f32>) -> f32 {
     scratch.clear();
     scratch.extend(values);
-    scratch.sort_unstable_by(f32::total_cmp);
-    scratch[scratch.len() / 2]
+    let mid = scratch.len() / 2;
+    let (_, value, _) = scratch.select_nth_unstable_by(mid, f32::total_cmp);
+    *value
 }
 
 pub(crate) struct Declicker {
@@ -120,10 +121,11 @@ pub(crate) struct Declicker {
     after: usize,
     /// Clicks found, as the output frame each starts at.
     found: VecDeque<usize>,
-    /// The output's last samples, newest last, the high-pass that takes its
-    /// band above 4 kHz, the band's levels, newest last, and the frame it's
-    /// held down to a ceiling until.
+    /// Circular buffer of the output's last samples (`TAPS - 1` kept across
+    /// blocks), oldest at `out_head`, `out_len` samples live.
     out_history: Vec<f32>,
+    out_head: usize,
+    out_len: usize,
     taps: Vec<f32>,
     out_levels: VecDeque<f32>,
     out_frames: usize,
@@ -144,7 +146,9 @@ impl Declicker {
             heard: 0,
             after: 0,
             found: VecDeque::new(),
-            out_history: vec![0.0; TAPS - 1],
+            out_history: vec![0.0; 1024],
+            out_head: 0,
+            out_len: TAPS - 1,
             taps: split(),
             out_levels: VecDeque::with_capacity(CONTEXT + GAP + 1),
             out_frames: 0,
@@ -153,6 +157,32 @@ impl Declicker {
             band: Vec::new(),
             scratch: Vec::with_capacity(CONTEXT),
         }
+    }
+
+    /// Appends `block` to the circular output history, growing if needed.
+    fn push_history(&mut self, block: &[f32]) {
+        let needed = self.out_len + block.len();
+        if needed > self.out_history.len() {
+            let cap = needed.next_power_of_two();
+            let mut grown = Vec::with_capacity(cap);
+            let old_cap = self.out_history.len();
+            let first = (old_cap - self.out_head).min(self.out_len);
+            grown.extend_from_slice(&self.out_history[self.out_head..self.out_head + first]);
+            grown.extend_from_slice(&self.out_history[..self.out_len - first]);
+            grown.resize(cap, 0.0);
+            self.out_history = grown;
+            self.out_head = 0;
+        }
+        let cap = self.out_history.len();
+        let mask = cap - 1;
+        let tail = (self.out_head + self.out_len) & mask;
+        let first = (cap - tail).min(block.len());
+        self.out_history[tail..tail + first].copy_from_slice(&block[..first]);
+        let rest = block.len() - first;
+        if rest > 0 {
+            self.out_history[..rest].copy_from_slice(&block[first..]);
+        }
+        self.out_len = needed;
     }
 
     /// Hears the suppressor's input, in 16-bit range, for clicks.
@@ -206,11 +236,18 @@ impl Declicker {
     /// Holds down the band above 4 kHz of the suppressor's output, in place,
     /// where clicks come out, and puts it [`DELAY`] samples later.
     pub(crate) fn output(&mut self, block: &mut [f32]) {
-        self.out_history.extend_from_slice(block);
+        self.push_history(block);
+        let cap = self.out_history.len();
+        let mask = cap - 1;
         for (index, frame) in block.as_chunks_mut::<FRAME>().0.iter_mut().enumerate() {
             let offset = index * FRAME;
-            for (index, sample) in frame.iter_mut().enumerate() {
-                *sample = self.out_history[offset + index + TAPS - 1 - DELAY];
+            let read = (self.out_head + offset + TAPS - 1 - DELAY) & mask;
+            if read + FRAME <= cap {
+                frame.copy_from_slice(&self.out_history[read..read + FRAME]);
+            } else {
+                let first = cap - read;
+                frame[..first].copy_from_slice(&self.out_history[read..]);
+                frame[first..].copy_from_slice(&self.out_history[..FRAME - first]);
             }
             // The band, only over a click's context before it, while it's held
             // down and while the gain comes back: clicks are found long
@@ -224,8 +261,22 @@ impl Declicker {
             self.band.clear();
             let level = if needed {
                 for index in offset..offset + FRAME {
-                    let window = &self.out_history[index..index + TAPS];
-                    let band: f32 = window.iter().zip(&self.taps).map(|(x, h)| x * h).sum();
+                    let start = (self.out_head + index) & mask;
+                    let band: f32 = if start + TAPS <= cap {
+                        self.out_history[start..start + TAPS]
+                            .iter()
+                            .zip(&self.taps)
+                            .map(|(x, h)| x * h)
+                            .sum()
+                    } else {
+                        let first = cap - start;
+                        self.out_history[start..]
+                            .iter()
+                            .chain(&self.out_history[..TAPS - first])
+                            .zip(&self.taps)
+                            .map(|(x, h)| x * h)
+                            .sum()
+                    };
                     self.band.push(band / 32768.0);
                 }
                 decibels(self.band.iter().map(|value| value * value).sum())
@@ -274,7 +325,8 @@ impl Declicker {
             self.out_levels.push_back(level);
             self.out_frames += 1;
         }
-        self.out_history.drain(..block.len());
+        self.out_head = (self.out_head + block.len()) & mask;
+        self.out_len -= block.len();
     }
 }
 

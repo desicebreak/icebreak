@@ -46,19 +46,33 @@ const UNSEEN_AFTER: Duration = Duration::from_millis(250);
 const MOST_PLANES: usize = 4;
 const MESSAGE: usize = 512;
 
+/// Binary tags on the private SEQPACKET socket between worker and window.
+const TAG_FRAME: u8 = 1;
+const TAG_FORGET: u8 = 2;
+const TAG_BUFFER: u8 = 3;
+const TAG_RELEASED: u8 = 1;
+const TAG_HIDDEN: u8 = 2;
+
+const FRAME_LEN: usize = 35;
+const FORGET_LEN: usize = 9;
+const RELEASED_LEN: usize = 9;
+const HIDDEN_LEN: usize = 2;
+
 #[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+struct BufferWire {
+    id: u64,
+    fourcc: u32,
+    width: u32,
+    height: u32,
+    color: Color,
+    /// Each plane's offset, stride and modifier.
+    planes: Vec<(u32, u32, u64)>,
+}
+
+#[derive(Debug)]
 enum ToWindow {
     /// A buffer, its planes' files attached in order.
-    Buffer {
-        id: u64,
-        fourcc: u32,
-        width: u32,
-        height: u32,
-        color: Color,
-        /// Each plane's offset, stride and modifier.
-        planes: Vec<(u32, u32, u64)>,
-    },
+    Buffer(BufferWire),
     /// A finished picture of `stream` in buffer `buffer`.
     Frame {
         stream: u64,
@@ -66,15 +80,13 @@ enum ToWindow {
         frame: u64,
         orientation: Orientation,
         /// When a video file's picture shows, in milliseconds.
-        #[serde(default)]
         time_ms: Option<u64>,
     },
     /// The buffer is gone; pictures no longer come in it.
     Forget { id: u64 },
 }
 
-#[derive(Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug)]
 enum ToWorker {
     Released {
         frame: u64,
@@ -116,8 +128,7 @@ pub fn hand_to_child(command: &mut Command, fd: OwnedFd) {
     }
 }
 
-fn send(socket: BorrowedFd<'_>, message: &impl Serialize, fds: &[BorrowedFd<'_>]) -> Result<()> {
-    let bytes = serde_json::to_vec(message)?;
+fn send_bytes(socket: BorrowedFd<'_>, bytes: &[u8], fds: &[BorrowedFd<'_>]) -> Result<()> {
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MOST_PLANES))];
     let mut control = SendAncillaryBuffer::new(&mut space);
     if !fds.is_empty() && !control.push(SendAncillaryMessage::ScmRights(fds)) {
@@ -125,18 +136,96 @@ fn send(socket: BorrowedFd<'_>, message: &impl Serialize, fds: &[BorrowedFd<'_>]
     }
     rustix::net::sendmsg(
         socket,
-        &[IoSlice::new(&bytes)],
+        &[IoSlice::new(bytes)],
         &mut control,
         SendFlags::DONTWAIT | SendFlags::NOSIGNAL,
     )?;
     Ok(())
 }
 
-/// The next message, with any descriptors it carried; None when nothing
-/// waits.
-fn receive<T: for<'de> Deserialize<'de>>(
+fn send_frame(
     socket: BorrowedFd<'_>,
-) -> Result<Option<(T, Vec<OwnedFd>)>> {
+    stream: u64,
+    buffer: u64,
+    frame: u64,
+    orientation: Orientation,
+    time_ms: Option<u64>,
+) -> Result<()> {
+    let mut bytes = [0u8; FRAME_LEN];
+    bytes[0] = TAG_FRAME;
+    bytes[1..9].copy_from_slice(&stream.to_le_bytes());
+    bytes[9..17].copy_from_slice(&buffer.to_le_bytes());
+    bytes[17..25].copy_from_slice(&frame.to_le_bytes());
+    bytes[25] = orientation.turns;
+    bytes[26] = u8::from(orientation.flip) | (u8::from(time_ms.is_some()) << 1);
+    bytes[27..35].copy_from_slice(&time_ms.unwrap_or(0).to_le_bytes());
+    send_bytes(socket, &bytes, &[])
+}
+
+fn send_forget(socket: BorrowedFd<'_>, id: u64) -> Result<()> {
+    let mut bytes = [0u8; FORGET_LEN];
+    bytes[0] = TAG_FORGET;
+    bytes[1..9].copy_from_slice(&id.to_le_bytes());
+    send_bytes(socket, &bytes, &[])
+}
+
+fn send_buffer(socket: BorrowedFd<'_>, wire: &BufferWire, fds: &[BorrowedFd<'_>]) -> Result<()> {
+    let mut bytes = Vec::with_capacity(192);
+    bytes.push(TAG_BUFFER);
+    serde_json::to_writer(&mut bytes, wire)?;
+    send_bytes(socket, &bytes, fds)
+}
+
+fn send_released(socket: BorrowedFd<'_>, frame: u64) -> Result<()> {
+    let mut bytes = [0u8; RELEASED_LEN];
+    bytes[0] = TAG_RELEASED;
+    bytes[1..9].copy_from_slice(&frame.to_le_bytes());
+    send_bytes(socket, &bytes, &[])
+}
+
+fn send_hidden(socket: BorrowedFd<'_>, hidden: bool) -> Result<()> {
+    send_bytes(socket, &[TAG_HIDDEN, u8::from(hidden)], &[])
+}
+
+fn read_u64(bytes: &[u8]) -> u64 {
+    u64::from_le_bytes(bytes.try_into().expect("8-byte slice"))
+}
+
+/// The next message from the window; `None` when nothing waits.
+fn receive_to_worker(socket: BorrowedFd<'_>) -> Result<Option<ToWorker>> {
+    let mut bytes = [0u8; 64];
+    let mut control = RecvAncillaryBuffer::new(&mut []);
+    let received = match rustix::net::recvmsg(
+        socket,
+        &mut [IoSliceMut::new(&mut bytes)],
+        &mut control,
+        RecvFlags::DONTWAIT | RecvFlags::CMSG_CLOEXEC,
+    ) {
+        Ok(received) => received,
+        Err(rustix::io::Errno::AGAIN) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if received.bytes == 0 {
+        bail!("the other end closed");
+    }
+    let msg = &bytes[..received.bytes];
+    match msg[0] {
+        TAG_RELEASED if msg.len() == RELEASED_LEN => Ok(Some(ToWorker::Released {
+            frame: read_u64(&msg[1..9]),
+        })),
+        TAG_HIDDEN if msg.len() == HIDDEN_LEN => Ok(Some(ToWorker::Hidden {
+            hidden: msg[1] != 0,
+        })),
+        other => bail!(
+            "invalid worker control message tag {other} ({} bytes)",
+            msg.len()
+        ),
+    }
+}
+
+/// The next message from the worker, with any descriptors it carried; `None`
+/// when nothing waits.
+fn receive_to_window(socket: BorrowedFd<'_>) -> Result<Option<(ToWindow, Vec<OwnedFd>)>> {
     let mut bytes = [0u8; MESSAGE];
     let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(MOST_PLANES))];
     let mut control = RecvAncillaryBuffer::new(&mut space);
@@ -159,10 +248,28 @@ fn receive<T: for<'de> Deserialize<'de>>(
     if received.bytes == 0 {
         bail!("the other end closed");
     }
-    Ok(Some((
-        serde_json::from_slice(&bytes[..received.bytes])?,
-        fds,
-    )))
+    let msg = &bytes[..received.bytes];
+    let parsed = match msg[0] {
+        TAG_FRAME if msg.len() == FRAME_LEN => ToWindow::Frame {
+            stream: read_u64(&msg[1..9]),
+            buffer: read_u64(&msg[9..17]),
+            frame: read_u64(&msg[17..25]),
+            orientation: Orientation {
+                turns: msg[25],
+                flip: msg[26] & 1 != 0,
+            },
+            time_ms: (msg[26] & 2 != 0).then(|| read_u64(&msg[27..35])),
+        },
+        TAG_FORGET if msg.len() == FORGET_LEN => ToWindow::Forget {
+            id: read_u64(&msg[1..9]),
+        },
+        TAG_BUFFER => ToWindow::Buffer(serde_json::from_slice(&msg[1..])?),
+        other => bail!(
+            "invalid GPU frame message tag {other} ({} bytes)",
+            msg.len()
+        ),
+    };
+    Ok(Some((parsed, fds)))
 }
 
 /// The worker's side: sends pictures, and hears which the window let go.
@@ -203,7 +310,7 @@ impl FrameSender {
     /// Hears which pictures the window let go, giving their buffers back,
     /// and whether anything shows them.
     pub fn poll(&mut self) -> Result<()> {
-        while let Some((message, _)) = receive(self.socket.as_fd())? {
+        while let Some(message) = receive_to_worker(self.socket.as_fd())? {
             match message {
                 ToWorker::Released { frame } => {
                     self.held.remove(&frame);
@@ -247,7 +354,7 @@ impl FrameSender {
         let buffer = &frame.buffer;
         if !self.sent.contains(&buffer.id) {
             let fds: Vec<_> = buffer.planes.iter().map(|plane| plane.fd.as_fd()).collect();
-            let message = ToWindow::Buffer {
+            let message = BufferWire {
                 id: buffer.id,
                 fourcc: buffer.fourcc,
                 width: buffer.width,
@@ -259,18 +366,18 @@ impl FrameSender {
                     .map(|plane| (plane.offset, plane.stride, plane.modifier))
                     .collect(),
             };
-            send(self.socket.as_fd(), &message, &fds)?;
+            send_buffer(self.socket.as_fd(), &message, &fds)?;
             self.sent.insert(buffer.id);
         }
         self.next += 1;
-        let message = ToWindow::Frame {
+        send_frame(
+            self.socket.as_fd(),
             stream,
-            buffer: buffer.id,
-            frame: self.next,
-            orientation: frame.orientation,
+            buffer.id,
+            self.next,
+            frame.orientation,
             time_ms,
-        };
-        send(self.socket.as_fd(), &message, &[])?;
+        )?;
         self.held
             .insert(self.next, (stream, frame.hold, Instant::now()));
         Ok(true)
@@ -279,7 +386,7 @@ impl FrameSender {
     /// Says buffer `id` is gone, if the window had it.
     pub fn forget(&mut self, id: u64) -> Result<()> {
         if self.sent.remove(&id) {
-            send(self.socket.as_fd(), &ToWindow::Forget { id }, &[])?;
+            send_forget(self.socket.as_fd(), id)?;
         }
         Ok(())
     }
@@ -383,7 +490,7 @@ impl FrameReceiver {
         }
         // A full socket or a gone worker keeps the old word; the next call
         // tries again.
-        if send(self.socket.as_fd(), &ToWorker::Hidden { hidden }, &[]).is_ok() {
+        if send_hidden(self.socket.as_fd(), hidden).is_ok() {
             self.hidden.store(hidden, Ordering::Relaxed);
         }
     }
@@ -397,16 +504,16 @@ impl FrameReceiver {
     /// As [`Self::take`], with when the picture shows in a video file.
     pub fn take_timed(&self) -> Result<Option<(DmabufFrame, Option<u64>)>> {
         let mut received = self.lock();
-        while let Some((message, fds)) = receive::<ToWindow>(self.socket.as_fd())? {
+        while let Some((message, fds)) = receive_to_window(self.socket.as_fd())? {
             match message {
-                ToWindow::Buffer {
+                ToWindow::Buffer(BufferWire {
                     id,
                     fourcc,
                     width,
                     height,
                     color,
                     planes,
-                } => {
+                }) => {
                     if fds.len() != planes.len() {
                         bail!(
                             "a GPU buffer came with {} files for {} planes",
@@ -449,7 +556,7 @@ impl FrameReceiver {
                         buffer,
                         orientation,
                         hold: Hold::new(move || {
-                            let _ = send(socket.as_fd(), &ToWorker::Released { frame }, &[]);
+                            let _ = send_released(socket.as_fd(), frame);
                         }),
                     };
                     // Dropping the one before lets it go.

@@ -16,9 +16,17 @@ use tokio::{
 };
 
 use super::{
-    Live, Request, Snapshot, Status, live::live_events, member_lists::MemberLists,
-    member_search::MemberSearches, now_ms, publisher::Publisher, read_acks::ReadAcks, server,
-    stream_openings::StreamOpenings, tracker::Tracker, voice_join::VoiceJoin,
+    Live, Request, Snapshot, Status, VoiceStates,
+    live::live_events,
+    member_lists::{ListTick, MemberLists},
+    member_search::MemberSearches,
+    now_ms,
+    publisher::Publisher,
+    read_acks::ReadAcks,
+    server,
+    stream_openings::StreamOpenings,
+    tracker::Tracker,
+    voice_join::VoiceJoin,
 };
 
 use crate::{
@@ -174,7 +182,7 @@ pub(super) async fn run(
                     reason: reason.into(),
                     relink,
                 };
-                snapshot.voice.clear();
+                snapshot.voice = VoiceStates::default();
             });
             // Keep answering until Icebreak drops the handles.
             while let Some(request) = requests.recv().await {
@@ -185,7 +193,7 @@ pub(super) async fn run(
         snapshots.send_modify(|snapshot| {
             let snapshot = Arc::make_mut(snapshot);
             snapshot.status = Status::Offline("Can't reach Discord. Reconnecting...".into());
-            snapshot.voice.clear();
+            snapshot.voice = VoiceStates::default();
         });
         let wait = tokio::time::sleep(reconnects.wait(&error, up));
         tokio::pin!(wait);

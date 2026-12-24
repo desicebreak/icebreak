@@ -24,7 +24,7 @@ use super::collection::FontCollection as Collection;
 use super::FontState;
 use super::measure_scope;
 use super::shaped_runs::ShapedLayoutRuns;
-use crate::fonts::aliases::{FamilyAliases, to_lowercase_owned};
+use crate::fonts::aliases::{FamilyAliases, with_lowercase};
 
 pub use rune_text_types::font_types::{
     FamilyFeatureMap, build_family_feature_map, normalize_family_feature_key,
@@ -263,12 +263,14 @@ fn resolve_face_family_features(
     let face = FontRef::from_index(blob.blob_bytes(), index).ok()?;
     let names = face.name().ok()?;
     let ids = [name_id::TYPO_FAMILY, name_id::WWS_FAMILY, name_id::FAMILY];
+    let mut scratch = String::new();
     for id in ids {
         if let Some(name) = names.localized_strings(id).english_or_first() {
-            let s = name.to_string();
-            let trimmed = s.trim();
+            scratch.clear();
+            scratch.extend(name.chars());
+            let trimmed = scratch.trim();
             if !trimmed.is_empty()
-                && let Some(feats) = map.get(&to_lowercase_owned(trimmed))
+                && let Some(feats) = with_lowercase(trimmed, |lower| map.get(lower))
             {
                 return Some(Rc::from(feats.as_slice()));
             }
@@ -276,10 +278,11 @@ fn resolve_face_family_features(
     }
     for id in ids {
         for name in names.localized_strings(id) {
-            let s = name.to_string();
-            let trimmed = s.trim();
+            scratch.clear();
+            scratch.extend(name.chars());
+            let trimmed = scratch.trim();
             if !trimmed.is_empty()
-                && let Some(feats) = map.get(&to_lowercase_owned(trimmed))
+                && let Some(feats) = with_lowercase(trimmed, |lower| map.get(lower))
             {
                 return Some(Rc::from(feats.as_slice()));
             }
@@ -288,22 +291,24 @@ fn resolve_face_family_features(
     for (reg_key, feats) in map {
         let resolved = aliases.resolve_name(collection, reg_key);
         if resolved.as_ref() != reg_key.as_str() {
-            let canon = to_lowercase_owned(resolved.as_ref().trim());
-            for id in ids {
-                if let Some(name) = names.localized_strings(id).english_or_first()
-                    && to_lowercase_owned(name.to_string().trim()) == canon
-                {
-                    return Some(Rc::from(feats.as_slice()));
+            let found = with_lowercase(resolved.as_ref().trim(), |canon| {
+                for id in ids {
+                    if let Some(name) = names.localized_strings(id).english_or_first() {
+                        scratch.clear();
+                        scratch.extend(name.chars());
+                        if with_lowercase(scratch.trim(), |lower| lower == canon) {
+                            return true;
+                        }
+                    }
                 }
+                false
+            });
+            if found {
+                return Some(Rc::from(feats.as_slice()));
             }
         }
     }
     None
-}
-
-fn flat_style_at(flat_styles: &[SpanStyle], at: usize) -> Option<&SpanStyle> {
-    let idx = flat_styles.partition_point(|s| (s.end() as usize) <= at);
-    flat_styles.get(idx).filter(|s| (s.start() as usize) <= at && at < (s.end() as usize))
 }
 
 fn range_list_covers(ranges: &[(Range<usize>, Vec<FontFeature>)], at: usize) -> bool {
@@ -494,20 +499,12 @@ impl FontState {
             blob,
             index,
         );
-        let at_cap = self.family_feature_blobs.len() >= MAX_BLOB_CACHE;
-        match self.family_feature_blobs.entry(cache_key) {
-            std::collections::hash_map::Entry::Occupied(occ) => {
-                *occ.into_mut() = resolved.clone();
-            }
-            std::collections::hash_map::Entry::Vacant(vac) => {
-                if !at_cap {
-                    vac.insert(resolved.clone());
-                } else {
-                    self.family_feature_blobs.clear();
-                    self.family_feature_blobs.insert(cache_key, resolved.clone());
-                }
-            }
+        if !self.family_feature_blobs.contains_key(&cache_key)
+            && self.family_feature_blobs.len() >= MAX_BLOB_CACHE
+        {
+            super::state::evict_half(&mut self.family_feature_blobs);
         }
+        self.family_feature_blobs.insert(cache_key, resolved.clone());
         resolved
     }
 
@@ -530,20 +527,12 @@ impl FontState {
         }
         let font = self.primary_font(slot, family, weight, italic);
         let feats = font.and_then(|f| self.face_family_features(f.face.blob(), f.face.index()));
-        let at_cap = self.primary_family_features.len() >= 256;
-        match self.primary_family_features.entry(key) {
-            std::collections::hash_map::Entry::Occupied(occ) => {
-                *occ.into_mut() = feats.clone();
-            }
-            std::collections::hash_map::Entry::Vacant(vac) => {
-                if !at_cap {
-                    vac.insert(feats.clone());
-                } else {
-                    self.primary_family_features.clear();
-                    self.primary_family_features.insert(key, feats.clone());
-                }
-            }
+        if !self.primary_family_features.contains_key(&key)
+            && self.primary_family_features.len() >= 256
+        {
+            super::state::evict_half(&mut self.primary_family_features);
         }
+        self.primary_family_features.insert(key, feats.clone());
         feats
     }
 
@@ -570,6 +559,8 @@ impl FontState {
         let pred: &[([u8; 4], u16)] = predicted_default.unwrap_or(&[]);
         let len = text.len();
         let simple = flat_styles.is_empty() && mono_spans.is_empty() && resolved_features.is_empty();
+        let flat_sorted = flat_styles.windows(2).all(|w| w[0].end() <= w[1].start());
+        let resolved_sorted = resolved_features.windows(2).all(|w| w[0].0.end <= w[1].0.start);
         let mut out: Vec<FamilyFeatureOverride> = Vec::new();
         let mut cuts: Vec<usize> = Vec::new();
         layout.for_each_visible_run(|range, _, blob, face_index| {
@@ -590,64 +581,98 @@ impl FontState {
                 push_override(&mut out, range, merged, mono_style);
                 return ControlFlow::Continue(());
             }
-                cuts.clear();
-                cuts.push(range.start);
-                for s in flat_styles {
-                    let start = (s.start() as usize).min(len);
-                    let end = (s.end() as usize).min(len);
-                    if start >= end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
-                        continue;
-                    }
-                    if start > range.start && start < range.end {
-                        cuts.push(start);
-                    }
-                    if end > range.start && end < range.end {
-                        cuts.push(end);
-                    }
+            cuts.clear();
+            cuts.push(range.start);
+            let first_flat = if flat_sorted {
+                flat_styles.partition_point(|s| (s.end() as usize).min(len) <= range.start)
+            } else {
+                0
+            };
+            for s in &flat_styles[first_flat..] {
+                let start = (s.start() as usize).min(len);
+                if flat_sorted && start >= range.end {
+                    break;
                 }
-                if !mono_spans.is_empty() {
-                    mono_spans.for_each_in(range.clone(), |sub, _| {
-                        if sub.start > range.start && text.is_char_boundary(sub.start) {
-                            cuts.push(sub.start);
-                        }
-                        if sub.end < range.end && text.is_char_boundary(sub.end) {
-                            cuts.push(sub.end);
-                        }
-                    });
+                let end = (s.end() as usize).min(len);
+                if start >= end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+                    continue;
                 }
-                cuts.push(range.end);
-                if cuts.len() > 2 {
-                    rune_core::sort::sort_usize(&mut cuts);
-                    cuts.dedup();
+                if start > range.start && start < range.end {
+                    cuts.push(start);
                 }
-                for w in cuts.windows(2) {
-                    let sub = w[0]..w[1];
-                    let at = sub.start;
-                    let in_resolved = range_list_covers(resolved_features, at);
-                    let in_mono_span = mono_spans.get(at).is_some();
-                    let pass1_defaults: &[([u8; 4], u16)] =
-                        if in_resolved || (!mono_style && in_mono_span) { &[] } else { pred };
-                    if actual == pass1_defaults {
-                        continue;
+                if end > range.start && end < range.end {
+                    cuts.push(end);
+                }
+            }
+            if !mono_spans.is_empty() {
+                mono_spans.for_each_in(range.clone(), |sub, _| {
+                    if sub.start > range.start && text.is_char_boundary(sub.start) {
+                        cuts.push(sub.start);
                     }
-                    let span_style = flat_style_at(flat_styles, at);
-                    let is_mono = match span_style.and_then(SpanStyle::span_family) {
-                        Some(fam) => fam.is_mono(),
-                        None => mono_style || in_mono_span,
-                    };
-                    let span_feats = span_style.map_or(&[][..], SpanStyle::span_features);
-                    let merged = if is_mono {
-                        let (elem_base, elem_trak) = if mono_style {
-                            (base_features, explicit_trak)
-                        } else {
-                            (&[][..], None)
-                        };
-                        merge_family_features(actual, elem_base, elem_trak, Some(&LIGATURES_OFF), span_feats)
+                    if sub.end < range.end && text.is_char_boundary(sub.end) {
+                        cuts.push(sub.end);
+                    }
+                });
+            }
+            cuts.push(range.end);
+            if cuts.len() > 2 {
+                rune_core::sort::sort_usize(&mut cuts);
+                cuts.dedup();
+            }
+            let mut flat_idx = first_flat;
+            let mut res_idx = if resolved_sorted {
+                resolved_features.partition_point(|(r, _)| r.end <= range.start)
+            } else {
+                0
+            };
+            for w in cuts.windows(2) {
+                let sub = w[0]..w[1];
+                let at = sub.start;
+                let in_resolved = if resolved_sorted {
+                    while res_idx < resolved_features.len() && resolved_features[res_idx].0.end <= at {
+                        res_idx += 1;
+                    }
+                    resolved_features
+                        .get(res_idx)
+                        .is_some_and(|(r, _)| r.start <= at)
+                } else {
+                    range_list_covers(resolved_features, at)
+                };
+                let in_mono_span = mono_spans.get(at).is_some();
+                let pass1_defaults: &[([u8; 4], u16)] =
+                    if in_resolved || (!mono_style && in_mono_span) { &[] } else { pred };
+                if actual == pass1_defaults {
+                    continue;
+                }
+                let span_style = if flat_sorted {
+                    while flat_idx < flat_styles.len() && (flat_styles[flat_idx].end() as usize) <= at {
+                        flat_idx += 1;
+                    }
+                    flat_styles
+                        .get(flat_idx)
+                        .filter(|s| (s.start() as usize) <= at && at < (s.end() as usize))
+                } else {
+                    flat_styles
+                        .iter()
+                        .find(|s| (s.start() as usize) <= at && at < (s.end() as usize))
+                };
+                let is_mono = match span_style.and_then(SpanStyle::span_family) {
+                    Some(fam) => fam.is_mono(),
+                    None => mono_style || in_mono_span,
+                };
+                let span_feats = span_style.map_or(&[][..], SpanStyle::span_features);
+                let merged = if is_mono {
+                    let (elem_base, elem_trak) = if mono_style {
+                        (base_features, explicit_trak)
                     } else {
-                        merge_family_features(actual, base_features, explicit_trak, None, span_feats)
+                        (&[][..], None)
                     };
-                    push_override(&mut out, sub, merged, is_mono);
-                }
+                    merge_family_features(actual, elem_base, elem_trak, Some(&LIGATURES_OFF), span_feats)
+                } else {
+                    merge_family_features(actual, base_features, explicit_trak, None, span_feats)
+                };
+                push_override(&mut out, sub, merged, is_mono);
+            }
             ControlFlow::Continue(())
         });
         out

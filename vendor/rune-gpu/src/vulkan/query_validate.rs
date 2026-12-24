@@ -568,16 +568,17 @@ pub(crate) fn check_resolve_attachment(
     )
 }
 
-/// Stages a subresource layout transition for an attachment view's backing texture, if owned/known.
+pub(crate) type StagedViewTransition = (VulkanTexture, u32, u32, u32, u32, vk::ImageLayout, bool);
+
+/// Builds a staged subresource layout transition for an attachment view's backing texture, if owned/known.
 pub(crate) fn stage_view_transition(
     view: &VulkanTextureView,
     layout: vk::ImageLayout,
     preserve_contents: bool,
-    out: &mut Vec<(VulkanTexture, u32, u32, u32, u32, vk::ImageLayout, bool)>,
-) {
-    if let Some(tex) = view.texture() {
+) -> Option<StagedViewTransition> {
+    view.texture().map(|tex| {
         // Framebuffers are created with `layers: 1` (single mip, single layer).
-        out.push((
+        (
             tex,
             view.inner.base_mip_level,
             view.inner.mip_level_count.min(1),
@@ -585,8 +586,8 @@ pub(crate) fn stage_view_transition(
             view.inner.array_layer_count.min(1),
             layout,
             preserve_contents,
-        ));
-    }
+        )
+    })
 }
 
 /// Transient attachment aspect-validity update staged during `begin_render_pass` validation and
@@ -602,24 +603,21 @@ pub(crate) struct StagedTransient {
     pub(crate) stored: vk::ImageAspectFlags,
 }
 
-/// Stages a transient attachment's required and stored aspect masks for post-pass local tracking.
+/// Builds a staged transient attachment update for post-pass local tracking.
 pub(crate) fn stage_transient_view(
     view: &VulkanTextureView,
     layout: vk::ImageLayout,
     required: vk::ImageAspectFlags,
     stored: vk::ImageAspectFlags,
-    out: &mut Vec<StagedTransient>,
-) {
-    if let Some(tex) = view.inner.texture.as_ref() {
-        out.push(StagedTransient {
-            tex_key: Arc::as_ptr(tex).addr(),
-            base_mip: view.inner.base_mip_level,
-            mip_count: view.inner.mip_level_count.min(1),
-            base_layer: view.inner.base_array_layer,
-            layer_count: view.inner.array_layer_count.min(1),
-            layout,
-            required,
-            stored,
-        });
-    }
+) -> Option<StagedTransient> {
+    view.inner.texture.as_ref().map(|tex| StagedTransient {
+        tex_key: Arc::as_ptr(tex).addr(),
+        base_mip: view.inner.base_mip_level,
+        mip_count: view.inner.mip_level_count.min(1),
+        base_layer: view.inner.base_array_layer,
+        layer_count: view.inner.array_layer_count.min(1),
+        layout,
+        required,
+        stored,
+    })
 }

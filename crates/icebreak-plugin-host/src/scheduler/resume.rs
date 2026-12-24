@@ -129,25 +129,25 @@ impl<B: Backend + 'static> Shared<B> {
             }
             // A person nobody answered about is drawn as Icebreak already knows
             // them.
-            Job::Identity { person, server, .. } => {
+            Job::Identity { request } => {
                 let _ = self.reply(
                     task.id,
                     &FromHelper::Identity {
                         plugin,
-                        person: person.clone(),
-                        server: server.clone(),
+                        person: request.person.clone(),
+                        server: request.server.clone(),
                         identity: None,
                     },
                 );
             }
             // A block nobody coloured is drawn plain, which is what it looked
             // like while the plugin was asked.
-            Job::CodeBlock { block, .. } => {
+            Job::CodeBlock { request } => {
                 let _ = self.reply(
                     task.id,
                     &FromHelper::CodeBlock {
                         plugin,
-                        block: block.clone(),
+                        block: request.block.clone(),
                         spans: None,
                     },
                 );
@@ -239,30 +239,37 @@ impl<B: Backend + 'static> Shared<B> {
         }
         // The clock starts here, with nothing left to wait for but the plugin's
         // own lock.
+        let worker = ThreadClock::current();
+        let started = Instant::now();
+        let deadline = started + budget;
         {
             let mut state = lock(&self.state);
             if let Some(running) = state.running.iter_mut().find(|r| r.serial == serial) {
                 running.triggers = triggers;
-                running.deadline = Some(Instant::now() + budget);
-                running.worker = ThreadClock::current();
+                running.deadline = Some(deadline);
+                running.worker = worker;
             }
         }
         self.watch.notify_all();
-        let worker = ThreadClock::current();
-        let started = Instant::now();
         // The host calls the guest makes may wait for their answers up to this
         // deadline, and no further; the time they hold it is kept on the clock
         // and isn't the guest's.
-        let value = crate::backend::answers::within(Instant::now() + budget, Some(clock), || {
-            call(&self.backend)
-        });
-        let spent = worker.map_or_else(|| started.elapsed(), |worker| worker.used());
+        let value = crate::backend::answers::within(deadline, Some(clock), || call(&self.backend));
+        let running = {
+            let mut state = lock(&self.state);
+            state
+                .running
+                .iter()
+                .position(|r| r.serial == serial)
+                .map(|index| state.running.remove(index))
+        };
+        let spent = running
+            .as_ref()
+            .and_then(|running| running.worker.as_ref())
+            .map_or_else(|| started.elapsed(), ThreadClock::used);
         self.charge(slots, spent);
-        let mut state = lock(&self.state);
-        match state.running.iter().position(|r| r.serial == serial) {
-            Some(index) => {
-                let running = state.running.remove(index);
-                drop(state);
+        match running {
+            Some(running) => {
                 if running.fired {
                     // Fired once more now that the worker is back. A cancel the
                     // runtime had nowhere to put — the deadline passed before the

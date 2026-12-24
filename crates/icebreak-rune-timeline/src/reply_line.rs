@@ -70,8 +70,13 @@ pub(super) fn view(w: &Window, message: &ChatMessage, reply: &Reply) -> El {
                 ),
         );
     }
+    let preview: std::borrow::Cow<'_, str> = if reply.body.contains(['\n', '\r']) {
+        std::borrow::Cow::Owned(reply.body.replace(['\n', '\r'], " "))
+    } else {
+        std::borrow::Cow::Borrowed(&reply.body)
+    };
     line = line.child(
-        text(reply.body.replace(['\n', '\r'], " "))
+        text(preview.as_ref())
             .font(style(400.0))
             .color(look.secondary)
             .shrink()

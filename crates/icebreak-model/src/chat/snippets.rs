@@ -4,9 +4,20 @@ pub fn sort_members(members: &mut [ChatMember]) {
     members.sort_by(|a, b| {
         a.role
             .cmp(&b.role)
-            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| cmp_ignore_case(&a.name, &b.name))
             .then_with(|| a.id.cmp(&b.id))
     });
+}
+
+fn cmp_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
+    if a.is_ascii() && b.is_ascii() {
+        let ab = a.bytes().map(|byte| byte.to_ascii_lowercase());
+        let bb = b.bytes().map(|byte| byte.to_ascii_lowercase());
+        return ab.cmp(bb);
+    }
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
 }
 
 /// The first line of a Markdown body as plain text, for reply quotes.

@@ -34,8 +34,10 @@ impl Prefs {
     /// offered, or what older versions' three sizes were (14, 15 and 18).
     pub fn chat_text_px(&self) -> u8 {
         match (
-            self.get::<u8>("chat_text_size"),
-            self.get::<i32>("text_size"),
+            self.raw_int("chat_text_size")
+                .and_then(|v| u8::try_from(v).ok()),
+            self.raw_int("text_size")
+                .and_then(|v| i32::try_from(v).ok()),
         ) {
             (Some(px), _) => TEXT_SIZES
                 .iter()
@@ -51,7 +53,8 @@ impl Prefs {
 
     /// How fast the wheel scrolls, in percent of the desktop's own.
     pub fn scroll_speed(&self) -> u16 {
-        self.get::<u16>("scroll_speed")
+        self.raw_int("scroll_speed")
+            .and_then(|v| u16::try_from(v).ok())
             .filter(|speed| SCROLL_SPEEDS.contains(speed))
             .unwrap_or(100)
     }
@@ -59,32 +62,41 @@ impl Prefs {
     /// The space between message groups chosen, one of Discord's marks;
     /// unset, the display's own: 16 px in Default, none in Compact.
     pub fn group_spacing(&self) -> u8 {
-        self.get::<u8>("message_group_spacing")
-            .filter(|spacing| GROUP_SPACINGS.contains(spacing))
+        self.cached
+            .group_spacing
             .unwrap_or(if self.message_display_compact { 0 } else { 16 })
     }
 
     /// The font files the window is drawn in, as chosen, in order.
     pub fn font_files(&self) -> Vec<String> {
-        self.get("ui_font_files").unwrap_or_default()
+        self.raw
+            .get("ui_font_files")
+            .and_then(toml::Value::as_array)
+            .and_then(|files| {
+                files
+                    .iter()
+                    .map(|file| file.as_str().map(str::to_owned))
+                    .collect::<Option<Vec<String>>>()
+            })
+            .unwrap_or_default()
     }
 
     /// How glyphs are smoothed, in the modes Rune has: it can't draw text
     /// with no antialiasing, so None is the crisp, hinted, whole-pixel mode.
     /// An older layout's `font_antialiasing: false` is None as well.
     pub fn font_smoothing(&self) -> FontSmoothing {
-        match self.get::<String>("font_smoothing").as_deref() {
+        match self.raw_str("font_smoothing") {
             Some("none") => FontSmoothing::Hinted,
             Some("subpixel") => FontSmoothing::WindfoilRgb,
             Some(_) => FontSmoothing::WindfoilChromium,
-            None if self.get::<bool>("font_antialiasing") == Some(false) => FontSmoothing::Hinted,
+            None if self.raw_bool("font_antialiasing") == Some(false) => FontSmoothing::Hinted,
             None => FontSmoothing::WindfoilChromium,
         }
     }
 
     /// When animated pictures play.
     pub fn animate(&self) -> Animate {
-        match self.get::<String>("animate").as_deref() {
+        match self.raw_str("animate") {
             Some("always") => Animate::Always,
             Some("never") => Animate::Never,
             Some("hover") => Animate::Hover,
@@ -101,6 +113,7 @@ impl Prefs {
     /// it at the start.
     pub fn refresh(&mut self) {
         self.see_through = crate::see_through::SeeThrough::read(&self.raw);
+        self.cached = super::more::Cached::read(&self.raw);
     }
 }
 

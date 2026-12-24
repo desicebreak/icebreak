@@ -1,13 +1,26 @@
 //! The open channel and those open lately, and who is typing in them.
 
 use super::*;
-use std::{collections::VecDeque, sync::Mutex};
+use std::sync::Mutex;
+
+struct PreviewEntry {
+    key: String,
+    picture: Arc<Picture>,
+    prev: Option<usize>,
+    next: Option<usize>,
+}
 
 /// Decoded previews shared by all recent channels. Active rows hold their
 /// own handles; closing a channel leaves only this bounded cache owning pixels.
 #[derive(Default)]
 pub(super) struct PreviewCache {
-    pictures: VecDeque<(String, Arc<Picture>)>,
+    index: HashMap<String, usize>,
+    entries: Vec<Option<PreviewEntry>>,
+    free: Vec<usize>,
+    /// Least recently used.
+    head: Option<usize>,
+    /// Most recently used.
+    tail: Option<usize>,
     bytes: usize,
     last_use: Option<Instant>,
 }
@@ -16,37 +29,100 @@ pub(super) struct PreviewCache {
 /// ones likeliest to be opened open at once.
 const PREFETCHED_DMS: usize = 15;
 const PREFETCHED_UNREAD: usize = 6;
-pub(super) const PREVIEW_CACHE_BYTES: usize = 8 * 1024 * 1024;
+pub(super) const PREVIEW_CACHE_BYTES: usize = if icebreak_discord_api::media_policy::PHONE {
+    8 * 1024 * 1024
+} else {
+    32 * 1024 * 1024
+};
 // A quick reverse scroll gets the whole cache. After two minutes with no
-// preview traffic keep the most recent 2 MiB of spare pictures as well as
-// everything still in use.
+// preview traffic keep the most recent spare pictures as well as everything
+// still in use.
 const PREVIEW_IDLE: Duration = Duration::from_secs(120);
-const IDLE_SPARES: usize = 2 * 1024 * 1024;
+const IDLE_SPARES: usize = if icebreak_discord_api::media_policy::PHONE {
+    2 * 1024 * 1024
+} else {
+    4 * 1024 * 1024
+};
 pub(super) type SharedPreviews = Arc<Mutex<PreviewCache>>;
 
 impl PreviewCache {
+    fn unlink(&mut self, idx: usize) {
+        let (prev, next) = {
+            let entry = self.entries[idx].as_mut().expect("linked entry exists");
+            (entry.prev.take(), entry.next.take())
+        };
+        match prev {
+            Some(prev) => self.entries[prev].as_mut().expect("prev exists").next = next,
+            None => self.head = next,
+        }
+        match next {
+            Some(next) => self.entries[next].as_mut().expect("next exists").prev = prev,
+            None => self.tail = prev,
+        }
+    }
+
+    fn push_back(&mut self, idx: usize) {
+        let prev = self.tail;
+        {
+            let entry = self.entries[idx].as_mut().expect("pushed entry exists");
+            entry.prev = prev;
+            entry.next = None;
+        }
+        match prev {
+            Some(prev) => self.entries[prev].as_mut().expect("tail exists").next = Some(idx),
+            None => self.head = Some(idx),
+        }
+        self.tail = Some(idx);
+    }
+
+    fn remove_slot(&mut self, idx: usize) {
+        self.unlink(idx);
+        if let Some(entry) = self.entries[idx].take() {
+            self.index.remove(&entry.key);
+            self.bytes -= entry.picture.rgba.len();
+            self.free.push(idx);
+        }
+    }
+
     pub(super) fn get(&mut self, url: &str) -> Option<Arc<Picture>> {
-        let index = self.pictures.iter().position(|(key, _)| key == url)?;
-        let kept = self.pictures.remove(index).unwrap();
-        let picture = kept.1.clone();
+        let &idx = self.index.get(url)?;
+        self.unlink(idx);
+        self.push_back(idx);
         self.last_use = Some(Instant::now());
-        self.pictures.push_back(kept);
-        Some(picture)
+        Some(self.entries[idx].as_ref()?.picture.clone())
     }
 
     pub(super) fn insert(&mut self, url: String, picture: Arc<Picture>) {
-        if let Some(index) = self.pictures.iter().position(|(key, _)| key == &url) {
-            self.bytes -= self.pictures.remove(index).unwrap().1.rgba.len();
+        if let Some(&idx) = self.index.get(&url) {
+            self.remove_slot(idx);
         }
         let bytes = picture.rgba.len();
         if bytes > PREVIEW_CACHE_BYTES {
             return;
         }
         while self.bytes + bytes > PREVIEW_CACHE_BYTES {
-            self.bytes -= self.pictures.pop_front().unwrap().1.rgba.len();
+            let Some(oldest) = self.head else {
+                break;
+            };
+            self.remove_slot(oldest);
         }
+        let entry = PreviewEntry {
+            key: url.clone(),
+            picture,
+            prev: None,
+            next: None,
+        };
+        let idx = if let Some(idx) = self.free.pop() {
+            self.entries[idx] = Some(entry);
+            idx
+        } else {
+            let idx = self.entries.len();
+            self.entries.push(Some(entry));
+            idx
+        };
+        self.index.insert(url, idx);
+        self.push_back(idx);
         self.bytes += bytes;
-        self.pictures.push_back((url, picture));
         self.last_use = Some(Instant::now());
     }
 
@@ -64,25 +140,28 @@ impl PreviewCache {
         // Look at the actual rows, only once when the cache goes idle.
         let active: HashSet<_> = displayed.map(Arc::as_ptr).collect();
         let mut spare = 0;
-        let mut first = self.pictures.len();
-        for (_, picture) in self.pictures.iter().rev() {
-            if !active.contains(&Arc::as_ptr(picture)) {
-                spare += picture.rgba.len();
+        let mut drop_slots = Vec::new();
+        let mut over = false;
+        let mut cursor = self.tail;
+        while let Some(idx) = cursor {
+            let entry = self.entries[idx].as_ref().expect("linked entry exists");
+            cursor = entry.prev;
+            if active.contains(&Arc::as_ptr(&entry.picture)) {
+                continue;
+            }
+            if !over {
+                spare += entry.picture.rgba.len();
                 if spare > IDLE_SPARES {
-                    break;
+                    over = true;
+                    drop_slots.push(idx);
                 }
+            } else {
+                drop_slots.push(idx);
             }
-            first -= 1;
         }
-        let mut index = 0;
-        self.pictures.retain(|(_, picture)| {
-            let keep = index >= first || active.contains(&Arc::as_ptr(picture));
-            index += 1;
-            if !keep {
-                self.bytes -= picture.rgba.len();
-            }
-            keep
-        });
+        for idx in drop_slots {
+            self.remove_slot(idx);
+        }
     }
 }
 
@@ -94,7 +173,7 @@ pub struct Channels {
     pub(super) open: Option<OpenChannel>,
     /// A thread shown beside the open channel, kept as live as it.
     pub(super) aside: Option<OpenChannel>,
-    /// Newest last.
+    /// Most recently visited last.
     pub(super) recent: Vec<OpenChannel>,
     pub(super) previews: SharedPreviews,
     /// Who is typing in each channel, by user id, with their name and until when.
@@ -124,10 +203,11 @@ impl Channels {
         let cached = std::mem::take(&mut *self.previews.lock().unwrap_or_else(|p| p.into_inner()));
         // What a row still shows stays with the row; the rest is freed here.
         let spare = cached
-            .pictures
+            .entries
             .iter()
-            .filter(|(_, picture)| Arc::strong_count(picture) == 1)
-            .map(|(_, picture)| picture.rgba.len() as u64);
+            .flatten()
+            .filter(|entry| Arc::strong_count(&entry.picture) == 1)
+            .map(|entry| entry.picture.rgba.len() as u64);
         icebreak_memory::gave(icebreak_memory::Given {
             preview_bytes: spare.sum(),
             ..Default::default()
@@ -198,13 +278,26 @@ impl Channels {
         self.keep(channel);
     }
 
-    /// Keeps a channel that closed among the recent ones.
+    /// Keeps a channel that closed among the recent ones. Prefers evicting
+    /// never-opened prefetched rooms before evicting actively visited rooms.
     fn keep(&mut self, channel: Option<OpenChannel>) {
         if let Some(mut channel) = channel {
             channel.shelve();
+            if let Some(index) = self
+                .recent
+                .iter()
+                .position(|kept| kept.room == channel.room)
+            {
+                self.recent.remove(index);
+            }
             self.recent.push(channel);
             if self.recent.len() > KEPT_CHANNELS {
-                self.recent.remove(0);
+                let evict = self
+                    .recent
+                    .iter()
+                    .position(|kept| kept.prefetched)
+                    .unwrap_or(0);
+                self.recent.remove(evict);
             }
         }
     }
@@ -290,13 +383,18 @@ impl Channels {
 
     /// Loads a channel's newest page ahead of its opening, unless it's in
     /// memory. One held that missed events while offline loads again.
+    /// Never evicts actively visited rooms when the recent cache is full.
     pub(super) fn warm(&mut self, room: &str, discord: &Discord, done: &UnboundedSender<Done>) {
         if let Some(channel) = self.get_mut(room) {
             if !channel.synced {
                 channel.refresh(discord, done);
             }
+        } else if self.recent.len() >= KEPT_CHANNELS
+            && !self.recent.iter().any(|kept| kept.prefetched)
+        {
         } else if let Some(mut channel) = OpenChannel::new(room) {
             channel.previews = self.previews.clone();
+            channel.prefetched = true;
             channel.refresh(discord, done);
             self.keep(Some(channel));
         }
@@ -308,11 +406,8 @@ impl Channels {
             .iter()
             .position(|channel| channel.room == room)?;
         let mut channel = self.recent.remove(index);
-        // A timeline that missed events goes; its sends and any page on its
-        // way stay.
-        if !channel.synced && channel.loaded {
-            channel.forget_timeline();
-        }
+        channel.prefetched = false;
+        // Keep stale messages visible while the caller refreshes latest history.
         Some(channel)
     }
 
@@ -383,7 +478,7 @@ mod tests {
             first + PREVIEW_IDLE - Duration::from_secs(1),
             std::iter::once(&visible),
         );
-        assert_eq!(cache.pictures.len(), 4);
+        assert_eq!(cache.index.len(), 4);
         drop(cache.get("revisited").unwrap());
         cache.trim_idle(
             cache.last_use.unwrap() + PREVIEW_IDLE,

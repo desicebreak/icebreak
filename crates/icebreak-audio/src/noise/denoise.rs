@@ -90,6 +90,11 @@ struct Lift {
     /// The lift at the end of the last block in, in dB and as a gain.
     decibels: f32,
     gain: f32,
+    /// Last lift value written to the process-wide atomic.
+    #[cfg(not(test))]
+    stored_decibels: f32,
+    /// Cached 90th percentile of `levels`, to skip selection when unchanged.
+    loud: Option<f32>,
     /// The gain at the start and end of each block inside the network,
     /// oldest first, then of the pair going in.
     inside: [[f32; 2]; INSIDE + PAIR],
@@ -107,6 +112,9 @@ impl Lift {
             wanted: decibels,
             decibels,
             gain,
+            #[cfg(not(test))]
+            stored_decibels: f32::NAN,
+            loud: None,
             inside: [[gain; 2]; INSIDE + PAIR],
         }
     }
@@ -126,26 +134,37 @@ impl Lift {
                 self.decibels += (wanted - self.decibels).clamp(-LIFT_STEP, LIFT_STEP);
                 self.gain = 10f32.powf(self.decibels / 20.0);
             }
-            let step = (self.gain - start) / BLOCK as f32;
-            for (index, sample) in block.iter_mut().enumerate() {
-                *sample *= start + step * index as f32;
+            if start != self.gain {
+                let step = (self.gain - start) / BLOCK as f32;
+                for (index, sample) in block.iter_mut().enumerate() {
+                    *sample *= start + step * index as f32;
+                }
+            } else if start != 1.0 {
+                block.iter_mut().for_each(|sample| *sample *= start);
             }
             *gains = [start, self.gain];
         }
         // Tests run side by side, and each starts from no lift.
         #[cfg(not(test))]
-        super::set_lift(self.decibels);
+        if self.decibels != self.stored_decibels {
+            self.stored_decibels = self.decibels;
+            super::set_lift(self.decibels);
+        }
         levels
     }
 
     /// Lowers the pair coming out of the network, [`INSIDE`] blocks
     /// after it went in, by what each of its samples was raised by.
     fn lower(&mut self, pair: &mut [f32]) {
-        let blocks = pair.as_chunks_mut::<BLOCK>().0;
-        for (block, [start, end]) in blocks.iter_mut().zip(self.inside) {
-            let step = (end - start) / BLOCK as f32;
-            for (index, sample) in block.iter_mut().enumerate() {
-                *sample /= start + step * index as f32;
+        for (block, [start, end]) in pair.as_chunks_mut::<BLOCK>().0.iter_mut().zip(self.inside) {
+            if start == end && start != 1.0 {
+                let inv = 1.0 / start;
+                block.iter_mut().for_each(|sample| *sample *= inv);
+            } else if start != end {
+                let step = (end - start) / BLOCK as f32;
+                for (index, sample) in block.iter_mut().enumerate() {
+                    *sample /= start + step * index as f32;
+                }
             }
         }
         self.inside.copy_within(PAIR.., 0);
@@ -157,19 +176,39 @@ impl Lift {
         if level < LIFT_FLOOR {
             return;
         }
-        if self.levels.len() < LIFT_OVER {
+        let needs_update = if self.levels.len() < LIFT_OVER {
+            let prev_len = self.levels.len();
             self.levels.push(level);
+            let new_len = self.levels.len();
+            if new_len < LIFT_AFTER {
+                return;
+            }
+            match self.loud {
+                None => true,
+                Some(loud) => {
+                    let same_tenth = new_len / 10 == prev_len / 10;
+                    !((same_tenth && level < loud) || (!same_tenth && level > loud))
+                }
+            }
         } else {
+            let old = self.levels[self.next];
             self.levels[self.next] = level;
             self.next = (self.next + 1) % LIFT_OVER;
-        }
-        if self.levels.len() < LIFT_AFTER {
+            match self.loud {
+                None => true,
+                Some(loud) => {
+                    !((old < loud && level < loud) || (old > loud && level > loud) || old == level)
+                }
+            }
+        };
+        if !needs_update {
             return;
         }
         self.scratch.clear();
         self.scratch.extend_from_slice(&self.levels);
         let tenth = self.scratch.len() - 1 - self.scratch.len() / 10;
         let (_, loud, _) = self.scratch.select_nth_unstable_by(tenth, f32::total_cmp);
+        self.loud = Some(*loud);
         let wanted = (LIFT_TO - *loud).min(MOST_LIFT);
         self.wanted = if wanted < LEAST_LIFT { 0.0 } else { wanted };
     }

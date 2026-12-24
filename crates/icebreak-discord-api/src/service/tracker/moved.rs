@@ -9,7 +9,7 @@ impl Tracker {
         match event {
             Event::VoiceServerUpdate => {
                 let guild = data["guild_id"].as_str().unwrap_or(PRIVATE);
-                let entry = self.voice.get(&(guild.to_owned(), self.me.clone()))?;
+                let entry = self.voice.get(guild)?.get(&self.me)?;
                 // A DM call's update names its channel instead.
                 if (guild == PRIVATE && data["channel_id"] != entry.channel.as_str())
                     || self.elsewhere(entry)
@@ -45,13 +45,15 @@ impl Tracker {
     /// The voice channel this account is in, in `guild`.
     pub(in super::super) fn voice_channel(&self, guild: &str) -> Option<&str> {
         self.voice
-            .get(&(guild.to_owned(), self.me.clone()))
+            .get(guild)?
+            .get(&self.me)
             .map(|entry| entry.channel.as_str())
     }
 
     pub(in super::super) fn voice_session(&self, guild: &str) -> Option<&str> {
         self.voice
-            .get(&(guild.to_owned(), self.me.clone()))
+            .get(guild)?
+            .get(&self.me)
             .and_then(|entry| entry.session.as_deref())
     }
 
@@ -60,7 +62,8 @@ impl Tracker {
     /// another client's.
     pub(in super::super) fn in_voice_here(&self, guild: &str) -> bool {
         self.voice
-            .get(&(guild.to_owned(), self.me.clone()))
+            .get(guild)
+            .and_then(|members| members.get(&self.me))
             .is_some_and(|entry| !self.elsewhere(entry))
     }
 
@@ -104,20 +107,42 @@ impl Tracker {
         }
     }
 
-    /// Applies a voice state `event` gave, logging who joined, moved or left.
-    pub(super) fn voice_state(&mut self, guild: &str, state: &Value, event: &Event) {
+    /// Applies a voice state `event` gave, logging who joined, moved or left;
+    /// returns whether the stored voice state changed.
+    pub(super) fn voice_state(&mut self, guild: &str, state: &Value, event: &Event) -> bool {
         let Some(user) = state["user_id"].as_str() else {
-            return;
+            return false;
         };
-        let key = (guild.to_owned(), user.to_owned());
         match state["channel_id"].as_str() {
             Some(channel) => {
                 let flag = |name: &str| state[name].as_bool().unwrap_or(false);
-                let was = self.voice.get(&key).map(|entry| entry.channel.as_str());
+                let session = state["session_id"].as_str();
+                let muted = flag("self_mute");
+                let deafened = flag("self_deaf");
+                let server_muted = flag("mute");
+                let speaking_blocked = flag("suppress");
+                let server_deafened = flag("deaf");
+                let streaming = flag("self_stream");
+                let video = flag("self_video");
+                let existing = self.voice.get(guild).and_then(|members| members.get(user));
+                if let Some(entry) = existing
+                    && entry.channel == channel
+                    && entry.session.as_deref() == session
+                    && entry.muted == muted
+                    && entry.deafened == deafened
+                    && entry.server_muted == server_muted
+                    && entry.speaking_blocked == speaking_blocked
+                    && entry.server_deafened == server_deafened
+                    && entry.streaming == streaming
+                    && entry.video == video
+                {
+                    return false;
+                }
+                let was = existing.map(|entry| entry.channel.as_str());
                 // Only a voice state that comes as they join says when they
                 // did; READY and GUILD_CREATE list those already there.
                 let joined = if was == Some(channel) {
-                    self.voice.get(&key).and_then(|entry| entry.joined)
+                    existing.and_then(|entry| entry.joined)
                 } else if matches!(event, Event::VoiceStateUpdate) {
                     std::time::SystemTime::now()
                         .duration_since(std::time::UNIX_EPOCH)
@@ -137,37 +162,67 @@ impl Tracker {
                         if was.is_some() { "moved" } else { "joined" }
                     );
                 }
-                self.voice.insert(
-                    key,
-                    VoiceEntry {
-                        channel: channel.to_owned(),
-                        session: state["session_id"].as_str().map(str::to_owned),
-                        muted: flag("self_mute"),
-                        deafened: flag("self_deaf"),
-                        server_muted: flag("mute"),
-                        speaking_blocked: flag("suppress"),
-                        server_deafened: flag("deaf"),
-                        streaming: flag("self_stream"),
-                        video: flag("self_video"),
-                        joined,
-                    },
-                );
+                let entry = VoiceEntry {
+                    channel: channel.to_owned(),
+                    session: session.map(str::to_owned),
+                    muted,
+                    deafened,
+                    server_muted,
+                    speaking_blocked,
+                    server_deafened,
+                    streaming,
+                    video,
+                    joined,
+                };
+                let members = match self.voice.get_mut(guild) {
+                    Some(members) => members,
+                    None => self.voice.entry(guild.to_owned()).or_default(),
+                };
+                if let Some(slot) = members.get_mut(user) {
+                    *slot = entry;
+                } else {
+                    members.insert(user.to_owned(), entry);
+                }
+                self.voice_gen = self.voice_gen.wrapping_add(1);
+                true
             }
             None => self.voice_left(guild, user, event),
         }
     }
 
-    pub(super) fn voice_left(&mut self, guild: &str, user: &str, event: &Event) {
-        let left = self.voice.remove(&(guild.to_owned(), user.to_owned()));
-        tracing::debug!(
-            target: VOICE_PRESENCE,
-            guild,
-            channel = left.as_ref().map(|entry| entry.channel.as_str()),
-            user,
-            from = event.name(),
-            "{}",
-            if left.is_some() { "left" } else { "left, not known in voice" }
-        );
+    pub(super) fn voice_left(&mut self, guild: &str, user: &str, event: &Event) -> bool {
+        let left = self.voice.get_mut(guild).and_then(|members| {
+            let removed = members.remove(user)?;
+            Some((removed, members.is_empty()))
+        });
+        match left {
+            Some((entry, empty)) => {
+                if empty {
+                    self.voice.remove(guild);
+                }
+                self.voice_gen = self.voice_gen.wrapping_add(1);
+                tracing::debug!(
+                    target: VOICE_PRESENCE,
+                    guild,
+                    channel = entry.channel.as_str(),
+                    user,
+                    from = event.name(),
+                    "left"
+                );
+                true
+            }
+            None => {
+                tracing::debug!(
+                    target: VOICE_PRESENCE,
+                    guild,
+                    channel = None::<&str>,
+                    user,
+                    from = event.name(),
+                    "left, not known in voice"
+                );
+                false
+            }
+        }
     }
 
     /// Who the voice server of this account's call says is connected, or
@@ -177,6 +232,7 @@ impl Tracker {
             return false;
         }
         self.heard = heard;
+        self.voice_gen = self.voice_gen.wrapping_add(1);
         true
     }
 
@@ -185,17 +241,32 @@ impl Tracker {
     }
 
     /// Adds a DM or group DM from a channel object, learning the users it
-    /// carries.
-    pub(super) fn put_private(&mut self, channel: &Value) {
+    /// carries; returns whether the DM list changed.
+    pub(super) fn put_private(&mut self, channel: &Value) -> bool {
         let Some(mut private) = ready::private_channel(channel) else {
-            return;
+            return false;
         };
         private.recipients.retain(|id| id != &self.me);
         for user in channel["recipients"].as_array().into_iter().flatten() {
             self.learn_user(user);
         }
-        self.private.retain(|known| known.id != private.id);
+        let unchanged = self.private.iter().any(|known| known == &private);
+        if unchanged {
+            return false;
+        }
+        let replaced = self
+            .private
+            .iter()
+            .position(|known| known.id == private.id)
+            .map(|at| self.private.remove(at));
+        for user in &private.recipients {
+            self.private_users.insert(user.clone());
+        }
         self.private.push(private);
+        if replaced.is_some() {
+            self.rebuild_private_users();
+        }
+        true
     }
 
     /// Updates an existing DM or group DM on `CHANNEL_UPDATE` without letting
@@ -203,42 +274,60 @@ impl Tracker {
     /// `CHANNEL_UPDATE` payload from the acting user's view (omitting that user
     /// from `recipients` and including this account instead), while membership
     /// changes come through `CHANNEL_RECIPIENT_ADD` / `_REMOVE`.
-    pub(super) fn update_private(&mut self, channel: &Value) {
+    pub(super) fn update_private(&mut self, channel: &Value) -> bool {
         let Some(mut updated) = ready::private_channel(channel) else {
-            return;
+            return false;
         };
         updated.recipients.retain(|id| id != &self.me);
         for user in channel["recipients"].as_array().into_iter().flatten() {
             self.learn_user(user);
         }
         if let Some(known) = self.private.iter_mut().find(|known| known.id == updated.id) {
+            let mut changed = known.name != updated.name
+                || known.icon != updated.icon
+                || known.owner != updated.owner
+                || known.request != updated.request
+                || known.spam != updated.spam;
             known.name = updated.name;
             known.icon = updated.icon;
             known.owner = updated.owner;
             known.request = updated.request;
             known.spam = updated.spam;
             if known.recipients.is_empty() && !updated.recipients.is_empty() {
+                for user in &updated.recipients {
+                    self.private_users.insert(user.clone());
+                }
                 known.recipients = updated.recipients;
+                changed = true;
             }
+            changed
         } else {
+            for user in &updated.recipients {
+                self.private_users.insert(user.clone());
+            }
             self.private.push(updated);
+            true
+        }
+    }
+
+    pub(super) fn rebuild_private_users(&mut self) {
+        self.private_users.clear();
+        for private in &self.private {
+            for user in &private.recipients {
+                self.private_users.insert(user.clone());
+            }
         }
     }
 
     /// Whether the snapshot shows `user`'s presence: the DM list shows
     /// each person in a DM or group DM, and the friends list each friend.
     pub(super) fn shows_presence(&self, user: Option<&str>) -> bool {
-        self.friends
-            .iter()
-            .any(|friend| Some(friend.as_str()) == user)
-            || user.is_some_and(|user| self.in_private(user))
+        user.is_some_and(|user| self.friend_set.contains(user) || self.private_users.contains(user))
     }
 
     /// Whether `user` is in a DM or group DM with this account.
     pub(super) fn in_private(&self, user: &str) -> bool {
-        self.private
-            .iter()
-            .any(|private| private.recipients.iter().any(|known| known == user))
+        self.private_users.contains(user)
     }
 
     /// Message requests whose latest message is neither known nor asked
@@ -325,12 +414,23 @@ impl Tracker {
             return false;
         };
         self.platforms(user, data);
+        self.presence_known(user, data)
+    }
+
+    /// Stores someone's presence after platforms have already been updated;
+    /// parses `activities` once and avoids allocating the key when unchanged.
+    pub(super) fn presence_known(&mut self, user: &str, data: &Value) -> bool {
+        let (activity, activities) = member_list::parse_activities(&data["activities"]);
         let presence = Known {
             presence: Presence::parse(data),
-            activity: member_list::activity(&data["activities"]),
-            activities: activity::activities(&data["activities"]),
+            activity,
+            activities,
         };
-        self.presences.insert(user.to_owned(), presence.clone()) != Some(presence)
+        if self.presences.get(user) == Some(&presence) {
+            return false;
+        }
+        self.presences.insert(user.to_owned(), presence);
+        true
     }
 
     /// Learns where someone is signed in from a presence, writing the names
@@ -385,10 +485,7 @@ impl Tracker {
             })
             .collect();
         members.sort_by(|a, b| {
-            a.name
-                .to_lowercase()
-                .cmp(&b.name.to_lowercase())
-                .then_with(|| a.user_id.cmp(&b.user_id))
+            cmp_ignore_case(&a.name, &b.name).then_with(|| a.user_id.cmp(&b.user_id))
         });
         Some(members)
     }

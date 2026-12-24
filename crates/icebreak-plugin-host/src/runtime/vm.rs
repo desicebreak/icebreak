@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use icebreak_plugin_api::PluginId;
 use icebreak_plugin_api::call::HostCall;
 use icebreak_plugin_api::message::{Fault, FaultKind};
-use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Exception, Function};
+use rquickjs::{CatchResultExt, CaughtError, Context, Ctx, Exception, Function, Persistent};
 use rquickjs::{Runtime, TypedArray, context::EvalOptions, qjs};
 
 use super::answer::{bad_module, shown, summarize};
@@ -18,14 +18,19 @@ use crate::backend::LoadSpec;
 
 const PRELUDE: &str = include_str!("prelude.js");
 
-/// The global the prelude's dispatcher is kept under.
-const DISPATCH: &str = "__icebreak_dispatch";
-
 /// What a runaway recursion may use of a worker's 2 MiB stack.
 const STACK_BYTES: usize = 512 * 1024;
 
+struct CachedDispatch(Persistent<Function<'static>>);
+
+// SAFETY: `Instance` lives behind `Mutex<Loaded>`, so only one thread accesses
+// the QuickJS runtime and its persistent handle at a time; `dispatch` is
+// declared before `context` so it drops before the runtime.
+unsafe impl Send for CachedDispatch {}
+
 pub(super) struct Instance {
     pub(super) first_call: u64,
+    dispatch: CachedDispatch,
     context: Context,
     pub(super) cancel: Arc<AtomicBool>,
 }
@@ -90,8 +95,8 @@ impl Instance {
             room,
             channel.is_none(),
         );
-        context.with(|ctx| {
-            let run = || -> rquickjs::Result<()> {
+        let dispatch = context.with(|ctx| {
+            let run = || -> rquickjs::Result<CachedDispatch> {
                 let calls = channel.cloned();
                 let call = Function::new(ctx.clone(), move |ctx: Ctx<'_>, text: String| {
                     let Some(channel) = &calls else {
@@ -132,8 +137,7 @@ impl Instance {
                 if cancel.load(Ordering::Relaxed) {
                     return Err(thrown(&ctx, "out of time"));
                 }
-                // A script that replaces it breaks only itself.
-                ctx.globals().set(DISPATCH, dispatch)
+                Ok(CachedDispatch(Persistent::save(&ctx, dispatch)))
             };
             run()
                 .catch(&ctx)
@@ -141,6 +145,7 @@ impl Instance {
         })?;
         Ok(Instance {
             first_call,
+            dispatch,
             context,
             cancel,
         })
@@ -155,10 +160,8 @@ impl Instance {
         self.context.with(|ctx| {
             let run = || -> rquickjs::Result<Option<String>> {
                 let text = std::str::from_utf8(input).map_err(|error| thrown(&ctx, error))?;
-                let answer = ctx
-                    .globals()
-                    .get::<_, Function<'_>>(DISPATCH)?
-                    .call((export, text))?;
+                let dispatch = self.dispatch.0.clone().restore(&ctx)?;
+                let answer = dispatch.call((export, text))?;
                 // Work a promise left: the call isn't over until it ran.
                 stop::run_jobs(&ctx, &self.cancel);
                 if self.cancel.load(Ordering::Relaxed) {

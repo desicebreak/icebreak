@@ -4,8 +4,22 @@
 
 use std::io::{Read, Seek, SeekFrom};
 
+enum TableRecords {
+    Inline { buf: [u8; 32 * 16], len: usize },
+    Heap(Vec<u8>),
+}
+
+impl TableRecords {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Inline { buf, len } => &buf[..*len],
+            Self::Heap(v) => v,
+        }
+    }
+}
+
 /// Reads the raw 16-byte SFNT table directory records for face `index` of an SFNT or TTC stream.
-fn sfnt_table_records(r: &mut (impl Read + Seek), index: u32) -> Option<Vec<u8>> {
+fn sfnt_table_records(r: &mut (impl Read + Seek), index: u32) -> Option<TableRecords> {
     let mut magic = [0u8; 4];
     r.read_exact(&mut magic).ok()?;
     let face_offset = if &magic == b"ttcf" {
@@ -35,9 +49,16 @@ fn sfnt_table_records(r: &mut (impl Read + Seek), index: u32) -> Option<Vec<u8>>
     if num_tables == 0 || num_tables > 1024 {
         return None;
     }
-    let mut records = vec![0u8; num_tables * 16];
-    r.read_exact(&mut records).ok()?;
-    Some(records)
+    let byte_len = num_tables * 16;
+    if byte_len <= 32 * 16 {
+        let mut buf = [0u8; 32 * 16];
+        r.read_exact(&mut buf[..byte_len]).ok()?;
+        Some(TableRecords::Inline { buf, len: byte_len })
+    } else {
+        let mut records = vec![0u8; byte_len];
+        r.read_exact(&mut records).ok()?;
+        Some(TableRecords::Heap(records))
+    }
 }
 
 fn tables_is_monospace(
@@ -82,7 +103,7 @@ pub fn reader_is_monospace(
     };
     let mut post_table = None;
     let mut os2_table = None;
-    for rec in records.as_chunks::<16>().0 {
+    for rec in records.as_slice().as_chunks::<16>().0 {
         let offset = u64::from(u32::from_be_bytes([rec[8], rec[9], rec[10], rec[11]]));
         let length = u32::from_be_bytes([rec[12], rec[13], rec[14], rec[15]]);
         match &rec[..4] {
@@ -116,7 +137,7 @@ pub fn reader_sfnt_meta(
 
     let records = sfnt_table_records(r, index)?;
     let (mut name_table, mut post_table, mut os2_table, mut fvar_table) = (None, None, None, None);
-    for rec in records.as_chunks::<16>().0 {
+    for rec in records.as_slice().as_chunks::<16>().0 {
         let offset = u64::from(u32::from_be_bytes([rec[8], rec[9], rec[10], rec[11]]));
         let length = u32::from_be_bytes([rec[12], rec[13], rec[14], rec[15]]);
         match &rec[..4] {

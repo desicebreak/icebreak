@@ -51,7 +51,7 @@ impl Queue {
 
     pub fn write_buffer(&self, buffer: &Buffer, offset: BufferAddress, data: &[u8]) {
         let Some(raw) = &buffer.raw else { return };
-        if let Err(err) = self.0.write_buffer(raw, offset, data) {
+        if let Err(err) = self.0.stage_write_buffer(raw, offset, data) {
             resources::report_vk_error(&self.0.shared.error_hub, &err);
         }
     }
@@ -80,7 +80,7 @@ impl Queue {
         let Some(tex) = &texture.texture.raw else { return };
         let start = usize::try_from(layout.offset).unwrap_or(data.len());
         let slice = data.get(start..).unwrap_or(&[]);
-        if let Err(err) = self.0.write_texture(
+        if let Err(err) = self.0.stage_write_texture_aspect(
             tex,
             texture.mip_level,
             texture.origin,
@@ -88,6 +88,7 @@ impl Queue {
             layout.bytes_per_row.unwrap_or(0),
             layout.rows_per_image.unwrap_or(0),
             size,
+            texture.aspect,
         ) {
             resources::report_vk_error(&self.0.shared.error_hub, &err);
         }
@@ -99,8 +100,9 @@ impl Queue {
         // touch that exact swapchain `VkImage` — intervening uploads or other windows' submits
         // never steal an acquired frame. Peek without removing so failed submits (such as mapped
         // buffers) can retry and multi-submit frames share the slot until `present`, `Drop`, or
-        // `invalidate_live_frame`; defer `PRESENT_SRC_KHR` and present-semaphore signaling to
-        // `SurfaceTexture::present`.
+        // `invalidate_live_frame`. Transition touched swapchain targets to `PRESENT_SRC_KHR` and
+        // signal their present semaphores inside this submission so `SurfaceTexture::present`
+        // avoids a second `vkQueueSubmit`.
         let matched_slots = peek_matching_active_surfaces(&self.0.shared.active_surfaces, &cbs);
         if !matched_slots.is_empty() {
             let mut guards: Vec<_> = matched_slots
@@ -112,7 +114,7 @@ impl Queue {
                 .filter_map(|g| g.as_mut())
                 .collect();
             if !targets.is_empty() {
-                let (res, callbacks) = self.0.submit_for_surfaces_with_mode(cbs, &mut targets, false);
+                let (res, callbacks) = self.0.submit_for_surfaces_with_mode(cbs, &mut targets, true);
                 drop(targets);
                 drop(guards);
                 for callback in callbacks {
@@ -711,12 +713,13 @@ impl<'window> Surface<'window> {
                 sample_count: 1,
                 dimension: TextureDimension::D2,
                 usage,
+                supports_blit_mipmaps: false,
                 view_formats,
                 view_components: vk::ComponentMapping::default(),
                 subresource_states: Mutex::new(vec![super::super::state_for_layout(init_layout)]),
                 transient_valid_aspects: None,
                 last_used_serial: AtomicU64::new(0),
-                swapchain_frame: Some((Arc::clone(&st.generation), Arc::clone(&frame_live))),
+                swapchain_frame: Some((Arc::clone(&st.generation), st.index, Arc::clone(&frame_live))),
                 _live: None,
             }),
         };

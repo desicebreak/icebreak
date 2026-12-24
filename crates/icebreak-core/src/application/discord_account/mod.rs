@@ -12,5 +12,6 @@ pub mod traits {
     pub use super::linking::DiscordLinking;
     pub use super::links::OpenLinks;
     pub use super::saved::DiscordSaved;
+    pub(crate) use super::view::DiscordViewSince;
     pub use super::view::DiscordViews;
 }

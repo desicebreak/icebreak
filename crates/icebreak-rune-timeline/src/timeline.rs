@@ -37,6 +37,11 @@ pub fn view(w: &Window) -> El {
             .child(el().h(16.0))
             .child(timeline_edges::history_edge(w))
     };
+    let room = state.selected_room();
+    let room_markup = room.map_or(icebreak_model::network::Markup::MatrixHtml, |room| {
+        room.network.info().markup
+    });
+    let op = message_extras::post_author_in(state, room).map(str::to_owned);
     let rows = col()
         .key("timeline/rows")
         .w_full()
@@ -51,7 +56,7 @@ pub fn view(w: &Window) -> El {
                     .get(index)
                     .map_or("".into(), |message| message.item.as_str().into())
             },
-            |w: &Window, index| {
+            move |w: &Window, index| {
                 let messages = &w.client.state().messages;
                 match messages.get(index) {
                     Some(message) => {
@@ -60,13 +65,21 @@ pub fn view(w: &Window) -> El {
                         let day = message.timestamp != 0
                             && before.map_or(state.history_start, |prev| {
                                 prev.timestamp != 0
+                                    && prev.timestamp / 900 != message.timestamp / 900
                                     && icebreak_text::clock::date(prev.timestamp)
                                         != icebreak_text::clock::date(message.timestamp)
                             });
                         let unread = state.first_unread.as_deref() == Some(message.item.as_str());
                         let joined =
                             !day && !unread && before.is_some_and(|prev| joins(prev, message));
-                        let content = message_row(w, message, joined, day || unread);
+                        let content = message_row(
+                            w,
+                            message,
+                            joined,
+                            day || unread,
+                            room_markup,
+                            op.as_deref(),
+                        );
                         if day || unread {
                             col()
                                 .w_full()
@@ -129,7 +142,14 @@ fn joins(before: &ChatMessage, message: &ChatMessage) -> bool {
         && icebreak_model::chat::continues_group(before, message)
 }
 
-fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bool) -> El {
+fn message_row(
+    w: &Window,
+    message: &Arc<ChatMessage>,
+    joined: bool,
+    divided: bool,
+    room_markup: icebreak_model::network::Markup,
+    op: Option<&str>,
+) -> El {
     let look = &w.look;
     if message.blocked || message.ignored {
         let key = format!("hidden/{}", message.item);
@@ -153,7 +173,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
         let name_ink = message.color.map_or(look.text, rgb);
         let mut head = row().gap(8.0).items_center();
         // Compact display's avatar, at the text's size, before the name.
-        if compact && w.prefs.flag("display_compact_avatars", false) {
+        if compact && w.prefs.display_compact_avatars() {
             head = head.child(author_face(w, message, w.look.size.body().size.round()));
         }
         head = head.child(
@@ -170,7 +190,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
             ));
         }
         // OP gives way to the APP tag, as in Discord's client.
-        if !message.bot && message_extras::post_author(w).is_some_and(|op| op == message.sender) {
+        if !message.bot && op.is_some_and(|op| op == message.sender) {
             head = head.child(
                 el().px(4.0).radius(4.0).fill(look.accent).child(
                     text(tr("OP"))
@@ -214,10 +234,10 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
     if w.editing.as_ref() == Some(&message.item) {
         body = body.child(super::actions::editor(w));
     } else if !message.body.is_empty() {
-        let content = icebreak_rune_kit::markdown::view(w, message, markup(w), body_ink);
+        let content = icebreak_rune_kit::markdown::view(w, message, room_markup, body_ink);
         // A fenced block has its own fold control. Clipping it again at
         // message level can put that control outside the clickable area.
-        let standalone_code = w.prefs.flag("collapse_long", false)
+        let standalone_code = w.prefs.collapse_long()
             && message.formatted
             && icebreak_rune_kit::markdown::extras(w)
             && message
@@ -237,8 +257,10 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
     }
     let previews = w.prefs.link_previews;
     if !message.deleted {
-        for card in message_cards::invites(w, message.own, &message.body) {
-            body = body.child(card);
+        if previews {
+            for card in message_cards::invites(w, message.own, &message.body) {
+                body = body.child(card);
+            }
         }
         for (index, file) in message.attachments.iter().enumerate() {
             if matches!(
@@ -249,8 +271,19 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
             }
         }
         if previews {
-            for (index, embed) in message.embeds.iter().enumerate() {
-                body = body.child(super::embed::view(w, message, index, embed));
+            if message.embeds.len() <= 1 || message.attachments.is_empty() {
+                for (index, embed) in message.embeds.iter().enumerate() {
+                    body = body.child(super::embed::view(w, message, index, embed));
+                }
+            } else {
+                let grouped =
+                    super::embed::group_attachments(&message.attachments, message.embeds.len());
+                for (index, embed) in message.embeds.iter().enumerate() {
+                    let (files, thumbnail) = &grouped[index];
+                    body = body.child(super::embed::view_grouped(
+                        w, message, index, embed, files, *thumbnail,
+                    ));
+                }
             }
         } else if let Some(hidden) = super::embed::hidden_card(message) {
             body = body.child(text(hidden).font(w.look.size.body()).color(look.muted));
@@ -277,17 +310,30 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
     }
     if !message.reactions.is_empty() {
         let mut chips = row().w_full().flex_wrap().gap(6.0).py(4.0);
+        let emoji_pictures = (message.reactions.len() > 2 && message.emoji.len() > 2).then(|| {
+            let mut map = std::collections::HashMap::with_capacity(message.emoji.len());
+            for emoji in &message.emoji {
+                map.entry(emoji.text.as_str())
+                    .or_insert(emoji.picture.as_str());
+            }
+            map
+        });
         for reaction in &message.reactions {
             let ground = if reaction.mine {
                 look.accent.alpha(0.2)
             } else {
                 look.raised
             };
-            let face = message
-                .emoji
-                .iter()
-                .find(|emoji| emoji.text == reaction.key)
-                .and_then(|emoji| w.icon(Some(&emoji.picture), 20.0, 2.0))
+            let picture = match &emoji_pictures {
+                Some(map) => map.get(reaction.key.as_str()).copied(),
+                None => message
+                    .emoji
+                    .iter()
+                    .find(|emoji| emoji.text == reaction.key)
+                    .map(|emoji| emoji.picture.as_str()),
+            };
+            let face = picture
+                .and_then(|picture| w.icon(Some(picture), 20.0, 2.0))
                 .unwrap_or_else(|| {
                     text(reaction_label(&reaction.key))
                         .font(w.look.size.body())
@@ -317,6 +363,7 @@ fn message_row(w: &Window, message: &Arc<ChatMessage>, joined: bool, divided: bo
                     .hover(look.hover)
                     .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
                         w.felt(tx);
+                        w.areas.messages.quick_cache = None;
                         w.dispatch(Action::React {
                             item: item.clone(),
                             key: key.clone(),
@@ -446,14 +493,4 @@ fn reaction_label(key: &str) -> String {
         Some((name, _)) => format!(":{name}:"),
         None => key.to_owned(),
     }
-}
-
-/// How the open room's network writes its messages.
-fn markup(w: &Window) -> icebreak_model::network::Markup {
-    w.client
-        .state()
-        .selected_room()
-        .map_or(icebreak_model::network::Markup::MatrixHtml, |room| {
-            room.network.info().markup
-        })
 }

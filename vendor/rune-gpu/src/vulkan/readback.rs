@@ -168,10 +168,18 @@ impl VulkanBuffer {
         if alloc.mapped_ptr().is_none() {
             return Err(VulkanError::InvalidArgument("buffer is not host-visible"));
         }
-        lock_unpoison(&self.inner.map_state).begin_map(mode, range, self.inner.size, wait_serial)
+        let mut state = lock_unpoison(&self.inner.map_state);
+        let map_gen = state.begin_map(mode, range, self.inner.size, wait_serial)?;
+        self.inner
+            .is_mapped_or_pending
+            .store(true, core::sync::atomic::Ordering::Release);
+        Ok(map_gen)
     }
 
     pub fn begin_map(&self, mode: MapMode, range: Range<u64>) -> Result<MapGeneration, VulkanError> {
+        // Flush any staged `Queue::write_buffer` uploads before reading `last_submitted_serial()`
+        // and locking `submit_lock` so the map waits on prior staged writes without violating lock order.
+        let _ = super::sync::VulkanQueue::flush_pending_uploads_shared(&self.inner.shared)?;
         // Synchronize with `submit_lock` (P0-2) so `wait_serial` cannot miss an in-progress submit.
         let _submit = lock_unpoison(&self.inner.shared.submit_lock);
         let wait_serial = self.inner.shared.sync.last_submitted_serial();
@@ -182,6 +190,9 @@ impl VulkanBuffer {
         let mut state = lock_unpoison(&self.inner.map_state);
         if matches!(*state, BufferMapState::Pending { generation, .. } if generation == map_gen.0) {
             state.unmap().ok();
+            self.inner
+                .is_mapped_or_pending
+                .store(state.is_mapped_or_pending(), core::sync::atomic::Ordering::Release);
         }
     }
 
@@ -249,7 +260,16 @@ impl VulkanBuffer {
         })
     }
 
-    pub fn unmap(&self) -> Result<MapGeneration, VulkanError> { lock_unpoison(&self.inner.map_state).unmap() }
+    pub fn unmap(&self) -> Result<MapGeneration, VulkanError> {
+        let mut state = lock_unpoison(&self.inner.map_state);
+        let res = state.unmap();
+        if res.is_ok() {
+            self.inner
+                .is_mapped_or_pending
+                .store(state.is_mapped_or_pending(), core::sync::atomic::Ordering::Release);
+        }
+        res
+    }
 
     /// Schedules a map targeting exact `serial` while the caller already holds `submit_lock`.
     pub(crate) fn schedule_map_at_locked(
@@ -268,7 +288,7 @@ impl VulkanBuffer {
             let completed = inner.shared.sync.last_completed_serial();
             let res = {
                 let mut state = lock_unpoison(&inner.map_state);
-                if completed >= serial {
+                let outcome = if completed >= serial {
                     let invalid_ok = match (&*state, inner.allocation.as_ref()) {
                         (BufferMapState::Pending { generation, mode: MapMode::Read, range, wait_serial }, Some(alloc))
                             if *generation == map_gen.0 && completed >= *wait_serial =>
@@ -293,7 +313,11 @@ impl VulkanBuffer {
                         state.unmap().ok();
                     }
                     Err(BufferAsyncError)
-                }
+                };
+                inner
+                    .is_mapped_or_pending
+                    .store(state.is_mapped_or_pending(), core::sync::atomic::Ordering::Release);
+                outcome
             };
             callback(res);
         })))
@@ -307,6 +331,10 @@ impl VulkanBuffer {
         range: Range<u64>,
         callback: Box<dyn FnOnce(Result<(), BufferAsyncError>) + Send + Sync + 'static>,
     ) {
+        if super::sync::VulkanQueue::flush_pending_uploads_shared(&self.inner.shared).is_err() {
+            callback(Err(BufferAsyncError));
+            return;
+        }
         let (wait_serial, scheduled) = {
             let _submit = lock_unpoison(&self.inner.shared.submit_lock);
             let serial = self.inner.shared.sync.last_submitted_serial();

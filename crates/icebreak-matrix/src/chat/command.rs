@@ -58,12 +58,14 @@ impl Matrix {
                             pictures: HashMap::new(),
                             requested: HashSet::new(),
                             visible: HashSet::new(),
+                            rendered: HashMap::new(),
                             tasks: JoinSet::new(),
                             members: None,
                         };
                         load_members(&mut active, events);
                         watch_typing(&mut active, &room, events);
-                        publish_timeline(&mut active, client, &self.media_sender, events).await;
+                        publish_timeline(&mut active, client, &self.media_sender, events, false)
+                            .await;
                         // Sync often delivers only the latest event; fill the first screen.
                         if active.timeline.items().await.len() < usize::from(HISTORY_PAGE) {
                             active.start = active
@@ -71,7 +73,14 @@ impl Matrix {
                                 .paginate_backwards(HISTORY_PAGE)
                                 .await
                                 .unwrap_or(false);
-                            publish_timeline(&mut active, client, &self.media_sender, events).await;
+                            publish_timeline(
+                                &mut active,
+                                client,
+                                &self.media_sender,
+                                events,
+                                false,
+                            )
+                            .await;
                         }
                         *open = Some(active);
                     }
@@ -274,7 +283,8 @@ impl Matrix {
                     Some(active) => match active.timeline.paginate_backwards(HISTORY_PAGE).await {
                         Ok(start) => {
                             active.start = start;
-                            publish_timeline(active, client, &self.media_sender, events).await;
+                            publish_timeline(active, client, &self.media_sender, events, false)
+                                .await;
                             active.history()
                         }
                         Err(_) => {
@@ -332,7 +342,8 @@ impl Matrix {
                                         }
                                     }
                                 }
-                                publish_timeline(active, client, &self.media_sender, events).await;
+                                publish_timeline(active, client, &self.media_sender, events, false)
+                                    .await;
                                 active.history()
                             }
                             Err(_) => {
@@ -386,7 +397,7 @@ impl Matrix {
                         History::Failed
                     },
                 }));
-                publish_timeline(active, client, &self.media_sender, events).await;
+                publish_timeline(active, client, &self.media_sender, events, false).await;
             }
             Command::Room(RoomCommand::Present(room)) => {
                 if let Some(active) = open
@@ -394,7 +405,7 @@ impl Matrix {
                     .filter(|active| active.id() == room && active.focused)
                     && active.refocus(None, &mut self.updates).await
                 {
-                    publish_timeline(active, client, &self.media_sender, events).await;
+                    publish_timeline(active, client, &self.media_sender, events, false).await;
                 }
             }
             Command::Room(RoomCommand::VisibleMessages { room, items, .. }) => {
@@ -402,7 +413,7 @@ impl Matrix {
                     let visible = items.into_iter().collect();
                     if active.visible != visible {
                         active.visible = visible;
-                        publish_timeline(active, client, &self.media_sender, events).await;
+                        publish_timeline(active, client, &self.media_sender, events, true).await;
                     }
                 }
             }

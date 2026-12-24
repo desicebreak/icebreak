@@ -10,9 +10,10 @@
 
 use std::{
     sync::{
-        Arc,
+        Arc, Condvar, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    thread::JoinHandle,
     time::{Duration, Instant},
 };
 
@@ -29,6 +30,145 @@ type Open<T> = Box<dyn Fn(Option<&str>) -> Result<T> + Send>;
 /// [`super::endpoint`], or a test's stand-in.
 type Endpoint = fn(Option<&str>, bool) -> String;
 
+struct WatcherShared {
+    /// Incremented whenever the probed endpoint string changes.
+    generation: AtomicU64,
+    state: Mutex<WatcherState>,
+    wake: Condvar,
+}
+
+struct WatcherState {
+    endpoint: String,
+    stop: bool,
+    #[cfg(test)]
+    probe_requested: u64,
+    #[cfg(test)]
+    probe_completed: u64,
+}
+
+/// Polls [`Endpoint`] on a background thread so RT audio threads never block on
+/// PulseAudio IPC, WASAPI COM, or device enumeration.
+struct Watcher {
+    shared: Arc<WatcherShared>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Watcher {
+    fn start(device: Option<String>, output: bool, endpoint: Endpoint, initial: String) -> Self {
+        let shared = Arc::new(WatcherShared {
+            generation: AtomicU64::new(0),
+            state: Mutex::new(WatcherState {
+                endpoint: initial,
+                stop: false,
+                #[cfg(test)]
+                probe_requested: 0,
+                #[cfg(test)]
+                probe_completed: 0,
+            }),
+            wake: Condvar::new(),
+        });
+        let bg = shared.clone();
+        let thread = std::thread::Builder::new()
+            .name("icebreak-audio-watch".into())
+            .spawn(move || {
+                loop {
+                    #[cfg(test)]
+                    let target_probe;
+                    {
+                        let mut state = bg.state.lock().unwrap_or_else(|p| p.into_inner());
+                        #[cfg(test)]
+                        let wait = !state.stop && state.probe_requested == state.probe_completed;
+                        #[cfg(not(test))]
+                        let wait = !state.stop;
+                        if wait {
+                            let (guard, _) = bg
+                                .wake
+                                .wait_timeout(state, LOOK)
+                                .unwrap_or_else(|p| p.into_inner());
+                            state = guard;
+                        }
+                        if state.stop {
+                            break;
+                        }
+                        #[cfg(test)]
+                        {
+                            target_probe = state.probe_requested;
+                        }
+                    }
+                    let probed = (endpoint)(device.as_deref(), output);
+                    let mut state = bg.state.lock().unwrap_or_else(|p| p.into_inner());
+                    if probed != state.endpoint {
+                        state.endpoint = probed;
+                        bg.generation.fetch_add(1, Ordering::Release);
+                    }
+                    #[cfg(test)]
+                    if state.probe_completed < target_probe {
+                        state.probe_completed = target_probe;
+                        bg.wake.notify_all();
+                    }
+                }
+            })
+            .ok();
+        Self { shared, thread }
+    }
+
+    fn generation(&self) -> u64 {
+        self.shared.generation.load(Ordering::Acquire)
+    }
+
+    fn snapshot(&self) -> (u64, String) {
+        let state = self.shared.state.lock().unwrap_or_else(|p| p.into_inner());
+        (
+            self.shared.generation.load(Ordering::Acquire),
+            state.endpoint.clone(),
+        )
+    }
+
+    fn sync_endpoint(&self, endpoint: String) -> u64 {
+        let mut state = self.shared.state.lock().unwrap_or_else(|p| p.into_inner());
+        state.endpoint = endpoint;
+        self.shared.generation.load(Ordering::Acquire)
+    }
+
+    fn sync_endpoint_if_unchanged(&self, expected_generation: u64, endpoint: String) {
+        let mut state = self.shared.state.lock().unwrap_or_else(|p| p.into_inner());
+        if self.shared.generation.load(Ordering::Acquire) == expected_generation {
+            state.endpoint = endpoint;
+        }
+    }
+
+    #[cfg(test)]
+    fn probe_now(&self) {
+        if self.thread.is_none() {
+            return;
+        }
+        let mut state = self.shared.state.lock().unwrap_or_else(|p| p.into_inner());
+        state.probe_requested += 1;
+        let target = state.probe_requested;
+        self.shared.wake.notify_all();
+        while state.probe_completed < target && !state.stop {
+            state = self
+                .shared
+                .wake
+                .wait(state)
+                .unwrap_or_else(|p| p.into_inner());
+        }
+    }
+}
+
+impl Drop for Watcher {
+    fn drop(&mut self) {
+        {
+            let mut state = self.shared.state.lock().unwrap_or_else(|p| p.into_inner());
+            state.stop = true;
+        }
+        self.shared.wake.notify_all();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
 /// A stream, the device it's for, and the endpoint it's on.
 struct Lasting<T> {
     device: Option<String>,
@@ -41,8 +181,11 @@ struct Lasting<T> {
     on: String,
     /// Whether a microphone opened with Windows' effects.
     effects: bool,
-    /// When to look again.
+    /// When to retry opening while no device is open.
     look: Instant,
+    /// Background endpoint watcher and the last generation observed.
+    watcher: Watcher,
+    seen_generation: u64,
 }
 
 impl<T> Lasting<T> {
@@ -53,20 +196,53 @@ impl<T> Lasting<T> {
         open: Open<T>,
         endpoint: Endpoint,
     ) -> Result<Self> {
-        let mut lasting = Self {
-            device: device.map(str::to_owned),
+        let should = endpoint(device, output);
+        let owned_device = device.map(str::to_owned);
+        let (stream, on) = Self::open_once(
+            owned_device.as_deref(),
+            output,
+            name,
+            &open,
+            endpoint,
+            should,
+        )?;
+        let effects = !output && windows_effects();
+        let watcher = Watcher::start(owned_device.clone(), output, endpoint, on.clone());
+        Ok(Self {
+            device: owned_device,
             output,
             name,
             open,
             endpoint,
-            stream: None,
-            on: String::new(),
-            effects: false,
+            stream: Some(stream),
+            on,
+            effects,
             look: Instant::now() + LOOK,
-        };
-        let should = endpoint(device, output);
-        lasting.reopen(should)?;
-        Ok(lasting)
+            watcher,
+            seen_generation: 0,
+        })
+    }
+
+    fn open_once(
+        device: Option<&str>,
+        output: bool,
+        name: &'static str,
+        open: &Open<T>,
+        endpoint: Endpoint,
+        should: String,
+    ) -> Result<(T, String)> {
+        match (open)(device) {
+            Ok(stream) => Ok((stream, should)),
+            Err(error) if device.is_some() => {
+                tracing::warn!(
+                    error = format!("{error:#}"),
+                    stream = name,
+                    "using the default device"
+                );
+                Ok(((open)(None)?, (endpoint)(None, output)))
+            }
+            Err(error) => Err(error),
+        }
     }
 
     /// Opens the device, or the default if it won't, for a stream that
@@ -74,18 +250,14 @@ impl<T> Lasting<T> {
     fn reopen(&mut self, should: String) -> Result<()> {
         // Let go of the old one first: some devices take one stream at a time.
         self.stream = None;
-        let (stream, on) = match (self.open)(self.device.as_deref()) {
-            Ok(stream) => (stream, should),
-            Err(error) if self.device.is_some() => {
-                tracing::warn!(
-                    error = format!("{error:#}"),
-                    stream = self.name,
-                    "using the default device"
-                );
-                ((self.open)(None)?, (self.endpoint)(None, self.output))
-            }
-            Err(error) => return Err(error),
-        };
+        let (stream, on) = Self::open_once(
+            self.device.as_deref(),
+            self.output,
+            self.name,
+            &self.open,
+            self.endpoint,
+            should,
+        )?;
         self.stream = Some(stream);
         self.on = on;
         self.effects = self.effects_wanted();
@@ -95,12 +267,31 @@ impl<T> Lasting<T> {
     /// The stream to use now, after opening it again if it's gone or on
     /// another endpoint than it should be; none while no device opens.
     fn stream(&mut self) -> Option<&mut T> {
-        let now = Instant::now();
-        if now >= self.look {
-            let should = (self.endpoint)(self.device.as_deref(), self.output);
-            if self.stream.is_none() || should != self.on || self.effects != self.effects_wanted() {
+        let generation = self.watcher.generation();
+        let effects_changed = self.effects != self.effects_wanted();
+        let retry_due = self.stream.is_none() && Instant::now() >= self.look;
+        if generation != self.seen_generation || effects_changed || retry_due {
+            let (seen, should) = if retry_due {
+                let probed = (self.endpoint)(self.device.as_deref(), self.output);
+                let seen = self.watcher.sync_endpoint(probed.clone());
+                (seen, probed)
+            } else {
+                self.watcher.snapshot()
+            };
+            self.seen_generation = seen;
+            if self.stream.is_none() || should != self.on || effects_changed {
+                let expected = should.clone();
                 match self.reopen(should) {
-                    Ok(()) => tracing::info!(stream = self.name, "device opened again"),
+                    Ok(()) => {
+                        tracing::info!(stream = self.name, "device opened again");
+                        if self.on != expected {
+                            // Fell back to default while requested device failed:
+                            // track `self.on` so the watcher triggers a retry when
+                            // the requested device's endpoint comes back.
+                            self.watcher
+                                .sync_endpoint_if_unchanged(seen, self.on.clone());
+                        }
+                    }
                     Err(error) => tracing::debug!(
                         error = format!("{error:#}"),
                         stream = self.name,
@@ -108,7 +299,9 @@ impl<T> Lasting<T> {
                     ),
                 }
             }
-            self.look = Instant::now() + if self.stream.is_some() { LOOK } else { RETRY };
+            if self.stream.is_none() {
+                self.look = Instant::now() + RETRY;
+            }
         }
         self.stream.as_mut()
     }
@@ -281,8 +474,6 @@ impl<S: Sample> LastingInput<S> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use anyhow::bail;
 
     use super::*;
@@ -317,6 +508,7 @@ mod tests {
     }
 
     fn look_now(lasting: &mut Lasting<&'static str>) -> Option<&'static str> {
+        lasting.watcher.probe_now();
         lasting.look = Instant::now();
         lasting.stream().copied()
     }

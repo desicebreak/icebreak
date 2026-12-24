@@ -188,10 +188,14 @@ impl World {
 
     /// Whether the interface's theme is dark, which `app.theme_mode` answers.
     pub fn publish_theme(&self, dark: bool) {
+        let theme = Some(if dark { "dark" } else { "light" });
+        if self.read().theme == theme {
+            return;
+        }
         self.held
             .write()
             .unwrap_or_else(PoisonError::into_inner)
-            .theme = Some(if dark { "dark" } else { "light" });
+            .theme = theme;
     }
 
     /// The list generation the rooms were published at, so the application
@@ -257,6 +261,12 @@ impl World {
 
     /// The call this account is in, or none.
     pub fn publish_voice(&self, voice: Option<icebreak_plugin_api::call::VoiceView>) {
+        {
+            let held = self.read();
+            if held.voice_published && held.voice == voice {
+                return;
+            }
+        }
         let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
         held.voice = voice;
         held.voice_published = true;

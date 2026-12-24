@@ -310,12 +310,12 @@ fn a_kept_index_lists_what_a_new_one_would() {
         },
         // The servers go into a folder, unchanged themselves.
         Snapshot {
-            folders: vec![icebreak_discord_proto::settings::Folder {
+            folders: Arc::from([icebreak_discord_proto::settings::Folder {
                 id: "7".into(),
                 name: Some("Games".into()),
                 color: Some(0x5865f2),
                 servers: vec!["10".into(), "20".into()],
-            }],
+            }]),
             ..first.clone()
         },
         first.clone(),

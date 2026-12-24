@@ -445,6 +445,20 @@ impl WindowPluginsTabs for Window {
     }
 
     fn load_strip_pictures(&mut self) {
+        let Some(key) = self
+            .client
+            .state()
+            .plugin_slots
+            .as_deref()
+            .map(|slots| (slots as *const _ as usize, slots.pref_changes()))
+        else {
+            self.plugins_ui.strip.pictures_slots = None;
+            return;
+        };
+        if self.plugins_ui.strip.pictures_slots == Some(key) {
+            return;
+        }
+        self.plugins_ui.strip.pictures_slots = Some(key);
         let Some(slots) = self.client.state().plugin_slots.as_deref() else {
             return;
         };

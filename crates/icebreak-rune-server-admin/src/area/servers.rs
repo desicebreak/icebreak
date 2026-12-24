@@ -133,12 +133,17 @@ impl WindowAreaServers for Window {
             fields.drop_secrets();
         }
         if state.preview || state.primary().signed_in.is_some() {
+            fields.restore_checked_for = None;
             return changed;
         }
-        let available = icebreak_core::chat::has_saved(state.signing_in(), self.client.root());
-        let fields = &mut self.areas.servers.sign_in;
-        changed |= fields.restore_available != available;
-        fields.restore_available = available;
+        let network = state.signing_in();
+        if fields.restore_checked_for != Some(network) {
+            let available = icebreak_core::chat::has_saved(network, self.client.root());
+            let fields = &mut self.areas.servers.sign_in;
+            fields.restore_checked_for = Some(network);
+            changed |= fields.restore_available != available;
+            fields.restore_available = available;
+        }
         changed
     }
 

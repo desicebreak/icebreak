@@ -1,6 +1,6 @@
 //! Navigation shortcuts and conversation details on the DM home.
 use super::*;
-use icebreak_app_state::{MenuChoice, OverlayAction, PlaceAction};
+use icebreak_app_state::{OverlayAction, PlaceAction};
 use icebreak_rune_kit::widgets::{avatar, group_avatar, with_presence};
 use icebreak_rune_people::members::{styled, tag_chip};
 use icebreak_text::i18n::fill;
@@ -107,7 +107,7 @@ pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
             .unwrap_or_else(|| group_avatar(w, group, 32., ring));
     }
     let mut face = avatar(w, room.avatar.as_deref(), &room.name, 32., None, ring);
-    if w.prefs.flag("decorations", true)
+    if w.prefs.decorations()
         && let Some(art) = w.icon(room.decoration.as_deref(), 40., 0.)
     {
         face = el()
@@ -120,11 +120,7 @@ pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
 
 /// A conversation's name with its person's server tag.
 fn tagged(w: &Window, room: &ChatRoom, name: El) -> El {
-    let Some(tag) = room
-        .tag
-        .as_ref()
-        .filter(|_| w.prefs.flag("server_tags", true))
-    else {
+    let Some(tag) = room.tag.as_ref().filter(|_| w.prefs.server_tags()) else {
         return name;
     };
     row()
@@ -141,7 +137,7 @@ pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: boo
     let style = room
         .style
         .as_ref()
-        .filter(|_| room.direct && w.prefs.flag("name_styles", true));
+        .filter(|_| room.direct && w.prefs.name_styles());
     let font = style.map_or(11, |style| style.font);
     let type_style = rune::TextStyle::new(size, if unread { 600. } else { 500. });
     let name = icebreak_rune_kit::fonts::name_text(font, &room.name, type_style)
@@ -184,16 +180,25 @@ pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: boo
 }
 
 pub(super) fn close(w: &Window, room: &ChatRoom) -> Option<El> {
-    let choices = w.client.state().menu_choices(&room.id);
+    let state = w.client.state();
+    let discord = room
+        .network
+        .info()
+        .accounts
+        .contains(icebreak_model::capability::AccountCapability::Friends)
+        && room.direct
+        && !state.preview
+        && state.discord().user.is_some();
     let group = room.person.is_none();
-    let (choice, label) = if group {
-        (MenuChoice::LeaveGroup, tr("Leave Group"))
-    } else {
-        (MenuChoice::CloseDm, tr("Close DM"))
-    };
-    if !choices.contains(&choice) {
+    let allowed = discord && !room.request && (!group || state.discord().online);
+    if !allowed {
         return None;
     }
+    let label = if group {
+        tr("Leave Group")
+    } else {
+        tr("Close DM")
+    };
     let id = room.id.clone();
     Some(
         row()

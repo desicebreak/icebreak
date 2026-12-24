@@ -8,7 +8,7 @@ use rune::{Color, El, Icon, ScrollSpec, TextStyle, Tx, col, el, row, text};
 pub(super) const RAIL: f32 = 32.0;
 /// How large an icon is drawn on the rail, and in a section's head.
 pub(super) const ICON: f32 = 24.0;
-const HEAD: f32 = 14.0;
+pub(super) const HEAD: f32 = 14.0;
 
 /// The preview's name, and the name of where it's from.
 const NAME: TextStyle = TextStyle::new(13.0, 600.0);
@@ -40,34 +40,6 @@ impl Grid {
             count: 0,
             current: w.picker.current_section(),
         }
-    }
-
-    /// How many sections are on the rail: the next one's place on it.
-    pub fn sections(&self) -> usize {
-        self.count
-    }
-
-    /// A section and its button on the rail, which `face` draws at a size
-    /// and, for an icon, in a colour.
-    pub fn add(
-        mut self,
-        w: &Window,
-        title: &str,
-        face: impl Fn(f32, Color) -> El,
-        body: El,
-    ) -> Self {
-        let at = self.count;
-        let key = format!("picker/section/{at}");
-        self.groups = self.groups.child(
-            col()
-                .w_full()
-                .key(key.clone())
-                .on_visible(move |w: &mut Window, shown, _| w.picker.see_section(at, shown))
-                .child(heading(w, title, face(HEAD, w.look.text)))
-                .children((!folded(w, title)).then_some(body)),
-        );
-        let ink = self.ink(w);
-        self.shortcut(w, title, face(RAIL, ink), key)
     }
 
     pub fn append(mut self, body: El) -> Self {

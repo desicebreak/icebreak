@@ -15,7 +15,7 @@ impl Tracker {
                     .into_iter()
                     .flatten()
                 {
-                    self.unreads.learn_channel(channel);
+                    self.unreads.learn_private_channel(channel);
                     self.put_private(channel);
                 }
                 for presence in data["merged_presences"]["friends"]
@@ -53,6 +53,7 @@ impl Tracker {
                 self.blocked.retain(|blocked| Some(blocked.as_str()) != id);
                 self.ignored.retain(|ignored| Some(ignored.as_str()) != id);
                 if let Some(id) = id {
+                    self.friend_set.remove(id);
                     self.requests.remove(id);
                     self.nicknames.remove(id);
                     self.friends_since.remove(id);

@@ -79,7 +79,13 @@ impl Playback {
                 .map_err(|error| anyhow!("{error}"))?;
             bytes = later;
         }
-        self.time()
+        // `AUTO_TIMING_UPDATE` and `INTERPOLATE_TIMING` keep cached timing info
+        // fresh; drain queued events and only query synchronously if missing.
+        self.pending()?;
+        if self.stream.get_latency().is_err() {
+            self.time()?;
+        }
+        Ok(())
     }
 
     /// Asks the server where the stream is, for [`Self::latency`]: the loop

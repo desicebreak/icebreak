@@ -48,16 +48,6 @@ pub(super) fn encode_barrier_cb(
         return None;
     }
     let spec = BarrierSpec::plan_for(phase, target, external, queue_family_index);
-    let mut entries = Vec::with_capacity(images.len());
-    for &(image, aspects) in images {
-        match aspects {
-            BarrierAspects::Color => entries.push((image, vk::ImageAspectFlags::COLOR)),
-            BarrierAspects::Biplanar => {
-                entries.push((image, vk::ImageAspectFlags::PLANE_0));
-                entries.push((image, vk::ImageAspectFlags::PLANE_1));
-            }
-        }
-    }
     let label = match (phase, target) {
         (TransferPhase::Acquire, ReadTarget::TransferSrc) => "dmabuf copy acquire barrier",
         (TransferPhase::Release, ReadTarget::TransferSrc) => "dmabuf copy release barrier",
@@ -68,6 +58,34 @@ pub(super) fn encode_barrier_cb(
             "dmabuf sample release barrier"
         }
     };
+    if images.len() <= 4 {
+        let mut inline = [(vk::Image::null(), vk::ImageAspectFlags::empty()); 8];
+        let mut count = 0usize;
+        for &(image, aspects) in images {
+            match aspects {
+                BarrierAspects::Color => {
+                    inline[count] = (image, vk::ImageAspectFlags::COLOR);
+                    count += 1;
+                }
+                BarrierAspects::Biplanar => {
+                    inline[count] = (image, vk::ImageAspectFlags::PLANE_0);
+                    inline[count + 1] = (image, vk::ImageAspectFlags::PLANE_1);
+                    count += 2;
+                }
+            }
+        }
+        return vk_sync_fd::encode_barrier_cb(device, label, spec, &inline[..count]);
+    }
+    let mut entries = Vec::with_capacity(images.len());
+    for &(image, aspects) in images {
+        match aspects {
+            BarrierAspects::Color => entries.push((image, vk::ImageAspectFlags::COLOR)),
+            BarrierAspects::Biplanar => {
+                entries.push((image, vk::ImageAspectFlags::PLANE_0));
+                entries.push((image, vk::ImageAspectFlags::PLANE_1));
+            }
+        }
+    }
     vk_sync_fd::encode_barrier_cb(device, label, spec, &entries)
 }
 
@@ -320,24 +338,24 @@ pub(super) fn import_vk_image(
     };
     // Per Vulkan spec `VUID-VkImageDrmFormatModifierExplicitCreateInfoEXT-size-02267`, `size`,
     // `array_pitch`, and `depth_pitch` must be 0 for single-layer 2D images.
-    let layouts: Vec<vk::SubresourceLayout> = buffer
-        .planes
-        .iter()
-        .map(|p| vk::SubresourceLayout {
+    let plane_count = buffer.planes.len().min(MAX_DMABUF_PLANES);
+    let mut layouts = [vk::SubresourceLayout::default(); MAX_DMABUF_PLANES];
+    for (dst, p) in layouts[..plane_count].iter_mut().zip(buffer.planes.iter()) {
+        *dst = vk::SubresourceLayout {
             offset: u64::from(p.offset),
             row_pitch: u64::from(p.stride),
             size: 0,
             array_pitch: 0,
             depth_pitch: 0,
-        })
-        .collect();
+        };
+    }
     let mut ext_info = vk::ExternalMemoryImageCreateInfo {
         handle_types: vk::ExternalMemoryHandleTypeFlags::DMA_BUF_EXT,
         ..Default::default()
     };
     let mut drm_info = vk::ImageDrmFormatModifierExplicitCreateInfoEXT {
         drm_format_modifier: buffer.modifier,
-        drm_format_modifier_plane_count: layouts.len() as u32,
+        drm_format_modifier_plane_count: plane_count as u32,
         p_plane_layouts: layouts.as_ptr(),
         ..Default::default()
     };
@@ -545,24 +563,23 @@ fn bind_disjoint_allocations(
         vk::BindImagePlaneMemoryInfo { plane_aspect: MEMORY_PLANE_ASPECTS[2], ..Default::default() },
         vk::BindImagePlaneMemoryInfo { plane_aspect: MEMORY_PLANE_ASPECTS[3], ..Default::default() },
     ];
-    let bind_infos: Vec<vk::BindImageMemoryInfo> = memories
-        .iter()
-        .zip(plane_infos.iter_mut())
-        .map(|(&memory, plane_info)| {
-            let mut info = vk::BindImageMemoryInfo {
-                image,
-                memory,
-                memory_offset: 0,
-                ..Default::default()
-            };
-            // SAFETY: `plane_infos` stays pinned on the stack across `bind_image_memory2`.
-            unsafe { vk::push_next(&mut info, plane_info) };
-            info
-        })
-        .collect();
+    let mut bind_infos: [vk::BindImageMemoryInfo; MAX_DMABUF_PLANES] =
+        std::array::from_fn(|_| vk::BindImageMemoryInfo::default());
+    let plane_count = memories.len().min(MAX_DMABUF_PLANES);
+    for i in 0..plane_count {
+        let mut info = vk::BindImageMemoryInfo {
+            image,
+            memory: memories[i],
+            memory_offset: 0,
+            ..Default::default()
+        };
+        // SAFETY: `plane_infos` stays pinned on the stack across `bind_image_memory2`.
+        unsafe { vk::push_next(&mut info, &mut plane_infos[i]) };
+        bind_infos[i] = info;
+    }
     // SAFETY: binds all `drmFormatModifierPlaneCount` memory planes of `image` once;
     // `plane_infos` stays pinned on the stack across `bind_image_memory2`.
-    if let Err(e) = unsafe { raw_device.bind_image_memory2(&bind_infos) } {
+    if let Err(e) = unsafe { raw_device.bind_image_memory2(&bind_infos[..plane_count]) } {
         cleanup(&memories);
         return Err(format!("bind disjoint dmabuf memory: {e}"));
     }

@@ -7,7 +7,7 @@
 //! sight isn't asked for, and its decoder goes.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{
         Arc, Mutex, MutexGuard,
         mpsc::{Receiver, RecvTimeoutError},
@@ -273,7 +273,7 @@ impl Watching {
     }
 
     /// Keeps a feed for each of `filming`, and lets go of the others'.
-    pub fn film(&self, filming: &[u64]) {
+    pub fn film(&self, filming: &HashSet<u64>) {
         let mut feeds = lock(&self.feeds);
         feeds.retain(|user, feed| {
             let kept = filming.contains(user);

@@ -21,12 +21,15 @@ pub struct Words(HashSet<String>);
 impl Words {
     /// The stems of the words `content` searched for.
     pub fn of(content: &str) -> Self {
-        Self(
-            content
-                .split(|character: char| !is_word(character))
-                .filter_map(stemmed)
-                .collect(),
-        )
+        let mut words = HashSet::new();
+        for word in content.split(|character: char| !is_word(character)) {
+            with_stemmed(word, |stem| {
+                if !words.contains(stem) {
+                    words.insert(stem.to_owned());
+                }
+            });
+        }
+        Self(words)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -42,7 +45,7 @@ impl Words {
         let mut marks = Vec::new();
         let mut start = None;
         let check = |range: Range<usize>, marks: &mut Vec<Range<usize>>| {
-            if stemmed(&text[range.clone()]).is_some_and(|stem| self.0.contains(&stem)) {
+            if with_stemmed(&text[range.clone()], |stem| self.0.contains(stem)).unwrap_or(false) {
                 marks.push(range);
             }
         };
@@ -68,14 +71,38 @@ fn is_word(character: char) -> bool {
     character.is_ascii_alphanumeric() || character == '_'
 }
 
-/// A word's stem, or none for a common word.
-fn stemmed(word: &str) -> Option<String> {
+const STACK_WORD_CAP: usize = 64;
+
+/// Calls `f` with a word's stem, or returns `None` for empty or common words.
+/// Lowercases and stems ASCII words up to `STACK_WORD_CAP` bytes on the stack.
+fn with_stemmed<R>(word: &str, f: impl FnOnce(&str) -> R) -> Option<R> {
     let word = word
         .strip_suffix("'s")
         .or_else(|| word.strip_suffix("'S"))
-        .unwrap_or(word)
-        .to_ascii_lowercase();
-    (!word.is_empty() && !STOPWORDS.contains(&word.as_str())).then(|| stem(&word))
+        .unwrap_or(word);
+    if word.is_empty() {
+        return None;
+    }
+    if word.is_ascii() && word.len() <= STACK_WORD_CAP {
+        let mut buf = [0u8; STACK_WORD_CAP];
+        let lower = &mut buf[..word.len()];
+        lower.copy_from_slice(word.as_bytes());
+        lower.make_ascii_lowercase();
+        let lower_str = std::str::from_utf8(lower).ok()?;
+        if STOPWORDS.contains(&lower_str) {
+            return None;
+        }
+        let len = stem_in_place(lower);
+        let stem_str = std::str::from_utf8(&buf[..len]).ok()?;
+        Some(f(stem_str))
+    } else {
+        let lower = word.to_ascii_lowercase();
+        if STOPWORDS.contains(&lower.as_str()) {
+            return None;
+        }
+        let stemmed = stem(&lower);
+        Some(f(&stemmed))
+    }
 }
 
 /// Porter's stemmer, as Martin Porter's own C version has it (with its
@@ -84,9 +111,22 @@ pub fn stem(word: &str) -> String {
     if word.len() <= 2 || !word.is_ascii() {
         return word.to_owned();
     }
+    let mut buf = word.as_bytes().to_vec();
+    let len = stem_in_place(&mut buf);
+    buf.truncate(len);
+    String::from_utf8(buf).unwrap_or_default()
+}
+
+/// Stems an ASCII lowercase word in place, returning the resulting length.
+/// Porter's steps never grow a word past its original length.
+fn stem_in_place(buf: &mut [u8]) -> usize {
+    let len = buf.len();
+    if len <= 2 {
+        return len;
+    }
     let mut stemmer = Stemmer {
-        b: word.as_bytes().to_vec(),
-        k: word.len() - 1,
+        b: buf,
+        k: len - 1,
         j: 0,
     };
     stemmer.step1ab();
@@ -97,19 +137,18 @@ pub fn stem(word: &str) -> String {
         stemmer.step4();
         stemmer.step5();
     }
-    stemmer.b.truncate(stemmer.k + 1);
-    String::from_utf8(stemmer.b).unwrap_or_default()
+    stemmer.k + 1
 }
 
 /// The word being stemmed, `b[..=k]`, and `j`, where an ending just found
 /// starts after.
-struct Stemmer {
-    b: Vec<u8>,
+struct Stemmer<'a> {
+    b: &'a mut [u8],
     k: usize,
     j: usize,
 }
 
-impl Stemmer {
+impl Stemmer<'_> {
     /// Whether `b[i]` is a consonant: a `y` is one after a vowel.
     fn cons(&self, i: usize) -> bool {
         match self.b[i] {
@@ -191,9 +230,9 @@ impl Stemmer {
 
     fn set_to(&mut self, s: &str) {
         let start = self.j.wrapping_add(1);
-        self.b.truncate(start);
-        self.b.extend_from_slice(s.as_bytes());
-        self.k = start + s.len() - 1;
+        let bytes = s.as_bytes();
+        self.b[start..start + bytes.len()].copy_from_slice(bytes);
+        self.k = start + bytes.len() - 1;
     }
 
     fn r(&mut self, s: &str) {

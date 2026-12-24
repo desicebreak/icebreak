@@ -79,3 +79,30 @@ async fn this_account_shows_the_presence_it_set() {
     lists.own_presence(&tracker, Presence::Idle);
     assert_eq!(presence(), Presence::Idle);
 }
+
+#[tokio::test]
+async fn presence_updates_coalesce_until_flushed() {
+    let (live, mut shown) = broadcast::channel(8);
+    let names = Arc::<RwLock<Names>>::default();
+    let tracker = Tracker::from_ready("1".into(), &json!({}), names.clone());
+    let mut lists = MemberLists::new(Vec::new(), live, names, Presence::Online);
+    lists.shown = Some(MemberList::new("10".into(), "11".into(), "everyone".into()));
+    lists.update(&tracker, &sync("everyone"));
+    let _ = shown.try_recv().expect("sync publishes immediately");
+    assert!(!lists.dirty());
+
+    lists.presence(&json!({"guild_id": "10", "user": {"id": "2"}, "status": "idle"}));
+    lists.presence(&json!({"guild_id": "10", "user": {"id": "2"}, "status": "dnd"}));
+    assert!(lists.dirty());
+    assert!(shown.try_recv().is_err(), "burst waits for flush");
+
+    lists.flush(&tracker);
+    assert!(!lists.dirty());
+    match shown.try_recv() {
+        Ok(Live::Members { members, .. }) => {
+            assert_eq!(members[0].presence, Presence::DoNotDisturb);
+        }
+        _ => panic!("flush publishes latest presence"),
+    }
+    assert!(shown.try_recv().is_err());
+}

@@ -34,13 +34,57 @@ impl WindowComposerTools for Window {
     }
 
     fn sync_poll_draft(&mut self) {
-        let snap = self.client.state().poll_draft.as_ref().map(|d| {
-            let answers: Vec<(u32, String)> =
-                d.answers.iter().map(|a| (a.id, a.text.clone())).collect();
-            (d.question.clone(), answers)
-        });
-        match snap {
-            None => {
+        enum DraftSync {
+            Closed,
+            Opened {
+                question: String,
+                answers: Vec<(u32, String)>,
+            },
+            Sync {
+                question_edit: Option<String>,
+                rebuilt_answers: Option<Vec<(u32, String)>>,
+            },
+        }
+        let sync = match self.client.state().poll_draft.as_ref() {
+            None => DraftSync::Closed,
+            Some(draft) if !self.composer_tools.poll_open => DraftSync::Opened {
+                question: draft.question.clone(),
+                answers: draft
+                    .answers
+                    .iter()
+                    .map(|a| (a.id, a.text.clone()))
+                    .collect(),
+            },
+            Some(draft) => {
+                let question_edit = (self.composer_tools.poll_question.text
+                    != self.composer_tools.told_poll_question)
+                    .then(|| {
+                        let q = self.composer_tools.poll_question.text.clone();
+                        self.composer_tools.told_poll_question.clone_from(&q);
+                        q
+                    });
+                let same_ids = self.composer_tools.poll_answers.len() == draft.answers.len()
+                    && self
+                        .composer_tools
+                        .poll_answers
+                        .iter()
+                        .zip(&draft.answers)
+                        .all(|((a, _), b)| *a == b.id);
+                let rebuilt_answers = (!same_ids).then(|| {
+                    draft
+                        .answers
+                        .iter()
+                        .map(|a| (a.id, a.text.clone()))
+                        .collect()
+                });
+                DraftSync::Sync {
+                    question_edit,
+                    rebuilt_answers,
+                }
+            }
+        };
+        match sync {
+            DraftSync::Closed => {
                 if self.composer_tools.poll_open {
                     self.composer_tools.poll_open = false;
                     self.composer_tools.poll_question = TextEdit::new("");
@@ -49,34 +93,26 @@ impl WindowComposerTools for Window {
                     self.composer_tools.told_poll_answers.clear();
                 }
             }
-            Some((question, answers)) => {
-                if !self.composer_tools.poll_open {
-                    self.composer_tools.poll_open = true;
-                    self.composer_tools.poll_question = TextEdit::new(question.clone());
-                    self.composer_tools.told_poll_question = question;
-                    self.composer_tools.poll_answers = answers
-                        .iter()
-                        .map(|(id, t)| (*id, TextEdit::new(t.clone())))
-                        .collect();
-                    self.composer_tools.told_poll_answers = answers;
-                    return;
-                }
-                if self.composer_tools.poll_question.text != self.composer_tools.told_poll_question
-                {
-                    let q = self.composer_tools.poll_question.text.clone();
-                    self.composer_tools.told_poll_question.clone_from(&q);
+            DraftSync::Opened { question, answers } => {
+                self.composer_tools.poll_open = true;
+                self.composer_tools.poll_question = TextEdit::new(question.clone());
+                self.composer_tools.told_poll_question = question;
+                self.composer_tools.poll_answers = answers
+                    .iter()
+                    .map(|(id, t)| (*id, TextEdit::new(t.clone())))
+                    .collect();
+                self.composer_tools.told_poll_answers = answers;
+            }
+            DraftSync::Sync {
+                question_edit,
+                rebuilt_answers,
+            } => {
+                if let Some(q) = question_edit {
                     self.client
                         .dispatch(Action::EditPoll(PollEdit::Question(q)));
                 }
                 // Reconcile answer list shape if answers were added/removed in core.
-                let same_ids = self.composer_tools.poll_answers.len() == answers.len()
-                    && self
-                        .composer_tools
-                        .poll_answers
-                        .iter()
-                        .zip(&answers)
-                        .all(|((a, _), (b, _))| a == b);
-                if !same_ids {
+                if let Some(answers) = rebuilt_answers {
                     self.composer_tools.poll_answers = answers
                         .iter()
                         .map(|(id, t)| (*id, TextEdit::new(t.clone())))
@@ -106,23 +142,31 @@ impl WindowComposerTools for Window {
     }
 
     fn sync_new_dm(&mut self) {
-        let query = self.client.state().new_dm.as_ref().map(|d| d.query.clone());
-        match query {
-            None => {
+        enum DmSync {
+            Closed,
+            Opened(String),
+            Open,
+        }
+        let sync = match self.client.state().new_dm.as_ref() {
+            None => DmSync::Closed,
+            Some(d) if !self.composer_tools.new_dm_open => DmSync::Opened(d.query.clone()),
+            Some(_) => DmSync::Open,
+        };
+        match sync {
+            DmSync::Closed => {
                 if self.composer_tools.new_dm_open {
                     self.composer_tools.new_dm_open = false;
                     self.composer_tools.new_dm_query = TextEdit::new("");
                     self.composer_tools.told_new_dm_query.clear();
                 }
             }
-            Some(q) => {
-                if !self.composer_tools.new_dm_open {
-                    self.composer_tools.new_dm_open = true;
-                    self.composer_tools.new_dm_query = TextEdit::new(q.clone());
-                    self.composer_tools.told_new_dm_query = q;
-                } else if self.composer_tools.new_dm_query.text
-                    != self.composer_tools.told_new_dm_query
-                {
+            DmSync::Opened(q) => {
+                self.composer_tools.new_dm_open = true;
+                self.composer_tools.new_dm_query = TextEdit::new(q.clone());
+                self.composer_tools.told_new_dm_query = q;
+            }
+            DmSync::Open => {
+                if self.composer_tools.new_dm_query.text != self.composer_tools.told_new_dm_query {
                     let next = self.composer_tools.new_dm_query.text.clone();
                     self.composer_tools.told_new_dm_query.clone_from(&next);
                     self.client.dispatch(Action::NewDmQuery(next));
@@ -133,11 +177,16 @@ impl WindowComposerTools for Window {
 
     fn sync_mention_query(&mut self) {
         let cursor = self.composer.focus.min(self.composer.text.len());
-        let active =
-            mention::query(&self.composer.text, cursor).map(|(_, sigil, q)| (sigil, q.to_owned()));
-        if active != self.composer_tools.told_mention {
-            self.composer_tools.told_mention.clone_from(&active);
-            self.client.dispatch(Action::MentionQuery(active));
+        let active = mention::query(&self.composer.text, cursor).map(|(_, sigil, q)| (sigil, q));
+        let same = match (&active, &self.composer_tools.told_mention) {
+            (None, None) => true,
+            (Some((s1, q1)), Some((s2, q2))) => s1 == s2 && *q1 == q2.as_str(),
+            _ => false,
+        };
+        if !same {
+            let owned = active.map(|(sigil, q)| (sigil, q.to_owned()));
+            self.composer_tools.told_mention.clone_from(&owned);
+            self.client.dispatch(Action::MentionQuery(owned));
         }
     }
 

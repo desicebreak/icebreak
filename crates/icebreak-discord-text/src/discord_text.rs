@@ -12,7 +12,7 @@ use std::{
 use icebreak_discord_api::service::{Discord, Live, Snapshot, Status};
 use icebreak_discord_proto::{
     member_list::ListedMember,
-    message::{Message, Page, Reply as DiscordReply, Shown},
+    message::{Message, Names, Page, Reply as DiscordReply, Shown},
 };
 use tokio::{
     sync::{
@@ -313,19 +313,26 @@ impl Chat {
         }
         match command {
             Command::Room(RoomCommand::VisibleMessages {
-                ref room,
-                ref items,
-                ..
+                room,
+                items,
+                at_end,
             }) => {
-                let count = icebreak_discord_api::media_policy::current().nearby;
-                if count > 0
-                    && let Some(channel) = self.channels.shown_mut(room)
+                if Network::of(&room) == Network::Discord
+                    && let Some(channel) = self.channels.shown_mut(&room)
                 {
-                    let urls = channel.nearby_media(items, count);
-                    if !urls.is_empty() {
-                        self.pictures.nearby(&self.discord, urls);
+                    let count = icebreak_discord_api::media_policy::current().nearby;
+                    let moved = channel.visible_slice(&items);
+                    if (at_end && channel.let_go_above_view()) || moved {
+                        render::publish(channel, &self.discord, &self.done, events);
+                    }
+                    if count > 0 {
+                        let urls = channel.nearby_media(&items, count);
+                        if !urls.is_empty() {
+                            self.pictures.nearby(&self.discord, urls);
+                        }
                     }
                 }
+                return;
             }
             Command::Media(MediaCommand::Pictures(urls)) => {
                 self.pictures.fetch(&self.discord, urls, events);

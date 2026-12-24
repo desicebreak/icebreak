@@ -38,7 +38,7 @@ use tokio::sync::watch;
 use crate::{
     db::{
         DiscordDb, LRU_PROFILE, META_ACCOUNT, META_BUILD_NUMBER, META_FAVORITE_GIFS, META_GIF_HOME,
-        META_STICKER_PACKS,
+        META_NAMES, META_STICKER_PACKS,
     },
     service::{Snapshot, Status},
 };
@@ -57,6 +57,10 @@ pub use media::{
     pictures_kept, retain_gif_home, retain_gif_thumbnails, skip_gif_ahead, videos,
 };
 
+mod media_io;
+
+pub(crate) use media::{keep_at_detached, picture_file, read_kept};
+#[cfg(test)]
 pub(crate) use media::{keep_picture, picture};
 
 mod read_sealed_kv_2;
@@ -68,6 +72,9 @@ const SAVE_DELAY: Duration = Duration::from_secs(20);
 
 /// The most profiles kept; the least lately shown go.
 const PROFILES: usize = 500;
+
+/// How long a profile read's LRU timestamp stays fresh without rewriting it.
+const PROFILE_LRU_WINDOW_MS: u64 = 60 * 60 * 1000;
 
 /// How long the home Discord answered is shown before it is asked for again.
 pub const GIF_HOME_FRESH: u64 = 24 * 60 * 60 * 1000;
@@ -90,7 +97,7 @@ static LOGIN: Mutex<Option<String>> = Mutex::new(None);
 static KEY: Mutex<Option<Key>> = Mutex::new(None);
 
 /// The member lists to save with the account, as the service last kept them.
-static LISTS: Mutex<Vec<MemberList>> = Mutex::new(Vec::new());
+static LISTS: Mutex<Vec<Arc<MemberList>>> = Mutex::new(Vec::new());
 
 /// The READY `client_state` versions and unread state to save with the account.
 static READY_STATE: Mutex<Option<Arc<(ClientState, SavedUnreads)>>> = Mutex::new(None);
@@ -101,7 +108,7 @@ struct Saved {
     #[serde(default)]
     names: SavedNames,
     #[serde(default)]
-    lists: Vec<MemberList>,
+    lists: Vec<Arc<MemberList>>,
     #[serde(default)]
     client_state: ClientState,
     #[serde(default)]
@@ -111,22 +118,9 @@ struct Saved {
 #[derive(Serialize)]
 struct Saving<'a> {
     snapshot: &'a Snapshot,
-    names: LockedNames<'a>,
-    lists: &'a [MemberList],
+    lists: &'a [Arc<MemberList>],
     client_state: &'a ClientState,
     unreads: &'a SavedUnreads,
-}
-
-struct LockedNames<'a>(&'a RwLock<Names>);
-
-impl Serialize for LockedNames<'_> {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let names = self
-            .0
-            .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        names.saving().serialize(serializer)
-    }
 }
 
 /// What the database held for this login.
@@ -134,7 +128,7 @@ impl Serialize for LockedNames<'_> {
 pub(crate) struct Loaded {
     pub snapshot: Snapshot,
     pub names: Names,
-    pub lists: Vec<MemberList>,
+    pub lists: Vec<Arc<MemberList>>,
     pub client_state: ClientState,
     pub unreads: SavedUnreads,
 }
@@ -386,9 +380,12 @@ pub(crate) fn load(token: &str, key: Option<Key>) -> Loaded {
         saved.client_state.clone(),
         saved.unreads.clone(),
     )));
+    let saved_names =
+        read_sealed_kv::<SavedNames>(&db, &db.meta, META_NAMES, "saved Discord names")
+            .unwrap_or(saved.names);
     Loaded {
         snapshot,
-        names: Names::restore(saved.names),
+        names: Names::restore(saved_names),
         lists: saved.lists,
         client_state: saved.client_state,
         unreads: saved.unreads,

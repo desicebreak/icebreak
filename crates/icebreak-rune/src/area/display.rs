@@ -141,12 +141,13 @@ impl WindowAreaDisplay2 for Window {
     }
 
     fn placed(&mut self, seen: WindowPlacement, tx: &mut Tx) -> bool {
-        let ui = &mut self.areas.display;
-        ui.placed = true;
-        let before = ui
+        self.areas.display.placed = true;
+        let before = self
+            .areas
+            .display
             .keeping
             .map(|(_, placement)| placement)
-            .or_else(|| self.prefs.get(PLACEMENT));
+            .or_else(|| cached_placement(self));
         match Placement::keep(&seen, before) {
             Some(now) if Some(now) != before => {
                 self.areas.display.keeping = Some((Instant::now() + KEEP_AFTER, now));
@@ -159,9 +160,24 @@ impl WindowAreaDisplay2 for Window {
 
     fn keep_placement(&mut self) {
         if let Some((_, placement)) = self.areas.display.keeping.take() {
-            self.prefs.put(PLACEMENT, &placement);
+            save_placement(self, placement);
         }
     }
+}
+
+fn cached_placement(w: &mut Window) -> Option<Placement> {
+    let rev = w.prefs.revision();
+    if w.areas.display.last_placement_rev != Some(rev) {
+        w.areas.display.last_placement = w.prefs.get(PLACEMENT);
+        w.areas.display.last_placement_rev = Some(rev);
+    }
+    w.areas.display.last_placement
+}
+
+fn save_placement(w: &mut Window, placement: Placement) {
+    w.prefs.put(PLACEMENT, &placement);
+    w.areas.display.last_placement = Some(placement);
+    w.areas.display.last_placement_rev = Some(w.prefs.revision());
 }
 
 /// The place the window opens at, if one was kept.
@@ -184,7 +200,7 @@ pub(super) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
         && now >= due
     {
         w.areas.display.keeping = None;
-        w.prefs.put(PLACEMENT, &placement);
+        save_placement(w, placement);
     }
     keep_size(w, tx);
     if w.areas.display.theme.watching() {
@@ -201,19 +217,26 @@ pub(super) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
 
 /// Where Rune doesn't tell the window's place, the size is what's kept.
 fn keep_size(w: &mut Window, tx: &mut Tx) {
-    let ui = &w.areas.display;
-    if ui.placed {
+    if w.areas.display.placed {
         return;
     }
-    let Some(size) = ui.zoom.room() else {
+    let Some(size) = w.areas.display.zoom.room() else {
         return;
     };
-    let before = ui
+    let scale = w.areas.display.seen.scale.get();
+    let maximized = w.areas.display.seen.maximized.get();
+    let checked = ([size.0, size.1], scale as f32, maximized);
+    if w.areas.display.last_checked == Some(checked) {
+        return;
+    }
+    w.areas.display.last_checked = Some(checked);
+    let before = w
+        .areas
+        .display
         .keeping
         .map(|(_, placement)| placement)
-        .or_else(|| w.prefs.get(PLACEMENT));
-    let Some(now) = Placement::sized(size, ui.seen.scale.get(), ui.seen.maximized.get(), before)
-    else {
+        .or_else(|| cached_placement(w));
+    let Some(now) = Placement::sized(size, scale, maximized, before) else {
         return;
     };
     // The place the compositor keeps isn't ours to say.

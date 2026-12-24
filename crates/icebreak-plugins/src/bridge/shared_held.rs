@@ -138,7 +138,16 @@ impl Shared {
         self.enabled.store(false, Ordering::Relaxed);
         self.wanted.store(0, Ordering::Relaxed);
         self.intercepts.store(false, Ordering::Relaxed);
+        self.intercepts_edits.store(false, Ordering::Relaxed);
+        self.intercepts_typing.store(false, Ordering::Relaxed);
+        self.intercepts_uploads.store(false, Ordering::Relaxed);
+        self.ranks_switcher.store(false, Ordering::Relaxed);
         self.decorates.store(false, Ordering::Relaxed);
         self.decorates_members.store(false, Ordering::Relaxed);
+        self.member_decorator_count.store(0, Ordering::Relaxed);
+        self.member_asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 }

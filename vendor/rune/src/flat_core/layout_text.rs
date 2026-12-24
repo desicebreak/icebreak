@@ -210,6 +210,8 @@ impl FlatLayoutText {
         let store = &mut self.store;
         #[cfg(any(feature = "text-system", feature = "text-system-core"))]
         let text = &mut self.text;
+        #[cfg(any(feature = "text-system", feature = "text-system-core"))]
+        text.begin_layout();
         store.compute_layout_with_measure(root, avail, &mut |inp, ctx, st| {
             compute_leaf_layout(inp, st, |_, sp| {
                 #[cfg(any(feature = "text-system", feature = "text-system-core"))]
@@ -223,8 +225,6 @@ impl FlatLayoutText {
             })
         });
         #[cfg(any(feature = "text-system", feature = "text-system-core"))]
-        text.shaped.retain(|(k, _, _)| scene.key_hash.contains(k));
-        #[cfg(any(feature = "text-system", feature = "text-system-core"))]
         self.insets.resize(scene.len(), [0.0; 4]);
         for i in 0..scene.len() {
             let b = self.store.box_layout(self.slots[i]);
@@ -232,8 +232,13 @@ impl FlatLayoutText {
             #[cfg(any(feature = "text-system", feature = "text-system-core"))]
             {
                 self.insets[i] = b.inset;
+                if scene.text[i].is_some() {
+                    self.text.mark_live(scene.key_hash[i]);
+                }
             }
         }
+        #[cfg(any(feature = "text-system", feature = "text-system-core"))]
+        self.text.gc_shaped();
     }
 
     fn sync_node(&mut self, scene: &FlatScene, idx: u32, sc: f32) -> (SlotId, bool) {
@@ -444,8 +449,11 @@ fn line_height_and_baseline(sl: &ShapedLine, ts: TextStyle, size_px: f32, sc: f3
 #[cfg(any(feature = "text-system", feature = "text-system-core"))]
 struct TextState {
     engine: Option<SystemTextEngine>,
-    shaped: Vec<(u64, u64, Vec<ShapedLine>)>,
+    /// Sorted by node `key`: `(key, spec_hash, seen_gen, lines)`.
+    shaped: Vec<(u64, u64, u32, Vec<ShapedLine>)>,
+    /// Sorted by glyph key `(font_id, glyph_id, em_bits)`.
     glyphs: Vec<((u32, u16, u32), [u16; 4], [i16; 2])>,
+    generation: u32,
 }
 
 #[cfg(any(feature = "text-system", feature = "text-system-core"))]
@@ -455,6 +463,7 @@ impl Default for TextState {
             engine: SystemTextEngine::new(),
             shaped: Vec::new(),
             glyphs: Vec::new(),
+            generation: 0,
         }
     }
 }
@@ -479,11 +488,33 @@ fn spec_hash(spec: &TextSpec, sc: f32) -> u64 {
 
 #[cfg(any(feature = "text-system", feature = "text-system-core"))]
 impl TextState {
+    fn begin_layout(&mut self) {
+        self.generation = self.generation.wrapping_add(1).max(1);
+        if self.generation == 1 {
+            for e in &mut self.shaped {
+                e.2 = 0;
+            }
+        }
+    }
+
+    fn mark_live(&mut self, key: u64) {
+        if let Ok(idx) = self.shaped.binary_search_by_key(&key, |e| e.0) {
+            self.shaped[idx].2 = self.generation;
+        }
+    }
+
+    fn gc_shaped(&mut self) {
+        let g = self.generation;
+        self.shaped.retain(|e| e.2 == g);
+    }
+
     fn shape(&mut self, key: u64, spec: &TextSpec, sc: f32, mw: Option<f32>) -> usize {
         let tag = [u8::from(mw.is_some())];
         let st = fnv(spec_hash(spec, sc), &tag) ^ u64::from(mw.map_or(0, f32::to_bits));
-        if let Some(p) = self.shaped.iter().position(|e| e.0 == key) {
+        let pos_res = self.shaped.binary_search_by_key(&key, |e| e.0);
+        if let Ok(p) = pos_res {
             if self.shaped[p].1 == st {
+                self.shaped[p].2 = self.generation;
                 return p;
             }
         }
@@ -507,12 +538,15 @@ impl TextState {
         if spec.max_lines > 0 {
             lines.truncate(spec.max_lines as usize);
         }
-        if let Some(p) = self.shaped.iter().position(|e| e.0 == key) {
-            self.shaped[p] = (key, st, lines);
-            p
-        } else {
-            self.shaped.push((key, st, lines));
-            self.shaped.len() - 1
+        match pos_res {
+            Ok(p) => {
+                self.shaped[p] = (key, st, self.generation, lines);
+                p
+            }
+            Err(p) => {
+                self.shaped.insert(p, (key, st, self.generation, lines));
+                p
+            }
         }
     }
 
@@ -529,7 +563,7 @@ impl TextState {
         };
         let p = self.shape(k, spec, sc, mw);
         let px = (pos(spec.style.size, 14.0) * sc).max(1.0);
-        let (w, h) = self.shaped[p].2.iter().fold((0.0f32, 0.0f32), |(w, h), l| {
+        let (w, h) = self.shaped[p].3.iter().fold((0.0f32, 0.0f32), |(w, h), l| {
             let (lh, _) = line_height_and_baseline(l, spec.style, px, sc);
             (w.max(l.width), h + lh)
         });
@@ -549,7 +583,7 @@ impl TextState {
         out: &mut DrawList,
     ) -> bool {
         let p = self.shape(key, spec, eb.scale, mw);
-        let lines = core::mem::take(&mut self.shaped[p].2);
+        let lines = core::mem::take(&mut self.shaped[p].3);
         if !lines.is_empty() {
             let mut st = [0u32; 16];
             st[..4].copy_from_slice(&eb.fill.map(f32::to_bits));
@@ -571,13 +605,9 @@ impl TextState {
                 let line_x = eb.origin_px[0] + dx;
                 for g in &l.glyphs {
                     let gk = (g.font_id, g.glyph_id, pos(g.em_size, px).to_bits());
-                    let hit = self
-                        .glyphs
-                        .iter()
-                        .find_map(|e| (e.0 == gk).then_some((e.1, e.2)));
-                    let (uvwh, lt) = match hit {
-                        Some(x) => x,
-                        None => {
+                    let (uvwh, lt) = match self.glyphs.binary_search_by_key(&gk, |e| e.0) {
+                        Ok(idx) => (self.glyphs[idx].1, self.glyphs[idx].2),
+                        Err(insert_pos) => {
                             let Some(m) = self
                                 .engine
                                 .as_mut()
@@ -599,7 +629,7 @@ impl TextState {
                                             .checked_mul(m.height as usize)
                                             .is_some_and(|n| m.pixels.len() >= n);
                                 if fits_empty && eb.allow_overflow {
-                                    self.shaped[p].2 = lines;
+                                    self.shaped[p].3 = lines;
                                     return false;
                                 }
                                 continue;
@@ -608,7 +638,7 @@ impl TextState {
                                 [uv[0], uv[1], m.width as u16, m.height as u16],
                                 [m.left as i16, m.top as i16],
                             );
-                            self.glyphs.push((gk, rec.0, rec.1));
+                            self.glyphs.insert(insert_pos, (gk, rec.0, rec.1));
                             rec
                         }
                     };
@@ -632,7 +662,7 @@ impl TextState {
                 }
             }
         }
-        self.shaped[p].2 = lines;
+        self.shaped[p].3 = lines;
         true
     }
 }

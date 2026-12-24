@@ -184,10 +184,16 @@ fn member_row(
 ) -> El {
     let look = &w.look;
     let person = &listed.person;
-    let held: Vec<&ServerRole> = roles
-        .iter()
-        .filter(|role| listed.roles.contains(&role.id))
-        .collect();
+    let held: Vec<&ServerRole> = if listed.roles.is_empty() {
+        Vec::new()
+    } else {
+        let held_ids: std::collections::HashSet<&str> =
+            listed.roles.iter().map(String::as_str).collect();
+        roles
+            .iter()
+            .filter(|role| held_ids.contains(role.id.as_str()))
+            .collect()
+    };
     // Discord colours a name by its highest coloured role.
     let name_ink = held
         .iter()

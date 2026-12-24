@@ -185,18 +185,26 @@ fn family_of(faces: &mut Faces, fonts: &FontCollection, files: &LoadedFiles, dat
     let ids: Vec<FamilyId> = files.family_ids();
     for id in ids {
         let Some(family) = fonts.family(id) else { continue };
+        if !family.fonts().iter().any(|f| (f.blob().id(), f.index()) == key) {
+            continue;
+        }
         if family.fonts().iter().any(|f| f.has_weight_axis()) {
             continue;
         }
-        let siblings: Rc<[Sibling]> = family.fonts().iter().map(|f| Sibling { weight: f.weight().value(), style: f.style(), width: f.width() }).collect();
-        let keys: Vec<(u64, u32)> = family.fonts().iter().map(|f| (f.blob().id(), f.index())).collect();
-        if !keys.contains(&key) {
-            continue;
+        let siblings: Rc<[Sibling]> = family
+            .fonts()
+            .iter()
+            .map(|f| Sibling { weight: f.weight().value(), style: f.style(), width: f.width() })
+            .collect();
+        let mut matched = None;
+        for (f, &s) in family.fonts().iter().zip(siblings.iter()) {
+            let k = (f.blob().id(), f.index());
+            if k == key {
+                matched = Some(s);
+            }
+            faces.map.insert(k, Some((siblings.clone(), s)));
         }
-        for (k, s) in keys.into_iter().zip(siblings.iter()) {
-            faces.map.insert(k, Some((siblings.clone(), *s)));
-        }
-        return faces.map.get(&key).cloned().flatten();
+        return matched.map(|s| (siblings, s));
     }
     faces.map.insert(key, None);
     None

@@ -67,4 +67,12 @@ pub struct Ui {
     /// The voice channel in the sidebar the pointer is on, whose people
     /// show on a card.
     pub roster: Option<String>,
+    /// Last displayed whole call duration seconds, to redraw only on second ticks.
+    pub last_call_secs: Option<u64>,
+    /// Last displayed mic meter state (lit segments out of 24, failed flag).
+    pub last_meter: Option<(u8, bool)>,
+    /// Last quantized incoming-call pulse alpha (0..=255).
+    pub last_ring_alpha: Option<u8>,
+    /// `Prefs::revision()` when `disabled_video` was last synced from TOML.
+    pub disabled_video_rev: Option<u64>,
 }

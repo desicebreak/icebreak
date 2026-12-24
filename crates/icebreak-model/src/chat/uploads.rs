@@ -176,12 +176,32 @@ pub fn share_slice<T: PartialEq>(
     before: &Arc<[Arc<T>]>,
     items: impl IntoIterator<Item = T>,
 ) -> Arc<[Arc<T>]> {
-    let mut list = before.to_vec();
-    if share_list(&mut list, items) {
-        list.into()
-    } else {
-        before.clone()
+    let mut items = items.into_iter();
+    let mut matched = 0;
+    let first_diff = loop {
+        match (before.get(matched), items.next()) {
+            (Some(held), Some(item)) if **held == item => matched += 1,
+            (_, Some(item)) => break Some(Some(item)),
+            (Some(_), None) => break Some(None),
+            (None, None) => break None,
+        }
+    };
+    let Some(first_diff) = first_diff else {
+        return before.clone();
+    };
+    let Some(first_item) = first_diff else {
+        return before[..matched].iter().map(Arc::clone).collect();
+    };
+    let mut list = Vec::with_capacity(matched + 1 + items.size_hint().0);
+    list.extend(before[..matched].iter().map(Arc::clone));
+    list.push(Arc::new(first_item));
+    for item in items {
+        match before.get(list.len()) {
+            Some(held) if **held == item => list.push(Arc::clone(held)),
+            _ => list.push(Arc::new(item)),
+        }
     }
+    list.into()
 }
 
 pub(super) fn sync_with<T, I>(
@@ -208,9 +228,10 @@ pub(super) fn sync_with<T, I>(
     }
     changed |= list.len() > count;
     list.truncate(count);
-    // Growing a room at a time can leave room for twice as many.
-    if list.capacity() > count + count / 4 {
-        list.shrink_to_fit();
+    // Growing a room at a time can leave room for twice as many; keep slack
+    // and ignore small lists so transient drops don't thrash.
+    if list.capacity() >= 64 && list.capacity() > count.saturating_mul(2) {
+        list.shrink_to(count + count / 4);
     }
     changed
 }

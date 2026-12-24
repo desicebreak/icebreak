@@ -112,6 +112,8 @@ impl SwapchainGeneration {
 
 impl Drop for SwapchainGeneration {
     fn drop(&mut self) {
+        let used = self.last_used_serial.load(Ordering::Acquire);
+        self.device.evict_framebuffers_for_views(&self.views, used);
         let mut sems = Vec::with_capacity(self.acquire_semaphores.len() + self.present_semaphores.len());
         for slot in &self.acquire_semaphores {
             let s = lock_unpoison(slot).raw;
@@ -130,7 +132,6 @@ impl Drop for SwapchainGeneration {
         if self.defer_retire.load(Ordering::Acquire) {
             self.device.sync.defer_retire(&self.device, RetainedObject::SwapchainGen(retired));
         } else {
-            let used = self.last_used_serial.load(Ordering::Acquire);
             self.device.sync.retire_at(&self.device, used, RetainedObject::SwapchainGen(retired));
         }
     }

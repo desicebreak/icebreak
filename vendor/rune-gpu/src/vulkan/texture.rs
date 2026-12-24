@@ -369,12 +369,13 @@ pub(crate) struct VulkanTextureInner {
     pub(crate) sample_count: u32,
     pub(crate) dimension: TextureDimension,
     pub(crate) usage: TextureUsages,
+    pub(crate) supports_blit_mipmaps: bool,
     pub(crate) view_formats: Arc<[TextureFormat]>,
     pub(crate) view_components: vk::ComponentMapping,
     pub(crate) subresource_states: Mutex<Vec<ImageAccessState>>,
     pub(crate) transient_valid_aspects: Option<Mutex<Vec<vk::ImageAspectFlags>>>,
     pub(crate) last_used_serial: AtomicU64,
-    pub(crate) swapchain_frame: Option<(Arc<super::swapchain::SwapchainGeneration>, Arc<AtomicBool>)>,
+    pub(crate) swapchain_frame: Option<(Arc<super::swapchain::SwapchainGeneration>, u32, Arc<AtomicBool>)>,
     pub(crate) _live: Option<super::query::VkLive>,
 }
 
@@ -423,7 +424,7 @@ impl VulkanTextureInner {
 
     pub(crate) fn mark_used(&self, serial: u64) {
         self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
-        if let Some((generation, _)) = &self.swapchain_frame {
+        if let Some((generation, _, _)) = &self.swapchain_frame {
             generation.mark_used(serial);
         }
     }
@@ -432,7 +433,7 @@ impl VulkanTextureInner {
 impl Drop for VulkanTextureInner {
     fn drop(&mut self) {
         let used = self.last_used_serial.load(Ordering::Acquire);
-        if let Some((generation, _)) = &self.swapchain_frame {
+        if let Some((generation, _, _)) = &self.swapchain_frame {
             generation.mark_used(used);
         }
         match &mut self.memory {
@@ -500,7 +501,7 @@ impl VulkanTexture {
     }
 
     pub fn create_view(&self, desc: &TextureViewDescriptor<Label<'_>>) -> Result<VulkanTextureView, VulkanError> {
-        if self.inner.swapchain_frame.as_ref().is_some_and(|(_, live)| !live.load(Ordering::Acquire)) {
+        if self.inner.swapchain_frame.as_ref().is_some_and(|(_, _, live)| !live.load(Ordering::Acquire)) {
             return Err(VulkanError::InvalidArgument("swapchain surface texture is no longer active"));
         }
         let view_usage = desc.usage.unwrap_or(self.inner.usage);
@@ -605,46 +606,81 @@ impl VulkanTexture {
             ));
         }
 
-        let vk_format = if self.inner.format.is_combined_depth_stencil_format()
-            && matches!(desc.aspect, TextureAspect::DepthOnly | TextureAspect::StencilOnly)
-        {
-            super::texture_format_to_vk(self.inner.format)
+        let is_identity_components = self.inner.view_components.r == vk::ComponentSwizzle::IDENTITY
+            && self.inner.view_components.g == vk::ComponentSwizzle::IDENTITY
+            && self.inner.view_components.b == vk::ComponentSwizzle::IDENTITY
+            && self.inner.view_components.a == vk::ComponentSwizzle::IDENTITY;
+        let reused_swapchain_view = self
+            .inner
+            .swapchain_frame
+            .as_ref()
+            .and_then(|(generation, index, _)| {
+                if view_dim == TextureViewDimension::D2
+                    && format == generation.format
+                    && desc.aspect == TextureAspect::All
+                    && desc.base_mip_level == 0
+                    && level_count == 1
+                    && desc.base_array_layer == 0
+                    && layer_count == 1
+                    && view_usage == self.inner.usage
+                    && is_identity_components
+                {
+                    generation
+                        .views
+                        .get(*index as usize)
+                        .copied()
+                        .filter(|v| !v.is_null())
+                } else {
+                    None
+                }
+            });
+
+        let (raw, owns_raw_view) = if let Some(cached) = reused_swapchain_view {
+            (cached, false)
         } else {
-            super::texture_format_to_vk(format)
+            let vk_format = if self.inner.format.is_combined_depth_stencil_format()
+                && matches!(desc.aspect, TextureAspect::DepthOnly | TextureAspect::StencilOnly)
+            {
+                super::texture_format_to_vk(self.inner.format)
+            } else {
+                super::texture_format_to_vk(format)
+            };
+            let mut info = vk::ImageViewCreateInfo {
+                image: self.inner.raw,
+                view_type: super::texture_view_dim_to_vk(view_dim),
+                format: vk_format,
+                components: self.inner.view_components,
+                subresource_range: vk::ImageSubresourceRange {
+                    aspect_mask: super::texture_aspect_flags(self.inner.format, desc.aspect),
+                    base_mip_level: desc.base_mip_level,
+                    level_count,
+                    base_array_layer: desc.base_array_layer,
+                    layer_count,
+                },
+                ..Default::default()
+            };
+            let vk_view_usage = super::texture_usage_to_vk(view_usage, self.inner.format);
+            let mut usage_info = vk::ImageViewUsageCreateInfo {
+                usage: vk_view_usage,
+                ..Default::default()
+            };
+            if self.inner.shared.has_extended_usage
+                && view_usage != self.inner.usage
+                && !vk_view_usage.is_empty()
+            {
+                // SAFETY: `info` and `usage_info` have Vulkan headers and stay live across `vkCreateImageView`.
+                unsafe { vk::push_next(&mut info, &mut usage_info) };
+            }
+            // SAFETY: `self.inner.raw` is kept alive by the view's `Arc`.
+            let raw = unsafe { self.inner.shared.raw.create_image_view(&info) }
+                .map_err(|e| VulkanError::from_vk("vkCreateImageView", e))?;
+            (raw, true)
         };
-        let mut info = vk::ImageViewCreateInfo {
-            image: self.inner.raw,
-            view_type: super::texture_view_dim_to_vk(view_dim),
-            format: vk_format,
-            components: self.inner.view_components,
-            subresource_range: vk::ImageSubresourceRange {
-                aspect_mask: super::texture_aspect_flags(self.inner.format, desc.aspect),
-                base_mip_level: desc.base_mip_level,
-                level_count,
-                base_array_layer: desc.base_array_layer,
-                layer_count,
-            },
-            ..Default::default()
-        };
-        let vk_view_usage = super::texture_usage_to_vk(view_usage, self.inner.format);
-        let mut usage_info = vk::ImageViewUsageCreateInfo {
-            usage: vk_view_usage,
-            ..Default::default()
-        };
-        if self.inner.shared.has_extended_usage
-            && view_usage != self.inner.usage
-            && !vk_view_usage.is_empty()
-        {
-            // SAFETY: `info` and `usage_info` have Vulkan headers and stay live across `vkCreateImageView`.
-            unsafe { vk::push_next(&mut info, &mut usage_info) };
-        }
-        // SAFETY: `self.inner.raw` is kept alive by the view's `Arc`.
-        let raw = unsafe { self.inner.shared.raw.create_image_view(&info) }
-            .map_err(|e| VulkanError::from_vk("vkCreateImageView", e))?;
         Ok(VulkanTextureView {
             inner: Arc::new(VulkanTextureViewInner {
                 shared: Arc::clone(&self.inner.shared),
                 raw,
+                owns_raw_view,
                 texture: Some(Arc::clone(&self.inner)),
                 format,
                 usage: view_usage,

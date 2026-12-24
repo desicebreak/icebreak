@@ -122,17 +122,54 @@ pub(super) fn reply_summary(content: &TimelineItemContent) -> Reply {
     }
 }
 
+/// Cached rendered timeline row, reused when the underlying SDK
+/// [`TimelineItem`] and image preview state are unchanged.
+pub(super) struct CachedRow {
+    item: std::sync::Weak<TimelineItem>,
+    picture: CachedPicture,
+    message: Arc<ChatMessage>,
+}
+
+enum CachedPicture {
+    None,
+    Failed,
+    Ready(Arc<Picture>),
+}
+
+impl CachedPicture {
+    fn from_cached(cached: Option<&Option<Arc<Picture>>>) -> Self {
+        match cached {
+            Some(Some(pic)) => Self::Ready(Arc::clone(pic)),
+            Some(None) => Self::Failed,
+            None => Self::None,
+        }
+    }
+
+    fn same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::None, Self::None) | (Self::Failed, Self::Failed) => true,
+            (Self::Ready(a), Self::Ready(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
+}
+
 pub(super) async fn publish_timeline(
     open: &mut OpenRoom,
     client: &Client,
     media: &UnboundedSender<(String, String, Option<Arc<Picture>>)>,
     events: &UnboundedSender<Event>,
+    skip_if_unchanged: bool,
 ) {
     let room = open.id().to_owned();
     let own = client.user_id().map(ToOwned::to_owned);
     let items = open.timeline.items().await;
-    let mut messages = Vec::new();
+    let mut prev_rendered = std::mem::take(&mut open.rendered);
+    let mut next_rendered = HashMap::with_capacity(items.len());
+    let mut messages = Vec::with_capacity(items.len());
     let mut wanted = HashSet::new();
+    let mut any_changed = false;
+    let mut fetch_started = false;
     for item in items.iter() {
         let Some(event) = item.as_event() else {
             continue;
@@ -140,9 +177,88 @@ pub(super) async fn publish_timeline(
         let TimelineItemContent::MsgLike(content) = event.content() else {
             continue;
         };
+        if !matches!(
+            content.kind,
+            MsgLikeKind::Message(_) | MsgLikeKind::UnableToDecrypt(_) | MsgLikeKind::Redacted
+        ) {
+            continue;
+        }
+        let prev_entry = prev_rendered.remove_entry(item.unique_id().0.as_str());
+        let same_item = prev_entry.as_ref().is_some_and(|(_, cached)| {
+            cached
+                .item
+                .upgrade()
+                .is_some_and(|prev_item| Arc::ptr_eq(&prev_item, item))
+        });
+
+        let mut pic_state = CachedPicture::None;
+        let mut item_key_owned: Option<String> = None;
+        if let MsgLikeKind::Message(text) = &content.kind
+            && let MessageType::Image(img) = text.msgtype()
+        {
+            // Prefer the sender's thumbnail; it is encrypted like the file.
+            let source_ref = img
+                .info
+                .as_ref()
+                .and_then(|info| info.thumbnail_source.as_ref())
+                .unwrap_or(&img.source);
+            let key = media_key(source_ref);
+            let visible = if let Some((_, cached)) = prev_entry.as_ref().filter(|_| same_item) {
+                open.visible.contains(&cached.message.item)
+            } else {
+                let k = item_key(&event.identifier());
+                let vis = open.visible.contains(&k);
+                item_key_owned = Some(k);
+                vis
+            };
+            if visible {
+                wanted.insert(key.clone());
+            }
+            let cached_pic = visible.then(|| open.pictures.get(&key)).flatten();
+            pic_state = CachedPicture::from_cached(cached_pic);
+            if visible
+                && matches!(pic_state, CachedPicture::None)
+                && open.requested.insert(key.clone())
+            {
+                fetch_started = true;
+                let source = source_ref.clone();
+                let client = client.clone();
+                let media = media.clone();
+                let room = room.clone();
+                let size = img.info.as_ref().and_then(|info| info.size).map(u64::from);
+                let too_large = size.is_some_and(|size| size > MAX_PREVIEW_DOWNLOAD_BYTES as u64)
+                    && key == media_key(&img.source);
+                open.tasks.spawn(async move {
+                    let picture = if too_large {
+                        None
+                    } else {
+                        match media::content(&client, &source, MAX_PREVIEW_DOWNLOAD_BYTES).await {
+                            Ok(data) => tokio::task::spawn_blocking(move || decode_preview(&data))
+                                .await
+                                .ok()
+                                .flatten()
+                                .map(Arc::new),
+                            _ => None,
+                        }
+                    };
+                    let _ = media.send((room, key, picture));
+                });
+            }
+        }
+
+        if same_item
+            && let Some((unique_id, cached)) = prev_entry
+            && cached.picture.same(&pic_state)
+        {
+            messages.push(Arc::clone(&cached.message));
+            next_rendered.insert(unique_id, cached);
+            continue;
+        }
+
+        any_changed = true;
         let mut message = ChatMessage {
             id: item.unique_id().0.clone(),
-            item: item_key(&event.identifier()),
+            item: item_key_owned.unwrap_or_else(|| item_key(&event.identifier())),
             author: display_name(event.sender(), event.sender_profile()),
             sender: event.sender().to_string(),
             own: event.is_own(),
@@ -172,59 +288,21 @@ pub(super) async fn publish_timeline(
                             .as_ref()
                             .and_then(|info| info.size)
                             .map(u64::from);
-                        // Prefer the sender's thumbnail; it is encrypted like the file.
-                        let source = content
-                            .info
-                            .as_ref()
-                            .and_then(|info| info.thumbnail_source.clone())
-                            .unwrap_or_else(|| content.source.clone());
-                        let key = media_key(&source);
-                        let visible = open.visible.contains(&message.item);
-                        if visible {
-                            wanted.insert(key.clone());
-                        }
-                        let cached = visible.then(|| open.pictures.get(&key).cloned()).flatten();
-                        if visible && cached.is_none() && open.requested.insert(key.clone()) {
-                            let client = client.clone();
-                            let media = media.clone();
-                            let room = room.clone();
-                            let too_large = size
-                                .is_some_and(|size| size > MAX_PREVIEW_DOWNLOAD_BYTES as u64)
-                                && key == media_key(&content.source);
-                            open.tasks.spawn(async move {
-                                let picture = if too_large {
-                                    None
-                                } else {
-                                    match media::content(
-                                        &client,
-                                        &source,
-                                        MAX_PREVIEW_DOWNLOAD_BYTES,
-                                    )
-                                    .await
-                                    {
-                                        Ok(data) => tokio::task::spawn_blocking(move || {
-                                            decode_preview(&data)
-                                        })
-                                        .await
-                                        .ok()
-                                        .flatten()
-                                        .map(Arc::new),
-                                        _ => None,
-                                    }
-                                };
-                                let _ = media.send((room, key, picture));
-                            });
-                        }
                         let dimensions = content.info.as_ref().and_then(|info| {
                             let side = |side: Option<UInt>| u32::try_from(u64::from(side?)).ok();
                             Some((side(info.width)?, side(info.height)?))
                         });
+                        let (preview, preview_failed) = match &pic_state {
+                            CachedPicture::None => (None, false),
+                            CachedPicture::Failed => (None, true),
+                            CachedPicture::Ready(pic) => (Some(Arc::clone(pic)), false),
+                        };
                         message.attachments = vec![Attachment {
                             name: content.filename().into(),
                             size,
                             image: true,
                             dimensions,
-                            preview_failed: matches!(cached, Some(None)),
+                            preview_failed,
                             placement: Placement::Message,
                             from_embed: false,
                             gif: None,
@@ -232,7 +310,7 @@ pub(super) async fn publish_timeline(
                             spoiler: false,
                             video: false,
                             audio: false,
-                            preview: cached.flatten(),
+                            preview,
                             description: None,
                         }];
                     }
@@ -387,8 +465,21 @@ pub(super) async fn publish_timeline(
         let seconds: u64 = event.timestamp().as_secs().into();
         message.time = icebreak_text::clock::time(seconds);
         message.timestamp = seconds;
-        messages.push(Arc::new(message));
+        let message = Arc::new(message);
+        next_rendered.insert(
+            item.unique_id().0.clone(),
+            CachedRow {
+                item: Arc::downgrade(item),
+                picture: pic_state,
+                message: Arc::clone(&message),
+            },
+        );
+        messages.push(message);
     }
+    if !prev_rendered.is_empty() {
+        any_changed = true;
+    }
+    open.rendered = next_rendered;
     // A window of older messages doesn't read the room; the newest do.
     let unread = !open.focused && open.timeline.room().num_unread_messages() > 0;
     open.pictures.retain(|key, _| wanted.contains(key));
@@ -396,7 +487,9 @@ pub(super) async fn publish_timeline(
     open.requested
         .retain(|key| wanted.contains(key) || key.starts_with('$'));
     while open.tasks.try_join_next().is_some() {}
-    let _ = events.send(Event::Room(RoomEvent::Timeline { room, messages }));
+    if !skip_if_unchanged || any_changed || fetch_started {
+        let _ = events.send(Event::Room(RoomEvent::Timeline { room, messages }));
+    }
     if unread {
         // Showing a conversation reads it; the receipt stays on this account's devices too.
         let timeline = open.timeline.clone();

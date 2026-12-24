@@ -417,11 +417,39 @@ fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, 
     let mut stack = col().w_full().gap(4.0);
     let mut from = 0;
     let piece = |stack: El, part: &[Inline<'_>]| {
-        let part = trimmed(part);
+        let (part, first, last) = trimmed(part);
         if part.is_empty() {
             stack
+        } else if first.is_none() && last.is_none() {
+            stack.child(line(w, ctx, rich, part, font, ctx.ink, false))
         } else {
-            stack.child(line(w, ctx, rich, &part, font, ctx.ink, false))
+            let mut l = Line::new(w, ctx, rich, ctx.ink, false);
+            let last_idx = part.len() - 1;
+            for (i, inline) in part.iter().enumerate() {
+                if i == 0
+                    && let Some(words) = first
+                {
+                    let mut adj = inline.clone();
+                    adj.item = Item::Text(words);
+                    l.add(&adj);
+                } else if i == last_idx
+                    && let Some(words) = last
+                {
+                    let mut adj = inline.clone();
+                    adj.item = Item::Text(words);
+                    l.add(&adj);
+                } else {
+                    l.add(inline);
+                }
+            }
+            stack.child(
+                l.finish()
+                    .font(font)
+                    .color(ctx.ink)
+                    .selectable(true)
+                    .wrap()
+                    .w_full(),
+            )
         }
     };
     for (at, inline) in inlines.iter().enumerate() {
@@ -434,37 +462,53 @@ fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, 
     piece(stack, &inlines[from..])
 }
 
-/// `part` without the spaces and breaks at its ends.
-fn trimmed<'a>(part: &[Inline<'a>]) -> Vec<Inline<'a>> {
-    let mut part = part.to_vec();
-    while let Some(last) = part.last_mut() {
-        match &mut last.item {
+/// `part` without the spaces and breaks at its ends, returning a borrowed
+/// subslice and optional trimmed text for its first and last items.
+fn trimmed<'b, 'a>(
+    mut part: &'b [Inline<'a>],
+) -> (&'b [Inline<'a>], Option<&'a str>, Option<&'a str>) {
+    while let Some(last) = part.last() {
+        match last.item {
             Item::Break => {}
-            Item::Text(words) => {
-                *words = words.trim_end();
-                if !words.is_empty() {
-                    break;
-                }
-            }
+            Item::Text(words) if words.trim_end().is_empty() => {}
             _ => break,
         }
-        part.pop();
+        part = &part[..part.len() - 1];
     }
-    let mut start = 0;
-    for inline in &mut part {
-        match &mut inline.item {
-            Item::Break => start += 1,
-            Item::Text(words) => {
-                *words = words.trim_start();
-                if words.is_empty() {
-                    start += 1;
-                    continue;
-                }
-                break;
-            }
+    while let Some(first) = part.first() {
+        match first.item {
+            Item::Break => {}
+            Item::Text(words) if words.trim_start().is_empty() => {}
             _ => break,
         }
+        part = &part[1..];
     }
-    part.drain(..start);
-    part
+    let Some(first_item) = part.first() else {
+        return (&[], None, None);
+    };
+    if part.len() == 1 {
+        let first = match first_item.item {
+            Item::Text(words) => {
+                let cut = words.trim();
+                (cut.len() != words.len()).then_some(cut)
+            }
+            _ => None,
+        };
+        return (part, first, None);
+    }
+    let first = match first_item.item {
+        Item::Text(words) => {
+            let cut = words.trim_start();
+            (cut.len() != words.len()).then_some(cut)
+        }
+        _ => None,
+    };
+    let last = match part[part.len() - 1].item {
+        Item::Text(words) => {
+            let cut = words.trim_end();
+            (cut.len() != words.len()).then_some(cut)
+        }
+        _ => None,
+    };
+    (part, first, last)
 }

@@ -55,13 +55,14 @@ fn install_provider() {
     });
 }
 
-impl Transport for Http {
-    /// Sends the request and reads the answer, on the caller's task.
-    ///
-    /// `Transport` is synchronous because almost every caller is, so this
-    /// blocks the current task on the request it made; it is never called from
-    /// the window's own thread, which hands a call to the account's actor.
-    fn execute(&self, request: &Request, bounds: &Bounds) -> Result<Response, Error> {
+impl Http {
+    /// Executes a request asynchronously with the same redirect, header, and
+    /// body bounds enforced by [`Transport::execute`].
+    pub(crate) async fn execute_async(
+        &self,
+        request: &Request,
+        bounds: &Bounds,
+    ) -> Result<Response, Error> {
         let method = match request.method {
             Method::Get => reqwest::Method::GET,
             Method::Post => reqwest::Method::POST,
@@ -76,7 +77,10 @@ impl Transport for Http {
         if let Some(body) = &request.body {
             builder = builder.body(body.clone());
         }
-        let response = block_on(builder.send())?;
+        let response = builder
+            .send()
+            .await
+            .map_err(|err| Error::transport(describe(&err)))?;
         let status = response.status().as_u16();
         let mut headers = Vec::new();
         for (name, value) in response.headers() {
@@ -91,13 +95,24 @@ impl Transport for Http {
         let body = if (300..400).contains(&status) {
             Vec::new()
         } else {
-            read_bounded(response, bounds)?
+            read_bounded_async(response, bounds).await?
         };
         Ok(Response {
             status,
             headers,
             body,
         })
+    }
+}
+
+impl Transport for Http {
+    /// Sends the request and reads the answer, on the caller's task.
+    ///
+    /// `Transport` is synchronous because almost every caller is, so this
+    /// blocks the current task on the request it made; it is never called from
+    /// the window's own thread, which hands a call to the account's actor.
+    fn execute(&self, request: &Request, bounds: &Bounds) -> Result<Response, Error> {
+        block_on(self.execute_async(request, bounds))
     }
 }
 
@@ -133,7 +148,10 @@ impl crate::instance::DiscoveryTransport for Http {
 ///
 /// The body is read as it arrives, so an instance that streams forever costs
 /// the ceiling and not the memory an unbounded read would take.
-fn read_bounded(response: reqwest::Response, bounds: &Bounds) -> Result<Vec<u8>, Error> {
+async fn read_bounded_async(
+    mut response: reqwest::Response,
+    bounds: &Bounds,
+) -> Result<Vec<u8>, Error> {
     let max = bounds.max_body_bytes;
     if let Some(length) = response.content_length()
         && length > max as u64
@@ -142,44 +160,30 @@ fn read_bounded(response: reqwest::Response, bounds: &Bounds) -> Result<Vec<u8>,
             "the answer is {length} bytes; the limit is {max}"
         )));
     }
-    let runtime = tokio::runtime::Handle::try_current();
-    let read = async {
-        let mut body = Vec::new();
-        let mut response = response;
-        while let Some(chunk) = response
-            .chunk()
-            .await
-            .map_err(|err| Error::transport(format!("the answer could not be read: {err}")))?
-        {
-            if body.len() + chunk.len() > max {
-                return Err(Error::capability(format!(
-                    "the answer is larger than the {max} byte limit"
-                )));
-            }
-            body.extend_from_slice(&chunk);
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|err| Error::transport(format!("the answer could not be read: {err}")))?
+    {
+        if body.len() + chunk.len() > max {
+            return Err(Error::capability(format!(
+                "the answer is larger than the {max} byte limit"
+            )));
         }
-        Ok(body)
-    };
-    match runtime {
-        Ok(handle) => tokio::task::block_in_place(|| handle.block_on(read)),
-        // Called from a thread that is not a task: drive it here.
-        Err(_) => Err(Error::transport(
-            "the transport was used outside a Tokio runtime",
-        )),
+        body.extend_from_slice(&chunk);
     }
+    Ok(body)
 }
 
 /// Runs a future to its end on the runtime the caller is already in.
 ///
 /// The crate's whole contract with the window is synchronous calls made from an
 /// actor's own task, so a call blocks that task and nothing else.
-fn block_on<T>(
-    future: impl std::future::Future<Output = Result<T, reqwest::Error>>,
-) -> Result<T, Error> {
-    let read = async { future.await.map_err(|err| Error::transport(describe(&err))) };
+fn block_on<T>(future: impl std::future::Future<Output = Result<T, Error>>) -> Result<T, Error> {
     let handle = tokio::runtime::Handle::try_current()
         .map_err(|_| Error::transport("the Fluxer transport was used outside a Tokio runtime"))?;
-    tokio::task::block_in_place(|| handle.block_on(read))
+    tokio::task::block_in_place(|| handle.block_on(future))
 }
 
 /// A failure, as a person can act on it.

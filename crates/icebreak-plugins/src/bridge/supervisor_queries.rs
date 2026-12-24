@@ -26,12 +26,18 @@ impl Bridge {
             enabled: AtomicBool::new(false),
             wanted: AtomicU64::new(0),
             intercepts: AtomicBool::new(false),
+            intercepts_edits: AtomicBool::new(false),
+            intercepts_typing: AtomicBool::new(false),
+            intercepts_uploads: AtomicBool::new(false),
+            ranks_switcher: AtomicBool::new(false),
             decorates: AtomicBool::new(false),
             decorates_members: AtomicBool::new(false),
+            member_decorator_count: std::sync::atomic::AtomicUsize::new(0),
             identifies: AtomicBool::new(false),
             retains: AtomicBool::new(false),
             colours_code: AtomicBool::new(false),
             decorated: Mutex::new(decorate_cache::DecorateCache::default()),
+            member_asked: Mutex::new(std::collections::HashMap::new()),
             powerful,
             powerful_asked: Mutex::new(BTreeMap::new()),
             endpoints: Mutex::new(BTreeMap::new()),
@@ -131,7 +137,7 @@ impl Bridge {
     /// How many plugins badge people in the member list: a person the list has
     /// heard from every one of them about isn't asked about again.
     pub fn member_decorator_count(&self) -> usize {
-        self.shared.registry().member_decorator_count()
+        self.shared.member_decorator_count.load(Ordering::Relaxed)
     }
 
     /// Whether an enabled plugin says how people look. One answer serves every

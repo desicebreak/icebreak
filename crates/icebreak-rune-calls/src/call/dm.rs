@@ -355,6 +355,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if !rings {
         calls.ringer = None;
         calls.ring_began = None;
+        calls.last_ring_alpha = None;
         return false;
     }
     let speaker = w.client.state().voice.speaker.clone();
@@ -364,9 +365,12 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
             .inspect_err(|error| tracing::warn!(%error, "could not ring"))
             .ok();
     }
-    calls.ring_began.get_or_insert_with(Instant::now);
+    let began = *calls.ring_began.get_or_insert_with(Instant::now);
+    let alpha = (pulse_opacity(began.elapsed()) * 255.0) as u8;
+    let changed = calls.last_ring_alpha != Some(alpha);
+    calls.last_ring_alpha = Some(alpha);
     tx.wake_after_key(PULSE, PULSE_FRAME);
-    true
+    changed
 }
 
 #[cfg(test)]

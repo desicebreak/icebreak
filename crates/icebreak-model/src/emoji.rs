@@ -89,6 +89,79 @@ pub struct Found {
     pub name: String,
 }
 
+fn rank_lower(lower: &str, query: &str, max_rank: u8) -> Option<u8> {
+    if lower == query {
+        Some(0)
+    } else if max_rank >= 1 && lower.starts_with(query) {
+        Some(1)
+    } else if max_rank >= 2 && lower.contains(query) {
+        Some(2)
+    } else {
+        None
+    }
+}
+
+fn rank_ci(name: &str, query_lower: &str, max_rank: u8) -> Option<u8> {
+    if name.is_ascii() && query_lower.is_ascii() {
+        let n = name.as_bytes();
+        let q = query_lower.as_bytes();
+        if n.len() < q.len() {
+            return None;
+        }
+        if n[..q.len()]
+            .iter()
+            .zip(q)
+            .all(|(&nb, &qb)| nb.to_ascii_lowercase() == qb)
+        {
+            return if n.len() == q.len() {
+                Some(0)
+            } else if max_rank >= 1 {
+                Some(1)
+            } else {
+                None
+            };
+        }
+        if max_rank < 2 {
+            return None;
+        }
+        return n
+            .windows(q.len())
+            .skip(1)
+            .any(|w| {
+                w.iter()
+                    .zip(q)
+                    .all(|(&nb, &qb)| nb.to_ascii_lowercase() == qb)
+            })
+            .then_some(2);
+    }
+    let mut hay = name.chars().flat_map(char::to_lowercase);
+    let mut prefix = true;
+    for want in query_lower.chars() {
+        if hay.next() != Some(want) {
+            prefix = false;
+            break;
+        }
+    }
+    if prefix {
+        return if hay.next().is_none() {
+            Some(0)
+        } else if max_rank >= 1 {
+            Some(1)
+        } else {
+            None
+        };
+    }
+    if max_rank < 2 {
+        return None;
+    }
+    let contains = name.char_indices().skip(1).any(|(at, _)| {
+        let mut hay = name[at..].chars().flat_map(char::to_lowercase);
+        query_lower.chars().all(|want| hay.next() == Some(want))
+    }) || (name.chars().any(|c| c.to_lowercase().count() > 1)
+        && name.to_lowercase().contains(query_lower));
+    contains.then_some(2)
+}
+
 /// Suggestions for a `:name` being typed, at most `limit`: emoji with a name
 /// that starts with `query`, then those with one that contains it, a server's
 /// custom emoji first, of the Unicode ones those `drawn` says the client
@@ -100,47 +173,92 @@ pub fn suggestions(
     drawn: impl Fn(&str) -> bool,
     limit: usize,
 ) -> Vec<Found> {
-    let query = query.to_lowercase();
-    let rank = |lower: &str| {
-        if lower == query {
-            Some(0)
-        } else if lower.starts_with(&query) {
-            Some(1)
-        } else if lower.contains(&query) {
-            Some(2)
+    if limit == 0 {
+        return Vec::new();
+    }
+    let query: std::borrow::Cow<'_, str> =
+        if query.is_ascii() && query.bytes().all(|b| !b.is_ascii_uppercase()) {
+            std::borrow::Cow::Borrowed(query)
         } else {
-            None
+            std::borrow::Cow::Owned(query.to_lowercase())
+        };
+    let query = query.as_ref();
+
+    enum Match<'a> {
+        Custom(&'a str, &'a CustomEmoji),
+        Unicode(&'static str, &'static str),
+    }
+
+    // 6 buckets in exact `(rank, unicode)` order:
+    // 0: (0, custom), 1: (0, unicode), 2: (1, custom), 3: (1, unicode),
+    // 4: (2, custom), 5: (2, unicode).
+    let mut buckets: [Vec<Match<'_>>; 6] = Default::default();
+    let max_rank_for = |buckets: &[Vec<Match<'_>>; 6]| -> Option<u8> {
+        let c0 = buckets[0].len() + buckets[1].len();
+        if c0 >= limit {
+            return None;
         }
+        let c1 = c0 + buckets[2].len() + buckets[3].len();
+        if c1 >= limit {
+            return Some(0);
+        }
+        let c2 = c1 + buckets[4].len() + buckets[5].len();
+        if c2 >= limit {
+            return Some(1);
+        }
+        Some(2)
     };
-    let mut found: Vec<(u8, bool, &str, String)> = Vec::new();
+
     for emoji in custom.iter().flat_map(|set| &set.emoji) {
+        let Some(max_rank) = max_rank_for(&buckets) else {
+            break;
+        };
         let name = emoji.text.trim_matches(':');
-        if let Some(rank) = rank(&name.to_lowercase()) {
-            found.push((rank, false, name, custom_key(emoji)));
+        if let Some(rank) = rank_ci(name, query, max_rank) {
+            buckets[usize::from(rank) * 2].push(Match::Custom(name, emoji));
         }
     }
     // A skin tone variant is offered only by its whole name.
-    let variant = table::by_name(&query).filter(|emoji| emoji.base() != *emoji);
-    if let Some(emoji) = variant.filter(|emoji| drawn(emoji.glyph())) {
-        found.push((0, true, emoji.name(), emoji.glyph().to_owned()));
-    }
-    for emoji in (0..table::CATEGORIES).flat_map(table::category) {
-        if let Some(rank) = emoji.names().filter_map(rank).min()
-            && drawn(emoji.glyph())
-        {
-            found.push((rank, true, emoji.name(), emoji.glyph().to_owned()));
+    if buckets[0].len() + buckets[1].len() < limit {
+        let variant = table::by_name(query).filter(|emoji| emoji.base() != *emoji);
+        if let Some(emoji) = variant.filter(|emoji| drawn(emoji.glyph())) {
+            buckets[1].push(Match::Unicode(emoji.name(), emoji.glyph()));
         }
     }
-    // Stable, so each rank keeps custom emoji, then Discord's own order.
-    found.sort_by_key(|(rank, unicode, ..)| (*rank, *unicode));
-    found
-        .into_iter()
-        .take(limit)
-        .map(|(_, _, name, key)| Found {
+    for emoji in (0..table::CATEGORIES).flat_map(table::category) {
+        let Some(max_rank) = max_rank_for(&buckets) else {
+            break;
+        };
+        let mut best: Option<u8> = None;
+        for name in emoji.names() {
+            let ceiling = best.map_or(max_rank, |b| b.saturating_sub(1));
+            if let Some(rank) = rank_lower(name, query, ceiling) {
+                best = Some(rank);
+                if rank == 0 {
+                    break;
+                }
+            }
+        }
+        if let Some(rank) = best
+            && drawn(emoji.glyph())
+        {
+            buckets[usize::from(rank) * 2 + 1].push(Match::Unicode(emoji.name(), emoji.glyph()));
+        }
+    }
+
+    let total: usize = buckets.iter().map(Vec::len).sum();
+    let mut out = Vec::with_capacity(limit.min(total));
+    for matched in buckets.into_iter().flatten().take(limit) {
+        let (name, key) = match matched {
+            Match::Custom(name, emoji) => (name, custom_key(emoji)),
+            Match::Unicode(name, glyph) => (name, glyph.to_owned()),
+        };
+        out.push(Found {
             key,
             name: format!(":{name}:"),
-        })
-        .collect()
+        });
+    }
+    out
 }
 
 /// The picker's key for an emoji as Discord's settings name it, and whether it

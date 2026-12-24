@@ -54,6 +54,7 @@ fn listed(room: &ChatRoom) -> bool {
 /// mention.
 pub fn blocks(w: &Window) -> Vec<Block<'_>> {
     let state = w.client.state();
+    let mut channel_server: Option<std::collections::HashMap<&str, &ChatServer>> = None;
     let mut blocks: Vec<Block<'_>> = state
         .rooms
         .iter()
@@ -66,15 +67,21 @@ pub fn blocks(w: &Window) -> Vec<Block<'_>> {
                 .is_none_or(|at| *at != room.last_read)
         })
         .filter_map(|room| {
-            let server = (!room.direct)
-                .then(|| {
-                    state
-                        .servers
-                        .iter()
-                        .find(|server| server.channels.contains(&room.id))
-                })
-                .flatten()
-                .map(|server| server.as_ref());
+            let server = if room.direct {
+                None
+            } else {
+                let map = channel_server.get_or_insert_with(|| {
+                    let mut map = std::collections::HashMap::new();
+                    for server in &state.servers {
+                        let server = server.as_ref();
+                        for channel in &server.channels {
+                            map.entry(channel.as_str()).or_insert(server);
+                        }
+                    }
+                    map
+                });
+                map.get(room.id.as_str()).copied()
+            };
             if server.is_some_and(|server| server.muted) {
                 return None;
             }

@@ -258,3 +258,78 @@ fn partial_ready_preserves_cached_reads_settings_and_channel_heads() {
     assert_eq!(merged.last_read("10", "12"), 600, "updated by partial");
     assert!(merged.settings["10"].mute.muted, "kept from cache");
 }
+
+#[test]
+fn per_guild_generation_isolates_unchanged_servers() {
+    let ready = json!({
+        "guilds": [
+            {"id": "10", "channels": [{"id": "11", "type": 0, "last_message_id": "100"}], "threads": [{"id": "12", "type": 11, "last_message_id": "105"}]},
+            {"id": "20", "channels": [{"id": "21", "type": 0, "last_message_id": "200"}]},
+        ],
+        "private_channels": [{"id": "31", "type": 1, "last_message_id": "300"}],
+    });
+    let mut unreads = Unreads::from_ready(&ready);
+    let roles = HashMap::new();
+    let g10 = unreads.guild_generation("10");
+    let g20 = unreads.guild_generation("20");
+
+    // Message in guild 10 bumps only guild 10.
+    unreads.apply(
+        &Event::MessageCreate,
+        &json!({"id": "110", "channel_id": "11", "guild_id": "10", "author": {"id": "2"}}),
+        "1",
+        &roles,
+    );
+    assert_ne!(unreads.guild_generation("10"), g10);
+    assert_eq!(unreads.guild_generation("20"), g20);
+
+    // Ack on a thread in guild 10 bumps only guild 10.
+    let g10 = unreads.guild_generation("10");
+    unreads.apply(
+        &Event::MessageAck,
+        &json!({"channel_id": "12", "message_id": "105"}),
+        "1",
+        &roles,
+    );
+    assert_ne!(unreads.guild_generation("10"), g10);
+    assert_eq!(unreads.guild_generation("20"), g20);
+
+    // DM message and DM ack bump neither guild 10 nor guild 20.
+    let g10 = unreads.guild_generation("10");
+    unreads.apply(
+        &Event::MessageCreate,
+        &json!({"id": "310", "channel_id": "31", "author": {"id": "2"}}),
+        "1",
+        &roles,
+    );
+    unreads.apply(
+        &Event::MessageAck,
+        &json!({"channel_id": "31", "message_id": "310"}),
+        "1",
+        &roles,
+    );
+    assert_eq!(unreads.guild_generation("10"), g10);
+    assert_eq!(unreads.guild_generation("20"), g20);
+
+    // Settings update for guild 20 bumps only guild 20.
+    unreads.apply(
+        &Event::UserGuildSettingsUpdate,
+        &json!({"guild_id": "20", "muted": true}),
+        "1",
+        &roles,
+    );
+    assert_eq!(unreads.guild_generation("10"), g10);
+    assert_ne!(unreads.guild_generation("20"), g20);
+
+    // Ack on an unknown channel bumps global_gen, invalidating all guilds.
+    let g10 = unreads.guild_generation("10");
+    let g20 = unreads.guild_generation("20");
+    unreads.apply(
+        &Event::MessageAck,
+        &json!({"channel_id": "999", "message_id": "500"}),
+        "1",
+        &roles,
+    );
+    assert_ne!(unreads.guild_generation("10"), g10);
+    assert_ne!(unreads.guild_generation("20"), g20);
+}

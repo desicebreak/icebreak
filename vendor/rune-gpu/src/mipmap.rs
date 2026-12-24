@@ -494,6 +494,10 @@ impl MipmapGenerator {
                 if native_metal && !crate::metal::texture_is_valid(texture) {
                     return Err(MipmapError::InvalidTexture);
                 }
+                #[cfg(all(any(target_os = "linux", target_os = "android"), not(feature = "test-gpu-noop")))]
+                if encoder.try_generate_mipmaps_blit(texture) {
+                    return Ok(());
+                }
                 let cache = self
                     .cache
                     .get_or_insert_with(|| DownsampleCache::new(&self.device));

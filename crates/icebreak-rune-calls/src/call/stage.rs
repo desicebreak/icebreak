@@ -149,10 +149,16 @@ pub fn description(w: &Window) -> String {
 
 /// Who watches a stream, in the call's order, but its streamer, in words.
 pub fn stream_viewers(voice: &State, ids: &[String], streamer: Option<&str>) -> Option<String> {
+    if ids.is_empty() {
+        return None;
+    }
+    let id_set: std::collections::HashSet<&str> = ids.iter().map(String::as_str).collect();
     let names: Vec<&str> = voice
         .participants
         .iter()
-        .filter(|person| Some(person.id.as_str()) != streamer && ids.contains(&person.id))
+        .filter(|person| {
+            Some(person.id.as_str()) != streamer && id_set.contains(person.id.as_str())
+        })
         .map(|person| person.user.as_str())
         .collect();
     (!names.is_empty()).then(|| i18n::fill(tr("Watching: {}"), &[&names.join(", ")]))

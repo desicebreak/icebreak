@@ -12,7 +12,7 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 /// `content`, the body of message `item`, folded if it's long.
 pub fn body(w: &Window, item: &str, content: El) -> El {
-    if !w.prefs.flag("collapse_long", false) {
+    if !w.prefs.collapse_long() {
         return content;
     }
     let line = w.look.size.body().line_height;

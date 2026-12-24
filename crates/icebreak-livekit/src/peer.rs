@@ -282,13 +282,6 @@ struct Driver {
     backlog: backlog::Backlog,
 }
 
-/// What woke the driver.
-enum Woke {
-    Net(NetEvent),
-    Command(Option<Command>),
-    Timeout,
-}
-
 async fn drive(mut driver: Driver, mut net: Net, mut commands: mpsc::Receiver<Command>) {
     let role = driver.role;
     // The ICE agent keeps no clock until its first timeout: without this,
@@ -300,22 +293,21 @@ async fn drive(mut driver: Driver, mut net: Net, mut commands: mpsc::Receiver<Co
     net.start(Instant::now());
     while let Some(deadline) = driver.drain(&mut net) {
         let deadline = net.timeout().map_or(deadline, |turn| turn.min(deadline));
-        let woke = tokio::select! {
-            event = net.next() => Woke::Net(event),
-            command = commands.recv() => Woke::Command(command),
-            () = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => Woke::Timeout,
-        };
-        match woke {
-            Woke::Net(NetEvent::Receive {
-                proto,
-                source,
-                destination,
-                data,
-            }) => driver.receive(proto, &data, source, destination),
-            Woke::Net(NetEvent::Candidate(candidate)) => driver.gathered(candidate),
-            Woke::Command(Some(Command::Close) | None) => break,
-            Woke::Command(Some(command)) => driver.command(command),
-            Woke::Timeout => {
+        tokio::select! {
+            event = net.next() => match event {
+                NetEvent::Udp { source, destination, len } => {
+                    driver.receive(Protocol::Udp, net.udp_bytes(len), source, destination);
+                }
+                NetEvent::Receive { proto, source, destination, data } => {
+                    driver.receive(proto, &data, source, destination);
+                }
+                NetEvent::Candidate(candidate) => driver.gathered(candidate),
+            },
+            command = commands.recv() => match command {
+                Some(Command::Close) | None => break,
+                Some(command) => driver.command(command),
+            },
+            () = tokio::time::sleep_until(tokio::time::Instant::from_std(deadline)) => {
                 let now = Instant::now();
                 net.handle_timeout(now);
                 if let Err(error) = driver.rtc.handle_input(Input::Timeout(now)) {

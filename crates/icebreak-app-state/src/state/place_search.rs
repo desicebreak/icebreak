@@ -1,12 +1,23 @@
 //! Places to go, searched as Discord's clients search them: where a
 //! (the behaviour is in the conversation area; this file holds the types)
 
-use super::{AppState, PlacesUsed};
-use icebreak_model::chat::{ChatRoom, ChatServer, PlaceUses};
+use super::AppState;
+use icebreak_model::chat::{ChatRoom, ChatServer};
 use icebreak_model::chat::{REQUESTS, SPAM};
 use icebreak_model::network::Network;
 use icebreak_model::{capability::AccountCapability, ids};
-use std::{cell::OnceCell, collections::HashMap, sync::Arc};
+use std::{
+    cell::OnceCell,
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
+
+mod frecency;
+mod match_folded;
+pub use frecency::{
+    emoji_weight, frecency, frecency_by, rank_emojis, rank_used, rank_used_slice, track, weight,
+};
+use match_folded::{contains_folded, name_score_folded, person_score_folded};
 
 /// The most places listed before a search.
 pub const LISTED: usize = 15;
@@ -23,109 +34,6 @@ pub const SAMPLES: usize = 10;
 /// The emoji Discord's client keeps as frequently used.
 pub const FREQUENT_EMOJIS: usize = 42;
 pub const DAY_MS: i64 = 86_400_000;
-
-impl PlacesUsed {
-    /// Asks for Discord's counts once, the first time a Discord message is
-    /// forwarded or the quick switcher opens.
-    pub fn ask(&mut self) -> bool {
-        let ask = !self.fresh && !self.asked;
-        self.asked |= ask;
-        ask
-    }
-
-    /// Counts a conversation opened at `now`: any as opened lately, and a
-    /// Discord one for Discord's counts too.
-    pub fn visit(&mut self, room: &str, now: u64) {
-        self.visited.retain(|id| id != room);
-        self.visited.insert(0, room.to_owned());
-        self.visited.truncate(VISITED_KEPT);
-        self.changes += 1;
-        let Some((_, channel)) = ids::split_room(room) else {
-            return;
-        };
-        self.pending.push((channel.to_owned(), now));
-        track(&mut self.uses, channel, now);
-    }
-
-    /// Takes Discord's counts in place of the old, with this session's uses
-    /// added again, as Discord's client does until it saves its own.
-    pub fn came(&mut self, result: Result<Vec<(String, PlaceUses)>, String>) {
-        self.asked = false;
-        match result {
-            Ok(places) => {
-                self.fresh = true;
-                self.changes += 1;
-                self.uses = places.into_iter().collect();
-                for (id, at) in &self.pending {
-                    track(&mut self.uses, id, *at);
-                }
-            }
-            Err(error) => tracing::debug!(%error, "could not fetch the places used"),
-        }
-    }
-
-    /// Counts the changes to what ranks places, so a client can tell when
-    /// its list of them is out of date.
-    pub fn changes(&self) -> u64 {
-        self.changes
-    }
-
-    /// The most used places' frecency at `now`, as Discord's client works it
-    /// out, by channel id; and the highest.
-    pub fn frequent(&self, now: u64) -> (HashMap<&str, u32>, u32) {
-        let mut ranked: Vec<(&str, u32)> = self
-            .uses
-            .iter()
-            .map(|(id, uses)| (id.as_str(), frecency(uses, now)))
-            .filter(|(_, frecency)| *frecency > 0)
-            .collect();
-        ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
-        ranked.truncate(FREQUENT);
-        let highest = ranked.first().map_or(0, |(_, frecency)| *frecency);
-        (ranked.into_iter().collect(), highest)
-    }
-}
-
-/// Adds a use of `id` at `at`, keeping the latest [`SAMPLES`].
-pub fn track(uses: &mut HashMap<String, PlaceUses>, id: &str, at: u64) {
-    let place = uses.entry(id.to_owned()).or_default();
-    place.total += 1;
-    let after = place.recent.partition_point(|used| *used <= at);
-    place.recent.insert(after, at);
-    let over = place.recent.len().saturating_sub(SAMPLES);
-    place.recent.drain(..over);
-}
-
-/// What a use counts for by its age, as Discord's client weighs it.
-pub fn weight(days: i64) -> u32 {
-    match days {
-        0 => 100,
-        1 => 70,
-        2..=3 => 50,
-        4..=6 => 30,
-        7.. => 10,
-        _ => 1,
-    }
-}
-
-/// A place's frecency: its uses in all, scaled by how recent the latest were;
-/// none for a place not used lately.
-pub fn frecency(uses: &PlaceUses, now: u64) -> u32 {
-    frecency_by(weight, uses, now)
-}
-
-pub fn frecency_by(weight: fn(i64) -> u32, uses: &PlaceUses, now: u64) -> u32 {
-    let score: u32 = uses
-        .recent
-        .iter()
-        .take(SAMPLES)
-        .map(|at| weight((now as i64 - *at as i64) / DAY_MS))
-        .sum();
-    if score == 0 {
-        return 0;
-    }
-    (u64::from(uses.total) * u64::from(score)).div_ceil(uses.recent.len() as u64) as u32
-}
 
 /// How well `name` matches `query`, both in lower case, as Discord's search
 /// scores a channel or group: the whole name, its start, within it, each
@@ -231,9 +139,10 @@ pub struct Ranking<'a> {
     /// The most used places' frecency, by Discord id, and the highest.
     pub frequent: HashMap<&'a str, u32>,
     pub highest: u32,
-    /// The servers' names in lower case, by their place in
-    /// [`AppState::servers`], made the first time a search needs them.
-    pub server_names: OnceCell<Vec<String>>,
+    /// Maps each channel room id to its server's name, built lazily once per search.
+    pub room_servers: OnceCell<HashMap<&'a str, &'a str>>,
+    /// Discord friend user ids for O(1) membership checks, built lazily once per search.
+    pub friend_ids: OnceCell<HashSet<&'a str>>,
 }
 
 impl<'a> Ranking<'a> {
@@ -243,8 +152,38 @@ impl<'a> Ranking<'a> {
             state,
             frequent,
             highest,
-            server_names: OnceCell::new(),
+            room_servers: OnceCell::new(),
+            friend_ids: OnceCell::new(),
         }
+    }
+
+    fn room_servers(&self) -> &HashMap<&'a str, &'a str> {
+        self.room_servers.get_or_init(|| {
+            let count: usize = self
+                .state
+                .servers
+                .iter()
+                .map(|server| server.channels.len())
+                .sum();
+            let mut map = HashMap::with_capacity(count);
+            for server in &self.state.servers {
+                for channel in &server.channels {
+                    map.entry(channel.as_str()).or_insert(server.name.as_str());
+                }
+            }
+            map
+        })
+    }
+
+    fn friend_ids(&self) -> &HashSet<&'a str> {
+        self.friend_ids.get_or_init(|| {
+            self.state
+                .discord()
+                .friend_ids
+                .iter()
+                .map(String::as_str)
+                .collect()
+        })
     }
 
     /// What using the Discord server or channel `id` raises a score by: up
@@ -264,25 +203,30 @@ impl<'a> Ranking<'a> {
         first: &[&str],
     ) -> Vec<&'b ChatRoom> {
         let places: Vec<&ChatRoom> = places.collect();
-        let visited: Vec<&str> = self
+        let place_ids: HashSet<&str> = places.iter().map(|room| room.id.as_str()).collect();
+        let mut first_ranks: HashMap<&str, usize> = HashMap::with_capacity(first.len());
+        for (at, &id) in first.iter().enumerate() {
+            first_ranks.entry(id).or_insert(at);
+        }
+        let visited_ranks: HashMap<&str, usize> = self
             .state
             .places_used
             .visited
             .iter()
             .map(String::as_str)
-            .filter(|id| !first.contains(id) && places.iter().any(|room| room.id == *id))
+            .filter(|id| !first_ranks.contains_key(id) && place_ids.contains(id))
             .take(VISITED)
+            .enumerate()
+            .map(|(at, id)| (id, first.len() + at))
             .collect();
         let mut listed: Vec<(usize, &ChatRoom)> = places
             .into_iter()
             .filter_map(|room| {
-                let at = first
-                    .iter()
-                    .position(|id| *id == room.id)
-                    .or_else(|| {
-                        let at = visited.iter().position(|id| *id == room.id);
-                        at.map(|at| first.len() + at)
-                    })
+                let id = room.id.as_str();
+                let at = first_ranks
+                    .get(id)
+                    .copied()
+                    .or_else(|| visited_ranks.get(id).copied())
                     .or_else(|| {
                         let used = *self.frequent.get(channel(room)?)?;
                         Some(usize::MAX - used as usize)
@@ -313,44 +257,30 @@ impl<'a> Ranking<'a> {
         if !wanted {
             return 0.0;
         }
-        let name = room.name.to_lowercase();
         let boost = self.boost(channel(room));
         match person {
             Some(person) => {
                 // People get more for being friends, and for a DM.
-                let friend = self
-                    .state
-                    .discord()
-                    .friend_ids
-                    .iter()
-                    .any(|friend| friend == person);
+                let friend = self.friend_ids().contains(person);
                 let boost = boost + if friend { 0.2 } else { 0.0 } + 0.1;
-                f64::from(person_score(&name, query)) * boost
+                f64::from(person_score_folded(&room.name, query)) * boost
             }
-            None if room.direct => f64::from(name_score(&name, query)) * boost,
+            None if room.direct => f64::from(name_score_folded(&room.name, query)) * boost,
             None => {
                 // A channel's server's name may hold words of it too.
                 let in_server = || {
-                    let servers = &self.state.servers;
-                    let Some(at) = servers
-                        .iter()
-                        .position(|server| server.channels.contains(&room.id))
-                    else {
+                    let Some(&server) = self.room_servers().get(room.id.as_str()) else {
                         return false;
                     };
-                    let names = self.server_names.get_or_init(|| {
-                        servers
-                            .iter()
-                            .map(|server| server.name.to_lowercase())
-                            .collect()
-                    });
-                    let server = &names[at];
                     query
                         .split(' ')
                         .filter(|word| !word.is_empty())
-                        .all(|word| name.contains(word) || server.contains(word))
+                        .all(|word| {
+                            contains_folded(&room.name, word, false)
+                                || contains_folded(server, word, false)
+                        })
                 };
-                let score = match name_score(&name, query) {
+                let score = match name_score_folded(&room.name, query) {
                     0 if query.contains(' ') && in_server() => 3,
                     score => score,
                 };
@@ -361,7 +291,7 @@ impl<'a> Ranking<'a> {
 
     /// How well a server matches `query`, in lower case.
     pub fn server(&self, server: &ChatServer, query: &str) -> f64 {
-        let score = name_score(&server.name.to_lowercase(), query);
+        let score = name_score_folded(&server.name, query);
         f64::from(score) * self.boost(ids::split_server(&server.id))
     }
 }
@@ -401,7 +331,7 @@ impl AppState {
             .contains(AccountCapability::PlacesUsed)
         {
             return places
-                .filter(|room| room.name.to_lowercase().contains(&query))
+                .filter(|room| contains_folded(&room.name, &query, false))
                 .collect();
         }
         let ranking = Ranking::new(self);
@@ -505,7 +435,31 @@ impl AppState {
         {
             return vec![];
         }
-        let listed = self.switcher_places();
+        let open = self.selected.as_deref();
+        if !self.rooms.iter().any(|room| {
+            room.mentions > 0
+                && !room.locked
+                && room.category != REQUESTS
+                && room.category != SPAM
+                && Some(room.id.as_str()) != open
+        }) {
+            return vec![];
+        }
+        let places = self.switcher_places();
+        self.switcher_mentions_excluding(&places)
+    }
+
+    /// Like [`Self::switcher_mentions`], reusing an already-computed
+    /// [`Self::switcher_places`] result instead of running it a second time.
+    pub fn switcher_mentions_excluding(&self, places: &[Place<'_>]) -> Vec<&ChatRoom> {
+        if self
+            .switcher
+            .as_deref()
+            .is_none_or(|query| !query.trim().is_empty())
+        {
+            return vec![];
+        }
+        let open = self.selected.as_deref();
         let mut mentioned: Vec<&ChatRoom> = self
             .rooms
             .iter()
@@ -515,50 +469,22 @@ impl AppState {
                     && !room.locked
                     && room.category != REQUESTS
                     && room.category != SPAM
-                    && Some(room.id.as_str()) != self.selected.as_deref()
-                    && !listed
-                        .iter()
-                        .any(|place| matches!(place, Place::Room(known) if known.id == room.id))
+                    && Some(room.id.as_str()) != open
             })
             .collect();
+        if mentioned.is_empty() {
+            return mentioned;
+        }
+        let listed: HashSet<&str> = places
+            .iter()
+            .filter_map(|place| match place {
+                Place::Room(known) => Some(known.id.as_str()),
+                Place::Server(_) => None,
+            })
+            .collect();
+        mentioned.retain(|room| !listed.contains(room.id.as_str()));
         mentioned.sort_by_key(|room| std::cmp::Reverse(room.mentions));
         mentioned.truncate(FOUND);
         mentioned
     }
-}
-
-/// What a use of an emoji counts for by its age: Discord's client weighs
-/// these otherwise than places.
-pub fn emoji_weight(days: i64) -> u32 {
-    match days {
-        ..=3 => 100,
-        4..=15 => 70,
-        16..=30 => 50,
-        31..=45 => 30,
-        46..=80 => 10,
-        _ => 1,
-    }
-}
-
-/// `used`'s emoji as Discord's client ranks them, the most used lately first,
-/// and as many as it keeps.
-pub fn rank_emojis(used: Vec<(String, PlaceUses)>, now: u64) -> Vec<String> {
-    let mut ranked = rank_used(used, now);
-    ranked.truncate(FREQUENT_EMOJIS);
-    ranked
-}
-
-/// `used`, the most used lately first, by Discord's client's weights for
-/// emoji and stickers alike, those not used lately left out.
-pub fn rank_used(used: Vec<(String, PlaceUses)>, now: u64) -> Vec<String> {
-    let mut ranked: Vec<(String, u32)> = used
-        .into_iter()
-        .map(|(name, uses)| {
-            let frecency = frecency_by(emoji_weight, &uses, now);
-            (name, frecency)
-        })
-        .filter(|(_, frecency)| *frecency > 0)
-        .collect();
-    ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    ranked.into_iter().map(|(name, _)| name).collect()
 }

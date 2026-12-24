@@ -27,6 +27,11 @@ impl AccountViews for Application {
     fn show_view(&mut self, view: Arc<AccountView>) -> Vec<Effect> {
         let before = self.state.keep_view(view.clone());
         let before = before.as_deref();
+        let rooms_changed = before.is_none_or(|before| !Arc::ptr_eq(&before.rooms, &view.rooms));
+        let servers_changed =
+            before.is_none_or(|before| !Arc::ptr_eq(&before.servers, &view.servers));
+        let favorites_changed = view.network == Network::Discord
+            && before.is_none_or(|before| !Arc::ptr_eq(&before.favorites, &view.favorites));
         if let Some(signed_in) = &view.signed_in
             && before
                 .and_then(|before| before.signed_in.as_ref())
@@ -39,13 +44,22 @@ impl AccountViews for Application {
                 signed_in.storage,
             );
         }
+        let list_changes_before = self.state.list_changes;
         if view.network == Network::Discord {
             self.show_discord_account(before, &view);
         }
         let mut effects = self.ring_calls(before, &view);
-        effects.extend(self.show_lists());
+        if rooms_changed
+            || servers_changed
+            || (favorites_changed && self.state.navigation == Navigation::Favorites)
+        {
+            effects.extend(self.show_lists());
+        }
+        if self.state.list_changes != list_changes_before {
+            self.state.list_changes = list_changes_before.wrapping_add(1);
+        }
         if view.network == Network::Discord {
-            effects.extend(self.follow_discord_view(&view));
+            effects.extend(self.follow_discord_view_since(before, &view));
         }
         effects
     }

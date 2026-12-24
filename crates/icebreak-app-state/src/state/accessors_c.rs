@@ -13,20 +13,7 @@ impl AppState {
         let Some((sigil, query)) = &self.mention_query else {
             return vec![];
         };
-        let (groups, people): (Vec<Candidate>, Vec<Candidate>) = self
-            .mention_candidates()
-            .into_iter()
-            .filter(|candidate| candidate.sigil() == *sigil)
-            .partition(|candidate| candidate.group);
-        if *sigil == '#' {
-            return mention::matching(&groups, query, MENTION_SUGGESTIONS)
-                .into_iter()
-                .cloned()
-                .collect();
-        }
-        let people = mention::matching(&people, query, MENTION_SUGGESTIONS);
-        let groups = mention::matching(&groups, query, MENTION_GROUPS);
-        people.into_iter().chain(groups).cloned().collect()
+        self.mention_suggestions_for(*sigil, query)
     }
 
     /// Text, or files to go with it.

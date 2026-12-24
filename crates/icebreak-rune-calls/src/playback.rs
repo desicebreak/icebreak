@@ -7,7 +7,7 @@ use icebreak_app_state::Action;
 use icebreak_model::chat::{Attachment, Video, VideoCommand, file_size};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
-use rune::{El, IntersectionSpec, Pixels, SurfaceFit, col, el, row, text};
+use rune::{El, IntersectionSpec, SurfaceFit, col, el, row, text};
 
 use crate::call_video::WindowCallVideo;
 
@@ -65,7 +65,7 @@ impl WindowPlayback for Window {
         let Some(frames) = video.frames.as_ref() else {
             return false;
         };
-        let pixels = frames.take_timed(|w, h, rgba| Pixels::from_rgba(w, h, rgba.to_vec()));
+        let pixels = frames.take_timed(crate::call_video::copy_stream_frame);
         // Pictures a GPU left in its memory go on a surface kept for them: a
         // phone's, and on Linux, where the CPU decodes some of a video, those
         // of the two that shows later.

@@ -3,6 +3,8 @@
 //! where a conversation starts, or Earlier messages), Newer messages under
 //! a window of older ones, the NEW marker over the first unread message,
 //! and an empty conversation's opening.
+use std::collections::HashSet;
+
 use icebreak_model::capability::Capability;
 
 use icebreak_app_state::{Action, AppState, PersonAsk, Relation, SettingsAction};
@@ -11,11 +13,14 @@ use icebreak_model::{chat::ChatMessage, network::Network};
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
 use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
-use icebreak_text::i18n::{self, tr};
+use icebreak_text::{
+    clock,
+    i18n::{self, tr},
+};
 use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, initials, small_button};
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{look::type_, times, window::Window};
 use icebreak_rune_plugins_ui::look::Part;
 
 /// How tall the unread banner is; the first unread message shows under it.
@@ -23,8 +28,7 @@ pub(crate) const UNREAD_BAR: f32 = 34.0;
 
 /// What the unread banner says: how many new messages (more when the window
 /// is older ones), since when.
-fn unread_label(unread: &[std::sync::Arc<ChatMessage>], more: bool) -> String {
-    let count = unread.iter().filter(|message| !message.own).count();
+fn unread_label(count: usize, more: bool, first: Option<&ChatMessage>) -> String {
     let count = if more {
         format!("{count}+")
     } else {
@@ -35,11 +39,11 @@ fn unread_label(unread: &[std::sync::Arc<ChatMessage>], more: bool) -> String {
     } else {
         i18n::fill(tr("{} new messages"), &[&count])
     };
-    let Some(first) = unread.first().filter(|first| first.time.contains(':')) else {
+    let Some(first) = first.filter(|first| first.time.contains(':')) else {
         return new;
     };
-    let on = icebreak_text::clock::day(first.timestamp);
-    if on.is_empty() || on == icebreak_text::clock::day(icebreak_text::clock::now_ms() / 1000) {
+    let on = times::day(first.timestamp);
+    if on.is_empty() || on == times::day(clock::now_ms() / 1000) {
         i18n::fill(tr("{0} since {1}"), &[&new, &first.time])
     } else {
         i18n::fill(tr("{0} since {1} on {2}"), &[&new, &first.time, &on])
@@ -60,14 +64,25 @@ pub fn unread_bar(w: &Window) -> Option<El> {
     if w.areas.messages.place.placing(first) {
         return None;
     }
-    let label = match state
-        .messages
-        .iter()
-        .position(|message| message.item == first)
-    {
-        Some(index) => unread_label(&state.messages[index..], state.detached),
+    let mut count = 0usize;
+    let mut first_msg = None;
+    for message in state.messages.iter().rev() {
+        if !message.own {
+            count += 1;
+        }
+        if message.item == first {
+            first_msg = Some(message.as_ref());
+            break;
+        }
+    }
+    let label = match first_msg {
+        Some(message) => unread_label(count, state.detached, Some(message)),
         // The divider is above what's loaded.
-        None => unread_label(&state.messages, true),
+        None => unread_label(
+            count,
+            true,
+            state.messages.first().map(std::ops::Deref::deref),
+        ),
     };
     Some(
         row()
@@ -131,7 +146,7 @@ pub(super) fn divider(w: &Window, message: &ChatMessage, day: bool, unread: bool
     if day {
         bar = bar
             .child(
-                text(icebreak_text::clock::day(message.timestamp))
+                text(times::day(message.timestamp))
                     .key(format!("timeline/day/{}", message.item))
                     .font(rune::TextStyle::new(12., 600.))
                     .color(ink)
@@ -274,14 +289,27 @@ fn welcome(w: &Window, name: &str) -> Option<El> {
         return None;
     };
     let server = state.servers.iter().find(|server| &server.id == id);
-    let first = server.is_some_and(|server| {
-        server
-            .channels
-            .iter()
-            .filter_map(|channel| state.rooms.iter().find(|room| &room.id == channel))
-            .find(|room| !room.voice && room.parent.is_none() && !room.forum)
-            .is_some_and(|first| first.id == room.id)
-    });
+    let first = !room.forum
+        && server.is_some_and(|server| {
+            let Some(pos) = server
+                .channels
+                .iter()
+                .position(|channel| channel == &room.id)
+            else {
+                return false;
+            };
+            if pos == 0 {
+                return true;
+            }
+            let earlier: HashSet<&str> =
+                server.channels[..pos].iter().map(String::as_str).collect();
+            !state.rooms.iter().any(|candidate| {
+                earlier.contains(candidate.id.as_str())
+                    && !candidate.voice
+                    && candidate.parent.is_none()
+                    && !candidate.forum
+            })
+        });
     let mut block = col()
         .key("timeline/welcome")
         .w_full()

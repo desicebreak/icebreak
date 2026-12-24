@@ -166,7 +166,6 @@ impl<B: Backend + 'static> Shared<B> {
                 request,
             } => {
                 let slot = state.slot_for(&plugin);
-                let request = serde_json::to_value(request).unwrap_or(serde_json::Value::Null);
                 // A drawing waits behind whatever the plugin is already doing,
                 // in the background lane: the row shows plain until it comes.
                 state.push(
@@ -182,22 +181,10 @@ impl<B: Backend + 'static> Shared<B> {
                 request,
             } => {
                 let slot = state.slot_for(&plugin);
-                let server = request.server.clone();
-                let person = request.person.clone();
-                let request = serde_json::to_value(request).unwrap_or(serde_json::Value::Null);
                 // One answer serves every row the person wrote, so it is worth
                 // waiting behind other work for: the person is drawn as Icebreak
                 // already knows them until it comes.
-                state.push(
-                    slot,
-                    Lane::Background,
-                    id,
-                    Job::Identity {
-                        person,
-                        server,
-                        request,
-                    },
-                );
+                state.push(slot, Lane::Background, id, Job::Identity { request });
             }
             Message::CodeBlock {
                 id,
@@ -205,22 +192,10 @@ impl<B: Backend + 'static> Shared<B> {
                 request,
             } => {
                 let slot = state.slot_for(&plugin);
-                let block = request.block.clone();
-                let text = request.text.clone();
-                let request = serde_json::to_value(request).unwrap_or(serde_json::Value::Null);
                 // Only the blocks on screen are asked about, and the answer is
                 // kept by the block's own hash, so the same snippet twice is
                 // one answer.
-                state.push(
-                    slot,
-                    Lane::Background,
-                    id,
-                    Job::CodeBlock {
-                        block,
-                        text,
-                        request,
-                    },
-                );
+                state.push(slot, Lane::Background, id, Job::CodeBlock { request });
             }
             Message::DecorateMember {
                 id,
@@ -229,7 +204,6 @@ impl<B: Backend + 'static> Shared<B> {
                 request,
             } => {
                 let slot = state.slot_for(&plugin);
-                let request = serde_json::to_value(request).unwrap_or(serde_json::Value::Null);
                 // A badge is a nicety over a list that scrolls regardless, so it
                 // waits in the background lane like a message's decoration.
                 state.push(
@@ -355,16 +329,8 @@ impl<B: Backend + 'static> Shared<B> {
             Job::Decorate { message, request } => self.decorate(task, message, request),
             Job::DecorateMember { member, request } => self.decorate_member(task, member, request),
             Job::Input { input } => self.input(task, input),
-            Job::Identity {
-                person,
-                server,
-                request,
-            } => self.identity(task, person, server.as_deref(), request),
-            Job::CodeBlock {
-                block,
-                text,
-                request,
-            } => self.code_block(task, block, text, request),
+            Job::Identity { request } => self.identity(task, request),
+            Job::CodeBlock { request } => self.code_block(task, request),
             Job::Return { results } => self.answer(task.owner(), results),
         }
     }

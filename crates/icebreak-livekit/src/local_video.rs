@@ -77,6 +77,13 @@ pub struct LocalVideoTrack {
     inner: Arc<VideoInner>,
 }
 
+type VideoEncryption = (
+    Arc<KeyRing>,
+    FrameEncryptor,
+    Verdict,
+    Mutex<(Vec<u8>, Vec<usize>)>,
+);
+
 pub(crate) struct VideoInner {
     options: VideoPublishOptions,
     /// Where frames go now; a full reconnect publishes the track again and
@@ -84,7 +91,7 @@ pub(crate) struct VideoInner {
     binding: Mutex<Binding>,
     /// The room's: once closed, frames that can't be sent are an error.
     closed: Arc<AtomicBool>,
-    encryption: Option<(Arc<KeyRing>, FrameEncryptor, Verdict)>,
+    encryption: Option<VideoEncryption>,
     requests: mpsc::UnboundedSender<VideoRequest>,
     /// Which layers anyone watches, as the server last said.
     wanted: Mutex<Vec<bool>>,
@@ -124,10 +131,14 @@ impl LocalVideoTrack {
                 options,
                 binding: Mutex::new(Binding::new((sid, mid, Arc::clone(&shared)))),
                 closed: Arc::clone(&current.closed),
-                encryption: connect
-                    .encryption
-                    .clone()
-                    .map(|keys| (keys, FrameEncryptor::new(), current.verdict())),
+                encryption: connect.encryption.clone().map(|keys| {
+                    (
+                        keys,
+                        FrameEncryptor::new(),
+                        current.verdict(),
+                        Mutex::new((Vec::new(), Vec::new())),
+                    )
+                }),
                 requests,
                 unpublished: AtomicBool::new(false),
             }),
@@ -167,20 +178,42 @@ impl LocalVideoTrack {
             return Ok(());
         }
         let codec = inner.options.codec;
-        let data: Arc<[u8]> = match &inner.encryption {
-            None => frame,
-            Some((keys, encryptor, verdict)) => {
-                let sealed = encryptor.encrypt_video(keys, codec, rtp_time, &frame);
-                verdict.report(&sealed);
-                match sealed {
-                    Ok(sealed) => sealed.into(),
-                    Err(_) => return Ok(()),
-                }
-            }
-        };
         let (mid, frames) = {
             let binding = lock(&inner.binding);
             (binding.mid, binding.frames.clone())
+        };
+        if frames.is_closed() {
+            return if inner.closed.load(Ordering::Acquire) {
+                Err(Error::Closed)
+            } else {
+                Ok(())
+            };
+        }
+        if frames.capacity() == 0 {
+            debug!(layer, "the connection is behind; frame dropped");
+            let _ = inner.requests.send(VideoRequest::Keyframe { layer });
+            return Ok(());
+        }
+        let data: Arc<[u8]> = match &inner.encryption {
+            None => frame,
+            Some((keys, encryptor, verdict, scratch)) => {
+                let (mut sealed, mut escape_positions) = std::mem::take(&mut *lock(scratch));
+                let result = encryptor.encrypt_video_into(
+                    keys,
+                    codec,
+                    rtp_time,
+                    &frame,
+                    &mut sealed,
+                    &mut escape_positions,
+                );
+                verdict.report(&result);
+                let data = result.ok().map(|()| Arc::<[u8]>::from(sealed.as_slice()));
+                *lock(scratch) = (sealed, escape_positions);
+                match data {
+                    Some(data) => data,
+                    None => return Ok(()),
+                }
+            }
         };
         let command = Command::WriteVideo {
             mid,

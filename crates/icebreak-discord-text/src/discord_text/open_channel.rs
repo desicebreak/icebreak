@@ -14,18 +14,20 @@ use icebreak_protocol::chat::SendOptions;
 use super::{
     channels::SharedPreviews,
     render::{
-        chat_card, chat_embed, chat_notice, chat_poll, chat_voice, custom_emoji, reply_snippet,
-        sent_id, system_body, used_command,
+        author_with, chat_card, chat_embed, chat_notice, chat_poll, chat_voice, custom_emoji_with,
+        guild_id, message_author_with, reply_snippet, sent_id, system_body, used_command,
     },
-    rendered::{Rendered, rendered},
+    rendered::{Rendered, rendered_with},
     *,
 };
 
+mod freshness;
 mod live;
 mod media;
 mod paging;
 mod publish;
 mod reactions;
+mod render;
 mod sending;
 
 /// How long after joining a server Discord marks a member as new.
@@ -221,6 +223,8 @@ pub struct OpenChannel {
     /// The topic last sent with [`RoomEvent::Topic`], and the version of the
     /// names it was rendered with when it mentions someone.
     pub(super) topic_sent: Option<(Option<Arc<str>>, u64)>,
+    /// True while held only from hover/background prefetch and never opened.
+    pub(super) prefetched: bool,
     // Loading goes on after the channel closes, and dropping the set when
     // it leaves the recent channels cancels it. What the person did, such
     // as sending, finishes on its own.
@@ -268,7 +272,13 @@ pub(super) struct Rendering {
 impl Rendering {
     /// Whether messages render the same with either. A server's marks change
     /// with its channels' unread state, which messages don't show.
+    #[cfg(test)]
     pub(super) fn alike(&self, other: &Self) -> bool {
+        self.names == other.names && self.alike_except_names(other)
+    }
+
+    /// Whether everything except [`Self::names`] matches `other`.
+    pub(super) fn alike_except_names(&self, other: &Self) -> bool {
         fn channels(
             server: &icebreak_discord_proto::ready::Server,
         ) -> impl Iterator<Item = (&String, &String)> {
@@ -296,8 +306,7 @@ impl Rendering {
             }
             (one, other) => one.is_none() && other.is_none(),
         };
-        self.names == other.names
-            && self.me == other.me
+        self.me == other.me
             && self.blocked == other.blocked
             && self.ignored == other.ignored
             && self.may_pin == other.may_pin

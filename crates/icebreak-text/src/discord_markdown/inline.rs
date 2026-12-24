@@ -2,7 +2,12 @@
 
 use std::ops::Range;
 
-use super::{block::Parser, rules::Span, tag};
+use super::{
+    Tag,
+    block::Parser,
+    rules::{NoCloser, Span},
+    tag,
+};
 use crate::rich::{self, Inline, Item, Link, Style};
 
 /// How far styles nest before the rest is text.
@@ -28,7 +33,7 @@ static STARTS: [bool; 256] = starts();
 const SHRUG: &str = "\u{af}\\_(\u{30c4})_/\u{af}";
 
 /// What a rule found.
-enum Hit {
+enum Hit<'a> {
     /// Styled text: its range.
     Wrap(u8, Range<usize>),
     Spoiler(Range<usize>),
@@ -41,7 +46,10 @@ enum Hit {
     Address(Range<usize>),
     /// Text the rule's own characters leave.
     Text(Range<usize>),
-    Tag(usize),
+    Tag {
+        len: usize,
+        tag: Tag<'a>,
+    },
     Break,
     /// A formula between `$$`, an extra.
     Math(Range<usize>),
@@ -61,6 +69,7 @@ impl<'a> Parser<'a> {
         let end = range.end;
         let (mut i, mut lit) = (range.start, range.start);
         let mut mark = self.marks.partition_point(|mark| (mark.at as usize) < i);
+        let mut no_closer = NoCloser::new();
         let push = |out: &mut Vec<Inline<'a>>, item: Item<'a>| {
             out.push(Inline { item, style, link });
         };
@@ -86,7 +95,7 @@ impl<'a> Parser<'a> {
                 i += 1;
                 continue;
             }
-            let Some((hit, after)) = self.rule(i, end, link.is_some()) else {
+            let Some((hit, after)) = self.rule(i, end, link.is_some(), &mut no_closer) else {
                 i += 1;
                 continue;
             };
@@ -102,7 +111,13 @@ impl<'a> Parser<'a> {
     }
 
     /// The rule that matches at `at`, and where the text goes on after it.
-    fn rule(&self, at: usize, end: usize, in_link: bool) -> Option<(Hit, usize)> {
+    fn rule(
+        &self,
+        at: usize,
+        end: usize,
+        in_link: bool,
+        no_closer: &mut NoCloser,
+    ) -> Option<(Hit<'a>, usize)> {
         if self.depth >= MAX_DEPTH {
             return None;
         }
@@ -116,17 +131,21 @@ impl<'a> Parser<'a> {
                     .then(|| (Hit::Text(at + 1..after), after))
             }
             b'`' => {
-                let (content, after) = self.code_span(at, end)?;
+                let (content, after) = self.code_span(at, end, no_closer)?;
                 Some((Hit::Code(content), after))
             }
             b'|' if self.options.spoilers => {
-                let (content, after) = self.spoiler(at, end)?;
+                let (content, after) = self.spoiler(at, end, no_closer)?;
                 Some((Hit::Spoiler(content), after))
             }
-            b'*' => widest(self.strong(at, end), self.italic_star(at, end), Style::BOLD),
+            b'*' => widest(
+                self.strong(at, end, no_closer),
+                self.italic_star(at, end, no_closer),
+                Style::BOLD,
+            ),
             b'_' => widest(
-                self.underline(at, end),
-                self.italic_underscore(at, end),
+                self.underline(at, end, no_closer),
+                self.italic_underscore(at, end, no_closer),
                 Style::UNDERLINE,
             ),
             b'$' if self.options.extras => {
@@ -134,11 +153,11 @@ impl<'a> Parser<'a> {
                 Some((Hit::Math(content), after))
             }
             b'~' => {
-                let (content, after) = self.strike(at, end)?;
+                let (content, after) = self.strike(at, end, no_closer)?;
                 Some((Hit::Wrap(Style::STRIKE, content), after))
             }
             b'[' if !in_link => {
-                let linked = self.link(at, end)?;
+                let linked = self.link(at, end, no_closer)?;
                 let after = linked.after;
                 let hit = Hit::Link {
                     text: linked.text,
@@ -148,9 +167,9 @@ impl<'a> Parser<'a> {
             }
             b'<' => {
                 if self.options.tags
-                    && let Some((_, len)) = tag::parse(&src[at..end])
+                    && let Some((tag, len)) = tag::parse(&src[at..end])
                 {
-                    return Some((Hit::Tag(len), at + len));
+                    return Some((Hit::Tag { len, tag }, at + len));
                 }
                 if let Some((inner, after)) = self.autolink(at, end) {
                     let hit = if in_link {
@@ -164,8 +183,8 @@ impl<'a> Parser<'a> {
                 Some((Hit::Text(inner), after))
             }
             b'@' if self.options.tags => {
-                let (_, len) = tag::parse(&src[at..end])?;
-                Some((Hit::Tag(len), at + len))
+                let (tag, len) = tag::parse(&src[at..end])?;
+                Some((Hit::Tag { len, tag }, at + len))
             }
             b'h' | b'H' if !in_link => {
                 let after = self.address(at, end)?;
@@ -183,7 +202,7 @@ impl<'a> Parser<'a> {
     fn apply(
         &mut self,
         (at, end, after): (usize, usize, usize),
-        hit: Hit,
+        hit: Hit<'a>,
         (style, link): (Style, Option<u32>),
         out: &mut Vec<Inline<'a>>,
     ) -> usize {
@@ -197,13 +216,19 @@ impl<'a> Parser<'a> {
                 return self.after_newline(at, end);
             }
             Hit::Text(range) => push(out, Item::Text(&src[range])),
-            Hit::Tag(len) => push(
-                out,
-                Item::Tag {
-                    at: at as u32,
-                    len: len as u32,
-                },
-            ),
+            Hit::Tag { len, tag } => {
+                if let Some(found) = &mut self.found_tags {
+                    found.push((at..at + len, tag));
+                } else {
+                    push(
+                        out,
+                        Item::Tag {
+                            at: at as u32,
+                            len: len as u32,
+                        },
+                    );
+                }
+            }
             Hit::Code(content) => {
                 let code = &src[content];
                 if self.options.extras && rich::swatch(code).is_some() {
@@ -267,7 +292,7 @@ impl<'a> Parser<'a> {
 
 /// Of the wider rule's match and italics' where they start together, the
 /// longer; italics where they match as much.
-fn widest(wide: Option<Span>, italic: Option<Span>, bit: u8) -> Option<(Hit, usize)> {
+fn widest<'a>(wide: Option<Span>, italic: Option<Span>, bit: u8) -> Option<(Hit<'a>, usize)> {
     match (wide, italic) {
         (Some((content, after)), Some((_, shorter))) if after > shorter => {
             Some((Hit::Wrap(bit, content), after))

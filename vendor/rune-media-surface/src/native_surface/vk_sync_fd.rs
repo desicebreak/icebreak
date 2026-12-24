@@ -4,7 +4,6 @@
 #![allow(unsafe_code)]
 
 use crate::native_surface::dmabuf_barrier::{AccessMask, BarrierSpec, ImageLayout, PipelineStage};
-use crate::native_surface::fence::{WaitStep, poll_sync_fd};
 use rune_gpu::vk;
 use std::os::fd::{AsRawFd, OwnedFd};
 
@@ -46,13 +45,16 @@ pub(crate) fn encode_barrier_into(
     if images.is_empty() {
         return;
     }
-    let barriers: Vec<vk::ImageMemoryBarrier> = images
-        .iter()
-        .map(|&(image, aspect_mask)| vk::ImageMemoryBarrier {
-            src_access_mask: vk_access(spec.src_access),
-            dst_access_mask: vk_access(spec.dst_access),
-            old_layout: vk_layout(spec.old_layout),
-            new_layout: vk_layout(spec.new_layout),
+    let src_access_mask = vk_access(spec.src_access);
+    let dst_access_mask = vk_access(spec.dst_access);
+    let old_layout = vk_layout(spec.old_layout);
+    let new_layout = vk_layout(spec.new_layout);
+    let make_barrier = |&(image, aspect_mask): &(vk::Image, vk::ImageAspectFlags)| {
+        vk::ImageMemoryBarrier {
+            src_access_mask,
+            dst_access_mask,
+            old_layout,
+            new_layout,
             src_queue_family_index: spec.src_queue_family,
             dst_queue_family_index: spec.dst_queue_family,
             image,
@@ -64,26 +66,49 @@ pub(crate) fn encode_barrier_into(
                 layer_count: 1,
             },
             ..Default::default()
-        })
-        .collect();
+        }
+    };
     let mem_barrier = spec.memory_barrier.map(|m| vk::MemoryBarrier {
         src_access_mask: vk_access(m.src_access),
         dst_access_mask: vk_access(m.dst_access),
         ..Default::default()
     });
     let mem_barriers: &[vk::MemoryBarrier] = mem_barrier.as_slice();
-    // SAFETY: `cmd` is recording on `raw`, and every entry in `barriers` is a live single-mip,
-    // single-layer 2D `VkImage` on `raw` with a valid aspect mask.
-    unsafe {
-        raw.cmd_pipeline_barrier(
-            cmd,
-            vk_stage(spec.src_stage),
-            vk_stage(spec.dst_stage),
-            vk::DependencyFlags::empty(),
-            mem_barriers,
-            &[],
-            &barriers,
-        );
+    let src_stage = vk_stage(spec.src_stage);
+    let dst_stage = vk_stage(spec.dst_stage);
+    if images.len() <= 8 {
+        let mut inline = [vk::ImageMemoryBarrier::default(); 8];
+        for (dst, entry) in inline.iter_mut().zip(images.iter()) {
+            *dst = make_barrier(entry);
+        }
+        // SAFETY: `cmd` is recording on `raw`, and every entry in `inline[..images.len()]` is a
+        // live single-mip, single-layer 2D `VkImage` on `raw` with a valid aspect mask.
+        unsafe {
+            raw.cmd_pipeline_barrier(
+                cmd,
+                src_stage,
+                dst_stage,
+                vk::DependencyFlags::empty(),
+                mem_barriers,
+                &[],
+                &inline[..images.len()],
+            );
+        }
+    } else {
+        let barriers: Vec<vk::ImageMemoryBarrier> = images.iter().map(make_barrier).collect();
+        // SAFETY: `cmd` is recording on `raw`, and every entry in `barriers` is a live single-mip,
+        // single-layer 2D `VkImage` on `raw` with a valid aspect mask.
+        unsafe {
+            raw.cmd_pipeline_barrier(
+                cmd,
+                src_stage,
+                dst_stage,
+                vk::DependencyFlags::empty(),
+                mem_barriers,
+                &[],
+                &barriers,
+            );
+        }
     }
 }
 
@@ -194,12 +219,4 @@ pub(crate) fn destroy_semaphores(device: &rune_gpu::Device, semaphores: Vec<vk::
             unsafe { raw_device.destroy_semaphore(sem) };
         }
     }
-}
-
-/// Builds an off-UI-thread `poll(2)` waiting step over a dup'd `sync_file` descriptor.
-pub(crate) fn make_wait_step(fd: OwnedFd) -> WaitStep {
-    Box::new(move |timeout_ms| {
-        let clamped = i32::try_from(timeout_ms).unwrap_or(i32::MAX);
-        poll_sync_fd(fd.as_raw_fd(), clamped)
-    })
 }

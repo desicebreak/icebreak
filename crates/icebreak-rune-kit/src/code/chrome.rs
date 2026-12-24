@@ -52,7 +52,7 @@ pub fn block(
 ) -> El {
     let look = &w.look;
     let lines = text_.lines().count().max(1);
-    let fold = w.prefs.flag("collapse_long", false) && lines > TALL;
+    let fold = w.prefs.collapse_long() && lines > TALL;
     let more = format!("{id}/more");
     let folded = fold && !w.revealed.contains(&more);
     let shown = if folded { head(text_, CUT) } else { text_ };
@@ -66,7 +66,7 @@ pub fn block(
     });
     let spans = highlight::spans(text_, lang, palette).map(|spans| clipped(spans, shown.len()));
 
-    let numbered = w.prefs.flag("code_line_numbers", false) && lines > NUMBERED;
+    let numbered = w.prefs.code_line_numbers() && lines > NUMBERED;
     let style = w.look.size.body().family(Family::Mono);
     let mut body = text(shown.to_owned())
         .font(style)

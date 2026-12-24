@@ -47,6 +47,7 @@ pub fn time_call(w: &mut Window) {
     };
     if !same {
         *since = timed.map(|room| (room, Instant::now()));
+        w.areas.calls.last_call_secs = None;
     }
 }
 
@@ -203,7 +204,7 @@ pub fn view(w: &Window) -> Option<El> {
         dock = dock.child(meta);
     }
     if active
-        && w.prefs.value::<bool>("dock_people").unwrap_or(false)
+        && w.prefs.dock_people()
         && let Some(people) = people(w)
     {
         dock = dock.child(people);

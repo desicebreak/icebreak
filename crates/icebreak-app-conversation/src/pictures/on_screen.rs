@@ -117,7 +117,7 @@ pub(super) fn pictures_on_screen<'a>(
                 })
                 .flatten(),
         )
-        .chain(state.server_settings.iter().flat_map(|settings| {
+        .chain(state.server_settings.iter().flat_map(move |settings| {
             let (first, second) = match &settings.page {
                 Some(SettingsPage::Profile(page)) => (page.original.icon.as_deref(), None),
                 Some(SettingsPage::BoostPerks(page)) => (
@@ -142,7 +142,7 @@ pub(super) fn pictures_on_screen<'a>(
             };
             // The page of Bans shown.
             let banned = match &settings.page {
-                Some(SettingsPage::Bans(page)) => page.on_page(),
+                Some(SettingsPage::Bans(page)) if list_avatars => page.on_page(),
                 _ => vec![],
             }
             .into_iter()
@@ -342,7 +342,7 @@ pub(super) fn pictures_on_screen<'a>(
                 .filter(move |_| list_avatars)
                 .flatten()
                 .flat_map(|members| members.iter())
-                .chain(&state.found_members)
+                .chain(state.found_members.iter().filter(move |_| list_avatars))
                 .chain(
                     state
                         .role

@@ -121,6 +121,7 @@ impl MemberList {
             self.order = groups.iter().map(|(id, _)| id.clone()).collect();
             self.counts = groups.into_iter().collect();
         }
+        let mut may_remove = false;
         for op in ops {
             let index = op["index"].as_u64().map(|index| index as usize);
             let range = op["range"].as_array().and_then(|range| {
@@ -143,6 +144,7 @@ impl MemberList {
                         self.rows.resize(after, Row::Unknown);
                     }
                     self.rows.splice(start..after, items);
+                    may_remove = true;
                 }
                 (Some("INSERT"), Some(index), _) if on_screen || index <= self.rows.len() => {
                     let row = row(&self.guild, &op["item"], names, &mut self.people);
@@ -152,10 +154,19 @@ impl MemberList {
                     self.rows.insert(index, row);
                 }
                 (Some("UPDATE"), Some(index), _) if index < self.rows.len() => {
-                    self.rows[index] = row(&self.guild, &op["item"], names, &mut self.people);
+                    let next = row(&self.guild, &op["item"], names, &mut self.people);
+                    if self.rows[index]
+                        .user()
+                        .is_some_and(|was| next.user() != Some(was))
+                    {
+                        may_remove = true;
+                    }
+                    self.rows[index] = next;
                 }
                 (Some("DELETE"), Some(index), _) if index < self.rows.len() => {
-                    self.rows.remove(index);
+                    if self.rows.remove(index).user().is_some() {
+                        may_remove = true;
+                    }
                 }
                 // Discord stops sending these rows, as the view scrolls away
                 // from them: the list on screen lets them go. Another list's,
@@ -164,24 +175,33 @@ impl MemberList {
                 (Some("INVALIDATE"), _, Some((start, end))) if on_screen => {
                     let end = (end + 1).min(self.rows.len());
                     if start < end {
+                        if self.rows[start..end].iter().any(|row| row.user().is_some()) {
+                            may_remove = true;
+                        }
                         self.rows[start..end].fill(Row::Unknown);
                     }
                 }
                 _ => {}
             }
         }
+        let len_before_truncate = self.rows.len();
         if !on_screen {
             self.rows.truncate(ROWS);
         }
         if !self.order.is_empty() {
             self.rows.truncate(self.total());
         }
+        if self.rows.len() < len_before_truncate {
+            may_remove = true;
+        }
         while self.rows.last() == Some(&Row::Unknown) {
             self.rows.pop();
         }
         self.heard = Some(Instant::now());
-        let listed: HashSet<&str> = self.rows.iter().filter_map(Row::user).collect();
-        self.people.retain(|user, _| listed.contains(user.as_str()));
+        if may_remove {
+            let listed: HashSet<&str> = self.rows.iter().filter_map(Row::user).collect();
+            self.people.retain(|user, _| listed.contains(user.as_str()));
+        }
         true
     }
 
@@ -197,8 +217,7 @@ impl MemberList {
             return false;
         };
         let presence = Presence::parse(data);
-        let activity = activity(&data["activities"]);
-        let activities = activities(&data["activities"]);
+        let (activity, activities) = parse_activities(&data["activities"]);
         let changed = person.presence != presence
             || person.activity != activity
             || person.activities != activities;
@@ -232,16 +251,26 @@ impl MemberList {
         let mut members = Vec::new();
         let mut places = Vec::new();
         let mut heading = 0;
-        let mut group: Option<(&str, String)> = None;
+        let mut group = None;
         for (index, row) in self.rows.iter().enumerate() {
+            let mut is_heading = false;
             if headings.is_empty() {
                 if let Row::Group(id) = row {
-                    group = Some((id, self.heading(id, server)));
+                    group = Some((
+                        self.heading(id, server),
+                        server.and_then(|server| server.group_role_icon(id)),
+                    ));
                 }
             } else {
                 while heading < headings.len() && headings[heading].0 <= index {
-                    let id = headings[heading].1;
-                    group = Some((id, self.heading(id, server)));
+                    let (at, id) = headings[heading];
+                    group = Some((
+                        self.heading(id, server),
+                        server.and_then(|server| server.group_role_icon(id)),
+                    ));
+                    if at == index {
+                        is_heading = true;
+                    }
                     heading += 1;
                 }
             }
@@ -249,7 +278,7 @@ impl MemberList {
                 Row::Group(_) => {}
                 // A member where the groups' sizes put a heading is one the
                 // groups don't count yet.
-                Row::Member(_) if headings.iter().any(|(at, _)| *at == index) => {}
+                Row::Member(_) if is_heading => {}
                 Row::Member(user) => {
                     places.push(index);
                     let mut person = self.people.get(user).cloned().unwrap_or_default();
@@ -272,11 +301,9 @@ impl MemberList {
                         style: names.style(Some(&self.guild), user),
                         group: group
                             .as_ref()
-                            .map(|(_, heading)| heading.clone())
+                            .map(|(heading, _)| heading.clone())
                             .unwrap_or_default(),
-                        group_icon: group
-                            .as_ref()
-                            .and_then(|(id, _)| server?.group_role_icon(id)),
+                        group_icon: group.as_ref().and_then(|(_, icon)| icon.clone()),
                         role_icon: server.and_then(|server| server.role_icon(&person.roles)),
                         tag: names.server_tag(user).cloned(),
                         presence: person.presence,
@@ -341,49 +368,68 @@ pub(super) fn row(
     };
     names.learn_member(guild, member);
     let presence = &member["presence"];
+    let (line, activities) = parse_activities(&presence["activities"]);
     people.insert(
         user.to_owned(),
         Person {
             roles: names.shared_roles(guild, user).unwrap_or_default(),
             presence: Presence::parse(presence),
-            activity: activity(&presence["activities"]),
-            activities: activities(&presence["activities"]),
+            activity: line,
+            activities,
         },
     );
     Row::Member(user.to_owned())
+}
+
+fn custom_status_line(custom: &Value) -> Option<String> {
+    let emoji = &custom["emoji"];
+    let emoji = match (emoji["name"].as_str(), emoji["id"].as_str()) {
+        (name, Some(id)) => Some(format!(
+            "<{}:{}:{id}>",
+            if emoji["animated"] == true { "a" } else { "" },
+            name.unwrap_or("emoji"),
+        )),
+        (Some(name), None) => Some(name.to_owned()),
+        (None, None) => None,
+    };
+    match (
+        emoji.as_deref().filter(|part| !part.is_empty()),
+        custom["state"].as_str().filter(|part| !part.is_empty()),
+    ) {
+        (Some(emoji), Some(state)) => Some(format!("{emoji} {state}")),
+        (Some(part), None) | (None, Some(part)) => Some(part.to_owned()),
+        (None, None) => None,
+    }
+}
+
+/// Parses both the summary status line and the full [`Activities`] list in a
+/// single pass over a presence's `activities` JSON array.
+pub fn parse_activities(raw: &Value) -> (Option<String>, Activities) {
+    const CUSTOM: u64 = 4;
+    let parsed = activities(raw);
+    let custom = raw
+        .as_array()
+        .and_then(|list| list.iter().find(|activity| activity["type"] == CUSTOM))
+        .and_then(custom_status_line);
+    let line = custom.or_else(|| parsed.iter().find_map(crate::activity::Activity::line));
+    (line, parsed)
 }
 
 /// What Discord shows under a member's name: their custom status, else what
 /// they're playing, streaming, listening to, watching or competing in. A
 /// custom emoji starts the status in Discord's markup, `<:name:id>`; see
 /// [`status_emoji`].
-pub fn activity(activities: &Value) -> Option<String> {
+pub fn activity(raw: &Value) -> Option<String> {
     const CUSTOM: u64 = 4;
-    if let Some(custom) = activities
+    if let Some(custom) = raw
         .as_array()?
         .iter()
         .find(|activity| activity["type"] == CUSTOM)
+        .and_then(custom_status_line)
     {
-        let emoji = &custom["emoji"];
-        let emoji = match (emoji["name"].as_str(), emoji["id"].as_str()) {
-            (name, Some(id)) => Some(format!(
-                "<{}:{}:{id}>",
-                if emoji["animated"] == true { "a" } else { "" },
-                name.unwrap_or("emoji"),
-            )),
-            (Some(name), None) => Some(name.to_owned()),
-            (None, None) => None,
-        };
-        let text: Vec<&str> = [emoji.as_deref(), custom["state"].as_str()]
-            .into_iter()
-            .flatten()
-            .filter(|part| !part.is_empty())
-            .collect();
-        if !text.is_empty() {
-            return Some(text.join(" "));
-        }
+        return Some(custom);
     }
-    crate::activity::activities(activities)
+    activities(raw)
         .iter()
         .find_map(crate::activity::Activity::line)
 }

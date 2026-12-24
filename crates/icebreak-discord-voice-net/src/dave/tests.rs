@@ -26,9 +26,11 @@ fn a_frame_in_the_clear_keeps_the_buffer_it_came_in() {
 fn starts_with_a_key_package_and_passes_through_without_dave() {
     let mut dave = Dave::new(1, 2);
     assert!(dave.start(0).is_empty());
-    assert_eq!(
-        dave.encrypt(rtp::Codec::Vp8, b"vp8").unwrap(),
-        b"vp8",
+    assert!(
+        matches!(
+            dave.encrypt(rtp::Codec::Vp8, b"vp8"),
+            Some(Cow::Borrowed(b"vp8"))
+        ),
         "transport encryption only"
     );
     let marked = [&[0u8; 9][..], &[0xfa, 0xfa]].concat();
@@ -39,7 +41,10 @@ fn starts_with_a_key_package_and_passes_through_without_dave() {
         [Out::Binary(Event::DaveMlsKeyPackage(_))]
     ));
     // No group yet, so frames still pass, and encrypted ones wait.
-    assert_eq!(dave.encrypt(rtp::Codec::Vp8, b"vp8").unwrap(), b"vp8");
+    assert!(matches!(
+        dave.encrypt(rtp::Codec::Vp8, b"vp8"),
+        Some(Cow::Borrowed(b"vp8"))
+    ));
     assert_eq!(dave.decrypt(2, b"plain".to_vec()), Some(b"plain".to_vec()));
     assert_eq!(dave.decrypt(2, marked), None);
 }

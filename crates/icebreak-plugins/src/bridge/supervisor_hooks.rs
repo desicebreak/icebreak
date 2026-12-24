@@ -14,6 +14,9 @@ impl Bridge {
     /// needn't intercept what leaves, and one that filters sends usually
     /// doesn't want to see the same text twice.
     pub fn pre_edit(&mut self, draft: Draft) -> PreSend {
+        if !self.shared.intercepts_edits.load(Ordering::Relaxed) {
+            return PreSend::Send(draft);
+        }
         self.intercept(HookKind::MessagePreEdit, draft)
     }
 
@@ -25,6 +28,9 @@ impl Bridge {
     /// hold's answer comes back as [`Notice::Typing`], and the indicator goes
     /// then, so the person's composer never waits on a plugin.
     pub fn typing(&mut self, room: &str) -> Option<u64> {
+        if !self.shared.intercepts_typing.load(Ordering::Relaxed) {
+            return None;
+        }
         self.hold_hook(
             HookKind::TypingPreSend,
             HookSubject::Typing(TypingPending {
@@ -52,6 +58,9 @@ impl Bridge {
         path: &std::path::Path,
         limit: u64,
     ) -> Option<u64> {
+        if !self.shared.intercepts_uploads.load(Ordering::Relaxed) {
+            return None;
+        }
         let room = pending.room.clone();
         // The number `hold_hook` gives it, so the subject can carry it.
         let id = self.next_send + 1;
@@ -156,7 +165,9 @@ impl Bridge {
     /// [`Notice::SwitcherRanked`], and the list shows Icebreak's order until it
     /// does.
     pub fn switcher_rank(&mut self, mut pending: SwitcherPending) -> bool {
-        if !self.shared.enabled.load(Ordering::Relaxed) {
+        if !self.shared.enabled.load(Ordering::Relaxed)
+            || !self.shared.ranks_switcher.load(Ordering::Relaxed)
+        {
             return false;
         }
         let Some(plugin) = self
@@ -217,11 +228,7 @@ impl Bridge {
     /// before it builds anything to show one.
     pub fn ranks_switcher(&self) -> bool {
         self.shared.enabled.load(Ordering::Relaxed)
-            && !self
-                .shared
-                .registry()
-                .chain(HookKind::SwitcherRank)
-                .is_empty()
+            && self.shared.ranks_switcher.load(Ordering::Relaxed)
     }
 
     /// Holds a hook that isn't a send until its chain answers. False when

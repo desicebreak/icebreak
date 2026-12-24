@@ -110,6 +110,41 @@ impl WidthCache {
         self.total_prefixes = 0;
     }
 
+    /// Icebreak: evict roughly half of cached entries instead of wiping the entire cache.
+    fn evict_half(&mut self, new_len: usize) {
+        let target_entries =
+            (MAX_WIDTH_CACHE_ENTRIES / 2).min(MAX_WIDTH_CACHE_ENTRIES.saturating_sub(1));
+        let target_prefixes =
+            (MAX_WIDTH_CACHE_PREFIXES / 2).min(MAX_WIDTH_CACHE_PREFIXES.saturating_sub(new_len));
+        let (mut entries, mut prefixes) = (self.entries, self.total_prefixes);
+        for every_other in [true, false] {
+            if entries <= target_entries && prefixes <= target_prefixes {
+                break;
+            }
+            self.by_font.retain(|_, bucket| {
+                if entries <= target_entries && prefixes <= target_prefixes {
+                    return !bucket.is_empty();
+                }
+                let mut idx = 0usize;
+                bucket.retain(|_, widths| {
+                    let over = entries > target_entries || prefixes > target_prefixes;
+                    let evict = over && (!every_other || idx.is_multiple_of(2));
+                    idx += 1;
+                    if evict {
+                        entries = entries.saturating_sub(1);
+                        prefixes = prefixes.saturating_sub(widths.len());
+                        false
+                    } else {
+                        true
+                    }
+                });
+                !bucket.is_empty()
+            });
+        }
+        self.entries = entries;
+        self.total_prefixes = prefixes;
+    }
+
     #[inline]
     pub(super) fn get_bucket(&self, font_key: &FontKey) -> Option<&HashMap<Box<str>, CachedWidths>> {
         self.by_font.get(font_key)
@@ -135,7 +170,7 @@ impl WidthCache {
             .saturating_sub(old_len.unwrap_or(0))
             .saturating_add(new_len);
         if next_entries > MAX_WIDTH_CACHE_ENTRIES || next_prefixes > MAX_WIDTH_CACHE_PREFIXES {
-            self.clear();
+            self.evict_half(new_len);
         }
         let bucket = match self.by_font.get_mut(font_key) {
             Some(b) => b,
@@ -212,7 +247,10 @@ mod tests {
         }
         assert_eq!((cache.entries, cache.total_prefixes), (MAX_WIDTH_CACHE_ENTRIES, MAX_WIDTH_CACHE_ENTRIES));
         cache.insert(&k, "overflow", CachedWidths::Single(99.0));
-        assert_eq!((cache.entries, cache.total_prefixes), (1, 1));
+        assert_eq!(
+            (cache.entries, cache.total_prefixes),
+            (MAX_WIDTH_CACHE_ENTRIES / 2 + 1, MAX_WIDTH_CACHE_ENTRIES / 2 + 1)
+        );
         assert_eq!(cache.get_bucket(&k).unwrap().get("overflow"), Some(&CachedWidths::Single(99.0)));
 
         // Prefix budget cap triggers before entry cap for large cached words.
@@ -224,7 +262,11 @@ mod tests {
         }
         assert_eq!((pcache.entries, pcache.total_prefixes), (fit, MAX_WIDTH_CACHE_PREFIXES));
         pcache.insert(&k, "next", CachedWidths::Single(2.0));
-        assert_eq!((pcache.entries, pcache.total_prefixes), (1, 1));
+        assert_eq!(
+            (pcache.entries, pcache.total_prefixes),
+            (fit / 2 + 1, MAX_WIDTH_CACHE_PREFIXES / 2 + 1)
+        );
+        assert_eq!(pcache.get_bucket(&k).unwrap().get("next"), Some(&CachedWidths::Single(2.0)));
     }
 
     #[test]

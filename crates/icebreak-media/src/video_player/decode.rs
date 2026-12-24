@@ -95,7 +95,7 @@ pub(super) fn decode(
                     held = false;
                     sound_done = false;
                     if blind {
-                        state.pictures.clear();
+                        state.clear_pictures();
                         pictures.leave_out();
                     } else {
                         let now = state.clock.now();
@@ -181,15 +181,20 @@ pub(super) fn decode(
                     #[cfg(not(target_os = "linux"))]
                     match frame {}
                 }
+                let mut rgba = state.free_pixels.pop().unwrap_or_default();
                 drop(state);
                 let video = &mut pictures.video;
                 let (width, height) = fit(video.width, video.height, size.0, size.1);
-                let mut rgba = vec![0; width as usize * height as usize * 4];
+                let needed = width as usize * height as usize * 4;
+                if rgba.len() != needed {
+                    rgba.resize(needed, 0);
+                }
                 if let Err(error) = video.picture(&mut rgba, width, height) {
                     tracing::debug!(
                         error = format!("{error:#}"),
                         "could not draw a video picture"
                     );
+                    shared.lock().recycle_pixels(rgba);
                     continue;
                 }
                 let mut state = shared.lock();
@@ -202,6 +207,8 @@ pub(super) fn decode(
                             rgba,
                         },
                     });
+                } else {
+                    state.recycle_pixels(rgba);
                 }
             }
             Ok(Step::Sound(time)) => {
@@ -256,29 +263,43 @@ pub(super) fn play_sound(mut output: Output<f32>, shared: &Shared) {
     let frames = RATE as usize / 100;
     let mut generation = None;
     let mut flushed = true;
+    let mut paused = true;
     let mut chunk = Vec::with_capacity(frames * CHANNELS);
     loop {
-        let latency = output.latency().as_millis() as u64;
+        let latency = if paused {
+            0
+        } else {
+            output.latency().as_millis() as u64
+        };
         let mut state = shared.lock();
         if state.stop {
             return;
         }
         if !state.playing || state.clock.since.is_none() || generation != Some(state.generation) {
             generation = Some(state.generation);
+            let idle = !state.playing || state.clock.since.is_none();
             if !flushed {
+                paused = idle;
                 drop(state);
                 output.flush();
                 flushed = true;
                 continue;
             }
-            if !state.playing || state.clock.since.is_none() {
+            if idle {
+                paused = true;
                 let _ = shared
                     .changed
                     .wait_timeout(state, Duration::from_millis(100));
                 continue;
             }
         }
+        if paused {
+            paused = false;
+            drop(state);
+            continue;
+        }
         flushed = false;
+        let before_frames = state.sound_frames;
         // What's written now is heard after the speakers' latency.
         let target = state.clock.now() + latency;
         chunk.clear();
@@ -315,9 +336,16 @@ pub(super) fn play_sound(mut output: Output<f32>, shared: &Shared) {
         }
         // Nothing to play keeps the speakers fed, so their latency holds.
         chunk.resize(frames * CHANNELS, 0.0);
+        let before_ms = before_frames as u64 * 1000 / u64::from(RATE);
+        let after_ms = state.sound_frames as u64 * 1000 / u64::from(RATE);
+        let wake = (before_ms >= QUEUED_SOUND_MS && after_ms < QUEUED_SOUND_MS)
+            || (before_ms >= SOUND_AHEAD_MS && after_ms < SOUND_AHEAD_MS)
+            || (before_frames > 0 && state.sound_frames == 0);
         let volume = state.volume;
         drop(state);
-        shared.changed.notify_all();
+        if wake {
+            shared.changed.notify_all();
+        }
         if volume != 1.0 {
             for sample in &mut chunk {
                 *sample *= volume;
@@ -372,24 +400,43 @@ impl Resampler {
     }
 
     pub fn run(&mut self, input: &[f32]) -> Vec<f32> {
-        let frames: Vec<[f32; 2]> = input
-            .chunks_exact(self.channels.max(1))
-            .map(stereo)
-            .collect();
-        let Some(&end) = frames.last() else {
+        let channels = self.channels.max(1);
+        let frame_count = input.len() / channels;
+        if frame_count == 0 {
             return Vec::new();
-        };
-        if self.step == 1.0 {
-            return frames.into_iter().flatten().collect();
         }
+        if self.step == 1.0 {
+            if channels == 2 {
+                return input[..frame_count * 2].to_vec();
+            }
+            let mut output = Vec::with_capacity(frame_count * 2);
+            for frame in input.chunks_exact(channels) {
+                let [left, right] = stereo(frame);
+                output.push(left);
+                output.push(right);
+            }
+            return output;
+        }
+        let frame_at = |index: usize| {
+            let start = index * channels;
+            stereo(&input[start..start + channels])
+        };
         // At the start, the first frame stands in for the one before it.
         if self.last.is_none() {
             self.position = 1.0;
         }
-        let first = *self.last.get_or_insert(frames[0]);
-        let at = |index: usize| if index == 0 { first } else { frames[index - 1] };
-        let mut output = Vec::with_capacity((frames.len() as f64 / self.step) as usize * 2 + 4);
-        while self.position < frames.len() as f64 {
+        let first = *self.last.get_or_insert_with(|| frame_at(0));
+        let end = frame_at(frame_count - 1);
+        let at = |index: usize| {
+            if index == 0 {
+                first
+            } else {
+                frame_at(index - 1)
+            }
+        };
+        let mut output = Vec::with_capacity((frame_count as f64 / self.step) as usize * 2 + 4);
+        let limit = frame_count as f64;
+        while self.position < limit {
             let index = self.position as usize;
             let fraction = (self.position - index as f64) as f32;
             let (from, to) = (at(index), at(index + 1));
@@ -397,7 +444,7 @@ impl Resampler {
             output.push(from[1] + (to[1] - from[1]) * fraction);
             self.position += self.step;
         }
-        self.position -= frames.len() as f64;
+        self.position -= limit;
         self.last = Some(end);
         output
     }

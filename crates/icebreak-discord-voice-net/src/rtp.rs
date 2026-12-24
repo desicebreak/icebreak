@@ -11,6 +11,7 @@ use anyhow::{Result, anyhow};
 use chacha20poly1305::XChaCha20Poly1305;
 
 mod audio;
+mod extensions;
 mod feedback;
 mod pace;
 mod packetize;
@@ -21,6 +22,7 @@ mod timing;
 mod transport;
 
 pub use audio::*;
+pub use extensions::*;
 pub use feedback::*;
 pub(crate) use pace::*;
 pub use packetize::*;

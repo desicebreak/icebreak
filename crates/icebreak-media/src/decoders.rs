@@ -217,14 +217,22 @@ pub fn decode_svg(data: &[u8], width: u32, height: u32) -> Option<Picture> {
         &mut pixmap.as_mut(),
     );
     // tiny-skia keeps premultiplied colour; pictures hold straight alpha.
-    let rgba: Vec<u8> = pixmap
-        .pixels()
-        .iter()
-        .flat_map(|pixel| {
-            let pixel = pixel.demultiply();
-            [pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]
-        })
-        .collect();
+    let mut rgba = pixmap.take();
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        let [r, g, b, a] = *pixel;
+        if a != 0
+            && a != 255
+            && let Some(demultiplied) =
+                tiny_skia::PremultipliedColorU8::from_rgba(r, g, b, a).map(|p| p.demultiply())
+        {
+            *pixel = [
+                demultiplied.red(),
+                demultiplied.green(),
+                demultiplied.blue(),
+                demultiplied.alpha(),
+            ];
+        }
+    }
     Some(Picture {
         width: w,
         height: h,

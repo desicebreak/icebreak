@@ -1,7 +1,10 @@
 //! Pending on the Friends page: incoming friend requests and message
 //! requests, sent friend requests, and spam folded away.
 
+use std::collections::{HashMap, HashSet};
+
 use icebreak_app_state::{Action, AppState};
+use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::discord;
 use icebreak_text::i18n::tr;
 use rune::{El, Icon, ScrollSpec, Tx, col, el, row, text};
@@ -12,23 +15,22 @@ use icebreak_rune_kit::{icons, look::type_, window::Window};
 
 /// Incoming friend requests and message requests waiting for an answer.
 pub fn waiting(state: &AppState) -> usize {
-    let mut count = state
-        .discord()
-        .friend_requests
-        .iter()
-        .filter(|req| !req.spam && req.incoming)
-        .count();
+    let mut count = 0;
+    let mut incoming_ids = HashSet::new();
+    for req in state.discord().friend_requests.iter() {
+        if !req.spam && req.incoming {
+            count += 1;
+            incoming_ids.insert(req.id.as_str());
+        }
+    }
     for room in state
         .scoped_rooms()
         .filter(|r| r.category == discord::REQUESTS)
     {
-        let duplicate = room.person.as_deref().is_some_and(|person| {
-            state
-                .discord()
-                .friend_requests
-                .iter()
-                .any(|req| !req.spam && req.incoming && req.id == person)
-        });
+        let duplicate = room
+            .person
+            .as_deref()
+            .is_some_and(|person| incoming_ids.contains(person));
         if !duplicate {
             count += 1;
         }
@@ -53,20 +55,30 @@ fn collect(
     Vec<RequestRow<'_>>,
     Vec<RequestRow<'_>>,
 ) {
-    let msg_reqs: Vec<_> = state
+    let msg_reqs: Vec<&ChatRoom> = state
         .scoped_rooms()
         .filter(|r| r.category == discord::REQUESTS)
         .collect();
-    let spam_rooms: Vec<_> = state
+    let spam_rooms: Vec<&ChatRoom> = state
         .scoped_rooms()
         .filter(|r| r.category == discord::SPAM)
         .collect();
+    let mut room_by_person: HashMap<&str, &ChatRoom> =
+        HashMap::with_capacity(msg_reqs.len() + spam_rooms.len());
+    for &room in msg_reqs.iter().chain(&spam_rooms) {
+        if let Some(person) = room.person.as_deref() {
+            room_by_person.entry(person).or_insert(room);
+        }
+    }
+    let friend_req_ids: HashSet<&str> = state
+        .discord()
+        .friend_requests
+        .iter()
+        .map(|r| r.id.as_str())
+        .collect();
     let (mut incoming, mut sent, mut spam) = (Vec::new(), Vec::new(), Vec::new());
     for req in state.discord().friend_requests.iter() {
-        let room = msg_reqs
-            .iter()
-            .chain(&spam_rooms)
-            .find(|r| r.person.as_deref() == Some(req.id.as_str()));
+        let room = room_by_person.get(req.id.as_str()).copied();
         let row = RequestRow {
             id: &req.id,
             name: &req.name,
@@ -84,9 +96,8 @@ fn collect(
             sent.push(row);
         }
     }
-    let has_friend_req = |person: Option<&str>| {
-        person.is_some_and(|id| state.discord().friend_requests.iter().any(|r| r.id == id))
-    };
+    let has_friend_req =
+        |person: Option<&str>| person.is_some_and(|id| friend_req_ids.contains(id));
     for room in msg_reqs {
         if !has_friend_req(room.person.as_deref()) {
             incoming.push(RequestRow {
@@ -122,11 +133,12 @@ pub(super) fn view(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let (mut incoming, mut sent, mut spam) = collect(state);
-    let needle = w.friends.filter.text.trim().to_lowercase();
-    let filtered = !needle.is_empty();
+    let trimmed = w.friends.filter.text.trim();
+    let filtered = !trimmed.is_empty();
     if filtered {
+        let needle = trimmed.to_lowercase();
         for list in [&mut incoming, &mut sent, &mut spam] {
-            list.retain(|item| item.name.to_lowercase().contains(&needle));
+            list.retain(|item| crate::friends::contains_lower(item.name, &needle));
         }
     }
     let mut list = col().w_full().pl(14.).pr(26.);

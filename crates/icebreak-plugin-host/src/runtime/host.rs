@@ -388,22 +388,23 @@ pub(crate) fn posted(channel: &Channel, post: HostCall) -> Result<(), Error> {
 /// filter as every other name, which drops it if this build doesn't forward it,
 /// because a post has no answer to say why.
 fn log_record(payload: &serde_json::Value) -> Option<LogRecord> {
-    #[derive(Deserialize)]
-    struct Line {
-        #[serde(default)]
-        level: Option<LogLevel>,
-        #[serde(default)]
-        target: Option<String>,
-        message: String,
-    }
-    let line: Line = serde_json::from_value(payload.clone()).ok()?;
+    let map = payload.as_object()?;
+    let message = map.get("message")?.as_str()?;
+    let target = match map.get("target") {
+        None | Some(serde_json::Value::Null) => LOG_METHOD,
+        Some(value) => value.as_str()?,
+    };
+    let level = match map.get("level") {
+        None | Some(serde_json::Value::Null) => LogLevel::Info,
+        Some(value) => LogLevel::deserialize(value).ok()?,
+    };
     // Capped here, where the frame is built, and not only in the copy the
     // ring buffer keeps: a line past the frame limit would otherwise be
     // refused by the pipe.
     Some(LogRecord {
-        level: line.level.unwrap_or(LogLevel::Info),
-        target: crate::logging::capped(line.target.unwrap_or_else(|| LOG_METHOD.to_owned())),
-        message: crate::logging::capped(line.message),
+        level,
+        target: crate::logging::capped(target.to_owned()),
+        message: crate::logging::capped(message.to_owned()),
         at: now_ms(),
     })
 }

@@ -34,6 +34,8 @@ impl Tracker {
             kept: Kept::default(),
             names,
             voice: HashMap::new(),
+            voice_gen: 0,
+            voice_cache: None,
             voice_started: Arc::default(),
             heard: None,
             calls: HashMap::new(),
@@ -42,13 +44,16 @@ impl Tracker {
             my_member_flags: HashMap::new(),
             unreads: Unreads::from_ready_with_cache(ready, cached_unreads),
             private: Vec::new(),
+            private_users: HashSet::new(),
             presences: HashMap::new(),
             friends: Vec::new(),
+            friend_set: HashSet::new(),
             blocked: Vec::new(),
             ignored: Vec::new(),
             nicknames: HashMap::new(),
             friends_since: HashMap::new(),
             server_list: Arc::default(),
+            folders: Arc::default(),
             favorites: Arc::default(),
             status: "online".into(),
             custom_status: None,
@@ -71,6 +76,9 @@ impl Tracker {
             viewing: None,
             beside: None,
         };
+        for server in &tracker.servers {
+            tracker.unreads.register_server(server);
+        }
         tracker.sessions(&ready["sessions"]);
         tracker.sort_servers();
         if let Some(encoded) = ready["user_settings_proto"].as_str() {
@@ -79,9 +87,12 @@ impl Tracker {
         for relationship in ready["relationships"].as_array().into_iter().flatten() {
             tracker.relationship(relationship);
         }
-        tracker.learn_user(&ready["user"]);
-        for user in ready["users"].as_array().into_iter().flatten() {
-            tracker.learn_user(user);
+        {
+            let mut names = tracker.write_names();
+            names.learn_user(&ready["user"]);
+            for user in ready["users"].as_array().into_iter().flatten() {
+                names.learn_user(user);
+            }
         }
         for channel in ready["private_channels"].as_array().into_iter().flatten() {
             tracker.put_private(channel);
@@ -100,6 +111,7 @@ impl Tracker {
                 known.unavailable = true;
                 // The snapshot's copy of a server carries a timeout.
                 known.my_timeout = None;
+                self.unreads.register_server(&known);
                 *server = Arc::new(known);
             }
         }
@@ -134,12 +146,13 @@ impl Tracker {
             let threads = Arc::make_mut(&mut server.threads);
             let at = threads.partition_point(|known| known.id.parse::<u64>().unwrap_or(0) >= id);
             threads.insert(at, thread);
+            self.unreads.register_channel(guild, channel);
         }
     }
 
     /// Learns of a thread from its channel object.
     pub(in super::super) fn put_thread(&mut self, guild: &str, thread: &Value) {
-        self.unreads.learn_thread(thread);
+        self.unreads.learn_thread_for(guild, thread);
         if let Some(server) = self.server_mut(guild) {
             server.put_thread(thread);
         }

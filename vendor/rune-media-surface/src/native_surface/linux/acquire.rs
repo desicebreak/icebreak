@@ -7,7 +7,7 @@ use std::os::fd::OwnedFd;
 use std::time::Duration;
 
 pub(crate) use vk_sync_fd::WaitSemGuard;
-pub(super) use vk_sync_fd::{destroy_semaphores, make_wait_step, stage_wait_semaphores};
+pub(super) use vk_sync_fd::{destroy_semaphores, stage_wait_semaphores};
 
 /// Imports a dup'd `sync_file` fd into a temporary binary `VkSemaphore`.
 pub(super) fn import_sync_file_semaphore(

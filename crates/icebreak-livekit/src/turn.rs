@@ -83,34 +83,54 @@ pub(crate) fn parse_url(url: &str) -> Option<Url> {
 /// Resolves the join response's servers, preferring addresses of the same
 /// family as `local`. Servers that don't resolve are left out.
 pub(crate) async fn resolve(servers: &[proto::IceServer], local: SocketAddr) -> Vec<IceServer> {
-    let mut resolved = Vec::new();
-    for server in servers {
-        for url in &server.urls {
-            let Some(parsed) = parse_url(url) else {
-                debug!(url, "ICE server not supported");
-                continue;
-            };
-            let Ok(addresses) = tokio::net::lookup_host((parsed.host.clone(), parsed.port)).await
-            else {
-                debug!(url, "ICE server didn't resolve");
-                continue;
-            };
-            let Some(address) = { addresses }.find(|address| address.is_ipv4() == local.is_ipv4())
-            else {
-                continue;
-            };
-            let turn = parsed
-                .turn
-                .then(|| (server.username.clone(), server.credential.clone()));
-            let server = IceServer {
-                address,
-                transport: parsed.transport,
-                host: parsed.host,
-                turn,
-            };
-            if !resolved.contains(&server) {
-                resolved.push(server);
+    let candidates: Vec<_> = servers
+        .iter()
+        .flat_map(|server| {
+            server
+                .urls
+                .iter()
+                .filter_map(move |url| match parse_url(url) {
+                    Some(parsed) => Some((server, url, parsed)),
+                    None => {
+                        debug!(url, "ICE server not supported");
+                        None
+                    }
+                })
+        })
+        .collect();
+    let is_ipv4 = local.is_ipv4();
+    let lookups: Vec<Option<SocketAddr>> =
+        futures_util::future::join_all(candidates.iter().map(|(_, url, parsed)| {
+            let url = url.as_str();
+            let host = parsed.host.as_str();
+            let port = parsed.port;
+            async move {
+                let result = tokio::net::lookup_host((host, port)).await;
+                if result.is_err() {
+                    debug!(url, "ICE server didn't resolve");
+                }
+                result
+                    .ok()
+                    .and_then(|mut addrs| addrs.find(|address| address.is_ipv4() == is_ipv4))
             }
+        }))
+        .await;
+    let mut resolved = Vec::new();
+    for ((server, _, parsed), address) in candidates.into_iter().zip(lookups) {
+        let Some(address) = address else {
+            continue;
+        };
+        let turn = parsed
+            .turn
+            .then(|| (server.username.clone(), server.credential.clone()));
+        let server = IceServer {
+            address,
+            transport: parsed.transport,
+            host: parsed.host,
+            turn,
+        };
+        if !resolved.contains(&server) {
+            resolved.push(server);
         }
     }
     resolved

@@ -3,7 +3,6 @@
 //! tracking/hidden-axis caches, deferred PUA/on-demand font tracking, and pending invalidation
 //! effects consumed by [`crate::TextSystem`].
 
-use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -14,7 +13,7 @@ use rune_text_types::engine_types::Variation;
 pub use super::active_ids::ActiveFamilyIdCache;
 use super::aliases::FamilyAliases;
 use super::blob::FontBlob as Blob;
-use super::collection::{FamilyId, FontCollection as Collection, MatchedFace};
+use super::collection::{FontCollection as Collection, MatchedFace};
 use super::css::FontFamilyName;
 use super::face_weights;
 use super::family_features::FamilyFeatureMap;
@@ -31,9 +30,42 @@ use super::locale::{
 use super::platform_face;
 use super::script_fonts::ScriptFallbackMap;
 use super::shared_fonts::SharedCollectionState;
-use super::system_fonts::{self, LoadedFiles, family_list, named_list};
+use super::system_fonts::{self, LoadedFiles, named_list};
 use super::system_weight;
 use super::trak::{Trak, Traks, font_trak};
+
+/// Drops roughly half of `map`'s entries in place when a bounded cache reaches its cap,
+/// avoiding full-clear cache cliffs without maintaining a separate LRU structure.
+#[inline]
+pub(crate) fn evict_half<K, V>(map: &mut FxHashMap<K, V>) {
+    let mut keep = false;
+    map.retain(|_, _| {
+        keep = !keep;
+        keep
+    });
+}
+
+#[inline]
+fn mix_u64(acc: &mut u64, val: u64) {
+    *acc = (acc.rotate_left(5) ^ val).wrapping_mul(0x517cc1b727220a95);
+}
+
+#[inline]
+fn mix_bytes(acc: &mut u64, bytes: &[u8]) {
+    mix_u64(acc, bytes.len() as u64);
+    let mut chunks = bytes.chunks_exact(8);
+    for chunk in &mut chunks {
+        let mut word = [0u8; 8];
+        word.copy_from_slice(chunk);
+        mix_u64(acc, u64::from_le_bytes(word));
+    }
+    let rem = chunks.remainder();
+    if !rem.is_empty() {
+        let mut word = [0u8; 8];
+        word[..rem.len()].copy_from_slice(rem);
+        mix_u64(acc, u64::from_le_bytes(word));
+    }
+}
 
 /// Shaped-layout invalidation requested by a [`FontState`] mutation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -146,7 +178,7 @@ pub struct FontState {
     /// Localized and alternate family-name aliases mapping into `self.fonts`.
     pub family_aliases: FamilyAliases,
     /// Installed families looked up by name (`load_installed`), lowercase.
-    pub installed: HashSet<String>,
+    pub installed: FxHashSet<String>,
     /// Raw CSS family lists already resolved by `load_installed` (non-emoji mode).
     pub installed_lists: FxHashSet<String>,
     #[cfg(any(test, feature = "test-hooks"))]
@@ -157,6 +189,9 @@ pub struct FontState {
     pub primary_traks: FxHashMap<(Family, u32, bool), Option<Rc<Trak>>>,
     /// The hidden-axis coordinates (`hidden_axes`) of the same first font.
     pub primary_axes: FxHashMap<(Family, u32, bool), Rc<[Variation]>>,
+    /// Cached ascent/descent per em of the first font of a family slot at `(Family, weight, italic)`.
+    pub primary_extents: FxHashMap<(Family, u32, bool), Option<(f32, f32)>>,
+    primary_extents_epoch: u64,
     /// When `true` (`TextSystem::with_config`), never reads or mutates global font/measurement state.
     pub isolated: bool,
     /// Optional per-instance deferred PUA font state (`FontConfig::lazy_pua_fonts`).
@@ -180,6 +215,8 @@ pub struct FontState {
     pub active_ids: ActiveFamilyIdCache,
     /// Monotonic counter bumped on every font invalidation so `active_ids` drops stale entries.
     pub invalidation_epoch: u64,
+    /// Monotonic counter bumped on internal `FontState` fallback-list mutations.
+    state_epoch: u64,
     pending_effects: FontEffects,
 }
 
@@ -229,6 +266,8 @@ impl FontState {
             traks: Traks::new(),
             primary_traks: Default::default(),
             primary_axes: Default::default(),
+            primary_extents: Default::default(),
+            primary_extents_epoch: 0,
             isolated: false,
             local_lazy_pua: None,
             lazy_pua_reg_epoch: 0,
@@ -240,8 +279,14 @@ impl FontState {
             has_unresolved_fallback: false,
             active_ids: ActiveFamilyIdCache::default(),
             invalidation_epoch: 0,
+            state_epoch: 0,
             pending_effects: FontEffects::default(),
         }
+    }
+
+    #[inline]
+    pub(crate) fn bump_state_epoch(&mut self) {
+        self.state_epoch = self.state_epoch.wrapping_add(1);
     }
 
     #[inline]
@@ -258,6 +303,7 @@ impl FontState {
     pub fn clear_primary_caches(&mut self) {
         self.primary_traks.clear();
         self.primary_axes.clear();
+        self.primary_extents.clear();
         self.primary_family_features.clear();
         self.family_feature_blobs.clear();
     }
@@ -265,6 +311,8 @@ impl FontState {
     pub fn release_primary_caches(&mut self) {
         self.primary_traks = Default::default();
         self.primary_axes = Default::default();
+        self.primary_extents = Default::default();
+        self.primary_extents_epoch = 0;
         self.primary_family_features = Default::default();
         self.family_feature_blobs = Default::default();
         self.active_ids.clear();
@@ -274,6 +322,7 @@ impl FontState {
         self.has_unresolved_fallback = false;
         self.clear_primary_caches();
         self.invalidation_epoch = self.invalidation_epoch.wrapping_add(1);
+        self.bump_state_epoch();
         self.pending_effects
             .invalidation
             .merge(FontInvalidation::DropAll);
@@ -283,6 +332,7 @@ impl FontState {
         self.has_unresolved_fallback = false;
         self.clear_primary_caches();
         self.invalidation_epoch = self.invalidation_epoch.wrapping_add(1);
+        self.bump_state_epoch();
         self.pending_effects
             .invalidation
             .merge(FontInvalidation::SystemFallback);
@@ -323,18 +373,28 @@ impl FontState {
         self.load_system_mono_maybe_async()
     }
 
-    pub fn sync_active_ids(&mut self, slot: (&str, &str)) {
-        let collection_families = self.fonts.family_count();
-        let full_faces_count = if self.isolated {
-            self.faces_taken
-        } else {
-            super::full_faces::count()
-        };
-        let math = self.math.as_deref().unwrap_or(&[]);
-        let system = self.system_mono.as_deref().unwrap_or_default();
-        let mono_scripts = self.mono_scripts.as_deref().unwrap_or(&[]);
-        let lazy_pua_key = (
-            self.faces_taken,
+    fn active_ids_epoch(&self, slot: (&str, &str)) -> u64 {
+        let mut h = 0u64;
+        mix_u64(&mut h, self.state_epoch);
+        mix_u64(&mut h, self.invalidation_epoch);
+        mix_u64(&mut h, self.fonts.mutation_epoch());
+        mix_u64(
+            &mut h,
+            self.shared_fonts.as_deref().map_or(0, |s| s.mutation_epoch()),
+        );
+        mix_u64(&mut h, self.family_aliases.len() as u64);
+        mix_u64(&mut h, self.font_files.len() as u64);
+        mix_u64(
+            &mut h,
+            if self.isolated {
+                self.faces_taken as u64
+            } else {
+                super::full_faces::count() as u64
+            },
+        );
+        mix_u64(&mut h, self.faces_taken as u64);
+        mix_u64(
+            &mut h,
             if self.isolated {
                 self.local_lazy_pua
                     .as_deref()
@@ -343,26 +403,48 @@ impl FontState {
                 super::lazy_pua::materialized_epoch()
             },
         );
-        let shared_epoch = self
-            .shared_fonts
-            .as_deref()
-            .map_or(0, |s| s.mutation_epoch());
-        self.active_ids.sync(
-            slot.0,
-            slot.1,
-            system,
-            &self.symbol_families,
-            math,
-            mono_scripts,
-            self.family_aliases.len(),
-            self.invalidation_epoch,
-            shared_epoch,
-            self.font_files.len(),
-            collection_families,
-            full_faces_count,
-            self.emoji,
-            lazy_pua_key,
-        );
+        mix_u64(&mut h, u64::from(self.fallbacks.symbols));
+        mix_bytes(&mut h, slot.0.as_bytes());
+        mix_bytes(&mut h, slot.1.as_bytes());
+        #[cfg(any(test, feature = "test-hooks"))]
+        {
+            if let Some(e) = self.emoji {
+                mix_u64(&mut h, 1);
+                mix_bytes(&mut h, e.as_bytes());
+            } else {
+                mix_u64(&mut h, 0);
+            }
+            mix_u64(&mut h, self.symbol_families.len() as u64);
+            for &s in &self.symbol_families {
+                mix_bytes(&mut h, s.as_bytes());
+            }
+            if let Some(m) = self.math.as_deref() {
+                mix_u64(&mut h, m.len() as u64 + 1);
+                for &s in m {
+                    mix_bytes(&mut h, s.as_bytes());
+                }
+            }
+            if let Some(ms) = self.mono_scripts.as_deref() {
+                mix_u64(&mut h, ms.len() as u64 + 1);
+                for &s in ms {
+                    mix_bytes(&mut h, s.as_bytes());
+                }
+            }
+            if let Some(sm) = self.system_mono.as_deref() {
+                mix_u64(&mut h, sm.len() as u64 + 1);
+                for s in sm {
+                    mix_bytes(&mut h, s.as_bytes());
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            mix_u64(&mut h, u64::from(self.windows_fast_path_dir().is_some()));
+        }
+        h
+    }
+
+    pub fn sync_active_ids(&mut self, slot: (&str, &str)) {
+        let epoch = self.active_ids_epoch(slot);
+        self.active_ids.sync(epoch);
     }
 
     #[inline]
@@ -407,6 +489,8 @@ impl FontState {
         if shared.ensure_bundled_inter_with_faces(&mut self.fonts, needed, faces) {
             self.primary_traks.clear();
             self.primary_axes.clear();
+            self.primary_extents.clear();
+            self.bump_state_epoch();
             self.sync_fonts_gauge();
         }
     }
@@ -426,20 +510,10 @@ impl FontState {
         }
         let font = self.primary_font(slot, family, weight, italic);
         let trak = font.and_then(|f| font_trak(&mut self.traks, f.face.blob(), f.face.index()));
-        let at_cap = self.primary_traks.len() >= 256;
-        match self.primary_traks.entry(key) {
-            std::collections::hash_map::Entry::Occupied(occ) => {
-                *occ.into_mut() = trak.clone();
-            }
-            std::collections::hash_map::Entry::Vacant(vac) => {
-                if !at_cap {
-                    vac.insert(trak.clone());
-                } else {
-                    self.primary_traks.clear();
-                    self.primary_traks.insert(key, trak.clone());
-                }
-            }
+        if !self.primary_traks.contains_key(&key) && self.primary_traks.len() >= 256 {
+            evict_half(&mut self.primary_traks);
         }
+        self.primary_traks.insert(key, trak.clone());
         trak
     }
 
@@ -466,20 +540,10 @@ impl FontState {
             })
             .unwrap_or_default()
             .into();
-        let at_cap = self.primary_axes.len() >= 256;
-        match self.primary_axes.entry(key) {
-            std::collections::hash_map::Entry::Occupied(occ) => {
-                *occ.into_mut() = axes.clone();
-            }
-            std::collections::hash_map::Entry::Vacant(vac) => {
-                if !at_cap {
-                    vac.insert(axes.clone());
-                } else {
-                    self.primary_axes.clear();
-                    self.primary_axes.insert(key, axes.clone());
-                }
-            }
+        if !self.primary_axes.contains_key(&key) && self.primary_axes.len() >= 256 {
+            evict_half(&mut self.primary_axes);
         }
+        self.primary_axes.insert(key, axes.clone());
         axes
     }
 
@@ -491,12 +555,33 @@ impl FontState {
         weight: f32,
         italic: bool,
     ) -> Option<(f32, f32)> {
-        let font = self.primary_font(slot, family, weight, italic)?;
-        let face =
-            rune_font::FontRef::from_index(font.face.blob().as_ref(), font.face.index()).ok()?;
-        let m = face.scaled_metrics(None, &[]);
-        let em = f32::from(m.units_per_em.max(1));
-        Some((m.ascent / em, -m.descent / em))
+        self.ensure_bundled_inter_for_weight(weight);
+        let epoch = self.active_ids_epoch(slot);
+        if self.primary_extents_epoch != epoch {
+            self.primary_extents.clear();
+            self.primary_extents_epoch = epoch;
+        }
+        let key = (family, weight.to_bits(), italic);
+        if let Some(&extents) = self.primary_extents.get(&key) {
+            return extents;
+        }
+        let extents = self.primary_font(slot, family, weight, italic).and_then(|font| {
+            let face =
+                rune_font::FontRef::from_index(font.face.blob().as_ref(), font.face.index()).ok()?;
+            let m = face.scaled_metrics(None, &[]);
+            let em = f32::from(m.units_per_em.max(1));
+            Some((m.ascent / em, -m.descent / em))
+        });
+        let post_epoch = self.active_ids_epoch(slot);
+        if post_epoch != epoch {
+            self.primary_extents.clear();
+            self.primary_extents_epoch = post_epoch;
+        }
+        if !self.primary_extents.contains_key(&key) && self.primary_extents.len() >= 256 {
+            evict_half(&mut self.primary_extents);
+        }
+        self.primary_extents.insert(key, extents);
+        extents
     }
 
     /// The font text in `family` at `weight` shapes with first.
@@ -514,40 +599,59 @@ impl FontState {
         if let Family::Named(list) = family {
             self.load_installed(slot, list);
         }
-        let system = self.system_mono.as_deref().unwrap_or_default();
-        let named = |list: &str| -> Vec<String> {
-            family_list(list, system, slot.0)
-                .into_iter()
-                .filter_map(|f| match f {
-                    FontFamilyName::Named(name) => Some(name.into_owned()),
-                    _ => None,
-                })
-                .collect()
-        };
-        let names = match family {
-            Family::Sans => named(slot.0),
-            Family::Mono => named(slot.1),
-            Family::Named(list) => named_list(list, system)
-                .into_iter()
-                .filter_map(|f| match f {
-                    FontFamilyName::Named(name) => Some(name.into_owned()),
-                    _ => None,
-                })
-                .chain(named(slot.0))
-                .collect(),
-            Family::SystemMono => system.iter().cloned().chain(named(slot.1)).collect(),
-        };
-        let ids: Vec<FamilyId> = names
-            .iter()
-            .filter_map(|name| self.family_aliases.resolve_id(&self.fonts, name))
-            .collect();
         let style = if italic {
             RuneFontStyle::Italic
         } else {
             RuneFontStyle::Normal
         };
         let attrs = Attributes::new(RuneFontWidth::NORMAL, style, RuneFontWeight::new(weight));
-        let first = self.fonts.first_matching_face(&ids, attrs);
+        let first = match family {
+            Family::Sans => {
+                let ids = self.slot_named_family_ids(slot, false);
+                self.fonts.first_matching_face(&ids, attrs)
+            }
+            Family::Mono => {
+                let ids = self.slot_named_family_ids(slot, true);
+                self.fonts.first_matching_face(&ids, attrs)
+            }
+            Family::Named(list) => {
+                let slot_ids = self.slot_named_family_ids(slot, false);
+                let mut ids = Vec::with_capacity(slot_ids.len() + 4);
+                let system = self.system_mono.as_deref().unwrap_or_default();
+                for entry in named_list(list, system) {
+                    if let FontFamilyName::Named(name) = entry
+                        && let Some(id) = self.family_aliases.resolve_id(&self.fonts, &name)
+                        && !ids.contains(&id)
+                    {
+                        ids.push(id);
+                    }
+                }
+                for &id in slot_ids.iter() {
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+                self.fonts.first_matching_face(&ids, attrs)
+            }
+            Family::SystemMono => {
+                let slot_ids = self.slot_named_family_ids(slot, true);
+                let mut ids = Vec::with_capacity(slot_ids.len() + 4);
+                let system = self.system_mono.as_deref().unwrap_or_default();
+                for name in system {
+                    if let Some(id) = self.family_aliases.resolve_id(&self.fonts, name)
+                        && !ids.contains(&id)
+                    {
+                        ids.push(id);
+                    }
+                }
+                for &id in slot_ids.iter() {
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+                self.fonts.first_matching_face(&ids, attrs)
+            }
+        };
         #[cfg(all(
             all(target_arch = "wasm32", target_os = "unknown"),
             feature = "web-browser"

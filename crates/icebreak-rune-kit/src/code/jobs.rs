@@ -105,6 +105,23 @@ pub fn epoch() -> u64 {
     EPOCH.load(Ordering::Acquire)
 }
 
+/// The picture under `key`, if already known (ready, waiting, or failed),
+/// without constructing a job closure or admitting the source.
+pub fn lookup(key: u64) -> Option<Status> {
+    let mut guard = state();
+    let state = guard.as_mut()?;
+    state.tick += 1;
+    let tick = state.tick;
+    match state.entries.get_mut(&key)? {
+        Entry::Ready(picture, seen) => {
+            *seen = tick;
+            Some(Status::Ready(picture.clone()))
+        }
+        Entry::Failed => Some(Status::Failed),
+        Entry::Waiting => Some(Status::Pending),
+    }
+}
+
 /// The picture under `key`: made on a first ask, which queues `job`.
 pub fn request(key: u64, job: impl Fn() -> Option<Picture> + Send + Sync + 'static) -> Status {
     let mut guard = state();

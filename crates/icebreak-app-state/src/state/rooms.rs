@@ -421,22 +421,28 @@ impl AppState {
 
     /// The channels of a folder's servers with messages to read.
     pub fn unread_in_folder(&self, id: &str) -> impl Iterator<Item = &ChatRoom> {
-        self.folder_servers(id)
-            .flat_map(|server| self.unread_channels(&server.id))
+        let channels: HashSet<&str> = self
+            .folder_servers(id)
+            .flat_map(|server| server.channels.iter().map(String::as_str))
+            .collect();
+        self.rooms
+            .iter()
+            .map(Arc::as_ref)
+            .filter(move |room| unread(room) && channels.contains(room.id.as_str()))
     }
 
     /// The server's channels with messages to read.
     pub fn unread_channels(&self, id: &str) -> impl Iterator<Item = &ChatRoom> {
-        let channels = self
+        let channels: HashSet<&str> = self
             .servers
             .iter()
             .find(|server| server.id == id)
-            .map(|server| server.channels.as_slice())
+            .map(|server| server.channels.iter().map(String::as_str).collect())
             .unwrap_or_default();
         self.rooms
             .iter()
             .map(Arc::as_ref)
-            .filter(move |room| channels.contains(&room.id) && unread(room))
+            .filter(move |room| unread(room) && channels.contains(room.id.as_str()))
     }
 }
 

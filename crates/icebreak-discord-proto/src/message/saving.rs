@@ -107,7 +107,10 @@ impl Names {
         let Some(at) = self.seen.get(&user) else {
             return false;
         };
-        at.store(self.ticks.fetch_add(1, Relaxed) + 1, Relaxed);
+        let current = self.ticks.load(Relaxed);
+        if current.saturating_sub(at.load(Relaxed)) >= TOUCH_STEP {
+            at.store(current, Relaxed);
+        }
         true
     }
 
@@ -159,6 +162,7 @@ impl Names {
         self.boosts.retain(|(_, user), _| seen.contains_key(user));
         self.joins.retain(|(_, user), _| seen.contains_key(user));
         self.platforms.retain(|user, _| seen.contains_key(user));
+        self.save_version += 1;
     }
 
     /// Learns where `user` is signed in from a presence's `client_status`:
@@ -191,17 +195,26 @@ impl Names {
         self.version
     }
 
+    /// Changes whenever anything persisted by [`Names::saving`] changes.
+    pub fn save_version(&self) -> u64 {
+        self.save_version
+    }
+
     pub fn learn_user(&mut self, user: &Value) {
         let Some(id) = user["id"].as_str().and_then(id) else {
             return;
         };
         let known = self.saw(id);
         let mut learned = false;
+        let mut saved_changed = false;
         if let Some(name) = ready::display_name(user) {
-            learned |= changed(&mut self.users, id, Some(name.to_owned()));
+            learned |= changed_str(&mut self.users, id, Some(name));
         }
-        if let Some(username) = user["username"].as_str() {
+        if let Some(username) = user["username"].as_str()
+            && self.usernames.get(&id).map(String::as_str) != Some(username)
+        {
             self.usernames.insert(id, username.to_owned());
+            saved_changed = true;
         }
         // Partial user objects leave both out.
         if user.get("system").is_some() || user.get("public_flags").is_some() {
@@ -214,19 +227,19 @@ impl Names {
         // Partial user objects leave it out.
         match user["bot"].as_bool() {
             Some(true) => {
-                self.bots.insert(id);
+                saved_changed |= self.bots.insert(id);
             }
             Some(false) => {
-                self.bots.remove(&id);
+                saved_changed |= self.bots.remove(&id);
             }
             None => {}
         }
         // Partial user objects leave the avatar out; null removes it.
         match user.get("avatar") {
             Some(Value::String(hash)) => {
-                learned |= changed(&mut self.avatars, id, Some(hash.clone()));
+                learned |= changed_str(&mut self.avatars, id, Some(hash.as_str()));
             }
-            Some(Value::Null) => learned |= changed(&mut self.avatars, id, None),
+            Some(Value::Null) => learned |= changed_str(&mut self.avatars, id, None),
             _ => {}
         }
         // Partial user objects leave the tag out; null takes it away, and
@@ -255,32 +268,42 @@ impl Names {
             learned |= changed(&mut self.styles, id, Style::parse(style));
         }
         self.version += u64::from(known && learned);
+        self.save_version += u64::from(learned || saved_changed);
     }
 
     /// Learns a member object; its user id is in `user` or `user_id`.
     pub fn learn_member(&mut self, guild: &str, member: &Value) {
+        self.learn_member_with_user(guild, &member["user"], member);
+    }
+
+    fn learn_member_with_user(&mut self, guild: &str, user_value: &Value, member: &Value) {
         let user = member["user_id"]
             .as_str()
-            .or_else(|| member["user"]["id"].as_str())
+            .or_else(|| user_value["id"].as_str())
             .and_then(id);
         let known = user.is_some_and(|user| self.seen.contains_key(&user));
-        self.learn_user(&member["user"]);
+        self.learn_user(user_value);
         let (Some(user), Some(guild)) = (user, id(guild)) else {
             return;
         };
         self.saw(user);
         let key = (guild, user);
-        let nick = member["nick"].as_str().map(str::to_owned);
-        let mut learned = changed(&mut self.nicknames, key, nick);
-        let avatar = member["avatar"].as_str().map(str::to_owned);
-        learned |= changed(&mut self.member_avatars, key, avatar);
+        let mut learned = changed_str(&mut self.nicknames, key, member["nick"].as_str());
+        learned |= changed_str(&mut self.member_avatars, key, member["avatar"].as_str());
         // Some member objects leave the roles out.
         if let Some(roles) = member["roles"].as_array() {
-            let roles: Arc<[String]> = roles
-                .iter()
-                .filter_map(|role| role.as_str().map(str::to_owned))
-                .collect();
-            learned |= changed(&mut self.roles, key, Some(roles));
+            let same = self.roles.get(&key).is_some_and(|held| {
+                let mut iter = roles.iter().filter_map(Value::as_str);
+                held.iter().all(|old| iter.next() == Some(old.as_str())) && iter.next().is_none()
+            });
+            if !same {
+                let roles: Arc<[String]> = roles
+                    .iter()
+                    .filter_map(|role| role.as_str().map(str::to_owned))
+                    .collect();
+                self.roles.insert(key, roles);
+                learned = true;
+            }
         }
         // What they equip for this server alone, which is there when they do
         // and null when they don't; a member object that leaves them out says
@@ -299,6 +322,7 @@ impl Names {
         if let Some(style) = member.get("display_name_styles") {
             learned |= changed(&mut self.member_styles, key, Style::parse(style));
         }
+        let mut saved_changed = learned;
         // Present when known, null when they aren't timed out; a time past
         // is a timeout that ended. A moderator's messages show it.
         if let Some(until) = member.get("communication_disabled_until") {
@@ -317,8 +341,9 @@ impl Names {
             let joined = joined.as_str().and_then(iso_ms).filter(|_| !rejoined);
             changed(&mut self.joins, key, joined);
         }
-        self.members.insert(key);
+        saved_changed |= self.members.insert(key);
         self.version += u64::from(known && learned);
+        self.save_version += u64::from(saved_changed);
     }
 
     /// Applies a confirmed role change to a member whose roles are known.
@@ -336,6 +361,7 @@ impl Names {
             .chain(add.then(|| role.to_owned()))
             .collect();
         self.version += 1;
+        self.save_version += 1;
         true
     }
 
@@ -354,8 +380,9 @@ impl Names {
         self.timeouts.remove(&key);
         self.boosts.remove(&key);
         self.joins.remove(&key);
-        self.members.remove(&key);
+        let removed_member = self.members.remove(&key);
         self.version += u64::from(learned);
+        self.save_version += u64::from(learned || removed_member);
     }
 
     /// When a member's timeout ends, in Unix milliseconds, if they're timed
@@ -433,11 +460,7 @@ impl Names {
     /// Learns a user, and their member object in `guild` when there is one.
     pub(super) fn learn_with_member(&mut self, guild: Option<&str>, user: &Value, member: &Value) {
         match (guild, member) {
-            (Some(guild), Value::Object(member)) => {
-                let mut member = Value::Object(member.clone());
-                member["user"] = user.clone();
-                self.learn_member(guild, &member);
-            }
+            (Some(guild), Value::Object(_)) => self.learn_member_with_user(guild, user, member),
             _ => self.learn_user(user),
         }
     }

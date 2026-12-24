@@ -3,6 +3,7 @@
 //! feeds this ([`crate::discord_audio`]); the soundboard plays into it
 //! ([`crate::soundboard`]).
 use std::{
+    cell::RefCell,
     collections::HashMap,
     sync::{
         Mutex,
@@ -40,6 +41,18 @@ struct Playing {
 
 /// Sounds playing at once at most; another stops the oldest.
 const SOUNDS_AT_ONCE: usize = 8;
+
+/// Cap on cached speaker gains per thread so long-lived threads stay bounded.
+const GAIN_CACHE_MAX: usize = 256;
+
+#[derive(Default)]
+struct VoiceGainCache {
+    entries: HashMap<u64, (u64, f32)>,
+}
+
+thread_local! {
+    static VOICE_GAINS: RefCell<VoiceGainCache> = RefCell::new(VoiceGainCache::default());
+}
 
 impl Hearing {
     pub fn new(ended: UnboundedSender<String>) -> Self {
@@ -108,17 +121,32 @@ impl Listener for Hearing {
         let Some(output) = output.as_ref() else {
             return;
         };
-        let volume =
-            |user: u64| crate::volume::heard(crate::volume::Kind::Voice, &user.to_string());
+        let version = crate::volume::version();
         let mut frame = spare_frame();
         let mut sounds = self.sounds.lock().unwrap();
-        mix(
-            voices,
-            volume,
-            &mut sounds,
-            crate::volume::speakers(),
-            &mut frame,
-        );
+        VOICE_GAINS.with(|cell| {
+            let mut cache = cell.borrow_mut();
+            let mut volume = |user: u64| -> f32 {
+                if let Some(&(cached_version, gain)) = cache.entries.get(&user)
+                    && cached_version == version
+                {
+                    return gain;
+                }
+                if cache.entries.len() >= GAIN_CACHE_MAX {
+                    cache.entries.clear();
+                }
+                let gain = crate::volume::heard_u64(crate::volume::Kind::Voice, user);
+                cache.entries.insert(user, (version, gain));
+                gain
+            };
+            mix(
+                voices,
+                &mut volume,
+                &mut sounds,
+                crate::volume::speakers(),
+                &mut frame,
+            );
+        });
         drop(sounds);
         // A full queue means the speakers are behind; dropping a frame keeps
         // the delay from growing.
@@ -170,7 +198,7 @@ pub fn recycle(frame: Vec<i16>) {
 /// the `speakers'`, clipping at full scale. Sounds that ended go.
 fn mix(
     voices: &[(u64, &[i16])],
-    volume: impl Fn(u64) -> f32,
+    mut volume: impl FnMut(u64) -> f32,
     sounds: &mut Vec<Playing>,
     speakers: f32,
     out: &mut [i16],

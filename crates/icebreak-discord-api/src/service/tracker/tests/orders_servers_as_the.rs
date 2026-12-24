@@ -74,7 +74,7 @@ pub(super) fn orders_servers_as_the_settings_do() {
         order(&tracker),
         ["Echo", "Bravo", "Delta", "Alpha", "Charlie"]
     );
-    assert_eq!(tracker.snapshot().folders, [games]);
+    assert_eq!(&*tracker.snapshot().folders, [games]);
 
     // Releasing a server updates the snapshot before the save completes.
     let change = tracker.file_server("50", false, "7", true, None).unwrap();

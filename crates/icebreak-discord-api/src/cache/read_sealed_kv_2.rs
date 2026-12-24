@@ -29,22 +29,36 @@ pub(super) fn read_sealed_kv<T: DeserializeOwned>(
     }
 }
 
+fn write_sealed_plain(
+    db: &DiscordDb,
+    ks: &fjall::Keyspace,
+    key: impl AsRef<[u8]>,
+    plain: &[u8],
+) -> anyhow::Result<bool> {
+    let (Some(enc_key), Some(login)) = (current_key(), current_login()) else {
+        return Ok(false);
+    };
+    let sealed = sealed::seal_bytes(plain, &enc_key, &login)?;
+    db.put(ks, key, &sealed)?;
+    Ok(true)
+}
+
 pub(super) fn write_sealed_kv(
     db: &DiscordDb,
     ks: &fjall::Keyspace,
     key: impl AsRef<[u8]>,
     value: &impl Serialize,
 ) -> anyhow::Result<()> {
-    let (Some(enc_key), Some(login)) = (current_key(), current_login()) else {
+    if current_key().is_none() || current_login().is_none() {
         return Ok(());
-    };
+    }
     let plain = rmp_serde::to_vec_named(value)?;
-    let sealed = sealed::seal_bytes(&plain, &enc_key, &login)?;
-    db.put(ks, key, &sealed)
+    write_sealed_plain(db, ks, key, &plain)?;
+    Ok(())
 }
 
 /// The member lists to save with the account from now on.
-pub(crate) fn keep_lists(lists: Vec<MemberList>) {
+pub(crate) fn keep_lists(lists: Vec<Arc<MemberList>>) {
     *lock(&LISTS) = lists;
 }
 
@@ -68,6 +82,7 @@ pub(super) async fn keep_for(
     names: Arc<RwLock<Names>>,
 ) {
     let mut ended = false;
+    let mut saved_names_version = None;
     while !ended {
         ended = snapshots.changed().await.is_err();
         if !ended {
@@ -85,11 +100,21 @@ pub(super) async fn keep_for(
         let ready_state = lock(&READY_STATE).clone().unwrap_or_default();
         let written = tokio::task::spawn_blocking(move || {
             let (client_state, unreads) = &*ready_state;
-            save(&db, &snapshot, &names, &lists, client_state, unreads)
+            save_with_version(
+                &db,
+                &snapshot,
+                &names,
+                &lists,
+                client_state,
+                unreads,
+                saved_names_version,
+            )
         })
         .await;
-        if let Ok(Err(error)) = written {
-            tracing::warn!(%error, "could not save the Discord account");
+        match written {
+            Ok(Ok(version)) => saved_names_version = version,
+            Ok(Err(error)) => tracing::warn!(%error, "could not save the Discord account"),
+            Err(_) => {}
         }
     }
 }
@@ -108,7 +133,7 @@ pub(crate) fn profile(guild: &str, user: &str) -> Option<Profile> {
     let db = db()?;
     let key = profile_key(guild, user)?;
     let profile = read_sealed_kv(&db, &db.profiles, &key, "saved Discord profile")?;
-    db.touch_lru(LRU_PROFILE, &key);
+    db.touch_lru_if_stale(LRU_PROFILE, &key, PROFILE_LRU_WINDOW_MS);
     Some(profile)
 }
 
@@ -151,20 +176,61 @@ pub fn forget() {
     *lock(&KEY) = None;
 }
 
-pub(super) fn save(
+pub(super) fn save_with_version(
     db: &DiscordDb,
     snapshot: &Snapshot,
     names: &RwLock<Names>,
-    lists: &[MemberList],
+    lists: &[Arc<MemberList>],
     client_state: &ClientState,
     unreads: &SavedUnreads,
-) -> anyhow::Result<()> {
+    saved_names_version: Option<u64>,
+) -> anyhow::Result<Option<u64>> {
+    if current_key().is_none() || current_login().is_none() {
+        return Ok(saved_names_version);
+    }
+    let (next_version, names_plain) = {
+        let names = names
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let version = names.save_version();
+        if saved_names_version == Some(version) {
+            (saved_names_version, None)
+        } else {
+            (
+                Some(version),
+                Some(rmp_serde::to_vec_named(&names.saving())?),
+            )
+        }
+    };
+    let next_version = match names_plain {
+        Some(plain) => {
+            if write_sealed_plain(db, &db.meta, META_NAMES, &plain)? {
+                next_version
+            } else {
+                saved_names_version
+            }
+        }
+        None => next_version,
+    };
     let saving = Saving {
         snapshot,
-        names: LockedNames(names),
         lists,
         client_state,
         unreads,
     };
-    write_sealed_kv(db, &db.meta, META_ACCOUNT, &saving)
+    write_sealed_kv(db, &db.meta, META_ACCOUNT, &saving)?;
+    Ok(next_version)
+}
+
+#[cfg(test)]
+pub(super) fn save(
+    db: &DiscordDb,
+    snapshot: &Snapshot,
+    names: &RwLock<Names>,
+    lists: &[Arc<MemberList>],
+    client_state: &ClientState,
+    unreads: &SavedUnreads,
+) -> anyhow::Result<()> {
+    save_with_version(db, snapshot, names, lists, client_state, unreads, None)?;
+    Ok(())
 }

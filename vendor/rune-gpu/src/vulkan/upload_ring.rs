@@ -27,6 +27,8 @@ pub struct UploadSlab {
     pub(crate) id: u64,
     pub(crate) buffer: vk::Buffer,
     pub(crate) allocation: Mutex<Option<VulkanAllocation>>,
+    mapped_ptr: NonNull<u8>,
+    is_coherent: bool,
     pub(crate) size: u64,
     pub(crate) oversized: bool,
     meta: Mutex<UploadSlabMeta>,
@@ -117,6 +119,9 @@ impl UploadSliceGuard<'_> {
             return Ok(());
         }
         self.flushed = true;
+        if self.slab.is_coherent {
+            return Ok(());
+        }
         if let Some(ref alloc) = *lock_unpoison(&self.slab.allocation) {
             // SAFETY: `self.raw` owns the persistently mapped upload slab `alloc`.
             unsafe {
@@ -158,6 +163,7 @@ impl Drop for UploadSliceGuard<'_> {
 struct UploadRingState {
     next_id: u64,
     slabs: Vec<Arc<UploadSlab>>,
+    oversized_count: usize,
 }
 
 /// Persistently mapped CPU-to-GPU upload ring with lease- and owner-safe submission pinning.
@@ -174,7 +180,13 @@ impl Default for UploadRing {
 impl UploadRing {
     #[must_use]
     pub fn new() -> Self {
-        Self { state: Mutex::new(UploadRingState { next_id: 1, slabs: Vec::new() }) }
+        Self {
+            state: Mutex::new(UploadRingState {
+                next_id: 1,
+                slabs: Vec::new(),
+                oversized_count: 0,
+            }),
+        }
     }
 
     pub fn alloc_slice<'a>(
@@ -188,37 +200,28 @@ impl UploadRing {
 
         let mut dead: Vec<Arc<UploadSlab>> = Vec::new();
         let mut reused: Option<(Arc<UploadSlab>, NonNull<u8>, u64)> = None;
-        let mut reuse_err: Option<VulkanError> = None;
         {
             let mut state = lock_unpoison(&self.state);
             let mut idle_standard = 0usize;
             let mut idx = 0;
             while idx < state.slabs.len() {
-                let (remove, picked, err) = {
+                let (remove, picked) = {
                     let slab = &state.slabs[idx];
                     let mut meta = lock_unpoison(&slab.meta);
                     let idle = is_slab_idle(slab, &meta, 0);
                     if slab.oversized {
-                        (idle, None, None)
+                        (idle, None)
                     } else {
                         if idle && meta.cursor > 0 {
                             meta.cursor = 0;
                         }
                         let mut picked = None;
-                        let mut err = None;
-                        if reused.is_none() && reuse_err.is_none() && size <= UPLOAD_SLAB_SIZE {
+                        if reused.is_none() && size <= UPLOAD_SLAB_SIZE {
                             if let Some(aligned) = align_up(meta.cursor, align) {
                                 if aligned.checked_add(size).is_some_and(|end| end <= slab.size) {
-                                    let mapped = lock_unpoison(&slab.allocation)
-                                        .as_ref()
-                                        .and_then(VulkanAllocation::mapped_ptr);
-                                    if let Some(ptr) = mapped {
-                                        meta.cursor = aligned + size;
-                                        meta.active_leases = meta.active_leases.saturating_add(1);
-                                        picked = Some((Arc::clone(slab), ptr, aligned));
-                                    } else {
-                                        err = Some(VulkanError::OutOfMemory);
-                                    }
+                                    meta.cursor = aligned + size;
+                                    meta.active_leases = meta.active_leases.saturating_add(1);
+                                    picked = Some((Arc::clone(slab), slab.mapped_ptr, aligned));
                                 }
                             }
                         }
@@ -228,27 +231,31 @@ impl UploadRing {
                         } else {
                             false
                         };
-                        (drop_excess, picked, err)
+                        (drop_excess, picked)
                     }
                 };
                 if picked.is_some() {
                     reused = picked;
                 }
-                if err.is_some() {
-                    reuse_err = err;
-                }
                 if remove {
-                    dead.push(state.slabs.swap_remove(idx));
+                    let removed = state.slabs.swap_remove(idx);
+                    if removed.oversized {
+                        state.oversized_count = state.oversized_count.saturating_sub(1);
+                    }
+                    dead.push(removed);
                 } else {
                     idx += 1;
+                }
+                if reused.is_some()
+                    && state.oversized_count == 0
+                    && state.slabs.len() <= MAX_IDLE_UPLOAD_SLABS + 1
+                {
+                    break;
                 }
             }
         }
         for slab in dead {
             slab.destroy_raw(raw, allocator);
-        }
-        if let Some(err) = reuse_err {
-            return Err(err);
         }
         if let Some((slab_arc, ptr, aligned)) = reused {
             // SAFETY: `[aligned..aligned+size)` is uniquely carved out of `slab_arc`
@@ -312,6 +319,7 @@ impl UploadRing {
             return Err(VulkanError::from_vk("vkBindBufferMemory(upload_slab)", err));
         }
 
+        let is_coherent = allocation.is_coherent();
         let Some(ptr) = allocation.mapped_ptr() else {
             // SAFETY: `buffer` has not been published; destroy it before freeing `allocation`.
             unsafe { raw.destroy_buffer(buffer) };
@@ -327,6 +335,8 @@ impl UploadRing {
                 id,
                 buffer,
                 allocation: Mutex::new(Some(allocation)),
+                mapped_ptr: ptr,
+                is_coherent,
                 size: slab_size,
                 oversized,
                 meta: Mutex::new(UploadSlabMeta {
@@ -335,6 +345,9 @@ impl UploadRing {
                     pinned_submissions: 0,
                 }),
             });
+            if oversized {
+                state.oversized_count += 1;
+            }
             state.slabs.push(Arc::clone(&slab));
             slab
         };
@@ -358,11 +371,22 @@ impl UploadRing {
     /// Unrelated slabs with unsubmitted uploads are left untouched so another submission cannot
     /// steal, reset, or destroy them when that unrelated submission finishes.
     pub(crate) fn seal_pending_pins(&self, extra_slabs: &[Arc<UploadSlab>]) -> Vec<Arc<UploadSlab>> {
+        // Icebreak: avoid O(N²) pointer scans when a submission references many upload slabs.
         let mut pinned: Vec<Arc<UploadSlab>> = Vec::with_capacity(extra_slabs.len());
-        for slab in extra_slabs {
-            if !pinned.iter().any(|p| Arc::ptr_eq(p, slab)) {
-                slab.pin_for_submit();
-                pinned.push(Arc::clone(slab));
+        if extra_slabs.len() <= 4 {
+            for slab in extra_slabs {
+                if !pinned.iter().any(|p| Arc::ptr_eq(p, slab)) {
+                    slab.pin_for_submit();
+                    pinned.push(Arc::clone(slab));
+                }
+            }
+        } else {
+            let mut seen = std::collections::HashSet::with_capacity(extra_slabs.len());
+            for slab in extra_slabs {
+                if seen.insert(Arc::as_ptr(slab).addr()) {
+                    slab.pin_for_submit();
+                    pinned.push(Arc::clone(slab));
+                }
             }
         }
         pinned
@@ -385,6 +409,15 @@ impl UploadRing {
             {
                 let mut m = lock_unpoison(&slab.meta);
                 m.pinned_submissions = m.pinned_submissions.saturating_sub(1);
+                if !slab.oversized
+                    && state.oversized_count == 0
+                    && state.slabs.len() <= MAX_IDLE_UPLOAD_SLABS
+                {
+                    if is_slab_idle(slab, &m, 1) {
+                        m.cursor = 0;
+                    }
+                    return;
+                }
             }
             let mut drop_list = Vec::new();
             let mut idle_standard = 0usize;
@@ -407,7 +440,11 @@ impl UploadRing {
                     }
                 };
                 if remove {
-                    drop_list.push(state.slabs.swap_remove(idx));
+                    let removed = state.slabs.swap_remove(idx);
+                    if removed.oversized {
+                        state.oversized_count = state.oversized_count.saturating_sub(1);
+                    }
+                    drop_list.push(removed);
                 } else {
                     idx += 1;
                 }
@@ -420,7 +457,11 @@ impl UploadRing {
     }
 
     pub(crate) fn destroy_all(&self, raw: &vk::Device, allocator: &VulkanAllocator) {
-        let slabs = core::mem::take(&mut lock_unpoison(&self.state).slabs);
+        let slabs = {
+            let mut state = lock_unpoison(&self.state);
+            state.oversized_count = 0;
+            core::mem::take(&mut state.slabs)
+        };
         for slab in slabs {
             slab.destroy_raw(raw, allocator);
         }

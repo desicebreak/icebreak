@@ -190,11 +190,11 @@ impl Slots {
             }
             return false;
         }
-        let was = old.as_ref().and_then(|old| old.badge.clone());
+        let changed = old.as_ref().and_then(|old| old.badge.as_ref()) != badge.as_ref();
         self.badges.push_back(Badged {
             member: member.to_owned(),
             plugin,
-            badge: badge.clone(),
+            badge,
             stale: false,
         });
         while self.badges.len() > BADGES {
@@ -202,7 +202,7 @@ impl Slots {
                 self.badged.push(gone.member);
             }
         }
-        if was == badge {
+        if !changed {
             return false;
         }
         self.badged.push(member.to_owned());

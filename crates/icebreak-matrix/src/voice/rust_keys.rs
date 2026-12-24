@@ -29,19 +29,43 @@ pub(super) struct KeyProblems {
 
 impl KeyProblems {
     /// Follows who is in the call, checking a newcomer's device.
-    pub(super) async fn update(&mut self, client: &Client, people: &[Member], now: Instant) {
+    /// Returns whether any tracked key or device state changed.
+    pub(super) async fn update(
+        &mut self,
+        client: &Client,
+        people: &[Member],
+        now: Instant,
+    ) -> bool {
         let here = |member: &String| people.iter().any(|person| &person.member_id == member);
+        let before = (
+            self.seen.len(),
+            self.devices.len(),
+            self.undecryptable.len(),
+            self.missing.len(),
+        );
         self.seen.retain(|member, _| here(member));
         self.devices.retain(|member, _| here(member));
         self.undecryptable.retain(here);
         self.missing.retain(|member, _| here(member));
+        let mut changed = before
+            != (
+                self.seen.len(),
+                self.devices.len(),
+                self.undecryptable.len(),
+                self.missing.len(),
+            );
         for person in people.iter().filter(|person| !person.is_local) {
-            self.seen.entry(person.member_id.clone()).or_insert(now);
+            if !self.seen.contains_key(&person.member_id) {
+                self.seen.insert(person.member_id.clone(), now);
+                changed = true;
+            }
             if !self.devices.contains_key(&person.member_id) {
                 let problem = device_problem(client, person).await;
                 self.devices.insert(person.member_id.clone(), problem);
+                changed = true;
             }
         }
+        changed
     }
 
     /// Checks every device again, as trust can change during a call.
@@ -49,22 +73,45 @@ impl KeyProblems {
         self.devices.clear();
     }
 
+    /// Earliest instant when a pending key grace period expires after `now`.
+    pub(super) fn next_deadline(&self, now: Instant) -> Option<Instant> {
+        self.seen
+            .values()
+            .chain(self.missing.values())
+            .map(|&since| since + KEY_GRACE)
+            .filter(|&due| due > now)
+            .min()
+    }
+
     /// Takes how a member's frames decrypt, as the transport reports it.
-    pub(super) fn verdict(&mut self, member: String, state: FrameEncryptionState, now: Instant) {
+    /// Returns whether the tracked verdict changed.
+    pub(super) fn verdict(
+        &mut self,
+        member: String,
+        state: FrameEncryptionState,
+        now: Instant,
+    ) -> bool {
         match state {
             FrameEncryptionState::Ok => {
-                self.missing.remove(&member);
-                if self.undecryptable.remove(&member) {
+                let had_missing = self.missing.remove(&member).is_some();
+                let had_undecryptable = self.undecryptable.remove(&member);
+                if had_undecryptable {
                     tracing::info!(%member, "participant media decrypts again");
                 }
+                had_missing || had_undecryptable
             }
-            FrameEncryptionState::MissingKey => {
-                self.missing.entry(member).or_insert(now);
-            }
+            FrameEncryptionState::MissingKey => match self.missing.entry(member) {
+                std::collections::hash_map::Entry::Occupied(_) => false,
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(now);
+                    true
+                }
+            },
             _ => {
                 tracing::warn!(%member, ?state, "participant media cannot be decrypted");
-                self.missing.remove(&member);
-                self.undecryptable.insert(member);
+                let had_missing = self.missing.remove(&member).is_some();
+                let inserted = self.undecryptable.insert(member);
+                had_missing || inserted
             }
         }
     }

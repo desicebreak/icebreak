@@ -23,37 +23,111 @@ pub fn keys(card: Card) -> impl Iterator<Item = Key> {
         .map(|entry| entry.key)
 }
 
-/// Whether a search for `query` finds something described by `texts`:
-/// every word of it is in one of them, whatever the case. No words find
-/// nothing.
-pub fn matches(query: &str, texts: &[&str]) -> bool {
-    let query = query.to_lowercase();
-    let mut words = query.split_whitespace().peekable();
-    words.peek().is_some()
-        && words.all(|word| texts.iter().any(|text| text.to_lowercase().contains(word)))
+/// Returns true if `haystack` contains `needle` using ASCII case-insensitive matching.
+pub(in crate::settings) fn contains_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    let h = haystack.as_bytes();
+    let n = needle.as_bytes();
+    h.len() >= n.len() && h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n))
 }
 
-/// The settings a search for `query` finds: every word of it is in the
-/// setting's name, what it does, its card or page, or its search words.
-pub fn found(query: &str) -> impl Iterator<Item = &'static Entry> {
-    let query = query.to_owned();
-    CATALOG.iter().filter(move |entry| {
-        matches(
-            &query,
-            &[
-                entry.label,
-                entry.hint,
-                entry.more,
-                entry.words,
-                entry.card.title(),
-                entry.card.section().label(),
-                tr(entry.label),
-                tr(entry.hint),
-                tr(entry.more),
-                tr(entry.card.title()),
-            ],
-        )
-    })
+/// Returns true if `haystack` contains `needle_lower` (already lowercased),
+/// avoiding heap allocation for `haystack`.
+pub(in crate::settings) fn contains_lower(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        return contains_ignore_ascii_case(haystack, needle_lower);
+    }
+    haystack
+        .char_indices()
+        .any(|(idx, _)| starts_with_lower(&haystack[idx..], needle_lower))
+}
+
+fn starts_with_lower(mut haystack: &str, needle_lower: &str) -> bool {
+    let mut needle_chars = needle_lower.chars();
+    while let Some(n) = needle_chars.next() {
+        let Some(h) = haystack.chars().next() else {
+            return false;
+        };
+        haystack = &haystack[h.len_utf8()..];
+        let mut lower = h.to_lowercase();
+        if lower.next() != Some(n) {
+            return false;
+        }
+        for extra in lower {
+            if needle_chars.next() != Some(extra) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
+/// Zero-allocation case-insensitive string ordering.
+pub(in crate::settings) fn cmp_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
+    if a.is_ascii() && b.is_ascii() {
+        for (x, y) in a.bytes().zip(b.bytes()) {
+            let ord = x.to_ascii_lowercase().cmp(&y.to_ascii_lowercase());
+            if ord != std::cmp::Ordering::Equal {
+                return ord;
+            }
+        }
+        return a.len().cmp(&b.len());
+    }
+    a.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(b.chars().flat_map(char::to_lowercase))
+}
+
+pub(in crate::settings) fn search_words(query: &str) -> Vec<String> {
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .map(str::to_owned)
+        .collect()
+}
+
+fn matches_words(words: &[String], texts: &[&str]) -> bool {
+    !words.is_empty()
+        && words
+            .iter()
+            .all(|word| texts.iter().any(|text| contains_lower(text, word)))
+}
+
+pub(in crate::settings) fn entry_matches(entry: &Entry, words: &[String]) -> bool {
+    matches_words(
+        words,
+        &[
+            entry.label,
+            entry.hint,
+            entry.more,
+            entry.words,
+            entry.card.title(),
+            entry.card.section().label(),
+            tr(entry.label),
+            tr(entry.hint),
+            tr(entry.more),
+            tr(entry.card.title()),
+        ],
+    )
+}
+
+pub(in crate::settings) fn place_matches(place: &Place, words: &[String]) -> bool {
+    matches_words(
+        words,
+        &[
+            place.label,
+            place.hint,
+            place.words,
+            place.section.label(),
+            tr(place.label),
+            tr(place.hint),
+        ],
+    )
 }
 
 /// Something a page has that isn't a setting with a row in the table: an
@@ -187,22 +261,3 @@ pub const PLACES: &[Place] = &[
         Tab::Create,
     ),
 ];
-
-/// The places a search for `query` finds, each with its place in
-/// [`PLACES`].
-pub fn places(query: &str) -> impl Iterator<Item = (usize, &'static Place)> {
-    let query = query.to_owned();
-    PLACES.iter().enumerate().filter(move |(_, place)| {
-        matches(
-            &query,
-            &[
-                place.label,
-                place.hint,
-                place.words,
-                place.section.label(),
-                tr(place.label),
-                tr(place.hint),
-            ],
-        )
-    })
-}

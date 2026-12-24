@@ -61,13 +61,43 @@ fn host_line(destination: &Destination) -> String {
     }
 }
 
-/// `report(id)` as a tooltip's lines.
+const TIP_CACHE_LIMIT: usize = 256;
+const TIP_CACHE_MAX_ID: usize = 2048;
+
+/// `report(id)` as a tooltip's lines, cached per thread and language.
 fn tip(id: &str) -> Option<String> {
-    let report = report(id)?;
-    let mut lines = vec![report.host];
-    lines.extend(report.address);
-    lines.extend(report.warnings.into_iter().map(|line| format!("⚠ {line}")));
-    Some(lines.join("\n"))
+    use std::{cell::RefCell, collections::HashMap};
+    thread_local! {
+        static CACHE: RefCell<HashMap<String, (usize, Option<String>)>> =
+            RefCell::new(HashMap::new());
+    }
+    let lang = i18n::language().index();
+    let cacheable = id.len() <= TIP_CACHE_MAX_ID;
+    if cacheable
+        && let Some(hit) = CACHE.with_borrow(|cache| {
+            cache
+                .get(id)
+                .filter(|(cached_lang, _)| *cached_lang == lang)
+                .map(|(_, tip)| tip.clone())
+        })
+    {
+        return hit;
+    }
+    let built = report(id).map(|report| {
+        let mut lines = vec![report.host];
+        lines.extend(report.address);
+        lines.extend(report.warnings.into_iter().map(|line| format!("⚠ {line}")));
+        lines.join("\n")
+    });
+    if cacheable {
+        CACHE.with_borrow_mut(|cache| {
+            if cache.len() >= TIP_CACHE_LIMIT {
+                cache.clear();
+            }
+            cache.insert(id.to_owned(), (lang, built.clone()));
+        });
+    }
+    built
 }
 
 /// The tooltip over the link `id` in text at `range`.

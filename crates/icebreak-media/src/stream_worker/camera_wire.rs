@@ -9,7 +9,7 @@
 //! - `g`: forget a camera's decoder. The user id (8 bytes).
 //! - `s`: stop, as the `stop` line every worker is told ends.
 
-use std::io::{Read, Write};
+use std::io::{ErrorKind, IoSlice, Read, Write};
 
 use anyhow::{Context, Result};
 use icebreak_discord_voice_net::{
@@ -25,9 +25,35 @@ const MOST_BYTES: usize = 16 << 20;
 
 /// What the camera worker is told.
 pub(super) enum Told {
-    Frame(VideoFrame),
+    Frame,
     Forget(u64),
     Stop,
+}
+
+fn write_all_vectored(output: &mut dyn Write, mut a: &[u8], mut b: &[u8]) -> std::io::Result<()> {
+    while !a.is_empty() || !b.is_empty() {
+        let written = if a.is_empty() {
+            output.write(b)
+        } else if b.is_empty() {
+            output.write(a)
+        } else {
+            output.write_vectored(&[IoSlice::new(a), IoSlice::new(b)])
+        };
+        match written {
+            Ok(0) => return Err(ErrorKind::WriteZero.into()),
+            Ok(n) => {
+                if n >= a.len() {
+                    b = &b[n - a.len()..];
+                    a = &[];
+                } else {
+                    a = &a[n..];
+                }
+            }
+            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
 }
 
 pub(super) fn write_frame(output: &mut dyn Write, frame: &VideoFrame) -> Result<()> {
@@ -40,8 +66,7 @@ pub(super) fn write_frame(output: &mut dyn Write, frame: &VideoFrame) -> Result<
     header[10] = flags;
     header[11] = frame.orientation.turns;
     header[12..16].copy_from_slice(&length.to_le_bytes());
-    output.write_all(&header)?;
-    output.write_all(&frame.data)?;
+    write_all_vectored(output, &header, &frame.data)?;
     Ok(())
 }
 
@@ -53,8 +78,9 @@ pub(super) fn write_forget(output: &mut dyn Write, user: u64) -> Result<()> {
     Ok(())
 }
 
-/// The next message; [`Told::Stop`] also when the input ends.
-pub(super) fn read(input: &mut dyn Read) -> Result<Told> {
+/// The next message, reusing `frame`'s buffer when [`Told::Frame`] arrives;
+/// [`Told::Stop`] also when the input ends.
+pub(super) fn read_into(input: &mut dyn Read, frame: &mut VideoFrame) -> Result<Told> {
     let mut kind = [0];
     if input.read(&mut kind)? == 0 {
         return Ok(Told::Stop);
@@ -68,18 +94,16 @@ pub(super) fn read(input: &mut dyn Read) -> Result<Told> {
             let codec = Codec::from_payload_type(header[8]).context("an unknown codec")?;
             let length = u32::from_le_bytes(header[11..15].try_into()?) as usize;
             anyhow::ensure!(length <= MOST_BYTES, "a camera frame of {length} bytes");
-            let mut data = vec![0; length];
-            input.read_exact(&mut data)?;
-            Ok(Told::Frame(VideoFrame {
-                user: u64::from_le_bytes(user),
-                codec,
-                data,
-                keyframe: header[9] & 1 != 0,
-                orientation: Orientation {
-                    turns: header[10] & 3,
-                    flip: header[9] & 2 != 0,
-                },
-            }))
+            frame.data.resize(length, 0);
+            input.read_exact(&mut frame.data)?;
+            frame.user = u64::from_le_bytes(user);
+            frame.codec = codec;
+            frame.keyframe = header[9] & 1 != 0;
+            frame.orientation = Orientation {
+                turns: header[10] & 3,
+                flip: header[9] & 2 != 0,
+            };
+            Ok(Told::Frame)
         }
         FORGET => {
             input.read_exact(&mut user)?;
@@ -111,16 +135,33 @@ mod tests {
         write_forget(&mut wire, 77).unwrap();
         wire.extend_from_slice(b"stop\n");
         let mut input = wire.as_slice();
-        let Told::Frame(read_back) = read(&mut input).unwrap() else {
-            panic!("a frame");
+        let mut read_back = VideoFrame {
+            user: 0,
+            codec: Codec::H264,
+            data: Vec::new(),
+            keyframe: false,
+            orientation: Orientation::default(),
         };
+        assert!(matches!(
+            read_into(&mut input, &mut read_back).unwrap(),
+            Told::Frame
+        ));
         assert_eq!(read_back.user, frame.user);
         assert_eq!(read_back.codec, Codec::Av1);
         assert_eq!(read_back.data, frame.data);
         assert!(read_back.keyframe);
         assert_eq!(read_back.orientation, frame.orientation);
-        assert!(matches!(read(&mut input).unwrap(), Told::Forget(77)));
-        assert!(matches!(read(&mut input).unwrap(), Told::Stop));
-        assert!(matches!(read(&mut &[][..]).unwrap(), Told::Stop));
+        assert!(matches!(
+            read_into(&mut input, &mut read_back).unwrap(),
+            Told::Forget(77)
+        ));
+        assert!(matches!(
+            read_into(&mut input, &mut read_back).unwrap(),
+            Told::Stop
+        ));
+        assert!(matches!(
+            read_into(&mut &[][..], &mut read_back).unwrap(),
+            Told::Stop
+        ));
     }
 }

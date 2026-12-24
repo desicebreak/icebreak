@@ -145,8 +145,10 @@ impl Processing {
             }
             self.leveler
                 .process(samples, SAMPLE_RATE, crate::leveling::enabled(), volume);
-            for (sample, value) in block.iter_mut().zip(samples.iter()) {
-                *sample = value.clamp(-32768.0, 32767.0) as i16;
+            if self.preview {
+                for (sample, value) in block.iter_mut().zip(samples.iter()) {
+                    *sample = value.clamp(-32768.0, 32767.0) as i16;
+                }
             }
             for value in samples.iter_mut() {
                 *value /= 32768.0;

@@ -232,6 +232,11 @@ pub struct Application {
     /// when the pictures of the rooms in scope were last asked for: those
     /// rooms are the same until one of them changes.
     pub pictured_rooms: Option<(u64, Navigation, Option<String>)>,
+    /// Weak pointers to each account's `rooms` and `servers` slices last
+    /// merged into `state.rooms` and `state.servers`, so `show_lists` skips
+    /// `sync_list` for lists whose source slices didn't change.
+    pub shown_rooms_ptrs: Vec<std::sync::Weak<[Arc<ChatRoom>]>>,
+    pub shown_servers_ptrs: Vec<std::sync::Weak<[Arc<ChatServer>]>>,
     /// A DM with a friend is starting, to open once it has.
     pub starting_dm: bool,
     /// Its call starts once it opens, as [`SettingsAction::CallPerson`] asks.

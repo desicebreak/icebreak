@@ -8,8 +8,6 @@
 //! native clients run libwebrtc: without it, the server on the other end of a
 //! viewer's path has nothing to measure that path by.
 
-use std::collections::BTreeMap;
-
 use super::*;
 
 /// How often feedback goes out: libwebrtc's default interval.
@@ -20,6 +18,9 @@ const BACK_WINDOW: Duration = Duration::from_millis(500);
 /// The most packets one feedback names, which keeps it within a datagram:
 /// two bytes a packet at worst, plus its chunks.
 const MAX_STATUSES: usize = 400;
+/// Fixed power-of-two ring size for recent transport-wide packet arrivals.
+const RING_LEN: usize = 4096;
+const RING_MASK: usize = RING_LEN - 1;
 /// The reference time's unit, and the deltas'.
 const REFERENCE_US: i64 = 64_000;
 const DELTA_US: i64 = 250;
@@ -107,11 +108,17 @@ fn unwrap(sequence: u16, last: Option<i64>) -> i64 {
 /// that point back, so the next feedback reports it received.
 pub struct Arrivals {
     origin: Instant,
-    arrived: BTreeMap<i64, Instant>,
+    ring: Box<[Option<(i64, Instant)>]>,
+    /// Lowest sequence number still retained in `ring`.
+    oldest: Option<i64>,
     last: Option<i64>,
     /// The first number the next feedback starts from.
     start: Option<i64>,
     count: u8,
+    /// Reusable scratch buffers for building feedback packets.
+    window: Vec<Option<Instant>>,
+    symbols: Vec<u8>,
+    deltas: Vec<u8>,
     /// Packets numbered so far, and feedback packets sent, for the log.
     pub numbered: u64,
     pub sent: u64,
@@ -121,10 +128,14 @@ impl Default for Arrivals {
     fn default() -> Self {
         Self {
             origin: Instant::now(),
-            arrived: BTreeMap::new(),
+            ring: vec![None; RING_LEN].into_boxed_slice(),
+            oldest: None,
             last: None,
             start: None,
             count: 0,
+            window: Vec::with_capacity(MAX_STATUSES),
+            symbols: Vec::with_capacity(MAX_STATUSES),
+            deltas: Vec::with_capacity(MAX_STATUSES * 2),
             numbered: 0,
             sent: 0,
         }
@@ -135,30 +146,47 @@ impl Arrivals {
     /// Takes a packet numbered `sequence` that arrived `at`.
     pub fn arrived(&mut self, sequence: u16, at: Instant) {
         let sequence = unwrap(sequence, self.last);
-        self.last = Some(self.last.map_or(sequence, |last| last.max(sequence)));
+        let highest = self.last.map_or(sequence, |last| last.max(sequence));
+        self.last = Some(highest);
         self.numbered += 1;
+        let min_ring = highest - (RING_LEN as i64 - 1);
+        if let Some(oldest) = self.oldest
+            && oldest < min_ring
+        {
+            self.oldest = Some(min_ring);
+        }
         // Forgetting what is older than the back window, but never what the
         // next feedback still has to report.
-        while let Some((&oldest, &when)) = self.arrived.first_key_value() {
-            if at.saturating_duration_since(when) <= BACK_WINDOW
-                || self.start.is_none_or(|start| oldest >= start)
-            {
-                break;
+        while let Some(oldest) = self.oldest {
+            let slot = (oldest as usize) & RING_MASK;
+            match self.ring[slot] {
+                Some((seq, when)) if seq == oldest => {
+                    if at.saturating_duration_since(when) <= BACK_WINDOW
+                        || self.start.is_none_or(|start| oldest >= start)
+                    {
+                        break;
+                    }
+                    self.ring[slot] = None;
+                }
+                _ => {}
             }
-            self.arrived.pop_first();
+            self.oldest = (oldest < highest).then_some(oldest + 1);
         }
-        if self.start.is_some_and(|start| {
-            sequence < start
-                && (start - sequence > MAX_STATUSES as i64
-                    || self
-                        .arrived
-                        .first_key_value()
-                        .is_none_or(|(&oldest, _)| sequence < oldest))
-        }) {
+        if sequence < min_ring
+            || self.start.is_some_and(|start| {
+                sequence < start
+                    && (start - sequence > MAX_STATUSES as i64
+                        || self.oldest.is_none_or(|oldest| sequence < oldest))
+            })
+        {
             // Older than anything remembered: reported long ago.
             return;
         }
-        self.arrived.entry(sequence).or_insert(at);
+        let slot = (sequence as usize) & RING_MASK;
+        if !matches!(self.ring[slot], Some((seq, _)) if seq == sequence) {
+            self.ring[slot] = Some((sequence, at));
+        }
+        self.oldest = Some(self.oldest.map_or(sequence, |oldest| oldest.min(sequence)));
         match self.start {
             None => self.start = Some(sequence),
             // Late, after a feedback called it lost: report from it again.
@@ -175,18 +203,32 @@ impl Arrivals {
         let (Some(mut start), Some(last)) = (self.start, self.last) else {
             return packets;
         };
+        let min_ring = last - (RING_LEN as i64 - 1);
+        if start < min_ring {
+            start = min_ring;
+        }
         while start <= last {
             let end = (start + MAX_STATUSES as i64 - 1).min(last);
-            let window: Vec<(i64, Option<Instant>)> = (start..=end)
-                .map(|sequence| (sequence, self.arrived.get(&sequence).copied()))
-                .collect();
-            let Some(first) = window.iter().find_map(|&(_, at)| at) else {
+            self.window.clear();
+            let mut first = None;
+            for sequence in start..=end {
+                let slot = (sequence as usize) & RING_MASK;
+                let at = match self.ring[slot] {
+                    Some((seq, at)) if seq == sequence => {
+                        first.get_or_insert(at);
+                        Some(at)
+                    }
+                    _ => None,
+                };
+                self.window.push(at);
+            }
+            let Some(first) = first else {
                 // Nothing in this stretch arrived, and a feedback starts from
                 // an arrival: the sender hears nothing of these.
                 start = end + 1;
                 continue;
             };
-            packets.push(self.build(sender, media, start as u16, first, &window));
+            packets.push(self.build(sender, media, start as u16, first));
             start = end + 1;
         }
         self.start = Some(start);
@@ -194,22 +236,16 @@ impl Arrivals {
         packets
     }
 
-    fn build(
-        &mut self,
-        sender: u32,
-        media: u32,
-        base: u16,
-        first: Instant,
-        window: &[(i64, Option<Instant>)],
-    ) -> Vec<u8> {
-        let micros = |at: Instant| at.saturating_duration_since(self.origin).as_micros() as i64;
+    fn build(&mut self, sender: u32, media: u32, base: u16, first: Instant) -> Vec<u8> {
+        let origin = self.origin;
+        let micros = |at: Instant| at.saturating_duration_since(origin).as_micros() as i64;
         let reference = micros(first) / REFERENCE_US;
         let mut previous = reference * REFERENCE_US;
-        let mut symbols = Vec::with_capacity(window.len());
-        let mut deltas = Vec::with_capacity(window.len() * 2);
-        for &(_, at) in window {
+        self.symbols.clear();
+        self.deltas.clear();
+        for &at in &self.window {
             let Some(at) = at else {
-                symbols.push(0u8);
+                self.symbols.push(0u8);
                 continue;
             };
             // In 250 us ticks, from the packet before; libwebrtc rounds.
@@ -218,25 +254,24 @@ impl Arrivals {
             let ticks = ticks.clamp(i64::from(i16::MIN), i64::from(i16::MAX));
             previous += ticks * DELTA_US;
             if (0..=255).contains(&ticks) {
-                symbols.push(1);
-                deltas.push(ticks as u8);
+                self.symbols.push(1);
+                self.deltas.push(ticks as u8);
             } else {
-                symbols.push(2);
-                deltas.extend_from_slice(&(ticks as i16).to_be_bytes());
+                self.symbols.push(2);
+                self.deltas.extend_from_slice(&(ticks as i16).to_be_bytes());
             }
         }
-        let mut packet = vec![0x8f, 205, 0, 0];
+        let mut packet = Vec::with_capacity(20 + self.symbols.len() + self.deltas.len() + 4);
+        packet.extend_from_slice(&[0x8f, 205, 0, 0]);
         packet.extend_from_slice(&sender.to_be_bytes());
         packet.extend_from_slice(&media.to_be_bytes());
         packet.extend_from_slice(&base.to_be_bytes());
-        packet.extend_from_slice(&(symbols.len() as u16).to_be_bytes());
+        packet.extend_from_slice(&(self.symbols.len() as u16).to_be_bytes());
         let reference = (reference & 0x00ff_ffff) as u32;
         packet.extend_from_slice(&(reference << 8 | u32::from(self.count)).to_be_bytes());
         self.count = self.count.wrapping_add(1);
-        for chunk in chunks(&symbols) {
-            packet.extend_from_slice(&chunk.to_be_bytes());
-        }
-        packet.extend_from_slice(&deltas);
+        write_chunks(&self.symbols, &mut packet);
+        packet.extend_from_slice(&self.deltas);
         // Padded to a word, the last byte counting the padding, as libwebrtc
         // pads it.
         let padding = (4 - packet.len() % 4) % 4;
@@ -254,8 +289,7 @@ impl Arrivals {
 /// Packet status chunks for `symbols` (0 not received, 1 a small delta, 2 a
 /// large one): a run of one symbol as a run length, else 14 one-bit or 7
 /// two-bit symbols at once.
-fn chunks(symbols: &[u8]) -> Vec<u16> {
-    let mut chunks = vec![];
+fn write_chunks(symbols: &[u8], packet: &mut Vec<u8>) {
     let mut at = 0;
     while at < symbols.len() {
         let symbol = symbols[at];
@@ -265,27 +299,27 @@ fn chunks(symbols: &[u8]) -> Vec<u16> {
             .take_while(|&&next| next == symbol)
             .count();
         let ahead = &symbols[at..(at + 14).min(symbols.len())];
-        if run >= 14 || run == symbols.len() - at {
-            chunks.push(u16::from(symbol) << 13 | run as u16);
+        let chunk = if run >= 14 || run == symbols.len() - at {
             at += run;
+            u16::from(symbol) << 13 | run as u16
         } else if ahead.iter().all(|&symbol| symbol < 2) {
             let mut chunk = 0x8000u16;
             for (index, &symbol) in ahead.iter().enumerate() {
                 chunk |= u16::from(symbol) << (13 - index);
             }
-            chunks.push(chunk);
             at += ahead.len();
+            chunk
         } else {
             let ahead = &symbols[at..(at + 7).min(symbols.len())];
             let mut chunk = 0xc000u16;
             for (index, &symbol) in ahead.iter().enumerate() {
                 chunk |= u16::from(symbol) << (12 - index * 2);
             }
-            chunks.push(chunk);
             at += ahead.len();
-        }
+            chunk
+        };
+        packet.extend_from_slice(&chunk.to_be_bytes());
     }
-    chunks
 }
 
 /// One transport-wide feedback packet, read: about `media`'s path, each

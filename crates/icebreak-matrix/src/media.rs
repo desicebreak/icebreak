@@ -65,14 +65,20 @@ pub(crate) async fn content(
     let content = match source {
         MediaSource::Plain(_) => data,
         MediaSource::Encrypted(file) => {
-            let mut content = Vec::with_capacity(data.len());
-            decrypt(std::io::Cursor::new(data), file, &mut content)?;
-            content
+            let file = file.clone();
+            tokio::task::spawn_blocking(move || -> Result<Vec<u8>, Failed> {
+                let mut content = Vec::with_capacity(data.len());
+                decrypt(std::io::Cursor::new(data), &file, &mut content)?;
+                Ok(content)
+            })
+            .await
+            .map_err(|_| Failed::Decrypt)??
         }
     };
+    let cached = content.clone();
     if let Ok(store) = client.media_store().lock().await {
         let _ = store
-            .add_media_content(&request, content.clone(), IgnoreMediaRetentionPolicy::No)
+            .add_media_content(&request, cached, IgnoreMediaRetentionPolicy::No)
             .await;
     }
     Ok(content)

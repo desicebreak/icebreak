@@ -18,8 +18,16 @@ fn sfnt_has_color_table(r: &mut impl std::io::Read) -> bool {
     if num_tables == 0 || num_tables > 1024 {
         return false;
     }
-    let mut records = vec![0u8; num_tables * 16];
-    if r.read_exact(&mut records).is_err() {
+    let byte_len = num_tables * 16;
+    let mut stack = [0u8; 32 * 16];
+    let mut heap;
+    let records: &mut [u8] = if byte_len <= stack.len() {
+        &mut stack[..byte_len]
+    } else {
+        heap = vec![0u8; byte_len];
+        &mut heap
+    };
+    if r.read_exact(records).is_err() {
         return false;
     }
     records.as_chunks::<16>().0.iter().any(|rec| COLOR_TABLES.iter().any(|tag| &rec[..4] == tag))

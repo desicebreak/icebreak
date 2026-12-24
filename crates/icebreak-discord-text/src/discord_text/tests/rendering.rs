@@ -145,7 +145,10 @@ fn missed_events_drop_a_closed_timeline_but_not_its_sends() {
     channels.close();
     channels.missed();
     let reopened = channels.reopen("discord:10:11").unwrap();
-    assert!(!reopened.loaded && ids(&reopened).is_empty());
+    assert!(
+        reopened.loaded && !reopened.synced && ids(&reopened) == [1, 2, 3],
+        "kept messages stay visible while refreshing"
+    );
     assert_eq!(
         reopened.pending.len(),
         1,

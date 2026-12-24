@@ -215,17 +215,15 @@ impl WindowDesktop for Window {
                 crate::speech::read_aloud(self, order);
             }
         }
+        self.sync_taskbar();
         if let Some(tray) = &self.around.tray {
-            let shown = (
-                self.desktop_unread(1) > 0,
-                self.client.state().voice.active(),
-            );
+            let unread = self.around.taskbar.is_some_and(|(_, count)| count > 0);
+            let shown = (unread, self.client.state().voice.active());
             if self.around.tray_shown != Some(shown) {
                 self.around.tray_shown = Some(shown);
                 tray.show(shown.0, shown.1);
             }
         }
-        self.sync_taskbar();
         self.open_pending_link();
         self.open_waiting();
     }

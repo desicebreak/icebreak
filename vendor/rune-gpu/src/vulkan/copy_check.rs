@@ -269,6 +269,158 @@ pub(crate) fn build_buf_img_copy_checked(
     }))
 }
 
+/// Exact packed-staging layout computed for a `Queue::write_texture` upload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct WriteTexturePlan {
+    pub(crate) min_row_bytes: u64,
+    pub(crate) src_row_stride: u64,
+    pub(crate) copy_blocks_h: u64,
+    pub(crate) src_slice_stride: u64,
+    pub(crate) slices: u64,
+    pub(crate) required_src_bytes: u64,
+    pub(crate) packed_bytes: u64,
+    pub(crate) is_tightly_packed: bool,
+}
+
+/// Validates a host-to-texture `write_texture` upload and computes the exact tightly packed
+/// staging byte count so sub-rect uploads out of a strided full-frame buffer only allocate and
+/// copy the active rectangle's rows instead of the entire source slice.
+///
+/// Returns `Ok(None)` when any extent dimension is zero after validating texture/layout metadata.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn plan_write_texture_upload(
+    src_len: u64,
+    bytes_per_row: u32,
+    rows_per_image: u32,
+    tex: CopyTextureMeta,
+    mip_level: u32,
+    origin: Origin3d,
+    extent: Extent3d,
+    aspect: TextureAspect,
+) -> Result<Option<WriteTexturePlan>, VulkanError> {
+    if tex.sample_count != 1 {
+        return Err(VulkanError::InvalidArgument(
+            "cannot copy between a buffer and a multisampled texture",
+        ));
+    }
+    if tex.size.width == 0 || tex.size.height == 0 || tex.size.depth_or_array_layers == 0 {
+        return Err(VulkanError::InvalidArgument("copy texture dimensions must be non-zero"));
+    }
+    let format = tex.format;
+    let block_bytes = validate_copy_aspect(format, aspect)?;
+    if mip_level >= tex.mip_level_count {
+        return Err(VulkanError::InvalidArgument("copy mip_level out of bounds"));
+    }
+    let is_3d = tex.dimension == TextureDimension::D3;
+    let (mip_w, mip_h, mip_d) = mip_level_extent(tex.size, mip_level, tex.dimension);
+    let (plane_w, plane_h) = plane_mip_extent(format, aspect, mip_w, mip_h)?;
+    let (bw, bh) = format.block_dimensions();
+    let logical_w = u64::from(plane_w);
+    let logical_h = u64::from(plane_h);
+    let physical_w = logical_w.next_multiple_of(u64::from(bw));
+    let physical_h = logical_h.next_multiple_of(u64::from(bh));
+    let z_limit = u64::from(if is_3d { mip_d } else { tex.array_layer_count });
+    let end_x = u64::from(origin.x) + u64::from(extent.width);
+    let end_y = u64::from(origin.y) + u64::from(extent.height);
+    let end_z = u64::from(origin.z) + u64::from(extent.depth_or_array_layers);
+    if end_x > physical_w || end_y > physical_h || end_z > z_limit {
+        return Err(VulkanError::InvalidArgument("copy texture extent out of bounds"));
+    }
+    if !origin.x.is_multiple_of(bw)
+        || !origin.y.is_multiple_of(bh)
+        || (!extent.width.is_multiple_of(bw) && end_x != logical_w)
+        || (!extent.height.is_multiple_of(bh) && end_y != logical_h)
+    {
+        return Err(VulkanError::InvalidArgument(
+            "copy origin or extent is not aligned to texture block dimensions",
+        ));
+    }
+    let copy_blocks_w = u64::from(extent.width.div_ceil(bw));
+    let copy_blocks_h = u64::from(extent.height.div_ceil(bh));
+    let min_row_bytes = copy_blocks_w
+        .checked_mul(u64::from(block_bytes))
+        .ok_or(VulkanError::InvalidArgument("copy row byte size overflowed"))?;
+    let _ = checked_texel_row_length(bytes_per_row, block_bytes, bw)?;
+    let src_row_stride = if bytes_per_row == 0 {
+        min_row_bytes
+    } else if u64::from(bytes_per_row) < min_row_bytes {
+        return Err(VulkanError::InvalidArgument("invalid bytes_per_row for texture format"));
+    } else {
+        u64::from(bytes_per_row)
+    };
+    let img_rows_blocks = if rows_per_image == 0 {
+        copy_blocks_h
+    } else if u64::from(rows_per_image) < copy_blocks_h {
+        return Err(VulkanError::InvalidArgument(
+            "rows_per_image is smaller than copy height in blocks",
+        ));
+    } else {
+        let _ = rows_per_image
+            .checked_mul(bh)
+            .ok_or(VulkanError::InvalidArgument("rows_per_image overflowed"))?;
+        u64::from(rows_per_image)
+    };
+    if extent.width == 0 || extent.height == 0 || extent.depth_or_array_layers == 0 {
+        return Ok(None);
+    }
+    let slices = u64::from(extent.depth_or_array_layers);
+    let src_slice_stride = img_rows_blocks
+        .checked_mul(src_row_stride)
+        .ok_or(VulkanError::InvalidArgument("buffer copy range overflowed"))?;
+    let last_slice_bytes = (copy_blocks_h - 1)
+        .checked_mul(src_row_stride)
+        .and_then(|v| v.checked_add(min_row_bytes))
+        .ok_or(VulkanError::InvalidArgument("buffer copy range overflowed"))?;
+    let required_src_bytes = if slices == 1 {
+        last_slice_bytes
+    } else {
+        (slices - 1)
+            .checked_mul(src_slice_stride)
+            .and_then(|v| v.checked_add(last_slice_bytes))
+            .ok_or(VulkanError::InvalidArgument("buffer copy range overflowed"))?
+    };
+    validate_buffer_span(src_len, 0, required_src_bytes)?;
+    let packed_bytes = min_row_bytes
+        .checked_mul(copy_blocks_h)
+        .and_then(|v| v.checked_mul(slices))
+        .ok_or(VulkanError::InvalidArgument("packed upload size overflowed"))?;
+    let is_tightly_packed =
+        src_row_stride == min_row_bytes && (slices == 1 || img_rows_blocks == copy_blocks_h);
+    Ok(Some(WriteTexturePlan {
+        min_row_bytes,
+        src_row_stride,
+        copy_blocks_h,
+        src_slice_stride,
+        slices,
+        required_src_bytes,
+        packed_bytes,
+        is_tightly_packed,
+    }))
+}
+
+/// Copies the active sub-rectangle rows from `src` into tightly packed staging memory `dst`.
+pub(crate) fn pack_write_texture_data(dst: &mut [u8], src: &[u8], plan: &WriteTexturePlan) {
+    if plan.is_tightly_packed {
+        let len = plan.packed_bytes as usize;
+        dst[..len].copy_from_slice(&src[..len]);
+        return;
+    }
+    let row_len = plan.min_row_bytes as usize;
+    let row_stride = plan.src_row_stride as usize;
+    let slice_stride = plan.src_slice_stride as usize;
+    let rows = plan.copy_blocks_h as usize;
+    let slices = plan.slices as usize;
+    let mut dst_off = 0usize;
+    for s in 0..slices {
+        let slice_base = s * slice_stride;
+        for r in 0..rows {
+            let src_off = slice_base + r * row_stride;
+            dst[dst_off..dst_off + row_len].copy_from_slice(&src[src_off..src_off + row_len]);
+            dst_off += row_len;
+        }
+    }
+}
+
 /// Maximum number of consecutive independent buffer copies tracked before flushing conservatively.
 pub(crate) const MAX_PENDING_SPANS: usize = 32;
 

@@ -45,24 +45,20 @@ pub(super) enum Job {
     },
     DecorateMember {
         member: String,
-        request: serde_json::Value,
+        request: icebreak_plugin_api::message::DecorateMemberRequest,
     },
     Input {
         input: icebreak_plugin_api::message::InputEvent,
     },
     Decorate {
         message: String,
-        request: serde_json::Value,
+        request: icebreak_plugin_api::message::DecorateRequest,
     },
     Identity {
-        person: String,
-        server: Option<String>,
-        request: serde_json::Value,
+        request: icebreak_plugin_api::identity::IdentityRequest,
     },
     CodeBlock {
-        block: String,
-        text: String,
-        request: serde_json::Value,
+        request: icebreak_plugin_api::code::CodeBlockRequest,
     },
     /// Answers to the guest's host calls, in the order the parent sent them.
     Return {

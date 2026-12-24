@@ -279,15 +279,12 @@ impl SurfaceImporter {
             #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows"))]
             Ok(ImportResult::Deferred(step)) => {
                 self.deferred.watch(key, surface.clone(), &frame, step);
-                if let Some(entry) = self.cache.get_mut(&key) {
-                    entry.direct = true;
-                    entry.last_direct_gen = current_gen;
-                    let (imported, prev_rev) = (entry.imported.clone(), entry.revision);
-                    self.record_pending(&imported);
-                    Ok(Some(ImportedSurface { imported, mirrored, revision: prev_rev }))
-                } else {
-                    Ok(None)
-                }
+                self.reuse_deferred(key, current_gen, mirrored)
+            }
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            Ok(ImportResult::DeferredFd(fd)) => {
+                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
+                self.reuse_deferred(key, current_gen, mirrored)
             }
             Err(e) => {
                 #[cfg(all(not(target_arch = "wasm32"), any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows", test)))]
@@ -346,6 +343,11 @@ impl SurfaceImporter {
             #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows"))]
             Ok(ImportResult::Deferred(step)) => {
                 self.deferred.watch(key, surface.clone(), &frame, step);
+                Ok(self.cache.get(&key).map(|e| e.imported.clone()))
+            }
+            #[cfg(any(target_os = "linux", target_os = "android"))]
+            Ok(ImportResult::DeferredFd(fd)) => {
+                self.deferred.watch_fd(key, surface.clone(), &frame, fd);
                 Ok(self.cache.get(&key).map(|e| e.imported.clone()))
             }
             Err(e) => {
@@ -579,5 +581,17 @@ impl SurfaceImporter {
         } else {
             self.completion.wake();
         }
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows"))]
+    fn reuse_deferred(&mut self, key: usize, current_gen: u64, mirrored: bool) -> Result<Option<ImportedSurface>, String> {
+        let Some(entry) = self.cache.get_mut(&key) else {
+            return Ok(None);
+        };
+        entry.direct = true;
+        entry.last_direct_gen = current_gen;
+        let (imported, revision) = (entry.imported.clone(), entry.revision);
+        self.record_pending(&imported);
+        Ok(Some(ImportedSurface { imported, mirrored, revision }))
     }
 }

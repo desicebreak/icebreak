@@ -255,17 +255,19 @@ struct SlotEntry<K, V> {
 pub(crate) struct ExternalSlotRing<K, V> {
     max_entries: usize,
     max_bytes: u64,
+    total_bytes: u64,
     entries: Vec<SlotEntry<K, V>>,
 }
 
 impl<K, V: Clone> ExternalSlotRing<K, V> {
     pub(crate) fn with_budget(max_entries: usize, max_bytes: u64) -> Self {
-        Self { max_entries: max_entries.max(1), max_bytes, entries: Vec::new() }
+        Self { max_entries: max_entries.max(1), max_bytes, total_bytes: 0, entries: Vec::new() }
     }
 
     #[cfg_attr(not(any(target_os = "android", test)), allow(dead_code))]
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
+        self.total_bytes = 0;
     }
 
     /// Drops entries whose key fails `keep_key` and that have no active lease. Returns `true` when
@@ -273,12 +275,20 @@ impl<K, V: Clone> ExternalSlotRing<K, V> {
     #[cfg_attr(not(any(target_os = "linux", test)), allow(dead_code))]
     pub(crate) fn retain_live(&mut self, mut keep_key: impl FnMut(&K) -> bool) -> bool {
         let before = self.entries.len();
-        self.entries.retain(|e| keep_key(&e.key) || e.in_use.strong_count() > 0);
+        let total = &mut self.total_bytes;
+        self.entries.retain(|e| {
+            let keep = keep_key(&e.key) || e.in_use.strong_count() > 0;
+            if !keep {
+                *total = total.saturating_sub(e.bytes);
+            }
+            keep
+        });
         self.entries.len() < before
     }
 
+    #[inline]
     fn total_bytes(&self) -> u64 {
-        self.entries.iter().fold(0u64, |acc, e| acc.saturating_add(e.bytes))
+        self.total_bytes
     }
 
     /// Probes the ring for an entry whose key matches `matches_key` and whose value satisfies
@@ -296,11 +306,19 @@ impl<K, V: Clone> ExternalSlotRing<K, V> {
         if self.entries[idx].in_use.strong_count() > 0 {
             return CacheLookup::InUse;
         }
-        let mut entry = self.entries.remove(idx);
-        if !predicate(&entry.value) {
+        if !predicate(&self.entries[idx].value) {
+            let removed = self.entries.remove(idx);
+            self.total_bytes = self.total_bytes.saturating_sub(removed.bytes);
             return CacheLookup::Miss;
         }
         let lease = Arc::new(());
+        let last = self.entries.len() - 1;
+        if idx == last {
+            let entry = &mut self.entries[idx];
+            entry.in_use = Arc::downgrade(&lease);
+            return CacheLookup::Hit { value: entry.value.clone(), lease };
+        }
+        let mut entry = self.entries.remove(idx);
         entry.in_use = Arc::downgrade(&lease);
         let value = entry.value.clone();
         self.entries.push(entry);
@@ -316,9 +334,11 @@ impl<K, V: Clone> ExternalSlotRing<K, V> {
             || (!self.entries.is_empty() && self.total_bytes().saturating_add(bytes) > self.max_bytes)
         {
             let idle_idx = self.entries.iter().position(|e| e.in_use.strong_count() == 0)?;
-            self.entries.remove(idle_idx);
+            let evicted = self.entries.remove(idle_idx);
+            self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes);
         }
         let lease = Arc::new(());
+        self.total_bytes = self.total_bytes.saturating_add(bytes);
         self.entries.push(SlotEntry { key, bytes, value, in_use: Arc::downgrade(&lease) });
         Some(lease)
     }

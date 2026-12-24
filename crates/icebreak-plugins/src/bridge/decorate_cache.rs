@@ -10,8 +10,10 @@
 //! here, and handed to the interface the way a fresh answer is, because the
 //! interface keeps fewer decorations than this does and may have let one go.
 
+use std::borrow::Borrow;
 use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use icebreak_plugin_api::PluginId;
@@ -29,10 +31,71 @@ pub(crate) const DECORATE_CACHE: usize = 2048;
 pub(crate) const ASK_AGAIN: Duration = Duration::from_secs(2);
 
 /// Where one answer is filed.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug)]
 struct Key {
-    plugin: PluginId,
-    message: String,
+    plugin: Arc<str>,
+    message: Arc<str>,
+}
+
+trait KeyView {
+    fn plugin(&self) -> &str;
+    fn message(&self) -> &str;
+}
+
+impl KeyView for Key {
+    fn plugin(&self) -> &str {
+        &self.plugin
+    }
+
+    fn message(&self) -> &str {
+        &self.message
+    }
+}
+
+impl KeyView for (&str, &str) {
+    fn plugin(&self) -> &str {
+        self.0
+    }
+
+    fn message(&self) -> &str {
+        self.1
+    }
+}
+
+impl PartialEq for Key {
+    fn eq(&self, other: &Self) -> bool {
+        self.plugin() == other.plugin() && self.message() == other.message()
+    }
+}
+
+impl Eq for Key {}
+
+impl Hash for Key {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.plugin().hash(state);
+        self.message().hash(state);
+    }
+}
+
+impl<'a> PartialEq for dyn KeyView + 'a {
+    fn eq(&self, other: &Self) -> bool {
+        self.plugin() == other.plugin() && self.message() == other.message()
+    }
+}
+
+impl<'a> Eq for dyn KeyView + 'a {}
+
+impl<'a> Hash for dyn KeyView + 'a {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.plugin().hash(state);
+        self.message().hash(state);
+    }
+}
+
+impl<'a> Borrow<dyn KeyView + 'a> for Key {
+    fn borrow(&self) -> &(dyn KeyView + 'a) {
+        self
+    }
 }
 
 /// One answer, or the question still out.
@@ -47,6 +110,8 @@ struct Kept {
     answer: Option<Option<slots::Output>>,
     /// When it was asked.
     asked: Instant,
+    /// Monotonic generation matching the newest entry in `order`.
+    generation: u64,
 }
 
 /// What a pass over the rows on screen should do about one (plugin, row).
@@ -63,9 +128,10 @@ pub(crate) enum Look {
 #[derive(Debug, Default)]
 pub(crate) struct DecorateCache {
     kept: HashMap<Key, Kept>,
-    /// Oldest first; a key may appear more than once, and only its last place
-    /// counts, which keeps a lookup from walking the queue.
-    order: VecDeque<Key>,
+    /// Oldest first; an entry is current only when its generation matches `Kept::generation`.
+    order: VecDeque<(Key, u64)>,
+    /// Next generation number assigned on lookup.
+    next_gen: u64,
     /// How many plugin calls the cache saved, for the measurements.
     pub(crate) hits: u64,
     /// The rows each plugin's last answer drew something on, which an empty
@@ -98,26 +164,42 @@ impl DecorateCache {
     /// What to do about `plugin` and `row`, and the question filed as asked
     /// when the answer is to ask.
     pub(crate) fn look(&mut self, plugin: &PluginId, version: u64, row: &DecorateRequest) -> Look {
-        let key = Key {
-            plugin: plugin.clone(),
-            message: row.message.clone(),
-        };
+        let view = (plugin.as_str(), row.message.as_str());
+        let lookup: &dyn KeyView = &view;
         let body = body_key(row);
-        let look = match self.kept.get(&key) {
+        let generation = self.next_gen;
+        self.next_gen = self.next_gen.wrapping_add(1);
+        let (key, look) = match self.kept.get_mut(lookup) {
             Some(kept)
                 if kept.version == version
                     && kept.body == body
                     && (kept.answer.is_some() || kept.asked.elapsed() < ASK_AGAIN) =>
             {
-                match &kept.answer {
+                kept.generation = generation;
+                let look = match &kept.answer {
                     None => Look::Waiting,
                     Some(answer) => {
                         self.hits += 1;
                         Look::Answered(answer.clone().map(Box::new))
                     }
-                }
+                };
+                let key = self.kept.get_key_value(lookup).map(|(key, _)| key.clone());
+                (key, look)
             }
-            _ => {
+            Some(kept) => {
+                kept.version = version;
+                kept.body = body;
+                kept.answer = None;
+                kept.asked = Instant::now();
+                kept.generation = generation;
+                let key = self.kept.get_key_value(lookup).map(|(key, _)| key.clone());
+                (key, Look::Ask)
+            }
+            None => {
+                let key = Key {
+                    plugin: Arc::from(plugin.as_str()),
+                    message: Arc::from(row.message.as_str()),
+                };
                 self.kept.insert(
                     key.clone(),
                     Kept {
@@ -125,12 +207,15 @@ impl DecorateCache {
                         body,
                         answer: None,
                         asked: Instant::now(),
+                        generation,
                     },
                 );
-                Look::Ask
+                (Some(key), Look::Ask)
             }
         };
-        self.order.push_back(key);
+        if let Some(key) = key {
+            self.order.push_back((key, generation));
+        }
         self.trim();
         look
     }
@@ -144,11 +229,9 @@ impl DecorateCache {
         message: &str,
         answer: Option<slots::Output>,
     ) {
-        let key = Key {
-            plugin: plugin.clone(),
-            message: message.to_owned(),
-        };
-        if let Some(kept) = self.kept.get_mut(&key) {
+        let view = (plugin.as_str(), message);
+        let lookup: &dyn KeyView = &view;
+        if let Some(kept) = self.kept.get_mut(lookup) {
             kept.answer = Some(answer);
         }
     }
@@ -156,24 +239,30 @@ impl DecorateCache {
     /// Notes whether `plugin`'s answer for `message` drew anything, and says
     /// whether it drew there before: an empty answer then takes that back.
     pub(crate) fn drew(&mut self, plugin: &PluginId, message: &str, drawn: bool) -> bool {
-        let key = Key {
-            plugin: plugin.clone(),
-            message: message.to_owned(),
-        };
+        let view = (plugin.as_str(), message);
+        let lookup: &dyn KeyView = &view;
         if drawn {
+            if self.drawn.contains(lookup) {
+                return true;
+            }
             if self.drawn.len() >= DRAWN {
                 self.drawn.clear();
             }
-            !self.drawn.insert(key)
+            self.drawn.insert(Key {
+                plugin: Arc::from(plugin.as_str()),
+                message: Arc::from(message),
+            });
+            false
         } else {
-            self.drawn.remove(&key)
+            self.drawn.remove(lookup)
         }
     }
 
     /// Forgets every answer of one plugin: its settings changed, or it went.
     pub(crate) fn forget(&mut self, plugin: &PluginId) {
-        self.kept.retain(|key, _| &key.plugin != plugin);
-        self.order.retain(|key| &key.plugin != plugin);
+        let plugin = plugin.as_str();
+        self.kept.retain(|key, _| key.plugin() != plugin);
+        self.order.retain(|(key, _)| key.plugin() != plugin);
     }
 
     /// How many answers are kept.
@@ -182,24 +271,24 @@ impl DecorateCache {
     }
 
     fn trim(&mut self) {
-        // The queue holds a key once per look, so it is compacted when it has
-        // grown well past what it orders.
+        // Stale queue entries carry an older generation than the map entry;
+        // compact in place when the queue grows well past the cache size.
         if self.order.len() > DECORATE_CACHE * 4 {
-            let mut seen = std::collections::HashSet::new();
-            let mut compact: VecDeque<Key> = VecDeque::with_capacity(self.kept.len());
-            for key in self.order.drain(..).rev() {
-                if seen.insert(key.clone()) {
-                    compact.push_front(key);
-                }
-            }
-            self.order = compact;
+            let kept = &self.kept;
+            self.order.retain(|(key, generation)| {
+                kept.get(key)
+                    .is_some_and(|entry| entry.generation == *generation)
+            });
         }
         while self.kept.len() > DECORATE_CACHE {
-            let Some(oldest) = self.order.pop_front() else {
+            let Some((oldest, generation)) = self.order.pop_front() else {
                 break;
             };
-            // Only its last place in the queue counts.
-            if !self.order.contains(&oldest) {
+            if self
+                .kept
+                .get(&oldest)
+                .is_some_and(|entry| entry.generation == generation)
+            {
                 self.kept.remove(&oldest);
             }
         }

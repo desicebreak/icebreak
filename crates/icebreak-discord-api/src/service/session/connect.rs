@@ -61,10 +61,16 @@ impl Session<'_> {
                     self.mutes_changed();
                     Ok(())
                 }
-                () = self.shared.lists.went_stale(), if self.shared.lists.unsent() => {
-                    // The list on screen went stale without Discord sending it.
-                    self.shared.lists.refresh(&mut self.gateway).await
-                }
+                tick = self.shared.lists.next_timer(), if self.shared.lists.has_timer() => match tick {
+                    ListTick::Flush => {
+                        self.shared.lists.flush(&self.tracker);
+                        Ok(())
+                    }
+                    ListTick::Stale => {
+                        // The list on screen went stale without Discord sending it.
+                        self.shared.lists.refresh(&mut self.gateway).await
+                    }
+                },
                 Some(found) = self.previews.1.recv() => {
                     if self.tracker.put_previews(&found) {
                         self.publisher.changed();
@@ -355,11 +361,9 @@ impl Session<'_> {
                     users.retain(|user| names.change_member_role(&guild, user, &role, add));
                 }
                 if !users.is_empty() {
-                    self.shared.lists.members_changed(
-                        &self.tracker,
-                        &guild,
-                        users.iter().map(String::as_str),
-                    );
+                    self.shared
+                        .lists
+                        .members_changed(&guild, users.iter().map(String::as_str));
                     let _ = self.shared.live.send(Live::Names);
                 }
                 Ok(())

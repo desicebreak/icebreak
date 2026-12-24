@@ -65,11 +65,22 @@ pub struct FamilyCoverage {
     resolved: usize,
     faces: Vec<(Blob, CharmapIndex)>,
     attributes: Attributes,
+    hit_ring: [char; 4],
+    hit_len: u8,
+    hit_next: u8,
 }
 
 impl FamilyCoverage {
     pub fn from_ids(ids: impl Into<Rc<[FamilyId]>>, attributes: Attributes) -> Self {
-        Self { ids: ids.into(), resolved: 0, faces: Vec::new(), attributes }
+        Self {
+            ids: ids.into(),
+            resolved: 0,
+            faces: Vec::new(),
+            attributes,
+            hit_ring: ['\0'; 4],
+            hit_len: 0,
+            hit_next: 0,
+        }
     }
 
     pub fn from_names<'a>(
@@ -83,18 +94,37 @@ impl FamilyCoverage {
         Self::from_ids(ids, attributes)
     }
 
+    #[inline]
+    fn record_hit(&mut self, ch: char) {
+        let len = self.hit_len as usize;
+        if len < self.hit_ring.len() {
+            self.hit_ring[len] = ch;
+            self.hit_len += 1;
+        } else {
+            let idx = self.hit_next as usize;
+            self.hit_ring[idx] = ch;
+            self.hit_next = ((idx + 1) & 3) as u8;
+        }
+    }
+
     pub fn covers(&mut self, fonts: &Collection, ch: char) -> bool {
+        if self.hit_ring[..self.hit_len as usize].contains(&ch) {
+            return true;
+        }
         if faces_cover(&self.faces, ch) {
+            self.record_hit(ch);
             return true;
         }
         while self.resolved < self.ids.len() {
             let id = self.ids[self.resolved];
             self.resolved += 1;
             let start = self.faces.len();
-            for face in fonts.matching_faces(id, self.attributes) {
+            let _cf = fonts.for_each_matching_face(id, self.attributes, |face| {
                 self.faces.push((face.blob().clone(), face.charmap_index()));
-            }
+                std::ops::ControlFlow::<()>::Continue(())
+            });
             if faces_cover(&self.faces[start..], ch) {
+                self.record_hit(ch);
                 return true;
             }
         }
@@ -148,6 +178,40 @@ fn set_active_family_ids(
     }
 }
 
+fn get_active_explicit_family_ids(
+    cache: &ActiveFamilyIdCache,
+    family: rune_core::tok::Family,
+    mono_span: bool,
+) -> Option<Rc<[FamilyId]>> {
+    if mono_span {
+        return cache.mono_explicit_ids();
+    }
+    match family {
+        rune_core::tok::Family::Sans => cache.sans_explicit_ids(),
+        rune_core::tok::Family::Mono => cache.mono_explicit_ids(),
+        rune_core::tok::Family::SystemMono => cache.system_mono_explicit_ids(),
+        rune_core::tok::Family::Named(list) => cache.named_explicit_ids(list),
+    }
+}
+
+fn set_active_explicit_family_ids(
+    cache: &mut ActiveFamilyIdCache,
+    family: rune_core::tok::Family,
+    mono_span: bool,
+    ids: Rc<[FamilyId]>,
+) {
+    if mono_span {
+        cache.set_mono_explicit_ids(ids);
+        return;
+    }
+    match family {
+        rune_core::tok::Family::Sans => cache.set_sans_explicit_ids(ids),
+        rune_core::tok::Family::Mono => cache.set_mono_explicit_ids(ids),
+        rune_core::tok::Family::SystemMono => cache.set_system_mono_explicit_ids(ids),
+        rune_core::tok::Family::Named(list) => cache.set_named_explicit_ids(list, ids),
+    }
+}
+
 impl FontState {
     /// Whether family `id`'s default (or first) face carries a colour glyph table (`COLR`, `CBDT`
     /// or `sbix`), cached per `FamilyId` and read through `source_cache`.
@@ -170,28 +234,44 @@ impl FontState {
         is_color
     }
 
+    /// Cached named-only `FamilyId`s resolved from `family_list(slot.0/slot.1, system, slot.0)`.
+    pub(crate) fn slot_named_family_ids(&mut self, slot: (&str, &str), mono: bool) -> Rc<[FamilyId]> {
+        self.sync_active_ids(slot);
+        if let Some(cached) = self.active_ids.slot_named_ids(mono) {
+            return cached;
+        }
+        let primary = if mono { slot.1 } else { slot.0 };
+        let system = self.system_mono.as_deref().unwrap_or_default();
+        let list = family_list(primary, system, slot.0);
+        let mut ids = Vec::new();
+        let names = list.iter().filter_map(|entry| match entry {
+            FontFamilyName::Named(name) => Some(&**name),
+            FontFamilyName::Generic(_) => None,
+        });
+        push_named_ids(&self.fonts, &self.family_aliases, names, &mut ids);
+        let rc: Rc<[FamilyId]> = Rc::from(ids);
+        self.active_ids.set_slot_named_ids(mono, Rc::clone(&rc));
+        rc
+    }
+
     /// `FamilyId`s of colour fonts explicitly selected by name in the active stack for `family`
     /// (or the mono-span stack when `mono_span` is true), in shaping order and excluding
     /// `symbol_families`, `math`, and `mono_scripts`.
     fn selected_color_family_ids(&mut self, slot: (&str, &str), family: rune_core::tok::Family, mono_span: bool) -> Vec<FamilyId> {
         use rune_core::tok::Family;
-        let mut candidates = Vec::new();
-        let system = self.system_mono.as_deref().unwrap_or_default();
-        let collection = &self.fonts;
-        let aliases = &self.family_aliases;
-        let mut push_named_only = |list: Vec<FontFamilyName<'_>>| {
-            let names = list.iter().filter_map(|entry| match entry {
+        let mono = mono_span || matches!(family, Family::Mono | Family::SystemMono);
+        let slot_ids = self.slot_named_family_ids(slot, mono);
+        let mut candidates = Vec::with_capacity(slot_ids.len());
+        if !mono_span && let Family::Named(list) = family {
+            let system = self.system_mono.as_deref().unwrap_or_default();
+            let parsed = named_list(list, system);
+            let names = parsed.iter().filter_map(|entry| match entry {
                 FontFamilyName::Named(name) => Some(&**name),
                 FontFamilyName::Generic(_) => None,
             });
-            push_named_ids(collection, aliases, names, &mut candidates);
-        };
-        let mono = mono_span || matches!(family, Family::Mono | Family::SystemMono);
-        if !mono_span && let Family::Named(list) = family {
-            push_named_only(named_list(list, system));
+            push_named_ids(&self.fonts, &self.family_aliases, names, &mut candidates);
         }
-        let primary = if mono { slot.1 } else { slot.0 };
-        push_named_only(family_list(primary, system, slot.0));
+        push_unique(&mut candidates, slot_ids.iter().copied());
         candidates.retain(|&id| self.is_color_family(id));
         candidates
     }
@@ -237,6 +317,23 @@ impl FontState {
         }
         let ids: Rc<[FamilyId]> = Rc::from(self.active_family_ids_inner(slot, family, mono_span, true));
         set_active_family_ids(&mut self.active_ids, family, mono_span, Rc::clone(&ids));
+        ids
+    }
+
+    /// Active explicit (symbol- and math-tail-free) `FamilyId`s in shaping order for `family`,
+    /// cached in [`ActiveFamilyIdCache`] for O(1) hits.
+    pub(crate) fn active_explicit_family_ids(
+        &mut self,
+        slot: (&str, &str),
+        family: rune_core::tok::Family,
+        mono_span: bool,
+    ) -> Rc<[FamilyId]> {
+        self.sync_active_ids(slot);
+        if let Some(cached) = get_active_explicit_family_ids(&self.active_ids, family, mono_span) {
+            return cached;
+        }
+        let ids: Rc<[FamilyId]> = Rc::from(self.active_family_ids_inner(slot, family, mono_span, false));
+        set_active_explicit_family_ids(&mut self.active_ids, family, mono_span, Rc::clone(&ids));
         ids
     }
 
@@ -290,26 +387,27 @@ impl FontState {
             rune_text_types::SpanFamily::Named(list) => {
                 let sans_ids = self.active_family_ids(slot, rune_core::tok::Family::Sans, false);
                 let system = self.system_mono.as_deref().unwrap_or_default();
-                let mut ids = Vec::new();
+                let mut ids = Vec::with_capacity(sans_ids.len() + 2);
                 push_family_ids(&self.fonts, &self.family_aliases, named_list(list, system), &mut ids);
-                ids.extend_from_slice(&sans_ids);
+                push_unique(&mut ids, sans_ids.iter().copied());
                 Rc::from(ids)
             }
         }
     }
 
     /// Explicit (symbol- and math-tail-free) `FamilyId`s for an inline [`rune_text_types::SpanFamily`].
-    pub(super) fn span_explicit_family_ids(&mut self, slot: (&str, &str), family: &rune_text_types::SpanFamily) -> Vec<FamilyId> {
+    pub(super) fn span_explicit_family_ids(&mut self, slot: (&str, &str), family: &rune_text_types::SpanFamily) -> Rc<[FamilyId]> {
         match family {
-            rune_text_types::SpanFamily::Sans => self.active_family_ids_inner(slot, rune_core::tok::Family::Sans, false, false),
-            rune_text_types::SpanFamily::Mono => self.active_family_ids_inner(slot, rune_core::tok::Family::Mono, false, false),
-            rune_text_types::SpanFamily::SystemMono => self.active_family_ids_inner(slot, rune_core::tok::Family::SystemMono, false, false),
+            rune_text_types::SpanFamily::Sans => self.active_explicit_family_ids(slot, rune_core::tok::Family::Sans, false),
+            rune_text_types::SpanFamily::Mono => self.active_explicit_family_ids(slot, rune_core::tok::Family::Mono, false),
+            rune_text_types::SpanFamily::SystemMono => self.active_explicit_family_ids(slot, rune_core::tok::Family::SystemMono, false),
             rune_text_types::SpanFamily::Named(list) => {
-                let mut ids = Vec::new();
+                let sans_ids = self.active_explicit_family_ids(slot, rune_core::tok::Family::Sans, false);
                 let system = self.system_mono.as_deref().unwrap_or_default();
+                let mut ids = Vec::with_capacity(sans_ids.len() + 2);
                 push_family_ids(&self.fonts, &self.family_aliases, named_list(list, system), &mut ids);
-                ids.extend(self.active_family_ids_inner(slot, rune_core::tok::Family::Sans, false, false));
-                ids
+                push_unique(&mut ids, sans_ids.iter().copied());
+                Rc::from(ids)
             }
         }
     }

@@ -102,15 +102,15 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     );
     let mut out = col().w_full().gap(12.0).child(top);
 
-    let query = w.plugins_ui.search.text.trim().to_ascii_lowercase();
+    let query = w.plugins_ui.search.text.trim();
     let shown: Vec<&Installed> = view
         .installed
         .iter()
         .filter(|p| {
             query.is_empty()
-                || p.name.to_ascii_lowercase().contains(&query)
-                || p.id.to_ascii_lowercase().contains(&query)
-                || p.description.to_ascii_lowercase().contains(&query)
+                || super::catalog::contains_ignore_ascii_case(&p.name, query)
+                || super::catalog::contains_ignore_ascii_case(&p.id, query)
+                || super::catalog::contains_ignore_ascii_case(&p.description, query)
         })
         .collect();
 

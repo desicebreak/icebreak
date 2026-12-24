@@ -27,9 +27,12 @@ impl Discord {
             }
             None => url,
         };
-        if let Some(kept) = cache::picture(url).await.filter(|kept| kept.len() <= limit) {
-            tracing::trace!(%url, bytes = kept.len(), "read a Discord picture from cache");
-            return Ok(kept);
+        let kept = cache::picture_file(url);
+        if let Some(target) = kept.clone()
+            && let Some(data) = cache::read_kept(target, limit).await
+        {
+            tracing::trace!(%url, bytes = data.len(), "read a Discord picture from cache");
+            return Ok(data);
         }
         tracing::trace!(%url, queued, "fetching a Discord picture from network");
         let data = if queued {
@@ -37,9 +40,10 @@ impl Discord {
         } else {
             self.api.download_now(url, limit).await?
         };
-        cache::keep_picture(url, data)
-            .await
-            .context("the picture was lost while it was kept")
+        if let Some(target) = kept {
+            cache::keep_at_detached(target, &data);
+        }
+        Ok(data)
     }
 
     /// The address of an application's icon, asked of Discord once.
@@ -106,6 +110,12 @@ impl Discord {
     /// Changes whenever a name, avatar or role that messages show changes.
     pub fn names_version(&self) -> u64 {
         self.read_names().version()
+    }
+
+    /// Reads the shared [`Names`] table under a single read lock, for callers
+    /// that perform many lookups together.
+    pub fn with_names<R>(&self, read: impl FnOnce(&Names) -> R) -> R {
+        read(&self.read_names())
     }
 
     /// A user's name in a server: their nickname, display name or username.
@@ -295,10 +305,12 @@ impl Discord {
             .await
             .ok()?
             .ok()??;
+        let (activity, activities) =
+            icebreak_discord_proto::member_list::parse_activities(&presence["activities"]);
         Some(MemberPresence {
             presence: Presence::parse(&presence),
-            activity: icebreak_discord_proto::member_list::activity(&presence["activities"]),
-            activities: icebreak_discord_proto::activity::activities(&presence["activities"]),
+            activity,
+            activities,
         })
     }
 

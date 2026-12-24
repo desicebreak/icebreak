@@ -32,10 +32,13 @@ impl Login {
             }
             RoomCommand::VisibleMessages { room, items, .. } => {
                 if self.opened.as_ref() == Some(&room) {
-                    self.visible = items.into_iter().collect();
-                    self.load_pictures(&room, downloads);
-                    if self.show_pictures() {
-                        self.publish(&room, events);
+                    let next: std::collections::HashSet<String> = items.into_iter().collect();
+                    if next != self.visible {
+                        self.visible = next;
+                        self.load_pictures(&room, downloads);
+                        if self.show_pictures() {
+                            self.publish(&room, events);
+                        }
                     }
                 }
                 return;
@@ -76,15 +79,17 @@ impl Login {
                 let Some(channel) = self.channel(&room) else {
                     return;
                 };
-                let result = if files.is_empty() {
+                let sent = if files.is_empty() {
                     self.account
                         .send(&self.http, &channel, &body, reply.map(Id::new).as_ref())
-                        .map(|_| ())
                         .map_err(|_| "Fluxer could not send this message.")
                 } else {
                     Err("Fluxer uploads are unavailable.")
                 };
-                let sent = result.is_ok();
+                let (message, result) = match sent {
+                    Ok(message) => (Some(message), Ok(())),
+                    Err(error) => (None, Err(error)),
+                };
                 let _ = events.send(
                     RoomEvent::SendResult {
                         room: room.clone(),
@@ -93,7 +98,20 @@ impl Login {
                     }
                     .into(),
                 );
-                if !sent {
+                let Some(message) = message else {
+                    return;
+                };
+                if self.opened.as_deref() == Some(room.as_str()) {
+                    let row = self.row(message);
+                    if !self
+                        .timeline
+                        .iter()
+                        .any(|existing| existing.item == row.item)
+                    {
+                        self.timeline.push(row);
+                        self.publish(&room, events);
+                        self.load_pictures(&room, downloads);
+                    }
                     return;
                 }
                 room

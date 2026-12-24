@@ -82,6 +82,14 @@ pub struct Client<'a> {
     pub bounds: Bounds,
 }
 
+/// A request that has been decorated and checked against the account's rate
+/// limiter, waiting for transport execution and header observation.
+pub(crate) struct PreparedCall {
+    pub(crate) request: Request,
+    bucket: Bucket,
+    method: Method,
+}
+
 impl Client<'_> {
     /// Makes one call, with no query and no body.
     pub fn call(&mut self, operation: &Operation, segments: &[&str]) -> Result<Value, Error> {
@@ -116,19 +124,30 @@ impl Client<'_> {
         self.send(operation, segments, query, body, Some(header))
     }
 
-    fn send(
-        &mut self,
+    pub(crate) fn prepare(
+        &self,
         operation: &Operation,
         segments: &[&str],
         query: &[(&str, String)],
         body: Option<&Value>,
         extra: Option<(&str, &str)>,
-    ) -> Result<Value, Error> {
+    ) -> Result<PreparedCall, Error> {
         let request = operation.request(self.endpoints, segments)?;
         let request = decorate(request, self.session, query, body, extra)?;
         let bucket = Bucket::new(operation.template, major_of(&request));
         self.limiter.check(&bucket, Instant::now())?;
-        let response = self.transport.execute(&request, &self.bounds)?;
+        Ok(PreparedCall {
+            request,
+            bucket,
+            method: operation.method,
+        })
+    }
+
+    pub(crate) fn finish(
+        &mut self,
+        prepared: &PreparedCall,
+        response: Response,
+    ) -> Result<Value, Error> {
         if response.status == 429 {
             let global = response
                 .header("x-ratelimit-global")
@@ -141,9 +160,23 @@ impl Client<'_> {
             return Err(response.error());
         }
         if let Some(limit) = response.bucket() {
-            self.limiter.observe(&bucket, limit, false, Instant::now());
+            self.limiter
+                .observe(&prepared.bucket, limit, false, Instant::now());
         }
-        read(response, operation.method)
+        read(response, prepared.method)
+    }
+
+    fn send(
+        &mut self,
+        operation: &Operation,
+        segments: &[&str],
+        query: &[(&str, String)],
+        body: Option<&Value>,
+        extra: Option<(&str, &str)>,
+    ) -> Result<Value, Error> {
+        let prepared = self.prepare(operation, segments, query, body, extra)?;
+        let response = self.transport.execute(&prepared.request, &self.bounds)?;
+        self.finish(&prepared, response)
     }
 
     /// A paged list whose own parameters are on the query string.

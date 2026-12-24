@@ -11,6 +11,8 @@
 
 #[cfg(any(target_os = "linux", target_os = "android", target_os = "windows"))]
 use std::sync::Arc;
+#[cfg(any(target_os = "linux", target_os = "android"))]
+mod fd_wait;
 #[cfg(all(
     not(target_arch = "wasm32"),
     any(target_os = "macos", target_os = "ios", target_os = "linux", target_os = "android", target_os = "windows", test)

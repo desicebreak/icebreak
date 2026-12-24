@@ -17,7 +17,7 @@ use str0m::media::Mid;
 use tokio::sync::{broadcast, mpsc};
 use tracing::debug;
 
-use crate::e2ee::{KeyRing, Verdict, decrypt_video};
+use crate::e2ee::{KeyRing, Verdict, decrypt_video_into};
 use crate::peer::Command;
 use crate::room::lock;
 use crate::track::TrackSource;
@@ -278,6 +278,7 @@ fn deliver(inner: &Inner, frame: EncodedFrame) -> bool {
 /// someone listens.
 async fn receive(inner: Arc<Inner>, mut incoming: mpsc::Receiver<Incoming>) {
     let mut broken = true;
+    let mut decrypted = Vec::new();
     while let Some(frame) = incoming.recv().await {
         inner.received.fetch_add(1, Ordering::Relaxed);
         broken |= !frame.contiguous;
@@ -290,16 +291,17 @@ async fn receive(inner: Arc<Inner>, mut incoming: mpsc::Receiver<Incoming>) {
         let data = match &inner.keys {
             None => frame.data,
             Some((keys, verdict)) => {
-                let opened = decrypt_video(
+                let opened = decrypt_video_into(
                     keys,
                     &inner.participant,
                     frame.codec,
                     frame.keyframe,
                     &frame.data,
+                    &mut decrypted,
                 );
                 verdict.report(&opened);
                 match opened {
-                    Ok(data) => data.into(),
+                    Ok(()) => Arc::<[u8]>::from(decrypted.as_slice()),
                     Err(state) => {
                         debug!(sid = inner.sid, ?state, "undecryptable video frame");
                         broken = true;

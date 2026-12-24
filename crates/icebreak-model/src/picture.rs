@@ -200,19 +200,44 @@ impl Turn {
 /// Turns `width` by `height` RGBA pixels a quarter clockwise (`turns` 1) or
 /// three quarters (3) into `upright`, `height` by `width`.
 fn turn_quarter(pixels: &[u8], width: u32, height: u32, turns: u8, upright: &mut [u8]) {
+    const TILE: usize = 16;
     let (width, height) = (width as usize, height as usize);
     let from = pixels.as_chunks::<4>().0;
     let to = &mut upright.as_chunks_mut::<4>().0[..width * height];
     // The upright picture is `height` wide: its row y is the source's
     // column y, read bottom up for a clockwise turn, top down otherwise.
-    for (y, row) in to.chunks_exact_mut(height).enumerate() {
-        for (x, pixel) in row.iter_mut().enumerate() {
-            let (column, line) = if turns == 1 {
-                (y, height - 1 - x)
-            } else {
-                (width - 1 - y, x)
-            };
-            *pixel = from[line * width + column];
+    // Process in 16x16 tiles so both source and destination stay hot in cache.
+    if turns == 1 {
+        for ty in (0..height).step_by(TILE) {
+            let y_end = (ty + TILE).min(height);
+            for tx in (0..width).step_by(TILE) {
+                let x_end = (tx + TILE).min(width);
+                for (sy, src_row) in from[ty * width..y_end * width]
+                    .chunks_exact(width)
+                    .enumerate()
+                {
+                    let dx = height - 1 - (ty + sy);
+                    for (sx, &pixel) in src_row[tx..x_end].iter().enumerate() {
+                        to[(tx + sx) * height + dx] = pixel;
+                    }
+                }
+            }
+        }
+    } else {
+        for ty in (0..height).step_by(TILE) {
+            let y_end = (ty + TILE).min(height);
+            for tx in (0..width).step_by(TILE) {
+                let x_end = (tx + TILE).min(width);
+                for (sy, src_row) in from[ty * width..y_end * width]
+                    .chunks_exact(width)
+                    .enumerate()
+                {
+                    let dx = ty + sy;
+                    for (sx, &pixel) in src_row[tx..x_end].iter().enumerate() {
+                        to[(width - 1 - (tx + sx)) * height + dx] = pixel;
+                    }
+                }
+            }
         }
     }
 }

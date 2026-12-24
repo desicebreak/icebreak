@@ -48,10 +48,14 @@ impl Thread {
     /// Takes this account's thread member object: it's in the thread, and
     /// these are its settings there.
     pub fn join(&mut self, member: &Value) {
-        self.joined = true;
-        self.mute = Mute::read(member);
+        let _ = self.join_changed(member);
+    }
+
+    /// Same as [`Self::join`], returning whether anything changed.
+    pub fn join_changed(&mut self, member: &Value) -> bool {
+        let mute = Mute::read(member);
         let flags = member["flags"].as_u64().unwrap_or_default();
-        self.level = if flags & THREAD_ALL_MESSAGES != 0 {
+        let level = if flags & THREAD_ALL_MESSAGES != 0 {
             Some(Level::All)
         } else if flags & THREAD_ONLY_MENTIONS != 0 {
             Some(Level::Mentions)
@@ -60,6 +64,11 @@ impl Thread {
         } else {
             None
         };
+        let changed = !self.joined || self.mute != mute || self.level != level;
+        self.joined = true;
+        self.mute = mute;
+        self.level = level;
+        changed
     }
 
     /// This account left it, or was taken out.
@@ -71,12 +80,21 @@ impl Thread {
 
     /// Takes in a message sent in it, which is its newest.
     pub fn sent(&mut self, message: &Value) {
+        let _ = self.sent_changed(message);
+    }
+
+    /// Same as [`Self::sent`], returning whether anything changed.
+    pub fn sent_changed(&mut self, message: &Value) -> bool {
         let Some(recent) = Recent::of(message).filter(|recent| recent.id >= self.last_message)
         else {
-            return;
+            return false;
         };
-        self.last_message = recent.id;
-        self.recent = Some(Arc::new(recent));
+        let changed = self.last_message != recent.id || self.recent.as_deref() != Some(&recent);
+        if changed {
+            self.last_message = recent.id;
+            self.recent = Some(Arc::new(recent));
+        }
+        changed
     }
 
     /// When the thread `id` goes quiet, in Unix milliseconds: its

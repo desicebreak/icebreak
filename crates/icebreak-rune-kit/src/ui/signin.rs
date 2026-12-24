@@ -29,6 +29,8 @@ pub struct Fields {
     pub recovery: TextEdit,
     /// A saved session can be tried again.
     pub restore_available: bool,
+    /// Network whose saved-session presence was last checked on disk.
+    pub restore_checked_for: Option<Network>,
     /// What the window last saw of the accounts, to drop what was typed
     /// once it's been used: the preview, how many accounts were linked or
     /// signed in, and Manage Accounts being open.
@@ -44,6 +46,7 @@ impl Default for Fields {
             in_file: false,
             recovery: TextEdit::new("").secure(),
             restore_available: false,
+            restore_checked_for: None,
             seen: (false, 0, false),
         }
     }

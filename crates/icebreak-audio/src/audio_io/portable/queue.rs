@@ -32,6 +32,8 @@ struct State {
     latency: Duration,
     /// Why the device's stream ended.
     failed: Option<String>,
+    /// Callers currently blocked in [`Queue::wait`].
+    waiters: usize,
 }
 
 impl Queue {
@@ -48,6 +50,7 @@ impl Queue {
                 keep: bytes,
                 latency: Duration::ZERO,
                 failed: None,
+                waiters: 0,
             }),
             changed: Condvar::new(),
         }
@@ -61,11 +64,13 @@ impl Queue {
 
     /// Waits for a change, and says why when the stream has ended or has
     /// given no sign for [`STALLED`].
-    fn wait<'a>(&self, state: MutexGuard<'a, State>) -> Result<MutexGuard<'a, State>> {
-        let (state, timeout) = self
+    fn wait<'a>(&self, mut state: MutexGuard<'a, State>) -> Result<MutexGuard<'a, State>> {
+        state.waiters += 1;
+        let (mut state, timeout) = self
             .changed
             .wait_timeout(state, STALLED)
             .unwrap_or_else(|poisoned| poisoned.into_inner());
+        state.waiters -= 1;
         if let Some(why) = &state.failed {
             bail!("{why}");
         }
@@ -77,8 +82,14 @@ impl Queue {
 
     /// The device's stream ended: every caller waiting gives up.
     pub fn fail(&self, why: String) {
-        self.lock().failed.get_or_insert(why);
-        self.changed.notify_all();
+        let notify = {
+            let mut state = self.lock();
+            state.failed.get_or_insert(why);
+            state.waiters > 0
+        };
+        if notify {
+            self.changed.notify_all();
+        }
     }
 
     // The caller's side of playback.
@@ -89,8 +100,11 @@ impl Queue {
         let frames = self.format.bytes(queue) / self.format.frame_bytes();
         let mut state = self.lock();
         state.keep = (frames.max(2) * self.format.frame_bytes()).min(state.ring.len());
+        let notify = state.waiters > 0;
         drop(state);
-        self.changed.notify_all();
+        if notify {
+            self.changed.notify_all();
+        }
     }
 
     /// Queues `bytes`, waiting while the queue is full.
@@ -129,8 +143,11 @@ impl Queue {
         let mut state = self.lock();
         state.head = 0;
         state.len = 0;
+        let notify = state.waiters > 0;
         drop(state);
-        self.changed.notify_all();
+        if notify {
+            self.changed.notify_all();
+        }
     }
 
     /// How long until what's queued now is heard.
@@ -147,9 +164,12 @@ impl Queue {
         let mut state = self.lock();
         state.latency = latency;
         let taken = state.pop(out);
+        let notify = state.waiters > 0;
         drop(state);
         out[taken..].fill(0);
-        self.changed.notify_all();
+        if notify {
+            self.changed.notify_all();
+        }
     }
 
     // The device's side of recording.
@@ -166,8 +186,11 @@ impl Queue {
         state.head = (state.head + over) % capacity;
         state.len -= over;
         state.push(bytes);
+        let notify = state.waiters > 0;
         drop(state);
-        self.changed.notify_all();
+        if notify {
+            self.changed.notify_all();
+        }
     }
 
     // The caller's side of recording.

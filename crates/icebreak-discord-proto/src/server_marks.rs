@@ -37,7 +37,7 @@ impl ServerMarks {
         // A voice channel's chat is read as a text channel is.
         for channel in server.text_channels.iter().chain(&server.voice_channels) {
             let access = server.access(channel, me, roles);
-            let (muted, unread, mentions) = unreads.channel(&server.id, channel, access);
+            let (muted, unread, mentions) = unreads.channel_at(&server.id, channel, access, now);
             channels.push(ChannelMarks {
                 access,
                 mention_everyone: server.may_mention_everyone(channel, me, roles),
@@ -51,7 +51,7 @@ impl ServerMarks {
         }
         for thread in server.threads.iter() {
             let access = server.access(thread, me, roles);
-            let (muted, unread, mentions) = unreads.channel(&server.id, thread, access);
+            let (muted, unread, mentions) = unreads.channel_at(&server.id, thread, access, now);
             channels.push(ChannelMarks {
                 access,
                 mention_everyone: server.may_mention_everyone(thread, me, roles),
@@ -65,7 +65,7 @@ impl ServerMarks {
         }
         let (suppress_everyone, suppress_roles) = unreads.suppressed(&server.id);
         Self {
-            muted: unreads.server_muted(&server.id),
+            muted: unreads.server_muted_at(&server.id, now),
             roles: roles.to_vec(),
             notifications: settings(server, unreads),
             suppress_everyone,
@@ -92,7 +92,7 @@ impl ServerMarks {
         for (at, (channel, was)) in channels {
             let mut marks = *was;
             (marks.muted, marks.unread, marks.mentions) =
-                unreads.channel(&server.id, channel, was.access);
+                unreads.channel_at(&server.id, channel, was.access, now);
             marks.last_read = unreads.last_read(&server.id, &channel.id);
             marks.quiet = quiet(channel, now);
             marks.opened = channel.thread.is_some() && unreads.opened(&channel.id);
@@ -100,7 +100,7 @@ impl ServerMarks {
                 changed.get_or_insert_with(|| self.channels.clone())[at] = marks;
             }
         }
-        let muted = unreads.server_muted(&server.id);
+        let muted = unreads.server_muted_at(&server.id, now);
         let notifications = settings(server, unreads);
         let (suppress_everyone, suppress_roles) = unreads.suppressed(&server.id);
         let same = changed.is_none()

@@ -8,6 +8,9 @@ impl Bridge {
     /// long channel from costing one call per message, and a request that
     /// arrives while the helper has none is answered by the row staying plain.
     pub fn decorate(&mut self, rows: &[icebreak_plugin_api::message::DecorateRequest]) {
+        if rows.is_empty() || !self.shared.decorates.load(Ordering::Relaxed) {
+            return;
+        }
         // What a message says is `messages.read`'s, here as for code blocks
         // and events (PLAN.md §14: a plugin without it receives no message):
         // a plugin that decorates without it is asked with the body left out,
@@ -132,31 +135,67 @@ impl Bridge {
         &mut self,
         rows: &[icebreak_plugin_api::message::DecorateMemberRequest],
     ) {
+        if rows.is_empty() || !self.shared.decorates_members.load(Ordering::Relaxed) {
+            return;
+        }
         let (plugins, scopes, limits) = {
             let registry = self.shared.registry();
             let scopes = registry.scopes().any().then(|| registry.scopes().clone());
             let limits = registry.limits();
             (registry.member_decorators(), scopes, limits)
         };
-        if plugins.is_empty() || rows.is_empty() {
+        if plugins.is_empty() {
             return;
         }
-        for row in rows.iter().take(MAX_DECORATE_ROWS) {
-            let place = icebreak_plugins_store::scopes::Place::of_server(Some(&row.server));
-            for plugin in &plugins {
-                if !limits.allows_server(plugin, Some(&row.server)) {
-                    continue;
+        let now = Instant::now();
+        let to_send: Vec<(
+            PluginId,
+            icebreak_plugin_api::message::DecorateMemberRequest,
+        )> = {
+            let mut asked = self
+                .shared
+                .member_asked
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if asked.len() > MAX_DECORATE_ASKED {
+                asked.retain(|_, (_, at)| now.duration_since(*at) < decorate_cache::ASK_AGAIN);
+            }
+            let mut pending = Vec::new();
+            for row in rows.iter().take(MAX_DECORATE_ROWS) {
+                let place = icebreak_plugins_store::scopes::Place::of_server(Some(&row.server));
+                for plugin in &plugins {
+                    if !limits.allows_server(plugin, Some(&row.server)) {
+                        continue;
+                    }
+                    if scopes
+                        .as_ref()
+                        .is_some_and(|scopes| !scopes.allows(plugin, &place))
+                    {
+                        continue;
+                    }
+                    let key = (plugin.clone(), row.member.clone());
+                    if asked.get(&key).is_some_and(|(server, at)| {
+                        server == &row.server && now.duration_since(*at) < decorate_cache::ASK_AGAIN
+                    }) {
+                        continue;
+                    }
+                    asked.insert(key, (row.server.clone(), now));
+                    pending.push((plugin.clone(), row.clone()));
                 }
-                if scopes
-                    .as_ref()
-                    .is_some_and(|scopes| !scopes.allows(plugin, &place))
-                {
-                    continue;
-                }
-                self.send(Request::DecorateMember {
-                    plugin: plugin.clone(),
-                    request: row.clone(),
-                });
+            }
+            pending
+        };
+        for (plugin, request) in to_send {
+            let member = request.member.clone();
+            if !self.send(Request::DecorateMember {
+                plugin: plugin.clone(),
+                request,
+            }) {
+                self.shared
+                    .member_asked
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .remove(&(plugin, member));
             }
         }
     }

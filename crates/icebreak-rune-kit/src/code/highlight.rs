@@ -3,12 +3,12 @@
 //! compact colour spans under a hash of the text, the language and the theme's
 //! palette, so a block drawn again, or in another row, costs nothing.
 //!
-//! The lexers' memory is made on the first block and let go after each one:
-//! blocks are lexed once, and a window with no code holds none of it.
+//! The lexers' buffers are made on the first block and kept warm across
+//! consecutive blocks.
 
 use std::{
     cell::RefCell,
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     hash::{Hash, Hasher},
     rc::Rc,
     sync::OnceLock,
@@ -28,9 +28,9 @@ const CACHE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Default)]
 struct Cache {
-    spans: HashMap<u64, (Rc<[ColorSpan]>, u64)>,
+    spans: HashMap<u64, Rc<[ColorSpan]>>,
+    order: VecDeque<u64>,
     bytes: usize,
-    tick: u64,
 }
 
 thread_local! {
@@ -53,14 +53,7 @@ pub fn spans(text: &str, lang: Lang, palette: &Palette) -> Option<Rc<[ColorSpan]
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (text, lang.name(), palette.key).hash(&mut hasher);
     let key = hasher.finish();
-    if let Some(hit) = CACHE.with_borrow_mut(|cache| {
-        cache.tick += 1;
-        let tick = cache.tick;
-        cache.spans.get_mut(&key).map(|(spans, seen)| {
-            *seen = tick;
-            spans.clone()
-        })
-    }) {
+    if let Some(hit) = CACHE.with_borrow(|cache| cache.spans.get(&key).cloned()) {
         return (!hit.is_empty()).then_some(hit);
     }
     let found = lex(text, lang, palette);
@@ -76,11 +69,7 @@ fn head(text: &str) -> &str {
 }
 
 fn lex(text: &str, lang: Lang, palette: &Palette) -> Rc<[ColorSpan]> {
-    let tokens = LEXERS.with_borrow_mut(|lexers| {
-        let tokens = lexers.highlight(lang, head(text));
-        lexers.shrink_idle();
-        tokens
-    });
+    let tokens = LEXERS.with_borrow_mut(|lexers| lexers.highlight(lang, head(text)));
     let roles = roles();
     let mut spans: Vec<ColorSpan> = Vec::with_capacity(tokens.len());
     for (range, token) in tokens {
@@ -101,22 +90,22 @@ fn lex(text: &str, lang: Lang, palette: &Palette) -> Rc<[ColorSpan]> {
 impl Cache {
     fn insert(&mut self, key: u64, spans: Rc<[ColorSpan]>) {
         let size = std::mem::size_of_val(&*spans) + 64;
+        if size > CACHE_BYTES {
+            return;
+        }
         while self.bytes + size > CACHE_BYTES {
-            let Some(oldest) = self
-                .spans
-                .iter()
-                .min_by_key(|(_, (_, seen))| *seen)
-                .map(|(key, _)| *key)
-            else {
+            let Some(oldest) = self.order.pop_front() else {
                 break;
             };
-            if let Some((gone, _)) = self.spans.remove(&oldest) {
+            if let Some(gone) = self.spans.remove(&oldest) {
                 self.bytes -= std::mem::size_of_val(&*gone) + 64;
             }
         }
+        if let Some(old) = self.spans.insert(key, spans) {
+            self.bytes -= std::mem::size_of_val(&*old) + 64;
+        }
         self.bytes += size;
-        self.tick += 1;
-        self.spans.insert(key, (spans, self.tick));
+        self.order.push_back(key);
     }
 }
 

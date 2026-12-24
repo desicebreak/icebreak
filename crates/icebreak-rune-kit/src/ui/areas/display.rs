@@ -17,6 +17,12 @@ pub struct Ui {
     /// the view was laid out in is what's kept.
     pub placed: bool,
     pub seen: Seen,
+    /// Last persisted window placement loaded from or written to prefs.
+    pub last_placement: Option<Placement>,
+    /// `Prefs::revision()` when `last_placement` was last loaded or written.
+    pub last_placement_rev: Option<u64>,
+    /// Last `(size, scale, maximized)` checked by `keep_size`.
+    pub last_checked: Option<([f32; 2], f32, bool)>,
 }
 
 /// What the view saw of the window as it was laid out.

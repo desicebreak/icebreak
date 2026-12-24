@@ -4,6 +4,8 @@
 //! client does: on a tile's edge, before or after it; in its
 //! middle, into a folder it makes or joins (`Action::FileServer`).
 
+use std::rc::Rc;
+
 use icebreak_app_state::Action;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 use rune::{DragPayload, El, PayloadHover, PointerEvent, Tx, el};
@@ -21,10 +23,40 @@ const EDGE: f32 = 10.0;
 #[derive(Clone)]
 pub struct Dragged(pub String);
 
-/// Where a drop at `y` of a tile `height` high on `item` would land, as the
+enum DropKind {
+    Folder { open: bool },
+    Server,
+    Nested { parent: String, last: bool },
+}
+
+struct DropTarget {
+    id: Rc<str>,
+    kind: DropKind,
+}
+
+impl DropTarget {
+    fn from_item(item: &Item, id: Rc<str>) -> Self {
+        let kind = match &item.kind {
+            Kind::Folder { open, .. } => DropKind::Folder { open: *open },
+            Kind::Nested { parent, last, .. } => DropKind::Nested {
+                parent: parent.clone(),
+                last: *last,
+            },
+            _ => DropKind::Server,
+        };
+        Self { id, kind }
+    }
+}
+
+/// Where a drop at `y` of a tile `height` high on `target` would land, as the
 /// tile to file it by and before, after or into: none when it can't.
-fn destination(item: &Item, dragged: &str, y: f32, height: f32) -> Option<(String, Option<bool>)> {
-    if item.id == dragged {
+fn destination(
+    target: &DropTarget,
+    dragged: &str,
+    y: f32,
+    height: f32,
+) -> Option<(String, Option<bool>)> {
+    if target.id.as_ref() == dragged {
         return None;
     }
     let moving_folder = icebreak_rune_kit::discord::parse_folder(dragged).is_some();
@@ -32,29 +64,29 @@ fn destination(item: &Item, dragged: &str, y: f32, height: f32) -> Option<(Strin
     if moving_folder {
         // A folder moves among the rail's top level: before or after a
         // folder or a server, or at the end of an open folder's servers.
-        return match &item.kind {
-            Kind::Folder { open, .. } => Some((item.id.clone(), Some(*open || top))),
-            Kind::Server if item.draggable() => Some((item.id.clone(), Some(top))),
-            Kind::Nested {
-                parent, last: true, ..
-            } if y >= height - EDGE => Some((parent.clone(), Some(false))),
+        return match &target.kind {
+            DropKind::Folder { open } => Some((target.id.to_string(), Some(*open || top))),
+            DropKind::Server => Some((target.id.to_string(), Some(top))),
+            DropKind::Nested { parent, last: true } if y >= height - EDGE => {
+                Some((parent.clone(), Some(false)))
+            }
             _ => None,
         };
     }
-    match &item.kind {
-        Kind::Folder { open, .. } => {
+    match &target.kind {
+        DropKind::Folder { open } => {
             if y < EDGE {
-                Some((item.id.clone(), Some(true)))
+                Some((target.id.to_string(), Some(true)))
             } else if y >= height - EDGE && !open {
-                Some((item.id.clone(), Some(false)))
+                Some((target.id.to_string(), Some(false)))
             } else {
-                Some((item.id.clone(), None))
+                Some((target.id.to_string(), None))
             }
         }
         // As Discord's, a server joins a folder only from the rail's top
         // level: one inside a folder takes a drop above or below.
-        Kind::Nested { .. } if item.draggable() => Some((item.id.clone(), Some(top))),
-        Kind::Server if item.draggable() => {
+        DropKind::Nested { .. } => Some((target.id.to_string(), Some(top))),
+        DropKind::Server => {
             let place = if y < EDGE {
                 Some(true)
             } else if y >= height - EDGE {
@@ -62,26 +94,25 @@ fn destination(item: &Item, dragged: &str, y: f32, height: f32) -> Option<(Strin
             } else {
                 None
             };
-            Some((item.id.clone(), place))
+            Some((target.id.to_string(), place))
         }
-        _ => None,
     }
 }
 
 /// Makes `tile` draggable and a place to drop, when its server or folder
 /// may be filed, and draws where the drop in progress would land.
-pub fn arm(w: &Window, tile: El, item: &Item) -> El {
+pub fn arm(w: &Window, tile: El, item: &Item, id: Rc<str>) -> El {
     if !item.draggable() {
         return tile;
     }
     let look = &w.look;
     let mut tile = tile
-        .drag_payload(Dragged(item.id.clone()))
+        .drag_payload(Dragged(id.to_string()))
         .on_payload_drag_start(|w: &mut Window, _: &DragPayload, tx: &mut Tx| {
             w.areas.rail.lifted = tx.active_app_drag().and_then(|drag| drag.pointer());
         });
     if let Some((over, place)) = &w.areas.rail.over
-        && *over == item.id
+        && over.as_str() == id.as_ref()
     {
         tile = match place {
             Some(before) => tile.child(
@@ -93,10 +124,11 @@ pub fn arm(w: &Window, tile: El, item: &Item) -> El {
             None => tile.border(3.0, look.accent),
         };
     }
-    let target = item.clone();
-    let dropped = item.clone();
+    let drop_key = format!("rail/drop/{id}");
+    let target = Rc::new(DropTarget::from_item(item, id));
+    let dropped = Rc::clone(&target);
     tile.child(
-        el().key(format!("rail/drop/{}", item.id))
+        el().key(drop_key)
             .absolute(0.0, 0.0)
             .size(ICON, ICON)
             .accepts_payload(|_: &Window, payload: &DragPayload| payload.is::<Dragged>())
@@ -119,7 +151,9 @@ pub fn arm(w: &Window, tile: El, item: &Item) -> El {
                         return;
                     };
                     let at_window = [at.window_x, at.window_y];
-                    if *id == dropped.id && w.held_in_place(w.areas.rail.lifted, at_window) {
+                    if id.as_str() == dropped.id.as_ref()
+                        && w.held_in_place(w.areas.rail.lifted, at_window)
+                    {
                         w.open_place_menu(id, (at.window_x, at.window_y), false);
                         return;
                     }

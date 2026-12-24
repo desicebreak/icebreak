@@ -448,7 +448,7 @@ impl Turns {
         self.queued += latency.unwrap_or_default();
         self.written += 1;
         if of != Played::Silence && volume.get() > 0.0 {
-            playout.tell(|| output.latency());
+            playout.tell(|| latency);
         }
         None
     }

@@ -315,9 +315,7 @@ impl Codec {
         let bytes = unsafe { std::slice::from_raw_parts(data, len) };
         out.clear();
         out.extend_from_slice(crate::VideoCodec::H264.unpadded(bytes));
-        Ok(bytes
-            .windows(4)
-            .any(|s| s[..3] == [0, 0, 1] && s[3] & 31 == 5))
+        Ok(is_h264_idr(bytes))
     }
 
     pub(super) fn rate(&mut self, kbps: u32) {
@@ -333,4 +331,28 @@ impl Picture {
     pub(super) fn display(&self) -> &Rc<Display> {
         &self._frame._display
     }
+}
+
+/// Reports whether an Annex B H.264 access unit contains an IDR slice,
+/// stopping as soon as the first VCL NAL unit is seen instead of scanning
+/// the entire encoded frame.
+fn is_h264_idr(bytes: &[u8]) -> bool {
+    let mut i = 0;
+    while i + 3 < bytes.len() {
+        if bytes[i] == 0 && bytes[i + 1] == 0 && bytes[i + 2] == 1 {
+            let nal_type = bytes[i + 3] & 31;
+            if nal_type == 5 {
+                return true;
+            }
+            if (1..=4).contains(&nal_type) {
+                return false;
+            }
+            i += 4;
+        } else if bytes[i + 2] > 1 {
+            i += 3;
+        } else {
+            i += 1;
+        }
+    }
+    false
 }

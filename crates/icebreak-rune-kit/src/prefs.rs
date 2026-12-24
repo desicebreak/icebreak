@@ -78,6 +78,8 @@ pub struct Prefs {
     pub announced_update: Option<String>,
     /// Counts the changes kept, so what applies a setting looks when it moves.
     revision: u64,
+    /// Cached hot per-row settings kept in sync on load, save, and refresh.
+    cached: more::Cached,
     /// `[networks]` as the file had it when Icebreak started: what the
     /// networks were applied with, for a setting that takes a restart.
     networks_at_start: Option<Value>,
@@ -236,6 +238,7 @@ impl Prefs {
             skipped_update: string("skipped_update"),
             announced_update: string("announced_update"),
             revision: 0,
+            cached: more::Cached::read(&raw),
             networks_at_start: raw.get("networks").cloned(),
             raw,
         }
@@ -580,6 +583,7 @@ impl Prefs {
 
     fn save(&mut self) {
         self.revision += 1;
+        self.cached = more::Cached::read(&self.raw);
         if let Ok(text) = toml::to_string_pretty(&self.raw)
             && let Err(error) = layout_file::write(&self.root, text.as_bytes())
         {

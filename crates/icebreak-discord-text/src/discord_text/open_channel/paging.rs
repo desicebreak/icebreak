@@ -63,6 +63,7 @@ impl OpenChannel {
             rendered: HashMap::new(),
             rendered_with: Rendering::default(),
             topic_sent: None,
+            prefetched: false,
             tasks: JoinSet::new(),
         })
     }
@@ -112,21 +113,6 @@ impl OpenChannel {
     pub(in super::super) fn missed(&mut self) {
         self.synced = false;
         self.latest_request = None;
-    }
-
-    /// Drops the messages from before events were missed, so they aren't
-    /// shown as current. What's being sent stays, with its rows to retry or
-    /// discard.
-    pub(in super::super) fn forget_timeline(&mut self) {
-        self.shown = Run::default();
-        self.latest = None;
-        self.cut = false;
-        self.loaded = false;
-        self.focusing = false;
-        self.loading_earlier = false;
-        self.loading_later = false;
-        self.generation += 1;
-        self.rendered.clear();
     }
 
     /// Loads the page before the oldest shown message, unless one is on
@@ -406,9 +392,21 @@ impl OpenChannel {
         self.requested.clear();
         self.visible.clear();
         self.warmed.clear();
-        self.originals.clear();
-        // Rendered messages hold their previews; they render again on opening.
-        self.rendered = HashMap::new();
+        // Keep in-flight original lookups so reopening doesn't duplicate them;
+        // failed lookups retry next time the channel opens.
+        self.originals.retain(|_, failed| !*failed);
+        // Keep rendered rows that don't hold decoded previews so reopening a
+        // recent channel avoids re-rendering text messages. Drop rows whose
+        // attachments carry a preview (or failed preview) so closed channels
+        // never pin decoded pixels.
+        let shown = &self.shown.messages;
+        self.rendered.retain(|order, row| {
+            shown.contains_key(order)
+                && !row
+                    .attachments
+                    .iter()
+                    .any(|attachment| attachment.preview.is_some() || attachment.preview_failed)
+        });
     }
 
     /// Keeps only the newest [`KEPT_MESSAGES`]; the older ones load again.

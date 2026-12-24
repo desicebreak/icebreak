@@ -9,9 +9,9 @@ pub(super) fn attach(w: &Window, message: &ChatMessage, container: El, more: El)
     let line = container.on_hover_change(move |w: &mut Window, inside, _| {
         if inside {
             let quick = if reacts {
-                w.quick_reactions(&id)
+                w.quick_reactions_shared(&id)
             } else {
-                Vec::new()
+                std::sync::Arc::from([])
             };
             w.areas.messages.hovered = Some((id.clone(), quick));
         } else if w

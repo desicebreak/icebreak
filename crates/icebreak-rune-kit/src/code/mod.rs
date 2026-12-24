@@ -28,7 +28,7 @@ use crate::{look::Look, window::Window};
 
 /// Settings' Extra formatting, on unless it is turned off.
 pub fn enabled(w: &Window) -> bool {
-    w.prefs.flag("extra_formatting", true)
+    w.prefs.extra_formatting()
 }
 
 /// The window's waker, which a finished diagram wakes.
@@ -43,16 +43,28 @@ pub fn poll() -> bool {
 }
 
 /// What a message's body view depends on besides its text: the settings that
-/// change how code is drawn, the theme's colours, and how many diagrams and
-/// formulas have finished. Zero for a message with no fence and no `$$`.
+/// change how code is drawn, the theme's colours, and how many diagrams have
+/// finished (for messages with a mermaid fence). Zero for a message with no
+/// fence and no `$$`.
 pub fn stamp(w: &Window, body: &str) -> u64 {
-    if !body.contains("```") && !body.contains("$$") {
+    let has_fence = body.contains("```");
+    if !has_fence && !body.contains("$$") {
         return 0;
     }
     let flags = u64::from(enabled(w))
-        | u64::from(w.prefs.flag("code_line_numbers", false)) << 1
-        | u64::from(w.prefs.flag("collapse_long", false)) << 2;
-    flags ^ (jobs::epoch() << 3) ^ palette(&w.look).key.rotate_left(17)
+        | u64::from(w.prefs.code_line_numbers()) << 1
+        | u64::from(w.prefs.collapse_long()) << 2;
+    let jobs = if has_fence
+        && body
+            .as_bytes()
+            .windows(7)
+            .any(|bytes| bytes.eq_ignore_ascii_case(b"mermaid"))
+    {
+        jobs::epoch() << 3
+    } else {
+        0
+    };
+    flags ^ jobs ^ palette(&w.look).key.rotate_left(17)
 }
 
 /// `look`'s palette, kept while the theme is.
@@ -125,11 +137,18 @@ fn plain(w: &Window, ink: Color, text: &str) -> El {
 /// The diagram `source`, once it's made: its source shows while it is made,
 /// and for good when it can't be.
 fn diagram(w: &Window, id: &str, ink: Color, palette: &Palette, source: &str) -> Option<El> {
-    let cleaned = mermaid::admit(source)?;
+    if source.len() > mermaid::MAX_BYTES {
+        return None;
+    }
     let scale = 2.0;
-    let key = mermaid::key(&cleaned, palette, scale);
-    let colours = mermaid::Colours::of(&w.look);
-    let status = jobs::request(key, move || mermaid::picture(&cleaned, &colours, scale));
+    let key = mermaid::key(source, palette, scale);
+    let status = jobs::lookup(key).unwrap_or_else(|| {
+        let Some(cleaned) = mermaid::admit(source) else {
+            return Status::Failed;
+        };
+        let colours = mermaid::Colours::of(&w.look);
+        jobs::request(key, move || mermaid::picture(&cleaned, &colours, scale))
+    });
     match status {
         Status::Ready(picture) => {
             let (width, height) = (picture.width as f32 / scale, picture.height as f32 / scale);

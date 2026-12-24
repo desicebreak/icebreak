@@ -246,32 +246,40 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
         item.name.clone()
     };
     let tile = shell(look, &key, &name, face(w, item), marks, rest);
-    let id = item.id.clone();
-    let pressed = item.clone();
-    let mut tile = tile.on_press(move |w: &mut Window| {
-        w.plugin_column_click(&pressed, column);
-        press(w, &pressed);
-    });
+    let id: std::rc::Rc<str> = item.id.as_str().into();
+    let kind = super::KindTag::of(&item.kind);
+    let mut tile = if column {
+        let pressed = item.clone();
+        tile.on_press(move |w: &mut Window| {
+            w.plugin_column_click(&pressed, true);
+            press(w, &pressed.id, super::KindTag::of(&pressed.kind));
+        })
+    } else {
+        let pressed_id = id.clone();
+        tile.on_press(move |w: &mut Window| {
+            press(w, &pressed_id, kind);
+        })
+    };
     if matches!(
         item.kind,
         Kind::Dm | Kind::Server | Kind::Nested { .. } | Kind::Folder { .. }
     ) && !item.id.starts_with(icebreak_rune_kit::rail::PLUGIN_ITEM)
     {
         let menu = id.clone();
-        let read = id;
+        let read = id.clone();
         tile = tile
             .on_secondary_press(move |w: &mut Window, at, tx| {
                 w.felt(tx);
                 w.open_place_menu(&menu, (at.x, at.y), false);
             })
             .on_middle_press(move |w: &mut Window| {
-                w.dispatch(icebreak_app_state::Action::MarkRead(read.clone()));
+                w.dispatch(icebreak_app_state::Action::MarkRead(read.to_string()));
             });
     }
     if column {
         return row().child(tile);
     }
-    row().child(drag::arm(w, tile, item))
+    row().child(drag::arm(w, tile, item, id))
 }
 
 /// The pill at the tile's edge: tall while the tile is open; otherwise a dot

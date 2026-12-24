@@ -111,6 +111,91 @@ impl<'a> ListedCollection<'a> {
     }
 }
 
+fn starts_with_folded_unicode(value: &str, query: &str) -> bool {
+    let mut hay = value.chars().flat_map(char::to_lowercase);
+    for want in query.chars() {
+        if hay.next() != Some(want) {
+            return false;
+        }
+    }
+    true
+}
+
+fn field_score(value: &str, query: &str, weight: u32, within: bool) -> u32 {
+    let trimmed = value.trim();
+    if trimmed.is_ascii() && query.is_ascii() {
+        let h = trimmed.as_bytes();
+        let q = query.as_bytes();
+        if h.len() >= q.len()
+            && h[..q.len()]
+                .iter()
+                .zip(q)
+                .all(|(&hb, &qb)| hb.to_ascii_lowercase() == qb)
+        {
+            return if h.len() == q.len() {
+                10 * weight
+            } else {
+                7 * weight
+            };
+        }
+        if within
+            && !q.is_empty()
+            && h.len() > q.len()
+            && h.windows(q.len()).skip(1).any(|w| {
+                w.iter()
+                    .zip(q)
+                    .all(|(&hb, &qb)| hb.to_ascii_lowercase() == qb)
+            })
+        {
+            return 5 * weight;
+        }
+        return 0;
+    }
+    let mut hay = trimmed.chars().flat_map(char::to_lowercase);
+    let mut prefix = true;
+    for want in query.chars() {
+        if hay.next() != Some(want) {
+            prefix = false;
+            break;
+        }
+    }
+    if prefix {
+        return if hay.next().is_none() {
+            10 * weight
+        } else {
+            7 * weight
+        };
+    }
+    if within {
+        let contains = trimmed
+            .char_indices()
+            .skip(1)
+            .any(|(at, _)| starts_with_folded_unicode(&trimmed[at..], query))
+            || (trimmed.chars().any(|c| c.to_lowercase().count() > 1)
+                && trimmed.to_lowercase().contains(query));
+        if contains {
+            return 5 * weight;
+        }
+    }
+    0
+}
+
+fn search_score_with_collection(
+    sticker: &Sticker,
+    collection_score: u32,
+    tags: bool,
+    query: &str,
+) -> u32 {
+    let tags = if tags && !sticker.tags.is_empty() {
+        field_score(&sticker.tags, query, 1, false)
+    } else {
+        0
+    };
+    field_score(&sticker.name, query, 11, true)
+        .max(collection_score)
+        .max(tags)
+}
+
 /// How well a sticker matches `query`, as Discord's client scores one: its
 /// name, its collection's name and a server sticker's tags (its related
 /// emoji, `tags` set for a server's only), each the whole of it, its start,
@@ -118,26 +203,8 @@ impl<'a> ListedCollection<'a> {
 /// Discord's client matches a pack's stickers by their names and the pack's
 /// alone.
 pub fn search_score(sticker: &Sticker, collection: &str, tags: bool, query: &str) -> u32 {
-    fn field(value: &str, query: &str, weight: u32, within: bool) -> u32 {
-        let value = value.trim().to_lowercase();
-        if value == query {
-            10 * weight
-        } else if value.starts_with(query) {
-            7 * weight
-        } else if within && value.contains(query) {
-            5 * weight
-        } else {
-            0
-        }
-    }
-    let tags = if tags && !sticker.tags.is_empty() {
-        field(&sticker.tags, query, 1, false)
-    } else {
-        0
-    };
-    field(&sticker.name, query, 11, true)
-        .max(field(collection, query, 8, true))
-        .max(tags)
+    let collection_score = field_score(collection, query, 8, true);
+    search_score_with_collection(sticker, collection_score, tags, query)
 }
 
 impl StickerPicker {
@@ -172,30 +239,7 @@ impl StickerPicker {
     pub fn listed(&self, nitro: bool) -> Vec<ListedCollection<'_>> {
         let search = self.query.trim().to_lowercase();
         let here = self.server_for.as_deref();
-        // Where each sticker is from, by id: Discord's packs are anyone's, the
-        // open server's are usable here without Nitro, and another server's
-        // with it, as Discord's client has them. One from nowhere this account
-        // is, as a favourite of a server it left, is no one's.
-        let mut from: HashMap<&str, Option<&str>> = HashMap::new();
-        let mut known: HashMap<&str, &Sticker> = HashMap::new();
-        for server in &self.servers {
-            for sticker in &server.stickers {
-                from.insert(sticker.id.as_str(), Some(server.id.as_str()));
-                known.insert(sticker.id.as_str(), sticker);
-            }
-        }
-        for pack in &self.packs {
-            for sticker in &pack.stickers {
-                from.insert(sticker.id.as_str(), None);
-                known.insert(sticker.id.as_str(), sticker);
-            }
-        }
         let unlocked = self.unlocked;
-        let usable = |sticker: &Sticker| match from.get(sticker.id.as_str()) {
-            Some(None) => true,
-            Some(Some(server)) => unlocked || here == Some(*server) || (nitro && self.external),
-            None => false,
-        };
         // The open server's first, then the rest in the order of the server
         // list, as Discord's client and the emoji picker have them.
         let mut servers: Vec<&ServerStickers> = self
@@ -213,29 +257,30 @@ impl StickerPicker {
             let mut found: Vec<(u32, &Sticker, bool)> = vec![];
             for server in &servers {
                 let usable = in_server(server);
+                let collection_score = field_score(&server.name, &search, 8, true);
                 for sticker in &server.stickers {
-                    found.push((
-                        search_score(sticker, &server.name, true, &search),
-                        sticker,
-                        usable(sticker),
-                    ));
+                    let score =
+                        search_score_with_collection(sticker, collection_score, true, &search);
+                    if score > 0 {
+                        found.push((score, sticker, usable(sticker)));
+                    }
                 }
             }
             for pack in &self.packs {
+                let collection_score = field_score(&pack.name, &search, 8, true);
                 for sticker in &pack.stickers {
-                    found.push((
-                        search_score(sticker, &pack.name, false, &search),
-                        sticker,
-                        true,
-                    ));
+                    let score =
+                        search_score_with_collection(sticker, collection_score, false, &search);
+                    if score > 0 {
+                        found.push((score, sticker, true));
+                    }
                 }
             }
-            found.retain(|(score, ..)| *score > 0);
             // Those this account may send here first, then those it needs
             // Nitro for, as Discord's client splits them; the best first in
             // each.
             found.sort_by_key(|(score, _, usable)| (!*usable, std::cmp::Reverse(*score)));
-            let mut seen = HashSet::new();
+            let mut seen = HashSet::with_capacity(found.len());
             let stickers: Vec<(&Sticker, bool)> = found
                 .into_iter()
                 .filter(|(_, sticker, _)| seen.insert(sticker.id.as_str()))
@@ -252,6 +297,39 @@ impl StickerPicker {
                 }]
             };
         }
+        // Where each sticker is from, by id: Discord's packs are anyone's, the
+        // open server's are usable here without Nitro, and another server's
+        // with it, as Discord's client has them. One from nowhere this account
+        // is, as a favourite of a server it left, is no one's.
+        let total: usize = self
+            .servers
+            .iter()
+            .map(|server| server.stickers.len())
+            .sum::<usize>()
+            + self
+                .packs
+                .iter()
+                .map(|pack| pack.stickers.len())
+                .sum::<usize>();
+        let mut from: HashMap<&str, Option<&str>> = HashMap::with_capacity(total);
+        let mut known: HashMap<&str, &Sticker> = HashMap::with_capacity(total);
+        for server in &self.servers {
+            for sticker in &server.stickers {
+                from.insert(sticker.id.as_str(), Some(server.id.as_str()));
+                known.insert(sticker.id.as_str(), sticker);
+            }
+        }
+        for pack in &self.packs {
+            for sticker in &pack.stickers {
+                from.insert(sticker.id.as_str(), None);
+                known.insert(sticker.id.as_str(), sticker);
+            }
+        }
+        let usable = |sticker: &Sticker| match from.get(sticker.id.as_str()) {
+            Some(None) => true,
+            Some(Some(server)) => unlocked || here == Some(*server) || (nitro && self.external),
+            None => false,
+        };
         let mut listed = vec![];
         if let Some(collection) = ListedCollection::of(
             "favorites",
@@ -341,11 +419,11 @@ impl StickerPicker {
     pub fn frequent_stickers<'a>(&'a self, known: &HashMap<&str, &'a Sticker>) -> Vec<&'a Sticker> {
         let now = icebreak_text::clock::now_ms();
         let mut listed: Vec<&Sticker> =
-            crate::state::place_search::rank_used(self.discord_used.clone(), now)
-                .iter()
-                .filter_map(|id| known.get(id.as_str()).copied())
+            crate::state::place_search::rank_used_slice(&self.discord_used, now)
+                .into_iter()
+                .filter_map(|id| known.get(id).copied())
+                .take(FREQUENT_STICKERS)
                 .collect();
-        listed.truncate(FREQUENT_STICKERS);
         let mut used: Vec<&StickerUse> = self.uses.iter().filter(|used| used.uses > 0).collect();
         used.sort_by(|a, b| {
             b.uses

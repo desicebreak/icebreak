@@ -10,6 +10,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub(crate) use super::media_io::open_in_folder;
+pub(super) use super::media_io::{prune, prune_files, touch_if_stale, write_bytes, write_with};
 use super::{current_key, current_login, dir, hash, sealed};
 
 /// Where on Discord's CDN the pictures Icebreak keeps live.
@@ -95,8 +97,11 @@ fn gif_file(url: &str) -> Option<PathBuf> {
 
 /// The thumbnail kept of the favourite GIF whose picture is at `url`.
 pub fn kept_gif(url: &str) -> Option<PathBuf> {
-    let file = gif_file(url).filter(|file| file.is_file())?;
-    touch(&file);
+    let file = gif_file(url)?;
+    let metadata = std::fs::metadata(&file)
+        .ok()
+        .filter(std::fs::Metadata::is_file)?;
+    touch_if_stale(&file, Some(&metadata));
     Some(file)
 }
 
@@ -245,14 +250,15 @@ pub enum KeptGif<'a> {
     Bytes(&'a [u8]),
 }
 
-fn picture_file(url: &str) -> Option<KeptPicture> {
+pub(crate) fn picture_file(url: &str) -> Option<KeptPicture> {
     let (host, path) = url.split_once("://")?.1.split_once('/')?;
-    let path = format!("/{path}");
     let proxied = host == "media.discordapp.net"
         || host.starts_with("images-ext-") && host.ends_with(".discordapp.net")
         || icebreak_discord_proto::client::test_server()
             .is_some_and(|server| url.starts_with(server));
-    let public = PICTURE_PATHS.iter().any(|kept| path.starts_with(kept));
+    let public = PICTURE_PATHS
+        .iter()
+        .any(|kept| path.starts_with(&kept[1..]));
     let name = hash(&unsigned(url));
     if public {
         Some(KeptPicture::Plain(pictures()?.join(name)))
@@ -299,14 +305,36 @@ impl KeptPicture {
         })
     }
 
-    fn read(&self) -> std::io::Result<Vec<u8>> {
+    fn read(&self, limit: Option<usize>) -> std::io::Result<(Vec<u8>, Option<std::fs::Metadata>)> {
+        let too_large = || std::io::Error::from(std::io::ErrorKind::InvalidData);
         match self {
-            Self::Plain(file) => std::fs::read(file),
+            Self::Plain(file) => {
+                let mut opened = std::fs::File::open(file)?;
+                let metadata = opened.metadata().ok();
+                let len = metadata.as_ref().map(|meta| meta.len());
+                if let (Some(limit), Some(len)) = (limit, len)
+                    && len > limit as u64
+                {
+                    return Err(too_large());
+                }
+                let mut data = Vec::with_capacity(len.unwrap_or(0) as usize);
+                #[expect(
+                    clippy::verbose_file_reads,
+                    reason = "reuses the opened handle to read metadata and enforce the size limit in one open"
+                )]
+                opened.read_to_end(&mut data)?;
+                Ok((data, metadata))
+            }
             Self::Sealed(file) => {
                 let mut opening = open_sealed_file(file)?;
-                let mut data = Vec::with_capacity(opening.length() as usize);
+                let len = opening.length();
+                if limit.is_some_and(|limit| len > limit as u64) {
+                    return Err(too_large());
+                }
+                let metadata = opening.inner().metadata().ok();
+                let mut data = Vec::with_capacity(len as usize);
                 opening.read_to_end(&mut data)?;
-                Ok(data)
+                Ok((data, metadata))
             }
         }
     }
@@ -375,6 +403,13 @@ impl KeptReader {
             Self::Sealed(opening) => Some(opening.length()),
         }
     }
+
+    fn metadata(&self) -> Option<std::fs::Metadata> {
+        match self {
+            Self::Plain(file) => file.metadata().ok(),
+            Self::Sealed(opening) => opening.inner().metadata().ok(),
+        }
+    }
 }
 
 impl Read for KeptReader {
@@ -419,19 +454,37 @@ fn unsigned(url: &str) -> String {
 pub fn open_picture(url: &str, limit: usize) -> Option<KeptReader> {
     let kept = picture_file(url)?;
     let reader = kept.open().ok()?;
-    if reader.length()? > limit as u64 {
+    let metadata = reader.metadata();
+    let length = match &reader {
+        KeptReader::Plain(_) => metadata.as_ref().map(std::fs::Metadata::len),
+        KeptReader::Sealed(opening) => Some(opening.length()),
+    }?;
+    if length > limit as u64 {
         return None;
     }
-    touch(kept.file());
+    touch_if_stale(kept.file(), metadata.as_ref());
     Some(reader)
 }
 
+/// Reads a previously resolved [`KeptPicture`] up to `limit` bytes, touching
+/// its modification time only if stale.
+pub(crate) async fn read_kept(kept: KeptPicture, limit: usize) -> Option<Vec<u8>> {
+    tokio::task::spawn_blocking(move || {
+        let (data, metadata) = kept.read(Some(limit)).ok()?;
+        touch_if_stale(kept.file(), metadata.as_ref());
+        Some(data)
+    })
+    .await
+    .ok()?
+}
+
 /// The picture at `url`, if it was kept.
+#[cfg(test)]
 pub(crate) async fn picture(url: &str) -> Option<Vec<u8>> {
     let kept = picture_file(url)?;
     tokio::task::spawn_blocking(move || {
-        let data = kept.read().ok()?;
-        touch(kept.file());
+        let (data, metadata) = kept.read(None).ok()?;
+        touch_if_stale(kept.file(), metadata.as_ref());
         Some(data)
     })
     .await
@@ -443,33 +496,53 @@ pub fn kept_picture(url: &str) -> Option<KeptPicture> {
     picture_file(url).filter(|kept| kept.file().is_file())
 }
 
+fn write_kept(kept: &KeptPicture, data: &[u8]) -> anyhow::Result<()> {
+    let written = kept.write(data);
+    if written.is_ok() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static PUBLIC: AtomicU64 = AtomicU64::new(0);
+        static PRIVATE: AtomicU64 = AtomicU64::new(0);
+        let (counter, limit) = match kept {
+            KeptPicture::Plain(_) => (&PUBLIC, PICTURES_SIZE),
+            KeptPicture::Sealed(_) => (&PRIVATE, PREVIEWS_SIZE),
+        };
+        // Avoid a directory walk per write during a long session.
+        let step = limit / 8;
+        let bytes = data.len() as u64;
+        let before = counter.fetch_add(bytes, Ordering::Relaxed);
+        if before % step + bytes >= step
+            && let Some(folder) = kept.file().parent()
+        {
+            prune_files(folder, limit, usize::MAX, true);
+        }
+    }
+    written
+}
+
+/// Keeps `data` at a previously resolved [`KeptPicture`] on a detached
+/// blocking worker so callers don't wait on temp-file write, rename, or prune.
+pub(crate) fn keep_at_detached(kept: KeptPicture, data: &[u8]) {
+    if data.len() > LARGEST_PICTURE {
+        return;
+    }
+    let data = data.to_vec();
+    tokio::task::spawn_blocking(move || {
+        if let Err(error) = write_kept(&kept, &data) {
+            tracing::warn!(%error, "could not keep a Discord picture");
+        }
+    });
+}
+
 /// Keeps the picture downloaded from `url`, if it's one Icebreak keeps, and
 /// gives it back; none only when keeping it panicked.
+#[cfg(test)]
 pub(crate) async fn keep_picture(url: &str, data: Vec<u8>) -> Option<Vec<u8>> {
     let kept = picture_file(url).filter(|_| data.len() <= LARGEST_PICTURE);
     let Some(kept) = kept else {
         return Some(data);
     };
     let (data, written) = tokio::task::spawn_blocking(move || {
-        let written = kept.write(&data);
-        if written.is_ok() {
-            use std::sync::atomic::{AtomicU64, Ordering};
-            static PUBLIC: AtomicU64 = AtomicU64::new(0);
-            static PRIVATE: AtomicU64 = AtomicU64::new(0);
-            let (counter, limit) = match &kept {
-                KeptPicture::Plain(_) => (&PUBLIC, PICTURES_SIZE),
-                KeptPicture::Sealed(_) => (&PRIVATE, PREVIEWS_SIZE),
-            };
-            // Avoid a directory walk per write during a long session.
-            let step = limit / 8;
-            let bytes = data.len() as u64;
-            let before = counter.fetch_add(bytes, Ordering::Relaxed);
-            if before % step + bytes >= step
-                && let Some(folder) = kept.file().parent()
-            {
-                prune_files(folder, limit, usize::MAX, true);
-            }
-        }
+        let written = write_kept(&kept, &data);
         (data, written)
     })
     .await
@@ -478,88 +551,6 @@ pub(crate) async fn keep_picture(url: &str, data: Vec<u8>) -> Option<Vec<u8>> {
         tracing::warn!(%error, "could not keep a Discord picture");
     }
     Some(data)
-}
-
-fn touch(file: &Path) {
-    if let Ok(kept) = std::fs::File::options().write(true).open(file) {
-        let _ = kept.set_modified(std::time::SystemTime::now());
-    }
-}
-
-/// Deletes the least lately used files until those left take under three
-/// quarters of `size` and number under three quarters of `count`, once
-/// they pass either.
-pub(super) fn prune(directory: &Path, size: u64, count: usize) {
-    prune_files(directory, size, count, false);
-}
-
-pub(super) fn prune_files(directory: &Path, size: u64, count: usize, writing: bool) {
-    let Ok(entries) = std::fs::read_dir(directory) else {
-        return;
-    };
-    let mut kept: Vec<_> = entries
-        .filter_map(|entry| {
-            let entry = entry.ok()?;
-            let path = entry.path();
-            if writing && path.extension().is_some_and(|ext| ext == "partial") {
-                return None;
-            }
-            let metadata = entry.metadata().ok()?;
-            Some((metadata.modified().ok()?, metadata.len(), path))
-        })
-        .collect();
-    let mut total: u64 = kept.iter().map(|(_, length, _)| length).sum();
-    let mut left = kept.len();
-    if total <= size && left <= count {
-        return;
-    }
-    kept.sort();
-    for (_, length, path) in kept {
-        if total <= size / 4 * 3 && left <= count.saturating_mul(3) / 4 {
-            break;
-        }
-        if std::fs::remove_file(path).is_ok() {
-            total -= length;
-            left -= 1;
-        }
-    }
-}
-
-pub(super) fn write_bytes(file: &Path, data: &[u8]) -> anyhow::Result<()> {
-    write_with(file, |writer| Ok(writer.write_all(data)?))
-}
-
-pub(super) fn write_with(
-    file: &Path,
-    fill: impl FnOnce(&mut std::io::BufWriter<std::fs::File>) -> anyhow::Result<()>,
-) -> anyhow::Result<()> {
-    let partial = file.with_extension("partial");
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut writer = std::io::BufWriter::new(open_in_folder(&options, &partial)?);
-    fill(&mut writer)?;
-    writer.flush()?;
-    drop(writer);
-    std::fs::rename(&partial, file)?;
-    Ok(())
-}
-
-/// Opens `file` with `options`, making its folder first if it's gone.
-pub(crate) fn open_in_folder(
-    options: &std::fs::OpenOptions,
-    file: &Path,
-) -> std::io::Result<std::fs::File> {
-    match options.open(file) {
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            if let Some(folder) = file.parent() {
-                private_folder(folder)?;
-            }
-            options.open(file)
-        }
-        opened => opened,
-    }
 }
 
 impl icebreak_model::kept::KeptFile for KeptPicture {

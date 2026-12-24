@@ -219,6 +219,18 @@ impl Tree {
         tree.checked_within(limits)
     }
 
+    /// A tree from an already-decoded JSON value, checked and capped for a
+    /// small surface ([`Limits::SMALL`]); see [`Tree::checked_within`].
+    pub fn parse_value(value: serde_json::Value) -> Result<Self, String> {
+        Self::parse_value_within(value, Limits::SMALL)
+    }
+
+    /// A tree from an already-decoded JSON value, checked against `limits`.
+    pub fn parse_value_within(value: serde_json::Value, limits: Limits) -> Result<Self, String> {
+        let tree: Self = serde_json::from_value(value).map_err(|error| error.to_string())?;
+        tree.checked_within(limits)
+    }
+
     pub fn checked(self) -> Result<Self, String> {
         self.checked_within(Limits::SMALL)
     }

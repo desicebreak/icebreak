@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audio_io::Output;
 
+mod cache;
 pub mod decoded;
 pub use crate::audio_io::RATE;
 
@@ -314,32 +315,6 @@ fn low_pass(samples: &mut [f32], cutoff: f32) {
     }
 }
 
-/// A small, dark room for each ear: 10 ms of quiet, then low-passed noise
-/// fading by 60 dB in 0.3 s, at unit energy. The same every time.
-fn room() -> [Vec<f32>; 2] {
-    let mut seed: u32 = 7;
-    let mut uniform = move || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        seed as f32 / 4_294_967_296.0
-    };
-    let silent = (0.010 * RATE as f32) as usize;
-    let length = (0.4 * RATE as f32) as usize;
-    std::array::from_fn(|_| {
-        let mut response = vec![0.0f32; silent + length];
-        for (index, sample) in response[silent..].iter_mut().enumerate() {
-            let time = index as f32 / RATE as f32;
-            let noise = (-2.0 * (1.0 - uniform()).ln()).sqrt() * (TAU * uniform()).cos();
-            *sample = noise * (-6.9 * time / 0.3).exp();
-        }
-        low_pass(&mut response[silent..], 2000.0);
-        let energy = response.iter().map(|sample| sample * sample).sum::<f32>();
-        response
-            .iter_mut()
-            .for_each(|sample| *sample /= energy.sqrt());
-        response
-    })
-}
-
 /// Where recorded sets are low-passed: the synthesized ones' 3 kHz would take
 /// the kalimba's ring and the flute's breath, so only the top goes.
 const SAMPLED_CUTOFF: f32 = 9000.0;
@@ -373,28 +348,26 @@ pub fn render(set: SoundSet, sound: Sound) -> Vec<f32> {
         },
     );
 
-    let room = room();
+    let room = cache::room();
     let length = (dry.len() + room[0].len()).next_power_of_two();
     let mut planner = RealFftPlanner::<f32>::new();
     let forward = planner.plan_fft_forward(length);
     let inverse = planner.plan_fft_inverse(length);
-    let spectrum = |samples: &[f32]| {
-        let mut input = samples.to_vec();
-        input.resize(length, 0.0);
-        let mut output = forward.make_output_vec();
-        forward
-            .process(&mut input, &mut output)
-            .expect("buffers sized by the plan");
-        output
-    };
-    let sound = spectrum(&dry);
-    let wet: Vec<Vec<f32>> = room
+    let mut input = dry.clone();
+    input.resize(length, 0.0);
+    let mut sound = forward.make_output_vec();
+    forward
+        .process(&mut input, &mut sound)
+        .expect("buffers sized by the plan");
+    let room_spectra = cache::room_spectra(length);
+    let scale = ROOM / length as f32;
+    let wet: Vec<Vec<f32>> = room_spectra
         .iter()
-        .map(|response| {
+        .map(|spectrum| {
             let mut product: Vec<_> = sound
                 .iter()
-                .zip(spectrum(response))
-                .map(|(a, b)| a * b * ROOM / length as f32)
+                .zip(spectrum)
+                .map(|(a, b)| a * b * scale)
                 .collect();
             // Real signals' products are real at either end; rounding aside.
             for end in [0, product.len() - 1] {
@@ -446,7 +419,8 @@ pub fn gain(percent: u8) -> f32 {
 
 /// Plays `sound` once on `speaker`, a device id as in [`icebreak_model::voice::State`],
 /// or the default output, at `volume` from [`gain`]. It's made and played on a
-/// thread of its own, and overlaps any sound still playing.
+/// thread of its own, and overlaps any sound still playing. Dropped while
+/// [`MOST_AT_ONCE`] are still playing.
 pub fn play(set: SoundSet, sound: Sound, volume: f32, speaker: Option<&str>) {
     if volume <= 0.0 {
         return;
@@ -455,12 +429,17 @@ pub fn play(set: SoundSet, sound: Sound, volume: f32, speaker: Option<&str>) {
         play_decoded(samples, volume * themed_volume, speaker);
         return;
     }
+    let Some(guard) = PlayingGuard::acquire() else {
+        return;
+    };
     let speaker: Option<Arc<str>> = speaker.map(Into::into);
     let started = std::thread::Builder::new()
         .name("icebreak-sound".into())
         .spawn(move || {
-            let samples = render(set, sound).into_iter().map(|sample| sample * volume);
-            if let Err(error) = play_samples(samples, speaker.as_deref()) {
+            let _guard = guard;
+            let samples = cache::rendered(set, sound);
+            let scaled = samples.iter().map(|sample| *sample * volume);
+            if let Err(error) = play_samples(scaled, speaker.as_deref()) {
                 tracing::warn!(
                     error = format!("{error:#}"),
                     ?sound,
@@ -473,27 +452,44 @@ pub fn play(set: SoundSet, sound: Sound, volume: f32, speaker: Option<&str>) {
     }
 }
 
-/// How many decoded sounds play at once; more are dropped, so a pointer
-/// sweeping across buttons can't pile up streams.
+/// How many sounds play at once; more are dropped, so a pointer sweeping
+/// across buttons or rapid events can't pile up streams.
 const MOST_AT_ONCE: usize = 4;
 
-static PLAYING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static PLAYING: AtomicUsize = AtomicUsize::new(0);
+
+struct PlayingGuard;
+
+impl PlayingGuard {
+    fn acquire() -> Option<Self> {
+        if PLAYING.fetch_add(1, Ordering::AcqRel) >= MOST_AT_ONCE {
+            PLAYING.fetch_sub(1, Ordering::AcqRel);
+            return None;
+        }
+        Some(Self)
+    }
+}
+
+impl Drop for PlayingGuard {
+    fn drop(&mut self) {
+        PLAYING.fetch_sub(1, Ordering::AcqRel);
+    }
+}
 
 /// Plays shared, decoded 48 kHz interleaved stereo at `volume` from [`gain`].
 /// Dropped while [`MOST_AT_ONCE`] are still playing.
 pub fn play_decoded(samples: Arc<[i16]>, volume: f32, speaker: Option<&str>) {
-    use std::sync::atomic::Ordering;
     if volume <= 0.0 {
         return;
     }
-    if PLAYING.fetch_add(1, Ordering::AcqRel) >= MOST_AT_ONCE {
-        PLAYING.fetch_sub(1, Ordering::AcqRel);
+    let Some(guard) = PlayingGuard::acquire() else {
         return;
-    }
+    };
     let speaker: Option<Arc<str>> = speaker.map(Into::into);
     let started = std::thread::Builder::new()
         .name("icebreak-sound".into())
         .spawn(move || {
+            let _guard = guard;
             let scaled = samples
                 .iter()
                 .map(|sample| f32::from(*sample) / f32::from(i16::MAX) * volume);
@@ -503,10 +499,8 @@ pub fn play_decoded(samples: Arc<[i16]>, volume: f32, speaker: Option<&str>) {
                     "could not play a decoded sound"
                 );
             }
-            PLAYING.fetch_sub(1, Ordering::AcqRel);
         });
     if let Err(error) = started {
-        PLAYING.fetch_sub(1, Ordering::AcqRel);
         tracing::warn!(%error, "could not start a sound");
     }
 }

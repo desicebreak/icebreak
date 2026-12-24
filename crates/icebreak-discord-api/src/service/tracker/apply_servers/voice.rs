@@ -3,17 +3,15 @@ use super::*;
 impl Tracker {
     pub(super) fn apply_voice(&mut self, event: &Event, data: &Value) -> bool {
         match event {
-            Event::VoiceStateUpdate => {
-                match data["guild_id"].as_str() {
-                    Some(guild) => {
-                        self.learn_member(guild, &data["member"]);
-                        self.voice_state(guild, data, event);
-                    }
-                    // In a DM or group DM call.
-                    None => self.voice_state(PRIVATE, data, event),
+            Event::VoiceStateUpdate => match data["guild_id"].as_str() {
+                Some(guild) => {
+                    let member = self.learn_member(guild, &data["member"]);
+                    let voice = self.voice_state(guild, data, event);
+                    member || voice
                 }
-                true
-            }
+                // In a DM or group DM call.
+                None => self.voice_state(PRIVATE, data, event),
+            },
             // Calls in DMs and group DMs. Discord sends one for each call
             // going on when Icebreak connects, as its capabilities ask.
             Event::CallCreate | Event::CallUpdate => {
@@ -47,17 +45,27 @@ impl Tracker {
                 let Some(channel) = data["channel_id"].as_str() else {
                     return false;
                 };
-                self.calls.remove(channel);
-                let before = self.voice.len();
-                self.voice
-                    .retain(|(guild, _), entry| guild != PRIVATE || entry.channel != channel);
+                let mut changed = self.calls.remove(channel).is_some();
+                let mut removed = 0usize;
+                if let Some(private) = self.voice.get_mut(PRIVATE) {
+                    let before = private.len();
+                    private.retain(|_, entry| entry.channel != channel);
+                    removed = before - private.len();
+                    if private.is_empty() {
+                        self.voice.remove(PRIVATE);
+                    }
+                }
+                if removed > 0 {
+                    self.voice_gen = self.voice_gen.wrapping_add(1);
+                    changed = true;
+                }
                 tracing::debug!(
                     target: VOICE_PRESENCE,
                     channel,
-                    removed = before - self.voice.len(),
+                    removed,
                     "CALL_DELETE"
                 );
-                true
+                changed
             }
             Event::VoiceChannelStartTimeUpdate => {
                 let Some(id) = data["id"].as_str() else {

@@ -50,6 +50,13 @@ Changes, marked `Icebreak:` in the source:
 - `src/native_surface/android.rs`: `HardwareBuffer::with_crop`, so a picture
   that is a part of its buffer, as Android's decoders make, shows only that
   part.
+- `src/native_surface/linux/importer.rs`: `opened` stores each entry's byte
+  count and `Importer::opened_bytes` tracks the total incrementally so eviction
+  avoids upgrading every `Weak<DmabufBuffer>`.
+- `src/native_surface/fence/fd_wait.rs` (new) and
+  `src/native_surface/fence/waiter.rs`: Linux/Android `sync_file` fences defer
+  via `ImportStep::DeferredFd` and share a single multi-fd `poll(2)` with an
+  `eventfd` wake handle, eliminating 125–500 Hz polling wakeups.
 
 The change as a patch for Rune, to offer upstream: `upstream.patch`.
 

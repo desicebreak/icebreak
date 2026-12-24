@@ -1,6 +1,13 @@
 //! The cards under a message: the Discord invite it links, as Discord's
 //! client shows it, and the thread it started.
 
+use std::{
+    cell::RefCell,
+    collections::{HashMap, VecDeque, hash_map::DefaultHasher},
+    hash::{Hash, Hasher},
+    rc::Rc,
+};
+
 use icebreak_app_conversation::emoji_card::grouped;
 use icebreak_app_state::{Action, InlineInvite, PlaceAction};
 use icebreak_model::chat::ThreadLink;
@@ -13,17 +20,78 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 const INVITE_WIDTH: f32 = 432.0;
 const THREAD_WIDTH: f32 = 480.0;
+const INVITE_CACHE_CAP: usize = 256;
 /// Before this thread (by its snowflake, July 2022), Discord counted a
 /// thread's messages only up to 50.
 const COUNTED_TO_50: u64 = 992_549_565_104_128_000;
 
+type InviteKey = (usize, u64);
+type InviteEntry = (String, Rc<[String]>);
+
+#[derive(Default)]
+struct InviteCache {
+    map: HashMap<InviteKey, InviteEntry>,
+    order: VecDeque<InviteKey>,
+}
+
+thread_local! {
+    static INVITE_CODES: RefCell<InviteCache> = RefCell::new(InviteCache::default());
+}
+
+fn body_hash(body: &str) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    body.hash(&mut hasher);
+    hasher.finish()
+}
+
+fn cached_invite_codes(body: &str) -> Option<Rc<[String]>> {
+    if !body
+        .as_bytes()
+        .windows(7)
+        .any(|word| word.eq_ignore_ascii_case(b"discord"))
+    {
+        return None;
+    }
+    let key = (body.len(), body_hash(body));
+    let hit = INVITE_CODES.with(|cache| {
+        let cache = cache.borrow();
+        cache
+            .map
+            .get(&key)
+            .filter(|(cached, _)| cached.as_str() == body)
+            .map(|(_, codes)| Rc::clone(codes))
+    });
+    if hit.is_some() {
+        return hit;
+    }
+    let codes: Rc<[String]> = icebreak_rune_kit::discord::invite_codes(body).into();
+    INVITE_CODES.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(entry) = cache.map.get_mut(&key) {
+            *entry = (body.to_owned(), Rc::clone(&codes));
+            return;
+        }
+        while cache.order.len() >= INVITE_CACHE_CAP {
+            if let Some(old) = cache.order.pop_front() {
+                cache.map.remove(&old);
+            }
+        }
+        cache.order.push_back(key);
+        cache.map.insert(key, (body.to_owned(), Rc::clone(&codes)));
+    });
+    Some(codes)
+}
+
 /// The cards of the invites `body` links, once looked up; none while link
 /// previews are off. `own` words them as sent rather than received.
 pub fn invites(w: &Window, own: bool, body: &str) -> Vec<El> {
-    if !w.prefs.link_previews {
+    if !w.prefs.link_previews || body.is_empty() {
         return Vec::new();
     }
-    icebreak_rune_kit::discord::invite_codes(body)
+    let Some(codes) = cached_invite_codes(body) else {
+        return Vec::new();
+    };
+    codes
         .iter()
         .filter_map(|code| invite(w, own, code))
         .collect()

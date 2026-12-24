@@ -3,8 +3,10 @@
 //! for the pictures currently needed while open.
 
 mod emoji;
+mod emoji_cache;
 mod gifs;
 mod grid;
+mod sticker_cache;
 mod stickers;
 mod tools;
 
@@ -61,6 +63,8 @@ impl WindowPicker for Window {
     }
 
     fn switch_picker_tab(&mut self, tab: PickerTab) {
+        emoji_cache::clear();
+        sticker_cache::clear();
         self.picker.near_emoji.clear();
         self.picker.hovered = None;
         self.picker.tones_open = false;
@@ -106,6 +110,8 @@ impl WindowPicker for Window {
     }
 
     fn close_picker(&mut self) {
+        emoji_cache::clear();
+        sticker_cache::clear();
         self.areas.servers.react_item = None;
         if !self.picker.open {
             return;
@@ -138,7 +144,9 @@ impl WindowPicker for Window {
             }
             return;
         }
-        near.push(picture.to_owned());
+        if !near.iter().any(|url| url == picture) {
+            near.push(picture.to_owned());
+        }
         let urls = self.missing(std::iter::once(picture));
         self.picker.loaded_emoji += urls.len();
         self.load(urls);
@@ -153,6 +161,7 @@ impl WindowPicker for Window {
         if let Some(item) = self.areas.servers.react_item.take()
             && !value.starts_with(':')
         {
+            self.areas.messages.quick_cache = None;
             self.dispatch(Action::React {
                 item,
                 key: value.to_owned(),
@@ -185,8 +194,12 @@ impl WindowPicker for Window {
                     self.client
                         .dispatch(Action::Picker(PickerAction::SearchGifs(next)));
                 }
-                let shown = gifs::wanted_pictures(self.client.state(), MAX_SHOWN_GIFS);
-                if shown != self.picker.shown_gifs {
+                if !gifs::matches_shown(
+                    self.client.state(),
+                    MAX_SHOWN_GIFS,
+                    &self.picker.shown_gifs,
+                ) {
+                    let shown = gifs::wanted_pictures(self.client.state(), MAX_SHOWN_GIFS);
                     self.picker.shown_gifs.clone_from(&shown);
                     self.client
                         .dispatch(Action::Picker(PickerAction::GifsShown {
@@ -202,12 +215,15 @@ impl WindowPicker for Window {
                     self.client
                         .dispatch(Action::Picker(PickerAction::SearchStickers(next)));
                 }
-                let shown = stickers::wanted_pictures(
+                let nitro = self.client.app.discord_nitro();
+                if !stickers::matches_shown(
                     self.client.state(),
-                    self.client.app.discord_nitro(),
+                    nitro,
                     MAX_SHOWN_STICKERS,
-                );
-                if shown != self.picker.shown_stickers {
+                    &self.picker.shown_stickers,
+                ) {
+                    let shown =
+                        stickers::wanted_pictures(self.client.state(), nitro, MAX_SHOWN_STICKERS);
                     self.picker.shown_stickers.clone_from(&shown);
                     self.client
                         .dispatch(Action::Picker(PickerAction::StickersShown(shown)));
@@ -489,10 +505,13 @@ impl WindowPicker2 for Window {
                     tx.focus_when_shown("composer", false);
                 }
             }
-            PickerTarget::React(item) => self.dispatch(Action::React {
-                item,
-                key: key.to_owned(),
-            }),
+            PickerTarget::React(item) => {
+                self.areas.messages.quick_cache = None;
+                self.dispatch(Action::React {
+                    item,
+                    key: key.to_owned(),
+                });
+            }
             PickerTarget::Status => self.picker.status_emoji = Some(key.to_owned()),
         }
         if !keep_open {

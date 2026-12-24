@@ -81,6 +81,12 @@ const TCP_QUEUE: usize = 256;
 
 /// Something that arrived for str0m, or a candidate gathered.
 pub(crate) enum NetEvent {
+    /// A UDP datagram stored in [`Net::buffer`] up to `len`.
+    Udp {
+        source: SocketAddr,
+        destination: SocketAddr,
+        len: usize,
+    },
     Receive {
         proto: Protocol,
         source: SocketAddr,
@@ -195,6 +201,11 @@ impl Net {
         self.flush_turns();
     }
 
+    /// Borrows the datagram reported by the most recent [`NetEvent::Udp`].
+    pub(crate) fn udp_bytes(&self, len: usize) -> &[u8] {
+        &self.buffer[..len]
+    }
+
     /// The next thing that arrived, or a candidate gathered. Cancel-safe:
     /// nothing in here awaits but the receives.
     pub(crate) async fn next(&mut self) -> NetEvent {
@@ -208,7 +219,11 @@ impl Net {
                 Some(received) = self.turn_receiver.recv() => Arrived::Turn(received),
             };
             match arrived {
-                Arrived::Udp(Ok((length, source))) => self.arrived_udp(length, source),
+                Arrived::Udp(Ok((length, source))) => {
+                    if let Some(event) = self.arrived_udp(length, source) {
+                        return event;
+                    }
+                }
                 Arrived::Udp(Err(error)) => debug!(%error, "UDP receive failed"),
                 Arrived::Turn(received) => {
                     self.turns[received.turn].receive(Instant::now(), &received.data);
@@ -226,7 +241,7 @@ impl Net {
         }
     }
 
-    fn arrived_udp(&mut self, length: usize, source: SocketAddr) {
+    fn arrived_udp(&mut self, length: usize, source: SocketAddr) -> Option<NetEvent> {
         let now = Instant::now();
         let data = &self.buffer[..length];
         let Some(turn) = self
@@ -234,18 +249,15 @@ impl Net {
             .iter_mut()
             .find(|turn| turn.transport() == Transport::Udp && turn.server() == source)
         else {
-            if self.connectivity.udp {
-                self.pending.push_back(NetEvent::Receive {
-                    proto: Protocol::Udp,
-                    source,
-                    destination: self.host,
-                    data: data.to_vec(),
-                });
-            }
-            return;
+            return self.connectivity.udp.then_some(NetEvent::Udp {
+                source,
+                destination: self.host,
+                len: length,
+            });
         };
         turn.receive(now, data);
         self.flush_turns();
+        None
     }
 
     /// Sends what str0m transmits the way its source names. A full socket

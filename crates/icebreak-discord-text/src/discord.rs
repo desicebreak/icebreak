@@ -15,7 +15,7 @@ use std::{
 };
 
 use futures_util::future::{AbortHandle, AbortRegistration, Abortable};
-use icebreak_discord_api::service::{Conversation, Discord, Snapshot, VoiceMember};
+use icebreak_discord_api::service::{Conversation, Discord, Snapshot, VoiceMember, VoiceStates};
 use icebreak_discord_proto::{
     marked::{MarkedChannel, MarkedServer},
     ready::{Access, PRIVATE},
@@ -52,7 +52,7 @@ pub use icebreak_discord_proto::threads::{
 };
 use icebreak_discord_proto::threads::{one_line, read_item};
 pub use index::{Index, index, presence, server_tag};
-use index::{in_voice, voice_person, voice_started};
+use index::{in_voice, voice_person};
 pub use links::{emoji_markup, emoji_picture, invite_codes, status_parts};
 use permissions::allowed;
 pub(crate) use pictures::{Pictures, read_kept};

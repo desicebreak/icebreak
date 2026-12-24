@@ -8,7 +8,7 @@ use std::{
     io::Read,
 };
 
-use icebreak_discord_voice_net::call_video::VideoFrame;
+use icebreak_discord_voice_net::{call_video::VideoFrame, rtp::Orientation};
 use icebreak_media_hw::linux::{FrameSender, RenderNode};
 
 use super::{
@@ -28,11 +28,18 @@ pub(super) fn decode(
     let node = RenderNode::at(&target.node);
     let mut cameras = Cameras::new(Gpu::new(node, &target.importable), sender);
     report(Report::Decodes(cameras.decodes()));
+    let mut frame = VideoFrame {
+        user: 0,
+        codec: Codec::H264,
+        data: Vec::new(),
+        keyframe: false,
+        orientation: Orientation::default(),
+    };
     loop {
-        match camera_wire::read(input)? {
+        match camera_wire::read_into(input, &mut frame)? {
             Told::Stop => return Ok(()),
             Told::Forget(user) => cameras.forget(user)?,
-            Told::Frame(frame) => cameras.decode(&frame, report),
+            Told::Frame => cameras.decode(&frame, report),
         }
     }
 }

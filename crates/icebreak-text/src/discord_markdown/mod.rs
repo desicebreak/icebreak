@@ -75,30 +75,26 @@ pub fn parse<'a>(src: &'a str, marks: &'a [Mark], options: Options) -> RichText<
 /// The tags in Discord's `raw` text, each with where it is, outside code and
 /// not after a backslash, which is where Discord's client finds them.
 pub fn tags(raw: &str) -> Vec<(Range<usize>, Tag<'_>)> {
+    if !raw.contains(['<', '@']) {
+        return Vec::new();
+    }
     let options = Options {
         spoilers: true,
         tags: true,
         extras: false,
     };
-    let rich = parse(raw, &[], options);
-    let mut found = Vec::new();
-    let mut visit = |inline: &crate::rich::Inline<'_>| {
-        if let crate::rich::Item::Tag { at, len } = inline.item {
-            let range = at as usize..(at + len) as usize;
-            if let Some((tag, _)) = tag::parse(&raw[range.clone()]) {
-                found.push((range, tag));
-            }
-        }
-    };
-    for block in &rich.blocks {
-        block.inlines.iter().for_each(&mut visit);
-    }
-    found
+    let mut parser = block::Parser::new(raw, &[], options);
+    parser.found_tags = Some(Vec::new());
+    parser.blocks(0, raw.len());
+    parser.found_tags.unwrap_or_default()
 }
 
 /// `raw` with each spoiler in it written as `shown`, for what quotes and
 /// notifications say instead.
 pub fn hide_spoilers(raw: &str, shown: &str) -> String {
+    if !raw.contains("||") {
+        return raw.to_owned();
+    }
     let options = Options {
         spoilers: true,
         tags: false,

@@ -77,6 +77,7 @@ pub(super) async fn send(
         let mut sound_sequence: u16 = rand::random();
         let (mut sound_packets, mut sound_octets) = (0u32, 0u32);
         let mut sound_reported = Instant::now() - SENDER_REPORTS;
+        let mut sound_packet = Vec::with_capacity(256);
         // The packets of the frame going out, each with when it's due, and its
         // RTP timestamp. They go out from their own branch, so receiver reports
         // are timed as they come, and the next frame waits until they're out.
@@ -150,7 +151,7 @@ pub(super) async fn send(
                                 octets = octets.wrapping_add(payload_len as u32);
                                 shared.video_bytes.fetch_add(packet.len() as u64, Ordering::Relaxed);
                                 shared.video_packets.fetch_add(1, Ordering::Relaxed);
-                                pacing.sent(std::time::Instant::now(), packet.len());
+                                pacing.sent(sent_at, packet.len());
                             }
                             if pending.is_empty() && reported.elapsed() >= SENDER_REPORTS {
                                 reported = Instant::now();
@@ -234,12 +235,18 @@ pub(super) async fn send(
                             let Some(payload) = connection.dave.encrypt_opus(&sound.opus) else {
                                 continue;
                             };
-                            let mut packet =
-                                rtp::opus_packet(ssrc, sound_sequence, sound.timestamp, sound_packets == 0, &payload);
+                            rtp::write_audio_into(
+                                &mut sound_packet,
+                                ssrc,
+                                sound_sequence,
+                                sound.timestamp,
+                                sound_packets == 0,
+                                &payload,
+                            );
                             sound_sequence = sound_sequence.wrapping_add(1);
-                            let clear = rtp::rtp_clear_len(&packet).unwrap_or(packet.len());
-                            connection.transport.seal(&mut packet, clear)?;
-                            if !sent.send(&connection.udp, &packet).await? {
+                            let clear = rtp::rtp_clear_len(&sound_packet).unwrap_or(sound_packet.len());
+                            connection.transport.seal(&mut sound_packet, clear)?;
+                            if !sent.send(&connection.udp, &sound_packet).await? {
                                 continue;
                             }
                             sound_packets = sound_packets.wrapping_add(1);

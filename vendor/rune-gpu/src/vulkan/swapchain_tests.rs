@@ -354,30 +354,31 @@ fn exports_failed_mapped_submit_preserves_active_surface_slot_for_retry_and_mult
         assert_eq!(live.generation.image_layout(0), vk::ImageLayout::UNDEFINED);
     }
 
-    // Retry after unmap consumes `acquire_semaphore` only and keeps the slot + layout intact.
+    // Retry after unmap consumes `acquire_semaphore`, transitions to `PRESENT_SRC_KHR`, and signals
+    // `present_semaphore` in the same submission while keeping the slot active for multi-submit frames.
     mapped_buf.unmap();
     let s1 = queue.submit([copy_once()]).index;
     assert!(s1 > 0, "retry submit after unmap must succeed");
     assert!(lock_unpoison(&shared.active_surfaces).contains_key(&img));
-    assert_eq!(raw_tex.committed_layout(0, 0), vk::ImageLayout::TRANSFER_DST_OPTIMAL);
+    assert_eq!(raw_tex.committed_layout(0, 0), vk::ImageLayout::PRESENT_SRC_KHR);
     {
         let guard = lock_unpoison(&slot);
         let live = guard.as_ref().expect("live surface slot");
-        assert!(live.acquire_consumed && !live.present_signaled);
-        assert_eq!(live.generation.image_layout(0), vk::ImageLayout::UNDEFINED);
+        assert!(live.acquire_consumed && live.present_signaled);
+        assert_eq!(live.generation.image_layout(0), vk::ImageLayout::PRESENT_SRC_KHR);
         assert_eq!(lock_unpoison(&live.generation.acquire_semaphores[0]).previously_used_serial, s1);
     }
 
-    // Second submit in the same frame keeps the slot alive without re-consuming acquire or signaling present.
+    // Second submit in the same frame waits on and re-signals `present_semaphore` without re-consuming acquire.
     let s2 = queue.submit([copy_once()]).index;
     assert!(s2 > s1, "second submit in same frame must succeed");
     assert!(lock_unpoison(&shared.active_surfaces).contains_key(&img));
-    assert_eq!(raw_tex.committed_layout(0, 0), vk::ImageLayout::TRANSFER_DST_OPTIMAL);
+    assert_eq!(raw_tex.committed_layout(0, 0), vk::ImageLayout::PRESENT_SRC_KHR);
     {
         let guard = lock_unpoison(&slot);
         let live = guard.as_ref().expect("live surface slot");
-        assert!(live.acquire_consumed && !live.present_signaled);
-        assert_eq!(live.generation.image_layout(0), vk::ImageLayout::UNDEFINED);
+        assert!(live.acquire_consumed && live.present_signaled);
+        assert_eq!(live.generation.image_layout(0), vk::ImageLayout::PRESENT_SRC_KHR);
         assert_eq!(lock_unpoison(&live.generation.acquire_semaphores[0]).previously_used_serial, s1);
         assert!(live.generation.last_used_serial.load(Ordering::Acquire) >= s2);
     }
@@ -386,7 +387,10 @@ fn exports_failed_mapped_submit_preserves_active_surface_slot_for_retry_and_mult
     let serial_before_drop = shared.sync.last_submitted_serial();
     let taken = lock_unpoison(&slot).take();
     drop(taken);
-    assert_eq!(shared.sync.last_submitted_serial(), serial_before_drop, "no pending semaphores to drain");
+    assert!(
+        shared.sync.last_submitted_serial() > serial_before_drop,
+        "dropping unpresented surface drains signaled present semaphore",
+    );
     device.poll(PollType::wait_indefinitely()).expect("poll cleanup");
 }
 

@@ -33,12 +33,18 @@ pub(crate) struct Shared {
     pub(super) enabled: AtomicBool,
     pub(super) wanted: AtomicU64,
     pub(super) intercepts: AtomicBool,
+    pub(super) intercepts_edits: AtomicBool,
+    pub(super) intercepts_typing: AtomicBool,
+    pub(super) intercepts_uploads: AtomicBool,
+    pub(super) ranks_switcher: AtomicBool,
     /// Whether an enabled plugin draws under messages, which a row asks before
     /// it costs one call per message on screen.
     pub(super) decorates: AtomicBool,
     /// Whether an enabled plugin badges people in the member list, which the
     /// list asks before it costs one call per row.
     pub(super) decorates_members: AtomicBool,
+    /// How many enabled plugins with a module badge people in the member list.
+    pub(super) member_decorator_count: std::sync::atomic::AtomicUsize,
     /// Whether an enabled plugin says how people look, which a profile asks
     /// before it costs one answer per person.
     pub(super) identifies: AtomicBool,
@@ -51,6 +57,9 @@ pub(crate) struct Shared {
     /// What each plugin answered about the messages on screen, so a row that
     /// comes back into view isn't asked about again.
     pub(super) decorated: Mutex<decorate_cache::DecorateCache>,
+    /// In-flight member decoration requests keyed by (plugin, member).
+    pub(super) member_asked:
+        Mutex<std::collections::HashMap<(PluginId, String), (String, Instant)>>,
     /// The powerful tier's switch and the person's answers (`powerful.rs`).
     pub(crate) powerful: Arc<icebreak_plugins_store::powerful::Powerful>,
     /// The powerful questions on screen now, so a plugin that calls again

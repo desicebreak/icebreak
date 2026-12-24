@@ -222,17 +222,17 @@ impl Window {
     /// the same. What's typed after choosing another conversation is for
     /// that one, which shows then, its messages here or not.
     pub fn sync_composer(&mut self) -> bool {
-        let ahead = self
+        let has_ahead = self
             .composer
             .text
             .strip_prefix(self.told_draft.as_str())
-            .filter(|ahead| !ahead.is_empty())
-            .map(str::to_owned);
-        if ahead.is_some() && self.client.state().opening.is_some() {
+            .is_some_and(|ahead| !ahead.is_empty());
+        if has_ahead && self.client.state().opening.is_some() {
             self.client.dispatch(Action::ShowOpening);
         }
         let selection = self.client.state().selection_version;
         if selection != self.composer_selection {
+            let ahead = has_ahead.then(|| self.composer.text[self.told_draft.len()..].to_owned());
             self.composer_selection = selection;
             self.revealed.clear();
             self.leaving = None;
@@ -241,14 +241,15 @@ impl Window {
             self.composer_tools.tools_open = false;
             self.composer_tools.apps_open = false;
             self.composer_tools.told_mention = None;
-            self.composer
-                .replace_text(self.client.state().draft().to_owned());
-            self.told_draft.clone_from(&self.composer.text);
+            let mut text = self.client.state().draft().to_owned();
             if let Some(ahead) = ahead {
-                let text = format!("{}{ahead}", self.composer.text);
+                text.push_str(&ahead);
                 self.composer.replace_text(text.clone());
                 self.told_draft.clone_from(&text);
                 self.client.dispatch(Action::SetDraft(text));
+            } else {
+                self.told_draft.clone_from(&text);
+                self.composer.replace_text(text);
             }
             return true;
         }
@@ -260,8 +261,9 @@ impl Window {
         }
         let draft = self.client.state().draft();
         if draft != self.told_draft {
+            self.told_draft.clear();
+            self.told_draft.push_str(draft);
             self.composer.replace_text(draft.to_owned());
-            self.told_draft.clone_from(&self.composer.text);
             return true;
         }
         false

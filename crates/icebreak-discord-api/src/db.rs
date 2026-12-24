@@ -27,6 +27,7 @@ const CACHE_BYTES: u64 = 4 * 1024 * 1024;
 const JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
 
 pub(crate) const META_ACCOUNT: &[u8] = b"account";
+pub(crate) const META_NAMES: &[u8] = b"names";
 pub(crate) const META_BUILD_NUMBER: &[u8] = b"build_number";
 pub(crate) const META_COOKIES: &[u8] = b"cookies";
 pub(crate) const META_FAVORITE_GIFS: &[u8] = b"favorite_gifs";
@@ -104,6 +105,27 @@ impl DiscordDb {
         let _ = self.lru.insert(lru_key, now_ms().to_be_bytes());
     }
 
+    /// Records the current timestamp for `key` under `prefix` only when no
+    /// timestamp is stored or the stored one is older than `window_ms`.
+    pub(crate) fn touch_lru_if_stale(&self, prefix: u8, key: &str, window_ms: u64) {
+        let mut lru_key = Vec::with_capacity(key.len() + 2);
+        lru_key.push(prefix);
+        lru_key.push(b':');
+        lru_key.extend_from_slice(key.as_bytes());
+        let now = now_ms();
+        let fresh = self
+            .lru
+            .get(&lru_key)
+            .ok()
+            .flatten()
+            .and_then(|bytes| <[u8; 8]>::try_from(&*bytes).ok())
+            .map(u64::from_be_bytes)
+            .is_some_and(|ts| now.saturating_sub(ts) < window_ms);
+        if !fresh {
+            let _ = self.lru.insert(lru_key, now.to_be_bytes());
+        }
+    }
+
     /// Removes the least-recently-used keys from `ks` and `lru` once their
     /// count exceeds `max_count`, trimming down to three quarters of the cap.
     pub(crate) fn prune_lru(&self, ks: &Keyspace, prefix: u8, max_count: usize) {
@@ -142,12 +164,14 @@ impl DiscordDb {
         }
     }
 
-    /// Clears every account-scoped entry (account snapshot, favourite GIFs,
-    /// GIF picker home, default sticker packs, messages, profiles, and LRU).
+    /// Clears every account-scoped entry (account snapshot, learned names,
+    /// favourite GIFs, GIF picker home, default sticker packs, messages,
+    /// profiles, and LRU).
     pub(crate) fn clear_account_data(&self) {
         let mut batch = self.db.batch();
         for key in [
             META_ACCOUNT,
+            META_NAMES,
             META_FAVORITE_GIFS,
             META_GIF_HOME,
             META_STICKER_PACKS,
@@ -169,7 +193,7 @@ impl DiscordDb {
     /// Updates the login header on every sealed entry after a token refresh.
     pub(crate) fn relabel_sealed(&self, earlier: &str, login: &str) {
         let mut batch = self.db.batch();
-        for key in [META_ACCOUNT, META_FAVORITE_GIFS] {
+        for key in [META_ACCOUNT, META_NAMES, META_FAVORITE_GIFS] {
             if let Ok(Some(slice)) = self.meta.get(key) {
                 let mut bytes = slice.to_vec();
                 if crate::cache::sealed_relabel_bytes(&mut bytes, earlier, login) {

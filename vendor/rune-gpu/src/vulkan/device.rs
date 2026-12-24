@@ -74,6 +74,254 @@ pub fn supports_dedicated_allocation(
         || (instance_api_version >= vk::API_VERSION_1_1 && device_api_version >= vk::API_VERSION_1_1)
 }
 
+pub(crate) const MAX_FRAMEBUFFER_ATTACHMENTS: usize = 17;
+const MAX_CACHED_FRAMEBUFFERS: usize = 256;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct FramebufferKey {
+    pub(crate) render_pass: vk::RenderPass,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) attachment_count: u8,
+    pub(crate) attachments: [vk::ImageView; MAX_FRAMEBUFFER_ATTACHMENTS],
+}
+
+impl FramebufferKey {
+    pub(crate) fn new(
+        render_pass: vk::RenderPass,
+        width: u32,
+        height: u32,
+        views: &[vk::ImageView],
+    ) -> Self {
+        debug_assert!(views.len() <= MAX_FRAMEBUFFER_ATTACHMENTS);
+        let mut attachments = [vk::ImageView::null(); MAX_FRAMEBUFFER_ATTACHMENTS];
+        let count = views.len().min(MAX_FRAMEBUFFER_ATTACHMENTS);
+        attachments[..count].copy_from_slice(&views[..count]);
+        Self {
+            render_pass,
+            width,
+            height,
+            attachment_count: count as u8,
+            attachments,
+        }
+    }
+
+    #[inline]
+    pub(crate) fn contains_view(&self, view: vk::ImageView) -> bool {
+        self.attachments[..self.attachment_count as usize].contains(&view)
+    }
+}
+
+/// Cycle-free cached `VkFramebuffer` kept alive across command recording and evicted safely.
+pub(crate) struct CachedFramebuffer {
+    shared: Weak<VulkanDeviceShared>,
+    pub(crate) raw: vk::Framebuffer,
+    last_used_serial: AtomicU64,
+    destroyed_directly: AtomicBool,
+}
+
+impl CachedFramebuffer {
+    #[inline]
+    pub(crate) fn mark_used(&self, serial: u64) {
+        self.last_used_serial.fetch_max(serial, Ordering::AcqRel);
+    }
+}
+
+impl Drop for CachedFramebuffer {
+    fn drop(&mut self) {
+        if self.destroyed_directly.load(Ordering::Acquire) {
+            return;
+        }
+        if let Some(shared) = self.shared.upgrade() {
+            let used = self.last_used_serial.load(Ordering::Acquire);
+            shared
+                .sync
+                .retire_at(&shared, used, super::sync::RetainedObject::Framebuffer(self.raw));
+        }
+    }
+}
+
+#[derive(Default)]
+struct FramebufferCacheState {
+    entries: HashMap<FramebufferKey, (Arc<CachedFramebuffer>, u64)>,
+    tick: u64,
+}
+
+/// Bounded LRU cache of `VkFramebuffer` handles keyed by render pass, extent, and image views.
+#[derive(Default)]
+pub(crate) struct FramebufferCache {
+    state: Mutex<FramebufferCacheState>,
+}
+
+impl FramebufferCache {
+    pub(crate) fn get_or_create(
+        &self,
+        shared: &Arc<VulkanDeviceShared>,
+        key: FramebufferKey,
+    ) -> Result<Arc<CachedFramebuffer>, VulkanError> {
+        {
+            let mut state = lock_unpoison(&self.state);
+            state.tick = state.tick.wrapping_add(1);
+            let tick = state.tick;
+            if let Some((fb, last_tick)) = state.entries.get_mut(&key) {
+                *last_tick = tick;
+                return Ok(Arc::clone(fb));
+            }
+        }
+        let attachments = &key.attachments[..key.attachment_count as usize];
+        let fb_info = vk::FramebufferCreateInfo {
+            render_pass: key.render_pass,
+            attachment_count: attachments.len() as u32,
+            p_attachments: attachments.as_ptr(),
+            width: key.width,
+            height: key.height,
+            layers: 1,
+            ..Default::default()
+        };
+        // SAFETY: `key.render_pass` and every `VkImageView` in `attachments` are live on `shared.raw`.
+        let raw = unsafe { shared.raw.create_framebuffer(&fb_info) }
+            .map_err(|e| VulkanError::from_vk("vkCreateFramebuffer", e))?;
+        let candidate = Arc::new(CachedFramebuffer {
+            shared: Arc::downgrade(shared),
+            raw,
+            last_used_serial: AtomicU64::new(0),
+            destroyed_directly: AtomicBool::new(false),
+        });
+        let (result, evicted, duplicate) = {
+            let mut state = lock_unpoison(&self.state);
+            state.tick = state.tick.wrapping_add(1);
+            let tick = state.tick;
+            if let Some((existing, last_tick)) = state.entries.get_mut(&key) {
+                *last_tick = tick;
+                (Arc::clone(existing), None, Some(candidate))
+            } else {
+                let evicted = if state.entries.len() >= MAX_CACHED_FRAMEBUFFERS {
+                    state
+                        .entries
+                        .iter()
+                        .min_by_key(|(_, (_, t))| *t)
+                        .map(|(k, _)| *k)
+                        .and_then(|oldest| state.entries.remove(&oldest))
+                        .map(|(fb, _)| fb)
+                } else {
+                    None
+                };
+                state.entries.insert(key, (Arc::clone(&candidate), tick));
+                (candidate, evicted, None)
+            }
+        };
+        // Drop evicted/duplicate handles strictly outside the cache mutex.
+        drop(evicted);
+        drop(duplicate);
+        Ok(result)
+    }
+
+    pub(crate) fn evict_for_view(&self, view: vk::ImageView, used_serial: u64) {
+        if view.is_null() {
+            return;
+        }
+        let mut evicted = Vec::new();
+        {
+            let mut state = lock_unpoison(&self.state);
+            if state.entries.is_empty() {
+                return;
+            }
+            state.entries.retain(|k, (fb, _)| {
+                if k.contains_view(view) {
+                    evicted.push(Arc::clone(fb));
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        for fb in evicted {
+            fb.mark_used(used_serial);
+            drop(fb);
+        }
+    }
+
+    pub(crate) fn evict_for_views(&self, views: &[vk::ImageView], used_serial: u64) {
+        if views.is_empty() {
+            return;
+        }
+        let mut evicted = Vec::new();
+        {
+            let mut state = lock_unpoison(&self.state);
+            if state.entries.is_empty() {
+                return;
+            }
+            state.entries.retain(|k, (fb, _)| {
+                if views.iter().any(|&v| !v.is_null() && k.contains_view(v)) {
+                    evicted.push(Arc::clone(fb));
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        for fb in evicted {
+            fb.mark_used(used_serial);
+            drop(fb);
+        }
+    }
+
+    pub(crate) fn destroy_all(&self, raw: &vk::Device) {
+        let drained: Vec<Arc<CachedFramebuffer>> = lock_unpoison(&self.state)
+            .entries
+            .drain()
+            .map(|(_, (fb, _))| fb)
+            .collect();
+        for fb in drained {
+            fb.destroyed_directly.store(true, Ordering::Release);
+            // SAFETY: called during `VulkanDeviceShared::drop` after queue idle / `sync.shutdown`.
+            unsafe { raw.destroy_framebuffer(fb.raw) };
+        }
+    }
+}
+
+/// Vulkan `VkImageBlit` layout matching the C specification for `vkCmdBlitImage`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct VkImageBlit {
+    pub(crate) src_subresource: vk::ImageSubresourceLayers,
+    pub(crate) src_offsets: [vk::Offset3D; 2],
+    pub(crate) dst_subresource: vk::ImageSubresourceLayers,
+    pub(crate) dst_offsets: [vk::Offset3D; 2],
+}
+
+/// Device-level `vkCmdBlitImage` function pointer resolved via `vkGetDeviceProcAddr`.
+pub(crate) type PfnVkCmdBlitImage = unsafe extern "system" fn(
+    command_buffer: vk::CommandBuffer,
+    src_image: vk::Image,
+    src_image_layout: vk::ImageLayout,
+    dst_image: vk::Image,
+    dst_image_layout: vk::ImageLayout,
+    region_count: u32,
+    p_regions: *const VkImageBlit,
+    filter: vk::Filter,
+);
+
+fn load_cmd_blit_image(instance: &vk::Instance, raw: &vk::Device) -> Option<PfnVkCmdBlitImage> {
+    // SAFETY: `libvulkan` is already resident via `VulkanInstanceShared::entry`.
+    let lib = unsafe {
+        vk::DynLib::open(c"libvulkan.so.1", libc::RTLD_LAZY | libc::RTLD_LOCAL)
+            .or_else(|| vk::DynLib::open(c"libvulkan.so", libc::RTLD_LAZY | libc::RTLD_LOCAL))
+    }?;
+    // SAFETY: `vkGetInstanceProcAddr` is the mandatory Vulkan loader bootstrap symbol.
+    let raw_gipa = unsafe { lib.sym(c"vkGetInstanceProcAddr") }?;
+    // SAFETY: `raw_gipa` has signature `vk::PFN_vkGetInstanceProcAddr`.
+    let gipa: vk::PFN_vkGetInstanceProcAddr = unsafe { core::mem::transmute(raw_gipa) };
+    // SAFETY: `instance.handle()` is a live `VkInstance`.
+    let raw_gdpa = unsafe { gipa(instance.handle(), c"vkGetDeviceProcAddr".as_ptr()) }?;
+    // SAFETY: `vkGetDeviceProcAddr` has signature `vk::PFN_vkGetDeviceProcAddr`.
+    let gdpa: vk::PFN_vkGetDeviceProcAddr = unsafe { core::mem::transmute(raw_gdpa) };
+    // SAFETY: `raw.handle()` is a live `VkDevice` handle.
+    let pfn = unsafe { gdpa(raw.handle(), c"vkCmdBlitImage".as_ptr()) }?;
+    // SAFETY: `vkCmdBlitImage` matches `PfnVkCmdBlitImage`.
+    Some(unsafe { core::mem::transmute(pfn) })
+}
+
 /// Shared Vulkan logical device state (zero `Arc` cycle with `sync::retained`, P1-4).
 pub struct VulkanDeviceShared {
     pub key: DeviceKey,
@@ -114,9 +362,13 @@ pub struct VulkanDeviceShared {
     pub(crate) submit_lock: Mutex<()>,
     pub(crate) allocator: VulkanAllocator,
     pub(crate) render_pass_cache: Mutex<HashMap<RenderPassKey, vk::RenderPass>>,
+    pub(crate) framebuffer_cache: FramebufferCache,
+    pub(crate) cmd_blit_image: Option<PfnVkCmdBlitImage>,
+    pub(crate) blit_linear_formats: Mutex<HashMap<vk::Format, bool>>,
     pub(crate) command_pools: CommandPoolRecycler,
     pub(crate) descriptor_arena: DescriptorArena,
     pub(crate) upload_ring: UploadRing,
+    pub(crate) pending_uploads: Mutex<super::sync::PendingUploadBatch>,
     pub(crate) pending_init_textures: Mutex<Vec<Weak<VulkanTextureInner>>>,
     pub(crate) sync: VulkanSync,
 }
@@ -156,10 +408,51 @@ impl VulkanDeviceShared {
     pub(crate) fn recycle_command_pool(&self, pool: VulkanCommandPool) {
         self.command_pools.recycle(&self.raw, pool);
     }
+
+    pub(crate) fn evict_framebuffers_for_view(&self, view: vk::ImageView, used_serial: u64) {
+        self.framebuffer_cache.evict_for_view(view, used_serial);
+    }
+
+    pub(crate) fn evict_framebuffers_for_views(&self, views: &[vk::ImageView], used_serial: u64) {
+        self.framebuffer_cache.evict_for_views(views, used_serial);
+    }
+
+    /// Returns `true` when `format` supports linear `vkCmdBlitImage` in optimal tiling
+    /// (`BLIT_SRC | BLIT_DST | SAMPLED_IMAGE_FILTER_LINEAR | TRANSFER_SRC`) and `vkCmdBlitImage`
+    /// was loaded on this device.
+    pub(crate) fn supports_linear_blit(&self, format: vk::Format) -> bool {
+        if self.cmd_blit_image.is_none() || !self.instance.raw.has_props2() {
+            return false;
+        }
+        if let Some(&cached) = lock_unpoison(&self.blit_linear_formats).get(&format) {
+            return cached;
+        }
+        // VK_FORMAT_FEATURE_BLIT_SRC_BIT (0x0400) | VK_FORMAT_FEATURE_BLIT_DST_BIT (0x0800)
+        // | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT (0x1000)
+        // | VK_FORMAT_FEATURE_TRANSFER_SRC_BIT (0x4000)
+        // | VK_FORMAT_FEATURE_TRANSFER_DST_BIT (0x8000).
+        const REQUIRED_RAW: u32 =
+            0x0000_0400 | 0x0000_0800 | 0x0000_1000 | 0x0000_4000 | 0x0000_8000;
+        let required = vk::FormatFeatureFlags::from_raw(REQUIRED_RAW);
+        let mut props = vk::FormatProperties2::default();
+        // SAFETY: `self.physical_device` is a live physical device on `self.instance.raw` and
+        // `has_props2()` was checked above.
+        unsafe {
+            self.instance.raw.get_physical_device_format_properties2(
+                self.physical_device,
+                format,
+                &mut props,
+            );
+        }
+        let supported = props.format_properties.optimal_tiling_features.contains(required);
+        lock_unpoison(&self.blit_linear_formats).insert(format, supported);
+        supported
+    }
 }
 
 impl Drop for VulkanDeviceShared {
     fn drop(&mut self) {
+        lock_unpoison(&self.pending_uploads).discard_all();
         lock_unpoison(&self.pending_init_textures).clear();
         if !self.sync.shutdown(self) {
             // Non-device-loss idle wait failure: conservatively leak the parent `VkInstance` ref
@@ -170,9 +463,10 @@ impl Drop for VulkanDeviceShared {
         self.upload_ring.destroy_all(&self.raw, &self.allocator);
         self.descriptor_arena.destroy_all(&self.raw);
         self.command_pools.destroy_all(&self.raw);
+        self.framebuffer_cache.destroy_all(&self.raw);
         let rps: Vec<vk::RenderPass> = lock_unpoison(&self.render_pass_cache).drain().map(|(_, rp)| rp).collect();
         for rp in rps {
-            // SAFETY: all pipelines and command pools are already destroyed.
+            // SAFETY: all pipelines, framebuffers, and command pools are already destroyed.
             unsafe { self.raw.destroy_render_pass(rp) };
         }
         self.allocator.destroy_all(&self.raw);
@@ -304,6 +598,7 @@ impl VulkanDevice {
             has_dedicated,
         );
 
+        let cmd_blit_image = load_cmd_blit_image(&adapter.instance.raw, &raw);
         let shared = Arc::new(VulkanDeviceShared {
             key: DeviceKey::next(),
             instance: Arc::clone(&adapter.instance),
@@ -349,9 +644,13 @@ impl VulkanDevice {
             submit_lock: Mutex::new(()),
             allocator,
             render_pass_cache: Mutex::new(HashMap::new()),
+            framebuffer_cache: FramebufferCache::default(),
+            cmd_blit_image,
+            blit_linear_formats: Mutex::new(HashMap::new()),
             command_pools: CommandPoolRecycler::default(),
             descriptor_arena: DescriptorArena::new(),
             upload_ring: UploadRing::new(),
+            pending_uploads: Mutex::new(super::sync::PendingUploadBatch::default()),
             pending_init_textures: Mutex::new(Vec::new()),
             sync,
         });
@@ -432,6 +731,20 @@ impl VulkanDevice {
         let array_layers = if desc.dimension == TextureDimension::D3 { 1 } else { desc.size.depth_or_array_layers };
         let depth = if desc.dimension == TextureDimension::D3 { desc.size.depth_or_array_layers } else { 1 };
         let mip_levels = desc.mip_level_count;
+        let can_blit_mipmaps = mip_levels > 1
+            && desc.dimension == TextureDimension::D2
+            && !desc.usage.contains(TextureUsages::TRANSIENT_ATTACHMENT)
+            && !desc.format.is_compressed()
+            && !desc.format.is_depth_stencil_format()
+            && desc.sample_count == 1
+            && self.shared.supports_linear_blit(vk_format);
+        let mut vk_usage = super::texture::owned_image_usage_to_vk(desc.usage, desc.format);
+        if can_blit_mipmaps {
+            vk_usage |= vk::ImageUsageFlags::TRANSFER_SRC;
+        }
+        let supports_blit_mipmaps = can_blit_mipmaps
+            && vk_usage
+                .contains(vk::ImageUsageFlags::TRANSFER_SRC | vk::ImageUsageFlags::TRANSFER_DST);
         let mut info = vk::ImageCreateInfo {
             flags,
             image_type: super::texture_dim_to_vk(desc.dimension),
@@ -441,7 +754,7 @@ impl VulkanDevice {
             array_layers,
             samples: super::sample_count_to_vk(desc.sample_count),
             tiling: vk::ImageTiling::OPTIMAL,
-            usage: super::texture::owned_image_usage_to_vk(desc.usage, desc.format),
+            usage: vk_usage,
             sharing_mode: vk::SharingMode::EXCLUSIVE,
             initial_layout: vk::ImageLayout::UNDEFINED,
             ..Default::default()
@@ -499,6 +812,7 @@ impl VulkanDevice {
                 sample_count: desc.sample_count,
                 dimension: desc.dimension,
                 usage: desc.usage,
+                supports_blit_mipmaps,
                 view_formats: Arc::from(desc.view_formats),
                 view_components: vk::ComponentMapping::default(),
                 subresource_states: Mutex::new(vec![init_state; subresources]),
@@ -583,6 +897,7 @@ impl VulkanDevice {
                 sample_count: desc.sample_count.max(1),
                 dimension: desc.dimension,
                 usage: desc.usage,
+                supports_blit_mipmaps: false,
                 view_formats: Arc::from(desc.view_formats),
                 view_components,
                 subresource_states: Mutex::new(vec![init_state; subresources]),
@@ -726,13 +1041,17 @@ impl VulkanDevice {
         match poll_type {
             PollType::Poll => {
                 let completed = self.shared.sync.poll_completed(&self.shared)?;
-                if completed >= self.shared.sync.last_submitted_serial() {
+                let has_pending_uploads = !lock_unpoison(&self.shared.pending_uploads).is_empty();
+                if !has_pending_uploads && completed >= self.shared.sync.last_submitted_serial() {
                     Ok(PollStatus::QueueEmpty)
                 } else {
                     Ok(PollStatus::Poll)
                 }
             }
             PollType::Wait { submission_index, timeout } => {
+                if submission_index.is_none() && !self.shared.is_lost() {
+                    let _ = VulkanQueue::flush_pending_uploads_shared(&self.shared)?;
+                }
                 let last = self.shared.sync.last_submitted_serial();
                 let target = match submission_index {
                     Some(req) if req > last => {

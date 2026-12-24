@@ -46,7 +46,7 @@ pub(super) const ARRIVED_WORDS: usize = (ARRIVED / 64) as usize;
 pub(super) struct Arrived {
     /// The highest sequence number marked.
     newest: u64,
-    /// Bit `index * 64 + bit` is the packet `newest - (index * 64 + bit)`.
+    /// Circular bitset indexed by `(seq as usize) & (HELD - 1)`.
     bits: [u64; ARRIVED_WORDS],
     /// The packets marked since the stream began.
     pub(super) count: u64,
@@ -67,45 +67,41 @@ impl Arrived {
     /// Marks `sequence` as arrived: whether this is its first arrival, which is
     /// what a report counts.
     pub(super) fn note(&mut self, sequence: u64) -> bool {
-        if sequence > self.newest {
-            self.advance(sequence - self.newest);
+        if self.count == 0 {
+            self.newest = sequence;
+        } else if sequence > self.newest {
+            self.advance(sequence);
             self.newest = sequence;
         }
         let below = self.newest - sequence;
         // Older than what's remembered: it can't be told from a packet counted
         // when it first came, so it isn't counted again.
-        let Some((word, bit)) =
-            (below < ARRIVED).then_some(((below / 64) as usize, (below % 64) as u32))
-        else {
-            return false;
-        };
-        if self.bits[word] & (1 << bit) != 0 {
+        if below >= ARRIVED {
             return false;
         }
-        self.bits[word] |= 1 << bit;
+        let slot = (sequence as usize) & (HELD - 1);
+        let word = slot >> 6;
+        let mask = 1u64 << (slot & 63);
+        if self.bits[word] & mask != 0 {
+            return false;
+        }
+        self.bits[word] |= mask;
         self.count += 1;
         true
     }
 
-    /// The highest is `shift` further on, so every packet remembered is that
-    /// much older.
-    fn advance(&mut self, shift: u64) {
+    /// Clears only the ring slots that aged out as `newest` advances to
+    /// `next_newest`, in O(1) for in-order packets.
+    fn advance(&mut self, next_newest: u64) {
+        let shift = next_newest - self.newest;
         if shift >= ARRIVED {
             self.bits = [0; ARRIVED_WORDS];
             return;
         }
-        let (words, bits) = ((shift / 64) as usize, (shift % 64) as u32);
-        let mut moved = [0; ARRIVED_WORDS];
-        for (index, word) in moved.iter_mut().enumerate() {
-            let Some(from) = index.checked_sub(words) else {
-                continue;
-            };
-            *word = self.bits[from] << bits;
-            if bits > 0 && from > 0 {
-                *word |= self.bits[from - 1] >> (64 - bits);
-            }
+        for seq in (self.newest + 1)..=next_newest {
+            let slot = (seq as usize) & (HELD - 1);
+            self.bits[slot >> 6] &= !(1u64 << (slot & 63));
         }
-        self.bits = moved;
     }
 }
 
@@ -222,8 +218,37 @@ impl Reorder {
         }
     }
 
+    /// Fast-paths an in-order packet without copying it into `held`.
+    pub(crate) fn try_take_in_order(&mut self, sequence: u16) -> Option<Arrival> {
+        let extended = self.extend(sequence);
+        let next = self.next.unwrap_or(extended);
+        if extended != next || self.held.contains_key(&extended) {
+            return None;
+        }
+        self.first.get_or_insert(extended);
+        self.arrived.note(extended);
+        let recovered = self.missing.remove(&extended).is_some();
+        if self.highest.is_none_or(|highest| extended > highest) {
+            self.highest = Some(extended);
+        }
+        self.next = Some(extended + 1);
+        Some(if recovered {
+            Arrival::Recovered
+        } else {
+            Arrival::New
+        })
+    }
+
+    /// Whether any out-of-order packets are currently buffered.
+    pub(crate) fn has_held(&self) -> bool {
+        !self.held.is_empty()
+    }
+
     /// The packets ready in sequence, and how many were given up on.
     pub fn ready(&mut self, now: std::time::Instant) -> (Vec<Held>, u64) {
+        if self.held.is_empty() {
+            return (Vec::new(), 0);
+        }
         let mut ready = vec![];
         let mut skipped = 0;
         while let Some(next) = self.next {

@@ -8,11 +8,11 @@
 //! zero bytes of info), as MSC4195 asks of MatrixRTC's per-participant keys.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicU32, Ordering};
+use std::sync::{Arc, Mutex};
 
-use aes_gcm::aead::{Aead, KeyInit, Payload};
-use aes_gcm::{Aes128Gcm, Nonce};
+use aes_gcm::aead::{AeadInOut, KeyInit};
+use aes_gcm::{Aes128Gcm, Nonce, Tag};
 
 use crate::room::lock;
 
@@ -21,7 +21,7 @@ mod verdict;
 mod video;
 pub use verdict::EncryptionState;
 pub(crate) use verdict::Verdict;
-pub(crate) use video::{decrypt_video, encrypts};
+pub(crate) use video::{decrypt_video_into, encrypts};
 
 const SALT: &[u8] = b"LKFrameEncryptionKey";
 const IV_LENGTH: usize = 12;
@@ -35,8 +35,8 @@ const TAG: usize = 16;
 /// per participant identity, or one shared key for everyone. Clone the
 /// `Arc` the room was given to import keys while it runs.
 pub struct KeyRing {
-    keys: Mutex<HashMap<String, HashMap<u8, Aes128Gcm>>>,
-    shared: Mutex<HashMap<u8, Aes128Gcm>>,
+    keys: Mutex<HashMap<String, HashMap<u8, Arc<Aes128Gcm>>>>,
+    shared: Mutex<HashMap<u8, Arc<Aes128Gcm>>>,
     local_identity: Mutex<String>,
     /// The index this side encrypts with.
     local_index: AtomicU8,
@@ -77,28 +77,40 @@ impl KeyRing {
         identity.clone_into(&mut lock(&self.local_identity));
     }
 
-    fn with_key<T>(
-        &self,
-        identity: &str,
-        index: u8,
-        use_key: impl FnOnce(&Aes128Gcm) -> T,
-    ) -> Option<T> {
+    fn local_index(&self) -> u8 {
+        self.local_index.load(Ordering::Acquire)
+    }
+
+    fn key(&self, identity: &str, index: u8) -> Option<Arc<Aes128Gcm>> {
         if let Some(key) = lock(&self.keys)
             .get(identity)
             .and_then(|ring| ring.get(&index))
         {
-            return Some(use_key(key));
+            return Some(Arc::clone(key));
         }
-        lock(&self.shared).get(&index).map(use_key)
+        lock(&self.shared).get(&index).map(Arc::clone)
+    }
+
+    fn local_key(&self, index: u8) -> Option<Arc<Aes128Gcm>> {
+        // Lock order matches `key`: `local_identity` -> `keys` -> `shared`.
+        let identity = lock(&self.local_identity);
+        if let Some(key) = lock(&self.keys)
+            .get(identity.as_str())
+            .and_then(|ring| ring.get(&index))
+        {
+            return Some(Arc::clone(key));
+        }
+        drop(identity);
+        lock(&self.shared).get(&index).map(Arc::clone)
     }
 }
 
-fn derive(material: &[u8]) -> Aes128Gcm {
+fn derive(material: &[u8]) -> Arc<Aes128Gcm> {
     let mut key = [0; 16];
     hkdf::Hkdf::<sha2::Sha256>::new(Some(SALT), material)
         .expand(&[0; 128], &mut key)
         .expect("16 bytes is a valid HKDF-SHA256 length");
-    Aes128Gcm::new_from_slice(&key).expect("a 16-byte key")
+    Arc::new(Aes128Gcm::new_from_slice(&key).expect("a 16-byte key"))
 }
 
 /// Encrypts one publication's frames.
@@ -150,27 +162,36 @@ impl FrameEncryptor {
         clear: usize,
         iv: [u8; IV_LENGTH],
     ) -> Result<Vec<u8>, EncryptionState> {
+        let mut out = Vec::with_capacity(frame.len() + TAG + TRAILER);
+        let index = keys.local_index();
+        let key = keys.local_key(index).ok_or(EncryptionState::MissingKey)?;
+        self.seal_into_with_key(&key, index, frame, clear, iv, &mut out)?;
+        Ok(out)
+    }
+
+    /// Encrypts `frame` into `out` in place using an already-fetched `key`,
+    /// reusing `out`'s allocation without holding any [`KeyRing`] lock.
+    fn seal_into_with_key(
+        &self,
+        key: &Aes128Gcm,
+        index: u8,
+        frame: &[u8],
+        clear: usize,
+        iv: [u8; IV_LENGTH],
+        out: &mut Vec<u8>,
+    ) -> Result<(), EncryptionState> {
         let (header, payload) = frame.split_at(clear);
-        let index = keys.local_index.load(Ordering::Acquire);
-        let identity = lock(&keys.local_identity).clone();
-        let sealed = keys
-            .with_key(&identity, index, |key| {
-                key.encrypt(
-                    &Nonce::from(iv),
-                    Payload {
-                        msg: payload,
-                        aad: header,
-                    },
-                )
-            })
-            .ok_or(EncryptionState::MissingKey)?
-            .map_err(|_| EncryptionState::EncryptionFailed)?;
-        let mut out = Vec::with_capacity(clear + sealed.len() + TRAILER);
+        out.clear();
+        out.reserve(frame.len() + TAG + TRAILER);
         out.extend_from_slice(header);
-        out.extend_from_slice(&sealed);
+        out.extend_from_slice(payload);
+        let tag = key
+            .encrypt_inout_detached(&Nonce::from(iv), header, (&mut out[clear..]).into())
+            .map_err(|_| EncryptionState::EncryptionFailed)?;
+        out.extend_from_slice(tag.as_ref());
         out.extend_from_slice(&iv);
         out.extend_from_slice(&[IV_LENGTH as u8, index]);
-        Ok(out)
+        Ok(())
     }
 }
 
@@ -181,18 +202,21 @@ pub(crate) fn decrypt_audio(
     identity: &str,
     frame: &[u8],
 ) -> Result<Vec<u8>, EncryptionState> {
-    open(keys, identity, frame, AUDIO_CLEAR_BYTES, false)
+    let mut out = Vec::new();
+    open_into(keys, identity, frame, AUDIO_CLEAR_BYTES, false, &mut out)?;
+    Ok(out)
 }
 
-/// Decrypts a frame whose first `clear` bytes are in the clear, its
-/// ciphertext RBSP-escaped if `escaped`, as H264's is.
-fn open(
+/// Decrypts a frame in place into `out`: its first `clear` bytes stay in the
+/// clear, and its ciphertext is RBSP-unescaped if `escaped`, as H264's is.
+fn open_into(
     keys: &KeyRing,
     identity: &str,
     frame: &[u8],
     clear: usize,
     escaped: bool,
-) -> Result<Vec<u8>, EncryptionState> {
+    out: &mut Vec<u8>,
+) -> Result<(), EncryptionState> {
     if frame.len() < clear + TAG + TRAILER {
         return Err(EncryptionState::DecryptionFailed);
     }
@@ -203,30 +227,28 @@ fn open(
     }
     let (rest, iv) = rest.split_at(rest.len() - IV_LENGTH);
     let (header, sealed) = rest.split_at(clear);
-    let unescaped;
-    let sealed = if escaped && video::needs_unescaping(sealed) {
-        unescaped = video::unescape(sealed);
-        &unescaped[..]
-    } else {
-        sealed
-    };
     let nonce = Nonce::try_from(iv).map_err(|_| EncryptionState::DecryptionFailed)?;
-    let opened = keys
-        .with_key(identity, index, |key| {
-            key.decrypt(
-                &nonce,
-                Payload {
-                    msg: sealed,
-                    aad: header,
-                },
-            )
-        })
-        .ok_or(EncryptionState::MissingKey)?
-        .map_err(|_| EncryptionState::DecryptionFailed)?;
-    let mut out = Vec::with_capacity(header.len() + opened.len());
+    let key = keys
+        .key(identity, index)
+        .ok_or(EncryptionState::MissingKey)?;
+    out.clear();
+    out.reserve(clear + sealed.len());
     out.extend_from_slice(header);
-    out.extend_from_slice(&opened);
-    Ok(out)
+    if escaped {
+        video::unescape_into(sealed, out);
+    } else {
+        out.extend_from_slice(sealed);
+    }
+    if out.len() < clear + TAG {
+        return Err(EncryptionState::DecryptionFailed);
+    }
+    let tag_start = out.len() - TAG;
+    let tag = Tag::try_from(&out[tag_start..]).map_err(|_| EncryptionState::DecryptionFailed)?;
+    out.truncate(tag_start);
+    let (aad, body) = out.split_at_mut(clear);
+    key.decrypt_inout_detached(&nonce, aad, body.into(), &tag)
+        .map_err(|_| EncryptionState::DecryptionFailed)?;
+    Ok(())
 }
 
 #[cfg(test)]

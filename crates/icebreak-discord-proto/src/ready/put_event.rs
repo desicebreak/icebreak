@@ -80,10 +80,11 @@ impl Server {
                 Access::Join
             };
         }
-        let act = if self.text_channels.iter().any(|text| text.id == channel.id) {
-            SEND_MESSAGES
-        } else {
-            CONNECT
+        let act = match channel.channel_type {
+            Some(kind) if matches!(kind as u64, GUILD_VOICE | GUILD_STAGE_VOICE) => CONNECT,
+            Some(_) => SEND_MESSAGES,
+            None if self.text_channels.iter().any(|text| text.id == channel.id) => SEND_MESSAGES,
+            None => CONNECT,
         };
         if permissions & VIEW_CHANNEL == 0 {
             Access::Hidden
@@ -106,17 +107,22 @@ impl Server {
         if everyone.is_some_and(|overwrite| overwrite.deny & VIEW_CHANNEL != 0) {
             return true;
         }
-        let voice = self
-            .voice_channels
-            .iter()
-            .any(|voice| voice.id == channel.id);
         // Without the server's roles, @everyone is taken to connect.
-        voice
-            && self.roles.get(&self.id).is_some_and(|base| {
-                let connects =
-                    everyone.map_or(*base, |overwrite| *base & !overwrite.deny | overwrite.allow);
-                connects & CONNECT == 0
-            })
+        let Some(base) = self.roles.get(&self.id) else {
+            return false;
+        };
+        let connects =
+            everyone.map_or(*base, |overwrite| *base & !overwrite.deny | overwrite.allow);
+        if connects & CONNECT != 0 {
+            return false;
+        }
+        match channel.channel_type {
+            Some(kind) => matches!(kind as u64, GUILD_VOICE | GUILD_STAGE_VOICE),
+            None => self
+                .voice_channels
+                .iter()
+                .any(|voice| voice.id == channel.id),
+        }
     }
 
     /// Whether `user`, holding `roles`, may send in `channel`'s text. A voice
@@ -176,16 +182,72 @@ impl Server {
 
     /// Adds or replaces a channel or thread from a channel object.
     pub fn put_channel(&mut self, channel: &Value) {
+        let _ = self.put_channel_changed(channel);
+    }
+
+    /// Returns whether applying `channel` via [`Self::put_channel`] would
+    /// change anything, without cloning shared `Arc<Server>` state.
+    pub fn will_change_channel(&self, channel: &Value) -> bool {
         let Some(id) = channel["id"].as_str() else {
-            return;
+            return false;
         };
         if is_thread(channel) {
-            self.put_thread(channel);
-            return;
+            return self.will_change_thread(channel);
+        }
+        match channel["type"].as_u64() {
+            Some(GUILD_TEXT | GUILD_ANNOUNCEMENT | GUILD_FORUM | GUILD_MEDIA) => {
+                let Some(parsed) = parse_channel(channel) else {
+                    return self.text_channels.iter().any(|known| known.id == id)
+                        || self.voice_channels.iter().any(|known| known.id == id)
+                        || self.categories.contains_key(id);
+                };
+                self.voice_channels.iter().any(|known| known.id == id)
+                    || self.categories.contains_key(id)
+                    || !self.text_channels.iter().any(|known| known == &parsed)
+            }
+            Some(GUILD_VOICE | GUILD_STAGE_VOICE) => {
+                let Some(parsed) = parse_channel(channel) else {
+                    return self.text_channels.iter().any(|known| known.id == id)
+                        || self.voice_channels.iter().any(|known| known.id == id)
+                        || self.categories.contains_key(id);
+                };
+                self.text_channels.iter().any(|known| known.id == id)
+                    || self.categories.contains_key(id)
+                    || !self.voice_channels.iter().any(|known| known == &parsed)
+            }
+            Some(GUILD_CATEGORY) => {
+                let category = Category {
+                    name: shown_name(channel, obfuscated(channel)),
+                    position: channel["position"].as_i64().unwrap_or_default(),
+                    overwrites: Arc::new(overwrites(channel)),
+                };
+                self.text_channels.iter().any(|known| known.id == id)
+                    || self.voice_channels.iter().any(|known| known.id == id)
+                    || self.categories.get(id) != Some(&category)
+            }
+            _ => {
+                self.text_channels.iter().any(|known| known.id == id)
+                    || self.voice_channels.iter().any(|known| known.id == id)
+                    || self.categories.contains_key(id)
+            }
+        }
+    }
+
+    /// Adds or replaces a channel or thread, returning whether anything changed.
+    pub fn put_channel_changed(&mut self, channel: &Value) -> bool {
+        let Some(id) = channel["id"].as_str() else {
+            return false;
+        };
+        if is_thread(channel) {
+            return self.put_thread_changed(channel);
+        }
+        if !self.will_change_channel(channel) {
+            return false;
         }
         self.forget(id);
         self.add_channel(channel);
         self.sort_channels();
+        true
     }
 
     /// Adds a channel or category from a channel object, where the lists
@@ -280,16 +342,11 @@ impl Server {
         }
     }
 
-    /// Adds or replaces a thread from a channel object. One without
-    /// this account's thread member keeps whether it's in it, as
-    /// THREAD_UPDATE leaves the member out.
-    pub fn put_thread(&mut self, value: &Value) {
-        let Some(mut thread) = parse_thread(value) else {
-            return;
-        };
+    fn merge_thread(&self, value: &Value) -> Option<(Option<usize>, Channel)> {
+        let mut thread = parse_thread(value)?;
         let known = self.threads.iter().position(|known| known.id == thread.id);
-        if let Some(known) = known.map(|at| Arc::make_mut(&mut self.threads).remove(at))
-            && let Some(was) = known.thread
+        if let Some(at) = known
+            && let Some(was) = self.threads[at].thread.as_deref()
             && let Some(details) = thread.thread.as_deref_mut()
         {
             if !details.joined {
@@ -301,10 +358,10 @@ impl Server {
             details.messages = details.messages.max(was.messages);
             if was.last_message >= details.last_message {
                 details.last_message = was.last_message;
-                details.recent = was.recent;
+                details.recent.clone_from(&was.recent);
             }
             if details.member_preview.is_empty() {
-                details.member_preview = was.member_preview;
+                details.member_preview.clone_from(&was.member_preview);
             }
             if details.archive_after == 0 {
                 details.archive_after = was.archive_after;
@@ -313,12 +370,42 @@ impl Server {
                 details.archive_changed = was.archive_changed;
             }
         }
+        Some((known, thread))
+    }
+
+    /// Returns whether applying `value` via [`Self::put_thread`] would change
+    /// anything, without cloning shared `Arc<Server>` state.
+    pub fn will_change_thread(&self, value: &Value) -> bool {
+        let Some((known, thread)) = self.merge_thread(value) else {
+            return false;
+        };
+        !known.is_some_and(|at| self.threads[at] == thread)
+    }
+
+    /// Adds or replaces a thread from a channel object. One without
+    /// this account's thread member keeps whether it's in it, as
+    /// THREAD_UPDATE leaves the member out.
+    pub fn put_thread(&mut self, value: &Value) {
+        let _ = self.put_thread_changed(value);
+    }
+
+    /// Adds or replaces a thread, returning whether anything changed.
+    pub fn put_thread_changed(&mut self, value: &Value) -> bool {
+        let Some((known, thread)) = self.merge_thread(value) else {
+            return false;
+        };
+        if known.is_some_and(|at| self.threads[at] == thread) {
+            return false;
+        }
+        let threads = Arc::make_mut(&mut self.threads);
+        if let Some(at) = known {
+            threads.remove(at);
+        }
         // The newest first: a later thread has a larger snowflake.
         let order = |channel: &Channel| std::cmp::Reverse(channel.id.parse::<u64>().unwrap_or(0));
-        let at = self
-            .threads
-            .partition_point(|known| order(known) < order(&thread));
-        Arc::make_mut(&mut self.threads).insert(at, thread);
+        let at = threads.partition_point(|known| order(known) < order(&thread));
+        threads.insert(at, thread);
+        true
     }
 
     /// A known thread, to change.
@@ -354,17 +441,23 @@ impl Server {
         self.categories.get(channel.parent.as_ref()?)
     }
 
-    /// Where a channel's category comes in Discord's order: channels outside
-    /// categories first, then each category by position.
-    pub fn category_order(&self, channel: &Channel) -> (bool, i64, String) {
+    /// Borrowed form of [`Self::category_order`] for allocation-free sorting.
+    pub fn category_order_ref<'a>(&self, channel: &'a Channel) -> (bool, i64, &'a str) {
         match self.category(channel) {
             Some(category) => (
                 true,
                 category.position,
-                channel.parent.clone().unwrap_or_default(),
+                channel.parent.as_deref().unwrap_or(""),
             ),
-            None => (false, 0, String::new()),
+            None => (false, 0, ""),
         }
+    }
+
+    /// Where a channel's category comes in Discord's order: channels outside
+    /// categories first, then each category by position.
+    pub fn category_order(&self, channel: &Channel) -> (bool, i64, String) {
+        let (has, pos, parent) = self.category_order_ref(channel);
+        (has, pos, parent.to_owned())
     }
 
     /// Discord's order: by category, then by position.

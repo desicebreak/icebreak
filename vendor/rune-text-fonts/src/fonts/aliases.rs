@@ -12,9 +12,10 @@
 //! names in `Collection` always take precedence over aliases.
 
 use std::borrow::Cow;
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
+
+use rune_core::fx::FxHashMap;
 
 use crate::fonts::css::FontFamilyName;
 
@@ -59,13 +60,19 @@ pub fn eq_ignore_case_with_lower(s: &str, raw: &str, non_ascii_lower: Option<&st
 }
 
 struct SharedAliasTable {
-    map: HashMap<String, String>,
+    map: FxHashMap<Box<str>, Arc<str>>,
     gauge: procwatch::Lease,
 }
 
-fn alias_map_heap_bytes(map: &HashMap<String, String>) -> usize {
-    let table = map.capacity() * (std::mem::size_of::<(String, String)>() + 1);
-    let strings: usize = map.iter().map(|(k, v)| k.capacity() + v.capacity()).sum();
+fn alias_map_heap_bytes_private(map: &FxHashMap<Box<str>, Box<str>>) -> usize {
+    let table = map.capacity() * (std::mem::size_of::<(Box<str>, Box<str>)>() + 1);
+    let strings: usize = map.iter().map(|(k, v)| k.len() + v.len()).sum();
+    table + strings
+}
+
+fn alias_map_heap_bytes_shared(map: &FxHashMap<Box<str>, Arc<str>>) -> usize {
+    let table = map.capacity() * (std::mem::size_of::<(Box<str>, Arc<str>)>() + 1);
+    let strings: usize = map.iter().map(|(k, v)| k.len() + v.len()).sum();
     table + strings
 }
 
@@ -84,13 +91,13 @@ pub struct FamilyAliases {
 
 #[derive(Clone)]
 enum FamilyAliasesInner {
-    Private(HashMap<String, String>),
+    Private(FxHashMap<Box<str>, Box<str>>),
     Shared(Arc<SharedAliases>),
 }
 
 impl Default for FamilyAliases {
     fn default() -> Self {
-        Self { inner: FamilyAliasesInner::Private(HashMap::new()) }
+        Self { inner: FamilyAliasesInner::Private(FxHashMap::default()) }
     }
 }
 
@@ -103,7 +110,7 @@ impl FamilyAliases {
             inner: FamilyAliasesInner::Shared(Arc::new(SharedAliases {
                 count: AtomicUsize::new(0),
                 by_lower: RwLock::new(SharedAliasTable {
-                    map: HashMap::new(),
+                    map: FxHashMap::default(),
                     gauge: procwatch::Lease::empty(&crate::fonts::FONTS_GAUGE),
                 }),
             })),
@@ -114,7 +121,7 @@ impl FamilyAliases {
     /// its own table once on `rune.text.fonts`).
     pub fn private_heap_bytes(&self) -> usize {
         match &self.inner {
-            FamilyAliasesInner::Private(map) => alias_map_heap_bytes(map),
+            FamilyAliasesInner::Private(map) => alias_map_heap_bytes_private(map),
             FamilyAliasesInner::Shared(_) => 0,
         }
     }
@@ -128,7 +135,7 @@ impl FamilyAliases {
                     return 0;
                 }
                 let guard = shared.by_lower.read().unwrap_or_else(|e| e.into_inner());
-                alias_map_heap_bytes(&guard.map)
+                alias_map_heap_bytes_shared(&guard.map)
             }
         }
     }
@@ -179,7 +186,7 @@ impl FamilyAliases {
         &mut self,
         data: &[u8],
         index: u32,
-        canonical: &str,
+        canonical: &Arc<str>,
         canonical_lower: &str,
         scratch: &mut String,
     ) {
@@ -250,7 +257,7 @@ impl FamilyAliases {
         })
     }
 
-    fn insert(&mut self, alias: &str, canonical: &str, canonical_lower: &str) -> bool {
+    fn insert(&mut self, alias: &str, canonical: &Arc<str>, canonical_lower: &str) -> bool {
         with_lowercase(alias, |key| {
             if key.is_empty() || key == canonical_lower {
                 return false;
@@ -260,7 +267,7 @@ impl FamilyAliases {
                     if map.contains_key(key) {
                         return false;
                     }
-                    map.insert(key.to_owned(), canonical.to_owned());
+                    map.insert(Box::from(key), Box::from(canonical.as_ref()));
                     true
                 }
                 FamilyAliasesInner::Shared(shared) => {
@@ -268,10 +275,10 @@ impl FamilyAliases {
                     if table.map.contains_key(key) {
                         return false;
                     }
-                    table.map.insert(key.to_owned(), canonical.to_owned());
+                    table.map.insert(Box::from(key), Arc::clone(canonical));
                     shared.count.store(table.map.len(), Ordering::Release);
                     if procwatch::gauges_enabled() {
-                        let bytes = alias_map_heap_bytes(&table.map);
+                        let bytes = alias_map_heap_bytes_shared(&table.map);
                         table.gauge.set(bytes);
                     }
                     true
@@ -316,7 +323,7 @@ impl FamilyAliases {
         with_lowercase(name, |lower| match &self.inner {
             FamilyAliasesInner::Private(map) => map
                 .get(lower)
-                .map(|s| Cow::Borrowed(s.as_str()))
+                .map(|s| Cow::Borrowed(s.as_ref()))
                 .unwrap_or(Cow::Borrowed(name)),
             FamilyAliasesInner::Shared(shared) => shared
                 .by_lower
@@ -324,8 +331,7 @@ impl FamilyAliases {
                 .unwrap_or_else(|e| e.into_inner())
                 .map
                 .get(lower)
-                .cloned()
-                .map(Cow::Owned)
+                .map(|s| Cow::Owned(s.to_string()))
                 .unwrap_or(Cow::Borrowed(name)),
         })
     }
@@ -347,25 +353,44 @@ impl FamilyAliases {
                         && collection.family_id(name.as_ref()).is_none()
                         && let Some(canonical) = with_lowercase(name.as_ref(), |lower| map.get(lower))
                     {
-                        *name = Cow::Borrowed(canonical.as_str());
+                        *name = Cow::Borrowed(canonical.as_ref());
                     }
                 }
             }
             FamilyAliasesInner::Shared(shared) => {
-                for entry in &mut families {
+                let mut miss_mask = 0u64;
+                let mut miss_spill: Vec<usize> = Vec::new();
+                for (idx, entry) in families.iter().enumerate() {
                     if let FontFamilyName::Named(name) = entry
                         && collection.family_id(name.as_ref()).is_none()
-                        && let Some(canonical) = with_lowercase(name.as_ref(), |lower| {
-                            shared
-                                .by_lower
-                                .read()
-                                .unwrap_or_else(|e| e.into_inner())
-                                .map
-                                .get(lower)
-                                .cloned()
-                        })
                     {
-                        *name = Cow::Owned(canonical);
+                        if idx < 64 {
+                            miss_mask |= 1u64 << idx;
+                        } else {
+                            miss_spill.push(idx);
+                        }
+                    }
+                }
+                if miss_mask != 0 || !miss_spill.is_empty() {
+                    let guard = shared.by_lower.read().unwrap_or_else(|e| e.into_inner());
+                    let mut bits = miss_mask;
+                    while bits != 0 {
+                        let idx = bits.trailing_zeros() as usize;
+                        bits &= bits - 1;
+                        if let FontFamilyName::Named(name) = &mut families[idx]
+                            && let Some(canonical) =
+                                with_lowercase(name.as_ref(), |lower| guard.map.get(lower))
+                        {
+                            *name = Cow::Owned(canonical.to_string());
+                        }
+                    }
+                    for idx in miss_spill {
+                        if let FontFamilyName::Named(name) = &mut families[idx]
+                            && let Some(canonical) =
+                                with_lowercase(name.as_ref(), |lower| guard.map.get(lower))
+                        {
+                            *name = Cow::Owned(canonical.to_string());
+                        }
                     }
                 }
             }

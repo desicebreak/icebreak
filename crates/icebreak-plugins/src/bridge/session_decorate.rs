@@ -139,10 +139,7 @@ impl Session {
             sticker_links,
         } = said;
         let tree = match tree {
-            Some(value) => match serde_json::to_string(&value)
-                .map_err(|error| error.to_string())
-                .and_then(|text| icebreak_plugins_ui::ui::Tree::parse(&text))
-            {
+            Some(value) => match icebreak_plugins_ui::ui::Tree::parse_value(value) {
                 Ok(mut tree) => {
                     // A decoration is the part its manifest names for the
                     // `message` slot, if it names one.
@@ -414,6 +411,11 @@ impl Session {
         member: &str,
         badge: Option<serde_json::Value>,
     ) {
+        shared
+            .member_asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&(plugin.clone(), member.to_owned()));
         let badge = match badge {
             Some(value) => match icebreak_plugins_ui::slots::Badge::parse(&value) {
                 Ok(badge) => Some(badge),

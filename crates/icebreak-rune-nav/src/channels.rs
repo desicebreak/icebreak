@@ -107,6 +107,7 @@ pub fn view(w: &Window) -> El {
     };
     let count = w.lists.rows.len();
     let dms = state.navigation == Navigation::DirectMessages;
+    let people_index = std::cell::RefCell::new(voice_people::PeopleIndex::default());
     let rows = col()
         .key("sidebar/rows")
         .w_full()
@@ -130,7 +131,7 @@ pub fn view(w: &Window) -> El {
                     super::arrange::arm(w, category::heading(w, heading, id, row_h + 6.0), index)
                 }
                 Some(Row::Room(room)) => room_row(w, room, index),
-                Some(Row::Person(room, id)) => voice_people::row_of(w, room, id),
+                Some(Row::Person(room, id)) => voice_people::row_of(w, room, id, &people_index),
                 Some(Row::Empty(words)) => empty_row(&w.look, words, row_h),
                 Some(Row::VoiceToggle(open)) => voice_toggle(w, *open),
                 None => el(),

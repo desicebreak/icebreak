@@ -3,16 +3,23 @@
 //! the visible rows are built, and unchanged bodies reuse the mounted
 //! subtree.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use icebreak_app_state::Action;
-use icebreak_model::{chat::ChatMessage, network::Markup};
+use icebreak_model::{
+    chat::{ChatMessage, CustomEmoji},
+    network::Markup,
+};
 use icebreak_text::{
     discord_markdown::{self, Options},
-    links, matrix_markdown, mention,
+    links, matrix_markdown,
+    mention::{self, Mentioned},
     rich::RichText,
     spoiler,
 };
 use rune::{Color, El, memo};
 
+use crate::pictures;
 use crate::rich_text::{Ctx, draw};
 use crate::window::Window;
 
@@ -38,10 +45,6 @@ pub fn view(w: &Window, message: &ChatMessage, markup: Markup, ink: Color) -> El
         };
         draw(w, &ctx, &rich)
     };
-    // Mention targets, colours, and loaded emoji bitmaps may change without an edit.
-    if !message.mentions.is_empty() || !message.emoji.is_empty() {
-        return build();
-    }
     memo(
         message.item.as_str(),
         (
@@ -50,10 +53,11 @@ pub fn view(w: &Window, message: &ChatMessage, markup: Markup, ink: Color) -> El
             message.formatted,
             markup,
             extras,
-            w.client.state().selection_version,
-            w.revealed.len(),
+            revealed_stamp(w, &message.item, &message.body, markup),
             w.look.size,
             crate::code::stamp(w, &message.body),
+            mentions_stamp(&message.mentions),
+            emoji_stamp(w, &message.emoji),
         ),
         build,
     )
@@ -78,6 +82,87 @@ fn parse(message: &ChatMessage, markup: Markup, extras: bool) -> RichText<'_> {
     }
 }
 
+/// Order-independent hash of `w.revealed` entries belonging to `item`, skipped
+/// completely when `w.revealed` is empty or `text` has no spoiler/code markers.
+fn revealed_stamp(w: &Window, item: &str, text: &str, markup: Markup) -> u64 {
+    if w.revealed.is_empty() {
+        return 0;
+    }
+    let has_spoiler = text.contains("||");
+    let has_code = match markup {
+        Markup::ChatMarkdown => text.contains("```"),
+        Markup::MatrixHtml => {
+            text.contains("```")
+                || text.contains("~~~")
+                || text.contains("    ")
+                || text.contains('\t')
+        }
+    };
+    if !has_spoiler && !has_code {
+        return 0;
+    }
+    let mut hash = 0u64;
+    let mut count = 0u64;
+    for key in &w.revealed {
+        let mine = (has_spoiler && spoiler::target(key).is_some_and(|(it, _)| it == item))
+            || (has_code
+                && key
+                    .strip_prefix(item)
+                    .is_some_and(|rest| rest.starts_with("/code/")));
+        if mine {
+            let mut hasher = DefaultHasher::new();
+            key.hash(&mut hasher);
+            hash ^= hasher.finish();
+            count += 1;
+        }
+    }
+    if count == 0 {
+        0
+    } else {
+        hash ^ count.rotate_left(32)
+    }
+}
+
+fn mentions_stamp(mentions: &[Mentioned]) -> u64 {
+    if mentions.is_empty() {
+        return 0;
+    }
+    let mut hasher = DefaultHasher::new();
+    mentions.len().hash(&mut hasher);
+    for m in mentions {
+        m.text.hash(&mut hasher);
+        m.color.hash(&mut hasher);
+        m.at.hash(&mut hasher);
+        match &m.target {
+            mention::Target::User(id) => (0u8, id).hash(&mut hasher),
+            mention::Target::Role(id) => (1u8, id).hash(&mut hasher),
+            mention::Target::Channel(id) => (2u8, id).hash(&mut hasher),
+            mention::Target::Everyone => 3u8.hash(&mut hasher),
+        }
+    }
+    hasher.finish()
+}
+
+fn emoji_stamp(w: &Window, emoji: &[CustomEmoji]) -> u64 {
+    if emoji.is_empty() {
+        return 0;
+    }
+    let pictures = &w.client.state().pictures;
+    let mut hasher = DefaultHasher::new();
+    emoji.len().hash(&mut hasher);
+    for e in emoji {
+        e.text.hash(&mut hasher);
+        e.id.hash(&mut hasher);
+        e.animated.hash(&mut hasher);
+        e.picture.hash(&mut hasher);
+        let pic = pictures
+            .get(e.picture.as_str())
+            .map_or(0, |p| pictures::picture_stamp(p, pictures::Kind::Emoji));
+        pic.hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
 /// A piece of Discord's text outside a message, such as an embed's field or
 /// a profile's bio.
 pub fn field(w: &Window, key: String, value: &str) -> El {
@@ -87,8 +172,7 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
         (
             value,
             extras,
-            w.client.state().selection_version,
-            w.revealed.len(),
+            revealed_stamp(w, &key, value, Markup::ChatMarkdown),
             crate::code::stamp(w, value),
         ),
         || {

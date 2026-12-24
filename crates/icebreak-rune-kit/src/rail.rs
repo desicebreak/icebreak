@@ -278,10 +278,11 @@ pub fn server_initials(name: &str) -> String {
     if shown.is_empty() { "?".into() } else { shown }
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 struct Marks {
     unread: bool,
     mentions: u64,
+    call: bool,
     media: Option<Media>,
 }
 
@@ -328,9 +329,6 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         .active()
         .then_some(state.voice.room.as_deref())
         .flatten();
-    let in_call = |server: &ChatServer| {
-        call.is_some_and(|room| server.channels.iter().any(|channel| channel == room))
-    };
     // The speaker of the call this account is in: its own screen shared,
     // else anyone on camera in its channel.
     let call_media = || {
@@ -349,12 +347,16 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
     let marks = |server: &ChatServer| {
         let mut marks = Marks::default();
         let voice = server.discord && !server.unavailable;
-        for room in server
-            .channels
-            .iter()
-            .filter_map(|channel| rooms.get(channel.as_str()))
-            .filter(|room| !room.direct)
-        {
+        for channel in &server.channels {
+            if call == Some(channel.as_str()) {
+                marks.call = true;
+            }
+            let Some(room) = rooms.get(channel.as_str()) else {
+                continue;
+            };
+            if room.direct {
+                continue;
+            }
             marks.unread = marks.unread
                 || room.mentions > 0
                 || (room.unread > 0
@@ -369,7 +371,7 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
                 marks.media = marks.media.max(Some(media));
             }
         }
-        if in_call(server) {
+        if marks.call {
             marks.media = Some(call_media());
         } else if server.muted {
             marks.media = None;
@@ -377,23 +379,20 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         marks
     };
     let selected = |server: &ChatServer| matches!(&state.navigation, Navigation::Server(id) if *id == server.id);
-    let tile = |server: &ChatServer, kind: Kind| {
-        let marks = marks(server);
-        Item {
-            icon: server.icon.clone(),
-            selected: selected(server),
-            unread: marks.unread,
-            mentions: marks.mentions,
-            call: in_call(server),
-            media: marks.media,
-            unavailable: server.unavailable,
-            ..Item::new(server.id.clone(), server.name.clone(), kind)
-        }
+    let tile = |server: &ChatServer, kind: Kind, marks: Marks| Item {
+        icon: server.icon.clone(),
+        selected: selected(server),
+        unread: marks.unread,
+        mentions: marks.mentions,
+        call: marks.call,
+        media: marks.media,
+        unavailable: server.unavailable,
+        ..Item::new(server.id.clone(), server.name.clone(), kind)
     };
     let mut servers = state.servers.iter().map(Arc::as_ref).peekable();
     while let Some(server) = servers.next() {
         let Some(folder) = &server.folder else {
-            items.push(tile(server, Kind::Server));
+            items.push(tile(server, Kind::Server, marks(server)));
             continue;
         };
         let mut inside = vec![server];
@@ -402,15 +401,19 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         }
         let open = folders.is_open(state, &folder.id);
         let tint = folder.color.unwrap_or(FOLDER_COLOR);
-        let (unread, mentions) = inside
-            .iter()
-            .map(|server| marks(server))
-            .fold((false, 0), |(unread, mentions), one| {
-                (unread || one.unread, mentions + one.mentions)
-            });
+        let folder_marks: Vec<Marks> = inside.iter().map(|server| marks(server)).collect();
+        let (unread, mentions, in_folder_call) =
+            folder_marks
+                .iter()
+                .fold((false, 0, false), |(unread, mentions, any_call), one| {
+                    (
+                        unread || one.unread,
+                        mentions + one.mentions,
+                        any_call || one.call,
+                    )
+                });
         // A closed folder's speaker is only for the call this account is
         // in, as Discord's is.
-        let call = inside.iter().any(|server| in_call(server));
         let name = folder.name.clone().unwrap_or_else(|| {
             let mut names: Vec<_> = inside
                 .iter()
@@ -426,8 +429,8 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
             selected: inside.iter().any(|server| selected(server)),
             unread,
             mentions,
-            call,
-            media: call.then(call_media),
+            call: in_folder_call,
+            media: in_folder_call.then(call_media),
             ..Item::new(
                 folder.id.clone(),
                 name,
@@ -448,7 +451,8 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
         });
         if open {
             let last = inside.len() - 1;
-            for (index, server) in inside.into_iter().enumerate() {
+            for (index, (server, server_marks)) in inside.into_iter().zip(folder_marks).enumerate()
+            {
                 items.push(tile(
                     server,
                     Kind::Nested {
@@ -456,6 +460,7 @@ pub fn items(state: &AppState, plain: bool, folders: Folders<'_>) -> Vec<Item> {
                         parent: folder.id.clone(),
                         last: index == last,
                     },
+                    server_marks,
                 ));
             }
         }

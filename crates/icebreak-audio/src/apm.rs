@@ -45,7 +45,7 @@ impl Apm {
                 .render_config(StreamConfig::new(SAMPLE_RATE, render_channels))
                 .build(),
             render_channels,
-            copy: Vec::with_capacity(BLOCK * usize::from(render_channels)),
+            copy: vec![0; BLOCK * usize::from(render_channels)],
         }
     }
 
@@ -87,9 +87,8 @@ impl Apm {
     /// Processes mono microphone in place, in whole 10 ms blocks.
     pub fn capture(&mut self, samples: &mut [i16]) {
         for block in samples.as_chunks_mut::<BLOCK>().0 {
-            self.copy.clear();
-            self.copy.extend_from_slice(block);
-            if let Err(error) = self.inner.process_capture_i16(&self.copy, block) {
+            self.copy[..BLOCK].copy_from_slice(block);
+            if let Err(error) = self.inner.process_capture_i16(&self.copy[..BLOCK], block) {
                 tracing::debug!(?error, "audio processing skipped a block");
             }
         }
@@ -100,9 +99,10 @@ impl Apm {
     pub fn render(&mut self, samples: &[i16]) {
         let width = BLOCK * usize::from(self.render_channels);
         for block in samples.chunks_exact(width) {
-            self.copy.clear();
-            self.copy.resize(width, 0);
-            if let Err(error) = self.inner.process_render_i16(block, &mut self.copy) {
+            if let Err(error) = self
+                .inner
+                .process_render_i16(block, &mut self.copy[..width])
+            {
                 tracing::debug!(?error, "audio processing skipped a played block");
             }
         }

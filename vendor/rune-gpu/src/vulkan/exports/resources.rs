@@ -22,7 +22,7 @@ use super::super::pipeline::{
     VulkanComputePipeline, VulkanPipelineCache, VulkanRenderPipeline, VulkanShaderModule,
 };
 use super::super::query::{VulkanExternalTexture, VulkanQuerySet};
-use super::super::readback::{MappedLease, MappedLeaseMut, VulkanBuffer};
+use super::super::readback::{MappedLease, MappedLeaseMut, UploadRef, UploadSliceGuard, VulkanBuffer};
 use super::command::{BindingResource, BufferBinding};
 
 pub(super) fn report_vk_error(hub: &ErrorHub, err: &VulkanError) {
@@ -273,34 +273,83 @@ impl DerefMut for BufferViewMut {
     }
 }
 
-/// Staging write view returned by `Queue::write_buffer_with`, committing on drop.
+enum QueueWriteBufferStorage<'a> {
+    Upload {
+        uref: Option<UploadRef>,
+        guard: Option<UploadSliceGuard<'a>>,
+    },
+    Fallback(Vec<u8>),
+}
+
+/// Staging write view returned by `Queue::write_buffer_with`, committing directly into the
+/// persistently mapped `UploadRing` on drop without intermediate heap copies.
 pub struct QueueWriteBufferView<'a> {
     queue: &'a super::Queue,
     buffer: &'a Buffer,
     offset: BufferAddress,
-    bytes: Vec<u8>,
+    storage: QueueWriteBufferStorage<'a>,
 }
 
 impl<'a> QueueWriteBufferView<'a> {
     pub(super) fn new(queue: &'a super::Queue, buffer: &'a Buffer, offset: BufferAddress, len: usize) -> Self {
-        Self { queue, buffer, offset, bytes: vec![0u8; len] }
+        let storage = if buffer.raw.is_some() && len > 0 {
+            match queue.0.alloc_upload_slice(len as u64, 4) {
+                Ok((uref, guard)) => QueueWriteBufferStorage::Upload {
+                    uref: Some(uref),
+                    guard: Some(guard),
+                },
+                Err(_) => QueueWriteBufferStorage::Fallback(vec![0u8; len]),
+            }
+        } else {
+            QueueWriteBufferStorage::Fallback(vec![0u8; len])
+        };
+        Self { queue, buffer, offset, storage }
     }
 }
 
 impl Deref for QueueWriteBufferView<'_> {
     type Target = [u8];
     #[inline]
-    fn deref(&self) -> &[u8] { &self.bytes }
+    fn deref(&self) -> &[u8] {
+        match &self.storage {
+            QueueWriteBufferStorage::Upload { guard, .. } => guard.as_deref().unwrap_or(&[]),
+            QueueWriteBufferStorage::Fallback(bytes) => bytes,
+        }
+    }
 }
 
 impl DerefMut for QueueWriteBufferView<'_> {
     #[inline]
-    fn deref_mut(&mut self) -> &mut [u8] { &mut self.bytes }
+    fn deref_mut(&mut self) -> &mut [u8] {
+        match &mut self.storage {
+            QueueWriteBufferStorage::Upload { guard, .. } => {
+                guard.as_deref_mut().unwrap_or(&mut [])
+            }
+            QueueWriteBufferStorage::Fallback(bytes) => bytes,
+        }
+    }
 }
 
 impl Drop for QueueWriteBufferView<'_> {
     fn drop(&mut self) {
-        self.queue.write_buffer(self.buffer, self.offset, &self.bytes);
+        match &mut self.storage {
+            QueueWriteBufferStorage::Upload { uref, guard } => {
+                let flush_res = guard.take().map(UploadSliceGuard::flush).transpose();
+                let Some(raw) = &self.buffer.raw else { return };
+                if let Err(err) = flush_res {
+                    report_vk_error(&self.queue.0.shared.error_hub, &err);
+                    return;
+                }
+                if let Some(uref) = uref.take() {
+                    if let Err(err) = self.queue.0.stage_write_upload_to_buffer(raw, self.offset, uref) {
+                        report_vk_error(&self.queue.0.shared.error_hub, &err);
+                    }
+                }
+            }
+            QueueWriteBufferStorage::Fallback(bytes) => {
+                self.queue.write_buffer(self.buffer, self.offset, bytes);
+            }
+        }
     }
 }
 

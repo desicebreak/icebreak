@@ -80,6 +80,7 @@ pub(super) struct State {
     /// Bumped by each move, so what was queued before it goes.
     pub(super) generation: u64,
     pub(super) pictures: VecDeque<Picture>,
+    pub(super) free_pixels: Vec<Vec<u8>>,
     pub(super) sound: VecDeque<Sound>,
     /// Frames of sound queued.
     pub(super) sound_frames: usize,
@@ -110,6 +111,22 @@ pub(super) struct State {
     pub(super) failed: Option<String>,
 }
 
+impl State {
+    pub(super) fn recycle_pixels(&mut self, rgba: Vec<u8>) {
+        if self.free_pixels.len() < QUEUED_PICTURES + 2 {
+            self.free_pixels.push(rgba);
+        }
+    }
+
+    pub(super) fn clear_pictures(&mut self) {
+        while let Some(picture) = self.pictures.pop_front() {
+            if let Drawn::Pixels { rgba, .. } = picture.pixels {
+                self.recycle_pixels(rgba);
+            }
+        }
+    }
+}
+
 pub(super) struct Shared {
     pub(super) state: Mutex<State>,
     pub(super) changed: Condvar,
@@ -122,6 +139,7 @@ impl Shared {
             state: Mutex::new(State {
                 generation: 0,
                 pictures: VecDeque::new(),
+                free_pixels: Vec::new(),
                 sound: VecDeque::new(),
                 sound_frames: 0,
                 ended: false,
@@ -378,7 +396,7 @@ fn show(
         {
             state.hidden = hidden;
             if hidden {
-                state.pictures.clear();
+                state.clear_pictures();
             }
             shared.changed.notify_all();
         }
@@ -441,59 +459,63 @@ fn show(
             let picture = state.pictures.pop_front().expect("a picture");
             shown = true;
             if late {
+                if let Drawn::Pixels { rgba, .. } = picture.pixels {
+                    state.recycle_pixels(rgba);
+                }
                 continue;
             }
-            match picture.pixels {
+            drop(state);
+            let mut recycled = None;
+            let presented = match picture.pixels {
                 Drawn::Pixels {
                     width,
                     height,
                     rgba,
-                } if writer.fits(width, height) => {
-                    writer.write_timed(width, height, picture.time, |pixels| {
-                        pixels.copy_from_slice(&rgba);
-                    });
-                }
-                Drawn::Pixels { .. } => continue,
-                #[cfg(target_os = "android")]
-                Drawn::Gpu(frame) => {
-                    let Some(gpu) = &gpu else { continue };
-                    gpu.send(frame);
-                }
-                #[cfg(target_os = "linux")]
-                Drawn::Gpu(frame) => {
-                    let Some(screen) = screen.as_mut() else {
-                        continue;
-                    };
-                    if !screen.send(frame, picture.time) {
-                        continue;
+                } => {
+                    let wrote = writer.fits(width, height);
+                    if wrote {
+                        writer.write_timed(width, height, picture.time, |pixels| {
+                            pixels.copy_from_slice(&rgba);
+                        });
                     }
+                    recycled = Some(rgba);
+                    wrote
                 }
+                #[cfg(target_os = "android")]
+                Drawn::Gpu(frame) => gpu.as_ref().is_some_and(|gpu| {
+                    gpu.send(frame);
+                    true
+                }),
+                #[cfg(target_os = "linux")]
+                Drawn::Gpu(frame) => screen
+                    .as_mut()
+                    .is_some_and(|screen| screen.send(frame, picture.time)),
+            };
+            state = shared.lock();
+            if let Some(rgba) = recycled {
+                state.recycle_pixels(rgba);
             }
-            state.show_next = false;
-            state.shown = Some(picture.time);
+            if presented {
+                state.show_next = false;
+                state.shown = Some(picture.time);
+            }
         }
         if shown {
             shared.changed.notify_all();
         }
         // Once no queued picture is in one, the window can forget a buffer.
         #[cfg(target_os = "linux")]
-        if let Some(screen) = screen.as_mut()
-            && !state.forgotten.is_empty()
-        {
-            let queued: Vec<u64> = state
-                .pictures
-                .iter()
-                .filter_map(|picture| match &picture.pixels {
-                    Drawn::Gpu(frame) => Some(frame.buffer.id),
-                    Drawn::Pixels { .. } => None,
-                })
-                .collect();
-            let (kept, gone): (Vec<u64>, Vec<u64>) = std::mem::take(&mut state.forgotten)
+        let gone = (screen.is_some() && !state.forgotten.is_empty()).then(|| {
+            let (kept, gone) = std::mem::take(&mut state.forgotten)
                 .into_iter()
-                .partition(|id| queued.contains(id));
+                .partition(|&id| {
+                    state.pictures.iter().any(|picture| {
+                        matches!(&picture.pixels, Drawn::Gpu(frame) if frame.buffer.id == id)
+                    })
+                });
             state.forgotten = kept;
-            screen.forget(&gone);
-        }
+            gone
+        });
         if state.ended && state.pictures.is_empty() && state.sound.is_empty() && state.playing {
             state.playing = false;
             state.clock.run(false);
@@ -502,6 +524,13 @@ fn show(
                 finished = true;
                 report(Report::Finished);
             }
+        }
+        drop(state);
+        #[cfg(target_os = "linux")]
+        if let Some(screen) = screen.as_mut()
+            && let Some(gone) = gone.filter(|gone| !gone.is_empty())
+        {
+            screen.forget(&gone);
         }
     }
     Ok(())
@@ -555,7 +584,7 @@ pub(super) fn take(shared: &Shared, progress: &Progress, control: Control) {
 pub(super) fn move_to(shared: &Shared, state: &mut State, time_ms: u64) {
     state.generation += 1;
     state.seek = Some(time_ms);
-    state.pictures.clear();
+    state.clear_pictures();
     state.sound.clear();
     state.sound_frames = 0;
     state.ended = false;

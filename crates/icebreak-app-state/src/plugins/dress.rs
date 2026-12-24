@@ -130,6 +130,24 @@ pub fn mentions(
 /// A member as a plugin says they look; none when nothing changes.
 pub fn member(member: &ChatMember, look: &Lookup<'_>) -> Option<ChatMember> {
     let identity = look(&member.id)?.at(IdentityPlace::MemberList);
+    let name_changed = identity
+        .display_name
+        .as_deref()
+        .is_some_and(|name| name != member.name);
+    let colour_changed = identity
+        .name_colour
+        .is_some_and(|colour| member.color != Some(colour) || member.style.is_some());
+    let avatar_changed = identity
+        .avatar
+        .as_deref()
+        .is_some_and(|avatar| member.avatar.as_deref() != Some(avatar));
+    let decoration_changed = identity
+        .decoration
+        .as_deref()
+        .is_some_and(|decoration| member.decoration.as_deref() != Some(decoration));
+    if !name_changed && !colour_changed && !avatar_changed && !decoration_changed {
+        return None;
+    }
     let mut dressed = member.clone();
     if let Some(name) = &identity.display_name {
         dressed.name.clone_from(name);
@@ -144,7 +162,7 @@ pub fn member(member: &ChatMember, look: &Lookup<'_>) -> Option<ChatMember> {
     if let Some(decoration) = &identity.decoration {
         dressed.decoration = Some(Arc::from(decoration.as_str()));
     }
-    (dressed != *member).then_some(dressed)
+    Some(dressed)
 }
 
 #[cfg(test)]

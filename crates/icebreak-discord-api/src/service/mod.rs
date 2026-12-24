@@ -62,7 +62,7 @@ mod voice_join;
 
 pub use icebreak_discord_proto::snapshot::{
     Account, BlockedUser, Conversation, Friend, FriendRequest, GroupMemberAvatar, Preview,
-    SharedNames, Snapshot, Status, VoiceMember, VoiceServer, now_ms,
+    SharedNames, Snapshot, Status, VoiceMember, VoiceServer, VoiceStates, now_ms,
 };
 
 use member_lists::MemberLists;

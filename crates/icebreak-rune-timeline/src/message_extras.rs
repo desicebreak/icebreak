@@ -248,7 +248,14 @@ pub fn ephemeral(w: &Window, message: &ChatMessage) -> El {
 /// outside a forum's post, or until that message is loaded.
 pub fn post_author(w: &Window) -> Option<&str> {
     let state = w.client.state();
-    let room = state.selected_room()?;
+    post_author_in(state, state.selected_room())
+}
+
+pub(crate) fn post_author_in<'a>(
+    state: &'a icebreak_app_state::AppState,
+    room: Option<&'a icebreak_model::chat::ChatRoom>,
+) -> Option<&'a str> {
+    let room = room?;
     let parent = room.parent.as_deref()?;
     if !room
         .capabilities

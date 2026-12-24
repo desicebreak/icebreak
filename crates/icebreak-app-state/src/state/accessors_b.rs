@@ -141,14 +141,17 @@ impl AppState {
         let hide_muted = server.is_some_and(|server| server.hide_muted);
         // A channel left off the list still shows while it, or a thread of
         // it, is open or mentions this account, as in Discord's client.
-        let shown: HashSet<&str> = self
-            .rooms
-            .iter()
-            .filter(|room| {
-                room.unlisted && (room.mentions > 0 || self.selected.as_ref() == Some(&room.id))
-            })
-            .map(|room| room.parent.as_deref().unwrap_or(&room.id))
-            .collect();
+        let shown: HashSet<&str> = if server.is_some() {
+            self.rooms
+                .iter()
+                .filter(|room| {
+                    room.unlisted && (room.mentions > 0 || self.selected.as_ref() == Some(&room.id))
+                })
+                .map(|room| room.parent.as_deref().unwrap_or(&room.id))
+                .collect()
+        } else {
+            HashSet::new()
+        };
         self.rooms.iter().map(Arc::as_ref).filter(move |room| {
             if let Some(favorites) = &favorites {
                 !room.locked
@@ -187,7 +190,8 @@ impl AppState {
             Navigation::DirectMessages | Navigation::Favorites => HashSet::new(),
         };
         self.rooms.iter().map(Arc::as_ref).filter(move |room| {
-            room.voice
+            !channels.is_empty()
+                && room.voice
                 && room.unlisted
                 && !room.locked
                 && room.parent.is_none()
@@ -379,80 +383,144 @@ impl AppState {
     /// The split pane has its own authors. The main pane's member list,
     /// search results and roles may belong to a different server.
     pub fn mention_candidates_in(&self, room: &str) -> Vec<Candidate> {
-        let selected = self.selected.as_deref() == Some(room);
-        let messages = if selected {
-            &self.messages
-        } else if let Some(aside) = self.aside.as_ref().filter(|aside| aside.room == room) {
-            &aside.messages
-        } else {
+        let Some((selected, people)) = self.mention_people_in(room) else {
             return Vec::new();
         };
         let chat_markdown = Network::of(room).info().markup == Markup::ChatMarkdown;
-        let mut seen = HashSet::new();
-        let mut candidates = Vec::new();
+        let mut candidates: Vec<Candidate> = people
+            .map(|person| person.into_candidate(chat_markdown))
+            .collect();
+        if selected {
+            candidates.extend(self.mention_groups.iter().map(group_candidate));
+        }
+        candidates
+    }
+
+    pub(super) fn mention_suggestions_for(&self, sigil: char, query: &str) -> Vec<Candidate> {
+        let Some(room) = self.selected.as_deref() else {
+            return vec![];
+        };
+        if sigil == '#' {
+            return mention::match_by(
+                self.mention_groups.iter().filter(|group| group.channel),
+                query,
+                MENTION_SUGGESTIONS,
+                |group| (group.name.as_str(), None),
+            )
+            .into_iter()
+            .map(group_candidate)
+            .collect();
+        }
+        if sigil != '@' {
+            return vec![];
+        }
+        let chat_markdown = Network::of(room).info().markup == Markup::ChatMarkdown;
+        let people = self
+            .mention_people_in(room)
+            .map(|(_, people)| {
+                mention::match_by(people, query, MENTION_SUGGESTIONS, |person| {
+                    (person.name, person.username)
+                })
+            })
+            .unwrap_or_default();
+        let groups = mention::match_by(
+            self.mention_groups.iter().filter(|group| !group.channel),
+            query,
+            MENTION_GROUPS,
+            |group| (group.name.as_str(), None),
+        );
+        people
+            .into_iter()
+            .map(|person| person.into_candidate(chat_markdown))
+            .chain(groups.into_iter().map(group_candidate))
+            .collect()
+    }
+
+    fn mention_people_in<'a>(
+        &'a self,
+        room: &str,
+    ) -> Option<(bool, impl Iterator<Item = RawPerson<'a>> + use<'a>)> {
+        let selected = self.selected.as_deref() == Some(room);
+        let messages = if selected {
+            &self.messages
+        } else {
+            let aside = self.aside.as_ref().filter(|aside| aside.room == room)?;
+            &aside.messages
+        };
+        let chat_markdown = Network::of(room).info().markup == Markup::ChatMarkdown;
         let listed = self
             .members
             .iter()
             .flatten()
             .flat_map(|members| members.iter());
-        let people = listed.chain(&self.found_members).map(|member| {
-            (
-                member.id.as_str(),
-                &member.name,
-                member.username.as_ref(),
-                &member.avatar,
-                member.color,
-            )
+        let people = listed.chain(&self.found_members).map(|member| RawPerson {
+            id: member.id.as_str(),
+            name: member.name.as_str(),
+            username: member.username.as_deref(),
+            avatar: member.avatar.as_deref(),
+            color: member.color,
         });
         let people = selected.then_some(people).into_iter().flatten();
-        let authors = messages.iter().map(|message| {
-            (
-                message.sender.as_str(),
-                &message.author,
-                None,
-                &message.avatar,
-                message.color,
-            )
-        });
-        for (id, name, username, avatar, color) in people.chain(authors) {
-            let id = ids::sender_of(id).unwrap_or(id);
-            if id.is_empty() || name.is_empty() || !seen.insert(id) {
-                continue;
-            }
-            candidates.push(Candidate {
-                name: name.clone(),
-                // Matrix names people by their user id.
-                username: if chat_markdown {
-                    username.cloned()
-                } else {
-                    Some(id.to_owned())
-                },
-                mention: if chat_markdown {
-                    format!("<@{id}>")
-                } else {
-                    let name = name.replace(['[', ']'], "");
-                    format!("[{name}](https://matrix.to/#/{id})")
-                },
-                avatar: avatar.clone(),
-                color,
-                group: false,
-                channel: false,
-                voice: false,
-            });
-        }
-        if !selected {
-            return candidates;
-        }
-        candidates.extend(self.mention_groups.iter().map(|group| Candidate {
-            name: group.name.clone(),
+        let authors = messages.iter().map(|message| RawPerson {
+            id: message.sender.as_str(),
+            name: message.author.as_str(),
             username: None,
-            mention: group.mention.clone(),
-            avatar: None,
-            color: group.color,
-            group: true,
-            channel: group.channel,
-            voice: group.voice,
-        }));
-        candidates
+            avatar: message.avatar.as_deref(),
+            color: message.color,
+        });
+        let mut seen = HashSet::new();
+        let iter = people.chain(authors).filter_map(move |mut person| {
+            person.id = ids::sender_of(person.id).unwrap_or(person.id);
+            if person.id.is_empty() || person.name.is_empty() || !seen.insert(person.id) {
+                return None;
+            }
+            if !chat_markdown {
+                person.username = Some(person.id);
+            }
+            Some(person)
+        });
+        Some((selected, iter))
+    }
+}
+
+struct RawPerson<'a> {
+    id: &'a str,
+    name: &'a str,
+    username: Option<&'a str>,
+    avatar: Option<&'a str>,
+    color: Option<u32>,
+}
+
+impl RawPerson<'_> {
+    fn into_candidate(self, chat_markdown: bool) -> Candidate {
+        Candidate {
+            name: self.name.to_owned(),
+            // Matrix names people by their user id.
+            username: self.username.map(str::to_owned),
+            mention: if chat_markdown {
+                format!("<@{}>", self.id)
+            } else {
+                let name = self.name.replace(['[', ']'], "");
+                format!("[{name}](https://matrix.to/#/{})", self.id)
+            },
+            avatar: self.avatar.map(str::to_owned),
+            color: self.color,
+            group: false,
+            channel: false,
+            voice: false,
+        }
+    }
+}
+
+fn group_candidate(group: &MentionGroup) -> Candidate {
+    Candidate {
+        name: group.name.clone(),
+        username: None,
+        mention: group.mention.clone(),
+        avatar: None,
+        color: group.color,
+        group: true,
+        channel: group.channel,
+        voice: group.voice,
     }
 }

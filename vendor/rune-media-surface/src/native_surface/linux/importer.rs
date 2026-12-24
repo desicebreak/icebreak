@@ -37,6 +37,7 @@ struct DirectOpened {
 
 struct CopySlot {
     textures: [rune_gpu::Texture; 2],
+    render_view: Option<rune_gpu::TextureView>,
     in_use: Weak<()>,
 }
 
@@ -65,7 +66,8 @@ pub(crate) struct Importer {
     // Icebreak: NVIDIA's NV12 and P010, imported one plane per image.
     planes: PlaneModifiers,
     direct_opened: DmabufSlotRing<DmabufBuffer, DirectOpened>,
-    opened: VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
+    opened: VecDeque<(Weak<DmabufBuffer>, u64, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>,
+    opened_bytes: u64,
     copies: Vec<CopyPool>,
     post: PostProcess,
     pending_copy: Option<rune_gpu::CommandEncoder>,
@@ -111,6 +113,7 @@ impl Importer {
             planes: PlaneModifiers::query(device),
             direct_opened: DmabufSlotRing::new(OPENED, OPENED_BYTES),
             opened: VecDeque::new(),
+            opened_bytes: 0,
             copies: Vec::new(),
             post: PostProcess::default(),
             pending_copy: None,
@@ -259,7 +262,7 @@ impl Importer {
             ) {
                 fence::WaitStrategy::ReadyNow => {}
                 fence::WaitStrategy::DeferOffThread => {
-                    return Ok(fence::ImportStep::Deferred(acquire::make_wait_step(acq.dup_fd()?)));
+                    return Ok(fence::ImportStep::DeferredFd(acq.dup_fd()?));
                 }
                 fence::WaitStrategy::GpuWait => {
                     wait_sem =
@@ -337,10 +340,22 @@ impl Importer {
         }
     }
 
+    fn purge_dead_opened(&mut self) {
+        let opened_bytes = &mut self.opened_bytes;
+        self.opened.retain(|(live, bytes, _, _, _)| {
+            if live.strong_count() > 0 {
+                true
+            } else {
+                *opened_bytes = opened_bytes.saturating_sub(*bytes);
+                false
+            }
+        });
+    }
+
     pub(crate) fn forget_gone(&mut self, mut is_live_dmabuf: impl FnMut(usize) -> bool) -> bool {
         let purged_direct = self.direct_opened.purge_dead();
         let before = self.opened.len() + self.copies.len();
-        self.opened.retain(|(live, _, _, _)| live.strong_count() > 0);
+        self.purge_dead_opened();
         self.copies.retain(|p| is_live_dmabuf(p.surface));
         purged_direct || self.opened.len() + self.copies.len() < before
     }
@@ -350,7 +365,7 @@ impl Importer {
         surface: usize,
         size: [u32; 2],
         spec: &DmabufFormatSpec,
-    ) -> ([rune_gpu::Texture; 2], Option<Arc<()>>) {
+    ) -> ([rune_gpu::Texture; 2], Option<rune_gpu::TextureView>, Option<Arc<()>>) {
         let formats = spec.copy_formats;
         let needs_render_target = spec.needs_render_target();
         let i = match self.copies.iter().position(|p| p.surface == surface) {
@@ -380,9 +395,13 @@ impl Importer {
             let mut slot = pool.slots.remove(idx);
             let lease = Arc::new(());
             slot.in_use = Arc::downgrade(&lease);
+            if needs_render_target && slot.render_view.is_none() {
+                slot.render_view = Some(slot.textures[0].create_view(&Default::default()));
+            }
             let textures = slot.textures.clone();
+            let render_view = if needs_render_target { slot.render_view.clone() } else { None };
             pool.slots.push(slot);
-            return (textures, Some(lease));
+            return (textures, render_view, Some(lease));
         }
         let extra = if needs_render_target {
             rune_gpu::TextureUsages::COPY_DST | rune_gpu::TextureUsages::RENDER_ATTACHMENT
@@ -400,13 +419,18 @@ impl Importer {
         } else {
             [t0.clone(), t0]
         };
+        let render_view =
+            needs_render_target.then(|| textures[0].create_view(&Default::default()));
         if pool.slots.len() < COPY_SLOTS {
             let lease = Arc::new(());
-            pool.slots
-                .push(CopySlot { textures: textures.clone(), in_use: Arc::downgrade(&lease) });
-            (textures, Some(lease))
+            pool.slots.push(CopySlot {
+                textures: textures.clone(),
+                render_view: render_view.clone(),
+                in_use: Arc::downgrade(&lease),
+            });
+            (textures, render_view, Some(lease))
         } else {
-            (textures, None)
+            (textures, render_view, None)
         }
     }
 
@@ -418,7 +442,7 @@ impl Importer {
     ) -> Result<([rune_gpu::Texture; 2], Option<Arc<()>>), String> {
         let spec = buffer.spec;
         let (source, raw_image, aspects) = self.copy_source(buffer, plan)?;
-        let (targets, lease) = self.acquire_copy(surface, buffer.size, spec);
+        let (targets, target_view, lease) = self.acquire_copy(surface, buffer.size, spec);
         let mut encoder = self.pending_copy.take().unwrap_or_else(|| {
             self.device
                 .create_command_encoder(&rune_gpu::CommandEncoderDescriptor { label: Some("dmabuf copy") })
@@ -454,6 +478,7 @@ impl Importer {
                 &mut encoder,
                 &source,
                 &targets[0],
+                target_view.as_ref(),
                 buffer.size,
                 spec.opaque_alpha,
             );
@@ -468,6 +493,7 @@ impl Importer {
                     &self.device,
                     &mut encoder,
                     &targets[0],
+                    target_view.as_ref(),
                     spec.copy_formats[0],
                 );
             }
@@ -507,11 +533,20 @@ impl Importer {
         buffer: &Arc<DmabufBuffer>,
         plan: ImportPlan,
     ) -> Result<(rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects), String> {
-        self.opened.retain(|(live, _, _, _)| live.strong_count() > 0);
-        if let Some((_, texture, raw_image, aspects)) =
-            self.opened.iter().find(|(live, _, _, _)| std::ptr::eq(live.as_ptr(), Arc::as_ptr(buffer)))
+        self.purge_dead_opened();
+        if let Some(pos) = self
+            .opened
+            .iter()
+            .position(|(live, _, _, _, _)| std::ptr::eq(live.as_ptr(), Arc::as_ptr(buffer)))
         {
-            return Ok((texture.clone(), *raw_image, *aspects));
+            if pos + 1 < self.opened.len() {
+                if let Some(entry) = self.opened.remove(pos) {
+                    self.opened.push_back(entry);
+                }
+            }
+            if let Some((_, _, texture, raw_image, aspects)) = self.opened.back() {
+                return Ok((texture.clone(), *raw_image, *aspects));
+            }
         }
         let spec = buffer.spec;
         let aspects = dmabuf_format::barrier_aspects(spec, plan.binding);
@@ -525,15 +560,16 @@ impl Importer {
             &desc,
             rune_gpu::vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
         )?;
-        self.opened.push_back((Arc::downgrade(buffer), texture.clone(), raw_image, aspects));
-        let bytes =
-            |opened: &VecDeque<(Weak<DmabufBuffer>, rune_gpu::Texture, rune_gpu::vk::Image, BarrierAspects)>| {
-                opened.iter().filter_map(|(b, _, _, _)| b.upgrade()).map(|b| b.bytes()).sum::<u64>()
-            };
+        let entry_bytes = buffer.bytes();
+        self.opened
+            .push_back((Arc::downgrade(buffer), entry_bytes, texture.clone(), raw_image, aspects));
+        self.opened_bytes = self.opened_bytes.saturating_add(entry_bytes);
         while self.opened.len() > OPENED
-            || (self.opened.len() > 1 && bytes(&self.opened) > OPENED_BYTES)
+            || (self.opened.len() > 1 && self.opened_bytes > OPENED_BYTES)
         {
-            self.opened.pop_front();
+            if let Some((_, evicted_bytes, _, _, _)) = self.opened.pop_front() {
+                self.opened_bytes = self.opened_bytes.saturating_sub(evicted_bytes);
+            }
         }
         Ok((texture, raw_image, aspects))
     }

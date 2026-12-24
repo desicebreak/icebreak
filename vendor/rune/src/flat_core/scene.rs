@@ -109,6 +109,7 @@ pub(crate) struct FlatScene {
     pub(crate) text: Vec<Option<SharedBox<TextSpec>>>,
     pub(crate) shadows: Vec<Shadow>,
     key_scratch: Vec<u64>,
+    dup_scratch: Vec<(u64, bool)>,
 }
 
 impl FlatScene {
@@ -131,6 +132,7 @@ impl FlatScene {
         self.text.clear();
         self.shadows.clear();
         self.key_scratch.clear();
+        self.dup_scratch.clear();
         self.push_el(
             root,
             Inh {
@@ -224,20 +226,55 @@ impl FlatScene {
                     .push(ch.key_ref().map_or(0, |k| explicit_key_hash(ch0, k)));
             }
             let slice = &mut self.key_scratch[key_base..key_base + n_children];
-            for i in 1..n_children {
-                let raw = slice[i];
-                if raw == 0 || !slice[..i].contains(&raw) {
-                    continue;
-                }
-                let key = el.children[i].key_ref().unwrap_or("");
-                let mut d = 1usize;
-                loop {
-                    let cand = dup_key_hash(ch0, key, d);
-                    if !slice.contains(&cand) {
-                        slice[i] = cand;
-                        break;
+            if n_children <= 16 {
+                for i in 1..n_children {
+                    let raw = slice[i];
+                    if raw == 0 || !slice[..i].contains(&raw) {
+                        continue;
                     }
-                    d += 1;
+                    let key = el.children[i].key_ref().unwrap_or("");
+                    let mut d = 1usize;
+                    loop {
+                        let cand = dup_key_hash(ch0, key, d);
+                        if !slice.contains(&cand) {
+                            slice[i] = cand;
+                            break;
+                        }
+                        d += 1;
+                    }
+                }
+            } else {
+                self.dup_scratch.clear();
+                self.dup_scratch
+                    .extend(slice.iter().copied().filter(|&k| k != 0).map(|k| (k, false)));
+                self.dup_scratch.sort_unstable_by_key(|&(k, _)| k);
+                if self.dup_scratch.windows(2).any(|w| w[0].0 == w[1].0) {
+                    self.dup_scratch.dedup_by_key(|e| e.0);
+                    for (i, slot) in slice.iter_mut().enumerate() {
+                        let raw = *slot;
+                        if raw == 0 {
+                            continue;
+                        }
+                        if let Ok(idx) = self.dup_scratch.binary_search_by_key(&raw, |&(k, _)| k) {
+                            if !self.dup_scratch[idx].1 {
+                                self.dup_scratch[idx].1 = true;
+                                continue;
+                            }
+                        }
+                        let key = el.children[i].key_ref().unwrap_or("");
+                        let mut d = 1usize;
+                        loop {
+                            let cand = dup_key_hash(ch0, key, d);
+                            if let Err(pos) =
+                                self.dup_scratch.binary_search_by_key(&cand, |&(k, _)| k)
+                            {
+                                self.dup_scratch.insert(pos, (cand, true));
+                                *slot = cand;
+                                break;
+                            }
+                            d += 1;
+                        }
+                    }
                 }
             }
         }

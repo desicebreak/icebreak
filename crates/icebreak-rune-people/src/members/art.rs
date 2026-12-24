@@ -5,24 +5,53 @@ use icebreak_model::chat::Nameplate;
 use icebreak_rune_kit::pictures::image_fit;
 use rune::{Color, SurfaceFit};
 
-pub(super) fn urls<'a>(w: &Window, member: &'a ChatMember) -> impl Iterator<Item = &'a str> {
+#[derive(Clone, Copy)]
+pub(super) struct RowPrefs {
+    pub(super) decorations: bool,
+    pub(super) nameplates: bool,
+    pub(super) moving_cosmetics: bool,
+    pub(super) name_styles: bool,
+    pub(super) name_colours: bool,
+    pub(super) server_tags: bool,
+    pub(super) boost_gems: bool,
+    pub(super) now_ms: u64,
+}
+
+impl RowPrefs {
+    pub(super) fn read(w: &Window) -> Self {
+        Self {
+            decorations: w.prefs.decorations(),
+            nameplates: w.prefs.nameplates(),
+            moving_cosmetics: w.prefs.flag("moving_cosmetics", true),
+            name_styles: w.prefs.name_styles(),
+            name_colours: w.prefs.flag("name_colours", true),
+            server_tags: w.prefs.server_tags(),
+            boost_gems: w.prefs.boost_gems(),
+            now_ms: icebreak_text::clock::now_ms(),
+        }
+    }
+}
+
+pub(super) fn urls(
+    member: &ChatMember,
+    decorations: bool,
+    nameplates: bool,
+    server_tags: bool,
+) -> impl Iterator<Item = &str> {
     [
         member.avatar.as_deref(),
         member.role_icon.as_deref(),
         member.group_icon.as_deref(),
-        member
-            .decoration
-            .as_deref()
-            .filter(|_| w.prefs.flag("decorations", true)),
+        member.decoration.as_deref().filter(|_| decorations),
         member
             .nameplate
             .as_ref()
-            .filter(|_| w.prefs.flag("nameplates", true))
+            .filter(|_| nameplates)
             .map(|p| p.picture.as_ref()),
         member
             .tag
             .as_ref()
-            .filter(|_| w.prefs.flag("server_tags", true))
+            .filter(|_| server_tags)
             .and_then(|tag| tag.badge.as_deref()),
     ]
     .into_iter()
@@ -96,16 +125,16 @@ pub fn plate(
     item
 }
 
-pub(super) fn adorn(w: &Window, member: &ChatMember, mut item: El, mut face: El) -> (El, El) {
-    let plate = member
-        .nameplate
-        .as_ref()
-        .filter(|_| w.prefs.flag("nameplates", true));
-    let frame = member
-        .decoration
-        .as_ref()
-        .filter(|_| w.prefs.flag("decorations", true));
-    let animate = (plate.is_some() || frame.is_some()) && w.prefs.flag("moving_cosmetics", true);
+pub(super) fn adorn(
+    w: &Window,
+    member: &ChatMember,
+    mut item: El,
+    mut face: El,
+    prefs: RowPrefs,
+) -> (El, El) {
+    let plate = member.nameplate.as_ref().filter(|_| prefs.nameplates);
+    let frame = member.decoration.as_ref().filter(|_| prefs.decorations);
+    let animate = (plate.is_some() || frame.is_some()) && prefs.moving_cosmetics;
     let moving = animate
         && (w.roster.pointed.as_deref() == Some(&member.id)
             || w.client
@@ -147,21 +176,17 @@ pub(super) fn adorn(w: &Window, member: &ChatMember, mut item: El, mut face: El)
     (item, face)
 }
 
-pub(super) fn badges(w: &Window, member: &ChatMember, mut name: El) -> El {
+pub(super) fn badges(w: &Window, member: &ChatMember, mut name: El, prefs: RowPrefs) -> El {
     let look = &w.look;
     if let Some(icon) = w.icon(member.role_icon.as_deref(), 16., 2.) {
         name = name.child(icon.key("member/role"));
     }
-    if let Some(tag) = member
-        .tag
-        .as_ref()
-        .filter(|_| w.prefs.flag("server_tags", true))
-    {
+    if let Some(tag) = member.tag.as_ref().filter(|_| prefs.server_tags) {
         name = name.child(tag_chip(w, tag).key("member/tag"));
     }
     if member
         .timed_out_until
-        .is_some_and(|until| until > icebreak_text::clock::now_ms())
+        .is_some_and(|until| until > prefs.now_ms)
     {
         name = name.child(
             rune::icon(&super::icons::CLOCK, 14.)

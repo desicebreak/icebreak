@@ -3,6 +3,7 @@
 use std::{
     io::{Cursor, Read, Write},
     path::Path,
+    sync::{Mutex, OnceLock, PoisonError},
 };
 
 use icebreak_protocol::desktop::{IconChoice, IconTarget};
@@ -17,6 +18,102 @@ pub struct Rgba {
 }
 
 const ICON_SIZE: u32 = 256;
+const MAX_ICON_CACHE: usize = 32;
+const DEFAULT_ACCENT: u32 = 0xffbf47;
+#[cfg(any(target_os = "linux", windows))]
+const DEFAULT_ON_ACCENT: u32 = 0x1d1607;
+#[cfg(any(target_os = "linux", windows))]
+const WINDOW_SVG: &str = include_str!("../assets/icons/app/icon.svg");
+const LOGO_SVG: &str = include_str!("../assets/icons/ui/logo.svg");
+const BADGE_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="78" height="78">
+    <circle cx="61" cy="61" r="16" fill="#202126"/>
+    <circle cx="61" cy="61" r="12" fill="#f0545e"/>
+</svg>"##;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum IconCacheKey {
+    #[cfg(any(target_os = "linux", windows))]
+    Window {
+        size: u32,
+        accent: u32,
+        on_accent: u32,
+    },
+    Tray {
+        size: u32,
+        accent: u32,
+        unread: bool,
+    },
+    TrayBadge {
+        size: u32,
+    },
+}
+
+struct CachedRgba {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+}
+
+impl CachedRgba {
+    fn from_rgba(rgba: &Rgba) -> Self {
+        Self {
+            width: rgba.width,
+            height: rgba.height,
+            pixels: rgba.pixels.clone(),
+        }
+    }
+
+    fn to_rgba(&self) -> Rgba {
+        Rgba {
+            width: self.width,
+            height: self.height,
+            pixels: self.pixels.clone(),
+        }
+    }
+}
+
+fn cached_icon(key: IconCacheKey, render: impl FnOnce() -> Option<Rgba>) -> Option<Rgba> {
+    static CACHE: OnceLock<Mutex<Vec<(IconCacheKey, CachedRgba)>>> = OnceLock::new();
+    let mutex = CACHE.get_or_init(|| Mutex::new(Vec::new()));
+    {
+        let cache = mutex.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, entry)) = cache.iter().find(|(k, _)| *k == key) {
+            return Some(entry.to_rgba());
+        }
+    }
+    let rendered = render()?;
+    let mut cache = mutex.lock().unwrap_or_else(PoisonError::into_inner);
+    if !cache.iter().any(|(k, _)| *k == key) {
+        if cache.len() >= MAX_ICON_CACHE {
+            cache.remove(0);
+        }
+        cache.push((key, CachedRgba::from_rgba(&rendered)));
+    }
+    Some(rendered)
+}
+
+fn parse_tree(svg: &[u8]) -> Option<resvg::usvg::Tree> {
+    use resvg::usvg;
+    usvg::Tree::from_data(svg, &usvg::Options::default(), &usvg::Resolvers::default()).ok()
+}
+
+#[cfg(any(target_os = "linux", windows))]
+fn window_tree() -> Option<&'static resvg::usvg::Tree> {
+    static TREE: OnceLock<Option<resvg::usvg::Tree>> = OnceLock::new();
+    TREE.get_or_init(|| parse_tree(WINDOW_SVG.as_bytes()))
+        .as_ref()
+}
+
+fn logo_tree() -> Option<&'static resvg::usvg::Tree> {
+    static TREE: OnceLock<Option<resvg::usvg::Tree>> = OnceLock::new();
+    TREE.get_or_init(|| parse_tree(LOGO_SVG.as_bytes()))
+        .as_ref()
+}
+
+fn badge_tree() -> Option<&'static resvg::usvg::Tree> {
+    static TREE: OnceLock<Option<resvg::usvg::Tree>> = OnceLock::new();
+    TREE.get_or_init(|| parse_tree(BADGE_SVG)).as_ref()
+}
 
 /// The window's icon at full size, as the PNG Rune's `set_app_icon` takes:
 /// Windows' title bar, taskbar and Alt+Tab.
@@ -149,54 +246,75 @@ impl Artwork {
 
     #[cfg(any(target_os = "linux", windows))]
     pub fn window(&self, size: u32) -> Option<Rgba> {
-        let svg = include_str!("../assets/icons/app/icon.svg");
-        match self {
-            Self::Default => rasterize(svg.as_bytes(), size),
-            Self::Theme(theme) => {
-                let svg = svg
-                    .replace("#ffbf47", &format!("#{:06x}", theme.accent.rgb_part()))
-                    .replace("#1d1607", &format!("#{:06x}", theme.on_accent.rgb_part()));
-                rasterize(svg.as_bytes(), size)
+        let (accent, on_accent) = match self {
+            Self::Default => (DEFAULT_ACCENT, DEFAULT_ON_ACCENT),
+            Self::Theme(theme) => (theme.accent.rgb_part(), theme.on_accent.rgb_part()),
+            Self::Custom(image) => return Some(rgba(scale(image, size))),
+        };
+        let key = IconCacheKey::Window {
+            size,
+            accent,
+            on_accent,
+        };
+        cached_icon(key, || {
+            if (accent, on_accent) == (DEFAULT_ACCENT, DEFAULT_ON_ACCENT) {
+                return render_tree(window_tree()?, size);
             }
-            Self::Custom(image) => Some(rgba(scale(image, size))),
-        }
+            let svg = WINDOW_SVG
+                .replace("#ffbf47", &format!("#{accent:06x}"))
+                .replace("#1d1607", &format!("#{on_accent:06x}"));
+            rasterize(svg.as_bytes(), size)
+        })
     }
 
     pub fn tray(&self, size: u32, unread: bool) -> Option<Rgba> {
         let accent = match self {
-            Self::Default => 0xffbf47,
+            Self::Default => DEFAULT_ACCENT,
             Self::Theme(theme) => theme.accent.rgb_part(),
             Self::Custom(image) => {
                 let mut pixels = scale(image, size);
                 if unread {
-                    let badge = rasterize(
-                        br##"<svg xmlns="http://www.w3.org/2000/svg" width="78" height="78">
-                            <circle cx="61" cy="61" r="16" fill="#202126"/>
-                            <circle cx="61" cy="61" r="12" fill="#f0545e"/>
-                        </svg>"##,
-                        size,
-                    )?;
+                    let badge = cached_icon(IconCacheKey::TrayBadge { size }, || {
+                        render_tree(badge_tree()?, size)
+                    })?;
                     let badge = RgbaImage::from_raw(badge.width, badge.height, badge.pixels)?;
                     imageops::overlay(&mut pixels, &badge, 0, 0);
                 }
                 return Some(rgba(pixels));
             }
         };
-        let mut svg = include_str!("../assets/icons/ui/logo.svg").replacen(
-            r##"fill="#fff" mask"##,
-            &format!("fill=\"#{accent:06x}\" mask"),
-            1,
-        );
-        if unread {
-            svg = svg
+        let key = IconCacheKey::Tray {
+            size,
+            accent,
+            unread,
+        };
+        cached_icon(key, || {
+            if !unread {
+                let mut rendered = render_tree(logo_tree()?, size)?;
+                let [_, r, g, b] = accent.to_be_bytes();
+                for pixel in rendered.pixels.as_chunks_mut::<4>().0 {
+                    if pixel[3] > 0 {
+                        pixel[0] = r;
+                        pixel[1] = g;
+                        pixel[2] = b;
+                    }
+                }
+                return Some(rendered);
+            }
+            let svg = LOGO_SVG
+                .replacen(
+                    r##"fill="#fff" mask"##,
+                    &format!("fill=\"#{accent:06x}\" mask"),
+                    1,
+                )
                 .replacen("</mask>", r#"<circle cx="74" cy="74" r="21" /></mask>"#, 1)
                 .replacen(
                     "</svg>",
                     r##"<circle cx="74" cy="74" r="15" fill="#f0545e" /></svg>"##,
                     1,
                 );
-        }
-        rasterize(svg.as_bytes(), size)
+            rasterize(svg.as_bytes(), size)
+        })
     }
 }
 
@@ -213,34 +331,37 @@ fn rgba(image: RgbaImage) -> Rgba {
     }
 }
 
-/// An SVG drawn `size` pixels across its wider side, with resvg.
-pub fn rasterize(svg: &[u8], size: u32) -> Option<Rgba> {
-    use resvg::{tiny_skia, usvg};
-    let tree =
-        usvg::Tree::from_data(svg, &usvg::Options::default(), &usvg::Resolvers::default()).ok()?;
+fn render_tree(tree: &resvg::usvg::Tree, size: u32) -> Option<Rgba> {
+    use resvg::tiny_skia;
     let view = tree.size();
     let scale = size as f32 / view.width().max(view.height()).max(1.0);
     let width = (view.width() * scale).round().max(1.0) as u32;
     let height = (view.height() * scale).round().max(1.0) as u32;
     let mut pixmap = tiny_skia::Pixmap::new(width, height)?;
     resvg::render(
-        &tree,
+        tree,
         tiny_skia::Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
-    let pixels = pixmap
-        .pixels()
-        .iter()
-        .flat_map(|pixel| {
-            let pixel = pixel.demultiply();
-            [pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]
-        })
-        .collect();
+    let byte_len = (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)?;
+    let mut pixels = Vec::with_capacity(byte_len);
+    for pixel in pixmap.pixels() {
+        let pixel = pixel.demultiply();
+        pixels.extend_from_slice(&[pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]);
+    }
     Some(Rgba {
         width,
         height,
         pixels,
     })
+}
+
+/// An SVG drawn `size` pixels across its wider side, with resvg.
+pub fn rasterize(svg: &[u8], size: u32) -> Option<Rgba> {
+    let tree = parse_tree(svg)?;
+    render_tree(&tree, size)
 }
 
 #[cfg(test)]

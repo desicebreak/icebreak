@@ -491,6 +491,7 @@ impl FontState {
             // Stable and keyed once per family, not once per comparison.
             rune_core::sort::sort_by_u64_key_stable(&mut text, |f| WINDOWS_TEXT_SYMBOLS.iter().position(|n| n == f).map_or(0, |i| i as u64 + 1));
             self.symbol_families = text.into_iter().chain(rest).collect();
+            self.bump_state_epoch();
         }
         if !entries.is_empty() {
             self.add_symbol_entries(entries);

@@ -4,7 +4,7 @@
 
 use std::{borrow::Cow, ops::Range};
 
-use super::Options;
+use super::{Options, Tag, rules::NoCloser, table};
 use crate::rich::{Block, Inline, Kind, Mark, Marker, RichText, Style};
 
 /// Whether the text being read is inside a quote, and how.
@@ -22,6 +22,9 @@ pub(super) struct Parser<'a> {
     pub(super) marks: &'a [Mark],
     pub(super) options: Options,
     pub(super) out: RichText<'a>,
+    /// When set, parsed tags are collected here directly instead of re-parsing
+    /// `Item::Tag` spans after `parse`.
+    pub(super) found_tags: Option<Vec<(Range<usize>, Tag<'a>)>>,
     quote: Quote,
     /// How many styles the inline text being read is in.
     pub(super) depth: u8,
@@ -73,6 +76,7 @@ impl<'a> Parser<'a> {
             marks,
             options,
             out: RichText::default(),
+            found_tags: None,
             quote: Quote::None,
             depth: 0,
             list: Vec::new(),
@@ -90,8 +94,9 @@ impl<'a> Parser<'a> {
         let mut fresh = true;
         // Not after code that a line goes on past.
         let mut line_start = true;
+        let mut pending_table = None;
         while at < end {
-            if line_start && let Some(found) = self.block_at(at, end, fresh) {
+            if line_start && let Some(found) = self.block_at(at, end, fresh, pending_table.take()) {
                 (at, fresh) = found;
                 continue;
             }
@@ -102,9 +107,9 @@ impl<'a> Parser<'a> {
                 self.push(Kind::Paragraph, inlines);
                 self.list.clear();
             }
-            (at, fresh, line_start) = match stop {
-                Stop::End => (end, false, true),
-                Stop::Line(next) => (next, false, true),
+            (at, fresh, line_start, pending_table) = match stop {
+                Stop::End => (end, false, true, None),
+                Stop::Line(next, shape) => (next, false, true, shape),
                 Stop::Fence(fence) => {
                     self.code(&fence);
                     // The line break after the fence ends the block.
@@ -115,7 +120,7 @@ impl<'a> Parser<'a> {
                     } else {
                         fence.next
                     };
-                    (next, false, next > fence.next)
+                    (next, false, next > fence.next, None)
                 }
             };
         }
@@ -123,48 +128,57 @@ impl<'a> Parser<'a> {
 
     /// The block that starts at `at`, a line's start, other than text, and
     /// the next line's start and whether a heading may have spaces before it.
-    fn block_at(&mut self, at: usize, end: usize, fresh: bool) -> Option<(usize, bool)> {
-        if self.quote == Quote::None
-            && let Some(quoted) = self.quoted(at, end)
-        {
-            let first = self.out.blocks.len();
-            self.quote = quoted.quote;
-            self.blocks(quoted.content.start, quoted.content.end);
-            self.quote = Quote::None;
-            // An empty quote still shows, as an empty line.
-            if self.out.blocks.len() == first {
-                self.out.blocks.push(Block {
-                    kind: Kind::Paragraph,
-                    quoted: true,
-                    inlines: Vec::new(),
-                });
+    fn block_at(
+        &mut self,
+        at: usize,
+        end: usize,
+        fresh: bool,
+        pending_table: Option<table::Shape>,
+    ) -> Option<(usize, bool)> {
+        if pending_table.is_none() {
+            if self.quote == Quote::None
+                && let Some(quoted) = self.quoted(at, end)
+            {
+                let first = self.out.blocks.len();
+                self.quote = quoted.quote;
+                self.blocks(quoted.content.start, quoted.content.end);
+                self.quote = Quote::None;
+                // An empty quote still shows, as an empty line.
+                if self.out.blocks.len() == first {
+                    self.out.blocks.push(Block {
+                        kind: Kind::Paragraph,
+                        quoted: true,
+                        inlines: Vec::new(),
+                    });
+                }
+                self.list.clear();
+                return Some((quoted.next, true));
             }
-            self.list.clear();
-            return Some((quoted.next, true));
-        }
-        if let Some(heading) = self.heading(at, end, fresh) {
-            let mut inlines = Vec::new();
-            self.inlines(heading.content, Style::default(), None, &mut inlines);
-            self.push(heading.kind, inlines);
-            self.list.clear();
-            return Some((self.after_newline(heading.line_end, end), true));
-        }
-        if let Some(item) = self.item(at, end) {
-            let marker = self.number(&item);
-            let mut inlines = Vec::new();
-            self.inlines(item.content, Style::default(), None, &mut inlines);
-            self.out.extras |= item.task.is_some();
-            let kind = Kind::Item {
-                depth: item.depth as u8,
-                marker,
-                task: item.task,
-            };
-            self.push(kind, inlines);
-            return Some((self.after_newline(item.line_end, end), false));
+            if let Some(heading) = self.heading(at, end, fresh) {
+                let mut inlines = Vec::new();
+                self.inlines(heading.content, Style::default(), None, &mut inlines);
+                self.push(heading.kind, inlines);
+                self.list.clear();
+                return Some((self.after_newline(heading.line_end, end), true));
+            }
+            if let Some(item) = self.item(at, end) {
+                let marker = self.number(&item);
+                let mut inlines = Vec::new();
+                self.inlines(item.content, Style::default(), None, &mut inlines);
+                self.out.extras |= item.task.is_some();
+                let kind = Kind::Item {
+                    depth: item.depth as u8,
+                    marker,
+                    task: item.task,
+                };
+                self.push(kind, inlines);
+                return Some((self.after_newline(item.line_end, end), false));
+            }
         }
         if self.options.extras
-            && let Some((table, next)) = self.table(at, end)
+            && let Some(shape) = pending_table.or_else(|| self.table_shape(at, end))
         {
+            let (table, next) = self.build_table(shape);
             self.out.extras = true;
             self.out.blocks.push(Block {
                 kind: Kind::Table(table),
@@ -205,13 +219,16 @@ impl<'a> Parser<'a> {
     /// is in code, a spoiler or after a backslash starts none.
     fn paragraph(&self, at: usize, end: usize) -> (Option<usize>, Stop) {
         let bytes = self.src.as_bytes();
+        let mut no_closer = NoCloser::new();
         let mut i = at;
         while i < end {
             match bytes[i] {
                 b'\n' => {
                     let next = self.after_newline(i, end);
-                    if next < end && self.starts_block(next, end) {
-                        return (Some(i), Stop::Line(next));
+                    if next < end
+                        && let Some(shape) = self.block_start(next, end)
+                    {
+                        return (Some(i), Stop::Line(next, shape));
                     }
                     i = next.max(i + 1);
                 }
@@ -234,11 +251,13 @@ impl<'a> Parser<'a> {
                         return ((i > at).then(|| broke.unwrap_or(i)), Stop::Fence(fence));
                     }
                     i = self
-                        .code_span(i, end)
+                        .code_span(i, end, &mut no_closer)
                         .map_or_else(|| i + self.run(i, end, b'`'), |(_, after)| after);
                 }
                 b'|' if self.options.spoilers => {
-                    i = self.spoiler(i, end).map_or(i + 1, |(_, after)| after);
+                    i = self
+                        .spoiler(i, end, &mut no_closer)
+                        .map_or(i + 1, |(_, after)| after);
                 }
                 _ => i += self.src[i..].chars().next().map_or(1, char::len_utf8),
             }
@@ -251,11 +270,17 @@ impl<'a> Parser<'a> {
         ((at < end).then_some(text_end), Stop::End)
     }
 
-    fn starts_block(&self, at: usize, end: usize) -> bool {
-        (self.quote == Quote::None && self.quoted(at, end).is_some())
+    fn block_start(&self, at: usize, end: usize) -> Option<Option<table::Shape>> {
+        if (self.quote == Quote::None && self.quoted(at, end).is_some())
             || self.heading(at, end, false).is_some()
             || self.item(at, end).is_some()
-            || (self.options.extras && self.is_table(at, end))
+        {
+            return Some(None);
+        }
+        if self.options.extras {
+            return self.table_shape(at, end).map(Some);
+        }
+        None
     }
 
     /// The length of the run of `byte` at `at`.
@@ -511,8 +536,9 @@ impl<'a> Parser<'a> {
 /// What ends a paragraph.
 enum Stop {
     End,
-    /// A block starts on the line that starts here.
-    Line(usize),
+    /// A block starts on the line that starts here, with its table shape when
+    /// one was already parsed to detect it.
+    Line(usize, Option<table::Shape>),
     Fence(Fence),
 }
 

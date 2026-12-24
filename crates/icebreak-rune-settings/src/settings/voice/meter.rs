@@ -30,12 +30,48 @@ fn voice_ready(w: &Window) -> bool {
     )
 }
 
+const NOTCH_COUNT: usize = 48;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct MeterSnapshot {
+    notches: u8,
+    bar: u8,
+    flags: u8,
+}
+
+impl MeterSnapshot {
+    fn of(gate: &GateMeter, testing: bool) -> Self {
+        let db = gate.level().max(-100.0);
+        let notch_level = ((db + 100.0) / 100.0).clamp(0.0, 1.0);
+        let notches = (0..NOTCH_COUNT)
+            .filter(|&at| (at as f32 + 0.5) / NOTCH_COUNT as f32 <= notch_level)
+            .count() as u8;
+        let bar_level = ((db + 80.0) / 80.0).clamp(0.0, 1.0);
+        let bar = (bar_level * 200.0).round() as u8;
+        let flags = u8::from(testing)
+            | (u8::from(gate.sending()) << 1)
+            | (u8::from(gate.failed()) << 2)
+            | (u8::from(testing && gate.playback_failed()) << 3)
+            | (u8::from(testing && gate.no_input()) << 4);
+        Self {
+            notches,
+            bar,
+            flags,
+        }
+    }
+}
+
+thread_local! {
+    static LAST_METER: std::cell::Cell<Option<MeterSnapshot>> = const { std::cell::Cell::new(None) };
+}
+
 /// Each frame: the meter runs while Voice shows and wants it, the mic test
 /// ends as the call it deafened hears again, and the camera being tried
 /// stops once Voice is left. True while something on the page moves.
 pub(in crate::settings) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let showing = w.settings.open && w.settings.section == Section::Voice;
     if !showing {
+        LAST_METER.with(|cell| cell.set(None));
         end_test(w);
         let ui = &mut w.areas.settings;
         let gone = ui.gate.take().is_some() | ui.camera.take().is_some();
@@ -45,10 +81,14 @@ pub(in crate::settings) fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     }
     call_changed(w);
     meter_gate(w);
-    let changed = super::video::take_frame(w);
-    if w.areas.settings.gate.is_some() {
+    let mut changed = super::video::take_frame(w);
+    if let Some(gate) = w.areas.settings.gate.as_ref() {
         tx.wake_after_key(METER, METER_EVERY);
-        return true;
+        let snapshot = MeterSnapshot::of(gate, w.areas.settings.mic_test.testing);
+        let moved = LAST_METER.with(|cell| cell.replace(Some(snapshot)) != Some(snapshot));
+        changed |= moved;
+    } else if LAST_METER.with(|cell| cell.replace(None).is_some()) {
+        changed = true;
     }
     changed
 }

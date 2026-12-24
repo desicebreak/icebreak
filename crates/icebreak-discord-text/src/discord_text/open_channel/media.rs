@@ -6,14 +6,20 @@ impl OpenChannel {
     pub(in super::super) fn nearby_media(&mut self, items: &[String], count: usize) -> Vec<String> {
         use std::ops::Bound::{Excluded, Unbounded};
         let messages = &self.shown.messages;
-        let mut orders = items
+        let mut bounds: Option<(u64, u64)> = None;
+        for order in items
             .iter()
             .filter_map(|item| discord::item_order(item))
-            .filter(|order| messages.contains_key(order));
-        let Some(first) = orders.next() else {
+            .filter(|order| messages.contains_key(order))
+        {
+            bounds = Some(match bounds {
+                Some((min, max)) => (min.min(order), max.max(order)),
+                None => (order, order),
+            });
+        }
+        let Some((first, last)) = bounds else {
             return vec![];
         };
-        let last = orders.next_back().unwrap_or(first);
         let before = messages.range(..first).rev().take(count);
         let after = messages.range((Excluded(last), Unbounded)).take(count);
         let mut next = HashSet::with_capacity(count * 2);
@@ -45,9 +51,19 @@ impl OpenChannel {
     }
 
     pub fn picture(&mut self, url: String, picture: Option<Arc<Picture>>) {
+        let _ = self.apply_picture(url, picture);
+    }
+
+    /// Applies a finished preview download, returning whether any rendered or
+    /// visible message used `url` and therefore needs republishing.
+    pub(in super::super) fn apply_picture(
+        &mut self,
+        url: String,
+        picture: Option<Arc<Picture>>,
+    ) -> bool {
         // One that finished after the channel closed and gave it up.
         if !self.requested.contains(&url) {
-            return;
+            return false;
         }
         if let Some(picture) = &picture {
             self.previews
@@ -55,20 +71,29 @@ impl OpenChannel {
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .insert(url.clone(), picture.clone());
         }
+        let mut affected = false;
         for (order, message) in &self.shown.messages {
             if message.attachments.iter().any(|attachment| {
                 attachment.preview_url.as_ref() == Some(&url)
                     || attachment.still_url.as_ref() == Some(&url)
-            }) {
-                self.rendered.remove(order);
+            }) && (self.rendered.remove(order).is_some() || self.visible.contains(order))
+            {
+                affected = true;
             }
         }
         self.pictures.insert(url, picture);
+        affected
     }
 
     /// Drops the previous view's decoded handles and asks only for media in
     /// the new view. Cached previews can return without reading their files.
     pub(in super::super) fn visible(&mut self, items: Vec<String>) -> bool {
+        self.visible_slice(&items)
+    }
+
+    /// Like [`Self::visible`], without consuming `items` so adjacent media
+    /// warming can reuse the same slice right after publishing.
+    pub(in super::super) fn visible_slice(&mut self, items: &[String]) -> bool {
         let visible: HashSet<_> = items
             .iter()
             .filter_map(|item| discord::item_order(item))
@@ -76,28 +101,28 @@ impl OpenChannel {
         if self.visible == visible {
             return false;
         }
+        // Only rows with a preview that entered or left the viewport need to
+        // render again to take theirs or let it go.
+        let shown = &self.shown.messages;
+        for order in self.visible.symmetric_difference(&visible) {
+            if shown.get(order).is_some_and(|message| {
+                message.attachments.iter().any(|attachment| {
+                    attachment.preview_url.is_some() || attachment.still_url.is_some()
+                })
+            }) {
+                self.rendered.remove(order);
+            }
+        }
         self.visible = visible;
         let urls: HashSet<_> = self
-            .shown
-            .messages
+            .visible
             .iter()
-            .filter(|(order, _)| self.visible.contains(order))
-            .flat_map(|(_, message)| &message.attachments)
+            .filter_map(|order| shown.get(order))
+            .flat_map(|message| &message.attachments)
             .flat_map(|attachment| attachment.preview_url.iter().chain(&attachment.still_url))
             .collect();
         self.pictures.retain(|url, _| urls.contains(url));
         self.requested.retain(|url| urls.contains(url));
-        // Rows with a preview render again, to take theirs or let it go;
-        // the rest show the same wherever the view is. Following a busy
-        // channel moves the view at each message.
-        let shown = &self.shown.messages;
-        self.rendered.retain(|order, _| {
-            !shown.get(order).is_some_and(|message| {
-                message.attachments.iter().any(|attachment| {
-                    attachment.preview_url.is_some() || attachment.still_url.is_some()
-                })
-            })
-        });
         true
     }
 
@@ -311,13 +336,13 @@ impl OpenChannel {
                 icebreak_model::chat::VIEW_WIDTH,
                 icebreak_model::chat::VIEW_HEIGHT,
             );
-            let picture = if let Some(kept) = super::render::cached_still(&url, size).await {
+            let picture = if let Some(kept) = super::super::render::cached_still(&url, size).await {
                 Ok(kept)
             } else {
                 match discord.download_now(&url, MAX_PREVIEW_DOWNLOAD_BYTES).await {
                     Ok(data) => tokio::task::spawn_blocking({
                         let url = url.clone();
-                        move || super::render::decode(&url, &data, size)
+                        move || super::super::render::decode(&url, &data, size)
                     })
                     .await
                     .ok()
@@ -361,7 +386,7 @@ impl OpenChannel {
         let (discord, done) = (discord.clone(), done.clone());
         let room = self.room.clone();
         self.tasks.spawn(async move {
-            let picture = super::render::preview(&discord, &url).await;
+            let picture = super::super::render::preview(&discord, &url).await;
             let _ = done.send(Done::Picture { room, url, picture });
         });
     }

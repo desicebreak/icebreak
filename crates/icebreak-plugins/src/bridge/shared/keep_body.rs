@@ -200,9 +200,19 @@ impl Shared {
         self.enabled.store(summary.enabled, Ordering::Relaxed);
         self.wanted.store(summary.wanted, Ordering::Relaxed);
         self.intercepts.store(summary.intercepts, Ordering::Relaxed);
+        self.intercepts_edits
+            .store(summary.intercepts_edits, Ordering::Relaxed);
+        self.intercepts_typing
+            .store(summary.intercepts_typing, Ordering::Relaxed);
+        self.intercepts_uploads
+            .store(summary.intercepts_uploads, Ordering::Relaxed);
+        self.ranks_switcher
+            .store(summary.ranks_switcher, Ordering::Relaxed);
         self.decorates.store(summary.decorates, Ordering::Relaxed);
         self.decorates_members
             .store(summary.decorates_members, Ordering::Relaxed);
+        self.member_decorator_count
+            .store(summary.member_decorator_count, Ordering::Relaxed);
         self.identifies.store(summary.identifies, Ordering::Relaxed);
         self.retains.store(summary.retains, Ordering::Relaxed);
         self.colours_code

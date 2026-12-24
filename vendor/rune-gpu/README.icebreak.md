@@ -30,6 +30,15 @@ Changes, marked `Icebreak:` in the source:
 - `src/vulkan/query.rs`: `copy_texture_to_texture` compares the format of the
   plane an aspect names (`aspect_specific_format`: NV12's `Plane0` is R8,
   `Plane1` RG8), as `vkCmdCopyImage` does, and takes the block size from it.
+- `src/vulkan/command.rs`: `reset_after_completion_with` resets and reuses the
+  `VkCommandPool` instead of destroying and recreating it whenever `free` is
+  non-empty; it only reclaims when unused buffers exceed 32 (or cooldown trim
+  fires).
+- `src/vulkan/descriptors.rs`: `DescriptorArena::allocate` checks existing
+  chunks with free capacity (newest first) before allocating a new 256-set pool.
+- `src/vulkan/upload_ring.rs`: `seal_pending_pins` deduplicates slab pointers
+  with a `HashSet<usize>` when more than 4 slabs are passed, avoiding an O(N²)
+  scan.
 - `Cargo.toml`: `workspace = true` keys written out from Rune's workspace as
   of that rev (the Rune crates as git dependencies on the same rev, the lints,
   the edition, the licence), because the crate is no longer in Rune's

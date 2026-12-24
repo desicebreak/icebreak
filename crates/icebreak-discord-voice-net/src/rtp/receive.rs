@@ -47,6 +47,64 @@ pub fn parse(packet: &[u8]) -> Option<Packet<'_>> {
     })
 }
 
+/// A decrypted RTP packet together with the extension metadata read in the same pass.
+#[derive(Debug)]
+pub struct Parsed<'a> {
+    pub packet: Packet<'a>,
+    pub extensions: u16,
+    pub transport_sequence: Option<u16>,
+}
+
+/// Reads a decrypted RTP packet and its header extension metadata in one pass.
+pub fn parse_full(packet: &[u8]) -> Option<Parsed<'_>> {
+    let first = *packet.first()?;
+    if first >> 6 != 2 || packet.len() < HEADER {
+        return None;
+    }
+    let mut start = HEADER + usize::from(first & 0x0f) * 4;
+    let mut turned = None;
+    let mut extensions = 0u16;
+    let mut transport_sequence = None;
+    if first & 0x10 != 0 {
+        let profile = u16::from_be_bytes([*packet.get(start)?, *packet.get(start + 1)?]);
+        let words = u16::from_be_bytes([*packet.get(start + 2)?, *packet.get(start + 3)?]);
+        let elements = packet.get(start + 4..start + 4 + usize::from(words) * 4)?;
+        each_element(profile, elements, |id, value| {
+            if id < 16 {
+                extensions |= 1 << id;
+            }
+            if id == TRANSPORT_SEQUENCE && value.len() == 2 {
+                transport_sequence = Some(u16::from_be_bytes([value[0], value[1]]));
+            } else if id == VIDEO_ORIENTATION
+                && let Some(&byte) = value.first()
+            {
+                turned = Some(Orientation::from_cvo(byte));
+            }
+            false
+        });
+        start += 4 + usize::from(words) * 4;
+    }
+    let padding = if first & 0x20 != 0 {
+        usize::from(*packet.last()?)
+    } else {
+        0
+    };
+    let end = packet.len().checked_sub(padding)?;
+    Some(Parsed {
+        packet: Packet {
+            payload_type: packet[1] & 0x7f,
+            marker: packet[1] & 0x80 != 0,
+            sequence: u16::from_be_bytes([packet[2], packet[3]]),
+            timestamp: u32::from_be_bytes([packet[4], packet[5], packet[6], packet[7]]),
+            ssrc: u32::from_be_bytes([packet[8], packet[9], packet[10], packet[11]]),
+            payload: packet.get(start..end)?,
+            orientation: turned,
+        },
+        extensions,
+        transport_sequence,
+    })
+}
+
 /// A whole received frame, as the sender encoded it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Assembled {
@@ -63,6 +121,7 @@ pub(super) const MAX_FRAME: usize = 8 << 20;
 pub struct Assembler {
     codec: Codec,
     pub(super) frame: Vec<u8>,
+    last_len: usize,
     timestamp: Option<u32>,
     expected: Option<u16>,
     damaged: bool,
@@ -88,6 +147,7 @@ impl Assembler {
         Self {
             codec,
             frame: vec![],
+            last_len: 0,
             timestamp: None,
             expected: None,
             damaged: false,
@@ -135,6 +195,9 @@ impl Assembler {
             self.damaged |= gap;
         }
         let first = self.frame.is_empty();
+        if first {
+            self.frame.reserve(self.last_len.max(packet.payload.len()));
+        }
         match self.codec {
             Codec::Vp8 => self.vp8(packet.payload, first),
             Codec::Vp9 => self.vp9(packet.payload, first),
@@ -157,9 +220,9 @@ impl Assembler {
             self.damaged |= std::mem::take(&mut self.obu_open);
             self.write_obu(false);
         }
-        let data = std::mem::take(&mut self.frame);
         self.timestamp = None;
-        if self.damaged || data.is_empty() {
+        if self.damaged || self.frame.is_empty() {
+            self.frame.clear();
             self.waiting = true;
             return Pushed {
                 frame: None,
@@ -167,11 +230,14 @@ impl Assembler {
             };
         }
         if self.waiting && !self.keyframe {
+            self.frame.clear();
             return Pushed {
                 frame: None,
                 lost: true,
             };
         }
+        let data = std::mem::take(&mut self.frame);
+        self.last_len = data.len();
         self.waiting = false;
         Pushed {
             frame: Some(Assembled {

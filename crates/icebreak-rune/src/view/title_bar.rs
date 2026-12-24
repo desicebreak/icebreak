@@ -114,17 +114,23 @@ fn place(w: &Window, workspace: bool) -> El {
         && state.navigation == Navigation::DirectMessages
         && state.selected.is_none()
         && state.dm_screen == Some(DmScreen::Friends);
+    let server = if workspace && !friends {
+        match &state.navigation {
+            Navigation::Server(id) => state.servers.iter().find(|server| server.id == *id),
+            _ => None,
+        }
+    } else {
+        None
+    };
     let name = if !workspace {
         "Icebreak".to_owned()
     } else if friends {
         tr("Friends").to_owned()
     } else {
         match &state.navigation {
-            Navigation::Server(id) => state
-                .servers
-                .iter()
-                .find(|server| server.id == *id)
-                .map_or_else(|| tr("Server").to_owned(), |server| server.name.clone()),
+            Navigation::Server(_) => {
+                server.map_or_else(|| tr("Server").to_owned(), |server| server.name.clone())
+            }
             Navigation::Favorites => tr("Favorites").to_owned(),
             Navigation::DirectMessages => tr("Direct Messages").to_owned(),
         }
@@ -134,7 +140,7 @@ fn place(w: &Window, workspace: bool) -> El {
     } else {
         w.look.faint
     };
-    let face = workspace.then(|| place_face(w, &name, friends));
+    let face = workspace.then(|| place_face(w, server.map(std::ops::Deref::deref), &name, friends));
     row()
         .key("title-bar/place")
         .min_w(0.0)
@@ -152,12 +158,12 @@ fn place(w: &Window, workspace: bool) -> El {
 
 /// The open server's icon, or its initial; the Friends page's
 /// people, and elsewhere a chat bubble.
-fn place_face(w: &Window, name: &str, friends: bool) -> El {
-    let state = w.client.state();
-    let server = match &state.navigation {
-        Navigation::Server(id) => state.servers.iter().find(|server| server.id == *id),
-        _ => None,
-    };
+fn place_face(
+    w: &Window,
+    server: Option<&icebreak_model::chat::ChatServer>,
+    name: &str,
+    friends: bool,
+) -> El {
     match server {
         Some(server) => w
             .icon(server.icon.as_deref(), 14.0, 7.0)
