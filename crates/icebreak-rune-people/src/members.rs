@@ -52,6 +52,8 @@ pub fn view(w: &Window) -> El {
             .key("members/rows")
             .w_full()
             .growth(GrowthSpec::default())
+            // Who comes online at the top shows there.
+            .scroll_anchor_off_top()
             .virtual_rows(
                 count,
                 HEIGHT,
@@ -383,6 +385,7 @@ pub fn sliver(w: &Window) -> El {
         .key("fold/members/rows")
         .w_full()
         .growth(GrowthSpec::default())
+        .scroll_anchor_off_top()
         .virtual_rows(
             count,
             HEIGHT,

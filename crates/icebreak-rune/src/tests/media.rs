@@ -200,7 +200,7 @@ fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
     let messages = Arc::make_mut(&mut state.messages);
     let m0 = Arc::make_mut(&mut messages[0]);
     let item0 = m0.item.clone();
-    m0.body = "hello :party: world".into();
+    m0.body = "hello :party::party: world".into();
     m0.formatted = true;
     m0.emoji.push(CustomEmoji {
         text: ":party:".into(),
@@ -209,13 +209,18 @@ fn inline_and_jumbo_custom_emoji_render_in_message_bodies() {
         usable: true,
         picture: emoji_url,
     });
-    m0.marks.push(icebreak_text::rich::Mark {
-        at: 6,
-        len: 7,
-        what: icebreak_text::rich::Marked::Emoji(0),
-    });
+    for at in [6, 13] {
+        m0.marks.push(icebreak_text::rich::Mark {
+            at,
+            len: 7,
+            what: icebreak_text::rich::Marked::Emoji(0),
+        });
+    }
     rt.invalidate();
     rt.frame(1.0 / 60.0);
 
-    assert!(rt.find(&format!("inline-emoji/{item0}/6")).is_some());
+    for beside in 0..2 {
+        let key = format!("inline-emoji/{item0}/6/{beside}");
+        assert!(rt.find(&key).is_some(), "{key}");
+    }
 }

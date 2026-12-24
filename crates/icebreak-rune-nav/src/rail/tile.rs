@@ -215,6 +215,14 @@ fn loads(tile: El, place: Ahead) -> El {
     )
 }
 
+/// Scrolls the DM list to the conversation opened from its tile, which may be
+/// above or below what shows of it.
+fn reveal(kind: super::KindTag, id: &str, tx: &mut Tx) {
+    if matches!(kind, super::KindTag::Dm) {
+        tx.scroll_into_view_in("sidebar", id);
+    }
+}
+
 /// A tile of the list: pressed, dragged and dropped on, opened with a right
 /// click, marked read with the middle one. In a plugin's column (`column`) its
 /// keys are the column's own, a press tells the plugin and it isn't dragged.
@@ -260,14 +268,16 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
     let kind = super::KindTag::of(&item.kind);
     let mut tile = if column {
         let pressed = item.clone();
-        tile.on_press(move |w: &mut Window| {
+        tile.on_press(move |w: &mut Window, tx: &mut Tx| {
             w.plugin_column_click(&pressed, true);
-            press(w, &pressed.id, super::KindTag::of(&pressed.kind));
+            press(w, &pressed.id, kind);
+            reveal(kind, &pressed.id, tx);
         })
     } else {
         let pressed_id = id.clone();
-        tile.on_press(move |w: &mut Window| {
+        tile.on_press(move |w: &mut Window, tx: &mut Tx| {
             press(w, &pressed_id, kind);
+            reveal(kind, &pressed_id, tx);
         })
     };
     if matches!(

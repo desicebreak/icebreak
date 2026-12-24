@@ -36,6 +36,7 @@ pub(super) fn sidebar(w: &Window, fold: &Fold) -> El {
         .key("fold/sidebar/rows")
         .w_full()
         .growth(GrowthSpec::default())
+        .scroll_anchor_off_top()
         .virtual_rows(
             count,
             row_h,

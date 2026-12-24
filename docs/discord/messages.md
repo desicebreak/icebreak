@@ -311,9 +311,9 @@ unreachable, a newly opened channel waits for a connection before loading histor
   poster, whatever the card's type: vxtwitter's posts come as `rich` cards
   with one. Others, such as YouTube's, show a play mark on the poster and
   open in the browser. Other pictures, the thumbnail beside the text too,
-  open in the image viewer, where a right click on the picture
-  offers Copy Image, Save Image, Copy Link and Open Link, as the message's
-  menu does. Editing the message's attachment list closes its open viewer.
+  open in the image viewer, which a click beside the picture closes, and where
+  a right click on the picture offers Copy Image, Save Image, Copy Link and
+  Open Link, as the message's menu does. Editing the message's attachment list closes its open viewer.
   A linked image or GIF
   shows with the message's images, without its address when that's all the
   message says. A link straight to a video file, which Discord embeds as the

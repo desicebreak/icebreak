@@ -113,6 +113,8 @@ pub fn view(w: &Window) -> El {
         .w_full()
         .px(if dms { 9. } else { 8. })
         .growth(GrowthSpec::default())
+        // A new conversation comes in at the top, and shows there.
+        .scroll_anchor_off_top()
         .virtual_rows(
             count,
             row_h,
@@ -141,6 +143,8 @@ pub fn view(w: &Window) -> El {
     let list = col()
         .key("sidebar/list")
         .pt(if dms { 2. } else { 6. })
+        // Shown again, the first row leaves the list at its very top.
+        .scroll_margin(6.)
         .w_full()
         .grow(1.0)
         .min_h(0.0)

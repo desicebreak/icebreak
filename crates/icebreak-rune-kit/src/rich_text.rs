@@ -309,8 +309,12 @@ impl<'a> Line<'a> {
                                 let side = self.side;
                                 let slot =
                                     InlineBox::new(side + 2.0, side).align(InlineAlign::TextCenter);
+                                // Emoji side by side are at one place in the text.
+                                let boxes = self.boxes.iter().rev();
+                                let beside = boxes.take_while(|(at, ..)| *at == start).count();
+                                let item = self.ctx.item;
                                 let child = el()
-                                    .key(format!("inline-emoji/{}/{start}", self.ctx.item))
+                                    .key(format!("inline-emoji/{item}/{start}/{beside}"))
                                     .size(side + 2.0, side)
                                     .label(emoji.text.as_str())
                                     .child(img.size(side, side));

@@ -84,6 +84,11 @@ from "Find or start a conversation" by default. Turning off "Search DMs
 with the quick switcher" (`dm_search_switcher`) replaces that button with
 a name filter that clears when you leave the DM list.
 
+The newest conversation is first. At its top, the list shows one that comes
+in there; scrolled down, it holds its place instead
+(`scroll_anchor_off_top`), as the member, friends and activity lists do.
+Opening an unread DM from its tile on the rail scrolls the list to its row.
+
 Friends and Message Requests are 38 px rows, 40 px apart. Under Direct
 Messages, each 44 px conversation row shows presence on the avatar and
 activity below the name when available. Group DMs show the member count

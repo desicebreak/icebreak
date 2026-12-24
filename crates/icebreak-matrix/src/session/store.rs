@@ -302,8 +302,16 @@ fn private_directory(path: &Path) -> Result<()> {
     builder
         .create(path)
         .context("could not create the session directory")?;
+    // A folder made before Matrix used it may let others in, as Icebreak's
+    // data folder does. One that isn't this user's is refused below.
     #[cfg(unix)]
-    check_private_file(path)?;
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if check_private_file(path).is_err() {
+            let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o700));
+        }
+        check_private_file(path)?;
+    }
     Ok(())
 }
 
@@ -349,6 +357,19 @@ mod tests {
         drop(store);
         assert!(SessionStore::open(root).is_ok());
     }
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_others_may_read_becomes_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("data");
+        fs::create_dir(&root).unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o755)).unwrap();
+        SessionStore::open(root.clone()).unwrap();
+        let mode = fs::metadata(&root).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+    }
+
     fn saved() -> SavedSession {
         use matrix_sdk::{SessionMeta, authentication::SessionTokens, ruma::user_id};
         SavedSession {

@@ -276,6 +276,7 @@ pub fn panel(w: &Window) -> Option<El> {
         .key("activity/cards")
         .w_full()
         .growth(GrowthSpec::default())
+        .scroll_anchor_off_top()
         .virtual_rows(
             shown,
             PITCH,

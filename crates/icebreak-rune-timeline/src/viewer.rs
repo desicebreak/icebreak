@@ -14,12 +14,12 @@ use icebreak_rune_kit::{look::type_, pictures, window::Window};
 /// size of its own to Rune: with only a largest one it draws at 0×0.
 fn sized(picture: &Picture) -> Option<El> {
     let picture_el = pictures::image(picture)?.key("viewer/picture");
+    let (width, height) = (picture.width as f32, picture.height as f32);
     Some(
         picture_el
-            .w(picture.width as f32)
-            .h(picture.height as f32)
-            .max_w_full()
-            .max_h_full()
+            .aspect_fit(width / height.max(1.0))
+            .max_w(width)
+            .max_h(height)
             .radius(8.0),
     )
 }
@@ -162,6 +162,8 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
         .pb(bottom)
         .pl(left)
         .fill(look.rail.alpha(0.92))
+        // Beside the buttons and the picture's room.
+        .on_press(|w: &mut Window| w.dispatch(Action::CloseImage))
         .child(header)
         .child(
             col()
@@ -169,6 +171,6 @@ pub fn view(w: &Window, viewer: &Viewer) -> El {
                 .min_h(0.0)
                 .w_full()
                 .padding(24.0)
-                .child(viewer_zoom::room(w, drawn, content)),
+                .child(viewer_zoom::room(w, content)),
         )
 }

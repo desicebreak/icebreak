@@ -47,8 +47,9 @@ The OS credential store holds the access token and a randomly generated SDK
 store password. Linux uses Secret Service; Windows uses Credential Manager.
 When Secret Service is unavailable at first sign-in, Linux uses private files
 and logs that storage notice. Directory permissions are 0700 and credential
-files are 0600. The root and newly prepared store directories reject broad
-permissions. Final-path symbolic links are rejected for the root, metadata,
+files are 0600. A root or store directory that lets others in, as a data
+folder made before Matrix used it may, is made 0700, and refused if it can't
+be. Final-path symbolic links are rejected for the root, metadata,
 credential files and newly prepared store directories. A saved keyring session
 remains bound to that backend if it later
 becomes unavailable. Windows has no plaintext-file fallback. On a phone,

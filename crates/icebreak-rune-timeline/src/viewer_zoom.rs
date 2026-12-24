@@ -2,10 +2,11 @@
 //! picture to 2.5 times its fitted size, about the point clicked (or its
 //! middle from the button); a drag or the wheel moves it about, kept over the
 //! room it shows in; a click without a drag, or the button again, fits it
-//! back. Stepping to another picture fits it too.
+//! back. Stepping to another picture fits it too. A click beside the picture
+//! closes the viewer.
 //!
 //! A finger zooms by pinching, up to four times, or by a double tap, and a
-//! single tap does nothing. With the picture fitted it pulls the picture
+//! single tap on it does nothing. With the picture fitted it pulls the picture
 //! sideways, and let go far or fast enough steps to the next one.
 //!
 //! The picture is drawn at `El::scale` and `El::offset`, which Rune springs
@@ -64,10 +65,13 @@ impl Fit {
         [0, 1].map(|i| at[i] + (offset[i] - at[i]) * by)
     }
 
-    /// Whether `at`, from the room's middle, is on the fitted picture.
-    fn holds(self, at: [f32; 2]) -> bool {
+    /// Whether `at`, from the room's middle, is on the picture drawn at
+    /// `scale` and `offset`.
+    fn holds(self, at: [f32; 2], scale: f32, offset: [f32; 2]) -> bool {
         let fitted = self.fitted();
-        at[0].abs() <= fitted[0] / 2.0 && at[1].abs() <= fitted[1] / 2.0
+        [0, 1]
+            .into_iter()
+            .all(|i| (at[i] - offset[i]).abs() <= fitted[i] * scale / 2.0)
     }
 }
 
@@ -75,16 +79,17 @@ impl Fit {
 pub fn draw(picture: El, drawn: Drawn) -> El {
     if drawn.zoomed() {
         picture
+            .cursor(Cursor::ZoomOut)
             .scale(drawn.scale)
             .offset(drawn.offset[0], drawn.offset[1])
     } else {
-        picture
+        picture.cursor(Cursor::ZoomIn)
     }
 }
 
 /// The room the picture shows in, taking the clicks, drags, pinches and
 /// wheel that zoom and move it. It clips what grows past it.
-pub fn room(w: &Window, drawn: Drawn, content: El) -> El {
+pub fn room(w: &Window, content: El) -> El {
     let slide = &w.areas.messages.zoom.slide;
     let slide = if w.motion_reduced() {
         slide.into()
@@ -98,11 +103,6 @@ pub fn room(w: &Window, drawn: Drawn, content: El) -> El {
         .min_h(0.0)
         .center()
         .clip_soft(0.0)
-        .cursor(if drawn.zoomed() {
-            Cursor::ZoomOut
-        } else {
-            Cursor::ZoomIn
-        })
         .child(
             rune::el()
                 .key("viewer/slide")
@@ -163,7 +163,13 @@ impl WindowViewerZoom for Window {
     }
 
     fn viewer_drag(&mut self, drag: &Drag, tx: &mut Tx) {
+        let still = drag.dx.hypot(drag.dy) < CLICK_SLOP;
+        let clicked = still && drag.phase == Phase::Up && !drag.cancelled();
         let Some((item, index, natural)) = self.viewer_picture() else {
+            // Nothing has come to click on.
+            if clicked {
+                self.dispatch(Action::CloseImage);
+            }
             return;
         };
         let fit = Fit {
@@ -180,7 +186,6 @@ impl WindowViewerZoom for Window {
         let reduced = self.motion_reduced();
         let zoom = &mut self.areas.messages.zoom;
         zoom.take(&item, index);
-        let still = drag.dx.hypot(drag.dy) < CLICK_SLOP;
         match drag.phase {
             Phase::Down => {
                 zoom.last = [0.0; 2];
@@ -219,18 +224,21 @@ impl WindowViewerZoom for Window {
                     zoom.slide.set([0.0, 0.0]);
                 }
             }
-            Phase::Up if drag.cancelled() => {}
+            Phase::Up if !clicked => {}
             Phase::Up => {
                 let at = [drag.x - drag.w / 2.0, drag.y - drag.h / 2.0];
+                if !fit.holds(at, zoom.scale, zoom.offset) {
+                    self.dispatch(Action::CloseImage);
+                    return;
+                }
                 // A finger's single tap leaves the picture be.
-                if !still || (drag.touch() && drag.clicks != 2) {
+                if drag.touch() && drag.clicks != 2 {
                     return;
                 }
                 if zoom.zoomed() {
                     zoom.scale = 1.0;
                     zoom.offset = [0.0; 2];
-                } else if fit.holds(at) {
-                    // A click beside the picture does nothing.
+                } else {
                     zoom.scale = SCALE;
                     zoom.offset = fit.kept(fit.about([0.0; 2], at, SCALE), SCALE);
                 }

@@ -24,6 +24,7 @@ mod commands;
 mod ctrl_chords;
 mod desktop;
 mod desktop_parity;
+mod dm_list;
 mod friends_page;
 mod interactions;
 mod keeps_place;

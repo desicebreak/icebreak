@@ -295,6 +295,7 @@ fn roster<T: 'static>(
         .key("friends/rows")
         .w_full()
         .growth(GrowthSpec::default())
+        .scroll_anchor_off_top()
         .virtual_rows(
             indices.len(),
             ROW,

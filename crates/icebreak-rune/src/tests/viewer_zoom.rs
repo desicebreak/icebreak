@@ -108,6 +108,37 @@ fn a_click_zooms_in_about_the_point_and_another_fits_it_back() {
     );
 }
 
+/// Clicks `(x, y)` in a viewer just opened; true when that closed it.
+fn closes(at: impl Fn([f32; 4], [f32; 4]) -> (f32, f32)) -> bool {
+    let (mut runtime, _) = opened();
+    settled(&mut runtime, "viewer/room");
+    let rect = |key: &str| {
+        let elements = runtime.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("no {key}")).rect
+    };
+    let (x, y) = at(rect("viewer/room"), rect("viewer/picture"));
+    runtime.pointer_move(x, y);
+    runtime.pointer_down(x, y);
+    runtime.pointer_up(x, y);
+    runtime.frame(1.0 / 60.0);
+    runtime.state.client.state().viewer.is_none()
+}
+
+#[test]
+fn a_click_anywhere_beside_the_picture_closes_the_viewer() {
+    let middle = |[x, y, w, h]: [f32; 4]| (x + w / 2.0, y + h / 2.0);
+    assert!(!closes(|_, picture| middle(picture)));
+    assert!(!closes(|_, [x, y, ..]| (x + 12.0, y + 12.0)));
+    assert!(closes(|room, picture| (middle(room).0, picture[1] - 8.0)));
+    assert!(closes(|[x, _, w, _], [_, y, _, h]| (
+        x + w / 2.0,
+        y + h + 8.0
+    )));
+    assert!(closes(|_, _| (4.0, 300.0)), "the edge around the room");
+    assert!(closes(|[x, y, ..], _| (x + 200.0, y - 30.0)), "the bar");
+}
+
 #[test]
 fn a_zoomed_picture_is_moved_by_a_drag_and_the_wheel_and_held_over_the_room() {
     let (mut runtime, item) = opened();
@@ -163,9 +194,10 @@ fn the_picture_shows_at_its_size_shrunk_into_the_room() {
     };
     let [_, _, room_w, room_h] = of("viewer/room");
     let [_, _, width, height] = of("viewer/picture");
-    // 2000 × 1000 is wider and taller than the room, so the box takes it all
-    // and the picture is letterboxed inside.
-    assert_eq!([width, height], [room_w, room_h]);
+    // 2000 × 1000 is wider and taller than the room: it fills one side.
+    assert!(width <= room_w + 0.5 && height <= room_h + 0.5);
+    assert!((width - room_w).abs() < 1.0 || (height - room_h).abs() < 1.0);
+    assert!((width / height - 2.0).abs() < 0.01, "{width} × {height}");
 }
 
 /// A finger down and up at `(x, y)`, `at` seconds in.
