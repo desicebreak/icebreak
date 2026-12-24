@@ -84,8 +84,9 @@ pub(super) fn video_card(w: &Window) -> El {
         try_it = try_it.focusable(false);
     }
     let preview = (testing || !ui.camera_note.is_empty()).then(|| camera_preview(w));
-    let camera_list = super::device_list(
+    let camera_list = super::devices::select(
         w,
+        "settings/camera",
         "camera",
         &state.cameras,
         state.camera.as_deref(),

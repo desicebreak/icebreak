@@ -36,6 +36,10 @@ fn settings_is_a_list_of_sections_then_a_page_and_back_steps_out() {
     press(&mut runtime, "settings/nav/appearance");
     assert!(shows(&runtime, "settings/body"), "the section's page");
     assert!(!shows(&runtime, "settings/nav"));
+    assert!(
+        shows(&runtime, "mobile/back") && !shows(&runtime, "mobile/panel-bar"),
+        "Back is beside the title, not in a bar over it"
+    );
     back(&mut runtime);
     assert!(runtime.state.settings.open, "Back goes to the list first");
     assert!(shows(&runtime, "settings/nav"));

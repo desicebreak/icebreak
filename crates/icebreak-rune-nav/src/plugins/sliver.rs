@@ -106,7 +106,7 @@ fn head(w: &Window, shown: bool) -> El {
 /// A room's row in the sliver.
 fn tile(w: &Window, room: &ChatRoom, fold: &Fold, row_h: f32) -> El {
     let look = &w.look;
-    let selected = w.client.state().selected.as_deref() == Some(room.id.as_str());
+    let selected = w.client.state().chosen() == Some(room.id.as_str());
     let unread = room.unread > 0 && !room.muted;
     let lit = selected || (fold.unread && unread);
     let ink = if lit { look.text } else { look.muted };

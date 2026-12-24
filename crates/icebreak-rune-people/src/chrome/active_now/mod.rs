@@ -11,6 +11,7 @@ use rune::{El, ScrollSpec, col, el, row, text};
 
 use self::cards::{Card, CardRow, RowKind, cards, elapsed, since};
 
+use crate::menu::person::{CONTEXT_MENU, opens_menu};
 use icebreak_rune_kit::{
     look::type_,
     widgets::{avatar, initials},
@@ -159,7 +160,14 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
                         .truncate(),
                 ),
         );
-    let head = head.children(w.icon(card.icon.as_deref(), 24., 6.));
+    let head = opens_menu(
+        head.key(format!("active-now/{index}/head"))
+            .hover(look.hover)
+            .children(w.icon(card.icon.as_deref(), 24., 6.)),
+        &card.face.id,
+        &card.title,
+        CONTEXT_MENU,
+    );
     let mut body = col()
         .key(format!("active-now/{index}"))
         .w_full()
@@ -169,7 +177,7 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
         .fill(look.raised)
         .child(head);
     for (at, entry) in card.rows.iter().enumerate() {
-        body = body.child(active_row(w, index, at, entry, now));
+        body = body.child(active_row(w, (index, at), &card.face.id, entry, now));
     }
     if !w.client.state().preview {
         let urls = w.missing(
@@ -200,7 +208,15 @@ fn active_card(w: &Window, index: usize, card: &Card, now: u64) -> El {
     body
 }
 
-fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) -> El {
+/// A row of a card: a voice channel's opens the channel, any other the menu
+/// of `user`, whose card it is, and a face the menu of whose it is.
+fn active_row(
+    w: &Window,
+    (card, index): (usize, usize),
+    user: &str,
+    entry: &CardRow,
+    now: u64,
+) -> El {
     let look = &w.look;
     let mut words = col().grow(1.0).min_w(0.0).child(
         text(entry.title.clone())
@@ -255,13 +271,15 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
     if !entry.faces.is_empty() || entry.more > 0 {
         let mut faces = row().gap(-6.0).items_center();
         for face in &entry.faces {
-            faces = faces.child(avatar(
-                w,
-                face.avatar.as_deref(),
+            let shown = avatar(w, face.avatar.as_deref(), &face.name, 22.0, None, look.chat);
+            faces = faces.child(opens_menu(
+                el().size(22., 22.)
+                    .key(format!("active-now/{card}/{index}/{}", face.id))
+                    .help(&face.name)
+                    .child(shown),
+                &face.id,
                 &face.name,
-                22.0,
-                None,
-                look.chat,
+                CONTEXT_MENU,
             ));
         }
         if entry.more > 0 {
@@ -275,13 +293,13 @@ fn active_row(w: &Window, card: usize, index: usize, entry: &CardRow, now: u64) 
         }
         line = line.child(faces);
     }
-    if let Some(room) = entry.room.clone() {
-        line = line
+    line = line.hover(look.hover);
+    match entry.room.clone() {
+        Some(room) => line
             .role("button")
             .label(&entry.detail)
             .focusable(true)
-            .hover(look.hover)
-            .on_press(move |w: &mut Window| w.dispatch(Action::SelectRoom(room.clone())));
+            .on_press(move |w: &mut Window| w.dispatch(Action::SelectRoom(room.clone()))),
+        None => opens_menu(line, user, &entry.title, CONTEXT_MENU),
     }
-    line
 }

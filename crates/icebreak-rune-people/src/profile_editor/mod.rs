@@ -18,7 +18,7 @@ use icebreak_protocol::chat::ProfilePicture;
 use icebreak_text::i18n::{self, tr};
 use rune::El;
 
-pub use form::page;
+pub use form::{PREVIEW, page};
 
 pub use icebreak_rune_kit::ui::profile_editor::EditorUi;
 pub use icebreak_rune_kit::ui::profile_editor::Pop;

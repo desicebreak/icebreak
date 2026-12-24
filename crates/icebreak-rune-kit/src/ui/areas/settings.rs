@@ -47,6 +47,9 @@ pub struct Ui {
     /// The Discord page's lists of accounts, opened past their first few.
     pub blocked_open: bool,
     pub ignored_open: bool,
+    /// Voice & Video's open list of devices: the microphones', the speakers'
+    /// or the cameras'.
+    pub device_open: Option<&'static str>,
 }
 
 /// The mic test, as Discord's: whether it runs, whether it deafened the

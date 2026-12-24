@@ -344,6 +344,7 @@ fn sign_in_dialog(
                 .color(look.text)
                 .w_full()
                 .h(38.0)
+                .align_y(rune::Align::Center)
                 .px(10.0)
                 .radius(6.0)
                 .fill(look.chat)

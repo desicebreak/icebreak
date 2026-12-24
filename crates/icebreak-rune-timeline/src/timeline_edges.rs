@@ -56,6 +56,10 @@ pub fn unread_bar(w: &Window) -> Option<El> {
         return None;
     }
     let first = state.first_unread.as_deref()?;
+    // Whether all that's new is in view, and so read, isn't known yet.
+    if w.areas.messages.place.placing(first) {
+        return None;
+    }
     let label = match state
         .messages
         .iter()
@@ -462,46 +466,44 @@ fn relation_buttons(w: &Window, state: &AppState, person: &str) -> El {
     ))
 }
 
-/// An empty conversation's opening; while it loads, its title.
+/// An empty conversation's opening. One whose messages aren't here yet shows
+/// nothing: what was on screen stays until they are, where it can.
 pub fn conversation_start(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
+    if !state.room_ready {
+        return el().key("timeline/start");
+    }
     let room = state.selected_room();
     let name = room.map(|room| room.name.clone()).unwrap_or_default();
     let direct = room.is_some_and(|room| room.direct);
     let thread = room.is_some_and(|room| room.parent.is_some());
-    let ready = state.room_ready;
-    let title = if !ready {
-        tr("Loading conversation...").to_owned()
-    } else if direct || thread {
+    let title = if direct || thread {
         name.clone()
     } else {
         i18n::fill(tr("Welcome to #{}"), &[&name])
     };
-    let mut start = col()
+    let words = if direct {
+        i18n::fill(
+            tr("This is the beginning of your messages with {}."),
+            &[&name],
+        )
+    } else if thread {
+        i18n::fill(
+            tr("This is the start of the {} thread. No messages here yet."),
+            &[&name],
+        )
+    } else {
+        i18n::fill(
+            tr("This is the start of #{}. No messages here yet."),
+            &[&name],
+        )
+    };
+    col()
         .key("timeline/start")
         .w_full()
         .padding(24.0)
         .gap(8.0)
-        .child(text(title).font(type_::HERO).color(look.text));
-    if ready {
-        let words = if direct {
-            i18n::fill(
-                tr("This is the beginning of your messages with {}."),
-                &[&name],
-            )
-        } else if thread {
-            i18n::fill(
-                tr("This is the start of the {} thread. No messages here yet."),
-                &[&name],
-            )
-        } else {
-            i18n::fill(
-                tr("This is the start of #{}. No messages here yet."),
-                &[&name],
-            )
-        };
-        start = start.child(text(words).font(type_::BODY).color(look.secondary).wrap());
-    }
-    start
+        .child(text(title).font(type_::HERO).color(look.text))
+        .child(text(words).font(type_::BODY).color(look.secondary).wrap())
 }

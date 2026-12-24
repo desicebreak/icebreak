@@ -265,16 +265,25 @@ impl ProfileEditor {
         self.name_colours = style.map_or_else(Vec::new, |style| style.colors().to_vec());
     }
 
+    /// How many more characters the bio takes, fewer than none when it's too
+    /// long. A custom emoji counts as its name, as it's typed, not as the
+    /// longer mark it's sent as; and a bio Discord holds isn't too long,
+    /// however it counted that one.
+    pub fn bio_left(&self) -> i64 {
+        let kept = self.profile.as_ref().map_or(0, |own| bio_length(&own.bio));
+        BIO_LIMIT.max(kept) as i64 - bio_length(&self.bio) as i64
+    }
+
     /// A text that's longer than Discord takes.
     pub fn too_long(&self) -> Option<ProfileText> {
         [
             (ProfileText::Name, &self.name, NAME_LIMIT),
             (ProfileText::Pronouns, &self.pronouns, PRONOUNS_LIMIT),
-            (ProfileText::Bio, &self.bio, BIO_LIMIT),
         ]
         .into_iter()
         .find(|(_, text, limit)| text.chars().count() > *limit)
         .map(|(field, _, _)| field)
+        .or_else(|| (self.bio_left() < 0).then_some(ProfileText::Bio))
     }
 
     /// What saving would change; none when nothing does.
@@ -331,6 +340,32 @@ impl ProfileEditor {
     }
 }
 
+/// A bio's length, each custom emoji's `<:name:id>` as `:name:`.
+fn bio_length(bio: &str) -> usize {
+    let mut length = bio.chars().count();
+    for (at, _) in bio.match_indices('<') {
+        let rest = &bio[at + 1..];
+        let Some(end) = rest.find('>') else {
+            break;
+        };
+        let mark = &rest[..end];
+        let animated = mark.starts_with('a');
+        let Some((name, id)) = mark
+            .strip_prefix('a')
+            .unwrap_or(mark)
+            .strip_prefix(':')
+            .and_then(|named| named.split_once(':'))
+        else {
+            continue;
+        };
+        let named = !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+        if named && !id.is_empty() && id.bytes().all(|digit| digit.is_ascii_digit()) {
+            length -= id.len() + 2 + usize::from(animated);
+        }
+    }
+    length
+}
+
 /// A colour as written, as `#rgb` or `#rrggbb`: none when empty.
 /// A colour as written, `#rrggbb`, `#rgb` or either without the `#`;
 /// none for nothing written.
@@ -355,4 +390,38 @@ pub fn colour_text(accent: Option<u32>) -> String {
     accent
         .map(|accent| format!("#{accent:06x}"))
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_bio_counts_custom_emoji_by_name() {
+        assert_eq!(bio_length("hi"), 2);
+        assert_eq!(bio_length("<:wave:123456789012345678>"), ":wave:".len());
+        assert_eq!(bio_length("a <a:hop:12> b"), "a :hop: b".len());
+        // Neither a mention, a time nor a stray bracket is one.
+        for plain in ["<@123>", "<t:123:R>", "1 < 2", "<:x:y>", "<::1>"] {
+            assert_eq!(bio_length(plain), plain.chars().count(), "{plain}");
+        }
+    }
+
+    #[test]
+    fn a_bio_discord_holds_is_never_too_long() {
+        let mut editor = ProfileEditor {
+            profile: Some(OwnProfile {
+                bio: "x".repeat(211),
+                ..Default::default()
+            }),
+            bio: "x".repeat(211),
+            ..Default::default()
+        };
+        assert_eq!((editor.bio_left(), editor.too_long()), (0, None));
+        editor.bio.push('x');
+        assert_eq!(editor.too_long(), Some(ProfileText::Bio));
+        editor.profile = None;
+        editor.bio = "x".repeat(BIO_LIMIT);
+        assert_eq!((editor.bio_left(), editor.too_long()), (0, None));
+    }
 }

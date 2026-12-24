@@ -67,6 +67,20 @@ impl MessagesHistoryActions for Application {
         if self.state.selected.as_ref() != Some(&room) || !self.state.shows_text() {
             effects = self.open(room.clone(), true);
         }
+        if let Some(around) = self.jump_when_opened(&room, &item) {
+            self.pending_jump = None;
+            effects.extend(around);
+            return effects;
+        }
+        // One it can't wait for shows at once.
+        if self
+            .state
+            .opening
+            .as_ref()
+            .is_some_and(|opening| opening.room == room)
+        {
+            effects.extend(self.show_opening());
+        }
         if self.state.selected.as_ref() == Some(&room) {
             self.pending_jump = None;
             effects.extend(self.jump(item, false));

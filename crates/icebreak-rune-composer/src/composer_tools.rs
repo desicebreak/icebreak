@@ -10,6 +10,7 @@ use icebreak_text::{
 };
 use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
 
+use icebreak_rune_kit::segments::{self, Segment};
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
 use icebreak_rune_kit::{
     look::{rgb, type_},
@@ -295,8 +296,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         ));
     }
 
-    let mut durations = row().w_full().gap(6.0).flex_wrap();
-    for (idx, &hours) in POLL_HOURS.iter().enumerate() {
+    let durations = POLL_HOURS.iter().enumerate().map(|(idx, &hours)| {
         let label = match hours {
             1 => tr("1 hour"),
             4 => tr("4 hours"),
@@ -306,18 +306,15 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
             168 => tr("1 week"),
             _ => tr("2 weeks"),
         };
-        durations = durations.child(small_button(
-            look,
+        Segment::new(
             format!("poll-draft/dur/{idx}"),
             label,
-            if draft.duration == idx {
-                Kind::Primary
-            } else {
-                Kind::Plain
-            },
-            move |w| w.dispatch(Action::EditPoll(PollEdit::Duration(idx))),
-        ));
-    }
+            draft.duration == idx,
+        )
+    });
+    let durations = segments::bar(look, durations, |w, idx| {
+        w.dispatch(Action::EditPoll(PollEdit::Duration(idx)));
+    });
 
     let multi = draft.multiselect;
     let mut body = col()

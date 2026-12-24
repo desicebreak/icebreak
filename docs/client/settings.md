@@ -3,7 +3,13 @@
 Settings opens over a dimmed workspace with a 40 px margin on desktop.
 Server Settings and Channel Settings use the same frame
 (`crates/icebreak-rune-kit/src/sheet.rs`): the sidebar, the page's name and
-Close over a line, and the page in one column at most 696 px wide.
+Close over a line, and the page. The page's cards sit in as many columns as
+the frame has room for, one or two, each at most 696 px wide: one on a
+phone, a portrait monitor or a small window, two on a wide one. They read
+down each column in the page's order, split where the columns come out
+closest in height (`sheet::spread`). The frame is never wider than two
+columns fill, so on an ultrawide it stands in the window's middle. Profiles
+keeps one column, with the preview of the card beside it.
 The 253 px sidebar shows the account avatar and name above search.
 Selecting the account opens My Account and clears the search. Each section
 has an icon and label. The section list scrolls independently of the page.
@@ -12,7 +18,8 @@ a press scrolls the page to that group, and the one being read is marked
 (`settings/anchors.rs`; Themes lists none). Pressing a page's row scrolls
 the list to show them.
 The title and Close Settings button stay above the page as it scrolls.
-On compact screens the section list and page open separately.
+On compact screens the section list and page open separately, the page with
+Back before its title, and Profiles has the card's preview over its form.
 
 The gear opens the last section used, initially My Account. Voice Settings
 in a device menu opens Voice & Video. Escape closes an open dropdown or
@@ -53,7 +60,8 @@ pointer reveal for Redacted off.
 
 As on Discord's, a page is a column of cards 32 px apart: a 20 px title in
 sentence case over its rows, straight on the page's ground. A switch is a
-track and knob (`form::track` in the kit). Built-in themes are 48 px squares
+track and knob (`form::track` in the kit). A choice of a few is one card
+split into segments, the chosen one filled (`segments.rs` in the kit). Built-in themes are 48 px squares
 with a check on the current one. A line parts the groups of the sections
 list, and the account over it opens Profiles, or My Account for an account
 with no Discord profile.
@@ -139,8 +147,9 @@ place leads to the page and no further.
   Profile still opens the card editor over the window. See
   [Editing one's server profile](../discord/people.md#editing-ones-server-profile).
 - Voice & Video (`voice/`), five cards in the order a call needs them.
-  Devices: the microphone and speakers, each a dropdown of the devices the
-  core lists (listed again as the page shows, and by Refresh devices at
+  Devices: the microphone and speakers, each a field naming the one in use
+  (`voice/devices.rs`) that opens the devices the
+  core lists under it, the chosen one ticked (listed again as the page shows, and by Refresh devices at
   the card's title), each with its volume under it, which plays while
   dragged and is kept when let go; then Discord's mic test (Let's check),
   whose notches light to the microphone's level as the gate's meter hears
@@ -390,9 +399,10 @@ place leads to the page and no further.
   and a menu of the games detected now to choose one from
  .
 - Connected Apps, two cards. Connections: what they're for, the
-  services to link and the accounts linked to the Discord account, a row
-  each with its switches and its unlinking. Authorized apps: a search
-  over the apps the account authorized, each a row opened to show what
+  services to link, each a tile with its own icon (`services.rs` in the
+  kit), and the accounts linked to the Discord account, a row
+  each with its service's icon, its switches and its unlinking. Authorized apps: a search
+  over the apps the account authorized, each a row with the app's icon, opened to show what
   it may do and to deauthorize it; see
   [Connected Apps](../discord/people.md#connected-apps). The page keeps its
   search and the app opened; the lists are the core's

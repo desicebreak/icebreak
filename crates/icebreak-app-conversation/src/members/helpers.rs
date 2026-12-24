@@ -12,13 +12,6 @@ pub(super) trait MembersHelpers {
     fn member_choices(&self, place: &str, user: &str) -> Vec<MenuChoice>;
     fn voice_mutes(&self, place: &str, me: bool, choices: &mut Vec<MenuChoice>);
     fn voice_moderation(&self, place: &str, user: &str, me: bool, choices: &mut Vec<MenuChoice>);
-    /// Whether a member's call can start from their menu: their DM's, or a
-    /// new DM's. Discord's menu doesn't offer an app a call.
-    fn can_call(&self, user: &str) -> bool;
-    /// Whether a call with someone can start a DM first: Discord's member
-    /// menu offers Call for anyone but oneself, an app or someone blocked,
-    /// not only friends.
-    fn may_start_dm_call(&self, user: &str) -> bool;
     /// Whether a member of the Discord server a place names is timed out
     /// now, as far as Icebreak knows.
     fn timed_out(&self, place: &str, user: &str) -> bool;
@@ -57,7 +50,7 @@ impl MembersHelpers for Application {
                 choices.push(MenuChoice::Mention);
             }
             choices.push(MenuChoice::Message);
-            if self.can_call(user) {
+            if state.can_call(user) {
                 choices.push(MenuChoice::Call);
             }
             choices.push(MenuChoice::AddNote);
@@ -146,29 +139,6 @@ impl MembersHelpers for Application {
         if !me && self.may(place, Permission::MoveMembers) {
             choices.push(MenuChoice::Disconnect);
         }
-    }
-
-    fn can_call(&self, user: &str) -> bool {
-        let state = &self.state;
-        if state.relation(user) == Relation::Bot {
-            return false;
-        }
-        match state.dm_with(user) {
-            Some(dm) => {
-                state.can_join_voice(&dm.id)
-                    && !(state.voice.active() && state.voice.room.as_ref() == Some(&dm.id))
-            }
-            None => self.may_start_dm_call(user),
-        }
-    }
-
-    fn may_start_dm_call(&self, user: &str) -> bool {
-        let state = &self.state;
-        !user.starts_with('@')
-            && !matches!(state.relation(user), Relation::Me | Relation::Bot)
-            && !state.is_blocked(user)
-            && state.discord().online
-            && !state.busy
     }
 
     fn timed_out(&self, place: &str, user: &str) -> bool {

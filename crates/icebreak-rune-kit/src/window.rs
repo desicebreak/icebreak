@@ -190,6 +190,11 @@ impl Window {
     }
 
     pub fn send(&mut self) {
+        // What's in the composer was for the conversation being left: Enter
+        // pressed after choosing another isn't meant for it.
+        if self.client.state().opening.is_some() && self.composer.text == self.told_draft {
+            return;
+        }
         self.sync_composer();
         self.client.dispatch(Action::Send);
         self.composer
@@ -205,12 +210,27 @@ impl Window {
     }
 
     pub fn dispatch_now(&mut self, action: Action) {
-        self.mobile_enter(&action);
+        let enters = self.mobile_enters(&action);
         self.client.dispatch(action);
+        if enters {
+            self.mobile_enter();
+        }
         self.follow();
     }
 
+    /// Keeps the composer's text and the draft of the conversation on screen
+    /// the same. What's typed after choosing another conversation is for
+    /// that one, which shows then, its messages here or not.
     pub fn sync_composer(&mut self) -> bool {
+        let ahead = self
+            .composer
+            .text
+            .strip_prefix(self.told_draft.as_str())
+            .filter(|ahead| !ahead.is_empty())
+            .map(str::to_owned);
+        if ahead.is_some() && self.client.state().opening.is_some() {
+            self.client.dispatch(Action::ShowOpening);
+        }
         let selection = self.client.state().selection_version;
         if selection != self.composer_selection {
             self.composer_selection = selection;
@@ -224,6 +244,12 @@ impl Window {
             self.composer
                 .replace_text(self.client.state().draft().to_owned());
             self.told_draft.clone_from(&self.composer.text);
+            if let Some(ahead) = ahead {
+                let text = format!("{}{ahead}", self.composer.text);
+                self.composer.replace_text(text.clone());
+                self.told_draft.clone_from(&text);
+                self.client.dispatch(Action::SetDraft(text));
+            }
             return true;
         }
         if self.composer.text != self.told_draft {

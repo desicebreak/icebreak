@@ -85,7 +85,7 @@ fn entrance_sound(w: &Window, state: &AppState) -> El {
             }
         });
     let names: Vec<&str> = servers.iter().map(|(_, name)| name.as_str()).collect();
-    let places = form::choice(
+    let places = form::choice_wide(
         w,
         "settings/entrance/server",
         &names,

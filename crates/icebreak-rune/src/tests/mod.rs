@@ -50,6 +50,7 @@ mod name_fonts;
 mod peek;
 mod people;
 mod permissions;
+mod person_menus;
 mod phone_background;
 mod phone_share;
 mod picker;

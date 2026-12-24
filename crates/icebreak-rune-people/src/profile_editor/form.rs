@@ -4,7 +4,7 @@
 //! greyed, with a line saying it needs Nitro.
 
 use crate::profile_editor::WindowProfileEditor;
-use icebreak_app_state::{Action, BIO_LIMIT, PlaceAction, ProfileEditor, ProfileText};
+use icebreak_app_state::{Action, PlaceAction, ProfileEditor, ProfileText};
 use icebreak_protocol::chat::ProfilePicture;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
@@ -21,12 +21,13 @@ use icebreak_rune_kit::{
     form,
     look::{Look, rgb, type_},
     profile_kit::unsaved_bar,
+    sheet::COLUMN,
     widgets::{Kind, small_button},
     window::Window,
 };
 
 /// The width the preview card has beside the form.
-pub(super) const PREVIEW: f32 = 300.0;
+pub const PREVIEW: f32 = 300.0;
 
 /// A heading over its parts.
 fn section(look: &Look, heading: &str, locked: bool, parts: Vec<El>) -> El {
@@ -124,23 +125,21 @@ pub(super) fn banner_colour(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> 
             .border(1.0, look.line)
             .fill(fill),
     );
-    controls = controls.child(
-        text_input(&ui.colour.edit, type_::ROW)
-            .key("profile-editor/colour")
-            .label(tr("Banner color"))
-            .placeholder(tr("Default"), look.faint)
-            .color(look.text)
-            .grow(1.0)
-            .h(36.0)
-            .px(10.0)
-            .radius(6.0)
-            .fill(if wrong {
-                look.danger.alpha(0.16)
-            } else {
-                look.raised
-            })
-            .on_edit(|w: &mut Window| &mut w.areas.profile.editor.colour.edit),
+    let code = text_field(
+        look,
+        &ui.colour.edit,
+        "profile-editor/colour",
+        tr("Banner color"),
+        tr("Default"),
+        |w| &mut w.areas.profile.editor.colour.edit,
+        true,
     );
+    let ground = if wrong {
+        look.danger.alpha(0.16)
+    } else {
+        look.raised
+    };
+    controls = controls.child(code.grow(1.0).min_w(0.0).fill(ground));
     if !core.colour.is_empty() {
         controls = controls.child(small_button(
             look,
@@ -305,12 +304,6 @@ fn fields(w: &Window, core: &ProfileEditor) -> El {
         !may_bio && !core.loading(),
         bio,
     ));
-    if main {
-        parts.push(form::note(
-            look,
-            tr("Your display name style, server tag, profile effect and avatar decoration are on your profile card, under Edit Profile."),
-        ));
-    }
     if let Some(error) = &core.error {
         parts.push(form::error(look, error));
     }
@@ -396,7 +389,7 @@ pub(super) fn bio_field(w: &Window, core: &ProfileEditor, enabled: bool) -> El {
     let look = &w.look;
     let ui = &w.areas.profile.editor;
     let main = core.main();
-    let left = BIO_LIMIT as i64 - core.bio.chars().count() as i64;
+    let left = core.bio_left();
     let hint = if main {
         tr("Tell everyone a bit about yourself")
     } else {
@@ -477,18 +470,29 @@ pub fn page(w: &Window) -> El {
     }
     match page_editor(w) {
         Some(core) => {
+            // On a phone the card is over the form, across the page.
+            let compact = w.compact();
+            let width = if compact {
+                (w.mobile.layout().width - 32.0).min(COLUMN)
+            } else {
+                PREVIEW
+            };
             let preview = col()
                 .gap(8.0)
                 .child(form::heading(look, tr("Preview")))
-                .child(preview(w, core, PREVIEW));
-            page = page.child(
-                row()
-                    .w_full()
-                    .gap(32.0)
-                    .items_start()
-                    .child(col().grow(1.0).min_w(0.0).child(fields(w, core)))
-                    .child(preview),
-            );
+                .child(preview(w, core, width));
+            page = if compact {
+                page.child(preview).child(fields(w, core))
+            } else {
+                page.child(
+                    row()
+                        .w_full()
+                        .gap(32.0)
+                        .items_start()
+                        .child(col().grow(1.0).min_w(0.0).child(fields(w, core)))
+                        .child(preview),
+                )
+            };
             if let Some(bar) = bar(w, "profiles/bar") {
                 page = page.child(bar);
             }

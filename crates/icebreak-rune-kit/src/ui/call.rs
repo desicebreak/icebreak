@@ -76,14 +76,12 @@ impl Popup {
     }
 }
 
-/// Someone's voice menu while it is open: the call's room, the person, and
-/// where it opened.
+/// Whose volumes someone's menu in a call shows.
 #[derive(Clone, Debug)]
 pub struct Menu {
     pub person: String,
     pub name: String,
     pub streaming: bool,
-    pub at: (f32, f32),
     /// The slider being dragged, by its kind, and where it is.
     pub drafts: [Option<u32>; 2],
 }

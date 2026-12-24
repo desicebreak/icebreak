@@ -250,6 +250,12 @@ pub struct Application {
     /// The messages around one were asked for. Until they come, the
     /// selected room's timelines are of what showed before, and are left.
     pub focusing: bool,
+    /// What the backend said of a conversation before it showed, to apply now
+    /// that it does.
+    pub opened: Vec<Event>,
+    /// Whether a conversation chosen shows only once its messages came, as
+    /// the window has it, rather than at once.
+    pub waits_to_show: bool,
     /// The last message read in the selected room when it was opened, while
     /// the first message after it is still to be found, and whether the
     /// messages around it were asked for.

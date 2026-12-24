@@ -121,11 +121,14 @@ Open chat leaves the voice connection alone. A capped voice channel
 shows occupancy and limit side by side, such as 03 and 04. This pill
 stays off selected or locked rooms and gives way to a mention badge.
 A busy
-voice channel lists who is in it (the call this
-account is in, in the call's order: this account first; this account in
-the call from another client dimmed until pointed at, without its marks,
-its tooltip "Connected on another client"; anyone else's, made only under the
-pointer, "In voice for 12m" when Icebreak saw them join) and how long the
+voice channel lists who is in it, a 32 px row each under its own
+(`channels/voice_people.rs`): their picture, ringed while they speak, their
+name and server tag, and their camera, LIVE, mic and headphone marks. The
+call this account is in is in the call's order, this account first, there
+as soon as it joins; this account in the call from another client is dimmed
+until pointed at, without its marks, its tooltip "Connected on another
+client"; anyone else's, made only under the pointer, "In voice for 12m" when
+Icebreak saw them join. The channel's row says how long the
 call has gone on, which a timer set for the next whole minute brings up
 to date only while one shows (the same timer as open polls', the
 Activity panel's cards' and Active Now's); under the pointer, a card beside its row names who is there
@@ -271,3 +274,25 @@ account may drag (`Application::draggable`) and drop on (`droppable`,
 permissions. Rune draws the ghost, scrolls the list near its ends and
 cancels on Escape. A category with no channel in it lists no heading, so
 it can't be dropped on.
+
+## Opening a conversation
+
+A conversation chosen anywhere shows once its messages are here. Its row is
+marked at once, and what was on screen, a conversation or the friends page,
+stays until then, so no empty timeline or "loading" is ever drawn
+(`Opening` in `crates/icebreak-app-state/src/state/opening.rs`,
+`rooms/opening.rs` in `icebreak-app-conversation`). What the backend says of
+the one on its way is held and applied in the frame that shows it, which
+lands with no animation. An unread one waits for the messages around its
+divider, and a jump for those around its target. One that can't load, or a
+connection that goes, shows it to say so; a second choice takes over; one
+closed meanwhile leaves what's on screen. Typing shows it at once, as the
+text is meant for it, and Enter with nothing typed does nothing until it
+shows. On a phone its page comes in then too. Forums, locked channels,
+calls and Matrix rooms open at once, and so does the first conversation, as
+nothing is on screen to keep.
+
+So that this wait is rarely seen, recent DMs and unread channels are
+fetched after connecting, and a row the pointer rests on for 60 ms is
+fetched ahead of its click (`Action::Prefetch`); see
+[the messages kept](../discord/messages.md).

@@ -17,7 +17,17 @@ pub struct Roster {
     pub told: Option<(u64, Range<usize>)>,
 }
 
+/// The narrowest window whose list shows without being asked for. Narrower,
+/// as on a portrait monitor, the messages would have less than half of it.
+const OPEN_FROM: f32 = 1100.0;
+
 impl Roster {
+    /// Whether the list shows in a window `width` wide: as chosen with its
+    /// button, else where there's room.
+    pub fn shows(&self, width: f32) -> bool {
+        self.open.unwrap_or(width >= OPEN_FROM)
+    }
+
     pub fn follow(&mut self, state: &AppState) {
         let Some(members) = people(state).filter(|_| state.member_rows.is_none()) else {
             self.source = Weak::new();

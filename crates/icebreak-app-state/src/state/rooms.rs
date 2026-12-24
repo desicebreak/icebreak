@@ -212,61 +212,6 @@ impl AppState {
         vec![MenuChoice::ChannelMute, MenuChoice::ChannelNotifications]
     }
 
-    /// What someone's menu offers, by Discord user id or Matrix ID: their
-    /// profile when Icebreak knows them, a DM, Discord friendship and
-    /// blocking, never for this account; in their DM, what the DM's menu
-    /// offers.
-    pub fn person_choices(&self, user: &str) -> Vec<MenuChoice> {
-        // In their own DM, someone's menu is the DM's, less what's about it
-        // as a conversation in the list; its ID is theirs.
-        if let Some(dm) = self
-            .selected_room()
-            .filter(|room| room.direct && room.person.as_deref() == Some(user))
-        {
-            let mut choices = self.room_choices(&dm.id);
-            choices.retain(|choice| !matches!(choice, MenuChoice::MarkRead | MenuChoice::CopyLink));
-            return choices;
-        }
-        let me = self.discord().user.as_deref() == Some(user)
-            || self.primary().signed_in.as_deref() == Some(user);
-        let mut choices = vec![];
-        // A profile comes from a conversation: the open one, or a friend's DM.
-        let listed = self.selected_room().is_some() && self.person(user).is_some();
-        let friend = self
-            .discord()
-            .friends
-            .iter()
-            .any(|friend| friend.id == user)
-            && (self.selected.is_some() || self.dm_with(user).is_some());
-        if listed || friend {
-            choices.push(MenuChoice::Profile);
-        }
-        if !me && self.can_message(user) {
-            choices.push(MenuChoice::Message);
-        }
-        // Matrix IDs start with `@`; Discord user ids are numbers.
-        if !me && !self.preview && !user.starts_with('@') && self.discord().user.is_some() {
-            let blocked = self.is_blocked(user);
-            match self.relation(user) {
-                // Discord takes no request to someone blocked.
-                Relation::Stranger if !blocked => choices.push(MenuChoice::AddFriend),
-                Relation::Incoming => choices.push(MenuChoice::AcceptFriend),
-                Relation::Outgoing => choices.push(MenuChoice::CancelFriendRequest),
-                Relation::Stranger | Relation::Friend | Relation::Me | Relation::Bot => {}
-            }
-            // As a profile's More menu offers it in Discord's client.
-            choices.push(if blocked {
-                MenuChoice::Unblock
-            } else {
-                MenuChoice::Block
-            });
-        }
-        if !self.preview {
-            choices.push(MenuChoice::CopyId);
-        }
-        choices
-    }
-
     /// Whether Icebreak can open a DM with someone: one that's listed, or a new
     /// one with a Discord friend, a member of the open Discord server's
     /// channel, or a Matrix user.

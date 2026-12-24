@@ -443,6 +443,9 @@ pub struct AppState {
     pub role: Option<RoleView>,
     /// Changes when selecting a room, including selecting the same room to retry opening it.
     pub selection_version: u64,
+    /// The conversation chosen last, until its messages came and it shows;
+    /// what's selected stays on screen till then.
+    pub opening: Option<super::opening::Opening>,
     /// Changes after logout so adapters can clear their inputs and focus sign-in.
     pub reset_version: u64,
     pub drafts: HashMap<String, String>,

@@ -55,10 +55,10 @@ fn discord_friend_requests_are_sent_answered_and_cancelled() {
         choices,
         [
             vec![CopyId],
-            vec![Message, Block, CopyId],
-            vec![AcceptFriend, Block, CopyId],
-            vec![CancelFriendRequest, Block, CopyId],
-            vec![AddFriend, Block, CopyId],
+            vec![Message, Call, Unfriend, Ignore, Block, CopyId],
+            vec![AcceptFriend, Ignore, Block, CopyId],
+            vec![CancelFriendRequest, Ignore, Block, CopyId],
+            vec![AddFriend, Ignore, Block, CopyId],
         ]
     );
     let sent = |effects: Vec<Effect>| -> Option<(String, bool)> {

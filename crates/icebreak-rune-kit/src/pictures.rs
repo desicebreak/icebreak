@@ -353,6 +353,18 @@ impl Window {
         let tags = self.prefs.flag("server_tags", true);
         let mut wanted = Vec::new();
         for row in rows {
+            if let Row::Person(room, id) = row {
+                let listed = room.people.iter().find(|person| person.id == *id);
+                let callers = &self.client.state().voice.participants;
+                let caller = callers.iter().find(|caller| caller.is(id));
+                wanted.extend(
+                    listed
+                        .and_then(|person| person.avatar.as_deref())
+                        .or(caller.and_then(|caller| caller.avatar.as_deref())),
+                );
+                let badge = listed.and_then(|person| person.tag.as_ref()?.badge.as_deref());
+                wanted.extend(badge.filter(|_| tags));
+            }
             if let Row::Room(room) = row
                 && room.direct
             {

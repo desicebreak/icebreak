@@ -80,20 +80,23 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         // Settings' reduced motion holds Rune's own transitions too.
         cx.reduced_motion(true);
     }
+    // Whatever can be pressed says so under the pointer.
+    cx.press_cursor(rune::Cursor::Pointer);
     let state = w.client.state();
     mobile::note(w, cx);
     if !(state.preview || state.primary().signed_in.is_some()) {
         return share_to::over_sign_in(w, signin::view(w));
     }
-    let dm_screen = (state.navigation == Navigation::DirectMessages && state.selected.is_none())
-        .then_some(state.dm_screen)
-        .flatten();
+    let dm_screen = (state.selected.is_none()
+        && (state.navigation == Navigation::DirectMessages || state.opening.is_some()))
+    .then_some(state.dm_screen)
+    .flatten();
     let search = state.search_shown();
     let special_main = dm_screen.is_some() || state.onboarding.is_some() || state.browse.is_some();
     let members = !special_main
         && !w.plugin_hides(Part::Members)
         && state.lists_members()
-        && w.roster.open.unwrap_or(cx.window_size().0 >= 1000.0);
+        && w.roster.shows(cx.window_size().0);
     let mut roster = None;
     // Desktop pins float over whichever column is already open.
     let pin_overlay = state

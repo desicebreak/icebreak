@@ -389,13 +389,7 @@ fn friend_row(w: &Window, friend: &Friend) -> El {
                 .hover(look.active)
                 .child(icons::draw(&icons::ELLIPSIS_VERTICAL, 20., look.secondary))
                 .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
-                    let at = tx
-                        .press_point()
-                        .map(|p| (p.window_x, p.window_y))
-                        .unwrap_or_else(|| {
-                            let layout = w.mobile.layout();
-                            (layout.width / 2., layout.height / 2.)
-                        });
+                    let at = crate::menu::person::pressed_at(w, tx);
                     w.open_person_menu(&menu_id, at, "Friends");
                     if w.areas.menus.menu.is_none() {
                         w.dispatch(Action::ShowFriendProfile {

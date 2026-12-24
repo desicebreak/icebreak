@@ -4,6 +4,8 @@ use rune::El;
 
 use icebreak_rune_kit::window::Window;
 
+pub(super) use icebreak_rune_people::profile_editor::PREVIEW;
+
 pub(super) fn page(w: &Window) -> El {
     icebreak_rune_people::profile_editor::page(w)
 }

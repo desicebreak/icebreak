@@ -55,6 +55,8 @@ pub mod rail_folders;
 pub mod rich_text;
 pub mod saving;
 pub mod see_through;
+pub mod segments;
+pub mod services;
 pub mod sheet;
 pub mod sidebar_rows;
 pub mod staging;

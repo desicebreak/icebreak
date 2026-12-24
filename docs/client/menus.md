@@ -25,6 +25,12 @@ that closes it, and closes it on Escape.
   order. Right-click a member in the member list. A choice that needs asking
   first (a note, unfriending, blocking, a timeout, a kick, a ban) opens the
   person dialog; the rest send the core's `Action` at once.
+- `voice.rs` adds a voice channel's choices to the menu of someone in it,
+  from the core's `voice_person_choices`, as one menu: Mute, Mute Soundboard
+  and Disable Video for this account alone, Move To, Server Mute, Server
+  Deafen and Disconnect, or one's own Mute and Deafen, each box as it is
+  now. In the call this account is in, `Menu::head` draws their volumes over
+  the rows (`popups/person.rs` of `icebreak-rune-calls`).
 - `notify.rs` has the mute times and the notification levels and switches a
   server's, folder's, category's and channel's menus share, and the
   Servers list of a folder's menu.

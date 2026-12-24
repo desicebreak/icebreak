@@ -90,6 +90,7 @@ impl WindowSettings2 for Window {
         if left != section {
             self.areas.settings.found = None;
             self.areas.settings.more = None;
+            self.areas.settings.device_open = None;
         }
         match section {
             #[cfg(feature = "plugins")]
@@ -113,6 +114,7 @@ pub fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
 /// Settings' work each frame: Voice's meter and camera while it shows,
 /// gone once it doesn't.
 pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+    discord::sync(w);
     voice::sync(w, tx)
 }
 
@@ -212,7 +214,11 @@ pub fn view(w: &Window) -> El {
             tr("Close Settings"),
             |w| w.settings.open = false,
         ))
-        .child(sheet::page(w, "settings/body", page));
+        .child(if !searching && w.settings.section == Section::Profiles {
+            sheet::page_beside(w, "settings/body", page, profiles::PREVIEW)
+        } else {
+            sheet::spread(w, "settings/body", page)
+        });
 
     let card = if w.compact() {
         icebreak_rune_kit::mobile::sections(

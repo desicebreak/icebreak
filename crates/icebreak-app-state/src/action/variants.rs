@@ -307,6 +307,12 @@ pub enum Action {
     /// Peek at a room's newest messages without opening or reading it, as
     /// holding Alt over it in the channel list asks, or stop.
     Peek(Option<String>),
+    /// The pointer rests on a room in the lists: have its messages ready for
+    /// a click.
+    Prefetch(String),
+    /// Show the conversation on its way without waiting for its messages:
+    /// what's typed next is for it.
+    ShowOpening,
     /// Asks for these rooms' unread messages for the inbox's Unreads tab,
     /// those not asked for already, without opening or reading them.
     LoadUnreads(Vec<String>),

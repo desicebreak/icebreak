@@ -117,6 +117,10 @@ pub struct Menu {
     pub location: &'static str,
     /// The row whose submenu is open.
     pub sub: Option<usize>,
+    /// The voice channel or call the person is in, whose choices it has.
+    pub voice: Option<String>,
+    /// What it draws over its rows, as someone's volumes in a call.
+    pub head: Option<fn(&crate::window::Window) -> rune::El>,
 }
 
 impl Menu {
@@ -127,6 +131,8 @@ impl Menu {
             place: place.to_owned(),
             location: CONTEXT_MENU,
             sub: None,
+            voice: None,
+            head: None,
         }
     }
 }

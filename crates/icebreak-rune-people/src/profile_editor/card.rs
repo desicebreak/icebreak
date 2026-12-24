@@ -5,10 +5,10 @@
 
 use crate::profile_editor::WindowProfileEditor;
 use icebreak_app_state::{
-    Action, BIO_LIMIT, PersonAsk, PlaceAction, ProfileEditor, ProfileText, SettingsAction,
+    Action, PersonAsk, PlaceAction, ProfileEditor, ProfileText, SettingsAction,
 };
-use icebreak_protocol::chat::ProfilePicture;
-use icebreak_rune_kit::icons;
+use icebreak_protocol::chat::{ProfilePicture, service_name};
+use icebreak_rune_kit::{icons, services};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
@@ -321,7 +321,7 @@ fn bio(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
     let look = &w.look;
     let main = core.main();
     let enabled = core.may_write(ProfileText::Bio) && !core.loading() && !core.saving;
-    let left = BIO_LIMIT as i64 - core.bio.chars().count() as i64;
+    let left = core.bio_left();
     let hint = if main {
         tr("Tell everyone a bit about yourself")
     } else {
@@ -419,10 +419,20 @@ fn about(w: &Window, core: &ProfileEditor) -> El {
             .unwrap_or_default()
         {
             connections = connections.child(
-                text(format!("{} — {}", connection.kind, connection.name))
-                    .font(type_::SMALL)
-                    .color(look.text)
-                    .truncate(),
+                row()
+                    .w_full()
+                    .gap(8.0)
+                    .items_center()
+                    .help(service_name(&connection.kind))
+                    .child(services::tile(&connection.kind, 24.0))
+                    .child(
+                        text(&connection.name)
+                            .font(type_::SMALL)
+                            .color(look.text)
+                            .truncate()
+                            .shrink()
+                            .min_w(0.),
+                    ),
             );
         }
         about = about.child(connections.child(link(

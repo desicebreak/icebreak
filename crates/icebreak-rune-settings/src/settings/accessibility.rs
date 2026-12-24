@@ -129,7 +129,7 @@ fn reading(w: &Window) -> Vec<El> {
         Key::ScrollSpeed,
         None,
         Some(
-            form::choice(
+            form::choice_wide(
                 w,
                 "settings/scroll-speed",
                 &labels,
@@ -169,7 +169,7 @@ fn density(w: &Window) -> Vec<El> {
         Key::GroupSpacing,
         None,
         Some(
-            form::choice(
+            form::choice_wide(
                 w,
                 "settings/group-spacing",
                 &labels,
@@ -223,7 +223,7 @@ fn animations(w: &Window) -> Vec<El> {
             ..Words::default()
         },
         None,
-        Some(form::choice(
+        Some(form::choice_wide(
             w,
             "settings/animations",
             &[

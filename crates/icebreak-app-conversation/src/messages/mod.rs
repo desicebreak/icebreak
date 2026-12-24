@@ -153,6 +153,11 @@ impl MessagesHelpers for Application {
     }
 
     fn latest_loaded(&mut self, history: History) -> Vec<Effect> {
+        // It says how far back what shows reaches, so a short conversation
+        // opens at its start rather than asking for earlier messages first.
+        if let History::Loaded { start, .. } = history {
+            self.state.history_start = start;
+        }
         let mut effects = if std::mem::take(&mut self.divider_waits) {
             self.place_unread()
         } else {

@@ -21,6 +21,7 @@ use super::{
 pub use icebreak_rune_kit::ui::settings::Trial;
 use icebreak_rune_kit::{
     look::{Look, type_},
+    sheet,
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -37,7 +38,7 @@ const TABS: [Tab; 4] = [
 
 pub(in crate::settings) fn page(w: &Window) -> El {
     let ui = &w.areas.themes;
-    let mut page = col().w_full().gap(16.0).child(form::note(
+    let mut top = sheet::over().child(form::note(
         w,
         tr(
             "Themes restyle Icebreak: its colours, fonts, shapes, art and sounds. A theme is data, never code, and you see what one changes before it's installed.",
@@ -48,7 +49,7 @@ pub(in crate::settings) fn page(w: &Window) -> El {
     } else {
         ui.tab
     };
-    page = page.child(form::choice(
+    top = top.child(form::choice_wide(
         w,
         "settings/themes/tab",
         &[
@@ -64,16 +65,17 @@ pub(in crate::settings) fn page(w: &Window) -> El {
         },
     ));
     if let Some(trial) = &ui.trial {
-        page = page.child(trial_banner(w, trial));
+        top = top.child(trial_banner(w, trial));
     }
     if let Some(note) = super::appearance::note(w) {
-        page = page.child(note);
+        top = top.child(note);
     }
+    let page = col().w_full().gap(16.0).child(top);
     if let Some(editor) = &ui.editor {
         return page.child(super::editor::view(w, editor));
     }
     match tab {
-        Tab::Installed => page.child(installed_tab(w)),
+        Tab::Installed => page.children(installed_tab(w)),
         Tab::Create => page.child(create_tab(w)),
         Tab::Marketplace | Tab::AddFromUrl => page.child(form::note(w, tr("Not available yet."))),
     }
@@ -81,11 +83,11 @@ pub(in crate::settings) fn page(w: &Window) -> El {
 
 /// Installed: a notice while there's none, the packages, those that
 /// couldn't be opened, the person's own, and how much of a theme runs.
-fn installed_tab(w: &Window) -> El {
+fn installed_tab(w: &Window) -> Vec<El> {
     let shelf = &w.areas.themes.shelf;
-    let mut out = col().w_full().gap(20.0);
+    let mut out = vec![];
     if shelf.installed.is_empty() && shelf.custom.is_empty() && shelf.refused.is_empty() {
-        out = out.child(notice(
+        out.push(notice(
             w,
             tr("No themes yet"),
             tr("Find one in the Marketplace, add one from its GitHub repository, or make your own in Create."),
@@ -113,7 +115,7 @@ fn installed_tab(w: &Window) -> El {
                 .iter()
                 .map(|package| package_row(w, package)),
         );
-        out = out.child(form::titled(w, tr("INSTALLED"), rows));
+        out.push(form::titled(w, tr("INSTALLED"), rows));
     }
     if !shelf.refused.is_empty() {
         let mut rows = vec![form::note(
@@ -129,12 +131,13 @@ fn installed_tab(w: &Window) -> El {
                 None,
             ));
         }
-        out = out.child(form::titled(w, tr("THEMES THAT COULDN'T BE OPENED"), rows));
+        out.push(form::titled(w, tr("THEMES THAT COULDN'T BE OPENED"), rows));
     }
     if !shelf.custom.is_empty() {
-        out = out.child(own_themes(w));
+        out.push(own_themes(w));
     }
-    out.child(motion_card(w))
+    out.push(motion_card(w));
+    out
 }
 
 fn tab_button(w: &Window, key: &str, label: &str, tab: Tab) -> El {

@@ -67,9 +67,10 @@ session (a resume replays what was missed) or Icebreak falls behind on
 events. Otherwise it waits for a new page before showing messages; those
 still being sent, or that failed to send, stay with it. The UI remembers
 member lists but drops message rows when a room closes. After connecting,
-desktop clients fetch the newest page of up to six recent DMs and four
+desktop clients fetch the newest page of up to 15 recent DMs and six
 readable, unmuted, unread text channels, including those it holds that missed
-events. Requests and spam are skipped. Opening a conversation shares its
+events. A DM or channel whose row the pointer rests on is fetched the same
+way, ahead of the click. Requests and spam are skipped. Opening a conversation shares its
 pending request. These background reads neither select the conversation nor
 acknowledge messages. A reply from a previous connection cannot replace a
 newer request.

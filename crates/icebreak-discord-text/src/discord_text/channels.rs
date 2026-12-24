@@ -12,6 +12,10 @@ pub(super) struct PreviewCache {
     last_use: Option<Instant>,
 }
 
+/// Recent DMs and unread server channels loaded as Discord connects, so the
+/// ones likeliest to be opened open at once.
+const PREFETCHED_DMS: usize = 15;
+const PREFETCHED_UNREAD: usize = 6;
 pub(super) const PREVIEW_CACHE_BYTES: usize = 8 * 1024 * 1024;
 // A quick reverse scroll gets the whole cache. After two minutes with no
 // preview traffic keep the most recent 2 MiB of spare pictures as well as
@@ -275,21 +279,26 @@ impl Channels {
             .conversations
             .iter()
             .filter(|dm| !dm.request && !dm.spam)
-            .take(6)
+            .take(PREFETCHED_DMS)
             .map(|dm| discord::room_id(discord::DM_GUILD, &dm.id));
-        for room in recent.chain(unread.take(4)) {
-            // One already held that missed events while offline loads again.
-            if let Some(channel) = self.get_mut(&room) {
-                if !channel.synced {
-                    channel.refresh(discord, done);
-                }
-            } else if self.recent.len() < KEPT_CHANNELS
-                && let Some(mut channel) = OpenChannel::new(&room)
-            {
-                channel.previews = self.previews.clone();
-                channel.refresh(discord, done);
-                self.recent.push(channel);
+        for room in recent.chain(unread.take(PREFETCHED_UNREAD)) {
+            if self.recent.len() < KEPT_CHANNELS || self.get_mut(&room).is_some() {
+                self.warm(&room, discord, done);
             }
+        }
+    }
+
+    /// Loads a channel's newest page ahead of its opening, unless it's in
+    /// memory. One held that missed events while offline loads again.
+    pub(super) fn warm(&mut self, room: &str, discord: &Discord, done: &UnboundedSender<Done>) {
+        if let Some(channel) = self.get_mut(room) {
+            if !channel.synced {
+                channel.refresh(discord, done);
+            }
+        } else if let Some(mut channel) = OpenChannel::new(room) {
+            channel.previews = self.previews.clone();
+            channel.refresh(discord, done);
+            self.keep(Some(channel));
         }
     }
 

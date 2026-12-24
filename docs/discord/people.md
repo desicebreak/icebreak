@@ -124,7 +124,8 @@ the server and channel and who is in it, which opens the channel; a party's
 card has a row of who is in it. A card shows how long they've been at it
 from the activity's start, ticking once a second only while the friends page
 shows a timer, and a row with Rich Presence's details and state where an
-activity has them. Clicking a card's head opens its first friend's menu. The
+activity has them. Clicking a card's head, or a row that isn't a voice
+channel's, opens its first friend's menu, and a face in a row that person's. The
 cards are made only while the friends page shows, as Discord makes them only
 while its column is mounted, from the presence and voice states the list
 already keeps (`crates/icebreak-rune-people/src/chrome/active_now/`); nothing more
@@ -166,7 +167,7 @@ avatar, name and, under a display name, username, five at first and five more
 with each "See N more", N being how many the click adds. Blocked accounts come
 from READY's relationships of type 2 and ignored accounts from relationships
 with `user_ignored`, kept current as above; each section shows only while it
-isn't empty. Unblock and Unignore on a row send the same `DELETE` requests as
+isn't empty, and the pictures of the accounts shown are asked for as they show. Unblock and Unignore on a row send the same `DELETE` requests as
 the context menu.
 
 ## A DM's menu
@@ -218,6 +219,11 @@ Right-clicking a DM offers, besides Profile and copying, these:
 
 - [Invite to server](servers.md#invite-to-server) sends them an invite to one of this
   account's servers, chosen in its submenu.
+
+A friend's menu away from their DM, from the friends list, Active Now or a
+group, is Discord's in full, whether or not they have a DM: Profile, Message,
+Call, Add note, the friend nickname, Invite to server, Remove friend, Ignore,
+Block and Copy ID.
 
 Someone who isn't a friend is offered Add friend, Accept friend request or
 Cancel friend request in place of Remove friend, unless they're blocked.
@@ -1040,7 +1046,9 @@ profile's](#editing-ones-server-profile)). It reads the profile with `GET
 - Without Nitro, Banner Color: the colour the card's banner shows, as
   `#rrggbb` or one of nine swatches, "Default" for none. With Nitro,
   Profile Banner, with Change Banner and Remove Banner, in its place.
-- Bio, Markdown up to 190 characters, with what's left counted under it.
+- Bio, Markdown up to 190 characters, with what's left counted under it. A bio
+  Discord already holds past that keeps its own length as the limit, and a
+  custom emoji counts as its `:name:`.
 
 With Nitro, it also edits the profile's theme and the display name's style,
 and anyone may choose the server tag to wear.

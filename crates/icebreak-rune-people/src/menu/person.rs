@@ -23,6 +23,7 @@ use super::{
     Act, Check, Menu, Row,
     labels::{danger, discord_rank, group_of, label, named},
     notify::mute_times_with,
+    voice,
 };
 use icebreak_rune_kit::window::Window;
 
@@ -63,9 +64,6 @@ fn acts(choice: MenuChoice) -> bool {
             | C::Mention
             | C::CopyLink
             | C::CopyId
-            | C::ServerMute
-            | C::ServerDeafen
-            | C::Disconnect
             | C::EditServerProfile
     )
 }
@@ -126,9 +124,48 @@ pub fn submenu(
     };
 }
 
+/// Where a press was, for the menu it opens; the window's middle for one from
+/// the keyboard or a screen reader.
+pub fn pressed_at(w: &Window, tx: &rune::Tx) -> (f32, f32) {
+    tx.press_point().map_or_else(
+        || {
+            let layout = w.mobile.layout();
+            (layout.width / 2., layout.height / 2.)
+        },
+        |point| (point.window_x, point.window_y),
+    )
+}
+
+/// Makes a person's row, card or face open their menu, by either button, as
+/// Discord's Active Now does.
+pub fn opens_menu(face: rune::El, user: &str, name: &str, location: &'static str) -> rune::El {
+    let pressed: std::rc::Rc<str> = user.into();
+    let right = pressed.clone();
+    face.role("button")
+        .label(name)
+        .focusable(true)
+        .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+            let at = pressed_at(w, tx);
+            w.open_person_menu(&pressed, at, location);
+        })
+        .on_secondary_press(move |w: &mut Window, at, tx| {
+            w.felt(tx);
+            w.open_person_menu(&right, (at.x, at.y), location);
+        })
+}
+
 pub trait WindowMenuPerson {
     /// Opens `user`'s menu at `at`, said to come from `location`.
     fn open_person_menu(&mut self, user: &str, at: (f32, f32), location: &'static str);
+    /// Opens the menu of `user` in the voice channel or call `room`: theirs
+    /// and the call's choices in one, `head` drawn over them.
+    fn open_voice_menu(
+        &mut self,
+        room: &str,
+        user: &str,
+        at: (f32, f32),
+        head: Option<fn(&Window) -> rune::El>,
+    );
     /// A row of someone's menu was chosen; `ticked` is a checkbox row's
     /// new state where the menu showed one.
     fn choose_person(&mut self, user: String, location: &'static str, choice: MenuChoice);
@@ -136,61 +173,17 @@ pub trait WindowMenuPerson {
 
 impl WindowMenuPerson for Window {
     fn open_person_menu(&mut self, user: &str, at: (f32, f32), location: &'static str) {
-        let core = &self.client.app;
-        let state = &core.state;
-        let mut choices = core.person_choices(user);
-        choices.sort_by_key(|choice| discord_rank(*choice));
-        let name = state
-            .person(user)
-            .map_or_else(|| "them".to_owned(), |person| person.name);
-        let in_call = state.rooms.iter().any(|room| {
-            room.direct && room.person.as_deref() == Some(user) && !room.people.is_empty()
-        });
-        let developer = self.prefs.developer_mode;
-        let mut group = None;
-        let rows: Vec<Row> = choices
-            .into_iter()
-            .filter(|choice| developer || *choice != MenuChoice::CopyId)
-            .map(|choice| {
-                let text: std::borrow::Cow<'static, str> = match named(choice, &name) {
-                    Some(text) => text.into(),
-                    None if choice == MenuChoice::Call && in_call => tr("Join call").into(),
-                    None => label(choice).into(),
-                };
-                let starts = group_of(choice);
-                let separated = group.replace(starts).is_some_and(|last| last != starts);
-                let mut row = Row {
-                    danger: danger(choice),
-                    separated,
-                    subtitle: (choice == MenuChoice::AddNote)
-                        .then(|| tr("Only visible to you").to_owned()),
-                    ..Row::plain(Act::Person(choice), text)
-                };
-                submenu(
-                    core,
-                    &mut row,
-                    choice,
-                    Some(user),
-                    state.selected.as_deref(),
-                );
-                row.disabled = !(acts(choice) || !row.submenu.is_empty());
-                row
-            })
-            .collect();
-        let mut rows = rows;
-        if !rows.is_empty() {
-            self.plugin_edit_person_rows(user, false, &mut rows);
-        }
-        if rows.is_empty() {
-            return;
-        }
-        self.areas.menus.menu = Some(Menu {
-            location,
-            ..Menu::new(at, user, rows)
-        });
-        // Its Apps follow the permissions as they are now.
-        self.client
-            .dispatch(Action::Overlay(OverlayAction::AskAppCommands));
+        open(self, (None, user), at, location, None);
+    }
+
+    fn open_voice_menu(
+        &mut self,
+        room: &str,
+        user: &str,
+        at: (f32, f32),
+        head: Option<fn(&Window) -> rune::El>,
+    ) {
+        open(self, (Some(room), user), at, "Voice Channel", head);
     }
 
     fn choose_person(&mut self, user: String, location: &'static str, choice: MenuChoice) {
@@ -293,9 +286,6 @@ impl WindowMenuPerson for Window {
                 until_ms: None,
                 reason: String::new(),
             }),
-            MenuChoice::ServerMute => member(MemberChange::ServerMute(true)),
-            MenuChoice::ServerDeafen => member(MemberChange::ServerDeafen(true)),
-            MenuChoice::Disconnect => member(MemberChange::Move(None)),
             MenuChoice::Mention => Some(Action::Settings(SettingsAction::MentionPerson(
                 user.clone(),
             ))),
@@ -310,4 +300,85 @@ impl WindowMenuPerson for Window {
             self.dispatch(action);
         }
     }
+}
+
+/// Opens the menu of `user`, with the choices of the voice channel or call
+/// `room` they're in, `head` drawn over its rows.
+fn open(
+    w: &mut Window,
+    (room, user): (Option<&str>, &str),
+    at: (f32, f32),
+    location: &'static str,
+    head: Option<fn(&Window) -> rune::El>,
+) {
+    let core = &w.client.app;
+    let state = &core.state;
+    let voice = voice::room_of(core, room, user);
+    let mut choices = core.person_choices(user);
+    if let Some(room) = &voice {
+        for choice in core.voice_person_choices(room, user) {
+            if !choices.contains(&choice) {
+                choices.push(choice);
+            }
+        }
+    }
+    choices.sort_by_key(|choice| discord_rank(*choice));
+    let name = state
+        .person(user)
+        .map_or_else(|| "them".to_owned(), |person| person.name);
+    let in_call = state
+        .rooms
+        .iter()
+        .any(|room| room.direct && room.person.as_deref() == Some(user) && !room.people.is_empty());
+    let developer = w.prefs.developer_mode;
+    let mut group = None;
+    let rows: Vec<Row> = choices
+        .into_iter()
+        .filter(|choice| developer || *choice != MenuChoice::CopyId)
+        .map(|choice| {
+            let text: std::borrow::Cow<'static, str> = match named(choice, &name) {
+                Some(text) => text.into(),
+                None if choice == MenuChoice::Call && in_call => tr("Join call").into(),
+                None => label(choice).into(),
+            };
+            let starts = group_of(choice);
+            let separated = group.replace(starts).is_some_and(|last| last != starts);
+            let mut row = Row {
+                danger: danger(choice),
+                separated,
+                subtitle: (choice == MenuChoice::AddNote)
+                    .then(|| tr("Only visible to you").to_owned()),
+                ..Row::plain(Act::Person(choice), text)
+            };
+            submenu(
+                core,
+                &mut row,
+                choice,
+                Some(user),
+                state.selected.as_deref(),
+            );
+            if let Some(room) = &voice {
+                voice::dress(w, &mut row, choice, room, user);
+            }
+            let acts = acts(choice) || voice.is_some() && voice::is_voice(choice);
+            row.disabled = !(acts || !row.submenu.is_empty());
+            row
+        })
+        .collect();
+    let mut rows = rows;
+    if !rows.is_empty() {
+        w.plugin_edit_person_rows(user, false, &mut rows);
+    }
+    if rows.is_empty() {
+        return;
+    }
+    w.areas.menus.menu = Some(Menu {
+        location,
+        voice,
+        head,
+        ..Menu::new(at, user, rows)
+    });
+    // Its Apps follow the permissions as they are now.
+    w.client
+        .dispatch(Action::Overlay(OverlayAction::AskAppCommands));
 }

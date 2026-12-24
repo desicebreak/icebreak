@@ -13,6 +13,7 @@ const FACES: usize = 3;
 const XBOX: &str = "438122941302046720";
 
 pub(super) struct Someone {
+    pub(super) id: String,
     pub(super) name: String,
     pub(super) avatar: Option<String>,
 }
@@ -273,6 +274,7 @@ fn voice_card(
         .iter()
         .find(|server| server.channels.iter().any(|each| each == room_id));
     let (faces, more) = faces(room.people.iter().map(|person| Someone {
+        id: person.id.clone(),
         name: person.name.clone(),
         avatar: person.avatar.clone(),
     }));
@@ -314,6 +316,7 @@ fn doing_card(friends: &[&Friend], doing: &[Doing<'_>]) -> Card {
         .collect();
     if first.friends.len() > 1 {
         let (faces, more) = faces(first.friends.iter().map(|friend| Someone {
+            id: friend.id.clone(),
             name: friend.name.clone(),
             avatar: friend.avatar.clone(),
         }));
@@ -351,6 +354,7 @@ fn card(
             .cloned(),
         decoration: first.decoration.clone(),
         face: Someone {
+            id: first.id.clone(),
             name: first.name.clone(),
             avatar: first.avatar.clone(),
         },

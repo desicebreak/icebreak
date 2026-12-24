@@ -9,7 +9,7 @@ Online is a solid dot, idle a crescent, Do Not Disturb a minus sign,
 offline a ring, and mobile-only a phone.
 
 - In a channel or group DM, the member list opens beside the chat at
-  1000 logical pixels or wider. Below that width it starts closed. The
+  1100 logical pixels or wider. Below that width it starts closed. The
   header button opens it over the chat and closes it again. Resizing
   keeps the choice and moves an open list between those two positions.
 - The member list (`crates/icebreak-rune-people/src/members.rs`) shows role groups with
@@ -147,7 +147,8 @@ offline a ring, and mobile-only a phone.
   just chosen shows from the core's preview of it. Each text is edited in
   place: the name and pronouns turn into fields when clicked, the bio into
   a plain text box of its own (Enter breaks a line) with what's left of
-  Discord's 190 characters, and a click on the card that nothing on it
+  Discord's 190 characters (or of the bio's own length, where Discord
+  already holds a longer one; a custom emoji counts as its `:name:`), and a click on the card that nothing on it
   takes ends the editing; the avatar and banner offer Change and Remove
   (Reset in a server) once there's one to remove, else open the file
   dialog, and without Nitro the main banner opens its colour, with
@@ -204,7 +205,8 @@ offline a ring, and mobile-only a phone.
   name, a card each, made as Discord's `NowPlayingViewStore` makes them,
   only while the list shows and has that room (narrower, none are made,
   timed or fetched for; the Add Friend page has none); a card's head
-  opens its person's menu, a voice channel's row the channel. Its column
+  and its activity's rows open its person's menu by either button, a face
+  on a row that person's, and a voice channel's row the channel. Its column
   lies on the conversation's ground, as the member list does, and takes a
   theme's art or glass for the members surface rather than hiding it, each
   card 12 px round with a lighter head, the person's status dot on their

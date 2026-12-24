@@ -132,6 +132,8 @@ impl WindowTimelinePlace for Window {
                 if let Some(at) = at {
                     place.at_end = ends(at);
                 }
+                let first = &w.client.state().first_unread;
+                w.areas.messages.place.placed.clone_from(first);
                 w.sync_reading();
             });
         }

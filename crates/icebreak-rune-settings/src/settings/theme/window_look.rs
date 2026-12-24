@@ -16,6 +16,7 @@ use super::super::{
 };
 use icebreak_rune_kit::{
     look::type_,
+    segments::{self, Segment},
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -135,62 +136,53 @@ fn target_key(target: IconTarget) -> &'static str {
 
 /// Each built-in theme's icon, then the person's own picture.
 fn icon_grid(w: &Window, target: IconTarget, chosen: &IconChoice) -> El {
-    let look = &w.look;
-    let mut grid = row().w_full().gap(6.0).flex_wrap();
-    for preset in BUILT_IN.iter() {
-        let icon = if preset.id == "yap" {
-            IconChoice::Default
-        } else {
-            IconChoice::Theme(preset.id.into())
-        };
-        let on = *chosen == icon;
-        grid = grid.child(small_button(
-            look,
-            format!("settings/{}-icon/{}", target_key(target), preset.id),
-            preset.name,
-            if on { Kind::Primary } else { Kind::Plain },
-            move |w| choose_icon(w, target, icon.clone()),
-        ));
-    }
+    let prefix = format!("settings/{}-icon", target_key(target));
     let custom = *chosen == IconChoice::Custom;
-    grid = grid.child(small_button(
-        look,
-        format!("settings/{}-icon/custom", target_key(target)),
-        if custom {
-            "Custom image"
-        } else {
-            "Upload image…"
-        },
-        if custom { Kind::Primary } else { Kind::Plain },
-        move |w| {
-            let application = target == IconTarget::Application;
-            picking::pick(
-                w,
-                Purpose::Icon(application),
-                tr("Choose an icon"),
-                vec![(tr("Images"), &["png", "ico", "jpg", "jpeg", "webp"])],
-                false,
-            );
-        },
-    ));
+    let own = if custom {
+        "Custom image"
+    } else {
+        "Upload image…"
+    };
+    let icons = BUILT_IN.iter().map(|preset| {
+        let on = *chosen == icon_of(preset.id);
+        Segment::new(format!("{prefix}/{}", preset.id), preset.name, on)
+    });
+    let own = Segment::new(format!("{prefix}/custom"), own, custom);
+    let grid = segments::bar(&w.look, icons.chain([own]), move |w, at| {
+        match BUILT_IN.get(at) {
+            Some(preset) => choose_icon(w, target, icon_of(preset.id)),
+            None => pick_icon(w, target),
+        }
+    });
+    let mut out = col().w_full().gap(8.0).child(grid);
     if custom {
-        grid = grid.child(small_button(
-            look,
-            format!("settings/{}-icon/replace", target_key(target)),
+        out = out.child(row().child(small_button(
+            &w.look,
+            format!("{prefix}/replace"),
             tr("Replace"),
             Kind::Plain,
-            move |w| {
-                picking::pick(
-                    w,
-                    Purpose::Icon(target == IconTarget::Application),
-                    tr("Choose an icon"),
-                    vec![(tr("Images"), &["png", "ico", "jpg", "jpeg", "webp"])],
-                    false,
-                );
-            },
-        ));
+            move |w| pick_icon(w, target),
+        )));
     }
-    grid
+    out
+}
+
+fn icon_of(preset: &str) -> IconChoice {
+    if preset == "yap" {
+        IconChoice::Default
+    } else {
+        IconChoice::Theme(preset.into())
+    }
+}
+
+fn pick_icon(w: &mut Window, target: IconTarget) {
+    picking::pick(
+        w,
+        Purpose::Icon(target == IconTarget::Application),
+        tr("Choose an icon"),
+        vec![(tr("Images"), &["png", "ico", "jpg", "jpeg", "webp"])],
+        false,
+    );
 }
 
 fn choose_icon(w: &mut Window, target: IconTarget, choice: IconChoice) {
@@ -302,7 +294,7 @@ fn see_through_card(w: &Window) -> El {
         );
         return form::card(w, Card::SeeThrough, vec![row]);
     }
-    let mut below = col().w_full().gap(8.0).child(form::choice(
+    let mut below = col().w_full().gap(8.0).child(form::choice_wide(
         w,
         "settings/see-through/follow",
         &[tr("Follow the theme"), tr("My own")],
@@ -355,7 +347,7 @@ fn see_through_card(w: &Window) -> El {
         return see_through_rows(w, below);
     }
     let at = Look::ALL.iter().position(|look| *look == see.look);
-    below = below.child(form::choice(
+    below = below.child(form::choice_wide(
         w,
         "settings/see-through/look",
         &[
@@ -380,7 +372,7 @@ fn see_through_card(w: &Window) -> El {
         let at = Backdrop::ALL
             .iter()
             .position(|backdrop| *backdrop == see.backdrop);
-        below = below.child(form::choice(
+        below = below.child(form::choice_wide(
             w,
             "settings/see-through/backdrop",
             &[tr("Acrylic (strong)"), tr("Mica (light)"), tr("Mica Alt")],

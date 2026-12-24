@@ -1,14 +1,14 @@
-//! Someone's volumes, from a right click on them in a call: User volume,
-//! and Stream volume while they share, each over its mute.
+//! Someone's menu in a call, from a right click on them: User volume, and
+//! Stream volume over its mute while they share, above their own menu's rows.
 
 use icebreak_audio::volume::{self, Kind, MAX_PERCENT};
 use icebreak_text::i18n::tr;
 use rune::{El, PointerPress, col, row, text};
 
-use super::{backdrop, close};
 use crate::call::slider;
 pub use icebreak_rune_kit::ui::call::Menu;
-use icebreak_rune_kit::{look::type_, mobile, widgets::small_button, window::Window};
+use icebreak_rune_kit::{look::type_, widgets::small_button, window::Window};
+use icebreak_rune_people::menu::person::WindowMenuPerson;
 
 fn slot(kind: Kind) -> usize {
     match kind {
@@ -17,28 +17,31 @@ fn slot(kind: Kind) -> usize {
     }
 }
 
-/// Opens the menu of the person with id `user` in the call, at `at`.
+/// Opens the menu of the person with id `user` in the call, at `at`: their
+/// own with the call's choices, their volumes over them.
 pub fn open(w: &mut Window, user: &str, at: PointerPress) {
     let voice = &w.client.state().voice;
-    let Some(person) = voice
-        .participants
-        .iter()
-        .find(|person| person.id == user || person.person == user)
-    else {
+    let Some(room) = voice.room.clone() else {
         return;
     };
-    if person.local {
+    let Some(person) = voice.participants.iter().find(|person| person.is(user)) else {
         return;
-    }
+    };
+    let (user, local) = (person.person.clone(), person.local);
     let menu = Menu {
-        person: person.person.clone(),
+        person: user.clone(),
         name: person.user.clone(),
         streaming: person.streaming,
-        at: (at.x, at.y),
         drafts: [None, None],
     };
     super::close(w);
     w.areas.calls.person = Some(menu);
+    w.open_voice_menu(
+        &room,
+        &user,
+        (at.x, at.y),
+        (!local).then_some(volumes as fn(&Window) -> El),
+    );
 }
 
 /// Play changes immediately, snapping near the default, and save on release.
@@ -75,20 +78,16 @@ fn set_volume(w: &mut Window, kind: Kind, value: u32, done: bool) {
     }
 }
 
-fn mute(w: &mut Window, kind: Kind, person: &str, muted: bool) {
-    volume::mute(kind, person, muted);
-    let (kept, key) = if kind == Kind::Stream {
-        (&mut w.prefs.voice.muted_streams, "muted_streams")
-    } else {
-        (&mut w.prefs.voice.muted_people, "muted_people")
-    };
+fn mute_stream(w: &mut Window, person: &str, muted: bool) {
+    volume::mute(Kind::Stream, person, muted);
+    let kept = &mut w.prefs.voice.muted_streams;
     if muted {
         kept.insert(person.to_owned());
     } else {
         kept.remove(person);
     }
     let kept = kept.clone();
-    w.prefs.set_value(key, &kept);
+    w.prefs.set_value("muted_streams", &kept);
 }
 
 fn section(w: &Window, menu: &Menu, kind: Kind) -> El {
@@ -99,73 +98,53 @@ fn section(w: &Window, menu: &Menu, kind: Kind) -> El {
     };
     let shown = menu.drafts[slot(kind)]
         .unwrap_or_else(|| volume::to_slider(volume::get(kind, &menu.person)).round() as u32);
+    let slider = slider::volume(
+        format!("call/person-volume/{}", slot(kind)),
+        label.into(),
+        shown,
+    )
+    .view(w, move |w, position, done| {
+        set_volume(w, kind, slider::percent(position), done);
+    });
+    let section = col().w_full().gap(6.0).child(slider);
+    // Their voice's mute is a row of the menu.
+    if kind == Kind::Voice {
+        return section;
+    }
     let muted = volume::muted(kind, &menu.person);
     let person = menu.person.clone();
-    col()
-        .w_full()
-        .gap(6.0)
-        .child(
-            slider::volume(
-                format!("call/person-volume/{}", slot(kind)),
-                label.into(),
-                shown,
-            )
-            .view(w, move |w, position, done| {
-                set_volume(w, kind, slider::percent(position), done);
-            }),
-        )
-        .child(w.tapped(small_button(
-            look,
-            format!("call/person-mute/{}", slot(kind)),
-            if muted { tr("Unmute") } else { tr("Mute") },
-            if muted {
-                icebreak_rune_kit::widgets::Kind::Primary
-            } else {
-                icebreak_rune_kit::widgets::Kind::Plain
-            },
-            move |w| mute(w, kind, &person, !muted),
-        )))
+    section.child(w.tapped(small_button(
+        look,
+        "call/stream-mute",
+        if muted {
+            tr("Unmute Stream")
+        } else {
+            tr("Mute Stream")
+        },
+        if muted {
+            icebreak_rune_kit::widgets::Kind::Primary
+        } else {
+            icebreak_rune_kit::widgets::Kind::Plain
+        },
+        move |w| mute_stream(w, &person, !muted),
+    )))
 }
 
-pub fn overlay(w: &Window, out: &mut Vec<El>) {
+/// What the menu draws over its rows: whose it is, and their volumes.
+fn volumes(w: &Window) -> El {
     let Some(menu) = &w.areas.calls.person else {
-        return;
+        return col();
     };
-    let look = &w.look;
-    let mut card = col().padding(12.0).gap(10.0).child(
+    let mut card = col().w_full().px(8.0).pt(4.0).gap(10.0).child(
         row().w_full().child(
             text(&menu.name)
                 .font(type_::NAME)
-                .color(look.text)
+                .color(w.look.text)
                 .truncate(),
         ),
     );
     if menu.streaming {
         card = card.child(section(w, menu, Kind::Stream));
     }
-    card = card.child(section(w, menu, Kind::Voice));
-    // A sheet on a phone, where a card at the finger has no room.
-    if w.compact() {
-        let card = card.w_full();
-        out.push(mobile::bottom_sheet(w, "call/person", card, close));
-        return;
-    }
-    out.push(backdrop("call/person-backdrop"));
-    out.push(
-        card.key("call/person")
-            .absolute(menu.at.0, menu.at.1)
-            .w(260.0)
-            .radius(8.0)
-            .fill(look.raised)
-            .border(1.0, look.line),
-    );
-}
-
-/// Closes the menu, if it's open.
-pub fn escape(w: &mut Window) -> bool {
-    if w.areas.calls.person.is_some() {
-        close(w);
-        return true;
-    }
-    false
+    card.child(section(w, menu, Kind::Voice))
 }

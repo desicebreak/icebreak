@@ -3,6 +3,8 @@
 
 use icebreak_app_state::{Action, Navigation, OverlayAction, ProfileView, SettingsAction};
 use icebreak_model::chat::Profile;
+use icebreak_protocol::chat::service_name;
+use icebreak_rune_kit::services;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -241,11 +243,12 @@ fn relations(w: &Window, profile: &Profile, mut details: El) -> El {
                 .color(look.muted),
         );
         for conn in &profile.connections {
-            let label = format!("{} — {}", conn.kind, conn.name);
-            let mut words = col()
-                .grow(1.0)
-                .min_w(0.0)
-                .child(text(label).font(type_::SMALL).color(look.text).truncate());
+            let mut words = col().grow(1.0).min_w(0.0).child(
+                text(&conn.name)
+                    .font(type_::SMALL)
+                    .color(look.text)
+                    .truncate(),
+            );
             if let Some(since) = &conn.since {
                 words = words.child(
                     text(i18n::fill(tr("Member since {}"), &[since]))
@@ -258,7 +261,11 @@ fn relations(w: &Window, profile: &Profile, mut details: El) -> El {
                 .px(8.0)
                 .py(6.0)
                 .radius(6.0)
+                .gap(8.0)
+                .items_center()
                 .fill(look.raised)
+                .help(service_name(&conn.kind))
+                .child(services::tile(&conn.kind, 24.0))
                 .child(words);
             if let Some(url) = conn.url.clone() {
                 item = item

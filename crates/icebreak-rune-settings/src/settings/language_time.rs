@@ -6,14 +6,18 @@ use icebreak_text::{
     clock::{self, DateFormat},
     i18n::{Language, later, tr},
 };
-use rune::{El, col, row, text};
+use rune::{El, col};
 
 use super::{
     catalog::{Card, Key},
     desktop::flag_switch,
     form,
 };
-use icebreak_rune_kit::{look::type_, prefs::Prefs, window::Window};
+use icebreak_rune_kit::{
+    prefs::Prefs,
+    segments::{self, Segment},
+    window::Window,
+};
 
 const DATE_FORMATS: [&str; 3] = [
     later("Day/Month/Year"),
@@ -40,50 +44,20 @@ pub(super) fn apply_clock(prefs: &Prefs) {
 }
 
 pub(super) fn page(w: &Window) -> El {
-    let look = &w.look;
     let current = w.prefs.interface_language.as_deref();
-    let mut languages = row().w_full().gap(6.0).flex_wrap().child(
-        row()
-            .key("settings/lang/default")
-            .role("button")
-            .label(tr("System language"))
-            .focusable(true)
-            .px(10.0)
-            .py(5.0)
-            .radius(6.0)
-            .fill(if current.is_none() {
-                look.active
-            } else {
-                look.chat
-            })
-            .hover(look.hover)
-            .on_press(|w: &mut Window| w.prefs.set_language(None))
-            .child(
-                text(tr("System language"))
-                    .font(type_::ROW)
-                    .color(look.text),
-            ),
-    );
-    for lang in Language::offered() {
-        let selected = current == Some(lang.code());
-        languages = languages.child(
-            row()
-                .key(format!("settings/lang/{}", lang.code()))
-                .role("button")
-                .label(lang.name())
-                .focusable(true)
-                .px(10.0)
-                .py(5.0)
-                .radius(6.0)
-                .fill(if selected { look.active } else { look.chat })
-                .hover(look.hover)
-                .on_press(move |w: &mut Window| {
-                    w.prefs.set_language(Some(lang));
-                    apply_clock(&w.prefs);
-                })
-                .child(text(lang.name()).font(type_::ROW).color(look.text)),
-        );
-    }
+    let mut choices = vec![(None, "default", tr("System language"))];
+    choices.extend(Language::offered().map(|lang| (Some(lang), lang.code(), lang.name())));
+    let segments: Vec<Segment> = choices
+        .iter()
+        .map(|(lang, code, name)| {
+            let chosen = current == lang.map(|lang| lang.code());
+            Segment::new(format!("settings/lang/{code}"), *name, chosen)
+        })
+        .collect();
+    let languages = segments::bar(&w.look, segments, move |w, at| {
+        w.prefs.set_language(choices[at].0);
+        apply_clock(&w.prefs);
+    });
     let language = vec![form::setting_below(
         w,
         "settings/language",
@@ -125,7 +99,7 @@ pub(super) fn page(w: &Window) -> El {
             "settings/date-format",
             Key::DateFormat,
             None,
-            Some(form::choice(
+            Some(form::choice_wide(
                 w,
                 "settings/date-format",
                 &dates,

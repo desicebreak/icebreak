@@ -9,7 +9,7 @@ pub(super) fn navigation(w: &Window) -> El {
     let state = w.client.state();
     let look = &w.look;
     let screen = state
-        .selected
+        .chosen()
         .is_none()
         .then_some(state.dm_screen)
         .flatten();

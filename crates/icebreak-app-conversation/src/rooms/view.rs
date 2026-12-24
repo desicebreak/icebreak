@@ -159,6 +159,10 @@ impl RoomsViewActions for Application {
         {
             self.state.navigation = Navigation::DirectMessages;
         }
+        // The conversation on its way takes over from what shows.
+        if self.state.opening.is_some() {
+            return vec![];
+        }
         // A screen of the DM list stands in for a conversation, as Browse
         // Channels does for a server's.
         if self.state.dm_screen.is_some() && self.state.navigation == Navigation::DirectMessages {
@@ -183,10 +187,15 @@ impl RoomsViewActions for Application {
     }
 
     fn open_dm_screen(&mut self, screen: DmScreen) -> Vec<Effect> {
-        if self.state.dm_screen == Some(screen)
-            || self.state.navigation != Navigation::DirectMessages
-        {
+        if self.state.navigation != Navigation::DirectMessages {
             return vec![];
+        }
+        if self.state.dm_screen == Some(screen) {
+            // A conversation was on its way in its place.
+            return match self.state.opening {
+                Some(_) => self.leave_opening(HistoryPlace::Dm(screen)),
+                None => vec![],
+            };
         }
         let open = self.state.dm_screen.is_some();
         // The add-friend page is part of the friends screen.

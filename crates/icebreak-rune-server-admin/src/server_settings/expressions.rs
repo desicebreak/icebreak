@@ -192,6 +192,7 @@ fn emoji_row(w: &Window, look: &Look, item: &ServerEmoji, rules: &ExpressionRule
                     .color(look.text)
                     .grow(1.0)
                     .h(32.0)
+                    .align_y(rune::Align::Center)
                     .px(8.0)
                     .radius(4.0)
                     .fill(look.field)

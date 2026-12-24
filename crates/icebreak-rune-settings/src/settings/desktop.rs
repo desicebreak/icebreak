@@ -112,7 +112,9 @@ pub(super) fn notifications_page(w: &Window) -> El {
     if cfg!(windows) {
         rows.push(flag_switch(w, "settings/flash-taskbar", Key::FlashTaskbar));
     }
-    form::card(w, Card::Notifications, rows)
+    col()
+        .w_full()
+        .child(form::card(w, Card::Notifications, rows))
 }
 
 /// A phone's background connection, and what its alerts can and can't do.

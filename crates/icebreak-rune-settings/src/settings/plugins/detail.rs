@@ -15,6 +15,7 @@ use rune::{El, col, el, row, text, text_input};
 use super::status_color;
 use icebreak_rune_kit::{
     look::{Look, type_},
+    segments::{self, Segment},
     widgets::{Kind, line, small_button},
     window::Window,
 };
@@ -369,31 +370,27 @@ fn render_setting(w: &Window, plugin: &Installed, setting: &Setting, enabled: bo
                 Some(Value::Text(s)) => s.as_str(),
                 _ => default.as_str(),
             };
-            let mut choices = row().gap(4.0).items_center();
-            for opt in options {
-                let active = current == opt.value;
-                let p = plugin_id.clone();
-                let k = key.clone();
-                let v = opt.value.clone();
-                choices = choices.child(small_button(
-                    look,
+            let segments = options.iter().map(|opt| {
+                Segment::new(
                     format!("settings/plugins/s/{plugin_id}/{key}/{}", opt.value),
                     &opt.label,
-                    if active { Kind::Primary } else { Kind::Plain },
-                    move |w| {
-                        if enabled {
-                            w.plugin_request(Request::Setting {
-                                plugin: p.clone(),
-                                edit: Edit::Set {
-                                    key: k.clone(),
-                                    value: SettingInput::Text(v.clone()),
-                                },
-                            });
-                        }
-                    },
-                ));
-            }
-            choices
+                    current == opt.value,
+                )
+            });
+            let values: std::rc::Rc<[String]> =
+                options.iter().map(|opt| opt.value.clone()).collect();
+            let (p, k) = (plugin_id.clone(), key.clone());
+            segments::bar(look, segments, move |w, at| {
+                if enabled {
+                    w.plugin_request(Request::Setting {
+                        plugin: p.clone(),
+                        edit: Edit::Set {
+                            key: k.clone(),
+                            value: SettingInput::Text(values[at].clone()),
+                        },
+                    });
+                }
+            })
         }
         SettingKind::Widget => {
             if let Some(tree) = plugin.settings.widgets.get(&key) {
@@ -438,6 +435,7 @@ fn render_setting(w: &Window, plugin: &Installed, setting: &Setting, enabled: bo
                         .placeholder(current.clone(), look.faint)
                         .w(180.0)
                         .h(30.0)
+                        .align_y(rune::Align::Center)
                         .px(8.0)
                         .radius(6.0)
                         .color(look.text)

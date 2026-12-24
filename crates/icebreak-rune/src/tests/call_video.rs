@@ -145,9 +145,22 @@ fn voice_settings_lists_cameras_preview_card_and_refresh_button() {
     rt.invalidate();
     rt.frame(1.0 / 60.0);
 
+    assert!(
+        rt.find("settings/mic/mic-1").is_none(),
+        "a field each, closed"
+    );
+    // One list is open at a time, and choosing closes it.
+    press(&mut rt, "settings/microphone/field");
     assert!(rt.find("settings/mic/mic-1").is_some());
-    assert!(rt.find("settings/speaker/spk-1").is_some());
-    assert!(rt.find("settings/camera/cam-1").is_some());
+    press(&mut rt, "settings/speakers/field");
+    assert!(rt.find("settings/mic/mic-1").is_none());
+    press(&mut rt, "settings/speaker/spk-1");
+    assert!(rt.find("settings/speaker/spk-1").is_none());
+    // The camera's is below the page's fold.
+    assert!(rt.find("settings/camera/field").is_some());
+    rt.state.areas.settings.device_open = Some("camera");
+    rt.invalidate();
+    rt.frame(1.0 / 60.0);
     assert!(rt.find("settings/camera-preview").is_some());
     assert!(rt.find("settings/refresh-devices").is_some());
     press(&mut rt, "settings/camera/cam-1");

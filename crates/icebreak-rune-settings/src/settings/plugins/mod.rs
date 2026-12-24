@@ -13,7 +13,8 @@ use rune::{El, col, el, row, text, text_input};
 
 use icebreak_rune_kit::{
     look::{Look, type_},
-    widgets::{Kind, line, small_button},
+    sheet,
+    widgets::{Kind, small_button},
     window::Window,
 };
 
@@ -37,10 +38,10 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
     }
 
     let look = &w.look;
-    let mut out = col().w_full().gap(12.0);
+    let mut top = sheet::over();
 
     if let Some(banner) = helper_banner(look, &view.helper) {
-        out = out.child(banner);
+        top = top.child(banner);
     }
 
     let updatable = view.installed.iter().filter(|p| p.update.is_some()).count();
@@ -85,9 +86,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         Kind::Plain,
         |w| w.refresh_plugin_page(),
     ));
-    out = out.child(actions);
-
-    out = out.child(
+    top = top.child(actions).child(
         text_input(&w.plugins_ui.search, type_::ROW)
             .key("settings/plugins/search")
             .label(tr("Search plugins"))
@@ -95,11 +94,13 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
             .color(look.text)
             .w_full()
             .h(36.0)
+            .align_y(rune::Align::Center)
             .px(10.0)
             .radius(6.0)
             .fill(look.field)
             .on_edit(|w: &mut Window| &mut w.plugins_ui.search),
     );
+    let mut out = col().w_full().gap(12.0).child(top);
 
     let query = w.plugins_ui.search.text.trim().to_ascii_lowercase();
     let shown: Vec<&Installed> = view
@@ -134,7 +135,7 @@ pub(in crate::settings) fn plugins_page(w: &Window) -> El {
         out = out.child(list);
     }
 
-    out = out.child(line(look)).child(super::toggle_row(
+    out = out.child(super::toggle_row(
         w,
         "settings/plugins/powerful",
         tr("Allow powerful plugin capabilities"),

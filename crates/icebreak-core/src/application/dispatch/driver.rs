@@ -10,9 +10,23 @@ use icebreak_app_state::state::prelude::*;
 pub trait DriverActions {
     fn drive(&mut self, action: Action) -> Vec<Effect>;
     fn drive_event(&mut self, event: Event) -> Vec<Effect>;
+    /// Shows a conversation on its way once it can, with what came of it
+    /// meanwhile.
+    fn open_ready(&mut self) -> Vec<Effect>;
 }
 
 impl DriverActions for Application {
+    fn open_ready(&mut self) -> Vec<Effect> {
+        let mut effects = self.settle_opening();
+        while !self.opened.is_empty() {
+            for event in std::mem::take(&mut self.opened) {
+                effects.extend(self.apply_event(event));
+            }
+            effects.extend(self.settle_opening());
+        }
+        effects
+    }
+
     fn drive(&mut self, action: Action) -> Vec<Effect> {
         // Scrolling the member list shows nothing new by itself.
         if matches!(action, Action::MemberRowsInView { .. }) {
@@ -24,6 +38,7 @@ impl DriverActions for Application {
             Action::SetDraft(_) | Action::SetEditText(_) | Action::MentionQuery(_)
         );
         let mut effects = self.dispatch_action(action);
+        effects.extend(self.open_ready());
         #[cfg(feature = "plugins")]
         self.plugins_sync_world();
         #[cfg(feature = "plugins")]
@@ -39,7 +54,11 @@ impl DriverActions for Application {
     }
 
     fn drive_event(&mut self, event: Event) -> Vec<Effect> {
-        let mut effects = self.apply_event(event);
+        let mut effects = match self.hold_for_opening(event) {
+            Some(event) => self.apply_event(event),
+            None => vec![],
+        };
+        effects.extend(self.open_ready());
         // What a plugin's reads answer from follows the application's own
         // state, whether or not anything subscribed to an event.
         #[cfg(feature = "plugins")]

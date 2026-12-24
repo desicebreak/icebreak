@@ -147,7 +147,7 @@ pub(super) fn sounds_page(w: &Window) -> El {
             Key::SoundSet,
             None,
             Some(
-                form::choice(w, "settings/sound-set", &options, set, |w, at| {
+                form::choice_wide(w, "settings/sound-set", &options, set, |w, at| {
                     w.prefs.set_sound_set(SoundSet::ALL[at]);
                     w.play(Sound::Message, 1.0);
                 })

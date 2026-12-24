@@ -27,6 +27,7 @@ use icebreak_rune_plugins_ui::look::{Part, Sized};
 
 pub(crate) mod category;
 mod direct;
+mod voice_people;
 
 pub const WIDTH: f32 = 304.0;
 pub(super) const ROW: f32 = 34.0;
@@ -116,6 +117,7 @@ pub fn view(w: &Window) -> El {
             row_h,
             |w: &Window, index| match w.lists.rows.get(index) {
                 Some(Row::Room(room)) => room.id.as_str().into(),
+                Some(Row::Person(room, id)) => format!("person/{}/{id}", room.id).into(),
                 Some(Row::Heading(heading)) => format!("heading/{heading}").into(),
                 Some(Row::Category(_, id)) => format!("category/{id}").into(),
                 Some(Row::Empty(_)) => "empty".into(),
@@ -128,6 +130,7 @@ pub fn view(w: &Window) -> El {
                     super::arrange::arm(w, category::heading(w, heading, id, row_h + 6.0), index)
                 }
                 Some(Row::Room(room)) => room_row(w, room, index),
+                Some(Row::Person(room, id)) => voice_people::row_of(w, room, id),
                 Some(Row::Empty(words)) => empty_row(&w.look, words, row_h),
                 Some(Row::VoiceToggle(open)) => voice_toggle(w, *open),
                 None => el(),
@@ -205,7 +208,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     let look = &w.look;
     let row_h = row_height(w);
     let state = w.client.state();
-    let open = state.selected.as_deref() == Some(room.id.as_str());
+    let open = state.chosen() == Some(room.id.as_str());
     let (posts, post_mentions) = if room.forum {
         w.lists
             .forum_counts

@@ -213,7 +213,7 @@ fn server_rows(
             }
             if query.is_empty()
                 && id.is_some_and(|id| state.folded_categories.contains(id))
-                && state.selected.as_deref() != Some(&room.id)
+                && state.chosen() != Some(&room.id)
                 && !forum_counts.contains_key(&room.id)
                 && room.unread == 0
                 && room.mentions == 0
@@ -224,6 +224,7 @@ fn server_rows(
             }
         }
         rows.push(Row::Room(Arc::clone(room)));
+        push_people(state, room, rows);
     }
     if all_pinned {
         movable.start = rows.len();
@@ -251,10 +252,36 @@ fn server_rows(
             rows.push(Row::Heading(room.category.to_uppercase()));
         }
         rows.push(Row::Room(Arc::clone(room)));
+        push_people(state, room, rows);
     }
     // A search shows them all, with no button to fold them.
     if query.is_empty() {
         rows.push(Row::VoiceToggle(voice_open));
     }
     movable
+}
+
+/// The rows of who is in the voice channel `room`, under its own. In the call
+/// this account is in they stand in the call's order, itself first, and a
+/// caller the network hasn't listed yet shows too.
+fn push_people(state: &AppState, room: &Arc<ChatRoom>, rows: &mut Vec<Row>) {
+    if !room.voice {
+        return;
+    }
+    let mut push = |id: &str| rows.push(Row::Person(Arc::clone(room), id.to_owned()));
+    let voice = &state.voice;
+    let callers = if voice.active() && voice.room.as_deref() == Some(room.id.as_str()) {
+        voice.participants.as_slice()
+    } else {
+        &[]
+    };
+    for caller in callers {
+        let listed = room.people.iter().find(|person| caller.is(&person.id));
+        push(listed.map_or(&caller.person, |person| &person.id));
+    }
+    for person in &room.people {
+        if !callers.iter().any(|caller| caller.is(&person.id)) {
+            push(&person.id);
+        }
+    }
 }

@@ -16,9 +16,6 @@ const LEVEL: WakeKey = WakeKey::new(0x6361_6c6c_6c76);
 pub fn escape(w: &mut Window, layer: Layer) -> bool {
     match layer {
         Layer::Menu => {
-            if call::popups::person::escape(w) {
-                return true;
-            }
             if w.areas.calls.popup.is_some() {
                 // Escape closes a setting's choices before the menu.
                 if !call::popups::share::close_side(w) {
@@ -81,7 +78,6 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         out.push(card);
     }
     call::popups::overlay(w, out);
-    call::popups::person::overlay(w, out);
     call::roster::overlay(w, out);
     call::corner::overlay(w, out);
     if let Some(full) = call::stage_view::full_overlay(w) {

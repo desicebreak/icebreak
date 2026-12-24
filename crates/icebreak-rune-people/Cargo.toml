@@ -16,14 +16,17 @@ doctest = false
 [features]
 default = ["plugins"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
-plugins = ["icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-state/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins"]
+plugins = ["icebreak-app-account/plugins", "icebreak-app-admin/plugins", "icebreak-app-conversation/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-protocol/plugins", "icebreak-themes/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
 testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing"]
 
 [dependencies]
 icebreak-app-account = { path = "../icebreak-app-account" }
 icebreak-app-admin = { path = "../icebreak-app-admin" }
+icebreak-app-conversation = { path = "../icebreak-app-conversation" }
 icebreak-app-state = { path = "../icebreak-app-state" }
+# Who is muted here, for the boxes of someone's menu in a call.
+icebreak-audio = { path = "../icebreak-audio" }
 icebreak-discord-proto = { path = "../icebreak-discord-proto" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-protocol = { path = "../icebreak-protocol" }

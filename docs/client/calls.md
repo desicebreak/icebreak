@@ -137,20 +137,22 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
 - The soundboard lists the server's sounds and the defaults in rows of
   three, each played on a click, previewed from its speaker under the
   pointer and starred as a favourite.
-- Right-click a participant to adjust User volume or mute their voice.
+- Right-click a participant, on the stage, in the dock or under the channel
+  in the sidebar, for their menu with User volume over it, and to mute their voice.
   Disable Video replaces their camera with their avatar and leaves their
   screen share alone. Icebreak remembers this choice per person across
   restarts. On Discord it requests zero camera quality. On Matrix it asks
   LiveKit to pause camera delivery and keeps the subscription for quick resume.
-  In a Discord server, Profile and Message come first. Mute Soundboard
+  Their own menu's rows (Profile, Mention, Message, the friend choices and
+  the rest) are with them, in Discord's order. Mute Soundboard
   silences their soundboard separately. Move to lists available channels.
   Server mute, Server deafen and Disconnect appear directly below when
   permitted. Your own menu offers mute and deafen.
 - Right-click a stream to watch it, stop watching or pop it out. Your
   own stream offers Stop sharing and Stream Quality. Someone else's
   stream puts Stream volume first, then User volume for their voice.
-  Each slider sits above
-  its mute control in the same menu, including in pop-outs. Mute Stream
+  Stream volume sits above
+  its mute control in the same menu. Mute Stream
   appears while watching and affects only that stream. Icebreak remembers
   mutes and volumes per person. Both sliders run from 0% to 400% with
   100% in the middle. Drag a slider to hear changes and release
@@ -165,7 +167,7 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   ellipsis (the dock test checks it); with Voice & video's switch on
   (`dock_people`, off by default), who else is in the call, up to eight rows
   then "and N more", each a click from their card and a right click from
-  their voice menu (Icebreak's own list, not Discord's; see
+  their menu (the list is Icebreak's own, not Discord's; see
   `docs/discord/voice.md`); while sharing its state with a stop; one line
   of equal icon buttons, the soundboard, camera, Go Live and streamer mode
   (an eye, lit while it's on), each saying what it does as its tip; an

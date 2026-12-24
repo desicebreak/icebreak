@@ -270,10 +270,11 @@ impl Window {
     }
 
     /// A press that opens a conversation or the screen beside it pushes the
-    /// Conversation page. Called before the action reaches the core.
-    pub fn mobile_enter(&mut self, action: &Action) {
+    /// Conversation page, once the conversation shows. Called before the
+    /// action reaches the core.
+    pub fn mobile_enters(&self, action: &Action) -> bool {
         let state = self.client.state();
-        let enters = match action {
+        match action {
             Action::SelectRoom(_)
             | Action::Open(_)
             | Action::OpenChat(_)
@@ -287,9 +288,18 @@ impl Window {
             | Action::Overlay(OverlayAction::OpenOnboarding { .. }) => true,
             Action::SwitchTo(id) => state.rooms.iter().any(|room| room.id == *id),
             _ => false,
-        };
-        if enters {
-            self.mobile.pane = Pane::Conversation;
+        }
+    }
+
+    /// Pushes the Conversation page for a press that enters it, or notes the
+    /// conversation on its way, for [`Self::mobile_sync`] to push its page.
+    pub fn mobile_enter(&mut self) {
+        match &self.client.state().opening {
+            Some(opening) => self.mobile.entering = Some(opening.room.clone()),
+            None => {
+                self.mobile.entering = None;
+                self.mobile.pane = Pane::Conversation;
+            }
         }
     }
 
@@ -307,6 +317,16 @@ impl Window {
             return false;
         }
         let before = (self.mobile.pane, self.mobile.more_open, self.mobile.detail);
+        // Another conversation chosen since, or a screen, isn't entered.
+        let entered = self.mobile.entering.take_if(|entering| {
+            state
+                .opening
+                .as_ref()
+                .is_none_or(|opening| opening.room != *entering)
+        });
+        if entered.is_some() && entered == state.selected {
+            self.mobile.pane = Pane::Conversation;
+        }
         if !layout.compact {
             self.mobile.pane = Pane::Conversation;
         }

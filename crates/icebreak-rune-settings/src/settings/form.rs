@@ -13,6 +13,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     look::type_,
+    segments::{self, Segment},
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -338,7 +339,7 @@ pub(super) fn stepper(
         ))
 }
 
-/// One of a few, side by side, `current` lit: `id/0`, `id/1`, ….
+/// One of a few, side by side in one card, `current` lit: `id/0`, `id/1`, ….
 pub(super) fn choice(
     w: &Window,
     id: &str,
@@ -346,23 +347,25 @@ pub(super) fn choice(
     current: Option<usize>,
     pick: impl Fn(&mut Window, usize) + Clone + 'static,
 ) -> El {
-    let look = &w.look;
-    let mut out = row().gap(4.0).items_center();
-    for (at, option) in options.iter().enumerate() {
-        let pick = pick.clone();
-        out = out.child(small_button(
-            look,
-            format!("{id}/{at}"),
-            *option,
-            if current == Some(at) {
-                Kind::Primary
-            } else {
-                Kind::Plain
-            },
-            move |w| pick(w, at),
-        ));
-    }
-    out
+    segments::bar(&w.look, choices(id, options, current), pick)
+}
+
+/// A [`choice`] on a line of its own, its options sharing the width.
+pub(super) fn choice_wide(
+    w: &Window,
+    id: &str,
+    options: &[&str],
+    current: Option<usize>,
+    pick: impl Fn(&mut Window, usize) + Clone + 'static,
+) -> El {
+    segments::wide(&w.look, choices(id, options, current), pick)
+}
+
+fn choices(id: &str, options: &[&str], current: Option<usize>) -> impl Iterator<Item = Segment> {
+    options
+        .iter()
+        .enumerate()
+        .map(move |(at, option)| Segment::new(format!("{id}/{at}"), *option, current == Some(at)))
 }
 
 /// A line of text between rows: what a setting leaves out, or why.

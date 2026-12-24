@@ -27,6 +27,30 @@ pub(super) fn set_show_idle(w: &mut Window, on: bool) {
     w.prefs.put("show_idle", &on);
 }
 
+/// The accounts of a list that show: the first few, or all once See more was
+/// pressed.
+fn shown(list: &[Blocked], open: bool) -> &[Blocked] {
+    &list[..if open {
+        list.len()
+    } else {
+        STEP.min(list.len())
+    }]
+}
+
+/// Has the pictures of the blocked and ignored accounts that show loaded.
+pub(super) fn sync(w: &mut Window) {
+    if !w.settings.open || w.settings.section != super::Section::Discord {
+        return;
+    }
+    let ui = &w.areas.settings;
+    let discord = w.client.state().discord();
+    let people = shown(&discord.blocked, ui.blocked_open)
+        .iter()
+        .chain(shown(&discord.ignored_list, ui.ignored_open));
+    let pictures = w.missing(people.filter_map(|person| person.avatar.as_deref()));
+    w.load(pictures);
+}
+
 pub(super) fn page(w: &Window) -> El {
     let look = &w.look;
     if !linked(w) {
@@ -143,7 +167,8 @@ fn people(
 ) -> El {
     let look = &w.look;
     let count = list.len();
-    let shown = if open { count } else { STEP.min(count) };
+    let people = shown(list, open);
+    let shown = people.len();
     let mut out = col()
         .key(format!("settings/{which}"))
         .w_full()
@@ -154,7 +179,7 @@ fn people(
                 .font(type_::SMALL)
                 .color(look.secondary),
         );
-    for person in &list[..shown] {
+    for person in people {
         let id = person.id.clone();
         let mut names = col().grow(1.0).min_w(0.0).child(
             text(&person.name)

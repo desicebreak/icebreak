@@ -16,9 +16,9 @@ doctest = false
 [features]
 default = ["plugins"]
 # The plugin system's screens, slots, overlays, toasts, and keybinds.
-plugins = ["icebreak-app-admin/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-plugins-ui/plugins"]
+plugins = ["icebreak-app-admin/plugins", "icebreak-app-state/plugins", "icebreak-audio/plugins", "icebreak-rune-kit/plugins", "icebreak-rune-people/plugins", "icebreak-rune-plugins-ui/plugins"]
 # The headless tests lay the window out without a title bar, as the kit's do.
-testing = ["icebreak-rune-kit/testing", "icebreak-rune-plugins-ui/testing"]
+testing = ["icebreak-rune-kit/testing", "icebreak-rune-people/testing", "icebreak-rune-plugins-ui/testing"]
 
 [dependencies]
 icebreak-app-admin = { path = "../icebreak-app-admin" }
@@ -35,6 +35,7 @@ icebreak-text = { path = "../icebreak-text" }
 # Cargo takes the union.
 rune = { git = "https://github.com/anomalyco/rune", rev = "158edb00bcd15de5f28a074ae723ea326960504d", default-features = false }
 icebreak-rune-kit = { path = "../icebreak-rune-kit", default-features = false }
+icebreak-rune-people = { path = "../icebreak-rune-people", default-features = false }
 icebreak-rune-plugins-ui = { path = "../icebreak-rune-plugins-ui", default-features = false }
 # What the window draws with, for video on the GPU (`call_video.rs`).
 icebreak-media-hw = { path = "../icebreak-media-hw" }

@@ -68,6 +68,13 @@ pub struct Participant {
     pub avatar: Option<String>,
 }
 
+impl Participant {
+    /// Whether `user` names them, as the call or their network does.
+    pub fn is(&self, user: &str) -> bool {
+        self.person == user || self.id == user
+    }
+}
+
 /// Sharing this account's screen in the call.
 #[derive(Clone, Debug)]
 pub struct Sharing {

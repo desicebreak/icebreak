@@ -5,9 +5,11 @@ use crate::*;
 use icebreak_app_state::state::rooms::MenuChoice;
 use icebreak_model::chat::Muting;
 
+mod opening;
 mod people;
 mod view;
 
+pub use opening::RoomsOpeningActions;
 pub use people::RoomsPeopleActions;
 pub use view::RoomsViewActions;
 #[doc(hidden)]
@@ -77,9 +79,12 @@ impl RoomsActions for Application {
         } else {
             self.restore_selection()
         };
-        self.state.dm_screen = friends.then_some(DmScreen::Friends);
-        self.state.add_friend = None;
-        self.state.browse = None;
+        // The screen on show stays until the conversation takes its place.
+        if self.state.opening.is_none() {
+            self.state.dm_screen = friends.then_some(DmScreen::Friends);
+            self.state.add_friend = None;
+            self.state.browse = None;
+        }
         self.state.onboarding = None;
         if let Navigation::Server(id) = self.state.navigation.clone() {
             effects.extend(self.maybe_open_onboarding(&id));
@@ -100,9 +105,9 @@ impl RoomsActions for Application {
                 .find(|server| server.channels.contains(&id))
                 .map(|server| Navigation::Server(server.id.clone()))
         };
-        // It shows at once, as Discord's client goes straight to a link's
-        // channel: the conversation last open there doesn't show on the
-        // way, so a forum there isn't read. Showing it notes the history.
+        // As Discord's client goes straight to a link's channel, the
+        // conversation last open there doesn't show on the way, so a forum
+        // there isn't read. Choosing it notes the history.
         if let Some(navigation) = navigation {
             self.state.navigation = navigation;
         }
@@ -211,6 +216,11 @@ trait RoomsHelpers {
     /// Selects a room; with `chat`, a voice channel shows its chat rather
     /// than its call.
     fn select_showing(&mut self, id: String, chat: bool) -> Vec<Effect>;
+    /// The same at once, whether or not its messages are here.
+    fn show_now(&mut self, id: String, chat: bool) -> Vec<Effect>;
+    /// Where the "New" divider of a room about to show goes, from before
+    /// showing it reads it.
+    fn marker_of(&self, room: &ChatRoom) -> Option<String>;
     fn show_room(&mut self, id: String, chat: bool) -> Vec<Effect>;
     fn close_room(&mut self) -> Vec<Effect>;
     /// Matrix says who types only in the open room, and closing it ends
@@ -238,6 +248,19 @@ impl RoomsHelpers for Application {
     }
 
     fn select_showing(&mut self, id: String, chat: bool) -> Vec<Effect> {
+        match self.begin_opening(&id, chat) {
+            Some(effects) => effects,
+            None => self.show_now(id, chat),
+        }
+    }
+
+    fn marker_of(&self, room: &ChatRoom) -> Option<String> {
+        (room.unread > 0 || room.mentions > 0)
+            .then(|| room.last_read.clone())
+            .flatten()
+    }
+
+    fn show_now(&mut self, id: String, chat: bool) -> Vec<Effect> {
         // A thread beside the channel goes when another room shows. A room a
         // plugin shows beside stays, unless it's the one that shows.
         let changes = self.state.selected.as_ref() != Some(&id)
@@ -280,12 +303,10 @@ impl RoomsHelpers for Application {
         let voice_room = room.voice && !chat;
         let locked = room.locked;
         let forum = room.forum;
-        // Where the "New" divider goes, from before showing the room reads it.
-        let read_marker = (room.unread > 0 || room.mentions > 0)
-            .then(|| room.last_read.clone())
-            .flatten();
+        let read_marker = self.marker_of(room);
         // Messages after the last one read are new.
         let seen = room.last_read.clone();
+        self.state.opening = None;
         self.held_unread.take_if(|held| *held != id);
         // Where the history goes back to, before the room replaces a screen.
         if !self.state.nav_walking {
@@ -418,6 +439,7 @@ impl RoomsHelpers for Application {
 
     fn close_room(&mut self) -> Vec<Effect> {
         self.held_unread = None;
+        self.state.opening = None;
         let mut effects = self.close_threads();
         effects.extend(self.close_forum());
         effects.extend(self.drop_voice_recording());

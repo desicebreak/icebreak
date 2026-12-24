@@ -132,3 +132,27 @@ fn sending_a_message_brings_the_view_to_the_end() {
     let item = sent.item.clone();
     settled(&mut runtime, &item);
 }
+
+#[test]
+fn new_messages_that_all_fit_show_their_divider_and_never_the_bar() {
+    let mut runtime = long(6);
+    let state = &mut runtime.state.client.app.state;
+    state.caught_up = false;
+    state.first_unread = Some("m4".into());
+    state.unread_jump += 1;
+    state.reading = false;
+    runtime.frame(1.0 / 60.0);
+    let mut divider = None;
+    for _ in 0..30 {
+        runtime.frame(1.0 / 60.0);
+        assert!(runtime.find("timeline/unread").is_none(), "the bar flashed");
+        let at = runtime
+            .elements()
+            .iter()
+            .find(|e| e.key.as_deref() == Some("timeline/new"))
+            .expect("the divider stays")
+            .rect;
+        assert_eq!(*divider.get_or_insert(at), at, "the divider moved");
+    }
+    assert!(runtime.state.client.state().caught_up, "all read");
+}

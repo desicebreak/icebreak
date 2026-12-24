@@ -9,7 +9,11 @@ use rune::{El, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::inbox::InboxTab;
 use icebreak_rune_kit::widgets::{Kind, line, small_button};
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_rune_kit::{
+    look::type_,
+    segments::{self, Segment},
+    window::Window,
+};
 
 pub trait WindowInbox {
     fn toggle_inbox(&mut self);
@@ -93,44 +97,17 @@ pub fn panel(w: &Window) -> El {
                 w.close_inbox();
             },
         ));
-    let tabs = row()
-        .w_full()
-        .px(12.0)
-        .pb(8.0)
-        .gap(6.0)
-        .child(small_button(
-            look,
-            "inbox/tab-unreads",
-            tr("Unreads"),
-            if tab == InboxTab::Unreads {
-                Kind::Primary
-            } else {
-                Kind::Plain
-            },
-            |w| w.switch_inbox_tab(InboxTab::Unreads),
-        ))
-        .child(small_button(
-            look,
-            "inbox/tab-mentions",
-            tr("Mentions"),
-            if tab == InboxTab::Mentions {
-                Kind::Primary
-            } else {
-                Kind::Plain
-            },
-            |w| w.switch_inbox_tab(InboxTab::Mentions),
-        ))
-        .child(small_button(
-            look,
-            "inbox/tab-for-later",
-            tr("For Later"),
-            if tab == InboxTab::ForLater {
-                Kind::Primary
-            } else {
-                Kind::Plain
-            },
-            |w| w.switch_inbox_tab(InboxTab::ForLater),
-        ));
+    const TABS: [InboxTab; 3] = [InboxTab::Unreads, InboxTab::Mentions, InboxTab::ForLater];
+    let segment = |own: InboxTab, key: &str, label: &str| Segment::new(key, label, own == tab);
+    let tabs = row().w_full().px(12.0).pb(8.0).child(segments::wide(
+        look,
+        [
+            segment(TABS[0], "inbox/tab-unreads", tr("Unreads")),
+            segment(TABS[1], "inbox/tab-mentions", tr("Mentions")),
+            segment(TABS[2], "inbox/tab-for-later", tr("For Later")),
+        ],
+        |w, at| w.switch_inbox_tab(TABS[at]),
+    ));
 
     let body = match tab {
         InboxTab::Unreads => super::chrome::unreads::body(w),

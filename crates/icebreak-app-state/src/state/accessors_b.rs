@@ -9,13 +9,24 @@ impl AppState {
     /// What the main area shows: a screen of the DM list or Browse Channels
     /// in place of a conversation, or the conversation selected.
     pub fn place(&self) -> Option<HistoryPlace> {
-        if let Some(screen) = self.dm_screen {
+        if let Some(opening) = &self.opening {
+            Some(HistoryPlace::Room(opening.room.clone()))
+        } else if let Some(screen) = self.dm_screen {
             Some(HistoryPlace::Dm(screen))
         } else if let Some(browse) = &self.browse {
             Some(HistoryPlace::Browse(browse.server.clone()))
         } else {
             self.selected.clone().map(HistoryPlace::Room)
         }
+    }
+
+    /// The conversation chosen last, which the lists mark at once: the one on
+    /// its way, or the one on screen.
+    pub fn chosen(&self) -> Option<&str> {
+        self.opening
+            .as_ref()
+            .map(|opening| opening.room.as_str())
+            .or(self.selected.as_deref())
     }
 
     /// Whether a place can be shown again: its conversation is still there,
@@ -89,7 +100,7 @@ impl AppState {
     /// hide them: the open one stays, and so does one that mentions this
     /// account, whose count the server shows on the rail.
     pub fn hidden_muted(&self, room: &ChatRoom) -> bool {
-        room.muted && room.mentions == 0 && self.selected.as_ref() != Some(&room.id)
+        room.muted && room.mentions == 0 && self.chosen() != Some(room.id.as_str())
     }
 
     /// The rooms [`Self::in_scope`], in order, but for the muted channels a

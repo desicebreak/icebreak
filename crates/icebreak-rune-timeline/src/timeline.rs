@@ -63,8 +63,7 @@ pub fn view(w: &Window) -> El {
                                     && icebreak_text::clock::date(prev.timestamp)
                                         != icebreak_text::clock::date(message.timestamp)
                             });
-                        let unread = !state.caught_up
-                            && state.first_unread.as_deref() == Some(message.item.as_str());
+                        let unread = state.first_unread.as_deref() == Some(message.item.as_str());
                         let joined =
                             !day && !unread && before.is_some_and(|prev| joins(prev, message));
                         let content = message_row(w, message, joined, day || unread);
@@ -108,17 +107,18 @@ pub fn view(w: &Window) -> El {
     }
     let timeline = timeline_place::follow(timeline.child(el().h(8.0)));
     let timeline = super::message_keys::follow_press(w, timeline);
-    let Some(bar) = timeline_edges::unread_bar(w) else {
-        return timeline;
-    };
-    // Over the messages, whose place it doesn't move as it comes and goes.
-    col()
+    // The bar is over the messages, which stay where they are as it comes and
+    // goes.
+    let view = col()
         .key("timeline/under-bar")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .child(timeline)
-        .child(bar.pin(Some(0.0), Some(0.0), Some(0.0), None))
+        .child(timeline);
+    match timeline_edges::unread_bar(w) {
+        Some(bar) => view.child(bar.pin(Some(0.0), Some(0.0), Some(0.0), None)),
+        None => view,
+    }
 }
 
 /// Whether `message` sits under `before` without its sender's name again.

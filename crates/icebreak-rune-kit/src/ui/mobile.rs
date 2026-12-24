@@ -32,6 +32,9 @@ const TOUCH: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 pub struct Mobile {
     pub pane: Pane,
+    /// The conversation a press chose, whose page is pushed once its
+    /// messages came.
+    pub entering: Option<String>,
     /// Whether this is a touch screen: a phone or a tablet. A test sets it
     /// to draw as one.
     pub touch: bool,
@@ -53,6 +56,7 @@ impl Default for Mobile {
     fn default() -> Self {
         Self {
             pane: Pane::default(),
+            entering: None,
             touch: TOUCH,
             swipe: Default::default(),
             more_open: false,

@@ -15,6 +15,7 @@ use super::{form, toggle_row};
 use crate::keybinds::Target;
 use icebreak_rune_kit::{
     look::type_,
+    segments::{self, Segment},
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -217,21 +218,21 @@ fn shortcut(w: &Window, label: &str, keys: &str) -> El {
 fn binding_card(w: &Window, binding: &Binding) -> El {
     let look = &w.look;
     let id = binding.id;
-    let mut actions = row().w_full().gap(6.0).flex_wrap();
-    for action in Action::OFFERED {
-        let chosen = binding.action == action;
-        actions = actions.child(small_button(
-            look,
-            format!("settings/keybind/{id}/{action:?}"),
-            tr(action.label()),
-            if chosen { Kind::Primary } else { Kind::Plain },
-            move |w: &mut Window| {
-                w.prefs
-                    .change_keybind(id, |binding| binding.action = action);
-                w.watch_keybinds();
-            },
-        ));
-    }
+    let actions = segments::bar(
+        look,
+        Action::OFFERED.into_iter().map(|action| {
+            Segment::new(
+                format!("settings/keybind/{id}/{action:?}"),
+                tr(action.label()),
+                binding.action == action,
+            )
+        }),
+        move |w, at| {
+            w.prefs
+                .change_keybind(id, |binding| binding.action = Action::OFFERED[at]);
+            w.watch_keybinds();
+        },
+    );
     col()
         .key(format!("settings/keybind/{id}"))
         .w_full()

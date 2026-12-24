@@ -8,14 +8,22 @@ use rune::{El, Icon, ScrollSpec, col, el, row, text};
 
 use crate::{
     look::{Look, type_},
+    mobile::{self, TAP},
     widgets::line,
     window::Window,
 };
 
 /// The sidebar's width.
 pub const SIDEBAR: f32 = 253.0;
-/// The widest a page's content is.
+/// The widest a column of a page's content is.
 pub const COLUMN: f32 = 696.0;
+/// The narrowest a column is where a page is spread over several, how many it
+/// takes at most, and the room between two.
+const NARROWEST: f32 = 520.0;
+const COLUMNS: usize = 2;
+const BETWEEN: f32 = 56.0;
+/// The room a page keeps at each side.
+const SIDE: f32 = 24.0;
 /// The card's margin from the window's edges.
 const MARGIN: f32 = 40.0;
 /// From the line under the page's head to the first title's row.
@@ -92,7 +100,8 @@ pub fn nav_row(
     )
 }
 
-/// The page's name with Close at its end, over a line.
+/// The page's name with Close at its end, over a line. On a phone, where the
+/// page is on its own, Back to the list of pages comes before it.
 pub fn head(
     w: &Window,
     title: &str,
@@ -101,14 +110,19 @@ pub fn head(
     close: fn(&mut Window),
 ) -> El {
     let look = &w.look;
+    let bar = if w.compact() {
+        row()
+            .h(TAP + 8.0)
+            .px(4.0)
+            .gap(4.0)
+            .child(mobile::back(w, "mobile/back"))
+    } else {
+        row().h(50.0).pl(20.0).pr(7.)
+    };
     col()
         .w_full()
         .child(
-            row()
-                .w_full()
-                .h(50.0)
-                .pl(20.0)
-                .pr(7.)
+            bar.w_full()
                 .items_center()
                 .child(
                     text(title.to_owned())
@@ -130,9 +144,138 @@ pub fn head(
         .child(line(look))
 }
 
+/// The most of the window's width the card takes: past what a sidebar and a
+/// page's columns fill, it would only be empty.
+const WIDEST: f32 =
+    SIDEBAR + COLUMNS as f32 * COLUMN + (COLUMNS - 1) as f32 * BETWEEN + 2.0 * SIDE + 1.0;
+
+fn card_width(w: &Window) -> f32 {
+    (w.mobile.layout().width - 2.0 * MARGIN).clamp(0.0, WIDEST)
+}
+
+/// How many columns `parts` parts of a page take on a card with `room` points
+/// for them: as many as fit, and no more than there are parts to fill.
+fn columns(room: f32, parts: usize) -> usize {
+    let fit = ((room + BETWEEN) / (NARROWEST + BETWEEN)) as usize;
+    fit.clamp(1, COLUMNS).min(parts.max(1))
+}
+
+/// How tall a part is next to the others, near enough to share them out: its
+/// lines of words, and a picture or a control as much again.
+fn weight(part: &El) -> usize {
+    1 + part.children.iter().map(weight).sum::<usize>()
+}
+
+/// Where each of `count` columns ends, so that `weights` keep their order,
+/// down one column and on at the top of the next, and the tallest is as short
+/// as can be.
+fn ends(weights: &[usize], count: usize) -> Vec<usize> {
+    let fits = |most: usize| {
+        let (mut ends, mut sum) = (vec![], 0);
+        for (at, weight) in weights.iter().enumerate() {
+            if sum > 0 && sum + weight > most {
+                ends.push(at);
+                sum = 0;
+            }
+            sum += weight;
+        }
+        ends.push(weights.len());
+        ends
+    };
+    let mut least = weights.iter().copied().max().unwrap_or(0);
+    let mut most = weights.iter().sum::<usize>().max(least);
+    while least < most {
+        let middle = (least + most) / 2;
+        if fits(middle).len() <= count {
+            most = middle;
+        } else {
+            least = middle + 1;
+        }
+    }
+    fits(least)
+}
+
+/// The key of what stays across a page's columns.
+const OVER: &str = "sheet/over";
+
+/// What a page has over its columns when it's spread, as its tabs or a
+/// search field: its first child.
+pub fn over() -> El {
+    col().key(OVER).w_full().gap(16.0)
+}
+
+/// [`page`], its `content`'s parts spread over as many columns as a wide
+/// window has room for, in order, in place of one down its middle.
+pub fn spread(w: &Window, key: &str, mut content: El) -> El {
+    if w.compact() {
+        return page(w, key, content);
+    }
+    let room = card_width(w) - SIDEBAR - 1.0 - 2.0 * SIDE;
+    let top = content
+        .children
+        .first()
+        .is_some_and(|first| first.key.as_deref() == Some(OVER))
+        .then(|| content.children.remove(0));
+    // A line of words stays with what it's about, under it.
+    let mut parts: Vec<Vec<El>> = vec![];
+    let mut lead = vec![];
+    for part in std::mem::take(&mut content.children) {
+        let leads = part.children.is_empty();
+        lead.push(part);
+        if !leads {
+            parts.push(std::mem::take(&mut lead));
+        }
+    }
+    match parts.last_mut() {
+        Some(last) => last.append(&mut lead),
+        None => parts.push(lead),
+    }
+    let count = columns(room, parts.len());
+    if count == 1 {
+        content.children = top.into_iter().chain(parts.into_iter().flatten()).collect();
+        return page(w, key, content);
+    }
+    let weights: Vec<usize> = parts
+        .iter()
+        .map(|part| part.iter().map(weight).sum())
+        .collect();
+    let ends = ends(&weights, count);
+    let width = ((room - (count - 1) as f32 * BETWEEN) / count as f32).min(COLUMN);
+    let mut parts = parts.into_iter();
+    let mut at = 0;
+    let mut across = row().gap(BETWEEN).items_start();
+    for end in ends {
+        across = across.child(
+            col()
+                .w(width)
+                .min_w(0.0)
+                .gap(16.0)
+                .children(parts.by_ref().take(end - at).flatten()),
+        );
+        at = end;
+    }
+    let wide = count as f32 * width + (count - 1) as f32 * BETWEEN;
+    let content = match top {
+        Some(top) => col().w_full().gap(32.0).child(top).child(across),
+        None => across,
+    };
+    framed(w, key, content, wide + 2.0 * SIDE)
+}
+
+/// [`page`] with room for `beside` next to its column, as a picture of what's
+/// set there.
+pub fn page_beside(w: &Window, key: &str, content: El, beside: f32) -> El {
+    framed(w, key, content, COLUMN + BETWEEN + beside + 2.0 * SIDE)
+}
+
 /// The open page's part of the card, scrolling under its head: `content`
 /// in one column, centred.
 pub fn page(w: &Window, key: &str, content: El) -> El {
+    framed(w, key, content, COLUMN + 32.0)
+}
+
+/// `content` scrolling under the page's head, centred, `widest` at most.
+fn framed(w: &Window, key: &str, content: El, widest: f32) -> El {
     col()
         .key(key.to_owned())
         .w_full()
@@ -146,8 +289,12 @@ pub fn page(w: &Window, key: &str, content: El) -> El {
         .child(
             col()
                 .w_full()
-                .max_w(COLUMN + 32.0)
-                .px(16.)
+                .max_w(widest)
+                .px(if w.compact() || widest <= COLUMN + 32.0 {
+                    16.
+                } else {
+                    SIDE
+                })
                 .pt(if w.compact() { 16. } else { TOP })
                 .pb(24.)
                 .gap(32.0)
@@ -172,7 +319,7 @@ pub fn card(w: &Window, key: &str, nav: El, right: El) -> El {
     let layout = w.mobile.layout();
     row()
         .key(key.to_owned())
-        .w((layout.width - 2.0 * MARGIN).max(0.0))
+        .w(card_width(w))
         .h((layout.height - 2.0 * MARGIN).max(0.0))
         .border(1.0, look.line)
         .radius(12.0)
@@ -193,4 +340,29 @@ pub fn backdrop(w: &Window, key: &str, card: El) -> El {
         .pb(w.areas.titlebar.height.get())
         .center()
         .child(card)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_page_takes_the_columns_its_room_and_parts_allow() {
+        // A laptop's window, a portrait monitor's, a wide one's and an
+        // ultrawide's.
+        assert_eq!(columns(700.0, 5), 1);
+        assert_eq!(columns(1200.0, 5), 2);
+        assert_eq!(columns(1448.0, 5), 2);
+        assert_eq!(columns(1448.0, 1), 1, "none is left empty");
+        assert_eq!(columns(5000.0, 9), COLUMNS);
+        assert_eq!(columns(300.0, 0), 1);
+    }
+
+    #[test]
+    fn columns_keep_the_parts_in_order_and_even() {
+        assert_eq!(ends(&[4, 4, 4, 4], 2), [2, 4]);
+        assert_eq!(ends(&[9, 1, 1, 1], 2), [1, 4]);
+        assert_eq!(ends(&[1, 1, 9], 2), [2, 3]);
+        assert_eq!(ends(&[3], 3), [1]);
+    }
 }

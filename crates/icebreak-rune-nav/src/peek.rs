@@ -23,8 +23,12 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How long the pointer stays on a row before its messages are asked for.
 const SETTLE: Duration = Duration::from_millis(120);
+/// How long it stays before the room loads ahead of a click: less than a
+/// person takes to press, and more than sweeping past takes.
+const WARM_AFTER: Duration = Duration::from_millis(60);
 const WAKE: WakeKey = WakeKey::new(0x0070_6565_6b00);
 const FOLLOW: WakeKey = WakeKey::new(0x0070_6565_6b01);
+const WARM: WakeKey = WakeKey::new(0x0070_6565_6b02);
 const WIDTH: f32 = 420.0;
 const RADIUS: f32 = 10.0;
 const HEAD: f32 = 44.0;
@@ -40,8 +44,8 @@ fn alt_only(mods: Mods) -> bool {
     mods.alt && !mods.ctrl && !mods.shift && !mods.logo
 }
 
-/// `item`, a sidebar room's row, hearing the pointer for peeking while the
-/// setting is on.
+/// `item`, a sidebar room's row, hearing the pointer: a room it rests on
+/// loads ahead of a click, and with the setting on it can be peeked at.
 pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
     let enabled = w.prefs.flag("peek_channels", false);
     // Row actions also use this pointer state with peeking off.
@@ -50,8 +54,11 @@ pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
         if over {
             peek.row = Some(id.to_string());
             peek.at = None;
+            peek.warm = Some((id.to_string(), tx.clock() + WARM_AFTER.as_secs_f64()));
+            tx.wake_after_key(WARM, WARM_AFTER);
         } else if peek.row.as_deref() == Some(id.as_ref()) {
             peek.row = None;
+            peek.warm = None;
         }
         if !enabled {
             return;
@@ -146,6 +153,15 @@ impl WindowPeek for Window {
 pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if std::mem::take(&mut w.areas.server_admin.peek.dirty) {
         w.peek_follow(tx);
+    }
+    if let Some((room, _)) = w
+        .areas
+        .server_admin
+        .peek
+        .warm
+        .take_if(|(_, due)| tx.clock() >= *due)
+    {
+        w.dispatch(Action::Prefetch(room));
     }
     let peek = &mut w.areas.server_admin.peek;
     if peek.wanted.is_none() && w.client.state().peek.is_none() {

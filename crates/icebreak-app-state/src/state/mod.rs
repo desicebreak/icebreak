@@ -33,6 +33,8 @@ mod misc;
 pub mod new_post;
 pub mod oauth;
 pub mod onboarding;
+pub mod opening;
+mod person_menu;
 pub mod place_search;
 pub mod places;
 #[cfg(feature = "plugins")]

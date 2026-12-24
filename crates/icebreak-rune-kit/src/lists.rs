@@ -3,7 +3,11 @@
 //! place opens, rather than on every frame. Rows share the core's rooms by
 //! `Arc`.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    hash::{Hash, Hasher},
+    sync::Arc,
+};
 
 use icebreak_app_state::{AppState, Navigation};
 use icebreak_model::chat::ChatRoom;
@@ -14,6 +18,8 @@ pub enum Row {
     /// A Discord category's heading, with its room id.
     Category(String, String),
     Room(Arc<ChatRoom>),
+    /// Someone in the voice channel above, by user id.
+    Person(Arc<ChatRoom>, String),
     /// What the list says when it has no rows.
     Empty(&'static str),
     /// Show All, or Hide Voice Channels while they all show.
@@ -27,6 +33,8 @@ pub struct Lists {
     categories_at: u64,
     selected: Option<String>,
     voice_room: Option<String>,
+    /// Who is in the call this account is in, whose rows follow the call.
+    callers: u64,
     /// The open place's rows, in order.
     pub rows: Vec<Row>,
     /// Unread posts and mentions, counted once when rebuilding the list.
@@ -53,18 +61,22 @@ impl Lists {
             .active()
             .then_some(state.voice.room.as_deref())
             .flatten();
+        let callers = callers(state);
         if self.made_from.as_ref().is_some_and(|(version, place)| {
             *version == state.list_changes
                 && *place == state.navigation
                 && self.categories_at == state.category_changes
+                && self.callers == callers
                 && (!folded
-                    || (self.selected == state.selected && self.voice_room.as_deref() == voice))
+                    || (self.selected.as_deref() == state.chosen()
+                        && self.voice_room.as_deref() == voice))
         }) {
             return false;
         }
         self.categories_at = state.category_changes;
+        self.callers = callers;
         if folded {
-            self.selected.clone_from(&state.selected);
+            self.selected = state.chosen().map(str::to_owned);
             self.voice_room = voice.map(str::to_owned);
         }
         self.made_from = Some((state.list_changes, state.navigation.clone()));
@@ -101,6 +113,19 @@ impl Lists {
         self.made_from = None;
         true
     }
+}
+
+/// The call this account is in and who is in it, as one number, so a frame
+/// in which nobody came or left allocates nothing.
+fn callers(state: &AppState) -> u64 {
+    let mut hasher = std::hash::DefaultHasher::new();
+    if state.voice.active() {
+        state.voice.room.hash(&mut hasher);
+        for person in &state.voice.participants {
+            person.person.hash(&mut hasher);
+        }
+    }
+    hasher.finish()
 }
 
 /// The rows that may be dragged to move a channel or category, in order,

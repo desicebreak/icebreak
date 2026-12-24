@@ -9,6 +9,7 @@
 //! camera being tried and the Discord gate's meter (`meter.rs`).
 
 use crate::keybinds::WindowKeybinds;
+mod devices;
 mod meter;
 mod video;
 
@@ -19,7 +20,7 @@ use icebreak_audio::{
 };
 use icebreak_model::voice::{Command, Device};
 use icebreak_text::i18n::{later, tr};
-use rune::{El, Tx, col, row, text};
+use rune::{El, col, text};
 
 use super::{
     catalog::{Card, Key},
@@ -64,45 +65,6 @@ pub(super) fn voice_page(w: &Window) -> El {
         .child(video::advanced_card(w))
 }
 
-/// The devices to choose from under a device's row, the chosen one lit.
-pub(super) fn device_list(
-    w: &Window,
-    prefix: &'static str,
-    devices: &[Device],
-    chosen: Option<&str>,
-    pick: fn(String) -> Command,
-) -> Option<El> {
-    if devices.is_empty() {
-        return None;
-    }
-    let look = &w.look;
-    let mut list = col().w_full().gap(2.0);
-    for dev in devices {
-        let active = chosen == Some(dev.id.as_str());
-        let id = dev.id.clone();
-        list = list.child(
-            row()
-                .key(format!("settings/{prefix}/{}", dev.id))
-                .role("button")
-                .label(&dev.name)
-                .focusable(true)
-                .w_full()
-                .px(10.0)
-                .py(6.0)
-                .items_center()
-                .radius(6.0)
-                .fill(if active { look.active } else { look.chat })
-                .hover(look.hover)
-                .on_press(move |w: &mut Window, tx: &mut Tx| {
-                    w.dispatch(Action::Voice(pick(id.clone())));
-                    meter::device_changed(w, prefix, tx);
-                })
-                .child(text(&dev.name).font(type_::ROW).color(look.text).truncate()),
-        );
-    }
-    Some(list)
-}
-
 /// The microphone's row when `input`, else the speakers'.
 fn device_row(w: &Window, input: bool) -> El {
     let state = &w.client.state().voice;
@@ -128,7 +90,7 @@ fn device_row(w: &Window, input: bool) -> El {
                 Command::Speaker,
             )
         };
-    let list = device_list(w, prefix, devices, chosen, pick);
+    let list = devices::select(w, id, prefix, devices, chosen, pick);
     let below = list.or_else(|| Some(form::note(w, none)));
     form::setting_below(w, id, key, None, below)
 }

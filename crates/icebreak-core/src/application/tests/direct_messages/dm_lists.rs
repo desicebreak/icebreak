@@ -346,20 +346,24 @@ fn discord_friends_are_listed_and_messaged() {
         [Effect::Backend(Command::Media(MediaCommand::Pictures(urls)))] if urls == &["3.png"]
     ));
 
-    // With no conversation open, only a friend's DM has their profile.
-    assert_eq!(
-        app.state.person_choices("2"),
-        [
-            MenuChoice::Profile,
-            MenuChoice::Message,
-            MenuChoice::Block,
-            MenuChoice::CopyId
-        ]
-    );
-    assert_eq!(
-        app.state.person_choices("3"),
-        [MenuChoice::Message, MenuChoice::Block, MenuChoice::CopyId]
-    );
+    // With no conversation open, a friend's menu is Discord's in full,
+    // whether or not they have a DM.
+    for friend in ["2", "3"] {
+        assert_eq!(
+            app.state.person_choices(friend),
+            [
+                MenuChoice::Profile,
+                MenuChoice::Message,
+                MenuChoice::Call,
+                MenuChoice::AddNote,
+                MenuChoice::AddNickname,
+                MenuChoice::Unfriend,
+                MenuChoice::Ignore,
+                MenuChoice::Block,
+                MenuChoice::CopyId
+            ]
+        );
+    }
 
     // A friend with a DM opens it; one without has it started.
     app.dispatch(Action::MessagePerson("2".into()));

@@ -14,6 +14,8 @@ pub struct Place {
     /// A jump was made whose place isn't known yet: nothing counts as read
     /// from where the timeline was before.
     pub settling: bool,
+    /// The first unread message the timeline last settled at.
+    pub placed: Option<String>,
     /// `AppState::present_jump` as last followed.
     pub present_jump: u64,
     /// The message jumped to, tinted until this time on the window's clock.
@@ -21,4 +23,12 @@ pub struct Place {
     /// The thread beside and its newest message as last reported in view;
     /// none while its end is out of view.
     pub aside_told: Option<(String, String)>,
+}
+
+impl Place {
+    /// The timeline is on its way to `first`, a conversation's first unread
+    /// message, for the first time.
+    pub fn placing(&self, first: &str) -> bool {
+        self.settling && self.placed.as_deref() != Some(first)
+    }
 }

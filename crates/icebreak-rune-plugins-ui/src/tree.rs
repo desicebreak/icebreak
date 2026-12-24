@@ -289,26 +289,18 @@ fn render_cell(
             )
         }
         Kind::Select | Kind::Segmented | Kind::Dropdown => {
-            let mut group = row().gap(4.0).items_center();
-            for (oi, opt) in cell.options.iter().enumerate() {
-                let active = cell.value == *opt;
-                let p = plugin.to_owned();
-                let s = subject.to_owned();
-                let id = cell.id.clone();
-                let val = opt.clone();
-                group = group.child(small_button(
-                    look,
+            let segments = cell.options.iter().enumerate().map(|(oi, opt)| {
+                icebreak_rune_kit::segments::Segment::new(
                     format!("{key}/o/{oi}"),
                     opt,
-                    if active {
-                        kit::Kind::Primary
-                    } else {
-                        kit::Kind::Plain
-                    },
-                    move |w| emit(w, &p, slot, &s, &id, val.clone()),
-                ));
-            }
-            group
+                    cell.value == *opt,
+                )
+            });
+            let (p, s, id) = (plugin.to_owned(), subject.to_owned(), cell.id.clone());
+            let values: std::rc::Rc<[_]> = cell.options.iter().cloned().collect();
+            icebreak_rune_kit::segments::bar(look, segments, move |w, at| {
+                emit(w, &p, slot, &s, &id, values[at].clone());
+            })
         }
         Kind::Input | Kind::Textarea | Kind::Number | Kind::Color => el()
             .px(8.0)

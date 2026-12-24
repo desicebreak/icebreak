@@ -1,6 +1,6 @@
 //! A settings screen as the compact layout draws it: a list page of its
-//! sections, then the open section's page, each across the window under a
-//! Back bar. Settings, Server Settings and Channel Settings share it.
+//! sections under a Back bar, then the open section's page, whose head has
+//! Back, each across the window. Settings, Server Settings and Channel Settings share it.
 
 use rune::{El, col, row};
 
@@ -13,7 +13,7 @@ use crate::window::Window;
 pub fn sections(w: &Window, key: &str, nav: El, right: El, detail: bool) -> El {
     let [top, right_inset, bottom, left] = w.mobile.layout().inset;
     let look = &w.look;
-    col()
+    let screen = col()
         .key(key.to_owned())
         .w_full()
         .h_full()
@@ -21,13 +21,11 @@ pub fn sections(w: &Window, key: &str, nav: El, right: El, detail: bool) -> El {
         .pr(right_inset)
         .pb(bottom)
         .pl(left)
-        .fill(if detail { look.chat } else { look.rail })
-        .child(bar::panel_bar(w))
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .child(if detail { right } else { nav }),
-        )
+        .fill(if detail { look.chat } else { look.rail });
+    let page = |page: El| row().w_full().grow(1.0).min_h(0.0).child(page);
+    if detail {
+        screen.child(page(right))
+    } else {
+        screen.child(bar::panel_bar(w)).child(page(nav))
+    }
 }

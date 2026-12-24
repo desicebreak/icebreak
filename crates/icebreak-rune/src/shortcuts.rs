@@ -112,10 +112,7 @@ impl WindowShortcuts for Window {
                 self.dispatch(Action::ShowVoiceChat(!open));
             }
             Members if state.lists_members() => {
-                let showing = self
-                    .roster
-                    .open
-                    .unwrap_or(self.mobile.layout().width >= 1000.0);
+                let showing = self.roster.shows(self.mobile.layout().width);
                 header::toggle_members(self, showing);
             }
             Emoji if state.selected.is_some() => self.open_picker(PickerTab::Emoji),

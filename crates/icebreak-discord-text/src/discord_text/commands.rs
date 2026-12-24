@@ -96,6 +96,12 @@ pub fn command(
         peek(room, discord, channels, events);
         return;
     }
+    if let Command::Room(RoomCommand::Prefetch { room }) = &command {
+        if let Ok(discord) = discord {
+            channels.warm(room, discord, done);
+        }
+        return;
+    }
     if let Command::Room(RoomCommand::Unreads { room, after }) = command {
         unreads(room, after, discord, channels, events);
         return;

@@ -9,6 +9,7 @@ const SERVICES: &[(&str, &str, u32)] = &[
     ("bluesky", "Bluesky", 0x11_85_FE),
     ("bungie", "Bungie.net", 0x00_75_BC),
     ("crunchyroll", "Crunchyroll", 0xF4_75_21),
+    ("domain", "Domain", 0x4F_54_5C),
     ("ebay", "eBay", 0xE5_32_38),
     ("epicgames", "Epic Games", 0x31_31_31),
     ("facebook", "Facebook", 0x08_66_FF),

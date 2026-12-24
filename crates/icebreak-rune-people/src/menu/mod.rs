@@ -12,6 +12,7 @@ mod labels;
 mod notify;
 pub mod person;
 pub mod place;
+mod voice;
 
 use icebreak_app_state::MenuChoice;
 use icebreak_rune_kit::icons;
@@ -24,6 +25,9 @@ pub use icebreak_rune_kit::ui::menu::Check;
 pub use icebreak_rune_kit::ui::menu::Menu;
 pub use icebreak_rune_kit::ui::menu::Row;
 use icebreak_rune_kit::{look::type_, window::Window};
+
+/// What a menu draws over its rows.
+type Head = fn(&Window) -> El;
 
 /// How wide a menu is.
 const WIDTH: f32 = 198.0;
@@ -50,9 +54,14 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .on_secondary_press(|w: &mut Window, _, _| w.areas.menus.menu = None),
         )
         .child(
-            panel(w, "menu/list", &menu.rows, menu.sub, folding, |index| {
-                format!("menu/row/{index}")
-            })
+            panel(
+                w,
+                "menu/list",
+                (menu.head, &menu.rows),
+                menu.sub,
+                folding,
+                |index| format!("menu/row/{index}"),
+            )
             .anchored_rect_fit([x, y, 1.0, 1.0], Side::Bottom, Align::Start, 0.0),
         );
     // Beside the menu, level with its row, unless Appearance folds submenus
@@ -63,9 +72,14 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         && !open.submenu.is_empty()
     {
         layer = layer.child(
-            panel(w, "menu/sub", &open.submenu, None, None, move |index| {
-                format!("menu/sub/{sub}/{index}")
-            })
+            panel(
+                w,
+                "menu/sub",
+                (None, &open.submenu),
+                None,
+                None,
+                move |index| format!("menu/sub/{sub}/{index}"),
+            )
             .anchored_fit(format!("menu/row/{sub}"), Side::Right, Align::Start, 4.0),
         );
     }
@@ -90,14 +104,23 @@ fn sheet(w: &Window, menu: &Menu) -> El {
         Some((sub, row)) => ("menu/sub", row.submenu.as_slice(), Some(sub)),
         None => ("menu/list", menu.rows.as_slice(), None),
     };
-    let list = panel(w, key, rows, None, None, move |index| match parent {
-        Some(sub) => format!("menu/sub/{sub}/{index}"),
-        None => format!("menu/row/{index}"),
-    })
+    let head = menu.head.filter(|_| parent.is_none());
+    let list = panel(
+        w,
+        key,
+        (head, rows),
+        None,
+        None,
+        move |index| match parent {
+            Some(sub) => format!("menu/sub/{sub}/{index}"),
+            None => format!("menu/row/{index}"),
+        },
+    )
     .w_full()
     .radius(0.0)
     .border(0.0, look.line);
-    let rows_high = rows.len() as f32 * 46.0 + 12.0;
+    // The head is a slider over its mute, or two.
+    let rows_high = rows.len() as f32 * 46.0 + 12.0 + if head.is_some() { 150.0 } else { 0.0 };
     let room = w.card_height(rows_high);
     let mut card = col()
         .key("menu/sheet")
@@ -156,11 +179,12 @@ fn sheet(w: &Window, menu: &Menu) -> El {
         .child(card)
 }
 
-/// `folding` is `Some(slides)` while submenus fold down under their rows.
+/// `folding` is `Some(slides)` while submenus fold down under their rows, and
+/// the head is what's drawn over them, with a line between.
 fn panel(
     w: &Window,
     key: &str,
-    rows: &[Row],
+    (head, rows): (Option<Head>, &[Row]),
     open: Option<usize>,
     folding: Option<bool>,
     key_of: impl Fn(usize) -> String,
@@ -170,6 +194,11 @@ fn panel(
     // A list that slides opens by growing the menu, which Rune glides.
     if folding == Some(true) {
         list = list.growth(rune::GrowthSpec::default());
+    }
+    if let Some(head) = head {
+        list = list
+            .child(head(w))
+            .child(el().w_full().h(1.0).fill(look.line).my(8.0));
     }
     for (index, entry) in rows.iter().enumerate() {
         if entry.separated && index > 0 {

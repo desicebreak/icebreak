@@ -152,6 +152,29 @@ fn settings_profiles_opens_the_editor_and_switches_tabs() {
     assert!(runtime.state.client.app.state.profile_editor.is_none());
 }
 
+#[test]
+fn on_a_phone_the_preview_is_over_the_form() {
+    let mut runtime = super::mobile_nav::phone();
+    {
+        let state = &mut runtime.state.client.app.state;
+        state.preview = false;
+        state.primary_mut().signed_in = Some("me".into());
+        state.discord_mut().user = Some("100".into());
+    }
+    runtime.state.open_settings_on(Section::Profiles);
+    runtime.state.mobile.detail = true;
+    settle(&mut runtime);
+    let rect = |key: &str| {
+        let elements = runtime.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("no {key}")).rect
+    };
+    let [_, y, wide, tall] = rect("profile-editor/preview");
+    let name = rect("profile-editor/name");
+    assert!(y + tall <= name[1], "it covers the form");
+    assert_eq!(wide, name[2], "both are as wide as the page");
+}
+
 /// Without Nitro, what it sets is greyed with a line saying so, and
 /// pressing it sends nothing anywhere: no offer, no page to buy it.
 #[test]

@@ -174,32 +174,16 @@ pub fn options(look: &Look, key: &str, choices: Vec<Choice>, chosen: Option<usiz
     list
 }
 
-/// Choices side by side, the chosen one filled.
+/// Choices side by side in one card, the chosen one filled.
 pub fn segments(look: &Look, key: &str, labels: &[&str], chosen: usize, actions: Vec<Press>) -> El {
-    let mut bar = row().w_full().gap(6.0);
-    for (index, (label, action)) in labels.iter().zip(actions).enumerate() {
-        let selected = index == chosen;
-        bar = bar.child(
-            row()
-                .key(format!("{key}/{index}"))
-                .role("radio")
-                .label(*label)
-                .focusable(true)
-                .grow(1.0)
-                .h(36.0)
-                .center()
-                .radius(6.0)
-                .fill(if selected { look.accent } else { look.raised })
-                .hover(if selected { look.accent } else { look.hover })
-                .on_press(move |w: &mut Window| w.dispatch(action()))
-                .child(
-                    text((*label).to_owned())
-                        .font(type_::ROW)
-                        .color(if selected { look.on_accent } else { look.text }),
-                ),
-        );
-    }
-    bar
+    let segments = labels.iter().enumerate().map(|(index, label)| {
+        crate::segments::Segment::new(format!("{key}/{index}"), *label, index == chosen)
+    });
+    crate::segments::wide(look, segments, move |w, at| {
+        if let Some(action) = actions.get(at) {
+            w.dispatch(action());
+        }
+    })
 }
 
 /// A dropdown: the chosen label, opening the list under it. Each item

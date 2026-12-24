@@ -293,7 +293,7 @@ impl MembersActions for Application {
             effects.extend(self.dispatch(Action::RequestJoinVoice(dm)));
             return effects;
         }
-        if !self.may_start_dm_call(&user) {
+        if !self.state.may_start_dm_call(&user) {
             return vec![];
         }
         self.starting_dm = true;

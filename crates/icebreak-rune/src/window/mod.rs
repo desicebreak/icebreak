@@ -189,7 +189,13 @@ impl WindowWindow for Window {
             changed = true;
             self.take_inbound(inbound, tx);
         }
+        let place = self.composer_selection;
         changed |= self.sync_composer();
+        if self.composer_selection != place {
+            // Another conversation takes the place of the last at once:
+            // rows of the two don't fade into each other.
+            tx.settle();
+        }
         self.sync_editor();
         self.sync_forward();
         self.sync_switcher();

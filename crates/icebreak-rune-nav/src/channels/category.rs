@@ -237,8 +237,6 @@ pub(super) fn occupancy(
                         .child(number(limit.get() as usize)),
                 ),
         )
-    } else if count > 0 {
-        item.child(text(count.to_string()).font(type_::SMALL).color(look.muted))
     } else {
         item
     }

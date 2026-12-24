@@ -8,17 +8,16 @@ use std::rc::Rc;
 
 use icebreak_app_account::account_key;
 use icebreak_app_state::{Action, OverlayAction};
-use icebreak_protocol::chat::{
-    ADDABLE_SERVICES, AuthorizedApp, LinkedAccount, service_colour, service_name,
-};
+use icebreak_protocol::chat::{ADDABLE_SERVICES, AuthorizedApp, LinkedAccount, service_name};
 use icebreak_text::i18n::{self, tr};
-use rune::{El, col, el, row, text};
+use rune::{El, col, row, text};
 
 use super::Section;
 use icebreak_rune_kit::{
     form,
-    look::{rgb, type_},
+    look::type_,
     profile_kit::section,
+    services::tile,
     widgets::{Kind, avatar, small_button},
     window::Window,
 };
@@ -35,28 +34,15 @@ pub fn sync(w: &mut Window) -> bool {
         w.dispatch(Action::Overlay(OverlayAction::LoadConnectedApps));
         return true;
     }
+    if here {
+        let apps = &w.client.state().connected_apps.apps;
+        let icons = w.missing(apps.iter().filter_map(|app| app.icon.as_deref()));
+        w.load(icons);
+    }
     if !here {
         w.areas.profile.apps.asked = false;
     }
     false
-}
-
-/// A service's tile: its initials on its brand colour.
-fn tile(kind: &str, side: f32) -> El {
-    let initials: String = service_name(kind)
-        .split([' ', '.'])
-        .filter_map(|word| word.chars().next())
-        .take(2)
-        .collect();
-    el().size(side, side)
-        .radius(side * 0.25)
-        .fill(rgb(service_colour(kind)))
-        .center()
-        .child(
-            text(initials)
-                .font(type_::NAME)
-                .color(rune::Color::srgb(0xffffff)),
-        )
 }
 
 fn confirm_apps(w: &mut Window, key: Option<String>) {
@@ -186,6 +172,7 @@ fn service_grid(w: &Window) -> El {
             .key(format!("apps/link/{kind}"))
             .role("button")
             .label(service_name(kind))
+            .help(service_name(kind))
             .focusable(!linking)
             .padding(4.0)
             .radius(8.0)

@@ -31,6 +31,11 @@ pub fn choose(w: &mut Window, row: &Row) {
     };
     match row.act {
         Act::Place(choice) => choose_place(w, place, choice),
+        Act::Person(choice) if super::voice::is_voice(choice) => {
+            if let Some(room) = menu.voice {
+                super::voice::choose(w, (&room, place), choice, ticked == Some(true), &row.key);
+            }
+        }
         Act::Person(choice) => w.choose_person(place, menu.location, choice),
         Act::Notify(change) => w.dispatch(Action::Place(PlaceAction::ChangeNotifications {
             place,

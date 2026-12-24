@@ -3,7 +3,7 @@
 use super::*;
 use icebreak_model::chat::first_new;
 
-fn unread_channel(unread: bool, last_read: u64) -> Event {
+pub(super) fn unread_channel(unread: bool, last_read: u64) -> Event {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Server};
     discord_event(Snapshot {
