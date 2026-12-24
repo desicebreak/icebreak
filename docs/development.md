@@ -14,7 +14,8 @@ cargo build --locked --profile fast
 cargo run --locked --profile fast -- --preview
 ```
 
-On Linux, enter the pinned Nix environment from the project folder:
+On Linux, you can [enable the binary cache](building.md#nix-binary-cache)
+before the first build. Enter the pinned Nix environment from the project folder.
 
 ```sh
 nix develop path:./nix

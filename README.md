@@ -319,15 +319,19 @@ Then link your account with the QR code, as on Windows.
 
 <br>
 
-Install Icebreak in your launcher with one command.
+For prebuilt packages, [set up the optional binary cache](docs/building.md#nix-binary-cache)
+once. Nix builds locally if it can't find a matching package.
+
+Install Icebreak from `main` and add it to your launcher.
 
 ```sh
-nix profile add github:blockgameentity/pkgs#icebreak
+nix profile add github:desicebreak/icebreak#icebreak
 ```
 
-Nix offers the binary cache at nix.desu.re; say yes and it downloads a
-prebuilt build, updated daily. To build this repository's `main` from source
-instead (a few minutes): `nix profile add github:desicebreak/icebreak#icebreak`.
+The maintainer's separate daily build is available with
+`nix profile add github:blockgameentity/pkgs#icebreak`. That flake may prompt
+you about the same cache.
+
 An older glibc and no Nix?
 Then [build it yourself](#build-it-yourself).
 

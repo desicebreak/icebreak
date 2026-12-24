@@ -4,15 +4,6 @@
   # Development happens in nix/flake.nix's shells; this flake only builds the
   # app, so `nix profile add github:desicebreak/icebreak` needs no checkout.
 
-  # The public cache at nix.desu.re, which holds the daily build of
-  # github:blockgameentity/pkgs#icebreak.
-  # Nix asks before it uses a flake's nixConfig; accept it (or add both lines
-  # to nix.conf) and a cached build downloads instead of compiling.
-  nixConfig = {
-    extra-substituters = [ "https://nix.desu.re/desu" ];
-    extra-trusted-public-keys = [ "desu:hGuTEgUS2RSA7zMvzOjAqHYNV3LUs6gZGym8Lkdkcck=" ];
-  };
-
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     rust-overlay = {
