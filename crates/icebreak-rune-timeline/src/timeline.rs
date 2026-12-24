@@ -18,7 +18,7 @@ use rune::{El, GrowthSpec, ScrollSpec, TextStyle, col, el, row, text};
 
 use super::{message_cards, message_extras, reply_line, timeline_edges, timeline_place};
 use icebreak_rune_kit::widgets::initials;
-use icebreak_rune_kit::{look::rgb, window::Window};
+use icebreak_rune_kit::window::Window;
 use icebreak_rune_plugins_ui::look::Sized;
 
 pub(super) const AVATAR: f32 = 40.0;
@@ -170,7 +170,9 @@ fn message_row(
     let compact = w.prefs.message_display_compact;
     let mut body = col().grow(1.0).shrink().min_w(0.0).gap(0.0);
     if !joined {
-        let name_ink = message.color.map_or(look.text, rgb);
+        let name_ink = message
+            .color
+            .map_or(look.text, |color| look.name(color, look.chat));
         let mut head = row().gap(8.0).items_center();
         // Compact display's avatar, at the text's size, before the name.
         if compact && w.prefs.display_compact_avatars() {

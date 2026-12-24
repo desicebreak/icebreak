@@ -92,8 +92,11 @@ offline a ring, and mobile-only a phone.
   floating card only, drawn by the full profile's `connections`), and a box
   that messages them. Right-click an avatar on a profile card or click it
   in the full profile to open it in the image viewer. The full
-  profile has the card down its left, with Friends, Message and
-  More under the name, Member Since, Friends Since, the roles, connections
+  profile takes the window but 48 px around it, up to 1200 by 860 px, and
+  has the card down its left, with the status in a bubble and the buttons on
+  one line under the name (Message, or Add Friend to a stranger, over the
+  room left by square ones for the friendship, Block and More, which opens
+  the person's menu; a friend request has a line of its own), Member Since, Friends Since, the roles, connections
   and the note (saved on Enter, and as the profile closes, grows or goes
   to another person; Escape puts back what was kept), and its tabs on the
   right: Board, Activity (the voice card of the call they're in first, then recent activity), Wishlist, Mutual
@@ -311,4 +314,12 @@ glyph cache. The card shows if the restore fails.
 Pages the core asks to open (the captcha) open in the browser, never from tests or the private test display.
 
 The line under a name (`status_text.rs`: members, friends, DMs and the account's
-card) draws the custom emoji a status starts with as its picture.
+card) draws the custom emoji a status starts with as its picture; the profile's
+bubble, the status popover and the status dialog do too. The last 128 of
+those pictures stay in memory when others are let go
+(`status_emoji_shown`), and a line whose picture went asks for it again.
+
+Role colours, gradients and display name styles are moved toward the theme's
+text colour until they stand out 3.5 to 1 from the ground they're on
+(`Look::name` and `Look::styled` in `crates/icebreak-rune-kit/src/ink.rs`), so
+a black role reads on a dark theme and a pale one on a light theme.

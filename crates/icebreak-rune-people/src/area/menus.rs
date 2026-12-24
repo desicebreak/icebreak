@@ -33,7 +33,14 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if w.client.state().browse.is_none() && !w.areas.menus.browse_filter.text.is_empty() {
         w.areas.menus.browse_filter = rune::TextEdit::new("");
     }
+    let popover = &mut w.account_ui.popover;
+    let mut switching = popover.switching.then_some(());
+    let mut changed = popover.pending.settle(&mut switching, tx);
+    popover.switching = switching.is_some();
     let ui = &mut w.areas.menus;
+    if let Some(menu) = ui.menu.as_mut() {
+        changed |= menu.pending.settle(&mut menu.sub, tx);
+    }
     if let Some(text) = ui.copy.take() {
         tx.copy(&text);
     }
@@ -42,7 +49,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     {
         tracing::warn!(%error, "could not open the page in the browser");
     }
-    w.sync_info_cards()
+    w.sync_info_cards() || changed
 }
 
 /// Pushes this area's overlays over the workspace.

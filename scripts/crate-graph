@@ -118,7 +118,7 @@ NETWORK_BASELINE = {
         "deps": set(),
     },
     "icebreak-core": {
-        "src": 215,
+        "src": 211,
         "cfg": 0,
         "feats": 0,
         "deps": {"icebreak-discord-api", "icebreak-discord-proto", "icebreak-discord-text"},

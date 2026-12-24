@@ -54,6 +54,7 @@ impl ApplierActions for Application {
             | Event::Account(_, AccountEvent::View(..))
             | Event::Media(MediaEvent::Image { .. })
             | Event::Media(MediaEvent::Picture { .. })
+            | Event::Media(MediaEvent::NoPicture(..))
             | Event::Media(MediaEvent::Video(..))
             | Event::Media(MediaEvent::VoiceMessage(..))
             | Event::Notify(..)

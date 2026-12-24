@@ -3,7 +3,7 @@
 //! (docs/client/navigation.md). Rows are virtualized, so a server with
 //! hundreds of channels builds only those in view.
 
-use icebreak_app_state::{Action, Navigation};
+use icebreak_app_state::{Action, Ahead, Navigation};
 use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::theme_art::WindowThemeArt;
@@ -345,6 +345,7 @@ fn room_row(w: &Window, room: &ChatRoom, index: usize) -> El {
     }
     // Keep pointer tracking on the wrapper so a voice row's roster
     // and a plugin's drag target can each keep their own event handlers.
+    item = super::ahead::pressed(item, Ahead::Room(hover_id.to_string()));
     super::peek::track(w, el().w_full().h(row_h), hover_id)
         // A plugin that takes row drags picks the row up in place of the
         // sidebar's own arranging.

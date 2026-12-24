@@ -8,8 +8,10 @@ use icebreak_app_state::{
     network_link,
 };
 use icebreak_model::chat::{ChannelKind, NotificationChange};
+use icebreak_model::voice::{Command, StreamAudio};
 use icebreak_protocol::chat::MemberChange;
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
+use icebreak_rune_kit::ui::call::{SHARE_CONTROL, open_share};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -131,6 +133,22 @@ pub fn choose(w: &mut Window, row: &Row) {
         Act::CloseFolders => w.keep_folders(Default::default()),
         Act::AllActivity => w.show_all_activity(),
         Act::ActivityPrivacy => w.show_activity_privacy(),
+        Act::StopSharing => w.dispatch(Action::Voice(Command::StopLive)),
+        Act::ChangeStream => open_share(w, menu.above.unwrap_or(SHARE_CONTROL)),
+        Act::StreamAudio => {
+            // Back on, it's what was shared before it was turned off.
+            let audio = if ticked == Some(true) {
+                let last = w.areas.calls.last_stream_audio.clone();
+                last.unwrap_or(StreamAudio::All)
+            } else {
+                StreamAudio::Off
+            };
+            w.dispatch(Action::Voice(Command::StreamAudio(audio)));
+        }
+        Act::StreamResolution(resolution) => {
+            w.dispatch(Action::Voice(Command::StreamResolution(resolution)));
+        }
+        Act::StreamFps(fps) => w.dispatch(Action::Voice(Command::StreamFps(fps))),
         Act::Event => {}
     }
 }

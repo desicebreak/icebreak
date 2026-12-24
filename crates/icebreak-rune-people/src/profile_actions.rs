@@ -1,5 +1,6 @@
-//! The buttons of a profile: Message, the friendship it offers, Remove
-//! friend, Block, and More actions.
+//! The buttons of a profile, on one line: Message, the friendship it offers,
+//! Remove friend, Block, and More actions, which opens the person's menu. A
+//! friend request has a line of its own over them.
 
 use crate::profile::WindowProfile;
 use icebreak_app_account::prelude::*;
@@ -9,7 +10,12 @@ use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, TextEdit, col, row, text};
 
-use icebreak_rune_kit::{look::type_, window::Window};
+use crate::menu::person::{PROFILE, WindowMenuPerson, pressed_at};
+use icebreak_rune_kit::{
+    icons,
+    look::{Look, type_},
+    window::Window,
+};
 use icebreak_rune_kit::{
     profile_look::{Offer, Tab, discord, mutual_count, mutuals_known, offer, own},
     widgets::{Kind, small_button},
@@ -73,14 +79,24 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
         );
     }
     let choices = w.client.app.person_choices(&profile.id);
-    let mut bar = row().w_full().gap(6.0).flex_wrap();
-    let mut any = false;
     let id = &profile.id;
-    if choices.contains(&MenuChoice::Message) {
+    let has = |choice| choices.contains(&choice);
+    let mut lines = col().w_full().gap(8.0);
+    let mut any = false;
+    if let Some(asked) = request(w, profile, &choices) {
+        lines = lines.child(asked);
+        any = true;
+    }
+    // One line whatever's offered: the main button takes the room the
+    // square ones leave.
+    let mut bar = row().w_full().gap(8.0).items_center();
+    let mut main = false;
+    if has(MenuChoice::Message) {
         let user = id.clone();
-        bar = bar.child(small_button(
+        bar = bar.child(wide(
             look,
             "profile/message",
+            Some(&icons::MESSAGE_CIRCLE),
             tr("Message"),
             Kind::Primary,
             move |w| {
@@ -90,89 +106,14 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
                 w.dispatch(Action::MessagePerson(user.clone()));
             },
         ));
-        any = true;
+        main = true;
     }
-    if choices.contains(&MenuChoice::AddFriend) {
+    if has(MenuChoice::Unblock) {
         let user = id.clone();
-        bar = bar.child(small_button(
-            look,
-            "profile/add-friend",
-            tr("Add Friend"),
-            Kind::Plain,
-            move |w| w.dispatch(Action::Befriend(user.clone())),
-        ));
-        any = true;
-    } else if choices.contains(&MenuChoice::AcceptFriend) {
-        let accept = id.clone();
-        let ignore = id.clone();
-        bar = bar
-            .child(small_button(
-                look,
-                "profile/accept-friend",
-                tr("Accept Friend Request"),
-                Kind::Primary,
-                move |w| w.dispatch(Action::Befriend(accept.clone())),
-            ))
-            .child(small_button(
-                look,
-                "profile/ignore-friend",
-                tr("Ignore"),
-                Kind::Plain,
-                move |w| w.dispatch(Action::RemoveFriendRequest(ignore.clone())),
-            ));
-        any = true;
-    } else if choices.contains(&MenuChoice::CancelFriendRequest) {
-        let user = id.clone();
-        if let Some(sent) = (offer(w.client.state(), profile) == Offer::Sent)
-            .then(|| Offer::Sent.label())
-            .flatten()
-        {
-            bar = bar.child(
-                row()
-                    .key("profile/request-sent")
-                    .h(30.0)
-                    .px(10.0)
-                    .center()
-                    .radius(6.0)
-                    .fill(look.raised.alpha(0.5))
-                    .child(text(sent).font(type_::SMALL).color(look.muted)),
-            );
-        }
-        bar = bar.child(small_button(
-            look,
-            "profile/cancel-friend",
-            tr("Cancel"),
-            Kind::Plain,
-            move |w| w.dispatch(Action::RemoveFriendRequest(user.clone())),
-        ));
-        any = true;
-    }
-    if choices.contains(&MenuChoice::Unfriend) {
-        let user = id.clone();
-        bar = bar.child(small_button(
-            look,
-            "profile/unfriend",
-            tr("Remove friend"),
-            Kind::Plain,
-            move |w| w.profile_confirm = Some((user.clone(), RelationshipChange::Unfriend)),
-        ));
-        any = true;
-    }
-    if choices.contains(&MenuChoice::Block) {
-        let user = id.clone();
-        bar = bar.child(small_button(
-            look,
-            "profile/block",
-            tr("Block"),
-            Kind::Plain,
-            move |w| w.profile_confirm = Some((user.clone(), RelationshipChange::Block)),
-        ));
-        any = true;
-    } else if choices.contains(&MenuChoice::Unblock) {
-        let user = id.clone();
-        bar = bar.child(small_button(
+        bar = bar.child(wide(
             look,
             "profile/unblock",
+            None,
             tr("Unblock"),
             Kind::Plain,
             move |w| {
@@ -183,38 +124,186 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
                 }));
             },
         ));
-        any = true;
+        main = true;
     }
-    if !id.is_empty() {
-        bar = bar.child(small_button(
-            look,
-            "profile/more",
-            tr("More actions"),
-            Kind::Plain,
-            |w| {
-                let more = &mut w.areas.profile.full.more;
-                *more = !*more;
-            },
-        ));
-        any = true;
-        if w.areas.profile.full.more {
-            let copy = id.clone();
-            bar = bar.child(
-                small_button(
-                    look,
-                    "profile/copy-id",
-                    tr("Copy User ID"),
-                    Kind::Plain,
-                    |_| {},
-                )
-                .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
-                    w.areas.profile.full.more = false;
-                    tx.copy(&copy);
-                }),
-            );
+    if has(MenuChoice::AddFriend) {
+        let user = id.clone();
+        let add = move |w: &mut Window| w.dispatch(Action::Befriend(user.clone()));
+        let label = tr("Add Friend");
+        bar = bar.child(if main {
+            square(look, "profile/add-friend", &icons::USER_PLUS, label, add)
+        } else {
+            wide(
+                look,
+                "profile/add-friend",
+                Some(&icons::USER_PLUS),
+                label,
+                Kind::Primary,
+                add,
+            )
+        });
+        main = true;
+    }
+    any |= main;
+    for (choice, key, icon, label, change) in [
+        (
+            MenuChoice::Unfriend,
+            "profile/unfriend",
+            &icons::USER_MINUS,
+            tr("Remove friend"),
+            RelationshipChange::Unfriend,
+        ),
+        (
+            MenuChoice::Block,
+            "profile/block",
+            &icons::BAN,
+            tr("Block"),
+            RelationshipChange::Block,
+        ),
+    ] {
+        if has(choice) {
+            let user = id.clone();
+            bar = bar.child(square(look, key, icon, label, move |w| {
+                w.profile_confirm = Some((user.clone(), change));
+            }));
+            any = true;
         }
     }
-    any.then_some(bar)
+    if !choices.is_empty() {
+        let user = id.clone();
+        bar = bar.child(
+            square(
+                look,
+                "profile/more",
+                &icons::ELLIPSIS,
+                tr("More actions"),
+                |_| {},
+            )
+            .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+                let at = pressed_at(w, tx);
+                w.open_person_menu(&user, at, PROFILE);
+            }),
+        );
+        any = true;
+    }
+    any.then(|| lines.child(bar))
+}
+
+/// A friend request between the two: Accept and Ignore for theirs, that it
+/// was sent and Cancel for one's own.
+fn request(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> Option<El> {
+    let look = &w.look;
+    let line = row().w_full().gap(8.0).items_center();
+    if choices.contains(&MenuChoice::AcceptFriend) {
+        let accept = profile.id.clone();
+        let ignore = profile.id.clone();
+        return Some(
+            line.child(wide(
+                look,
+                "profile/accept-friend",
+                Some(&icons::USER_CHECK),
+                tr("Accept Friend Request"),
+                Kind::Primary,
+                move |w| w.dispatch(Action::Befriend(accept.clone())),
+            ))
+            .child(square(
+                look,
+                "profile/ignore-friend",
+                &icons::X,
+                tr("Ignore"),
+                move |w| w.dispatch(Action::RemoveFriendRequest(ignore.clone())),
+            )),
+        );
+    }
+    if !choices.contains(&MenuChoice::CancelFriendRequest) {
+        return None;
+    }
+    let user = profile.id.clone();
+    let sent = (offer(w.client.state(), profile) == Offer::Sent)
+        .then(|| Offer::Sent.label())
+        .flatten()?;
+    Some(
+        line.child(
+            row()
+                .key("profile/request-sent")
+                .grow(1.0)
+                .min_w(0.0)
+                .h(BUTTON)
+                .px(10.0)
+                .center()
+                .radius(8.0)
+                .fill(look.raised.alpha(0.5))
+                .child(
+                    text(sent)
+                        .font(type_::MENU)
+                        .color(look.muted)
+                        .truncate()
+                        .min_w(0.0),
+                ),
+        )
+        .child(square(
+            look,
+            "profile/cancel-friend",
+            &icons::X,
+            tr("Cancel"),
+            move |w| w.dispatch(Action::RemoveFriendRequest(user.clone())),
+        )),
+    )
+}
+
+const BUTTON: f32 = 32.0;
+
+/// A button with its words, over the room its line has left.
+fn wide(
+    look: &Look,
+    key: &str,
+    icon: Option<&'static rune::Icon>,
+    label: &str,
+    kind: Kind,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    let (ground, ink) = match kind {
+        Kind::Primary => (look.accent, look.on_accent),
+        Kind::Plain => (look.raised, look.text),
+        Kind::Danger => (look.danger, look.on_accent),
+    };
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .grow(1.0)
+        .min_w(0.0)
+        .h(BUTTON)
+        .px(10.0)
+        .gap(6.0)
+        .center()
+        .radius(8.0)
+        .fill(ground)
+        .hover(ground.mix(look.text, 0.08))
+        .children(icon.map(|icon| icons::draw(icon, 16.0, ink)))
+        .child(
+            text(label)
+                .font(type_::MENU)
+                .color(ink)
+                .truncate()
+                .shrink()
+                .min_w(0.0),
+        )
+        .on_press(press)
+}
+
+/// A square button drawn as its icon, whose tip says what it does.
+fn square(
+    look: &Look,
+    key: &str,
+    icon: &'static rune::Icon,
+    label: &str,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    icons::icon_button(look, key, icon, label, Kind::Plain, press)
+        .size(BUTTON, BUTTON)
+        .radius(8.0)
 }
 
 /// The mutual friends and servers, as links to the full profile's tabs
@@ -283,6 +372,7 @@ pub(super) fn enlarge_button(w: &Window) -> El {
         Kind::Plain,
         |w| enlarge(w, None),
     )
+    .w_full()
 }
 
 /// The bio: three lines and "View full bio" on the card, whole elsewhere.

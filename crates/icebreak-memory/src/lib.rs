@@ -87,7 +87,7 @@ pub fn on_short(tell: impl Fn() + Send + Sync + 'static) {
 
 /// Memory is short, says `source`.
 pub fn warn(source: Source) {
-    if !watch::heard(source) {
+    if !watch::heard(source) || !policy::believed(source, free_percent()) {
         return;
     }
     let listeners = {
@@ -188,6 +188,16 @@ pub fn status() -> Status {
 
 /// The share of memory available, where the system says.
 fn free_percent() -> Option<u64> {
+    let system = system_free_percent();
+    // A limit on the app alone can run out first.
+    #[cfg(target_os = "linux")]
+    if let Some(own) = watch::own_free_percent() {
+        return Some(system.map_or(own, |system| system.min(own)));
+    }
+    system
+}
+
+fn system_free_percent() -> Option<u64> {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     if let Some(percent) = proc_meminfo_free_percent() {
         return Some(percent);

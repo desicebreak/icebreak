@@ -4,11 +4,12 @@ use icebreak_protocol::chat::ForwardFailure;
 
 mod cards;
 mod fake_server;
+mod guesses;
 mod history;
 mod peeking;
 mod previews;
 mod rendering;
-mod sends;
+pub(super) mod sends;
 
 use fake_server::{FAKE_GENERAL, FAKE_GUILD, fake_discord, until};
 use sends::{ids, message, page, shown};

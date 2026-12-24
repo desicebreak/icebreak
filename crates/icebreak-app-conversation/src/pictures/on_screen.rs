@@ -382,6 +382,6 @@ pub(super) fn is_custom_emoji(url: &str) -> bool {
 }
 
 /// The address of the picture of a server tag's badge.
-pub(super) fn tag_badge(cosmetics: Cosmetics, tag: &Option<ServerTag>) -> Option<&str> {
+pub(crate) fn tag_badge(cosmetics: Cosmetics, tag: &Option<ServerTag>) -> Option<&str> {
     cosmetics.tag(tag.as_ref())?.badge.as_deref()
 }

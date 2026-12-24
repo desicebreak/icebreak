@@ -44,6 +44,7 @@ use icebreak_protocol::chat::{PluginCommand, PluginEvent};
 use icebreak_text::mention::{Mentioned, Target};
 
 mod account;
+mod ahead;
 mod app_commands;
 mod audit_log;
 mod channels;
@@ -54,6 +55,7 @@ mod connected_apps;
 /// picture takes the reader a person's does.
 pub mod expressions;
 mod gifs;
+mod guesses;
 mod interactions;
 mod open_channel;
 mod overwrites;
@@ -135,6 +137,12 @@ pub enum Done {
         load: Load,
         /// [`OpenChannel::generation`] when it was asked for.
         generation: u64,
+        result: Result<Page, String>,
+    },
+    /// The page around the message `order` of a channel likely to open there.
+    Ahead {
+        room: String,
+        order: u64,
         result: Result<Page, String>,
     },
     /// The original a reply answers: none once it's gone.
@@ -422,6 +430,7 @@ impl Chat {
             // A video or voice message plays only while its channel is
             // open, or its thread beside it.
             Command::Room(RoomCommand::Open(_)) | Command::Room(RoomCommand::CloseRoom) => {
+                self.channels.drop_guess();
                 self.stop_video(events);
                 self.stop_voice_message(events);
             }
@@ -445,6 +454,10 @@ impl Chat {
             }
             _ => {}
         }
+        let ahead = match &command {
+            Command::Room(RoomCommand::Prefetch { room, .. }) => Some(room.clone()),
+            _ => None,
+        };
         self::command(
             command,
             Ok(&self.discord),
@@ -452,6 +465,7 @@ impl Chat {
             &self.done,
             events,
         );
+        self.pictures_ahead(ahead);
     }
 
     /// Waits for Discord. Cancel safe: the chat actor handles what it returns.
@@ -524,6 +538,7 @@ impl Chat {
                 live(event, &self.discord, &mut self.channels, &self.done, events);
             }
             Wake::Finished(done) => {
+                let ahead = ahead::loaded(&done);
                 finished(
                     done,
                     Some(&self.discord),
@@ -531,6 +546,8 @@ impl Chat {
                     &self.done,
                     events,
                 );
+                self.channels.next_guess(&self.discord, &self.done);
+                self.pictures_ahead(ahead);
             }
             Wake::TrimPreviews => self.channels.trim_previews(),
             Wake::TypingExpired => self.channels.expire_typing(Instant::now(), events),

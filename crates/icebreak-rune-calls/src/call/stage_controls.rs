@@ -9,7 +9,7 @@ use rune::{El, row};
 
 use super::{
     control,
-    popups::{Popup, open},
+    popups::{Popup, open, stream::share},
     pressing, ready,
 };
 use icebreak_rune_kit::{
@@ -118,8 +118,8 @@ pub fn controls(w: &Window) -> El {
             } else {
                 tr("Share your screen")
             },
-            sharing,
-            ok.then(|| pressing(|w| open(w, Popup::Share))).flatten(),
+            sharing || w.areas.calls.share_above == Some("stage/share"),
+            ok.then(|| pressing(|w| share(w, "stage/share"))).flatten(),
         ));
     }
     controls = controls.child(control(

@@ -64,6 +64,8 @@ impl OpenChannel {
             rendered_with: Rendering::default(),
             topic_sent: None,
             prefetched: false,
+            ahead: None,
+            opens_at: None,
             tasks: JoinSet::new(),
         })
     }
@@ -113,6 +115,7 @@ impl OpenChannel {
     pub(in super::super) fn missed(&mut self) {
         self.synced = false;
         self.latest_request = None;
+        self.ahead = None;
     }
 
     /// Loads the page before the oldest shown message, unless one is on
@@ -153,7 +156,9 @@ impl OpenChannel {
         }
         self.replaced();
         self.focusing = true;
-        self.load(discord, done, Load::Around(order));
+        if !self.open_ahead(done, order) {
+            self.load(discord, done, Load::Around(order));
+        }
         true
     }
 
@@ -387,6 +392,8 @@ impl OpenChannel {
     /// byte-bounded cache.
     pub(in super::super) fn shelve(&mut self) {
         self.present();
+        self.ahead = None;
+        self.opens_at = None;
         self.trim();
         self.pictures.clear();
         self.requested.clear();

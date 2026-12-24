@@ -1,6 +1,8 @@
 //! When the member list's Activity panel asks for its feed, and for who of it
 //! this channel may show. Discord's client fetches the feed whenever it's due;
-//! this asks only while a server's channel shows, and otherwise as it does:
+//! this asks for the first as it connects, so it's here before a server is
+//! chosen, and then only while a server's channel shows or is about to,
+//! otherwise as it does:
 //! not out of focus, disconnected or long idle, nor with the cards hidden and
 //! a feed held.
 
@@ -14,6 +16,10 @@ use std::sync::Arc;
 pub trait ActivityPanelActions {
     /// Asks for what the panel lacks, if it may ask now.
     fn ask_activity(&mut self) -> Vec<Effect>;
+    /// Whether the server of the conversation on its way has no panel on
+    /// screen yet and who it may show is still to come: it would push the
+    /// members down.
+    fn awaits_activity(&self) -> bool;
     fn show_activity_feed(
         &mut self,
         entries: Arc<[icebreak_model::chat::FeedEntry]>,
@@ -34,19 +40,27 @@ pub trait ActivityPanelActions {
 
 impl ActivityPanelActions for Application {
     fn ask_activity(&mut self) -> Vec<Effect> {
-        let Some(room) = self
-            .state
-            .selected_room()
-            .filter(|room| !room.direct && !room.forum && ids::split_room(&room.id).is_some())
-        else {
-            return vec![];
-        };
         if self.state.preview || !self.state.discord().online {
             return vec![];
         }
+        // Ahead for a conversation on its way, so the panel shows with it.
+        let chosen = self.state.chosen();
+        let room = self
+            .state
+            .rooms
+            .iter()
+            .find(|room| Some(room.id.as_str()) == chosen)
+            .filter(|room| !room.direct && !room.forum && ids::split_room(&room.id).is_some());
         let asks = &mut self.feed_asks;
+        // The first is here before a server is chosen.
+        if room.is_none() && asks.held {
+            return vec![];
+        }
         let mut effects = vec![];
-        if asks.people_asked.as_deref() != Some(&room.id) && !self.state.activity_feed.is_empty() {
+        if let Some(room) = room
+            && asks.people_asked.as_deref() != Some(&room.id)
+            && !self.state.activity_feed.is_empty()
+        {
             let mut users: Vec<Arc<str>> = self
                 .state
                 .activity_feed
@@ -77,6 +91,21 @@ impl ActivityPanelActions for Application {
         effects
     }
 
+    fn awaits_activity(&self) -> bool {
+        let Some(room) = self.state.opening.as_ref().map(|opening| &opening.room) else {
+            return false;
+        };
+        let server = |room: &str| ids::split_room(room).map(|(server, _)| server.to_owned());
+        let shown = self.state.activity_people.as_ref();
+        self.feed_asks.people_asked.as_ref() == Some(room)
+            && self
+                .feed_asks
+                .ahead
+                .as_ref()
+                .is_none_or(|(of, _)| of != room)
+            && shown.is_none_or(|(of, _)| server(of) != server(room))
+    }
+
     fn show_activity_feed(
         &mut self,
         entries: Arc<[icebreak_model::chat::FeedEntry]>,
@@ -102,7 +131,10 @@ impl ActivityPanelActions for Application {
         room: String,
         people: Arc<[icebreak_model::chat::FeedPerson]>,
     ) {
-        if self.state.selected.as_deref() == Some(&room) {
+        let opening = self.state.opening.as_ref();
+        if opening.is_some_and(|opening| opening.room == room) {
+            self.feed_asks.ahead = Some((room, people));
+        } else if self.state.selected.as_deref() == Some(&room) {
             self.state.activity_people = Some((room, people));
         }
     }

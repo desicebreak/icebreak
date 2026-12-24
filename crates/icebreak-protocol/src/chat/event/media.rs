@@ -28,6 +28,9 @@ pub enum MediaEvent {
     VoiceRecordingEnded(Result<(), String>),
     /// A picture [`MediaCommand::Pictures`] asked for, decoded.
     Picture { url: String, picture: Arc<Picture> },
+    /// A picture [`MediaCommand::Pictures`] asked for that there isn't, by
+    /// address, so nothing waits for it.
+    NoPicture(String),
     Saved {
         room: String,
         name: String,

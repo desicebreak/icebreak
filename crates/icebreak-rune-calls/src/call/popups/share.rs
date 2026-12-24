@@ -2,7 +2,8 @@
 //! pictured by a worker that stops with the menu. Its settings are one row
 //! each (Audio, Resolution, Frame rate, Bitrate), their choices beside the
 //! menu.
-//! The menu itself is `share_view.rs`.
+//! The menu itself is `share_view.rs`; once something is shared, the same
+//! button opens `stream.rs`'s.
 
 use std::{
     sync::{
@@ -21,15 +22,12 @@ use rune::{Pixels, Tx, WakeKey};
 
 use icebreak_rune_kit::window::Window;
 
-pub use super::share_view::{menu, side_list};
+pub use super::share_view::{menu, side_list, width};
 pub use icebreak_rune_kit::ui::call::Listing;
 pub use icebreak_rune_kit::ui::call::RESOLUTIONS;
 pub use icebreak_rune_kit::ui::call::Setting;
 pub use icebreak_rune_kit::ui::call::Share;
 pub use icebreak_rune_kit::ui::call::SourcePreview;
-
-pub const WIDTH: f32 = icebreak_rune_kit::ui::call::SHARE_WIDTH;
-pub const NARROW: f32 = 240.0;
 
 /// A preview in the share menu, in pixels.
 const GLANCE: (u32, u32) = (240, 135);
@@ -68,6 +66,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
             }
         }
     }
+    changed |= share.pending.settle(&mut share.side, tx);
     if share.listing.is_some() || share.pictures.is_some() {
         tx.wake_after_key(POLL, Duration::from_millis(50));
     }

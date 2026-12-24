@@ -7,6 +7,9 @@ mod linux;
 #[cfg(windows)]
 mod windows;
 
+#[cfg(target_os = "linux")]
+pub(crate) use linux::own_free_percent;
+
 use std::time::Duration;
 
 use crate::Source;

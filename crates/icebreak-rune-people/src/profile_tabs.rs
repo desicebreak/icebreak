@@ -122,19 +122,23 @@ pub fn voice_card(w: &Window, person: &str, popout: bool) -> Option<El> {
             ),
         );
     if !listed.is_some_and(|listed| listed.join_locked) {
-        card = card.child(icebreak_rune_kit::widgets::small_button(
-            look,
-            format!("profile/voice-go/{person}"),
-            label,
-            icebreak_rune_kit::widgets::Kind::Plain,
-            move |w| {
-                if here {
-                    w.dispatch(Action::SelectRoom(id.clone()));
-                } else {
-                    w.dispatch(Action::RequestJoinVoice(id.clone()));
-                }
-            },
-        ));
+        card = card.child(
+            icebreak_rune_kit::widgets::small_button(
+                look,
+                format!("profile/voice-go/{person}"),
+                label,
+                icebreak_rune_kit::widgets::Kind::Plain,
+                move |w| {
+                    if here {
+                        w.dispatch(Action::SelectRoom(id.clone()));
+                    } else {
+                        w.dispatch(Action::RequestJoinVoice(id.clone()));
+                    }
+                },
+            )
+            // Its tile on the full profile is as light as a plain button.
+            .fill(if popout { look.raised } else { look.active }),
+        );
     }
     Some(card)
 }

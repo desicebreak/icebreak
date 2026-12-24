@@ -4,7 +4,7 @@
 
 use icebreak_app_state::{Action, AppState, Navigation};
 use icebreak_model::activity_feed::Kind;
-use icebreak_model::chat::{ActivityKind, ChatMember, FeedEntry, Presence};
+use icebreak_model::chat::{ActivityKind, ChatMember, FeedEntry, FeedPerson, Presence};
 use icebreak_model::ids::split_room;
 use icebreak_rune_kit::icons;
 use icebreak_text::{
@@ -32,22 +32,33 @@ struct Card {
     live: bool,
 }
 
-/// What the room's Activity panel shows: Discord's feed, in its order, of
-/// those `state.activity_people` says it may show. Between two channels of
-/// a server the last answer shows until this one's comes.
+/// The pictures the panel draws before it's opened.
+pub(crate) fn first_pictures(
+    state: &AppState,
+    people: &[FeedPerson],
+    members: &[ChatMember],
+) -> impl Iterator<Item = String> {
+    let limit = if state.activity_cards_hidden {
+        0
+    } else {
+        FIRST_CARDS
+    };
+    let (_, cards) = cards(state, people, members, clock::now_ms(), limit);
+    cards
+        .into_iter()
+        .flat_map(|card| [card.avatar, card.picture])
+        .flatten()
+}
+
+/// What a room's Activity panel shows: Discord's feed, in its order, of
+/// `people`, those it may show.
 fn cards(
     state: &AppState,
-    room: &str,
+    people: &[FeedPerson],
     members: &[ChatMember],
     now_ms: u64,
     limit: usize,
 ) -> (usize, Vec<Card>) {
-    let Some((asked, people)) = &state.activity_people else {
-        return (0, Vec::new());
-    };
-    if split_room(asked).map(|(id, _)| id) != split_room(room).map(|(id, _)| id) {
-        return (0, Vec::new());
-    }
     // What their presence says of it, which is more than the feed does.
     fn doing<'a>(
         member: &'a ChatMember,
@@ -160,6 +171,12 @@ pub fn panel(w: &Window) -> Option<El> {
     }
     let room = state.selected.as_deref()?;
     let members = state.members.as_ref()?.as_ref().ok()?;
+    // Between two channels of a server the last answer shows until this
+    // one's comes.
+    let (asked, people) = state.activity_people.as_ref()?;
+    if split_room(asked).map(|(id, _)| id) != split_room(room).map(|(id, _)| id) {
+        return None;
+    }
     let look = &w.look;
     let hidden = state.activity_cards_hidden;
     let open = w.areas.server_admin.activity_open;
@@ -170,7 +187,7 @@ pub fn panel(w: &Window) -> Option<El> {
     } else {
         FIRST_CARDS
     };
-    let (total, cards) = cards(state, room, members, clock::now_ms(), limit);
+    let (total, cards) = cards(state, people, members, clock::now_ms(), limit);
     if total == 0 {
         return None;
     }

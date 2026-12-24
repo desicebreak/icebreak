@@ -1781,6 +1781,10 @@ msgstr "修改昵称"
 msgid "Change Server Icon"
 msgstr "更改服务器图标"
 
+#: crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Change Stream"
+msgstr "更换直播内容"
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Change the appearance of chat messages."
 msgstr "更改聊天消息的外观。"
@@ -2245,7 +2249,7 @@ msgstr "复制文字"
 msgid "Copy Thread ID"
 msgstr "复制子区 ID"
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Copy User ID"
 msgstr "复制用户 ID"
 
@@ -3405,6 +3409,10 @@ msgstr "列表以外的所有位置"
 msgid "ex. True"
 msgstr "例：是"
 
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Excludes Icebreak's own audio"
+msgstr "不包括 Icebreak 自身的声音"
+
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Executable name or full path"
 msgstr "可执行文件名或完整路径"
@@ -3487,7 +3495,7 @@ msgstr "表达"
 msgid "Extra formatting"
 msgstr "额外格式"
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji_cache.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
 msgstr "收藏"
 
@@ -3731,7 +3739,7 @@ msgstr "转发给："
 msgid "Forwarded"
 msgstr "已转发"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
 msgid "Frame rate"
 msgstr "帧率"
 
@@ -3751,7 +3759,7 @@ msgstr "已归还的空闲堆："
 msgid "Free Slots"
 msgstr "免费槽位"
 
-#: crates/icebreak-rune-composer/src/picker/emoji.rs
+#: crates/icebreak-rune-composer/src/picker/emoji_cache.rs
 msgid "Frequently Used"
 msgstr "常用"
 
@@ -4935,7 +4943,7 @@ msgstr "正在听"
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr "在侧边栏底部列出通话中的前八人"
 
-#: crates/icebreak-rune-calls/src/call/corner.rs crates/icebreak-rune-calls/src/call/popout_window.rs crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-nav/src/channels/voice_people.rs
+#: crates/icebreak-rune-calls/src/call/corner.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout_window.rs crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-nav/src/channels/voice_people.rs
 msgid "LIVE"
 msgstr "直播"
 
@@ -5035,7 +5043,7 @@ msgstr "正在加载此服务器的个人资料..."
 msgid "Loading your profile..."
 msgstr "正在加载个人资料..."
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-kit/src/info_cards.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-server-admin/src/server_settings/audit.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-timeline/src/forum/mod.rs crates/icebreak-rune-timeline/src/reactions.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-kit/src/info_cards.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-server-admin/src/server_settings/audit.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-timeline/src/forum/mod.rs crates/icebreak-rune-timeline/src/reactions.rs
 msgid "Loading..."
 msgstr "加载中..."
 
@@ -7368,7 +7376,11 @@ msgstr "重置横幅"
 msgid "Reset to default"
 msgstr "重置为默认设置"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+#: crates/icebreak-rune-composer/src/picker/width.rs
+msgid "Resize"
+msgstr "调整大小"
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
 msgid "Resolution"
 msgstr "分辨率"
 
@@ -7987,6 +7999,10 @@ msgstr "分享消息链接"
 #: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Share my activity"
 msgstr "共享我的活动"
+
+#: crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Share Stream Audio"
+msgstr "分享直播音频"
 
 #: crates/icebreak-rune-timeline/src/message_menu/share.rs
 msgid "Share Text"
@@ -8620,13 +8636,17 @@ msgstr "停止忽略"
 msgid "Stop recording"
 msgstr "停止录制"
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
 msgid "Stop sharing"
 msgstr "停止分享"
 
 #: crates/icebreak-rune-timeline/src/message_menu/read_report.rs
 msgid "Stop Speaking"
 msgstr "停止朗读"
+
+#: crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Stop Streaming"
+msgstr "停止直播"
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
 msgid "Stop testing"
@@ -8643,6 +8663,10 @@ msgstr "停止观看"
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "Stream"
 msgstr "直播"
+
+#: crates/icebreak-rune-calls/src/call/corner.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Stream Quality"
+msgstr "直播画质"
 
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
 msgid "Stream Settings"
@@ -9556,7 +9580,7 @@ msgstr "超过长度 {}"
 msgid "Toon"
 msgstr "漫画风"
 
-#: crates/icebreak-rune-composer/src/picker/emoji.rs
+#: crates/icebreak-rune-composer/src/picker/emoji_cache.rs
 msgid "Top Emojis in {}"
 msgstr "{} 中的热门表情符号"
 
@@ -11168,7 +11192,7 @@ msgstr "{} 与发布的版本校验和不匹配。"
 msgid "{} Events"
 msgstr "{} 活动"
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/call.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/call/popups/stream.rs crates/icebreak-rune-kit/src/ui/call.rs
 msgid "{} fps"
 msgstr "每秒帧数：{}"
 

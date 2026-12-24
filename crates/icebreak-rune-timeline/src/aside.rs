@@ -11,7 +11,7 @@ use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
 
 use icebreak_rune_kit::widgets::{Kind, line, small_button};
 use icebreak_rune_kit::{
-    look::{Look, rgb, type_},
+    look::{Look, type_},
     window::Window,
 };
 
@@ -192,7 +192,9 @@ pub fn panel(w: &Window) -> El {
 }
 
 fn aside_message(look: &Look, message: &ChatMessage, time: String) -> El {
-    let name_ink = message.color.map_or(look.text, rgb);
+    let name_ink = message
+        .color
+        .map_or(look.text, |color| look.name(color, look.sidebar));
     col()
         .key(format!("aside/msg/{}", message.item))
         .w_full()

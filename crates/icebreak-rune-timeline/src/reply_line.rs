@@ -4,7 +4,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_model::chat::{ChatMessage, Reply};
-use icebreak_rune_kit::{icons, look::rgb, widgets::initials, window::Window};
+use icebreak_rune_kit::{icons, widgets::initials, window::Window};
 use rune::{El, TextStyle, el, row, text};
 
 use super::timeline::{AVATAR, GUTTER};
@@ -44,7 +44,11 @@ pub(super) fn view(w: &Window, message: &ChatMessage, reply: &Reply) -> El {
         line = line.child(face).child(
             text(format!("@{}", reply.author))
                 .font(style(500.0))
-                .color(reply.color.map_or(look.text, rgb))
+                .color(
+                    reply
+                        .color
+                        .map_or(look.text, |color| look.name(color, look.chat)),
+                )
                 .truncate(),
         );
     }

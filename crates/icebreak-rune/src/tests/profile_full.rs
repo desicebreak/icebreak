@@ -1,5 +1,6 @@
 //! The full profile over the window, and the extras on the compact card.
 
+use icebreak_discord_proto::activity::{Activity, Kind};
 use std::sync::Arc;
 
 use icebreak_app_state::ProfileView;
@@ -112,17 +113,77 @@ fn an_empty_tab_has_discords_words_and_a_board_expands() {
 }
 
 #[test]
-fn more_actions_offers_copying_the_user_id() {
+fn more_actions_opens_the_persons_menu() {
     let mut runtime = preview();
-    show(&mut runtime, person(), false);
-    assert!(runtime.find("profile/copy-id").is_none());
+    show(&mut runtime, person(), true);
     press(&mut runtime, "profile/more");
-    assert!(runtime.find("profile/copy-id").is_some());
+    let menu = runtime.state.areas.menus.menu.as_ref().expect("a menu");
+    let labels: Vec<_> = menu.rows.iter().map(|row| row.label.to_string()).collect();
+    assert!(
+        labels.iter().any(|label| label == "Copy User ID"),
+        "{labels:?}"
+    );
+}
+
+fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
+    runtime
+        .elements()
+        .iter()
+        .find(|element| element.key.as_deref() == Some(key))
+        .unwrap_or_else(|| panic!("missing {key}"))
+        .rect
+}
+
+#[test]
+fn the_full_profile_takes_the_room_there_is_with_its_buttons_on_one_line() {
+    let mut runtime = preview();
+    for (width, height, wide, high) in [
+        (1920.0, 1080.0, 1200.0, 860.0),
+        (1000.0, 700.0, 904.0, 604.0),
+    ] {
+        runtime.set_viewport((width, height), 1.0);
+        let state = &mut runtime.state.client.app.state;
+        state.discord_mut().friend_ids = Arc::from(["2".into()]);
+        show(&mut runtime, person(), true);
+        let [_, _, w, h] = rect(&runtime, "profile-full");
+        assert_eq!((w, h), (wide, high), "at {width}x{height}");
+        let line = rect(&runtime, "profile/message")[1];
+        for key in ["profile/unfriend", "profile/block", "profile/more"] {
+            assert_eq!(rect(&runtime, key)[1], line, "{key}");
+        }
+    }
+}
+
+#[test]
+fn a_status_shows_its_emoji_and_not_its_markup() {
+    let mut runtime = preview();
+    let mut profile = person();
+    profile.activity = Some("<:cake:5> baking".into());
+    show(&mut runtime, profile.clone(), true);
+    assert!(runtime.find("profile/status").is_some());
+    assert!(
+        runtime.find("status/face").is_some(),
+        "asked for as it shows"
+    );
+    let says = |words: &str| {
+        let elements = runtime.elements();
+        let mut texts = elements
+            .iter()
+            .filter_map(|element| element.text.as_deref());
+        texts.any(|text| text.contains(words))
+    };
+    assert!(says("baking"));
+    assert!(!says("cake"));
+    // What they're playing has a card already.
+    let chess = Activity::new(Kind::Playing, "Chess");
+    profile.activity = chess.line();
+    profile.activities = vec![chess].into();
+    show(&mut runtime, profile, true);
+    assert!(runtime.find("profile/status").is_none());
 }
 
 #[test]
 fn an_activitys_menu_shows_all_activity_or_its_privacy() {
-    use icebreak_discord_proto::activity::{Activity, Kind};
     let mut runtime = preview();
     let mut profile = person();
     profile.activities = vec![Activity::new(Kind::Playing, "Chess")].into();

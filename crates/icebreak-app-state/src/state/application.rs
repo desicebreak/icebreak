@@ -261,6 +261,20 @@ pub struct Application {
     /// Whether a conversation chosen shows only once its messages came, as
     /// the window has it, rather than at once.
     pub waits_to_show: bool,
+    /// How high the window is, which bounds the messages on screen as a
+    /// conversation shows.
+    pub view_height: f32,
+    /// Finds the invites a message links, whose cards the window draws;
+    /// none while it draws none.
+    pub finds_invites: Option<fn(&str) -> Vec<String>>,
+    /// The pictures the window draws beside the conversation on its way, by
+    /// address; none while it draws no member list.
+    pub draws_beside: Option<fn(&Application) -> Vec<String>>,
+    /// Pictures asked for that can't be had, so nothing waits for them.
+    pub absent_pictures: HashSet<String>,
+    /// The pictures of the emoji the statuses last on screen start with, the
+    /// latest last.
+    pub status_emoji: std::collections::VecDeque<String>,
     /// The last message read in the selected room when it was opened, while
     /// the first message after it is still to be found, and whether the
     /// messages around it were asked for.

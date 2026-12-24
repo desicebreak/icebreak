@@ -19,12 +19,13 @@ use rune::{Color, El, Icon, PointerPress, col, row, text};
 
 use super::{
     Press,
-    popups::{Popup, device, open, person},
+    popups::{Popup, device, open, person, stream::share},
     pressing, ready,
 };
 use icebreak_rune_kit::{
     icons,
     look::{Look, rgb, type_},
+    ui::call::SHARE_CONTROL,
     widgets::{Kind, avatar, line, small_button},
     window::Window,
 };
@@ -304,8 +305,13 @@ fn sharing_line(w: &Window, sharing: &Sharing) -> El {
     row()
         .key("voice/sharing-line")
         .w_full()
-        .gap(6.0)
+        .gap(8.0)
         .items_center()
+        .child(if live {
+            super::tile_view::pill(tr("LIVE"), look.danger, look.on_danger)
+        } else {
+            icons::draw(&icons::SCREEN_SHARE, 20.0, look.accent)
+        })
         .child(
             col()
                 .grow(1.0)
@@ -501,11 +507,12 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
         };
         buttons = buttons.child(dock_button(
             w,
-            "voice/share",
+            SHARE_CONTROL,
             &icons::SCREEN_SHARE,
             label,
-            sharing,
-            ok.then(|| pressing(|w| open(w, Popup::Share))).flatten(),
+            // Lit from the press, while what can be shared is listed.
+            sharing || w.areas.calls.share_above == Some(SHARE_CONTROL),
+            ok.then(|| pressing(|w| share(w, SHARE_CONTROL))).flatten(),
         ));
     }
     // Streamer mode by hand, beside the share that may turn it on by itself;

@@ -122,6 +122,10 @@ impl Window {
         self.client.share_typing = self.prefs.flag("share_typing", true);
         self.apply_motion(tx);
         crate::pictures::set_playing(&self.prefs);
+        self.client.app.finds_invites = self
+            .prefs
+            .link_previews
+            .then_some(crate::discord::invite_codes);
         self.apply_smoothing(tx);
         self.apply_icons();
         if !self.apply_fonts(tx) {

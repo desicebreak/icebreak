@@ -399,3 +399,51 @@ fn the_picker_shows_a_servers_top_emoji_first() {
     assert!(rt.find("picker/emoji/top/30").is_none());
     assert!(rt.find("picker/emoji/top/99").is_none());
 }
+
+#[test]
+fn the_pickers_left_edge_drags_it_wider_and_the_width_is_kept() {
+    let mut rt = super::title_bar::with_bar(false, true);
+    rt.set_viewport((1900.0, 900.0), 1.0);
+    rt.frame(1.0 / 60.0);
+    press(&mut rt, "composer/emoji-toggle");
+    let rect = |rt: &Runtime<Window>| {
+        rt.elements()
+            .iter()
+            .find(|element| element.key.as_deref() == Some("picker/modal"))
+            .expect("the picker")
+            .rect
+    };
+    let before = rect(&rt);
+    let drag = |rt: &mut Runtime<Window>, by: f32| {
+        let [x, y, _, height] = rect(rt);
+        let from = (x + 3.0, y + height / 2.0);
+        rt.pointer_move(from.0, from.1);
+        rt.pointer_down(from.0, from.1);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_move(from.0 + by, from.1);
+        rt.frame(1.0 / 60.0);
+        rt.pointer_up(from.0 + by, from.1);
+        for _ in 0..3 {
+            rt.frame(1.0 / 60.0);
+        }
+    };
+    drag(&mut rt, -200.0);
+    let wide = rect(&rt);
+    assert_eq!(wide[2], before[2] + 200.0);
+    assert_eq!(
+        wide[0] + wide[2],
+        before[0] + before[2],
+        "its right end stays"
+    );
+    assert_eq!(rt.state.prefs.value::<f32>("picker_width"), Some(698.0));
+    // No narrower than its own width, and no further than the rail.
+    drag(&mut rt, 900.0);
+    assert_eq!(rect(&rt)[2], 498.0);
+    drag(&mut rt, -1880.0);
+    assert!(rect(&rt)[0] >= 80.0);
+    // It opens as wide again.
+    let kept = rect(&rt)[2];
+    press(&mut rt, "composer/emoji-toggle");
+    press(&mut rt, "composer/emoji-toggle");
+    assert_eq!(rect(&rt)[2], kept);
+}

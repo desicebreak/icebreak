@@ -4,7 +4,8 @@
 pub(crate) mod art;
 mod row_line;
 
-pub use art::{plate as nameplate, styled, tag_chip};
+pub(crate) use art::urls;
+pub use art::{plate as nameplate, tag_chip};
 
 use crate::menu::person::WindowMenuPerson;
 use icebreak_app_account::prelude::*;
@@ -28,7 +29,7 @@ use icebreak_rune_kit::{
 use icebreak_rune_plugins_ui::look::Sized;
 
 pub const WIDTH: f32 = 264.0;
-const HEIGHT: f32 = 43.0;
+pub(crate) const HEIGHT: f32 = 43.0;
 
 pub fn view(w: &Window) -> El {
     let state = w.client.state();
@@ -274,7 +275,9 @@ fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs) -> El {
     let ink = if member.presence == Some(Presence::Offline) {
         look.muted
     } else {
-        member.color.map_or(look.secondary, rgb)
+        member
+            .color
+            .map_or(look.secondary, |color| look.name(color, ring))
     };
     // A role gradient wins over the person's own style, and someone offline
     // is drawn plain.
@@ -293,14 +296,19 @@ fn person(w: &Window, member: &ChatMember, prefs: art::RowPrefs) -> El {
         && prefs.name_colours
     {
         label = label.text_gradient(match third {
-            Some(last) => {
-                rune::Gradient::linear_deg(90., [(0., ink), (0.5, rgb(end)), (1., rgb(last))])
-            }
-            None => rune::Gradient::horizontal(ink, rgb(end)),
+            Some(last) => rune::Gradient::linear_deg(
+                90.,
+                [
+                    (0., ink),
+                    (0.5, look.name(end, ring)),
+                    (1., look.name(last, ring)),
+                ],
+            ),
+            None => rune::Gradient::horizontal(ink, look.name(end, ring)),
         });
     }
     if let Some(style) = style {
-        label = art::styled(label, style.colors());
+        label = look.styled(label, style.colors(), ring);
     }
     let mut name = art::badges(
         w,

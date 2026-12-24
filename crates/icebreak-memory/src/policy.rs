@@ -18,6 +18,16 @@ const LEAVE_FREE_PERCENT: u64 = 20;
 /// free.
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
 
+/// Whether a warning from `source` means memory is short, with `free` percent
+/// of it available. On Linux tasks also stall while other programs are read
+/// back from swap, with plenty available: what Icebreak could give back is
+/// no help then, and it would only have to load it again.
+pub(crate) fn believed(source: Source, free: Option<u64>) -> bool {
+    let guessed = cfg!(any(target_os = "linux", windows))
+        && matches!(source, Source::Stalls | Source::System);
+    !guessed || free.is_none_or(|free| free < LEAVE_FREE_PERCENT)
+}
+
 #[derive(Default)]
 pub(crate) struct Policy {
     short: Option<Episode>,
@@ -100,6 +110,18 @@ mod tests {
 
     fn at(start: Instant, seconds: u64) -> Instant {
         start + Duration::from_secs(seconds)
+    }
+
+    #[test]
+    #[cfg(any(target_os = "linux", windows))]
+    fn stalls_with_plenty_available_are_another_programs() {
+        for source in [Source::Stalls, Source::System] {
+            assert!(!believed(source, Some(40)));
+            assert!(believed(source, Some(LEAVE_FREE_PERCENT - 1)));
+            assert!(believed(source, None));
+        }
+        assert!(believed(Source::VideoMemory, Some(90)));
+        assert!(believed(Source::Test, Some(90)));
     }
 
     #[test]

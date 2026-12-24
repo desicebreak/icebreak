@@ -220,3 +220,68 @@ fn a_long_menu_scrolls_to_the_last_action_inside_the_window() {
     let last = runtime.find("menu/row/39").unwrap().1;
     assert!(last > y && last < crate::SIZE.1, "last action at {last}");
 }
+
+/// Moves the pointer onto the element keyed `key`, and lets `seconds` pass.
+fn point(runtime: &mut Runtime<Window>, key: &str, seconds: f32) {
+    let (x, y) = runtime.find(key).unwrap_or_else(|| panic!("no {key}"));
+    runtime.pointer_move(x, y);
+    for _ in 0..(seconds * 60.0).ceil() as usize {
+        runtime.frame(1.0 / 60.0);
+    }
+}
+
+#[test]
+fn a_submenu_closes_as_the_pointer_moves_to_another_row() {
+    let mut runtime = signed_in();
+    let with_submenu = |label: &'static str| Row {
+        submenu: vec![
+            Row::plain(Act::Event, "First"),
+            Row::plain(Act::Event, "Second"),
+        ],
+        ..Row::plain(Act::Event, label)
+    };
+    let greyed = Row {
+        disabled: true,
+        ..Row::plain(Act::Event, "Greyed")
+    };
+    let rows = vec![
+        with_submenu("Mute"),
+        Row::plain(Act::Event, "Copy ID"),
+        with_submenu("Roles"),
+        greyed,
+    ];
+    runtime.state.areas.menus.menu = Some(Menu::new((300.0, 200.0), "test", rows));
+    settle(&mut runtime);
+    point(&mut runtime, "menu/row/0", 0.05);
+    assert!(runtime.find("menu/sub/0/0").is_some(), "it opens at once");
+    // Across another row to the submenu, it stays.
+    point(&mut runtime, "menu/row/1", 0.05);
+    assert!(runtime.find("menu/sub/0/0").is_some());
+    point(&mut runtime, "menu/sub/0/1", 1.0);
+    assert!(runtime.find("menu/sub/0/0").is_some());
+    point(&mut runtime, "menu/row/1", 0.3);
+    assert!(
+        runtime.find("menu/sub").is_none(),
+        "a row with none closes it"
+    );
+    point(&mut runtime, "menu/row/2", 0.05);
+    point(&mut runtime, "menu/row/0", 0.3);
+    assert!(runtime.find("menu/sub/2/0").is_none());
+    assert!(runtime.find("menu/sub/0/0").is_some(), "another's opens");
+    point(&mut runtime, "menu/row/3", 0.3);
+    assert!(runtime.find("menu/sub").is_none(), "a greyed one closes it");
+}
+
+#[test]
+fn a_menu_near_the_windows_foot_slides_up_whole() {
+    let mut runtime = signed_in();
+    let rows = (0..12)
+        .map(|i| Row::plain(Act::Event, format!("Action {i}")))
+        .collect();
+    let foot = crate::SIZE.1 - 60.0;
+    runtime.state.areas.menus.menu = Some(Menu::new((300.0, foot), "test", rows));
+    settle(&mut runtime);
+    let first = runtime.find("menu/row/0").unwrap().1;
+    let last = runtime.find("menu/row/11").unwrap().1;
+    assert!(first > 0.0 && last < crate::SIZE.1, "{first} to {last}");
+}

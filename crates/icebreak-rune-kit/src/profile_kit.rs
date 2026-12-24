@@ -17,6 +17,17 @@ use crate::{
 /// the presses on its own ground, which would otherwise reach the dim. On a
 /// phone it is a [`page`], which scrolls.
 pub fn modal(w: &Window, key: &str, width: f32, body: El, dismiss: fn(&mut Window)) -> El {
+    modal_within(w, key, (width, 640.0), body, dismiss)
+}
+
+/// [`modal`], up to `most` points wide and tall.
+pub fn modal_within(
+    w: &Window,
+    key: &str,
+    most: (f32, f32),
+    body: El,
+    dismiss: fn(&mut Window),
+) -> El {
     if w.compact() {
         let scrolled = col()
             .key(format!("{key}/page"))
@@ -43,8 +54,8 @@ pub fn modal(w: &Window, key: &str, width: f32, body: El, dismiss: fn(&mut Windo
         .child(
             el().w_full().h_full().center().child(
                 body.key(key.to_owned())
-                    .w(width)
-                    .max_h(640.0)
+                    .w(most.0)
+                    .max_h(most.1)
                     .min_h(0.0)
                     .on_press(|_: &mut Window| {}),
             ),

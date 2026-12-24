@@ -47,6 +47,10 @@ use rune::Tx;
 
 use icebreak_rune_kit::pump::Inbound;
 
+/// When a conversation on its way shows without the pictures that haven't
+/// come.
+const OPENING_WAKE: rune::WakeKey = rune::WakeKey::new(0x6f70_656e_696e);
+
 /// The window's waker, for [`wake_for_frame`].
 static FRAME_WAKER: std::sync::OnceLock<rune::Waker> = std::sync::OnceLock::new();
 
@@ -188,6 +192,19 @@ impl WindowWindow for Window {
         while let Some(inbound) = self.pump.next() {
             changed = true;
             self.take_inbound(inbound, tx);
+        }
+        let layout = self.mobile.layout();
+        self.client.app.view_height = layout.height;
+        self.client.app.draws_beside = (!self.compact() && self.roster.shows(layout.width))
+            .then_some(icebreak_rune_people::ahead::pictures);
+        if let Some(left) = self.client.show_opening() {
+            tx.wake_at_key(OPENING_WAKE, now + left.as_secs_f64());
+        }
+        let of = &self.client.state().navigation;
+        if self.sidebar_of != *of {
+            // So does another sidebar, while the conversation is on its way.
+            self.sidebar_of = of.clone();
+            tx.settle_keep_scroll();
         }
         let place = self.composer_selection;
         changed |= self.sync_composer();

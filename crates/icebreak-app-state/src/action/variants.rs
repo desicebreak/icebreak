@@ -1,6 +1,15 @@
 //! Every `Action` the window can ask for.
 
 use crate::state::prelude::*;
+
+/// Somewhere a click would go; see [`Action::Prefetch`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ahead {
+    Room(String),
+    /// The conversation a server or the DMs open on.
+    Place(Navigation),
+}
+
 pub enum Action {
     /// Selects, modals, app commands, discovery, connected apps and
     /// onboarding.
@@ -307,9 +316,12 @@ pub enum Action {
     /// Peek at a room's newest messages without opening or reading it, as
     /// holding Alt over it in the channel list asks, or stop.
     Peek(Option<String>),
-    /// The pointer rests on a room in the lists: have its messages ready for
-    /// a click.
-    Prefetch(String),
+    /// The pointer rests on a place in the lists, or presses it (`sure`):
+    /// have the messages it opens on ready for the click.
+    Prefetch {
+        place: Ahead,
+        sure: bool,
+    },
     /// Show the conversation on its way without waiting for its messages:
     /// what's typed next is for it.
     ShowOpening,

@@ -6,6 +6,8 @@
 pub struct Popover {
     pub expanded: bool,
     pub switching: bool,
+    /// That list closing as the pointer moves to another row.
+    pub pending: crate::submenu::Pending<()>,
 }
 
 /// What the dialog holds while it's open: the core keeps only its saving.

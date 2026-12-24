@@ -23,6 +23,11 @@ Nothing polls while there's enough.
   Rune also reads the system's figures itself, on turns of the window's
   event loop, and those warnings count too.
 
+On Linux and Windows a stall, or Rune's own reading, counts only with less than
+a fifth of memory available (of the app's own limit, where its cgroup has
+one). With more, it's other programs being read back from swap: what Icebreak
+could give back is no help to them, and it would only load it again.
+
 Linux has no video memory figure here: Rune gives no access to
 `VK_EXT_memory_budget`. The memory-pressure portal and low-memory-monitor
 aren't asked; the kernel's trigger says the same without a service.

@@ -124,7 +124,7 @@ impl ActionsSession for Application {
             Action::CloseDm(room) => self.close_dm(room),
             Action::ShowPins(shown) => self.show_pins(shown),
             Action::Peek(room) => self.peek(room),
-            Action::Prefetch(room) => self.prefetch(&room),
+            Action::Prefetch { place, sure } => self.prefetch(&place, sure),
             Action::ShowOpening => self.show_opening(),
             Action::LoadUnreads(rooms) => self.load_unreads(rooms),
             Action::UndoMarkRead {

@@ -1,6 +1,7 @@
 //! People: profiles, friends, the member list, the person and place menus and the status.
 
 pub mod activity;
+pub mod ahead;
 pub mod area;
 pub mod chrome;
 pub mod friends;

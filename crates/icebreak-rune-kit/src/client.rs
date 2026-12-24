@@ -12,7 +12,10 @@ use std::{path::PathBuf, sync::Arc};
 
 use icebreak_app_state::{Action, AppState, Application, Effect};
 use icebreak_audio::{sounds::Sound, speech::SpeechError};
-use icebreak_core::{application::new_application, backend::Backend};
+use icebreak_core::{
+    application::{DriverActions, new_application},
+    backend::Backend,
+};
 use icebreak_protocol::{
     chat::{Alert, Event},
     desktop::calls::Ask,
@@ -231,6 +234,18 @@ impl Client {
     pub fn dispatch(&mut self, action: Action) {
         let effects = self.app.dispatch(action);
         self.execute(effects);
+    }
+
+    /// Shows the conversation on its way once it's waited long enough for
+    /// its pictures; how much longer it waits otherwise.
+    pub fn show_opening(&mut self) -> Option<std::time::Duration> {
+        let left = self.app.state.opening.as_ref()?.patience()?;
+        if left.is_zero() {
+            let effects = self.app.open_ready();
+            self.execute(effects);
+            return None;
+        }
+        Some(left)
     }
 
     pub fn apply(&mut self, event: Event) {

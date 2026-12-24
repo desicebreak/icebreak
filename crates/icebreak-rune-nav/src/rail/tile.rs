@@ -2,11 +2,12 @@
 
 #[cfg(feature = "plugins")]
 use crate::plugins::column::WindowPluginsColumn;
+use icebreak_app_state::{Ahead, Navigation};
 use icebreak_rune_kit::icons;
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-use rune::{Color, El, col, el, row, text};
+use rune::{Color, El, Tx, col, el, row, text};
 
 use icebreak_text::i18n::{self, tr};
 
@@ -34,30 +35,29 @@ pub fn tinted(tint: u32, alpha: f32) -> Color {
 /// The DM home's tile.
 pub fn home(w: &Window, home: &Home) -> El {
     let look = &w.look;
-    row().child(
-        shell(
-            look,
-            "rail/dms",
-            tr("Direct messages"),
-            icons::draw(
-                &icons::LOGO,
-                24.0,
-                if home.selected {
-                    look.on_accent
-                } else {
-                    look.accent
-                },
-            ),
-            Marks {
-                selected: home.selected,
-                unread: home.unread,
-                mentions: home.mentions,
-                ..Marks::default()
+    let tile = shell(
+        look,
+        "rail/dms",
+        tr("Direct messages"),
+        icons::draw(
+            &icons::LOGO,
+            24.0,
+            if home.selected {
+                look.on_accent
+            } else {
+                look.accent
             },
-            12.0,
-        )
-        .on_press(|w: &mut Window| press_home(w)),
+        ),
+        Marks {
+            selected: home.selected,
+            unread: home.unread,
+            mentions: home.mentions,
+            ..Marks::default()
+        },
+        12.0,
     )
+    .on_press(|w: &mut Window| press_home(w));
+    row().child(loads(tile, Ahead::Place(Navigation::DirectMessages)))
 }
 
 #[derive(Default)]
@@ -205,6 +205,16 @@ fn preview_grid(w: &Window, preview: &[(String, Option<String>)]) -> El {
     grid
 }
 
+/// `tile` loads what it opens on ahead of its press.
+fn loads(tile: El, place: Ahead) -> El {
+    crate::ahead::pressed(tile, place.clone()).on_hover_change(
+        move |w: &mut Window, over: bool, tx: &mut Tx| {
+            tx.live_only();
+            crate::ahead::over(w, &place, over, tx);
+        },
+    )
+}
+
 /// A tile of the list: pressed, dragged and dropped on, opened with a right
 /// click, marked read with the middle one. In a plugin's column (`column`) its
 /// keys are the column's own, a press tells the plugin and it isn't dragged.
@@ -275,6 +285,16 @@ pub fn item(w: &Window, item: &Item, column: bool) -> El {
             .on_middle_press(move |w: &mut Window| {
                 w.dispatch(icebreak_app_state::Action::MarkRead(read.to_string()));
             });
+    }
+    let ahead = match item.kind {
+        Kind::Dm => Some(Ahead::Room(item.id.clone())),
+        Kind::Server | Kind::Nested { .. } => {
+            Some(Ahead::Place(Navigation::Server(item.id.clone())))
+        }
+        _ => None,
+    };
+    if let Some(place) = ahead {
+        tile = loads(tile, place);
     }
     if column {
         return row().child(tile);

@@ -21,11 +21,11 @@ use super::{
     grid::{self, Grid},
     placeholder_box,
     sticker_cache::{self, StickerMeta, StickerSection},
+    width::{list_width, spread},
 };
 
 const TILE: f32 = 96.0;
 const ROW_H: f32 = 108.0;
-const COL_STRIDE: f32 = 111.0;
 
 pub fn wanted_pictures(state: &AppState, nitro: bool, limit: usize) -> Vec<String> {
     let mut seen = HashSet::new();
@@ -104,9 +104,7 @@ pub fn view(w: &Window) -> (El, El) {
         );
     }
 
-    let width = super::panel_width(w);
-    let avail = (width - 2. - 48. - 16.).max(0.);
-    let columns = ((avail + 12.) / COL_STRIDE).floor().max(1.) as usize;
+    let (columns, gap) = spread(list_width(w), TILE, 12.);
 
     let mut groups = Grid::new(w);
     let mut starts = Vec::with_capacity(plan.sections.len());
@@ -147,7 +145,7 @@ pub fn view(w: &Window) -> (El, El) {
                     }
                     let state = w.client.state();
                     let offset = (index - start - 1) * columns;
-                    let mut line = row().w_full().h(ROW_H).gap(12.);
+                    let mut line = row().w_full().h(ROW_H).gap(gap);
                     for item in section.items.iter().skip(offset).take(columns) {
                         let pic = sticker_picture(state, &item.sticker.picture);
                         let tile = sticker_tile(
@@ -158,7 +156,7 @@ pub fn view(w: &Window) -> (El, El) {
                             item.is_fav,
                             pic,
                         );
-                        line = line.child(col().mr(3.).child(tile));
+                        line = line.child(tile);
                     }
                     line
                 },

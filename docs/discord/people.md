@@ -666,8 +666,9 @@ header opens the rest, whose pictures aren't asked for until then, and the eye
 in the header hides them all, as Discord's "Hide Activity Cards" does. Icebreak
 remembers that in `layout.toml`, and clicking the header brings them back.
 
-Icebreak asks for the feed only while a server's channel shows, when the window
-is focused, the gateway connected and someone used Icebreak in the last 15
+Icebreak asks for the first feed as it connects, so it's here before a server
+is chosen, and after that only while a server's channel shows or is on its
+way. It asks when the window is focused, the gateway connected and someone used Icebreak in the last 15
 minutes, and not with the cards hidden once it has a feed. It sends the
 `refresh_token` of the last answer, and asks again after
 `wait_ms_until_next_fetch`, at least a minute. An answer with

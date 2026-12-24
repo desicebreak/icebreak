@@ -406,6 +406,71 @@ fn expanding_a_long_activity_feed_leaves_members_reachable() {
 }
 
 #[test]
+fn a_server_on_its_way_names_what_its_member_list_draws() {
+    use icebreak_app_state::state::opening::Opening;
+    use icebreak_model::{
+        activity_feed::Kind,
+        chat::{FeedEntry, FeedPerson},
+    };
+    use icebreak_protocol::chat::{Event, PeopleEvent};
+    use icebreak_rune_people::ahead;
+
+    let mut rt = preview();
+    let app = &mut rt.state.client.app;
+    let someone = app.state.members.clone().unwrap().unwrap()[0].clone();
+    let room = "discord:1:2".to_owned();
+    app.state.navigation = Navigation::Server("discord:1".into());
+    app.view_height = 430.0;
+    app.state.activity_feed = [FeedEntry {
+        author: "7".into(),
+        kind: Kind::Game,
+        title: "A game".into(),
+        picture: Some("art".into()),
+        live: false,
+        expires_ms: None,
+        at_ms: 0,
+        hours: None,
+        tracks: None,
+    }]
+    .into();
+    let mut opening = Opening::new(room.clone(), false, None);
+    let rows = MemberRows {
+        total: 40,
+        headings: vec![],
+        members: (1..=30).collect(),
+    };
+    let members = (1..=30)
+        .map(|row| icebreak_model::chat::ChatMember {
+            avatar: Some(format!("face-{row}")),
+            nameplate: None,
+            decoration: None,
+            group_icon: None,
+            role_icon: None,
+            tag: None,
+            ..someone.clone()
+        })
+        .collect();
+    opening.hold(Event::People(PeopleEvent::MemberRows {
+        room: room.clone(),
+        members,
+        rows,
+    }));
+    app.state.opening = Some(opening);
+    let faces: Vec<String> = (1..=9).map(|row| format!("face-{row}")).collect();
+    assert_eq!(ahead::pictures(app), faces, "only the first screen's");
+
+    let person = FeedPerson {
+        id: "7".into(),
+        name: "Alex".into(),
+        avatar: "alex".into(),
+    };
+    app.feed_asks.ahead = Some((room, [person].into()));
+    assert_eq!(ahead::pictures(app)[..2], ["alex", "art"]);
+    app.state.activity_cards_hidden = true;
+    assert_eq!(ahead::pictures(app), faces);
+}
+
+#[test]
 fn friend_art_keeps_presence_and_leaves_room_for_actions() {
     use icebreak_model::chat::{Picture, Pixels, ServerTag};
     icebreak_rune_kit::pictures::install();

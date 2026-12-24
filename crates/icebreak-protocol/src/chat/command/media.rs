@@ -69,7 +69,8 @@ pub enum MediaCommand {
     /// first look finds its emoji kept. See [`Pictures::prefetch`].
     PrefetchPictures(Vec<String>),
     /// Download server icons and avatars by address. Each that arrives comes
-    /// back as [`MediaEvent::Picture`]; one that fails doesn't.
+    /// back as [`MediaEvent::Picture`], and one there isn't as
+    /// [`MediaEvent::NoPicture`]; one Discord is slow with says nothing.
     Pictures(Vec<String>),
     /// Calls off the downloads of these pictures, asked for with
     /// [`MediaCommand::Pictures`], that haven't come yet: nothing will show

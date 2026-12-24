@@ -14,6 +14,9 @@ pub trait RoomsViewActions {
     fn walk_history(&mut self, back: bool) -> Vec<Effect>;
     fn select(&mut self, id: String) -> Vec<Effect>;
     fn restore_selection(&mut self) -> Vec<Effect>;
+    /// The conversation `navigation` opens on: the one last open there, or
+    /// its first.
+    fn opens_on(&self, navigation: &Navigation) -> Option<&str>;
     /// Closes the conversation on screen, leaving none selected.
     fn deselect(&mut self) -> Vec<Effect>;
     /// Leaving a channel or thread marked unread lets it be read again.
@@ -97,21 +100,22 @@ impl RoomsViewActions for Application {
     }
 
     fn restore_selection(&mut self) -> Vec<Effect> {
-        let remembered = self.last_selected.get(&self.state.navigation);
-        let next = self
-            .state
-            .rooms
-            .iter()
-            .map(Arc::as_ref)
-            .find(|room| Some(&room.id) == remembered && self.state.in_scope(room))
-            // A message request opens only when chosen.
-            .or_else(|| self.state.scoped_rooms().find(|room| !room.request))
-            .map(|room| room.id.clone());
+        let next = self.opens_on(&self.state.navigation).map(str::to_owned);
         if let Some(id) = next {
             self.select(id)
         } else {
             self.deselect()
         }
+    }
+
+    fn opens_on(&self, navigation: &Navigation) -> Option<&str> {
+        let remembered = self.last_selected.get(navigation);
+        self.state
+            .rooms_in(navigation)
+            .find(|room| Some(&room.id) == remembered)
+            // A message request opens only when chosen.
+            .or_else(|| self.state.rooms_in(navigation).find(|room| !room.request))
+            .map(|room| room.id.as_str())
     }
 
     fn deselect(&mut self) -> Vec<Effect> {

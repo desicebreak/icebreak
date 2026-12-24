@@ -2,6 +2,7 @@
 //! events, carried out on the channels.
 
 use super::{
+    guesses::Guess,
     render::{
         chat_member, found_in, mention_groups, notification, publish, publish_if_changed,
         send_topic, sent_id,
@@ -99,9 +100,10 @@ pub fn command(
         peek(room, discord, channels, events);
         return;
     }
-    if let Command::Room(RoomCommand::Prefetch { room }) = &command {
+    if let Command::Room(RoomCommand::Prefetch { room, read, sure }) = command {
         if let Ok(discord) = discord {
-            channels.warm(room, discord, done);
+            let read = read.as_deref().and_then(discord::item_order);
+            channels.guess(Guess { room, read }, sure, discord, done);
         }
         return;
     }

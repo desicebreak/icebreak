@@ -7,10 +7,7 @@ use icebreak_model::chat::{ChatMessage, Notice, NoticeKind};
 use icebreak_text::i18n::tr;
 use rune::{El, Link, Span, rich, row};
 
-use crate::{
-    look::{rgb, type_},
-    window::Window,
-};
+use crate::{look::type_, window::Window};
 
 const JUMP: &str = "jump:";
 const USER: &str = "user:";
@@ -93,7 +90,9 @@ impl Words {
 /// The notice's row, in place of a message's author and body.
 pub fn view(w: &Window, message: &ChatMessage, notice: &Notice) -> El {
     let look = &w.look;
-    let ink = message.color.map_or(look.text, rgb);
+    let ink = message
+        .color
+        .map_or(look.text, |color| look.name(color, look.chat));
     let sender = icebreak_model::ids::sender_of(&message.sender).unwrap_or(&message.sender);
     let author_link = (!sender.is_empty()).then(|| format!("{USER}{sender}"));
     let mut words = Words::default();

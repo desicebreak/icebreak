@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 use icebreak_model::capability::Capability;
 
+use icebreak_app_state::first_look::overflows;
 use icebreak_app_state::{Action, AppState, PersonAsk, Relation, SettingsAction};
 use icebreak_model::{chat::ChatMessage, network::Network};
 #[cfg(not(feature = "plugins"))]
@@ -50,6 +51,10 @@ fn unread_label(count: usize, more: bool, first: Option<&ChatMessage>) -> String
     }
 }
 
+/// The least the header over the timeline and the composer under it take of
+/// the window.
+const FRAME: f32 = 107.0;
+
 /// Until the newest message is read, Discord's banner across the top: how
 /// much is new and since when, which jumps to the first on a click, and Mark
 /// as read at its right end.
@@ -60,8 +65,15 @@ pub fn unread_bar(w: &Window) -> Option<El> {
         return None;
     }
     let first = state.first_unread.as_deref()?;
-    // Whether all that's new is in view, and so read, isn't known yet.
-    if w.areas.messages.place.placing(first) {
+    // Whether all that's new is in view, and so read, isn't known until the
+    // timeline is there, unless it's more than a window shows.
+    if w.areas.messages.place.placing(first)
+        && !state
+            .messages
+            .iter()
+            .position(|message| message.item == first)
+            .is_some_and(|at| overflows(&state.messages, at, w.mobile.layout().height - FRAME))
+    {
         return None;
     }
     let mut count = 0usize;

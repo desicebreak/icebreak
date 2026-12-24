@@ -52,6 +52,8 @@ pub struct Window {
     /// carrying this one's text over (`AppState::selection_version`).
     pub composer: TextEdit,
     pub composer_selection: u64,
+    /// Whose list the sidebar drew last: a server's channels, or the DMs.
+    pub sidebar_of: icebreak_app_state::Navigation,
     /// What the composer last told the core, so a frame with no typing
     /// sends nothing.
     pub told_draft: String,
@@ -119,6 +121,7 @@ impl Window {
         let composer = TextEdit::new(client.state().draft());
         let told_draft = composer.text.clone();
         let composer_selection = client.state().selection_version;
+        let sidebar_of = client.state().navigation.clone();
         let mut lists = Lists::default();
         lists.follow(client.state());
         Self {
@@ -140,6 +143,7 @@ impl Window {
             plugins_ui: Default::default(),
             composer,
             composer_selection,
+            sidebar_of,
             told_draft,
             qr: qr::Code::default(),
             lists,

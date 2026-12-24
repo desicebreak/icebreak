@@ -8,6 +8,7 @@ use crate::ui::call::Size;
 use icebreak_audio::meter::InputMeter;
 use icebreak_audio::noise::Suppressor;
 use icebreak_audio::ring::Ringer;
+use icebreak_model::voice::StreamAudio;
 use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::time::Instant;
@@ -25,6 +26,11 @@ pub struct Ui {
     pub meter: Option<InputMeter>,
     /// The share menu's choices, once its sources are listed.
     pub share: Option<Share>,
+    /// The control the share menu opens above, by its key.
+    pub share_above: Option<&'static str>,
+    /// What the stream shared the sound of last, which turning its sound
+    /// back on shares again.
+    pub last_stream_audio: Option<StreamAudio>,
     /// Someone's volume menu, from a right click on them.
     pub person: Option<crate::ui::call::Menu>,
     /// The DM call whose region picker is open.

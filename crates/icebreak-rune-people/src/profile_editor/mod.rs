@@ -297,7 +297,7 @@ pub(super) fn preview(w: &Window, core: &ProfileEditor, width: f32) -> El {
     let font = styled.map_or(11, |style| style.font);
     let name_ink = styled
         .and_then(|style| style.colors().first().copied())
-        .map_or(look.text, rgb);
+        .map_or(look.text, |color| look.name(color, look.sidebar));
     let mut details = col().w_full().padding(16.0).pt(44.0).gap(6.0).child(
         icebreak_rune_kit::fonts::name_text(font, &name, type_::TITLE)
             .color(name_ink)

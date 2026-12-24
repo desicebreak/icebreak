@@ -34,19 +34,7 @@ fn words(w: &Window) -> String {
         .custom_status
         .as_ref()
         .filter(|_| live)
-        .and_then(|cs| {
-            let trimmed = cs.text.trim();
-            let emoji = match (&cs.emoji, &cs.emoji_id) {
-                (Some(name), Some(id)) => Some(format!("<:{name}:{id}>")),
-                (emoji, _) => emoji.clone(),
-            };
-            match (emoji, trimmed.is_empty()) {
-                (Some(emoji), true) => Some(emoji),
-                (Some(emoji), false) => Some(format!("{emoji} {trimmed}")),
-                (None, false) => Some(trimmed.to_owned()),
-                (None, true) => None,
-            }
-        });
+        .and_then(icebreak_rune_kit::status_text::own);
     if state.preview {
         tr("Local only").to_owned()
     } else if let Some(custom) = custom {

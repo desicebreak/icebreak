@@ -142,7 +142,10 @@ Rune reserves a line for typing above the composer so the input stays put.
 Its desktop expression picker opens 8 px above the input with its right edge
 inset 24 px. Reactions, status and compact layouts use a centered picker.
 
-In a Discord room the desktop expression picker is 498 by 486 px. GIFs,
+In a Discord room the desktop expression picker is 498 by 486 px. Its left
+edge drags it wider, up to 80 px from the window's left (`picker/width.rs`);
+the width is kept as `picker_width` in `layout.toml`, and a double click on the
+edge gives it 498 px again. More tiles fit a wider one, and they fill it. GIFs,
 Stickers and Emoji share a 44 px search field. Reactions and status open
 only Emoji in a 408 by 432 px panel. Both sizes shrink to fit the window.
 
@@ -172,7 +175,7 @@ the picker. Shift-click keeps the picker open for another insertion or
 reaction. Closing clears the emoji search.
 
 The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
-230 by 110 px cards. Search results and favorites have separate grids.
+cards at least 230 px wide and 110 high. Search results and favorites have separate grids.
 Back returns to the categories. Picking a GIF or an available sticker
 sends it and closes the picker. Shift-click inserts a GIF link into the
 draft. Stickers are grouped by collection in

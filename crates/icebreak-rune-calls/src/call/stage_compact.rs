@@ -9,7 +9,7 @@ use rune::{El, Icon, col, row, text};
 
 use super::{
     Press, dock,
-    popups::{Popup, open, route},
+    popups::{Popup, open, route, stream::share},
     pressing, ready,
 };
 use icebreak_rune_kit::{
@@ -188,7 +188,7 @@ pub fn controls(w: &Window) -> El {
                 tr("Share your screen")
             },
             sharing,
-            ok.then(|| pressing(|w| open(w, Popup::Share))).flatten(),
+            ok.then(|| pressing(|w| share(w, "stage/share"))).flatten(),
         ));
     }
     if let Some(routes) = route::routes(w) {

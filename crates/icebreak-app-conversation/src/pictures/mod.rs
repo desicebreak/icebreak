@@ -9,7 +9,11 @@ mod on_screen;
 
 use on_screen::*;
 
-pub(crate) use on_screen::visible_range;
+pub(crate) use on_screen::{tag_badge, visible_range};
+/// How many of the latest statuses' emoji stay in memory: more than fit on
+/// screen, 16 KB each.
+const STATUS_EMOJI: usize = 128;
+
 /// What the window asks of this area.
 pub trait PicturesQueries {
     /// Whether the picture at `url` was asked for and hasn't been let go
@@ -45,6 +49,9 @@ pub trait PicturesActions {
     /// the fetcher without a network request; a partially populated cache must
     /// not prevent the rest of the account's emoji from being fetched.
     fn cache_emoji_pictures(&mut self) -> Vec<Effect>;
+    /// Keeps the picture of an emoji a status on screen starts with: rows
+    /// ask for it as they show, not again when it goes.
+    fn status_emoji_shown(&mut self, url: &str);
     fn release_pictures(&mut self, urls: Vec<String>) -> Vec<Effect>;
     /// Lets go of every decoded picture but those on screen, a short scroll
     /// from it, or in `held`, which the window's view still has: for a
@@ -175,6 +182,16 @@ impl PicturesActions for Application {
         Vec::new()
     }
 
+    fn status_emoji_shown(&mut self, url: &str) {
+        let shown = &mut self.status_emoji;
+        if let Some(at) = shown.iter().position(|known| known == url) {
+            shown.remove(at);
+        } else if shown.len() == STATUS_EMOJI {
+            shown.pop_front();
+        }
+        shown.push_back(url.to_owned());
+    }
+
     fn release_pictures(&mut self, mut urls: Vec<String>) -> Vec<Effect> {
         let before = self.state.pictures.len();
         urls.retain(|url| {
@@ -274,6 +291,14 @@ impl PicturesHelpers for Application {
                     .flat_map(|aside| pictures_on_screen(&self.state, aside, true, false)),
             )
             .map(str::to_owned)
+            // The conversation on its way waits for its pictures.
+            .chain(
+                self.state
+                    .opening
+                    .iter()
+                    .flat_map(|opening| opening.pictures().iter().cloned()),
+            )
+            .chain(self.status_emoji.iter().cloned())
             .collect();
         // What plugins draw (an avatar in a row over the account, an icon on a
         // chip) is on screen too: let go, its picture went back to its letter
@@ -384,6 +409,7 @@ impl PicturesHelpers for Application {
             .chain(self.state.topic.iter().flat_map(|topic| &topic.emoji))
             .map(|emoji| emoji.picture.as_str())
             .chain(frequent.iter().map(String::as_str))
+            .chain(self.status_emoji.iter().map(String::as_str))
             .collect();
         let kept = |url: &String| {
             !is_custom_emoji(url) || shown.contains(url.as_str()) || keep.contains(url)

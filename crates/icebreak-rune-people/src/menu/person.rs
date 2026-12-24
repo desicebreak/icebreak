@@ -27,6 +27,9 @@ use super::{
 };
 use icebreak_rune_kit::window::Window;
 
+/// Where the menu of a profile's More button says it comes from.
+pub const PROFILE: &str = "Profile";
+
 /// Whether this client acts on a choice of someone's menu; what opens a
 /// submenu shows greyed when it has nothing to offer.
 fn acts(choice: MenuChoice) -> bool {
@@ -330,11 +333,12 @@ fn open(
         .rooms
         .iter()
         .any(|room| room.direct && room.person.as_deref() == Some(user) && !room.people.is_empty());
-    let developer = w.prefs.developer_mode;
+    // The profile has no other place to copy it from.
+    let copies = w.prefs.developer_mode || location == PROFILE;
     let mut group = None;
     let rows: Vec<Row> = choices
         .into_iter()
-        .filter(|choice| developer || *choice != MenuChoice::CopyId)
+        .filter(|choice| copies || *choice != MenuChoice::CopyId)
         .map(|choice| {
             let text: std::borrow::Cow<'static, str> = match named(choice, &name) {
                 Some(text) => text.into(),

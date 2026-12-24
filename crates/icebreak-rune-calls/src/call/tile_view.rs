@@ -15,7 +15,7 @@ use rune::{Color, El, Icon, PointerPress, SurfaceFit, col, el, row, text};
 
 use super::{
     popout,
-    popups::person,
+    popups::{person, stream},
     stage::{self, Focus, Rectangle, Slot, call_stage, focus_tile, status},
 };
 use icebreak_rune_kit::{
@@ -80,7 +80,7 @@ fn icon_face(key: String, icon: &'static Icon, label: &str, ground: Color, ink: 
 }
 
 /// A [`glass`] button drawn as an icon.
-fn glass_icon(look: &Look, key: String, icon: &'static Icon, label: &str) -> El {
+pub fn glass_icon(look: &Look, key: String, icon: &'static Icon, label: &str) -> El {
     icon_face(key, icon, label, rgb(0x111214).alpha(0.7), look.text)
 }
 
@@ -372,10 +372,15 @@ pub fn tile(
     if speaking && !full {
         tile = tile.border(2.0, rgb(0x43b581));
     }
+    let own_stream = matches!(slot, Slot::OwnScreen);
     if let Some(id) = menu {
         tile = tile.on_secondary_press(move |w: &mut Window, at: PointerPress, tx| {
             w.felt(tx);
-            person::open(w, &id, at);
+            if own_stream {
+                stream::tile_menu(w, at);
+            } else {
+                person::open(w, &id, at);
+            }
         });
     }
     // The name's chip, with what they're doing.

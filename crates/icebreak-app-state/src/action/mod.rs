@@ -21,7 +21,7 @@ pub use report::ReportAction;
 pub use saved::SavedAction;
 pub use settings::SettingsAction;
 pub use speech::SpeechAction;
-pub use variants::Action;
+pub use variants::{Action, Ahead};
 
 macro_rules! from_group {
     ($($group:ident($action:ty)),* $(,)?) => {

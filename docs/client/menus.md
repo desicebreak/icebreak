@@ -4,11 +4,18 @@ A right click opens a menu at the pointer (`crates/icebreak-rune-people/src/menu
 keeps the open one (`Ui::menu`), draws it over the window with a backdrop
 that closes it, and closes it on Escape.
 
+- A menu opens beside the pointer, whole: near the window's foot it slides
+  up, and only one taller than the window scrolls. One with `above` opens
+  above that control instead, as Stream Settings does ([calls](calls.md)).
 - Rows are lettered at 13 px with grey icons, except a destructive row's,
   and light up under the pointer.
 - A row has its label, an optional subtitle, a tick (a level in force, or a
-  checkbox for a switch), a line above it (`separated`) and a submenu that
-  opens beside it (unless folded, below), on hover or a press. A row with `click` does that on a
+  checkbox for a switch, or a radio for one of a group), a line above it (`separated`) and a submenu that
+  opens beside it (unless folded, below), on hover or a press. Pointing at
+  another row closes it, or opens that row's in its place, after 0.15 s, so
+  the way to the submenu can cross other rows; once the pointer is on it, it
+  stays (`submenu.rs` of `icebreak-rune-kit`, which the account card's Switch
+  Accounts and the share menu use too). A row with `click` does that on a
   press instead of opening its submenu: Mute server mutes until it's turned
   back on, the times being its submenu.
   Appearance's Submenus chooses where a submenu opens: beside the menu

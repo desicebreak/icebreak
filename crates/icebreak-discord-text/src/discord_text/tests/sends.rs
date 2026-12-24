@@ -1,6 +1,6 @@
 use super::*;
 
-pub(super) fn message(id: &str, nonce: Option<&str>) -> Message {
+pub(in crate::discord_text) fn message(id: &str, nonce: Option<&str>) -> Message {
     Message {
         id: id.into(),
         channel_id: "11".into(),
@@ -160,12 +160,12 @@ fn live_events_echoes_and_failed_sends() {
     assert_eq!(sent_id("n:101"), None);
 }
 
-pub(super) fn ids(open: &OpenChannel) -> Vec<u64> {
+pub(in crate::discord_text) fn ids(open: &OpenChannel) -> Vec<u64> {
     open.shown.messages.keys().copied().collect()
 }
 
 /// A page as Discord sends it, when Icebreak shows every message on it.
-pub(super) fn shown(messages: Vec<Message>) -> Page {
+pub(in crate::discord_text) fn shown(messages: Vec<Message>) -> Page {
     Page {
         oldest: messages.first().map(Message::order),
         full: messages.len() >= icebreak_discord_api::api::PAGE,
@@ -175,7 +175,7 @@ pub(super) fn shown(messages: Vec<Message>) -> Page {
 }
 
 /// A page of messages with these snowflakes, oldest first.
-pub(super) fn page(ids: impl IntoIterator<Item = u64>) -> Vec<Message> {
+pub(in crate::discord_text) fn page(ids: impl IntoIterator<Item = u64>) -> Vec<Message> {
     ids.into_iter()
         .map(|id| message(&id.to_string(), None))
         .collect()

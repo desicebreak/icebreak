@@ -38,8 +38,20 @@ pub fn view(w: &Window, menu: &Menu) -> El {
     if w.compact() {
         return sheet(w, menu);
     }
-    let (x, y) = menu.at;
     let folding = folds(w).then(|| w.prefs.flag("submenus_slide", true));
+    let list = panel(
+        w,
+        "menu/list",
+        (menu.head, &menu.rows),
+        Level::Main(menu.sub),
+        folding,
+        |index| format!("menu/row/{index}"),
+    );
+    // At the pointer, sliding up where the window ends under it.
+    let list = match (menu.above, menu.at) {
+        (Some(control), _) => list.anchored_fit(control, Side::Top, Align::Start, 6.0),
+        (None, (x, y)) => list.anchored_rect_fit([x, y, 1.0, 1.0], Side::Right, Align::Start, 0.0),
+    };
     let mut layer = el()
         .key("menu")
         .w_full()
@@ -53,17 +65,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .on_press(|w: &mut Window| w.areas.menus.menu = None)
                 .on_secondary_press(|w: &mut Window, _, _| w.areas.menus.menu = None),
         )
-        .child(
-            panel(
-                w,
-                "menu/list",
-                (menu.head, &menu.rows),
-                menu.sub,
-                folding,
-                |index| format!("menu/row/{index}"),
-            )
-            .anchored_rect_fit([x, y, 1.0, 1.0], Side::Bottom, Align::Start, 0.0),
-        );
+        .child(list);
     // Beside the menu, level with its row, unless Appearance folds submenus
     // down inside it (`fold.rs`).
     if folding.is_none()
@@ -76,11 +78,16 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 w,
                 "menu/sub",
                 (None, &open.submenu),
-                None,
+                Level::Sub,
                 None,
                 move |index| format!("menu/sub/{sub}/{index}"),
             )
-            .anchored_fit(format!("menu/row/{sub}"), Side::Right, Align::Start, 4.0),
+            .on_hover_change(|w: &mut Window, inside: bool, _: &mut rune::Tx| {
+                if inside && let Some(menu) = w.areas.menus.menu.as_mut() {
+                    menu.pending.keep();
+                }
+            })
+            .anchored_fit(format!("menu/row/{sub}"), Side::Right, Align::Start, 12.0),
         );
     }
     layer
@@ -109,7 +116,7 @@ fn sheet(w: &Window, menu: &Menu) -> El {
         w,
         key,
         (head, rows),
-        None,
+        Level::Sub,
         None,
         move |index| match parent {
             Some(sub) => format!("menu/sub/{sub}/{index}"),
@@ -179,13 +186,22 @@ fn sheet(w: &Window, menu: &Menu) -> El {
         .child(card)
 }
 
+/// Which rows a [`panel`] lists.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Level {
+    /// The menu's own, and the one whose submenu is open.
+    Main(Option<usize>),
+    /// A submenu's, or a sheet's page: pointing at them opens nothing.
+    Sub,
+}
+
 /// `folding` is `Some(slides)` while submenus fold down under their rows, and
 /// the head is what's drawn over them, with a line between.
 fn panel(
     w: &Window,
     key: &str,
     (head, rows): (Option<Head>, &[Row]),
-    open: Option<usize>,
+    level: Level,
     folding: Option<bool>,
     key_of: impl Fn(usize) -> String,
 ) -> El {
@@ -204,18 +220,22 @@ fn panel(
         if entry.separated && index > 0 {
             list = list.child(el().w_full().h(1.0).fill(look.line).my(8.0));
         }
-        list = list.child(item(
-            w,
-            entry,
-            index,
-            open == Some(index),
-            folding.is_some(),
-            key_of(index),
-        ));
+        let open = level == Level::Main(Some(index));
+        let mut line = item(w, entry, index, open, folding.is_some(), key_of(index));
+        // Folded lists and a sheet's pages open on a press alone.
+        if level != Level::Sub && folding.is_none() {
+            let row = (!entry.disabled && !entry.submenu.is_empty()).then_some(index);
+            line = line.on_hover_change(move |w: &mut Window, inside: bool, tx: &mut rune::Tx| {
+                if inside && let Some(menu) = w.areas.menus.menu.as_mut() {
+                    menu.pending.point(&mut menu.sub, row, tx);
+                }
+            });
+        }
+        list = list.child(line);
         if let Some(slides) = folding
             && !entry.submenu.is_empty()
         {
-            list = list.child(fold::list(w, entry, index, open == Some(index), slides));
+            list = list.child(fold::list(w, entry, index, open, slides));
         }
     }
     if w.compact() {
@@ -239,6 +259,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         Check::None => None,
         Check::Current => Some(icons::draw(&icons::CHECK, 16.0, look.accent)),
         Check::Box(ticked) => Some(icons::checkbox(look, ticked)),
+        Check::Radio(on) => Some(icons::radio(look, on)),
     };
     let lead = entry
         .icon
@@ -308,7 +329,7 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         clicked.submenu.clear();
     }
     let opens = sub && entry.click.is_none();
-    line = line.hover(look.active).on_press(move |w: &mut Window| {
+    line.hover(look.active).on_press(move |w: &mut Window| {
         if opens {
             if let Some(menu) = w.areas.menus.menu.as_mut() {
                 // A folding row opens its list, and folds it up again.
@@ -320,16 +341,6 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
             }
         } else {
             choose::choose(w, &clicked);
-        }
-    });
-    let compact = w.compact();
-    line.on_hover(move |w: &mut Window| {
-        if let Some(menu) = w.areas.menus.menu.as_mut() {
-            // Moving over a row of the open submenu has no `sub` of its own.
-            // A sheet opens a submenu only on a press, not under a hovering pointer.
-            if sub && !folds && menu.sub != Some(index) && !compact {
-                menu.sub = Some(index);
-            }
         }
     })
 }

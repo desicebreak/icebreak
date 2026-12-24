@@ -20,6 +20,7 @@ pub mod connected_apps;
 pub mod cosmetics;
 pub mod emoji_card;
 pub mod ephemeral;
+pub mod first_look;
 pub mod forum;
 pub mod gifs;
 pub mod gift;

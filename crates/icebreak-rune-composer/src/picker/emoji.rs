@@ -18,6 +18,7 @@ use super::{
     PickerTarget, WindowPicker, WindowPicker2,
     emoji_cache::{self, Favorites, MixedItem, SectionIcon, SectionItems, describe},
     grid::{self, Grid},
+    width::{list_width, spread},
 };
 
 pub fn view(w: &Window) -> (El, El) {
@@ -53,8 +54,7 @@ pub fn view(w: &Window) -> (El, El) {
         );
     }
 
-    let width = super::panel_width(w);
-    let columns = ((width - 2. - 48. - 16.) / 48.).floor().max(1.) as usize;
+    let (columns, gap) = spread(list_width(w), 48., 0.);
     let mut grid = Grid::new(w);
     let mut starts = Vec::with_capacity(plan.sections.len());
     let mut count = 0usize;
@@ -88,7 +88,7 @@ pub fn view(w: &Window) -> (El, El) {
                         return row().w_full().child(grid::heading(w, &section.title, face));
                     }
                     let offset = (index - start - 1) * columns;
-                    let mut line = row().w_full().h(48.);
+                    let mut line = row().w_full().h(48.).gap(gap);
                     match &section.items {
                         SectionItems::Custom { prefix, items } => {
                             for emoji in items.iter().skip(offset).take(columns) {

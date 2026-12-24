@@ -2,7 +2,7 @@
 use super::*;
 use icebreak_app_state::{OverlayAction, PlaceAction};
 use icebreak_rune_kit::widgets::{avatar, group_avatar, with_presence};
-use icebreak_rune_people::members::{styled, tag_chip};
+use icebreak_rune_people::members::tag_chip;
 use icebreak_text::i18n::fill;
 
 pub(super) fn navigation(w: &Window) -> El {
@@ -147,7 +147,7 @@ pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: boo
         return name.grow(1.);
     }
     let name = match style {
-        Some(style) => styled(name, style.colors()),
+        Some(style) => look.styled(name, style.colors(), look.sidebar),
         None => name,
     };
     let name = tagged(w, room, name);

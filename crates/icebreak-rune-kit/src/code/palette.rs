@@ -8,7 +8,7 @@ use std::hash::{Hash, Hasher};
 
 use rune::Color;
 
-use crate::look::Look;
+use crate::{ink::readable, look::Look};
 
 /// What a token is coloured as.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +46,7 @@ impl Palette {
         let (lightness, saturation) = if dark { (0.72, 0.62) } else { (0.34, 0.70) };
         let hue = |degrees: f32| hsl(degrees, saturation, lightness);
         let ground = look.rail;
-        let ok = |color: Color| readable(color, ground, look.text);
+        let ok = |color: Color| readable(color, ground, look.text, READABLE);
         let mut colors = [look.text; ROLES];
         let mut set = |role: Role, color: Color| colors[role as usize] = ok(color);
         set(Role::Keyword, hue(285.0));
@@ -84,24 +84,6 @@ impl Palette {
     }
 }
 
-/// `color` pulled toward `toward` until it is `READABLE` times as bright or
-/// as dark as `ground`.
-fn readable(color: Color, ground: Color, toward: Color) -> Color {
-    let mut color = color;
-    for _ in 0..10 {
-        if contrast(color, ground) >= READABLE {
-            break;
-        }
-        color = color.mix(toward, 0.15);
-    }
-    color
-}
-
-fn contrast(a: Color, b: Color) -> f32 {
-    let (a, b) = (a.luminance(), b.luminance());
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
-}
-
 /// sRGB from hue (degrees), saturation and lightness.
 pub(super) fn hsl(hue: f32, saturation: f32, lightness: f32) -> Color {
     let chroma = (1.0 - (2.0 * lightness - 1.0).abs()) * saturation;
@@ -125,6 +107,7 @@ mod tests {
     use icebreak_themes::theme::BUILT_IN;
 
     use super::*;
+    use crate::ink::contrast;
 
     #[test]
     fn every_built_in_theme_gets_readable_code_colours() {

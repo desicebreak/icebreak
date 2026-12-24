@@ -9,7 +9,7 @@ use icebreak_text::i18n::{self, tr};
 use rune::{El, SurfaceFit, col, el, row, text};
 
 use icebreak_rune_kit::{
-    look::{Look, rgb, type_},
+    look::{Look, type_},
     window::Window,
 };
 
@@ -303,7 +303,7 @@ fn post_card(w: &Window, card: &Card) -> El {
         said = said.child(
             text(person.clone())
                 .font(type_::NAME)
-                .color(color.map_or(ink, rgb))
+                .color(color.map_or(ink, |color| look.name(color, look.raised)))
                 .truncate(),
         );
     }
@@ -357,7 +357,7 @@ fn gallery_card(w: &Window, card: &Card) -> El {
             preview = preview.child(
                 text(person.clone())
                     .font(type_::NAME)
-                    .color(color.map_or(ink, rgb))
+                    .color(color.map_or(ink, |color| look.name(color, look.sidebar)))
                     .truncate(),
             );
         }

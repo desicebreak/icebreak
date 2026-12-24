@@ -69,8 +69,16 @@ still being sent, or that failed to send, stay with it. The UI remembers
 member lists but drops message rows when a room closes. After connecting,
 desktop clients fetch the newest page of up to 15 recent DMs and six
 readable, unmuted, unread text channels, including those it holds that missed
-events. A DM or channel whose row the pointer rests on is fetched the same
-way, ahead of the click. Requests and spam are skipped. Opening a conversation shares its
+events. A DM or channel the pointer rests on, or the one a server under it
+opens on, is fetched the same way, ahead of the click, with the page around
+its read marker when its newest page doesn't reach back to it
+(`open_channel/ahead.rs`). That page follows live events until the channel
+opens, and one still on its way then is what the opening waits for. Each such
+guess is a request Discord sees, so two load at once, the latest pointed at
+goes next, and ten may start in a row, with one more each second
+(`guesses.rs`); a channel being pressed waits for none of that. Guesses have
+two places of their own beside the 40 kept, so they never put out a channel
+visited. Requests and spam are skipped. Opening a conversation shares its
 pending request. These background reads neither select the conversation nor
 acknowledge messages. A reply from a previous connection cannot replace a
 newer request.

@@ -12,10 +12,7 @@ use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
 
 use icebreak_rune_kit::segments::{self, Segment};
 use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 
 pub trait WindowComposerTools {
     fn sync_composer_tools(&mut self);
@@ -240,7 +237,9 @@ pub fn mentions_bar(w: &Window) -> Option<El> {
                 ),
             );
         }
-        let ink = cand.color.map_or(look.text, rgb);
+        let ink = cand
+            .color
+            .map_or(look.text, |color| look.name(color, look.raised));
         let picked = cand;
         let mut item = row()
             .key(format!("mention/item/{idx}"))

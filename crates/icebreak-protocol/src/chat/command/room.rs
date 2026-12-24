@@ -191,11 +191,15 @@ pub enum RoomCommand {
     Peek {
         room: String,
     },
-    /// Load a Discord DM's or channel's newest page into memory, as it's
-    /// likely to be opened next, so it opens at once. Nothing is opened or
-    /// read, and no event follows; one already in memory is left.
+    /// Load a Discord DM's or channel's newest page into memory, and the one
+    /// around the last message `read` when it's unread from before that, as
+    /// it's likely to be opened next, so it opens at once. Nothing is opened or
+    /// read, and no event follows; one already in memory is left. Only a few
+    /// load at once, but for one it's `sure` of, as it's being pressed.
     Prefetch {
         room: String,
+        read: Option<String>,
+        sure: bool,
     },
     /// A Discord DM's or channel's unread messages, for the inbox's
     /// Unreads tab: the oldest [`INBOX_UNREADS`] after `after`, the last

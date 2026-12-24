@@ -50,6 +50,32 @@ impl OpenChannel {
         urls
     }
 
+    /// The avatars, emoji and pictures of its newest `count` messages, to
+    /// have on disk before it opens.
+    pub(super) fn media_of<'a>(
+        &self,
+        names: &Names,
+        messages: impl Iterator<Item = &'a Message>,
+    ) -> Vec<String> {
+        let guild = Some(self.guild.as_str());
+        let mut seen = HashSet::new();
+        let mut urls = Vec::new();
+        for message in messages {
+            let avatar = message_author_with(names, guild, message).1;
+            let previews = message
+                .attachments
+                .iter()
+                .filter(|file| !file.spoiler && !file.audio)
+                .filter_map(|file| file.preview_url.clone());
+            for url in std::iter::once(avatar).chain(previews) {
+                if !url.is_empty() && seen.insert(url.clone()) {
+                    urls.push(url);
+                }
+            }
+        }
+        urls
+    }
+
     pub fn picture(&mut self, url: String, picture: Option<Arc<Picture>>) {
         let _ = self.apply_picture(url, picture);
     }

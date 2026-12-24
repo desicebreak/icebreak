@@ -10,7 +10,7 @@ pub mod editor;
 use icebreak_app_state::{Action, PlaceAction, SettingsAction};
 use icebreak_model::chat::{AccountPresence, Playing, Presence};
 use icebreak_protocol::chat::DiscordAccount;
-use icebreak_rune_kit::icons;
+use icebreak_rune_kit::{icons, status_text};
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, ScrollSpec, col, el, row, text};
 
@@ -92,7 +92,21 @@ fn menu_row(w: &Window, key: &str, label: &str, press: impl Fn(&mut Window) + 's
         .radius(4.0)
         .hover(look.hover)
         .on_press(press)
+        .on_hover_change(pointed(false))
         .child(text(label).font(type_::ROW).color(look.text).grow(1.0))
+}
+
+/// The pointer came to a row: Switch Accounts opens its list (`lists`), and
+/// any other closes it.
+fn pointed(lists: bool) -> impl Fn(&mut Window, bool, &mut rune::Tx) {
+    move |w, inside, tx| {
+        if inside {
+            let popover = &mut w.account_ui.popover;
+            let mut open = popover.switching.then_some(());
+            popover.pending.point(&mut open, lists.then_some(()), tx);
+            popover.switching = open.is_some();
+        }
+    }
 }
 
 fn group(w: &Window, rows: El) -> El {
@@ -242,13 +256,13 @@ pub fn popover(w: &Window) -> El {
     let custom = state.discord().custom_status.is_some();
 
     let mut body = col().w_full().padding(16.0).pt(8.0).gap(12.0);
-    if let Some(custom) = &state.discord().custom_status {
-        let words = match (&custom.emoji, custom.text.trim()) {
-            (Some(emoji), "") => emoji.clone(),
-            (Some(emoji), words) => format!("{emoji} {words}"),
-            (None, words) => words.to_owned(),
-        };
-        body = body.child(text(words).font(type_::ROW).color(look.secondary).wrap());
+    if let Some(words) = state
+        .discord()
+        .custom_status
+        .as_ref()
+        .and_then(status_text::own)
+    {
+        body = body.child(status_text::whole(w, &words, look.secondary, type_::ROW));
     }
     if let Some(playing) = &state.discord().playing {
         body = body.child(playing_card(w, playing));
@@ -283,6 +297,7 @@ pub fn popover(w: &Window) -> El {
                 .on_press(|w: &mut Window| {
                     w.account_ui.popover.expanded = !w.account_ui.popover.expanded;
                 })
+                .on_hover_change(pointed(false))
                 .child(
                     el().size(12.0, 12.0)
                         .radius(6.0)
@@ -350,7 +365,7 @@ pub fn popover(w: &Window) -> El {
                         w.account_ui.open = false;
                         w.dispatch(Action::Settings(SettingsAction::OpenManageAccounts));
                     })
-                    .on_hover(|w: &mut Window| w.account_ui.popover.switching = true)
+                    .on_hover_change(pointed(true))
                     .child(
                         text(tr("Switch Accounts"))
                             .font(type_::ROW)
@@ -424,6 +439,11 @@ fn flyout(w: &Window, accounts: &[DiscordAccount], active: &str) -> El {
     let look = &w.look;
     let mut list = col()
         .key("account/flyout")
+        .on_hover_change(|w: &mut Window, inside: bool, _: &mut rune::Tx| {
+            if inside {
+                w.account_ui.popover.pending.keep();
+            }
+        })
         .w(FLYOUT)
         .padding(8.0)
         .gap(2.0)

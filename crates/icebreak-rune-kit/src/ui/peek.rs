@@ -16,8 +16,8 @@ pub struct Peeking {
     pub due: Option<f64>,
     /// The room whose pictures were asked for.
     pub made_for: Option<String>,
-    /// The row the pointer came onto, to load ahead of a click, and when.
-    pub warm: Option<(String, f64)>,
+    /// The place the pointer came onto, to load ahead of a click, and when.
+    pub ahead: Option<(icebreak_app_state::Ahead, f64)>,
     /// The row under the pointer changed since the peek last followed it.
     pub dirty: bool,
 }

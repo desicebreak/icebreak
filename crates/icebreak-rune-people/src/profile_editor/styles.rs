@@ -144,7 +144,7 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
     let font = styled.map_or(11, |style| style.font);
     let ink = styled
         .and_then(|style| style.colors().first().copied())
-        .map_or(look.text, rgb);
+        .map_or(look.text, |color| look.name(color, look.raised));
     let style = cell(
         look,
         "profile-editor/tile-style",

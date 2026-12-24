@@ -355,7 +355,7 @@ fn friend_row(w: &Window, friend: &Friend, flags: FriendFlags) -> El {
         .shrink()
         .min_w(0.);
     if let Some(style) = style {
-        name = crate::members::art::styled(name, style.colors());
+        name = look.styled(name, style.colors(), look.chat);
     }
     let mut title = row().w_full().items_center().gap(6.).child(name);
     if let Some(tag) = friend.tag.as_ref().filter(|_| flags.server_tags) {

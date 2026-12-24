@@ -78,6 +78,41 @@ fn pressure_of(groups: &str) -> Option<PathBuf> {
     )
 }
 
+/// The share still free of the tightest limit on this process's cgroup or
+/// one around it; none without a limit.
+pub(crate) fn own_free_percent() -> Option<u64> {
+    let pressure = own_cgroup()?;
+    pressure
+        .ancestors()
+        .skip(1)
+        .take_while(|group| *group != Path::new("/sys/fs/cgroup"))
+        .filter_map(|group| {
+            let read = |name: &str| std::fs::read_to_string(group.join(name)).ok();
+            let limit = read("memory.max")?;
+            // Most have none, which `max` says.
+            limit.trim().parse::<u64>().ok()?;
+            free_of(&limit, &read("memory.current")?, &read("memory.stat")?)
+        })
+        .min()
+}
+
+/// The percent of `limit` that's free, counting the files kept in memory
+/// that can go at once.
+fn free_of(limit: &str, current: &str, stat: &str) -> Option<u64> {
+    let limit = limit.trim().parse::<u64>().ok()?;
+    let current = current.trim().parse::<u64>().ok()?;
+    let files = stat
+        .lines()
+        .find_map(|line| line.strip_prefix("inactive_file "))
+        .and_then(|bytes| bytes.trim().parse::<u64>().ok())
+        .unwrap_or(0);
+    let used = current.saturating_sub(files);
+    limit
+        .saturating_sub(used)
+        .checked_mul(100)?
+        .checked_div(limit)
+}
+
 fn wait(mut watched: Vec<Watched>) {
     while !watched.is_empty() {
         let mut polled: Vec<libc::pollfd> = watched
@@ -142,6 +177,14 @@ mod tests {
                         full avg10=0.00 avg60=0.00 avg300=0.00 total=17\n";
         assert_eq!(stalled(pressure), Some(4746));
         assert_eq!(stalled(""), None);
+    }
+
+    #[test]
+    fn reads_whats_free_of_a_limit() {
+        let stat = "anon 700\ninactive_file 100\nactive_file 50\n";
+        assert_eq!(free_of("1000\n", "900\n", stat), Some(20));
+        assert_eq!(free_of("1000\n", "1200\n", ""), Some(0));
+        assert_eq!(free_of("max\n", "900\n", stat), None);
     }
 
     #[test]

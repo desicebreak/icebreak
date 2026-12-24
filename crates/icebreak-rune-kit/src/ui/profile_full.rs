@@ -13,8 +13,6 @@ pub struct FullUi {
     pub search: TextEdit,
     /// The board's widgets showing all their games.
     pub expanded: HashSet<usize>,
-    /// The card's More actions are open.
-    pub more: bool,
     /// The profile and tab whose Discord data was asked for.
     pub asked: Option<(String, Tab)>,
 }

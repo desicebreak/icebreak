@@ -1,5 +1,6 @@
 //! The open channel and those open lately, and who is typing in them.
 
+use super::guesses::GUESSES;
 use super::*;
 use std::sync::Mutex;
 
@@ -170,6 +171,8 @@ impl PreviewCache {
 /// loads again when one opens, for what they missed.
 #[derive(Default)]
 pub struct Channels {
+    /// What the pointer has loading ahead of a click.
+    pub(super) guesses: guesses::Guesses,
     pub(super) open: Option<OpenChannel>,
     /// A thread shown beside the open channel, kept as live as it.
     pub(super) aside: Option<OpenChannel>,
@@ -278,9 +281,10 @@ impl Channels {
         self.keep(channel);
     }
 
-    /// Keeps a channel that closed among the recent ones. Prefers evicting
-    /// never-opened prefetched rooms before evicting actively visited rooms.
-    fn keep(&mut self, channel: Option<OpenChannel>) {
+    /// Keeps a channel among the recent ones: up to [`KEPT_CHANNELS`]
+    /// visited, and [`GUESSES`] more in all, where those loaded ahead and
+    /// never opened go first.
+    pub(super) fn keep(&mut self, channel: Option<OpenChannel>) {
         if let Some(mut channel) = channel {
             channel.shelve();
             if let Some(index) = self
@@ -291,12 +295,15 @@ impl Channels {
                 self.recent.remove(index);
             }
             self.recent.push(channel);
-            if self.recent.len() > KEPT_CHANNELS {
-                let evict = self
-                    .recent
-                    .iter()
-                    .position(|kept| kept.prefetched)
-                    .unwrap_or(0);
+            let visited = self.recent.iter().filter(|kept| !kept.prefetched);
+            let ahead = if visited.count() > KEPT_CHANNELS {
+                Some(false)
+            } else {
+                (self.recent.len() > KEPT_CHANNELS + GUESSES).then_some(true)
+            };
+            if let Some(ahead) = ahead
+                && let Some(evict) = self.recent.iter().position(|kept| kept.prefetched == ahead)
+            {
                 self.recent.remove(evict);
             }
         }
@@ -376,27 +383,30 @@ impl Channels {
             .map(|dm| discord::room_id(discord::DM_GUILD, &dm.id));
         for room in recent.chain(unread.take(PREFETCHED_UNREAD)) {
             if self.recent.len() < KEPT_CHANNELS || self.get_mut(&room).is_some() {
-                self.warm(&room, discord, done);
+                self.warm(&room, None, discord, done);
             }
         }
     }
 
     /// Loads a channel's newest page ahead of its opening, unless it's in
     /// memory. One held that missed events while offline loads again.
-    /// Never evicts actively visited rooms when the recent cache is full.
-    pub(super) fn warm(&mut self, room: &str, discord: &Discord, done: &UnboundedSender<Done>) {
+    /// It never takes the place of a channel visited.
+    pub(super) fn warm(
+        &mut self,
+        room: &str,
+        read: Option<u64>,
+        discord: &Discord,
+        done: &UnboundedSender<Done>,
+    ) {
         if let Some(channel) = self.get_mut(room) {
-            if !channel.synced {
-                channel.refresh(discord, done);
-            }
-        } else if self.recent.len() >= KEPT_CHANNELS
-            && !self.recent.iter().any(|kept| kept.prefetched)
-        {
+            channel.load_ahead(discord, done, read);
         } else if let Some(mut channel) = OpenChannel::new(room) {
             channel.previews = self.previews.clone();
             channel.prefetched = true;
-            channel.refresh(discord, done);
             self.keep(Some(channel));
+            if let Some(channel) = self.recent.last_mut() {
+                channel.load_ahead(discord, done, read);
+            }
         }
     }
 

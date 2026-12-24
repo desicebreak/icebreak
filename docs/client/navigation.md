@@ -292,7 +292,29 @@ shows. On a phone its page comes in then too. Forums, locked channels,
 calls and Matrix rooms open at once, and so does the first conversation, as
 nothing is on screen to keep.
 
+It also waits for what its first screen draws: avatars, emoji, tags' badges,
+photos and the cards of invites (`RoomsOpeningHelpers::awaits_pictures`).
+`first_look.rs` reckons which messages those are from the least each takes in
+a window this high, and asks for them before anything shows. Beside them it
+waits for the faces and nameplates of the first screen of members and the
+Activity cards' pictures (`icebreak-rune-people/src/ahead.rs`), and, for a
+server with no Activity panel on screen yet, for who that panel may show
+(`awaits_activity`): it would push the members down. A picture that
+can't be had (`MediaEvent::NoPicture`) holds nothing up, and after 1.5 s the
+conversation shows without the slow ones (`PATIENCE`): each has its place
+held at its final size, so nothing moves as it comes. The sidebar of another
+server or of the DMs takes the last one's place at once, without a fade.
+
 So that this wait is rarely seen, recent DMs and unread channels are
-fetched after connecting, and a row the pointer rests on for 60 ms is
-fetched ahead of its click (`Action::Prefetch`); see
-[the messages kept](../discord/messages.md).
+fetched after connecting, and where a click will go is fetched ahead of it
+(`Action::Prefetch`, `icebreak-rune-nav/src/ahead.rs`): a DM's or channel's
+row, or the channel a server's tile opens on, once the pointer has rested on
+it for 60 ms, and at once as the button goes down, since it opens as the
+button comes up. A touch only counts as resting, as it may start a scroll.
+What's fetched is the page it opens on, which for one with many unread is
+around its divider, and that page's pictures are put on disk with it
+(`discord_text/ahead.rs`), as many messages' as the media policy loads
+nearby. Few are fetched at once; see
+[the messages kept](../discord/messages.md). With
+`ICEBREAK_LOG=icebreak_app_conversation`, the log says how long each
+conversation took to show after its click.

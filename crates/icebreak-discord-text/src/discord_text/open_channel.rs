@@ -21,6 +21,7 @@ use super::{
     *,
 };
 
+mod ahead;
 mod freshness;
 mod live;
 mod media;
@@ -225,6 +226,10 @@ pub struct OpenChannel {
     pub(super) topic_sent: Option<(Option<Arc<str>>, u64)>,
     /// True while held only from hover/background prefetch and never opened.
     pub(super) prefetched: bool,
+    /// The page it opens on, when that isn't its latest.
+    ahead: Option<ahead::Ahead>,
+    /// The last message read, where it opens, as it was guessed to be next.
+    opens_at: Option<u64>,
     // Loading goes on after the channel closes, and dropping the set when
     // it leaves the recent channels cancels it. What the person did, such
     // as sending, finishes on its own.

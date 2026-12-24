@@ -64,6 +64,7 @@ impl OpenChannel {
         {
             self.deleted.insert(id.parse().unwrap_or_default());
         }
+        self.ahead_live(event);
         // The newest kept behind a window follow it as a closed channel's do.
         if self.latest.is_some() {
             if let Live::Created(message) = event

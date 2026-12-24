@@ -19,7 +19,7 @@ use rune::{Align, El, col, el, row, text, text_input};
 use super::Drop;
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
-    look::{rgb, type_},
+    look::type_,
     widgets::{Kind, avatar},
     window::Window,
 };
@@ -198,7 +198,7 @@ fn member_row(
     let name_ink = held
         .iter()
         .find_map(|role| role.color.filter(|colour| *colour != 0))
-        .map_or(look.text, rgb);
+        .map_or(look.text, |color| look.name(color, look.chat));
     let mut names = col().grow(1.0).min_w(0.0).gap(1.0).child(
         text(person.name.clone())
             .font(type_::NAME)

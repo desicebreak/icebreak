@@ -104,6 +104,9 @@ impl EventsSession for Application {
                     viewer.pictures.insert(index, Some(picture));
                 }
             }
+            Event::Media(MediaEvent::NoPicture(url)) => {
+                self.absent_pictures.insert(url);
+            }
             Event::Media(MediaEvent::Picture { url, picture }) => {
                 if self.requested_pictures.contains(&url) {
                     self.keep_picture(url, picture);

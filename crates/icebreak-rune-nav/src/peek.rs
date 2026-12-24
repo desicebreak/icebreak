@@ -12,7 +12,7 @@ use icebreak_rune_kit::icons;
 use icebreak_rune_kit::times::WindowTimes;
 use std::time::Duration;
 
-use icebreak_app_state::Action;
+use icebreak_app_state::{Action, Ahead};
 use icebreak_model::chat::ChatMessage;
 use icebreak_text::i18n::tr;
 use rune::{El, Mods, Tx, WakeKey, col, el, row, text};
@@ -23,12 +23,8 @@ use icebreak_rune_kit::{look::type_, window::Window};
 
 /// How long the pointer stays on a row before its messages are asked for.
 const SETTLE: Duration = Duration::from_millis(120);
-/// How long it stays before the room loads ahead of a click: less than a
-/// person takes to press, and more than sweeping past takes.
-const WARM_AFTER: Duration = Duration::from_millis(60);
 const WAKE: WakeKey = WakeKey::new(0x0070_6565_6b00);
 const FOLLOW: WakeKey = WakeKey::new(0x0070_6565_6b01);
-const WARM: WakeKey = WakeKey::new(0x0070_6565_6b02);
 const WIDTH: f32 = 420.0;
 const RADIUS: f32 = 10.0;
 const HEAD: f32 = 44.0;
@@ -49,16 +45,15 @@ fn alt_only(mods: Mods) -> bool {
 pub fn track(w: &Window, item: El, id: std::rc::Rc<str>) -> El {
     let enabled = w.prefs.peek_channels();
     // Row actions also use this pointer state with peeking off.
+    let place = Ahead::Room(id.to_string());
     let item = item.on_hover_change(move |w: &mut Window, over: bool, tx: &mut Tx| {
+        super::ahead::over(w, &place, over, tx);
         let peek = &mut w.areas.server_admin.peek;
         if over {
             peek.row = Some(id.to_string());
             peek.at = None;
-            peek.warm = Some((id.to_string(), tx.clock() + WARM_AFTER.as_secs_f64()));
-            tx.wake_after_key(WARM, WARM_AFTER);
         } else if peek.row.as_deref() == Some(id.as_ref()) {
             peek.row = None;
-            peek.warm = None;
         }
         if !enabled {
             return;
@@ -154,15 +149,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     if std::mem::take(&mut w.areas.server_admin.peek.dirty) {
         w.peek_follow(tx);
     }
-    if let Some((room, _)) = w
-        .areas
-        .server_admin
-        .peek
-        .warm
-        .take_if(|(_, due)| tx.clock() >= *due)
-    {
-        w.dispatch(Action::Prefetch(room));
-    }
+    super::ahead::sync(w, tx);
     let peek = &mut w.areas.server_admin.peek;
     if peek.wanted.is_none() && w.client.state().peek.is_none() {
         return false;

@@ -149,7 +149,7 @@ impl DispatcherActions for Application {
             | Action::CloseDm(..)
             | Action::ShowPins(..)
             | Action::Peek(..)
-            | Action::Prefetch(..)
+            | Action::Prefetch { .. }
             | Action::ShowOpening
             | Action::LoadUnreads(..)
             | Action::UndoMarkRead { .. }

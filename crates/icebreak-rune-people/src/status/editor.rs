@@ -9,6 +9,7 @@ use icebreak_rune_kit::{
     form,
     look::type_,
     profile_kit::{choices, modal, panel},
+    status_text,
     widgets::{Kind, button},
     window::Window,
 };
@@ -108,11 +109,7 @@ pub fn dialog(w: &Window) -> Option<El> {
                         draft.emoji = None;
                     }
                 })
-                .child(
-                    text(emoji.split(':').next().unwrap_or_default().to_owned())
-                        .font(type_::TITLE)
-                        .color(look.text),
-                ),
+                .child(status_text::emoji(w, emoji, 24.0)),
         );
     }
     field = field.child(

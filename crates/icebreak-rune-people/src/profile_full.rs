@@ -16,7 +16,7 @@ use super::{
 };
 use icebreak_rune_kit::{
     form,
-    profile_kit::{self, modal},
+    profile_kit::{self, modal_within},
     profile_look,
     profile_look::{Tab, friend_found, mutuals_known, tab_label, tabs, wishlist_note},
     widgets::{Kind, avatar, line, small_button},
@@ -26,9 +26,19 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-const WIDTH: f32 = 860.0;
-const HEIGHT: f32 = 600.0;
-const SIDE: f32 = 300.0;
+/// The full profile's size with room to spare, and the window left around it
+/// without.
+const MOST: (f32, f32) = (1200.0, 860.0);
+const AROUND: f32 = 48.0;
+
+/// How large the full profile is in the window, and its card in it.
+fn size(w: &Window) -> (f32, f32, f32) {
+    let layout = w.mobile.layout();
+    let bar = w.areas.titlebar.height.get();
+    let width = (layout.width - 2.0 * AROUND).min(MOST.0).max(0.0);
+    let height = (layout.height - bar - 2.0 * AROUND).min(MOST.1).max(0.0);
+    (width, height, (width * 0.3).clamp(280.0, 340.0))
+}
 
 fn shown(w: &Window, view: &ProfileView) -> Tab {
     let all = tabs(w.client.state(), view);
@@ -149,6 +159,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         return;
     };
     let look = &w.look;
+    let (width, height, card) = size(w);
     let (banner, details) = profile::parts(w, view);
     let tab = shown(w, view);
     let known = mutuals_known(view);
@@ -185,7 +196,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     }
     let side = col()
         .key("profile-full/card")
-        .w(SIDE)
+        .w(card)
         .h_full()
         .min_h(0.0)
         .fill(look.sidebar)
@@ -233,13 +244,13 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
                 })
                 .child(page(w, view, tab)),
         );
-    out.push(modal(
+    out.push(modal_within(
         w,
         "profile-full",
-        WIDTH,
+        (width, height),
         row()
             .w_full()
-            .h(HEIGHT)
+            .h(height)
             .padding(16.0)
             .gap(24.0)
             .radius(16.0)

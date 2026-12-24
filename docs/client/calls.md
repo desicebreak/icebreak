@@ -89,17 +89,21 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   soundboard button opens Discord's Soundboard volume slider on its own.
 - Go Live's menu lists what to share: screen and
   window previews two to a row, the system dialog where supported and the
-  available cameras, which scroll past two rows of previews. The preview
+  available cameras, which scroll past two rows of previews, or sooner in a
+  short window. It opens above the button pressed, the dock's or the
+  stage's, once all of that is listed, so it never changes size; until then
+  the button is lit, and a press elsewhere or Escape cancels it. With
+  nothing to picture it is narrow. The preview
   worker exits when it finishes or the menu closes. Under them, always in
-  view, each setting is one row that names what's chosen (Audio,
+  view, each setting is one line that names what's chosen at its end (Audio,
   Resolution, Frame rate, Bitrate), then, when the CPU encodes, Higher
   quality's checkbox, and the action button. Click a row to open its choices, or point at Resolution,
   Frame rate or Bitrate. The list opens beside its row with the current choice
   ticked. Like a context submenu, it opens on the
   right or the left, wherever it fits. The menu stays in place and keeps its size.
   One list shows at a time; a choice is taken and its list closes, as it
-  does with the pointer on that checkbox, a source picked, or Escape,
-  which closes the menu only after. The audio's list scrolls where many
+  does with the pointer on Audio or that checkbox, a source picked, or
+  Escape, which closes the menu only after. The audio's list scrolls where many
   windows are open. Source shows the selected screen's dimensions once known.
   Presets above its height are disabled. A saved preset above that height
   falls back to Source for the current stream. To share text, choose
@@ -330,7 +334,8 @@ previews, the connection card's stats, the input meter) and `overlays`.
 - `popups/` opens above the control that asked for it (`.above(key)`), with
   a backdrop that closes it: the device lists with their volume sliders,
   input level and noise suppression, Go Live (`share.rs` holds its
-  state, `share_view.rs` the menu and the side lists), the soundboard,
+  state, `share_view.rs` the menu and the side lists, `stream.rs` the live stream's
+  settings), the soundboard,
   More Options (grid view, own camera, non-video people, the region) and
   someone's volume, opened by a right click on their row or tile, and
   where a phone's call is heard (`route.rs`).

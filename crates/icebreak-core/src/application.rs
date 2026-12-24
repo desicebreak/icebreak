@@ -9,7 +9,7 @@ mod dispatch;
 mod network_taps;
 mod signing_in;
 mod signing_out;
-pub use dispatch::{install, new_application};
+pub use dispatch::{DriverActions, install, new_application};
 #[cfg(any(test, feature = "test-fixtures"))]
 mod member_fixture;
 #[cfg(any(test, feature = "test-fixtures"))]

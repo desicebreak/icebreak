@@ -24,6 +24,18 @@ impl DriverActions for Application {
             }
             effects.extend(self.settle_opening());
         }
+        // The cards of the invites it links wait for what they're to.
+        let codes: Vec<String> = self
+            .state
+            .opening
+            .iter()
+            .flat_map(|opening| opening.invites())
+            .filter(|code| !self.state.inline_invites.contains_key(*code))
+            .cloned()
+            .collect();
+        for code in codes {
+            effects.extend(self.resolve_inline_invite(code));
+        }
         effects
     }
 
@@ -60,7 +72,10 @@ impl DriverActions for Application {
         let (check_pictures, check_onboarding) = match &event {
             Event::Room(RoomEvent::Typing { .. })
             | Event::Media(
-                MediaEvent::Picture { .. } | MediaEvent::Image { .. } | MediaEvent::VoiceMessage(_),
+                MediaEvent::Picture { .. }
+                | MediaEvent::NoPicture(_)
+                | MediaEvent::Image { .. }
+                | MediaEvent::VoiceMessage(_),
             )
             | Event::Notify(_) => (false, false),
             Event::Voice(next) => (!same_voice_pictures(&self.state.voice, next), false),

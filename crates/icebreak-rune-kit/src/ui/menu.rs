@@ -6,6 +6,7 @@ use icebreak_model::chat::Muting;
 use icebreak_model::chat::NotificationChange;
 use icebreak_model::chat::Notifications;
 use icebreak_model::chat::NotifyLevel;
+use icebreak_model::voice::Resolution;
 use icebreak_text::clock;
 use icebreak_text::i18n;
 use icebreak_text::i18n::tr;
@@ -38,6 +39,13 @@ pub enum Act {
     /// A profile activity's View All Activity and Manage Privacy.
     AllActivity,
     ActivityPrivacy,
+    /// This account's stream: stopped, its source picked again, its sound
+    /// shared or not, or its picture's limits changed.
+    StopSharing,
+    ChangeStream,
+    StreamAudio,
+    StreamResolution(Resolution),
+    StreamFps(u32),
     /// Close every open folder on the rail, as Discord's folder menu does.
     CloseFolders,
     /// One of a server's scheduled events, which only shows.
@@ -58,6 +66,8 @@ pub enum Check {
     Current,
     /// A switch, on or off.
     Box(bool),
+    /// One of a group of choices, the one in force or not.
+    Radio(bool),
 }
 
 #[derive(Clone, Debug)]
@@ -110,6 +120,8 @@ impl Row {
 pub struct Menu {
     /// Where the pointer was, in window points.
     pub at: (f32, f32),
+    /// The control it opens above instead, by its key.
+    pub above: Option<&'static str>,
     pub rows: Vec<Row>,
     /// The place or person it's about.
     pub place: String,
@@ -117,6 +129,8 @@ pub struct Menu {
     pub location: &'static str,
     /// The row whose submenu is open.
     pub sub: Option<usize>,
+    /// The submenu the pointer asks for in its place.
+    pub pending: crate::submenu::Pending<usize>,
     /// The voice channel or call the person is in, whose choices it has.
     pub voice: Option<String>,
     /// What it draws over its rows, as someone's volumes in a call.
@@ -127,10 +141,12 @@ impl Menu {
     pub fn new(at: (f32, f32), place: &str, rows: Vec<Row>) -> Self {
         Self {
             at,
+            above: None,
             rows,
             place: place.to_owned(),
             location: CONTEXT_MENU,
             sub: None,
+            pending: Default::default(),
             voice: None,
             head: None,
         }

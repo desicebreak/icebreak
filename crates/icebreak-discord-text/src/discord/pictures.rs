@@ -237,6 +237,9 @@ impl PictureLoads {
             return None;
         }
         if locked(&self.failed).contains(&url) {
+            if let Some(events) = events {
+                let _ = events.send(Event::Media(MediaEvent::NoPicture(url)));
+            }
             return None;
         }
         let batch = Arc::new(AtomicU64::new(batch));
@@ -317,8 +320,10 @@ impl PictureLoads {
                     Err(for_good) => {
                         // Cache-only failures must not blacklist a picture
                         // before the foreground has ever tried to show it.
-                        if for_good && pending.events().is_some() {
+                        if for_good && let Some(events) = pending.events() {
                             locked(&self.failed).insert(pending.url.clone());
+                            let _ = events
+                                .send(Event::Media(MediaEvent::NoPicture(pending.url.clone())));
                         }
                         return;
                     }
@@ -376,6 +381,9 @@ impl PictureLoads {
             _ => {
                 tracing::debug!(url = %pending.url, "could not decode a Discord picture");
                 locked(&self.failed).insert(pending.url.clone());
+                if let Some(events) = pending.events() {
+                    let _ = events.send(Event::Media(MediaEvent::NoPicture(pending.url.clone())));
+                }
             }
         }
     }

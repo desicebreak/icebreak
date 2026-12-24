@@ -29,6 +29,9 @@ pub struct PickerUi {
     /// Last measured composer input in window coordinates.
     pub composer_bounds: Option<[f32; 4]>,
     pub open: bool,
+    /// The tabbed picker's width while its edge is dragged; else it's the
+    /// one kept.
+    pub width: Option<f32>,
     pub target: PickerTarget,
     /// The emoji the picker gave the custom status.
     pub status_emoji: Option<String>,
@@ -58,6 +61,7 @@ impl Default for PickerUi {
     fn default() -> Self {
         Self {
             open: false,
+            width: None,
             composer_bounds: None,
             target: PickerTarget::Composer,
             status_emoji: None,

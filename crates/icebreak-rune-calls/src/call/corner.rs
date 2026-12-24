@@ -10,10 +10,12 @@ use rune::{Drag, El, Phase, col, el, row, text};
 
 use super::{
     popout::{self, Source},
+    popups::stream,
     stage::{self, Focus, Size, call_stage, voice_here},
-    tile_view::{glass, pill},
+    tile_view::{glass, glass_icon, pill},
 };
 use icebreak_rune_kit::{
+    icons,
     look::{rgb, type_},
     window::Window,
 };
@@ -27,6 +29,8 @@ const STEP: f32 = 40.0;
 const WIDTH: f32 = 320.0;
 const SHAPE: f32 = 9.0 / 16.0;
 const GRIP: f32 = 22.0;
+/// The button of this account's own stream opening its quality.
+const QUALITY: &str = "voice/corner/quality";
 /// A press moved less than this is a click.
 const CLICK: f32 = 4.0;
 
@@ -177,6 +181,10 @@ fn layer(w: &Window, tile: &Focus, source: &Source<'_>) -> El {
         );
     } else {
         top_row = top_row.child(el().grow(1.0));
+    }
+    if source.live {
+        let quality = glass_icon(look, QUALITY.into(), &icons::ELLIPSIS, tr("Stream Quality"));
+        top_row = top_row.child(quality.on_press(|w: &mut Window| stream::quality(w, QUALITY)));
     }
     if let Some((words, command)) = source.stop.clone() {
         top_row = top_row.child(glass(look, "voice/corner/stop".into(), words, move |w| {

@@ -9,6 +9,10 @@ mod grid;
 mod sticker_cache;
 mod stickers;
 mod tools;
+mod width;
+
+pub(crate) use width::MODAL_W;
+use width::panel_width;
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, GifPicture, PickerAction};
@@ -24,7 +28,6 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-pub(crate) const MODAL_W: f32 = 498.0;
 pub(crate) const MODAL_H: f32 = 486.0;
 const MAX_KEPT_EMOJI: usize = 120;
 const MAX_SHOWN_GIFS: usize = 48;
@@ -194,12 +197,14 @@ impl WindowPicker for Window {
                     self.client
                         .dispatch(Action::Picker(PickerAction::SearchGifs(next)));
                 }
+                let sizes = gifs::sizes(self);
                 if !gifs::matches_shown(
                     self.client.state(),
+                    sizes,
                     MAX_SHOWN_GIFS,
                     &self.picker.shown_gifs,
                 ) {
-                    let shown = gifs::wanted_pictures(self.client.state(), MAX_SHOWN_GIFS);
+                    let shown = gifs::wanted_pictures(self.client.state(), sizes, MAX_SHOWN_GIFS);
                     self.picker.shown_gifs.clone_from(&shown);
                     self.client
                         .dispatch(Action::Picker(PickerAction::GifsShown {
@@ -231,16 +236,6 @@ impl WindowPicker for Window {
             }
         }
     }
-}
-
-fn panel_width(w: &Window) -> f32 {
-    let max = if w.picker.target == PickerTarget::Composer {
-        MODAL_W
-    } else {
-        408.
-    };
-    w.card_width(max)
-        .min((w.mobile.layout().width - 16.).max(0.))
 }
 
 /// Modal dialog hosting the Emoji, GIFs, and Stickers tabs.
@@ -341,7 +336,8 @@ pub fn modal(w: &Window) -> El {
                 .child(body.1)
         } else {
             body.1
-        });
+        })
+        .children(width::edge(w));
 
     over_composer(w, "picker/backdrop", card, anchor, width, height)
 }
@@ -375,7 +371,8 @@ pub(crate) fn over_composer(
                 .fill(rgb(0x000000).alpha(if anchor.is_some() { 0.0 } else { 0.45 })),
         )
         .child(if let Some([x, y, w, _]) = anchor {
-            let left = (x + w - 24.0 - width).clamp(8.0, (layout.width - width - 8.0).max(8.0));
+            let left =
+                (x + w - width::INSET - width).clamp(8.0, (layout.width - width - 8.0).max(8.0));
             card.absolute(left, (y - bar - height - 8.0).max(8.0))
         } else {
             el().w_full().h_full().center().child(card)

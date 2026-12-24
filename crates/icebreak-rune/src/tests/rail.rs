@@ -65,6 +65,37 @@ fn a_folder_is_a_tile_that_opens_to_its_servers_and_closes() {
 }
 
 #[test]
+fn a_server_loads_as_the_pointer_rests_on_it_and_a_press_goes_at_once() {
+    use icebreak_app_state::{Ahead, Navigation};
+    let mut runtime = with_folder();
+    press(&mut runtime, &format!("rail/{FOLDER}"));
+    let ahead = |runtime: &Runtime<Window>| {
+        let peek = &runtime.state.areas.server_admin.peek;
+        peek.ahead.as_ref().map(|(place, _)| place.clone())
+    };
+    settled(&mut runtime, "rail/discord:1");
+    let (x, y) = runtime.find("rail/discord:1").unwrap();
+    runtime.pointer_move(x, y);
+    runtime.frame(1.0 / 60.0);
+    let server = Ahead::Place(Navigation::Server("discord:1".into()));
+    assert_eq!(
+        ahead(&runtime),
+        Some(server),
+        "it waits for the pointer to rest"
+    );
+    for _ in 0..6 {
+        runtime.frame(1.0 / 60.0);
+    }
+    assert_eq!(ahead(&runtime), None, "it was asked for");
+
+    runtime.pointer_move(x + 400.0, y);
+    runtime.frame(1.0 / 60.0);
+    runtime.pointer_move(x, y);
+    runtime.pointer_down(x, y);
+    assert_eq!(ahead(&runtime), None, "the press doesn't wait");
+}
+
+#[test]
 fn close_all_folders_closes_the_open_ones() {
     let mut runtime = with_folder();
     press(&mut runtime, &format!("rail/{FOLDER}"));

@@ -1,9 +1,10 @@
 //! Inline file previews. Never hand a covered spoiler to the renderer.
 
+use icebreak_app_state::first_look::picture_size;
 use icebreak_model::chat::file_size;
 use icebreak_model::chat::{Attachment, Placement};
 use icebreak_text::i18n::{self, tr};
-use rune::{El, col, row, text};
+use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::widgets::{Kind, media_box, small_button};
 use icebreak_rune_kit::{
@@ -32,47 +33,11 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
         let card = icebreak_rune_calls::playback::audio_card(w, item, index, file);
         return super::media_menu::attach_where_shared(w, card, item, index, file);
     }
-    if let Some(picture) = &file.preview
-        && let Some(image) = pictures::image_as(
-            picture,
-            if matches!(file.placement, Placement::Sticker) {
-                pictures::Kind::Sticker
-            } else {
-                pictures::Kind::Gif
-            },
-        )
+    if let Some((width, height)) = picture_size(file)
+        && !file.preview_failed
+        && (file.image || file.preview.is_some())
     {
-        let width = picture.width.max(1) as f32;
-        let height = picture.height.max(1) as f32;
-        let (max_w, max_h) = match file.placement {
-            Placement::Thumbnail(_) => (80.0, 80.0),
-            Placement::Sticker => (160.0, 160.0),
-            _ => (400.0, 300.0),
-        };
-        let scale = (max_w / width).min(max_h / height).min(1.0);
-        let mut el = media_box(w, image, width * scale, height * scale)
-            .radius(8.0)
-            .label(file.description.as_deref().unwrap_or(&file.name));
-        if file.image {
-            let item = item.to_owned();
-            el = el
-                .key(format!("image/{item}/{index}"))
-                .role("button")
-                .focusable(true)
-                .on_press(move |w: &mut Window| {
-                    w.dispatch(icebreak_app_state::Action::ViewImage {
-                        item: item.clone(),
-                        index,
-                    });
-                });
-        }
-        let el = super::media_menu::attach(el, item, index, file);
-        // Discord marks a GIF in its corner while it holds still.
-        let held = !pictures::plays(pictures::Kind::Gif) || w.pictures_held();
-        if held && file.gif.is_some() && file.placement != Placement::Sticker {
-            return row().child(el).child(gif_badge(item, index));
-        }
-        return el;
+        return picture(w, item, index, file, width, height);
     }
     if file.placement == Placement::Sticker {
         return text(i18n::fill(tr("Sticker: {}"), &[&file.name]))
@@ -82,6 +47,48 @@ pub fn view(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
     }
     let card = file_card(look, item, index, file);
     super::media_menu::attach_where_shared(w, card, item, index, file)
+}
+
+/// `file`'s picture, `width` by `height`: its place while it's still to
+/// come, so nothing moves as it does.
+fn picture(w: &Window, item: &str, index: usize, file: &Attachment, width: f32, height: f32) -> El {
+    let sticker = file.placement == Placement::Sticker;
+    let kind = if sticker {
+        pictures::Kind::Sticker
+    } else {
+        pictures::Kind::Gif
+    };
+    let image = file
+        .preview
+        .as_ref()
+        .and_then(|picture| pictures::image_as(picture, kind));
+    let mut el = match image {
+        Some(image) => media_box(w, image, width, height),
+        None if sticker => media_box(w, el(), width, height),
+        None => media_box(w, el(), width, height).fill(w.look.raised),
+    }
+    .radius(8.0)
+    .label(file.description.as_deref().unwrap_or(&file.name));
+    if file.image {
+        let item = item.to_owned();
+        el = el
+            .key(format!("image/{item}/{index}"))
+            .role("button")
+            .focusable(true)
+            .on_press(move |w: &mut Window| {
+                w.dispatch(icebreak_app_state::Action::ViewImage {
+                    item: item.clone(),
+                    index,
+                });
+            });
+    }
+    let el = super::media_menu::attach(el, item, index, file);
+    // Discord marks a GIF in its corner while it holds still.
+    let held = !pictures::plays(pictures::Kind::Gif) || w.pictures_held();
+    if held && file.gif.is_some() && !sticker {
+        return row().child(el).child(gif_badge(item, index));
+    }
+    el
 }
 
 fn spoiler_card(look: &Look, key: &str) -> El {

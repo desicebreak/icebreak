@@ -22,8 +22,41 @@ use icebreak_rune_kit::{
 };
 use icebreak_rune_kit::{
     profile_look::friends_since,
+    status_text,
     widgets::{Kind, avatar, button, initials, small_button},
 };
+
+/// The name on the full profile.
+const NAME: rune::TextStyle = rune::TextStyle::new(20.0, 700.0);
+
+/// What they say they're up to, in a bubble of its own; none for a line
+/// about something they're doing, which has its card.
+fn status(w: &Window, profile: &Profile) -> Option<El> {
+    let look = &w.look;
+    let discord = w.client.state().discord();
+    let own = discord.user.as_deref() == Some(profile.id.as_str());
+    let line = discord
+        .custom_status
+        .as_ref()
+        .filter(|_| own)
+        .and_then(status_text::own)
+        .or_else(|| profile.activity.clone())
+        .filter(|line| !line.trim().is_empty())?;
+    let doing = profile
+        .activities
+        .iter()
+        .any(|activity| activity.line().is_some_and(|said| said == line));
+    (!doing).then(|| {
+        col()
+            .key("profile/status")
+            .w_full()
+            .px(12.0)
+            .py(9.0)
+            .radius(12.0)
+            .fill(look.raised)
+            .child(status_text::whole(w, &line, look.text, type_::MENU))
+    })
+}
 
 /// The card's banner, and what goes under it: the person, their buttons and
 /// what the profile says. The full profile has the same down its left.
@@ -32,23 +65,26 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
     let state = w.client.state();
     let profile = &view.profile;
     let banner = w
-        .banner(profile.banner.as_deref(), 84.0)
+        .banner(
+            profile.banner.as_deref(),
+            if view.large { 128.0 } else { 84.0 },
+        )
         .unwrap_or_else(|| {
             el().w_full()
-                .h(48.0)
+                .h(if view.large { 84.0 } else { 48.0 })
                 .fill(profile.accent.map_or(look.accent, rgb))
         });
     let face = avatar(
         w,
         profile.avatar.as_deref(),
         &profile.name,
-        68.0,
+        if view.large { 84.0 } else { 68.0 },
         profile.presence,
         look.sidebar,
     );
     let mut details = col().w_full().padding(16.0).gap(8.0).child(face).child(
         text(&profile.name)
-            .font(type_::TITLE)
+            .font(if view.large { NAME } else { type_::TITLE })
             .color(look.text)
             .wrap(),
     );
@@ -76,6 +112,9 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
                 .w_full()
                 .child(extra_badges),
         );
+    }
+    if let Some(status) = status(w, profile).filter(|_| !profile.private) {
+        details = details.child(status);
     }
     if let Some(actions) = actions(w, profile) {
         details = details.child(actions);
@@ -177,13 +216,6 @@ fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> E
     let look = &w.look;
     if let Some(card) = first_activity_card(w, profile) {
         details = details.child(card);
-    } else if let Some(activity) = &profile.activity {
-        details = details.child(
-            text(activity)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .wrap(),
-        );
     }
     if !profile.bio.is_empty() {
         details = details.child(bio(w, profile, view.large));

@@ -57,7 +57,7 @@ impl Popup {
         match self {
             Popup::Input => "account/mic-options",
             Popup::Output => "account/headphones-options",
-            Popup::Share => "voice/share",
+            Popup::Share => SHARE_CONTROL,
             Popup::Soundboard | Popup::SoundboardVolume => "voice/soundboard",
             Popup::MoreOptions => "stage/more",
             Popup::Link => "voice/status",
@@ -109,6 +109,19 @@ pub struct Listing {
     pub playback: Vec<Arc<PlaybackApp>>,
 }
 
+/// The dock's share button.
+pub const SHARE_CONTROL: &str = "voice/share";
+
+/// Lists what can be shared, for the menu above the control `above`, which
+/// shows once it's all in.
+pub fn open_share(w: &mut Window, above: &'static str) {
+    let share = Share::open(w);
+    let calls = &mut w.areas.calls;
+    calls.share = Some(share);
+    calls.share_above = Some(above);
+    calls.popup = Some(Popup::Share);
+}
+
 /// The share menu's sources and choices; while it lists them, only the
 /// receiver of that listing.
 pub struct Share {
@@ -131,6 +144,8 @@ pub struct Share {
     pub audio_options: Vec<(StreamAudio, String)>,
     /// The setting whose choices show beside its row.
     pub side: Option<Setting>,
+    /// The one the pointer asks for in its place.
+    pub pending: crate::submenu::Pending<Setting>,
 }
 
 impl Drop for Share {
@@ -167,6 +182,7 @@ impl Share {
             audio: voice.stream_audio.clone(),
             audio_options: vec![],
             side: None,
+            pending: Default::default(),
         }
     }
 

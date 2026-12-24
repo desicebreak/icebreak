@@ -150,7 +150,10 @@ fn role_card(w: &Window, at: (f32, f32)) -> Option<El> {
                 .child(
                     text(format!("@{}", role.name))
                         .font(type_::NAME)
-                        .color(role.color.map_or(look.text, rgb))
+                        .color(
+                            role.color
+                                .map_or(look.text, |color| look.name(color, look.raised)),
+                        )
                         .truncate(),
                 ),
         );
@@ -188,7 +191,11 @@ fn role_card(w: &Window, at: (f32, f32)) -> Option<El> {
                     .child(
                         text(member.name.as_str())
                             .font(type_::NAME)
-                            .color(member.color.map_or(look.text, rgb))
+                            .color(
+                                member
+                                    .color
+                                    .map_or(look.text, |color| look.name(color, look.raised)),
+                            )
                             .truncate(),
                     )
                     .on_press(move |w: &mut Window| {

@@ -217,16 +217,17 @@ fn a_jump_waits_for_the_messages_around_it() {
 
 #[test]
 fn a_row_pointed_at_is_loaded_ahead_but_not_the_one_open() {
+    let ahead = |room: &str| Action::Prefetch {
+        place: Ahead::Room(room.into()),
+        sure: false,
+    };
     let mut app = with_annie();
     assert!(matches!(
-        app.dispatch(Action::Prefetch(HIKERS.into())).as_slice(),
-        [Effect::Backend(Command::Room(RoomCommand::Prefetch { room }))] if room == HIKERS
+        app.dispatch(ahead(HIKERS)).as_slice(),
+        [Effect::Backend(Command::Room(RoomCommand::Prefetch { room, sure: false, .. }))] if room == HIKERS
     ));
-    assert!(app.dispatch(Action::Prefetch(ANNIE.into())).is_empty());
-    assert!(
-        app.dispatch(Action::Prefetch("discord:@me:9".into()))
-            .is_empty()
-    );
+    assert!(app.dispatch(ahead(ANNIE)).is_empty());
+    assert!(app.dispatch(ahead("discord:@me:9")).is_empty());
     assert_eq!(app.state.selected.as_deref(), Some(ANNIE), "nothing moves");
 }
 
@@ -245,4 +246,31 @@ fn a_short_conversation_shows_from_its_start() {
     }));
     shows(&app, HIKERS, 2);
     assert!(app.state.history_start, "nothing earlier is asked for");
+}
+
+#[test]
+fn a_server_pointed_at_loads_the_channel_it_opens_on() {
+    let place = |navigation: Navigation, sure: bool| Action::Prefetch {
+        place: Ahead::Place(navigation),
+        sure,
+    };
+    let server = || Navigation::Server("discord:10".into());
+    let mut app = with_news();
+    assert!(app.dispatch(place(server(), true)).is_empty(), "it's open");
+    // Without a DM left open, Home is the friends list.
+    let home = place(Navigation::DirectMessages, false);
+    assert!(app.dispatch(home).is_empty());
+
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::DirectMessages,
+    )));
+    let effects = app.dispatch(place(server(), true));
+    assert!(
+        matches!(
+            effects.as_slice(),
+            [Effect::Backend(Command::Room(RoomCommand::Prefetch { room, sure: true, .. }))]
+                if room == NEWS
+        ),
+        "the one left open there"
+    );
 }

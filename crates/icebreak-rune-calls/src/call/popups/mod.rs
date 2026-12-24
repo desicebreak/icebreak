@@ -26,6 +26,7 @@ pub mod route;
 pub mod share;
 mod share_view;
 pub mod soundboard;
+pub mod stream;
 
 /// Opens `popup`, or closes it on a second click.
 pub fn open(w: &mut Window, popup: Popup) {
@@ -57,9 +58,7 @@ pub fn open(w: &mut Window, popup: Popup) {
                 w.dispatch(Action::LoadPictures(pictures));
             }
         }
-        Popup::Share => {
-            w.areas.calls.share = Some(share::Share::open(w));
-        }
+        Popup::Share => return icebreak_rune_kit::ui::call::open_share(w, popup.anchor()),
         Popup::Link => crate::call::details::read_link(w),
         Popup::SoundboardVolume | Popup::MoreOptions | Popup::Route => {}
     }
@@ -74,6 +73,7 @@ pub fn close(w: &mut Window) {
     calls.popup = None;
     calls.region_picker = None;
     calls.share = None;
+    calls.share_above = None;
     calls.listing = false;
     calls.soundboard_volume = None;
     calls.meter = None;
@@ -94,6 +94,7 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
             .calls
             .share
             .as_ref()
+            .filter(|share| share.listed())
             .map(|share| share::menu(w, share)),
         Popup::MoreOptions => more_options(w),
         Popup::SoundboardVolume => Some(device::soundboard_slider(w)),
@@ -101,6 +102,11 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         Popup::Link => Some(crate::call::details::card(w)),
         Popup::Route => route::menu(w),
     }) else {
+        // What can be shared is still being listed: the menu shows once it's
+        // all there, at its size, and a press before that cancels it.
+        if popup == Popup::Share {
+            out.push(backdrop("call/popup-backdrop"));
+        }
         return;
     };
     // A phone has no room beside a control: each is a sheet from the bottom,
@@ -117,7 +123,20 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         return;
     }
     out.push(backdrop("call/popup-backdrop"));
-    out.push(panel(&w.look, "call/popup", popup.width(), content).above(popup.anchor(), 6.0));
+    if let Some(share) = &w.areas.calls.share {
+        let above = w.areas.calls.share_above.unwrap_or(popup.anchor());
+        // As tall as the window has room for, its sources scrolling.
+        out.push(
+            panel(&w.look, "call/popup", share::width(w, share), content).anchored_fit(
+                above,
+                rune::Side::Top,
+                rune::Align::Start,
+                6.0,
+            ),
+        );
+    } else {
+        out.push(panel(&w.look, "call/popup", popup.width(), content).above(popup.anchor(), 6.0));
+    }
     if let Some(share) = &w.areas.calls.share
         && let Some(side) = share::side_list(w, share)
     {

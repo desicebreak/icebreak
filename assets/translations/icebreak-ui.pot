@@ -1784,6 +1784,10 @@ msgstr ""
 msgid "Change Server Icon"
 msgstr ""
 
+#: crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Change Stream"
+msgstr ""
+
 #: crates/icebreak-rune-kit/src/ui/settings_catalog.rs
 msgid "Change the appearance of chat messages."
 msgstr ""
@@ -2248,7 +2252,7 @@ msgstr ""
 msgid "Copy Thread ID"
 msgstr ""
 
-#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_actions.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
+#: crates/icebreak-rune-people/src/menu/labels.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-people/src/status/mod.rs
 msgid "Copy User ID"
 msgstr ""
 
@@ -3408,6 +3412,10 @@ msgstr ""
 msgid "ex. True"
 msgstr ""
 
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+msgid "Excludes Icebreak's own audio"
+msgstr ""
+
 #: crates/icebreak-rune-settings/src/settings/games.rs
 msgid "Executable name or full path"
 msgstr ""
@@ -3492,7 +3500,7 @@ msgstr ""
 msgid "Extra formatting"
 msgstr ""
 
-#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
+#: crates/icebreak-rune/src/view/title_bar.rs crates/icebreak-rune-composer/src/picker/emoji_cache.rs crates/icebreak-rune-composer/src/picker/gifs.rs crates/icebreak-rune-kit/src/rail.rs crates/icebreak-rune-kit/src/sidebar_rows.rs crates/icebreak-rune-nav/src/channels.rs
 msgid "Favorites"
 msgstr ""
 
@@ -3736,7 +3744,7 @@ msgstr ""
 msgid "Forwarded"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
 msgid "Frame rate"
 msgstr ""
 
@@ -3756,7 +3764,7 @@ msgstr ""
 msgid "Free Slots"
 msgstr ""
 
-#: crates/icebreak-rune-composer/src/picker/emoji.rs
+#: crates/icebreak-rune-composer/src/picker/emoji_cache.rs
 msgid "Frequently Used"
 msgstr ""
 
@@ -4940,7 +4948,7 @@ msgstr ""
 msgid "Lists the first eight people in your call at the sidebar's foot."
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/corner.rs crates/icebreak-rune-calls/src/call/popout_window.rs crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-nav/src/channels/voice_people.rs
+#: crates/icebreak-rune-calls/src/call/corner.rs crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout_window.rs crates/icebreak-rune-calls/src/call/tile_view.rs crates/icebreak-rune-nav/src/channels/voice_people.rs
 msgid "LIVE"
 msgstr ""
 
@@ -5040,7 +5048,7 @@ msgstr ""
 msgid "Loading your profile..."
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-kit/src/info_cards.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-server-admin/src/server_settings/audit.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-timeline/src/forum/mod.rs crates/icebreak-rune-timeline/src/reactions.rs
+#: crates/icebreak-rune-calls/src/playback.rs crates/icebreak-rune-kit/src/info_cards.rs crates/icebreak-rune-nav/src/discover.rs crates/icebreak-rune-people/src/person_dialog.rs crates/icebreak-rune-people/src/profile_editor/card.rs crates/icebreak-rune-server-admin/src/channel_settings/overview.rs crates/icebreak-rune-server-admin/src/server_settings/audit.rs crates/icebreak-rune-server-admin/src/server_settings/mod.rs crates/icebreak-rune-server-admin/src/server_settings/moderation.rs crates/icebreak-rune-server-admin/src/server_settings/people.rs crates/icebreak-rune-server-admin/src/server_settings/roles/members.rs crates/icebreak-rune-settings/src/settings/connected_apps.rs crates/icebreak-rune-settings/src/settings/sounds/board.rs crates/icebreak-rune-timeline/src/forum/mod.rs crates/icebreak-rune-timeline/src/reactions.rs
 msgid "Loading..."
 msgstr ""
 
@@ -7374,7 +7382,11 @@ msgstr ""
 msgid "Reset to default"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs
+#: crates/icebreak-rune-composer/src/picker/width.rs
+msgid "Resize"
+msgstr ""
+
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
 msgid "Resolution"
 msgstr ""
 
@@ -7992,6 +8004,10 @@ msgstr ""
 
 #: crates/icebreak-rune-server-admin/src/server_dialogs/privacy.rs
 msgid "Share my activity"
+msgstr ""
+
+#: crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Share Stream Audio"
 msgstr ""
 
 #: crates/icebreak-rune-timeline/src/message_menu/share.rs
@@ -8626,12 +8642,16 @@ msgstr ""
 msgid "Stop recording"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout.rs
+#: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/popout.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
 msgid "Stop sharing"
 msgstr ""
 
 #: crates/icebreak-rune-timeline/src/message_menu/read_report.rs
 msgid "Stop Speaking"
+msgstr ""
+
+#: crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Stop Streaming"
 msgstr ""
 
 #: crates/icebreak-rune-settings/src/settings/voice/meter.rs
@@ -8648,6 +8668,10 @@ msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/details.rs
 msgid "Stream"
+msgstr ""
+
+#: crates/icebreak-rune-calls/src/call/corner.rs crates/icebreak-rune-calls/src/call/popups/stream.rs
+msgid "Stream Quality"
 msgstr ""
 
 #: crates/icebreak-rune-calls/src/call/dock.rs crates/icebreak-rune-calls/src/call/stage_compact.rs crates/icebreak-rune-calls/src/call/stage_controls.rs
@@ -9562,7 +9586,7 @@ msgstr ""
 msgid "Toon"
 msgstr ""
 
-#: crates/icebreak-rune-composer/src/picker/emoji.rs
+#: crates/icebreak-rune-composer/src/picker/emoji_cache.rs
 msgid "Top Emojis in {}"
 msgstr ""
 
@@ -11202,7 +11226,7 @@ msgstr ""
 msgid "{} Events"
 msgstr ""
 
-#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-kit/src/ui/call.rs
+#: crates/icebreak-rune-calls/src/call/popups/share_view.rs crates/icebreak-rune-calls/src/call/popups/stream.rs crates/icebreak-rune-kit/src/ui/call.rs
 msgid "{} fps"
 msgstr ""
 

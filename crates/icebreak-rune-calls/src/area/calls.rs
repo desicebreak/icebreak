@@ -6,6 +6,7 @@ use std::{collections::BTreeSet, time::Duration};
 use rune::{El, Tx, WakeKey};
 
 use crate::{call, call::Popup};
+use icebreak_model::voice::StreamAudio;
 use icebreak_rune_kit::layer::Layer;
 use icebreak_rune_kit::window::Window;
 
@@ -49,6 +50,12 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
         w.areas.calls.last_call_secs = None;
     }
     let voice = &w.client.state().voice;
+    let last = &mut w.areas.calls.last_stream_audio;
+    if voice.sharing.is_none() {
+        *last = None;
+    } else if voice.stream_audio != StreamAudio::Off && last.as_ref() != Some(&voice.stream_audio) {
+        *last = Some(voice.stream_audio.clone());
+    }
     if !voice.active()
         && w.areas.calls.popup.is_some()
         && matches!(
