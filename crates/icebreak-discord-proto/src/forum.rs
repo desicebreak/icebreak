@@ -196,7 +196,7 @@ impl Starter {
             .or_else(embed)
             .and_then(|(picture, spoiler)| {
                 Some((
-                    message::scaled_url(picture, THUMBNAIL, THUMBNAIL, false)?,
+                    message::preview_url(picture, THUMBNAIL, THUMBNAIL, false)?,
                     spoiler,
                 ))
             })

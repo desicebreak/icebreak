@@ -1,13 +1,16 @@
 //! The dialogs a server's, category's or channel's menu opens: the invite
 //! link, Join a Server, Create a Server, making, copying or deleting a
-//! channel, leaving, Edit Group, Sync permissions and a server's privacy.
+//! channel, leaving, Edit Group, Sync permissions, a server's privacy and
+//! a folder's settings.
 //! What each shows and does is the core's; the window keeps only what's
 //! being chosen or typed (`area::servers::Ui`, `ServersUi`).
 
 mod channel;
 mod create;
+mod folder;
 mod group;
 mod invite;
+mod invite_friends;
 mod join;
 mod leave;
 mod privacy;
@@ -19,6 +22,7 @@ use rune::{El, col, el, row, text};
 
 pub use channel::channel_modal;
 pub use create::create_modal;
+pub use folder::folder_modal;
 pub use group::group_edit_modal;
 pub use invite::invite_modal;
 pub use join::join_modal;
@@ -54,6 +58,7 @@ pub(super) fn frame(
         .gap(12.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(
             row()
                 .w_full()
@@ -87,7 +92,11 @@ pub(super) fn frame(
         }
         modal = modal.child(foot);
     }
-    backdrop(prefix.trim_end_matches('/'), w.clear(modal), close)
+    backdrop(
+        prefix.trim_end_matches('/'),
+        w.clear(modal).modal(true, close),
+        close,
+    )
 }
 
 /// Choices side by side, the chosen one filled; each press runs `pick`

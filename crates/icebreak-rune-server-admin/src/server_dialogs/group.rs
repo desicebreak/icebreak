@@ -16,7 +16,7 @@ use icebreak_rune_kit::{
     look::type_,
     pictures::image_fit,
     pump::DialogIcon,
-    widgets::{Kind, button, initials, small_button},
+    widgets::{Kind, button, initials, small_button, typed_first},
     window::Window,
 };
 
@@ -85,19 +85,22 @@ pub fn group_edit_modal(w: &Window, edit: &GroupEdit) -> El {
     let changed = edit.changed();
     let mut body = vec![
         icon_section,
-        text_input(&w.areas.servers.group_name, type_::ROW)
-            .key("group-edit/name")
-            .label(tr("Edit Group"))
-            .placeholder(edit.placeholder.as_str(), look.faint)
-            .align_y(Align::Center)
-            .color(look.text)
-            .w_full()
-            .h(40.0)
-            .px(12.0)
-            .radius(6.0)
-            .fill(look.field)
-            .on_edit(|w: &mut Window| &mut w.areas.servers.group_name)
-            .on_submit(|w: &mut Window, _| save(w)),
+        typed_first(
+            w,
+            text_input(&w.areas.servers.group_name, type_::ROW)
+                .key("group-edit/name")
+                .label(tr("Edit Group"))
+                .placeholder(edit.placeholder.as_str(), look.faint)
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .h(40.0)
+                .px(12.0)
+                .radius(6.0)
+                .fill(look.field)
+                .on_edit(|w: &mut Window| &mut w.areas.servers.group_name)
+                .on_submit(|w: &mut Window, _| save(w)),
+        ),
     ];
     if edit.reading_icon {
         body.push(form::note(look, tr("Reading picture...")));

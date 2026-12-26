@@ -82,6 +82,12 @@ pub trait ProfilesActions {
 
 impl ProfilesActions for Application {
     fn show_profile(&mut self, user: String, large: bool) -> Vec<Effect> {
+        // A message names its sender with the network's prefix, which no
+        // member, friend or request goes by.
+        let user = match icebreak_model::ids::sender_of(&user) {
+            Some(bare) => bare.to_owned(),
+            None => user,
+        };
         let (Some(room), Some(member)) = (self.state.selected_room(), self.state.person(&user))
         else {
             let effects = self.show_friend_profile(user.clone(), large);
@@ -506,7 +512,8 @@ impl ProfilesActions for Application {
             }
             Err(error) => {
                 links.remove(at);
-                self.state.notice = Some(format!("Couldn't open the button's link: {error}"));
+                self.state
+                    .show_error(format!("Couldn't open the button's link: {error}"));
                 vec![]
             }
         }

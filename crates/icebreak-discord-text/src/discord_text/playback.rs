@@ -69,7 +69,7 @@ impl Chat {
             speakers,
             tuning,
             moved_to,
-            async move { discord.download_now(&url, MAX_VOICE_MESSAGE_BYTES).await },
+            async move { discord.download_wanted(&url, MAX_VOICE_MESSAGE_BYTES).await },
         );
         let _ = events.send(Event::Media(MediaEvent::VoiceMessage(Some(
             player.playback.clone(),

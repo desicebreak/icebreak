@@ -71,7 +71,8 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     let moved = w.sync_place(tx);
     w.reactions_pictures();
     let report = report::sync(w);
-    gone || day || stepped || moved || report
+    let loading = crate::viewer::sync(w, tx);
+    gone || day || stepped || moved || report || loading
 }
 
 /// Pushes this area's overlays over the workspace.
@@ -91,7 +92,10 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     if let Some(menu) = &w.areas.messages.menu {
         out.push(message_menu::view(w, menu));
     }
-    if let Some(menu) = &w.areas.messages.media {
+    // The viewer draws the one of its own picture, over itself.
+    if let Some(menu) = &w.areas.messages.media
+        && w.client.state().viewer.is_none()
+    {
         out.push(media_menu::view(w, menu));
     }
     if w.areas.messages.bell {

@@ -1,7 +1,7 @@
 //! Navigation: the rail, the sidebar and its channels, the inbox, the switcher and browsing.
 
 pub mod account;
-mod ahead;
+pub mod ahead;
 pub mod area;
 pub mod arrange;
 pub mod browse;

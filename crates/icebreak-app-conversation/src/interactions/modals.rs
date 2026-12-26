@@ -88,7 +88,8 @@ impl InteractionsModalActions for Application {
             self.command_answered(nonce, None, false);
         }
         let Some(mut modal) = InteractionModal::parse(raw) else {
-            self.state.notice = Some("Icebreak couldn't show this app's form.".into());
+            self.state
+                .show_error("Icebreak couldn't show this app's form.");
             return;
         };
         if modal.guild_id.is_none() {
@@ -204,7 +205,7 @@ impl InteractionsModalActions for Application {
                 field.max_values.min(MOST_FILES)
             );
             field.files.extend(files.into_iter().take(room));
-            self.state.notice = Some(notice);
+            self.state.show_error(notice);
         } else {
             field.files.extend(files);
         }

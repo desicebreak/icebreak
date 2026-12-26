@@ -185,6 +185,18 @@ fn the_applied_packages_options_are_kept_where_they_differ_from_the_default() {
 }
 
 #[test]
+fn an_installed_theme_chosen_in_an_older_build_stays_chosen() {
+    let root = tempfile::tempdir().expect("a folder");
+    std::fs::write(
+        root.path().join("layout.toml"),
+        "theme = \"installed:desu.renai\"\n",
+    )
+    .expect("written");
+    let kept = Prefs::load(root.path());
+    assert_eq!(kept.theme.as_deref(), Some("desu.renai"));
+}
+
+#[test]
 fn appearance_swatches_and_account_link_work_at_narrow_desktop_width() {
     let mut rt = preview();
     rt.set_viewport((900., 720.), 1.);

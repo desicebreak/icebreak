@@ -13,11 +13,7 @@ pub(super) fn find_people(
                 .find_people(query)
                 .into_iter()
                 .map(|person| Contact {
-                    detail: if person.friend {
-                        "Discord friend".into()
-                    } else {
-                        "On Discord".into()
-                    },
+                    detail: person.username.unwrap_or_default(),
                     id: person.id,
                     name: person.name,
                     avatar: Some(person.avatar),

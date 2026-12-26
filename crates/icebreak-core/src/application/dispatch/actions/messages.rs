@@ -213,7 +213,7 @@ impl ActionsMessages for Application {
                 vec![]
             }
             Action::DismissNotice => {
-                self.state.notice = None;
+                self.state.dismiss_notice();
                 vec![]
             }
             Action::Jump(item) => self.jump(item, false),
@@ -252,7 +252,10 @@ impl ActionsMessages for Application {
             Action::ReleaseAvatarPicture(_) => vec![],
             Action::UnloadEmojiPictures => self.unload_emoji_pictures(),
             Action::KeepEmojiPictures(keep) => self.keep_emoji_pictures(keep),
-            Action::CacheEmojiPictures => self.cache_emoji_pictures(),
+            Action::CacheEmojiPictures => {
+                self.warm_again();
+                self.cache_emoji_pictures()
+            }
             Action::Earlier => self.earlier(),
             _ => unreachable!("the `match` in `mod.rs` sends only this group's actions here"),
         }

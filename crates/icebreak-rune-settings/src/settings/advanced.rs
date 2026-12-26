@@ -63,11 +63,6 @@ pub(super) fn page(w: &Window) -> El {
         .child(form::card(w, Card::Performance, render))
         .child(form::card(w, Card::Developer, developer(w)))
         .child(log_card(w))
-        .child(
-            text(format!("Icebreak (Rune) v{}", env!("CARGO_PKG_VERSION")))
-                .font(type_::SMALL)
-                .color(w.look.muted),
-        )
 }
 
 /// What a change takes effect at, with Restart Icebreak beside it.

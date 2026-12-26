@@ -350,7 +350,7 @@ impl ComposeActions for Application {
             .unwrap_or_default();
         let body = self.outgoing_body(&edit.room, &edit.text, kept, &own);
         if body.len() > MAX_MESSAGE_BYTES {
-            self.state.notice = Some("Keep messages under 16 KB.".into());
+            self.state.show_error("Keep messages under 16 KB.");
             return vec![];
         }
         if self.state.preview {

@@ -5,6 +5,7 @@
 
 use icebreak_model::chat::CustomEmoji;
 use icebreak_text::{
+    i18n::tr,
     links,
     mention::{self, Mentioned},
     rich::{self as model, Block, Inline, Item, Kind, Marked, RichText},
@@ -15,8 +16,6 @@ use rune::{
 };
 
 use crate::{look::rgb, pictures, window::Window};
-
-pub(super) const LINK: u32 = 0x70b5ff;
 
 /// What a message draws its pieces from besides its rich text.
 pub(super) struct Ctx<'a> {
@@ -30,11 +29,43 @@ pub(super) struct Ctx<'a> {
     pub ink: Color,
     /// Tables, task lists and swatches are drawn.
     pub extras: bool,
+    /// Its last line ends with "(edited)".
+    pub edited: bool,
 }
 
 /// All of `rich`'s blocks, one under another.
 pub(super) fn draw(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>) -> El {
     let jumbo = jumbo(rich, ctx);
+    let words = blocks(w, ctx, rich, jumbo);
+    let last = rich.blocks.last();
+    if !ctx.edited || last.is_some_and(|block| ends_edited(ctx, rich, block, jumbo)) {
+        return words;
+    }
+    // Under what no words can follow, such as a code block.
+    col().w_full().gap(4.0).child(words).child(
+        text(tr("(edited)"))
+            .font(w.look.size.small())
+            .color(w.look.faint),
+    )
+}
+
+/// Whether `block` is the message's last and takes "(edited)" at its end.
+fn ends_edited(ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, jumbo: bool) -> bool {
+    ctx.edited
+        && !jumbo
+        && !block.quoted
+        && matches!(block.kind, Kind::Paragraph)
+        && !block
+            .inlines
+            .iter()
+            .any(|inline| matches!(inline.item, Item::Math(_)))
+        && rich
+            .blocks
+            .last()
+            .is_some_and(|last| std::ptr::eq(last, block))
+}
+
+fn blocks(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, jumbo: bool) -> El {
     if let [block] = rich.blocks.as_slice()
         && !block.quoted
     {
@@ -145,7 +176,7 @@ fn block_el(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, j
                 .w_full()
                 .gap(6.0)
                 .pl(f32::from(*depth) * 18.0 + 4.0)
-                .child(el().w(22.0).items_end().child(gutter))
+                .child(el().min_w(14.0).items_end().child(gutter))
                 .child(words.shrink().min_w(0.0))
         }
     }
@@ -185,12 +216,7 @@ pub(super) fn line(
     for inline in inlines {
         line.add(inline);
     }
-    line.finish()
-        .font(font)
-        .color(ink)
-        .selectable(true)
-        .wrap()
-        .w_full()
+    line.element(font, ink)
 }
 
 struct Line<'a> {
@@ -246,15 +272,17 @@ impl<'a> Line<'a> {
                 if self.hidden != number {
                     self.hidden = number;
                     self.text.push_str(spoiler::HIDDEN);
+                    // A solid bar, as Discord's: the words are for those who
+                    // hear the message read.
                     let span = Span::new(start, self.text.len())
-                        .bg(look.raised, 2.0)
-                        .color(look.secondary);
+                        .bg(look.cover(), 2.0)
+                        .color(look.cover());
                     self.spans.push(span);
                     self.links.push(Link::new(start..self.text.len(), id));
                 }
                 return;
             }
-            span = span.bg(look.raised, 2.0);
+            span = span.bg(look.chip(), 2.0);
         }
         self.hidden = 0;
         match &inline.item {
@@ -268,7 +296,7 @@ impl<'a> Line<'a> {
                     self.boxes.push((start, slot, dot));
                 }
                 self.text.push_str(code);
-                span = span.mono().bg(look.rail, 2.0);
+                span = span.mono().bg(look.chip(), 2.0);
             }
             Item::Break => self.text.push('\n'),
             Item::Math(tex) => {
@@ -329,7 +357,7 @@ impl<'a> Line<'a> {
                     }
                     Marked::Time => {
                         self.text.push_str(shown);
-                        span = span.bg(look.raised, 2.0);
+                        span = span.bg(look.chip(), 2.0);
                     }
                     Marked::Command | Marked::Navigation => {
                         self.text.push_str(shown);
@@ -364,7 +392,7 @@ impl<'a> Line<'a> {
             if target.is_some() {
                 span = span.bg(look.accent.alpha(0.22), 2.0).bold();
             } else if web {
-                span = span.color(rgb(LINK)).underline(rgb(LINK));
+                span = span.color(look.link()).underline(look.link());
             }
             if matches!(
                 target,
@@ -385,6 +413,26 @@ impl<'a> Line<'a> {
         if end > start && span != Span::new(start, end) {
             self.spans.push(span);
         }
+    }
+
+    /// Ends it with "(edited)", small, as Discord does.
+    fn edited(&mut self) {
+        let start = self.text.len() + 1;
+        self.text.push(' ');
+        self.text.push_str(tr("(edited)"));
+        let mut span = Span::new(start, self.text.len()).color(self.w.look.faint);
+        span.size = Some(self.w.look.size.small().size);
+        self.spans.push(span);
+    }
+
+    /// The line as a wrapping, selectable text element.
+    fn element(self, font: TextStyle, ink: Color) -> El {
+        self.finish()
+            .font(font)
+            .color(ink)
+            .selectable(true)
+            .wrap()
+            .w_full()
     }
 
     fn finish(self) -> El {
@@ -412,6 +460,14 @@ impl<'a> Line<'a> {
 fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, jumbo: bool) -> El {
     let font = w.look.size.body();
     let inlines = &block.inlines;
+    if ends_edited(ctx, rich, block, jumbo) {
+        let mut line = Line::new(w, ctx, rich, ctx.ink, false);
+        for inline in inlines {
+            line.add(inline);
+        }
+        line.edited();
+        return line.element(font, ctx.ink);
+    }
     if !inlines
         .iter()
         .any(|inline| matches!(inline.item, Item::Math(_)))
@@ -446,14 +502,7 @@ fn paragraph(w: &Window, ctx: &Ctx<'_>, rich: &RichText<'_>, block: &Block<'_>, 
                     l.add(inline);
                 }
             }
-            stack.child(
-                l.finish()
-                    .font(font)
-                    .color(ctx.ink)
-                    .selectable(true)
-                    .wrap()
-                    .w_full(),
-            )
+            stack.child(l.element(font, ctx.ink))
         }
     };
     for (at, inline) in inlines.iter().enumerate() {

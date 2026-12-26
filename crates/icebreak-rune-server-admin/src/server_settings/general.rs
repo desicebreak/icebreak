@@ -21,7 +21,7 @@ use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
     look::type_,
     pictures::image_fit,
-    widgets::{Kind, initials, small_button},
+    widgets::{Kind, server_corner, server_letters, small_button},
     window::Window,
 };
 
@@ -57,8 +57,8 @@ pub fn profile(w: &Window, core: &ServerSettings, page: &ProfilePage) -> El {
     let ready = !core.saving;
     let reading = core.reading.is_some();
     let (url, new) = page.icon();
-    let icon = picture_box(w, url, new, 80.0, 80.0, 40.0)
-        .unwrap_or_else(|| initials(look, &page.name, 80.0));
+    let icon = picture_box(w, url, new, 80.0, 80.0, server_corner(80.0))
+        .unwrap_or_else(|| server_letters(look, &page.name, 80.0));
     let mut buttons = col().gap(8.0).child(form::note(
         look,
         if reading {
@@ -96,7 +96,6 @@ pub fn profile(w: &Window, core: &ServerSettings, page: &ProfilePage) -> El {
     col()
         .w_full()
         .gap(20.0)
-        .child(form::title(look, tr("Server Profile")))
         .child(form::note(
             look,
             tr(
@@ -131,9 +130,7 @@ pub fn profile(w: &Window, core: &ServerSettings, page: &ProfilePage) -> El {
                 .radius(6.0)
                 .fill(look.field)
                 .on_edit(|w: &mut Window| &mut w.server_settings_ui.description.edit),
-            text(left.to_string())
-                .font(type_::SMALL)
-                .color(if left < 0 { look.danger } else { look.muted }),
+            form::left(look, left),
         ]))
 }
 
@@ -203,7 +200,6 @@ pub fn engagement(w: &Window, core: &ServerSettings, page: &EngagementPage) -> E
     col()
         .w_full()
         .gap(20.0)
-        .child(form::title(look, tr("Engagement")))
         .child(form::group([
             form::heading(look, tr("SYSTEM MESSAGES CHANNEL")),
             form::note(
@@ -265,7 +261,6 @@ pub fn boost(w: &Window, core: &ServerSettings, page: &BoostPage) -> El {
             row()
                 .w_full()
                 .items_center()
-                .child(form::title(look, tr("Boost Perks")).grow(1.0))
                 .child(text(level).font(type_::NAME).color(look.muted)),
         )
         .child(form::switch(

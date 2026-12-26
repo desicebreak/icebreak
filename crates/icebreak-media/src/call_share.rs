@@ -82,6 +82,9 @@ pub enum Event {
         sent: (u32, u32),
         source: (u32, u32),
     },
+    /// The desktop's dialog couldn't ask for another screen, with what the
+    /// voice panel says; the same one stays shared.
+    NotSwitched(String),
     /// It ended: cancelled or closed, or with what the voice panel says.
     Ended(Option<String>),
 }

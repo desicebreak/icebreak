@@ -1,19 +1,14 @@
-//! Two-factor authentication (MFA) verification modal and global status banners
-//! (Discord disconnected, dismissible notices, voice errors).
+//! Two-factor authentication (MFA) verification modal.
 
 use icebreak_app_state::{Action, MfaPrompt, SettingsAction};
-use icebreak_model::network::Network;
-use icebreak_protocol::{
-    backend::{QR, SignInAnswers},
-    chat::MfaMethod,
-};
+use icebreak_protocol::chat::MfaMethod;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
 use icebreak_rune_kit::{
-    form::gated,
-    widgets::{Kind, button, line, small_button},
+    form::{self, gated},
+    widgets::{Kind, button},
 };
 use icebreak_rune_kit::{look::type_, window::Window};
 
@@ -61,113 +56,6 @@ impl WindowMfa for Window {
             }
         }
     }
-}
-
-/// Global status banners rendered at the top of the conversation area when
-/// Discord stopped reconnecting, a notice is active, or a voice error occurred.
-pub fn global_banners(w: &Window) -> Option<El> {
-    let look = &w.look;
-    let state = w.client.state();
-    let has_any =
-        state.discord().stopped.is_some() || state.notice.is_some() || state.voice.error.is_some();
-    if !has_any {
-        return None;
-    }
-    let mut stack = col().w_full();
-    if let Some(stopped) = &state.discord().stopped {
-        let mut bar = row()
-            .key("banner/discord-stopped")
-            .w_full()
-            .px(14.0)
-            .py(8.0)
-            .items_center()
-            .gap(10.0)
-            .fill(look.danger.alpha(0.2))
-            .child(
-                text(stopped.reason.clone())
-                    .font(type_::SMALL)
-                    .color(look.text)
-                    .grow(1.0)
-                    .wrap(),
-            );
-        if stopped.relink {
-            bar = bar.child(small_button(
-                look,
-                "banner/relink",
-                "Link Discord",
-                Kind::Primary,
-                |w| {
-                    w.dispatch(Action::SignInAnswer(SignInAnswers {
-                        network: Network::Discord,
-                        answers: vec![(QR.0, QR.1.to_owned())],
-                    }));
-                },
-            ));
-        }
-        stack = stack.child(bar).child(line(look));
-    }
-    if let Some(notice) = &state.notice {
-        stack = stack
-            .child(
-                row()
-                    .key("banner/notice")
-                    .w_full()
-                    .px(14.0)
-                    .py(8.0)
-                    .items_center()
-                    .gap(10.0)
-                    .fill(look.accent.alpha(0.18))
-                    .child(
-                        text(notice.clone())
-                            .font(type_::SMALL)
-                            .color(look.text)
-                            .grow(1.0)
-                            .wrap(),
-                    )
-                    .child(small_button(
-                        look,
-                        "banner/notice-dismiss",
-                        tr("Dismiss"),
-                        Kind::Plain,
-                        |w| {
-                            w.dispatch(Action::DismissNotice);
-                        },
-                    )),
-            )
-            .child(line(look));
-    }
-    if let Some(err) = &state.voice.error {
-        stack = stack
-            .child(
-                row()
-                    .key("banner/voice-error")
-                    .w_full()
-                    .px(14.0)
-                    .py(8.0)
-                    .items_center()
-                    .gap(10.0)
-                    .fill(look.danger.alpha(0.2))
-                    .child(
-                        text(err.clone())
-                            .font(type_::SMALL)
-                            .color(look.text)
-                            .grow(1.0)
-                            .wrap(),
-                    )
-                    .child(icons::icon_button(
-                        look,
-                        "banner/voice-dismiss",
-                        &icons::X,
-                        tr("Close"),
-                        Kind::Plain,
-                        |w| {
-                            w.dispatch(Action::DismissVoiceError);
-                        },
-                    )),
-            )
-            .child(line(look));
-    }
-    Some(stack)
 }
 
 /// Modal prompt for Discord's Multi-Factor Authentication
@@ -218,6 +106,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
         .gap(12.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(
             row()
                 .w_full()
@@ -343,7 +232,7 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
         }
     }
     if let Some(err) = &prompt.error {
-        card = card.child(form_error(look, err));
+        card = card.child(form::error(look, err));
     }
     let open = !prompt.busy;
     let mut footer = row().w_full().items_center().gap(8.0);
@@ -403,14 +292,6 @@ pub fn modal(w: &Window, prompt: &MfaPrompt) -> El {
     icebreak_rune_kit::chrome::modal::backdrop("mfa", w.clear(card), |w| {
         w.dispatch(Action::Settings(SettingsAction::CancelMfa));
     })
-}
-
-fn form_error(look: &icebreak_rune_kit::look::Look, words: &str) -> El {
-    text(words.to_owned())
-        .font(type_::SMALL)
-        .color(look.danger)
-        .w_full()
-        .wrap()
 }
 
 fn method_key(method: MfaMethod) -> &'static str {

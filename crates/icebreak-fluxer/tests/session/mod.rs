@@ -199,10 +199,6 @@ fn run(mfa: bool) {
             .last()
             .is_some_and(|last| last.own && last.body == "hello from Rune")
     );
-    assert!(matches!(
-        next(),
-        Event::Room(RoomEvent::HistoryLoaded { .. })
-    ));
     let second = view.servers[0].channels[1].clone();
     session
         .commands

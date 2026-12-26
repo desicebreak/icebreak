@@ -1,51 +1,14 @@
-//! Server categories, their saved folds and the channel marks under them.
+//! Server categories and the channel marks under them.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    rc::Rc,
-};
+use std::rc::Rc;
 
 use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, Navigation, PlaceAction};
+use icebreak_app_state::{Action, PlaceAction};
 use icebreak_model::chat::{ChannelKind, ChatRoom, MarkKind};
-use icebreak_rune_kit::{icons, window::Window};
+use icebreak_rune_kit::{category_folds::WindowCategoryFolds, icons, window::Window};
 use icebreak_rune_people::menu::place::WindowMenuPlace;
 use icebreak_text::i18n::tr;
 use rune::{El, Icon, el, row, text};
-
-type Folds = BTreeMap<String, BTreeSet<String>>;
-
-pub(crate) fn restore(w: &mut Window) {
-    if let Some(saved) = w.prefs.value::<Folds>("collapsed") {
-        publish(w, saved);
-    }
-}
-
-fn publish(w: &mut Window, saved: Folds) {
-    // Older layouts also store non-channel section headings in this map.
-    let ids = saved
-        .into_values()
-        .flatten()
-        .filter(|id| icebreak_model::ids::split_room(id).is_some())
-        .collect();
-    w.dispatch(Action::FoldedCategories(ids));
-}
-
-fn toggle(w: &mut Window, id: &str) {
-    let Navigation::Server(server) = &w.client.state().navigation else {
-        return;
-    };
-    let mut saved = w.prefs.value::<Folds>("collapsed").unwrap_or_default();
-    let folded = saved.entry(server.clone()).or_default();
-    if !folded.remove(id) {
-        folded.insert(id.to_owned());
-    }
-    if folded.is_empty() {
-        saved.remove(server);
-    }
-    w.prefs.set_value("collapsed", &saved);
-    publish(w, saved);
-}
 
 pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
     let look = &w.look;
@@ -67,7 +30,7 @@ pub(super) fn heading(w: &Window, name: &str, id: &str, height: f32) -> El {
         .px(8.)
         .gap(4.)
         .items_center()
-        .on_press(move |w: &mut Window| toggle(w, &category))
+        .on_press(move |w: &mut Window| w.fold_category(&category, !folded))
         .on_secondary_press(move |w: &mut Window, at, tx| {
             w.felt(tx);
             w.open_place_menu(&menu, (at.x, at.y), false);

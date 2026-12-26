@@ -100,6 +100,7 @@ impl RoomsOpeningActions for Application {
         // What it was chosen from goes at once.
         self.state.profile = None;
         self.state.viewer = None;
+        self.images_ahead.clear();
         self.state.forwarding = None;
         self.state.opening = Some(opening);
         effects.extend(self.ask_activity());
@@ -173,6 +174,7 @@ impl RoomsOpeningActions for Application {
     fn prefetch(&self, place: &Ahead, sure: bool) -> Vec<Effect> {
         let state = &self.state;
         let opens_on = match place {
+            Ahead::Image { .. } => None,
             Ahead::Room(room) => Some(room.as_str()),
             Ahead::Place(place) if *place == state.navigation => None,
             // Without a DM open there, they open on the friends list.
@@ -291,20 +293,20 @@ impl RoomsOpeningHelpers for Application {
                 },
             )));
         }
-        let mut awaited = activity
-            || opening.awaits_previews(view)
-            || opening.invites().iter().any(|code| {
-                matches!(
-                    state.inline_invites.get(code),
-                    None | Some(InlineInvite::Loading)
-                )
-            });
+        let previews = opening.awaits_previews(view);
+        let invites = opening.invites().iter().any(|code| {
+            matches!(
+                state.inline_invites.get(code),
+                None | Some(InlineInvite::Loading)
+            )
+        });
+        let mut missing = 0_usize;
         let mut wanted = Vec::new();
         for url in opening.pictures() {
             if state.pictures.contains_key(url) || self.absent_pictures.contains(url) {
                 continue;
             }
-            awaited = true;
+            missing += 1;
             if self.requested_pictures.insert(url.clone()) {
                 wanted.push(url.clone());
             }
@@ -314,7 +316,17 @@ impl RoomsOpeningHelpers for Application {
                 wanted,
             ))));
         }
+        let awaited = activity || previews || invites || missing > 0;
         let patient = opening.patience().is_none_or(|left| !left.is_zero());
+        if awaited && !patient {
+            tracing::debug!(
+                activity,
+                previews,
+                invites,
+                pictures = missing,
+                "a conversation shows without all it waited for"
+            );
+        }
         (awaited && patient, effects)
     }
 }

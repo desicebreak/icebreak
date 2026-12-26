@@ -135,16 +135,9 @@ pub trait WindowViewerZoom {
 impl WindowViewerZoom for Window {
     fn viewer_picture(&self) -> Option<(String, usize, [f32; 2])> {
         let viewer = self.client.state().viewer.as_ref()?;
-        let state = self.client.state();
-        let picture = match viewer.pictures.get(&viewer.index) {
-            Some(Some(Ok(picture))) => Some(picture.clone()),
-            _ => None,
-        }
-        .or_else(|| {
-            let message = state.messages.iter().find(|m| m.item == viewer.item)?;
-            let file = message.attachments.get(viewer.index)?;
-            file.preview.clone()
-        })?;
+        let Some(Some(Ok(picture))) = viewer.pictures.get(&viewer.index) else {
+            return None;
+        };
         Some((
             viewer.item.clone(),
             viewer.index,

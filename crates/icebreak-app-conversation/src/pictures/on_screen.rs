@@ -43,13 +43,19 @@ pub(super) fn pictures_on_screen<'a>(
                 .filter_map(|account| account.avatar.as_deref()),
         )
         .chain(cosmetics.decoration(state.discord().decoration.as_deref()))
-        .chain(
-            state
-                .discord()
-                .profile
-                .iter()
-                .filter_map(move |profile| cosmetics.background(profile.banner.as_deref())),
-        )
+        .chain(state.discord().profile.iter().flat_map(move |profile| {
+            cosmetics
+                .background(profile.banner.as_deref())
+                .into_iter()
+                .chain(tag_badge(cosmetics, &profile.tag))
+                .chain(
+                    cosmetics
+                        .badges(&profile.badges)
+                        .into_iter()
+                        .flatten()
+                        .map(|badge| badge.icon.as_str()),
+                )
+        }))
         .chain(
             state
                 .discord()
@@ -107,7 +113,7 @@ pub(super) fn pictures_on_screen<'a>(
                 .friends
                 .iter()
                 .filter(move |_| list_avatars)
-                .filter(|_| state.dm_screen == Some(DmScreen::Friends))
+                .filter(|_| state.dm_screen == Some(DmScreen::Friends) || state.invite.is_some())
                 .flat_map(move |friend| {
                     [
                         friend.avatar.as_deref(),
@@ -367,6 +373,14 @@ pub(super) fn pictures_on_screen<'a>(
                     .flatten()
                 }),
         )
+        .chain(faces_in_lists(state))
+        .chain(
+            state
+                .discover
+                .iter()
+                .flat_map(|discover| &discover.guilds)
+                .filter_map(|guild| guild.icon.as_deref()),
+        )
         .chain(
             state
                 .new_dm
@@ -376,9 +390,54 @@ pub(super) fn pictures_on_screen<'a>(
         )
 }
 
-/// Discord's CDN keeps custom emoji under /emojis/.
-pub(super) fn is_custom_emoji(url: &str) -> bool {
-    url.contains("/emojis/")
+/// The faces and custom emoji of the messages listed outside a conversation:
+/// the inbox's mentions, unreads and saved ones, search results and pins.
+fn faces_in_lists(state: &AppState) -> impl Iterator<Item = &str> {
+    let pins = state.pins.iter().filter_map(|pins| pins.messages.as_ref());
+    state
+        .recent_mentions
+        .iter()
+        .map(|(_, message)| &**message)
+        .chain(
+            state
+                .unreads
+                .values()
+                .flatten()
+                .flatten()
+                .flat_map(|page| &page.messages),
+        )
+        .chain(
+            state
+                .saved
+                .list
+                .iter()
+                .filter_map(|saved| saved.message.as_deref()),
+        )
+        .chain(
+            state
+                .search
+                .iter()
+                .flat_map(|search| &search.results)
+                .map(|hit| &hit.message),
+        )
+        .chain(pins.flatten().flatten())
+        .flat_map(|message| {
+            message
+                .avatar
+                .as_deref()
+                .into_iter()
+                .chain(message.emoji.iter().map(|emoji| emoji.picture.as_str()))
+        })
+}
+
+/// Whether `url` is a custom emoji's or a sticker's, which the pickers load:
+/// Discord's CDN keeps them under /emojis/ and /stickers/.
+pub(super) fn is_expression(url: &str) -> bool {
+    url.contains("/emojis/") || is_sticker(url)
+}
+
+pub(super) fn is_sticker(url: &str) -> bool {
+    url.contains("/stickers/")
 }
 
 /// The address of the picture of a server tag's badge.

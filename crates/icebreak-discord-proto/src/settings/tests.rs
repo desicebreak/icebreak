@@ -108,6 +108,33 @@ fn moving_a_folder_keeps_its_id_metadata_and_servers() {
     assert!(file_server(&list, [].into_iter(), "42", true, "43", true, None).is_none());
 }
 
+#[test]
+fn a_folder_takes_a_name_and_a_colour_and_the_rest_stay() {
+    let folder = Folder {
+        id: "42".into(),
+        servers: vec!["1".into(), "2".into()],
+        ..Folder::default()
+    };
+    let list = ServerList {
+        order: ["1", "2", "3"].map(str::to_owned).into(),
+        folders: vec![folder.clone()],
+    };
+    let edit = |folder, name, color| edit_folder(&list, ["9"].into_iter(), folder, name, color);
+    let edited = server_list(&edit("42", Some("Friends"), Some(0x112233)).unwrap()).unwrap();
+    assert_eq!(edited.order, ["9", "1", "2", "3"]);
+    assert_eq!(
+        edited.folders,
+        [Folder {
+            name: Some("Friends".into()),
+            color: Some(0x112233),
+            ..folder
+        }]
+    );
+    assert!(edit("42", None, None).is_none(), "nothing changed");
+    assert!(edit("7", Some("Gone"), None).is_none());
+    assert!(edit("", Some("No folder"), None).is_none());
+}
+
 fn status_only(status: &str) -> String {
     encode_status(&write_status(&[], status, 1))
 }

@@ -217,6 +217,7 @@ impl CallSession<'_> {
             WatchEvent::Report(Some(Report::Ended { error })) => stop = Some(error),
             WatchEvent::Report(Some(
                 Report::AudioError(_)
+                | Report::NotSwitched(_)
                 | Report::GpuEncodingFallback { .. }
                 | Report::Engines(_)
                 | Report::Decodes(_)

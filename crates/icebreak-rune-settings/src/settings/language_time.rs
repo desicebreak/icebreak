@@ -11,13 +11,9 @@ use rune::{El, col};
 use super::{
     catalog::{Card, Key},
     desktop::flag_switch,
-    form,
+    dropdown, form,
 };
-use icebreak_rune_kit::{
-    prefs::Prefs,
-    segments::{self, Segment},
-    window::Window,
-};
+use icebreak_rune_kit::{prefs::Prefs, window::Window};
 
 const DATE_FORMATS: [&str; 3] = [
     later("Day/Month/Year"),
@@ -47,17 +43,26 @@ pub(super) fn page(w: &Window) -> El {
     let current = w.prefs.interface_language.as_deref();
     let mut choices = vec![(None, "default", tr("System language"))];
     choices.extend(Language::offered().map(|lang| (Some(lang), lang.code(), lang.name())));
-    let segments: Vec<Segment> = choices
+    let chosen = choices
         .iter()
-        .map(|(lang, code, name)| {
-            let chosen = current == lang.map(|lang| lang.code());
-            Segment::new(format!("settings/lang/{code}"), *name, chosen)
-        })
-        .collect();
-    let languages = segments::bar(&w.look, segments, move |w, at| {
-        w.prefs.set_language(choices[at].0);
-        apply_clock(&w.prefs);
+        .position(|(lang, ..)| current == lang.map(|lang| lang.code()));
+    let items = choices.iter().map(|(_, code, name)| dropdown::Item {
+        key: format!("settings/lang/{code}"),
+        name,
     });
+    let picks: Vec<Option<Language>> = choices.iter().map(|(lang, ..)| *lang).collect();
+    let languages = dropdown::view(
+        w,
+        "settings/lang",
+        "language",
+        items,
+        chosen,
+        tr("System language"),
+        move |w, at, _| {
+            w.prefs.set_language(picks[at]);
+            apply_clock(&w.prefs);
+        },
+    );
     let language = vec![form::setting_below(
         w,
         "settings/language",

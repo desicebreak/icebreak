@@ -11,7 +11,7 @@ use rune::{Cx, El, Tx, col, el, row, text};
 
 use crate::window::Window;
 use icebreak_rune_calls::call::stage;
-use icebreak_rune_kit::{icons, look::type_, titlebar, widgets::initials};
+use icebreak_rune_kit::{icons, look::type_, titlebar, widgets::server_icon};
 use icebreak_rune_timeline::header;
 
 /// What the bar is this frame.
@@ -110,11 +110,12 @@ fn band(w: &Window, cx: &Cx<Window>, bar: &Bar) -> El {
 /// The place's name, in the bar's middle.
 fn place(w: &Window, workspace: bool) -> El {
     let state = w.client.state();
-    let friends = workspace
-        && state.navigation == Navigation::DirectMessages
-        && state.selected.is_none()
-        && state.dm_screen == Some(DmScreen::Friends);
-    let server = if workspace && !friends {
+    // The page open in place of a conversation.
+    let page =
+        (workspace && state.navigation == Navigation::DirectMessages && state.selected.is_none())
+            .then_some(state.dm_screen)
+            .flatten();
+    let server = if workspace && page.is_none() {
         match &state.navigation {
             Navigation::Server(id) => state.servers.iter().find(|server| server.id == *id),
             _ => None,
@@ -124,8 +125,13 @@ fn place(w: &Window, workspace: bool) -> El {
     };
     let name = if !workspace {
         "Icebreak".to_owned()
-    } else if friends {
-        tr("Friends").to_owned()
+    } else if let Some(page) = page {
+        match page {
+            DmScreen::Friends => tr("Friends"),
+            DmScreen::Requests => tr("Message Requests"),
+            DmScreen::Discover => tr("Discover"),
+        }
+        .to_owned()
     } else {
         match &state.navigation {
             Navigation::Server(_) => {
@@ -140,7 +146,7 @@ fn place(w: &Window, workspace: bool) -> El {
     } else {
         w.look.faint
     };
-    let face = workspace.then(|| place_face(w, server.map(std::ops::Deref::deref), &name, friends));
+    let face = workspace.then(|| place_face(w, server.map(std::ops::Deref::deref), &name, page));
     row()
         .key("title-bar/place")
         .min_w(0.0)
@@ -156,24 +162,24 @@ fn place(w: &Window, workspace: bool) -> El {
         )
 }
 
-/// The open server's icon, or its initial; the Friends page's
-/// people, and elsewhere a chat bubble.
+/// The open server's icon, or its letter; the icon of the page that's open
+/// in place of a conversation, and elsewhere a chat bubble.
 fn place_face(
     w: &Window,
     server: Option<&icebreak_model::chat::ChatServer>,
     name: &str,
-    friends: bool,
+    page: Option<DmScreen>,
 ) -> El {
     match server {
-        Some(server) => w
-            .icon(server.icon.as_deref(), 14.0, 7.0)
-            .unwrap_or_else(|| initials(&w.look, name, 14.0))
-            .key("title-bar/server-icon"),
+        Some(server) => {
+            server_icon(w, server.icon.as_deref(), name, 16.0).key("title-bar/server-icon")
+        }
         None => {
-            let face = if friends {
-                &icons::FRIENDS
-            } else {
-                &icons::MESSAGE_CIRCLE
+            let face = match page {
+                Some(DmScreen::Friends) => &icons::FRIENDS,
+                Some(DmScreen::Requests) => &icons::MAIL,
+                Some(DmScreen::Discover) => &icons::COMPASS,
+                _ => &icons::MESSAGE_CIRCLE,
             };
             icons::draw(face, 16.0, w.look.secondary)
         }

@@ -12,6 +12,7 @@ use icebreak_media_hw::{
 use icebreak_model::picture::fit;
 
 use super::*;
+use crate::screen_pick;
 
 /// The longest a still screen goes without a frame sent: PipeWire sends
 /// none while nothing on it changes.
@@ -100,7 +101,8 @@ impl Share {
     /// Shares what `pick` picks until stopped, or until it ends, telling
     /// `events` its size. A switch asks the portal's dialog again, on a
     /// thread of its own, and what it picks replaces what's cast; until
-    /// then, or if it's cancelled, the first goes on.
+    /// then, or if it's cancelled or fails, which it tells, the first goes
+    /// on.
     pub(super) fn run(
         &mut self,
         control: &Control,
@@ -126,17 +128,15 @@ impl Share {
                 capture: Stream::connect(None, node, offer.clone())?,
                 _portal: None,
             },
-            Pick::Portal { .. } => Casting::connect(
-                Portal::pick(cursor).context(
-                    "Screen sharing was cancelled, or this desktop has no screen sharing dialog.",
-                )?,
-                offer.clone(),
-            )?,
+            Pick::Portal { .. } => match screen_pick::ask(cursor)? {
+                Some(picked) => Casting::connect(picked, offer.clone())?,
+                None => return Ok(()),
+            },
         };
         control.picking.store(false, Ordering::Relaxed);
         let mut told = None;
         let mut due = Instant::now();
-        let mut switching: Option<channel::Receiver<Result<(Portal, Picked)>>> = None;
+        let mut switching: Option<channel::Receiver<screen_pick::Choice>> = None;
         loop {
             let quality = lock(&control.quality).expect("a quality from the start");
             if !next_frame(&mut due, quality.fps, &control.stop) {
@@ -144,11 +144,11 @@ impl Share {
             }
             if control.switch.swap(false, Ordering::Relaxed) && switching.is_none() {
                 let (picked, picking) = channel::channel();
-                std::thread::spawn(move || picked.send(Portal::pick(cursor)));
+                std::thread::spawn(move || picked.send(screen_pick::ask(cursor)));
                 switching = Some(picking);
             }
             match switching.as_ref().map(channel::Receiver::try_recv) {
-                Some(Ok(Ok(picked))) => {
+                Some(Ok(Ok(Some(picked)))) => {
                     switching = None;
                     match Casting::connect(picked, offer.clone()) {
                         Ok(next) => {
@@ -163,12 +163,9 @@ impl Share {
                 }
                 Some(Ok(Err(error))) => {
                     switching = None;
-                    tracing::info!(
-                        error = format!("{error:#}"),
-                        "sharing the same screen or window"
-                    );
+                    let _ = events.send(Event::NotSwitched(format!("{error:#}")));
                 }
-                Some(Err(channel::TryRecvError::Disconnected)) => switching = None,
+                Some(Ok(Ok(None)) | Err(channel::TryRecvError::Disconnected)) => switching = None,
                 _ => {}
             }
             let capture = &casting.capture;

@@ -14,8 +14,8 @@ pub struct ServersUi {
     pub channel_name: TextEdit,
     pub channel_topic: TextEdit,
     pub channel_kind: ChannelKind,
+    pub channel_private: bool,
     pub channel_open: bool,
-    pub server_menu_open: bool,
 }
 
 impl Default for ServersUi {
@@ -30,8 +30,8 @@ impl Default for ServersUi {
             channel_name: TextEdit::new(""),
             channel_topic: TextEdit::new(""),
             channel_kind: ChannelKind::Text,
+            channel_private: false,
             channel_open: false,
-            server_menu_open: false,
         }
     }
 }

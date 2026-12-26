@@ -27,6 +27,8 @@ pub trait MessagesViewerActions {
     /// chosen.
     fn tune_voice_message(&self) -> Vec<Effect>;
     fn view_image(&mut self, item: String, index: usize) -> Vec<Effect>;
+    /// Has the full image the viewer would open on ready for the click.
+    fn view_ahead(&mut self, item: &str, index: usize) -> Vec<Effect>;
     fn step_image(&mut self, step: isize) -> Vec<Effect>;
     fn earlier(&mut self) -> Vec<Effect>;
     fn queue_action(
@@ -36,9 +38,25 @@ pub trait MessagesViewerActions {
     ) -> Vec<Effect>;
     fn update_sample(&mut self, room: &str, item: &str, change: impl FnOnce(&mut ChatMessage));
     /// Downloads the viewer's image at viewing size, unless it has it or is
-    /// getting it. The preview shows until it arrives.
+    /// getting it. The preview never stands in for it.
     fn load_image(&mut self) -> Vec<Effect>;
 }
+trait MessagesViewerHelpers {
+    /// The image of the viewer's message `step` images on from the one
+    /// shown, around past the last.
+    fn image_beside(&self, step: isize) -> Option<usize>;
+    /// Has the viewer hold the image at `index`, or wait for it.
+    fn load_viewed(&mut self, index: usize) -> Vec<Effect>;
+    /// The full image at `index` of `item`, or none while it's on its way,
+    /// asked for if it wasn't.
+    fn full_image(
+        &mut self,
+        request: u64,
+        item: &str,
+        index: usize,
+    ) -> (Option<Arc<Picture>>, Vec<Effect>);
+}
+
 impl MessagesViewerActions for Application {
     #[cfg_attr(
         not(feature = "plugins"),
@@ -220,22 +238,18 @@ impl MessagesViewerActions for Application {
         self.load_image()
     }
 
+    fn view_ahead(&mut self, item: &str, index: usize) -> Vec<Effect> {
+        if self.state.preview {
+            return vec![];
+        }
+        self.viewer_request = self.viewer_request.wrapping_add(1);
+        self.full_image(self.viewer_request, item, index).1
+    }
+
     fn step_image(&mut self, step: isize) -> Vec<Effect> {
-        let Some(viewer) = &self.state.viewer else {
+        let Some(next) = self.image_beside(step) else {
             return vec![];
         };
-        let images: Vec<usize> = self
-            .state
-            .message(&viewer.item)
-            .into_iter()
-            .flat_map(|message| message.attachments.iter().enumerate())
-            .filter(|(_, attachment)| attachment.image)
-            .map(|(index, _)| index)
-            .collect();
-        let Some(at) = images.iter().position(|index| *index == viewer.index) else {
-            return vec![];
-        };
-        let next = images[(at as isize + step).rem_euclid(images.len() as isize) as usize];
         if let Some(viewer) = &mut self.state.viewer {
             viewer.index = next;
         }
@@ -289,28 +303,79 @@ impl MessagesViewerActions for Application {
         }
     }
 
+    /// The viewer's image, then those a step either way shows.
     fn load_image(&mut self) -> Vec<Effect> {
-        let Some(room) = self
-            .state
-            .viewer
-            .as_ref()
-            .and_then(|viewer| self.state.room_of(&viewer.item))
-            .cloned()
-        else {
+        [0, 1, -1]
+            .into_iter()
+            .filter_map(|step| self.image_beside(step))
+            .collect::<Vec<_>>()
+            .into_iter()
+            .flat_map(|index| self.load_viewed(index))
+            .collect()
+    }
+}
+
+impl MessagesViewerHelpers for Application {
+    fn image_beside(&self, step: isize) -> Option<usize> {
+        let viewer = self.state.viewer.as_ref()?;
+        let message = self.state.message(&viewer.item)?;
+        let images: Vec<usize> = (0..message.attachments.len())
+            .filter(|index| message.attachments[*index].image)
+            .collect();
+        let at = images.iter().position(|index| *index == viewer.index)?;
+        Some(images[(at as isize + step).rem_euclid(images.len() as isize) as usize])
+    }
+
+    fn load_viewed(&mut self, index: usize) -> Vec<Effect> {
+        let Some(viewer) = &self.state.viewer else {
             return vec![];
         };
-        let Some(viewer) = &mut self.state.viewer else {
-            return vec![];
-        };
-        if self.state.preview || viewer.pictures.contains_key(&viewer.index) {
+        if viewer.pictures.contains_key(&index) {
             return vec![];
         }
-        viewer.pictures.insert(viewer.index, None);
-        vec![Effect::Backend(Command::Media(MediaCommand::ViewImage {
-            request: viewer.request,
+        let (item, request) = (viewer.item.clone(), viewer.request);
+        let (picture, effects) = if self.state.preview {
+            // The samples have no other picture.
+            let file = self
+                .state
+                .message(&item)
+                .and_then(|message| message.attachments.get(index));
+            (file.and_then(|file| file.preview.clone()), vec![])
+        } else {
+            self.full_image(request, &item, index)
+        };
+        if let Some(viewer) = &mut self.state.viewer {
+            viewer.pictures.insert(index, picture.map(Ok));
+        }
+        effects
+    }
+
+    fn full_image(
+        &mut self,
+        request: u64,
+        item: &str,
+        index: usize,
+    ) -> (Option<Arc<Picture>>, Vec<Effect>) {
+        let file = self
+            .state
+            .message(item)
+            .and_then(|message| message.attachments.get(index))
+            .filter(|file| file.image);
+        let (Some(file), Some(room)) = (file, self.state.room_of(item).cloned()) else {
+            return (None, vec![]);
+        };
+        let url = attachment_address(file).map(str::to_owned);
+        if let Some(asked) = self.images_ahead.find(item, index, url.as_deref()) {
+            return (asked, vec![]);
+        }
+        self.images_ahead
+            .ask(request, room.clone(), item.to_owned(), index, url);
+        let ask = MediaCommand::ViewImage {
+            request,
             room,
-            item: viewer.item.clone(),
-            index: viewer.index,
-        }))]
+            item: item.to_owned(),
+            index,
+        };
+        (None, vec![Effect::Backend(Command::Media(ask))])
     }
 }

@@ -84,7 +84,6 @@ pub fn invites(w: &Window, core: &ServerSettings, page: &InvitesPage) -> El {
     let mut parts = col()
         .w_full()
         .gap(14.0)
-        .child(form::title(look, tr("Invites")))
         .child(form::note(
             look,
             tr("Create an invite link anyone can use to join, or invite friends directly."),
@@ -234,6 +233,7 @@ pub fn security_dialog(w: &Window, page: &InvitesPage) -> El {
         .gap(14.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(text(tr("Security Actions")).font(type_::TITLE).color(look.text))
         .child(hours)
         .child(form::switch(

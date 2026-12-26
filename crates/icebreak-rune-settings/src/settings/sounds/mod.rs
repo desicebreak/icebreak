@@ -132,6 +132,19 @@ fn choose(w: &mut Window, slot: SoundSlot) {
     w.ask(icebreak_rune_kit::dialogs::Ask::CustomSound { root, slot });
 }
 
+/// Asks for the sounds once the page has an entrance sound to name.
+pub(super) fn sync(w: &mut Window) {
+    if !w.settings.open || w.settings.section != super::Section::Sounds {
+        return;
+    }
+    let state = w.client.state();
+    let unnamed = state.sound_catalog.is_none() && !state.discord().join_sounds.is_empty();
+    if unnamed && !w.areas.settings.sounds.asked_names {
+        w.areas.settings.sounds.asked_names = true;
+        w.dispatch(icebreak_app_state::Action::LoadSoundCatalog);
+    }
+}
+
 pub(super) fn sounds_page(w: &Window) -> El {
     let sounds = &w.prefs.sounds;
     let set = SoundSet::ALL
@@ -196,7 +209,7 @@ pub(super) fn sounds_page(w: &Window) -> El {
     let mut page = col()
         .w_full()
         .gap(14.0)
-        .child(form::note(
+        .child(form::note_flush(
             w,
             tr(
                 "Call tones and sounds for messages, voice and streams play on the speakers chosen for calls.",

@@ -202,7 +202,7 @@ impl ComposeSendActions for Application {
         let text = silent_text.map_or(draft.as_str(), str::trim_start);
         let body = self.outgoing_body(&id, text, Vec::new(), &[]);
         if body.len() > MAX_MESSAGE_BYTES {
-            self.state.notice = Some("Keep messages under 16 KB.".into());
+            self.state.show_error("Keep messages under 16 KB.");
             return vec![];
         }
         if self.state.preview {
@@ -261,7 +261,8 @@ impl ComposeSendActions for Application {
                 .iter()
                 .any(|room| room.id == id && room.can_attach)
         {
-            self.state.notice = Some("You don't have permission to attach files here.".into());
+            self.state
+                .show_error("You don't have permission to attach files here.");
             return vec![];
         }
         self.state.sending = Some(id.clone());

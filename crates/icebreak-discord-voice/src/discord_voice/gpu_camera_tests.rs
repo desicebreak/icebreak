@@ -34,6 +34,24 @@ async fn bobs_feed(states: &mut watch::Receiver<State>) -> Feed {
     found.expect("a camera")
 }
 
+/// Turns Bob's camera off, and waits for the call to hear of it: the feed it
+/// had would pass for the next camera's.
+async fn camera_off(states: &mut watch::Receiver<State>) {
+    assert!(control("/_control/camera?off").await.contains("off"));
+    tokio::time::timeout(
+        Duration::from_secs(10),
+        states.wait_for(|state| {
+            state
+                .participants
+                .iter()
+                .all(|person| person.local || person.video.is_none())
+        }),
+    )
+    .await
+    .expect("the call hears Bob's camera went off")
+    .unwrap();
+}
+
 /// The camera's newest picture from the GPU, if one came.
 fn gpu_picture(feed: &Feed) -> bool {
     feed.gpu_frames()
@@ -151,7 +169,7 @@ async fn a_camera_in_a_call_decodes_on_the_gpu() {
         assert!(!feed.undecodable());
 
         // A sender that insists on H264 is decoded on the GPU as well.
-        assert!(control("/_control/camera?off").await.contains("off"));
+        camera_off(&mut states).await;
         assert!(control("/_control/camera?codec=h264").await.contains("on"));
         let feed = bobs_feed(&mut states).await;
         feed.show_at(Some((320, 180)));
@@ -168,7 +186,7 @@ async fn a_camera_in_a_call_decodes_on_the_gpu() {
         // A sender that insists on VP8: the GPU decodes it where it has a
         // decoder (NVIDIA's), the CPU where it hasn't, and the camera shows
         // either way.
-        assert!(control("/_control/camera?off").await.contains("off"));
+        camera_off(&mut states).await;
         assert!(control("/_control/camera?codec=vp8").await.contains("on"));
         let feed = bobs_feed(&mut states).await;
         feed.show_at(Some((320, 180)));
@@ -201,7 +219,7 @@ async fn a_camera_in_a_call_decodes_on_the_gpu() {
         let vp9 = icebreak_media::stream_worker::known_gpu_decodes()
             .is_some_and(|known| known.contains(&Codec::Vp9));
         if !vp9 {
-            assert!(control("/_control/camera?off").await.contains("off"));
+            camera_off(&mut states).await;
             assert!(control("/_control/camera?codec=vp9").await.contains("on"));
             let feed = bobs_feed(&mut states).await;
             feed.show_at(Some((320, 180)));

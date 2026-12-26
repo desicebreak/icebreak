@@ -88,7 +88,7 @@ pub fn panel(w: &Window, list: &ThreadList) -> El {
                 );
             }
             Some(Err(err)) => {
-                body = body.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+                body = body.child(icebreak_rune_kit::form::error(look, err));
             }
             Some(Ok(found)) if found.is_empty() => {
                 body = body.child(
@@ -187,10 +187,7 @@ fn empty(w: &Window, list: &ThreadList, can_create: bool) -> El {
             .color(look.muted);
     }
     if let Some(error) = &list.error {
-        return text(error.clone())
-            .font(type_::ROW)
-            .color(look.danger)
-            .wrap();
+        return icebreak_rune_kit::form::error(look, error).wrap();
     }
     let mut empty = col()
         .key("threads/empty")
@@ -209,7 +206,8 @@ fn empty(w: &Window, list: &ThreadList, can_create: bool) -> El {
             ))
             .font(type_::ROW)
             .color(look.muted)
-            .wrap(),
+            .wrap()
+            .align(rune::Align::Center),
         );
     if can_create {
         empty = empty.child(small_button(

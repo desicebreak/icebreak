@@ -27,6 +27,7 @@ import { accountControls } from "./http/control_account.ts";
 import { voiceControls } from "./http/control_voice.ts";
 import { serverControls } from "./http/control_server.ts";
 import { cdnRoutes } from "./http/cdn.ts";
+import { cdnFaults, faulty } from "./http/cdn_faults.ts";
 import { postControls } from "./http/control_posts.ts";
 import { inspectControls } from "./http/control_inspect.ts";
 import { loadControls } from "./http/control_load.ts";
@@ -51,6 +52,7 @@ const server = Bun.serve<SocketData>({
       return Response.json(historyRequests);
     }
     if (path === "/_control/forwards") return Response.json(forwards);
+    if (path === "/_control/cdn-faults") return cdnFaults(req, url);
     if (req.method === "GET") {
       if (/^\/(icons|avatars|banners|embed\/avatars|guilds)\//.test(path)) mediaRequests.avatars++;
       if (/^\/(attachments|media\/attachments|external)\//.test(path)) mediaRequests.previews++;
@@ -92,7 +94,7 @@ const server = Bun.serve<SocketData>({
       return withDeviceCookie(req, response);
     }
     if (req.method === "GET" && path.startsWith("/attachments/")) {
-      return serveFile(path.slice("/attachments/".length), url, req.headers.get("range"));
+      return faulty(serveFile(path.slice("/attachments/".length), url, req.headers.get("range")));
     }
     // The games Discord detects, from its CDN as the desktop client asks:
     // with the version it has, the answer is that it's unchanged.

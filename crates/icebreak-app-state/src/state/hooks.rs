@@ -188,7 +188,8 @@ impl Application {
             Which::Saved => self.state.primary().network,
         };
         self.state.busy = true;
-        self.state.notice = Some(format!("Connecting to {}...", network.info().name));
+        self.state
+            .show_news(format!("Connecting to {}...", network.info().name));
         let mut effects = vec![Effect::Start(which)];
         // The network lists its rooms by the preference from its start.
         if self.state.show_hidden_channels {

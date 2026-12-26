@@ -20,6 +20,25 @@ pub struct GifCategory {
     pub src: String,
 }
 
+/// Whether the pickers hold their pictures decoded from the start, every
+/// favourite GIF, emoji and sticker, so that nothing is seen loading. A phone
+/// has less memory, and reads them from the disk as they come near.
+pub const HOLDS_EXPRESSIONS: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
+/// The size the GIF picker decodes a GIF at, the largest its tiles stretch to.
+pub const GIF_TILE: (u32, u32) = if HOLDS_EXPRESSIONS {
+    (206, 141)
+} else {
+    (152, 104)
+};
+
+/// The same for a trending term's card.
+pub const GIF_CARD: (u32, u32) = if HOLDS_EXPRESSIONS {
+    (352, 168)
+} else {
+    (230, 110)
+};
+
 /// The size the sticker picker's tiles download a sticker's picture at.
 pub const STICKER_TILE_SIZE: u32 = 96;
 

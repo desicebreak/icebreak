@@ -86,19 +86,6 @@ pub(super) struct Waiting {
     pub(super) events: Option<UnboundedSender<Event>>,
 }
 
-/// Only URLs are queued; a fixed number of workers owns the active jobs.
-#[derive(Default)]
-pub(super) struct Prefetch {
-    pub(super) queue: Mutex<PrefetchQueue>,
-    pub(super) ready: Notify,
-}
-
-#[derive(Default)]
-pub(super) struct PrefetchQueue {
-    pub(super) urls: VecDeque<Arc<str>>,
-    pub(super) queued: HashSet<Arc<str>>,
-}
-
 impl Pictures {
     pub(crate) fn new() -> Self {
         Self {
@@ -120,9 +107,22 @@ impl Pictures {
         self.start_prefetch(discord);
     }
 
+    /// [`Self::prefetch`], decoding and showing each too, once those asked for
+    /// in the foreground have: what the pickers hold before anyone looks.
+    pub(crate) fn warm(
+        &mut self,
+        discord: &Discord,
+        urls: Vec<String>,
+        events: &UnboundedSender<Event>,
+    ) {
+        while self.tasks.try_join_next().is_some() {}
+        self.prefetch.warm(&self.loads, urls, events);
+        self.start_prefetch(discord);
+    }
+
     /// Nearby rows precede the bulk queue, but never a foreground load.
     pub(crate) fn nearby(&mut self, discord: &Discord, urls: Vec<String>) {
-        self.prefetch.queue_urls(&self.loads, urls, true);
+        self.prefetch.nearby(&self.loads, urls);
         self.start_prefetch(discord);
     }
 
@@ -231,7 +231,8 @@ impl PictureLoads {
         let mut pending = locked(&self.pending);
         if let Some(waiting) = pending.get_mut(&url) {
             if events.is_some() {
-                waiting.batch.store(batch, Ordering::Relaxed);
+                // Warming one that something shows doesn't put it back.
+                waiting.batch.fetch_max(batch, Ordering::Relaxed);
                 waiting.events = events;
             }
             return None;
@@ -262,7 +263,7 @@ impl PictureLoads {
         ))
     }
 
-    async fn fetch(&self, discord: &Discord, pending: Pending) {
+    pub(super) async fn fetch(&self, discord: &Discord, pending: Pending) {
         // Bound encoded data before reading the disk cache, and before
         // decoding what came, so the disk isn't read far ahead of the four
         // decoders. A picture the disk doesn't hold lets its turn go while it
@@ -273,7 +274,7 @@ impl PictureLoads {
             return;
         };
         let url = pending.url.clone();
-        let background = pending.batch.load(Ordering::Relaxed) == 0;
+        let background = pending.batch.load(Ordering::Relaxed) == 0 && !pending.shows();
         let cached = tokio::task::spawn_blocking(move || {
             // A disk-only warmup needs neither a read nor a decode on a hit.
             if background && icebreak_discord_api::cache::picture_is_kept(&url) {
@@ -353,6 +354,8 @@ impl PictureLoads {
             COLLECTIBLE_SIZE
         } else if pending.url.contains("/badge-icons/") {
             (BADGE_SIZE, BADGE_SIZE)
+        } else if icebreak_discord_proto::ready::is_sticker(&pending.url) {
+            STICKER_SIZE
         } else {
             (ICON_SIDE, ICON_SIDE)
         };
@@ -366,6 +369,9 @@ impl PictureLoads {
             let (_buffer, _decoding) = (buffer, decoding);
             let picture = if icebreak_discord_proto::ready::is_asset_svg(&address) {
                 decode_svg(data.bytes(), width, height)
+            } else if icebreak_discord_proto::ready::lottie_sticker(&address) {
+                // Only a Lottie sticker's address reaches ThorVG's parser.
+                icebreak_media::decoders::decode_lottie(data.bytes(), width, height)
             } else if (width, height) == (ICON_SIDE, ICON_SIDE)
                 && let Encoded::Bytes(bytes) = data
             {
@@ -389,70 +395,6 @@ impl PictureLoads {
     }
 }
 
-impl Prefetch {
-    pub(super) fn enqueue(&self, loads: &PictureLoads, urls: Vec<String>) {
-        self.queue_urls(loads, urls, false);
-    }
-
-    fn queue_urls(&self, loads: &PictureLoads, mut urls: Vec<String>, nearby: bool) {
-        if nearby {
-            urls.reverse();
-        }
-        {
-            // Queue before pending is the only nested lock order here and
-            // in `next`; foreground jobs never need the queue lock.
-            let mut queue = locked(&self.queue);
-            let pending = locked(&loads.pending);
-            let failed = locked(&loads.failed);
-            for url in urls {
-                if !pending.contains_key(&url) && !failed.contains(&url) {
-                    // The queue and its membership set share the URL bytes.
-                    let url: Arc<str> = url.into();
-                    if queue.queued.insert(url.clone()) {
-                        if nearby {
-                            queue.urls.push_front(url);
-                        } else {
-                            queue.urls.push_back(url);
-                        }
-                    }
-                }
-            }
-        }
-        self.ready.notify_waiters();
-    }
-
-    pub(super) fn next(&self, loads: &PictureLoads) -> Option<(Pending, AbortRegistration)> {
-        let mut queue = locked(&self.queue);
-        while let Some(url) = queue.urls.pop_front() {
-            queue.queued.remove(&url);
-            // Register while still holding the queue lock: overlapping
-            // prefetch calls cannot slip this URL between the two maps.
-            if let Some(job) = loads.register(url.to_string(), 0, None) {
-                return Some(job);
-            }
-        }
-        None
-    }
-
-    pub(super) async fn run(&self, discord: &Discord, loads: &PictureLoads) {
-        loop {
-            if icebreak_discord_api::media_policy::current().pictures == 0 {
-                icebreak_discord_api::media_policy::unmetered().await;
-            }
-            let ready = self.ready.notified();
-            tokio::pin!(ready);
-            // Register the wake before checking the queue, so an enqueue
-            // between that check and the await cannot strand work.
-            ready.as_mut().enable();
-            if let Some((pending, registration)) = self.next(loads) {
-                let _ = Abortable::new(loads.fetch(discord, pending), registration).await;
-            } else {
-                ready.await;
-            }
-        }
-    }
-}
-
 /// A picture on its way, which [`PictureLoads::pending`] lists until it ends.
 pub(super) struct Pending {
     pub(super) url: String,
@@ -463,6 +405,13 @@ pub(super) struct Pending {
 }
 
 impl Pending {
+    /// Whether the picture is to be decoded and shown, not only kept.
+    fn shows(&self) -> bool {
+        locked(&self.pending)
+            .get(&self.url)
+            .is_some_and(|waiting| waiting.events.is_some())
+    }
+
     /// Finishes a cache-only job atomically with checking for promotion.
     /// A foreground request arriving afterwards creates a new cache read;
     /// one arriving before this check uses the bytes already in hand.

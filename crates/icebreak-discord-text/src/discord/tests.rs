@@ -1,5 +1,6 @@
 use super::{
-    pictures::{PictureLoads, Prefetch, download_turn},
+    pictures::{PictureLoads, download_turn},
+    prefetch::Prefetch,
     rooms::reacts,
     turns::TurnWaiter,
 };

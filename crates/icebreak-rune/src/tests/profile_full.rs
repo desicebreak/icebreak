@@ -125,6 +125,18 @@ fn more_actions_opens_the_persons_menu() {
     );
 }
 
+#[test]
+fn ones_own_full_profile_opens_its_editor() {
+    let mut runtime = preview();
+    let mut me = person();
+    me.id = "1".into();
+    show(&mut runtime, me, true);
+    assert!(runtime.find("profile/message").is_none());
+    press(&mut runtime, "profile/edit");
+    let state = &runtime.state.client.app.state;
+    assert!(state.profile.is_none(), "the profile makes way");
+}
+
 fn rect(runtime: &Runtime<Window>, key: &str) -> [f32; 4] {
     runtime
         .elements()
@@ -180,6 +192,30 @@ fn a_status_shows_its_emoji_and_not_its_markup() {
     profile.activities = vec![chess].into();
     show(&mut runtime, profile, true);
     assert!(runtime.find("profile/status").is_none());
+}
+
+#[test]
+fn the_cards_status_shows_beside_the_avatar_over_two_lines_at_most() {
+    let mut runtime = preview();
+    let mut bubble = |status: &str| {
+        let mut profile = person();
+        profile.activity = Some(status.into());
+        show(&mut runtime, profile, false);
+        let card = rect(&runtime, "profile-card");
+        let bubble = rect(&runtime, "profile/status");
+        assert!(
+            bubble[0] + bubble[2] <= card[0] + card[2],
+            "{bubble:?} stays on the card, {card:?}"
+        );
+        bubble[3]
+    };
+    let one = bubble("baking");
+    assert!(one >= 24.0, "a line and the room around it, not {one}");
+    let face = bubble("<:cake:5> baking");
+    assert!((face - one).abs() <= 2.0, "{face}, as without an emoji");
+    let long = "far more to say than the card has room for beside the picture ".repeat(4);
+    let two = bubble(&long);
+    assert!(two > one + 10.0 && two < one * 2.0, "two lines, not {two}");
 }
 
 #[test]

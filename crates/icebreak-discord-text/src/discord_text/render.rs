@@ -25,9 +25,7 @@ pub(super) use messages::{
     author_with, chat_notice, chat_poll, chat_voice, found, guild_id, message_author_with,
     notification, system_body, used_command,
 };
-pub(super) use previews::{
-    cached_still, decode, found_in, hits_in, mentioned, preview, with_previews,
-};
+pub(super) use previews::{found_in, full, hits_in, mentioned, preview, with_previews};
 
 #[cfg(test)]
 mod tests;

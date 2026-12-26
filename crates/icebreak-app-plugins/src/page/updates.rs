@@ -76,7 +76,7 @@ impl PluginsPageUpdates for Application {
         if left.is_empty() {
             return;
         }
-        self.state.notice = Some(format!(
+        self.state.show_news(format!(
             "{name} asks for more than it had, so Update all stopped there. {} more can be \
              updated from their rows.",
             left.len()
@@ -141,7 +141,7 @@ impl PluginsPageUpdates for Application {
                     return Vec::new();
                 };
                 if installed.source.is_empty() {
-                    self.state.notice = Some(format!(
+                    self.state.show_news(format!(
                         "{} comes from a folder, and reloads when its files change, so there is \
                          nothing to update from.",
                         installed.name

@@ -106,7 +106,7 @@ pub fn message_cards(w: &Window, message: &ChatMessage) -> Option<El> {
     if let Some((failed_item, err)) = &w.client.state().interaction_failed
         && failed_item == &message.item
     {
-        stack = stack.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        stack = stack.child(icebreak_rune_kit::form::error(look, err));
     }
     Some(stack)
 }

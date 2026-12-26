@@ -116,6 +116,8 @@ x264-src = { path = "../../vendor/x264-src", optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Cameras, which PipeWire lists and films; see docs/client/video.md.
 icebreak-media-hw = { path = "../icebreak-media-hw", features = ["screencast"] }
+# A thread's priority, for work nobody waits for.
+libc = "0.2.191"
 
 [dev-dependencies]
 tracing-subscriber = { workspace = true, features = ["env-filter"] }
@@ -136,5 +138,3 @@ icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }
 # The test screen a GPU share captures, through PipeWire, and an X server of
 # a test's own.
 icebreak-media-hw = { path = "../icebreak-media-hw", features = ["fixtures"] }
-# Ends a test binary that a hung test holds up, without exit handlers.
-libc = "0.2.191"

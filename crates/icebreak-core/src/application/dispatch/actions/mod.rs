@@ -178,6 +178,7 @@ impl DispatcherActions for Application {
             | Action::CancelVoiceSwitch
             | Action::ShowVoicePerson { .. }
             | Action::DismissVoiceError
+            | Action::DismissDiscordStopped
             | Action::ReplyPing(..)
             | Action::ToggleReplyPing { .. }
             | Action::StripTracking(..)
@@ -205,7 +206,7 @@ impl DispatcherActions for Application {
             | Action::CloseProfile
             | Action::ShowRole(..)
             | Action::CloseRole
-            | Action::AnswerRequest(..)
+            | Action::AnswerRequest { .. }
             | Action::Voice(..)
             | Action::WatchAlongside(..)
             | Action::UnmuteOnJoin

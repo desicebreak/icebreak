@@ -212,26 +212,25 @@ fn request_bar(w: &Window, title: &str) -> El {
             "composer/request-ignore",
             tr("Ignore"),
             Kind::Plain,
-            Some(|w| w.dispatch(Action::AnswerRequest(false))),
+            Some(|w| answer_request(w, false)),
         ))
         .child(button(
             look,
             "composer/request-accept",
             tr("Accept"),
             Kind::Primary,
-            Some(|w| w.dispatch(Action::AnswerRequest(true))),
+            Some(|w| answer_request(w, true)),
         ))
 }
 
+fn answer_request(w: &mut Window, accept: bool) {
+    if let Some(room) = w.client.state().selected.clone() {
+        w.dispatch(Action::AnswerRequest { room, accept });
+    }
+}
+
 /// A square icon button of the composer, its words in a tooltip.
-pub(super) fn tool(
-    w: &Window,
-    key: &str,
-    label: &str,
-    icon: &'static Icon,
-    lit: bool,
-    on: bool,
-) -> El {
+pub fn tool(w: &Window, key: &str, label: &str, icon: &'static Icon, lit: bool, on: bool) -> El {
     let look = &w.look;
     let mut button = row()
         .key(key.to_owned())
@@ -411,7 +410,11 @@ fn buttons(w: &Window, room: &ChatRoom, mut input_row: El, chrome: &Look) -> El 
             .on_press(|w: &mut Window| w.areas.chrome.preview = !w.areas.chrome.preview),
         );
     }
-    let open = |tab| w.picker.open && w.picker.tab == tab;
+    let open = |tab| {
+        w.picker.open
+            && w.picker.tab == tab
+            && w.picker.target == icebreak_rune_kit::ui::picker::PickerTarget::Composer
+    };
     if state.can_pick_gifs() && !w.plugin_hides(Part::ComposerGif) {
         input_row = input_row.child(
             tool(

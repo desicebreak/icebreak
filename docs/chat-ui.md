@@ -249,11 +249,10 @@ errors make it taller than the minimum window. SSO and OAuth are still pending.
   closes it as it opened it. The search keeps the keys through clicks on the
   picker's tiles, stars, rail and Back, so typing goes on searching, in
   Trending GIFs too, where the search is out of sight under the title. The
-  pointer on a section of the emoji or sticker rail names it at the foot. A
-  favourite's small thumbnail is kept on disk for as long as the GIF is
-  favourited, within the cache's limit. A start fetches ahead the ones that
-  cost little, videos and small files, on an unmetered connection; a larger
-  GIF's is made when its tile first shows
+  pointer on a section of the emoji or sticker rail names it at the foot. Every
+  favourite is kept on disk for as long as the GIF is favourited, within the
+  cache's limit: a start fetches the ones missing, whatever their size, on an
+  unmetered connection
   ([Media downloads](discord/messages.md#media-downloads)). Each of the home's
   trending terms shows one GIF, and those are fetched ahead into a cache of
   their own, so the home paints at once. Its left

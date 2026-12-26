@@ -1,10 +1,10 @@
-//! The buttons of a profile, on one line: Message, the friendship it offers,
+//! The buttons of a profile, on one line: Edit Profile on one's own, Message, the friendship it offers,
 //! Remove friend, Block, and More actions, which opens the person's menu. A
 //! friend request has a line of its own over them.
 
 use crate::profile::WindowProfile;
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, MenuChoice, ProfileView, SettingsAction};
+use icebreak_app_state::{Action, MenuChoice, PlaceAction, ProfileView, SettingsAction};
 use icebreak_model::chat::Profile;
 use icebreak_protocol::chat::RelationshipChange;
 use icebreak_text::i18n::{self, tr};
@@ -91,6 +91,22 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
     // square ones leave.
     let mut bar = row().w_full().gap(8.0).items_center();
     let mut main = false;
+    if own(w.client.state(), profile) && discord(profile) {
+        bar = bar.child(wide(
+            look,
+            "profile/edit",
+            Some(&icons::PENCIL),
+            tr("Edit Profile"),
+            Kind::Primary,
+            |w| {
+                w.save_profile_note();
+                w.profile_confirm = None;
+                w.dispatch(Action::CloseProfile);
+                w.dispatch(Action::Place(PlaceAction::EditProfile));
+            },
+        ));
+        main = true;
+    }
     if has(MenuChoice::Message) {
         let user = id.clone();
         bar = bar.child(wide(
@@ -191,7 +207,7 @@ pub(super) fn actions(w: &Window, profile: &Profile) -> Option<El> {
 
 /// A friend request between the two: Accept and Ignore for theirs, that it
 /// was sent and Cancel for one's own.
-fn request(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> Option<El> {
+pub(super) fn request(w: &Window, profile: &Profile, choices: &[MenuChoice]) -> Option<El> {
     let look = &w.look;
     let line = row().w_full().gap(8.0).items_center();
     if choices.contains(&MenuChoice::AcceptFriend) {
@@ -264,8 +280,8 @@ fn wide(
 ) -> El {
     let (ground, ink) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
-        Kind::Plain => (look.raised, look.text),
-        Kind::Danger => (look.danger, look.on_accent),
+        Kind::Plain => (look.button(), look.text),
+        Kind::Danger => (look.danger, look.on_danger),
     };
     row()
         .key(key)
@@ -280,7 +296,7 @@ fn wide(
         .center()
         .radius(8.0)
         .fill(ground)
-        .hover(ground.mix(look.text, 0.08))
+        .hover(look.lift(ground))
         .children(icon.map(|icon| icons::draw(icon, 16.0, ink)))
         .child(
             text(label)
@@ -386,7 +402,14 @@ pub(super) fn bio(w: &Window, profile: &Profile, large: bool) -> El {
     col()
         .w_full()
         .gap(4.0)
-        .child(col().w_full().max_h(54.0).clip_rounded(0.0).child(field))
+        .child(
+            // Three whole lines, whatever size messages are read at.
+            col()
+                .w_full()
+                .max_h(look.size.body().line_height * 3.0)
+                .clip_rounded(0.0)
+                .child(field),
+        )
         .child(
             row()
                 .key("profile/view-bio")

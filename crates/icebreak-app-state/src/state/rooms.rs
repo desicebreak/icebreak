@@ -119,6 +119,8 @@ pub enum MenuChoice {
     MuteFolder,
     UnmuteFolder,
     FolderNotifications,
+    /// Name and colour a rail folder.
+    FolderSettings,
     /// Make an invite link to a Discord server or channel.
     Invite,
     /// Pin a Discord server's channel to the top of its channel list, for

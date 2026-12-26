@@ -106,15 +106,15 @@ fn join_and_create_server_modals_switch_and_close_on_escape() {
 #[test]
 fn server_menu_invite_and_leave_dialogs_work() {
     let mut runtime = preview();
-    let server_id = runtime
-        .state
-        .client
-        .state()
-        .servers
-        .first()
-        .expect("preview has a server")
-        .id
-        .clone();
+    let server_id = {
+        let state = &mut runtime.state.client.app.state;
+        // Its menu has boosts to show while Discord is there.
+        state.discord_mut().online = true;
+        let server =
+            std::sync::Arc::make_mut(state.servers.first_mut().expect("preview has a server"));
+        server.discord = true;
+        server.id.clone()
+    };
     runtime
         .state
         .dispatch(Action::Overlay(OverlayAction::Navigate(
@@ -124,9 +124,17 @@ fn server_menu_invite_and_leave_dialogs_work() {
     runtime.frame(1.0 / 60.0);
 
     press(&mut runtime, "server/menu-toggle");
-    assert!(runtime.find("server/menu").is_some());
+    let menu = runtime
+        .state
+        .areas
+        .menus
+        .menu
+        .as_ref()
+        .expect("the menu is open");
+    assert_eq!(menu.under, Some("server/menu-toggle"));
+    assert!(runtime.find("menu/list").is_some());
     escape(&mut runtime);
-    assert!(runtime.find("server/menu").is_none());
+    assert!(runtime.find("menu/list").is_none());
 
     // Invite modal renders and closes on Escape.
     runtime.state.client.app.state.invite = Some(InviteDialog {
@@ -138,6 +146,7 @@ fn server_menu_invite_and_leave_dialogs_work() {
         max_uses: 0,
         link: Some("https://discord.gg/abc123".into()),
         making: false,
+        invited: Vec::new(),
         error: None,
     });
     runtime.invalidate();

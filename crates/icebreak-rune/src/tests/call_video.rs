@@ -218,12 +218,12 @@ fn inside(inner: [f32; 4], outer: [f32; 4]) -> bool {
 
 /// A tile's buttons (Watch stream, the plus beside it while another
 /// stream is watched, Stop watching, Pop Out) stay on the tile, on the grid
-/// and in the strip, where they turn into icons.
+/// and in the strip, with Watch stream in words where those fit.
 #[test]
 fn a_tiles_buttons_stay_on_it() {
     let mut rt = stage_watching_alice();
     settle(&mut rt);
-    let check = |rt: &rune::Runtime<icebreak_rune_kit::window::Window>, layout: &str, icons| {
+    let check = |rt: &rune::Runtime<icebreak_rune_kit::window::Window>, layout: &str| {
         let keyed: Vec<_> = rt
             .elements()
             .iter()
@@ -244,7 +244,7 @@ fn a_tiles_buttons_stay_on_it() {
             "{layout}: the plus {alongside:?} off Bob's tile {bob:?}"
         );
         let watch = rect(rt, "voice/watch/u2");
-        assert_eq!(watch[2] == 26.0, icons, "{layout}: Watch stream {watch:?}");
+        assert!(watch[2] > 26.0, "{layout}: Watch stream {watch:?}");
         let buttons = keyed.iter().filter(|(key, _)| {
             ["voice/watch", "voice/stop-watch/", "stage/pop-out/"]
                 .iter()
@@ -258,10 +258,10 @@ fn a_tiles_buttons_stay_on_it() {
             );
         }
     };
-    check(&rt, "grid", false);
+    check(&rt, "grid");
     press(&mut rt, "voice/watching/u1");
     settle(&mut rt);
-    check(&rt, "strip", true);
+    check(&rt, "strip");
 }
 
 /// The bottom row of a stream's tile (the streamer's name, LIVE and who

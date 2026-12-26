@@ -105,9 +105,11 @@ pub fn chip(w: &Window, item: &str, tag: &ServerTag) -> El {
     let chip = row()
         .px(5.0)
         .h(18.0)
+        .gap(3.0)
         .items_center()
         .radius(4.0)
-        .fill(look.raised)
+        .fill(look.chip())
+        .children(w.icon(tag.badge.as_deref(), 13.0, 2.0))
         .child(
             text(tag.text.to_string())
                 .font(type_::SMALL)

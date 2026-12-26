@@ -8,6 +8,7 @@ pub enum FriendTab {
     #[default]
     Online,
     All,
+    Pending,
     Blocked,
 }
 
@@ -16,7 +17,10 @@ pub struct FriendsState {
     pub filter: TextEdit,
     pub add_name: TextEdit,
     pub add_sent: bool,
+    /// Whether Pending shows the friend requests that may be spam.
     pub spam_open: bool,
+    /// Whether Message Requests is on its Spam tab.
+    pub spam_requests: bool,
     pub menu_open: bool,
 }
 
@@ -28,6 +32,7 @@ impl Default for FriendsState {
             add_name: TextEdit::new(""),
             add_sent: false,
             spam_open: false,
+            spam_requests: false,
             menu_open: false,
         }
     }

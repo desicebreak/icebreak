@@ -14,6 +14,9 @@ pub struct Ui {
     /// What's typed into the sign-in screen.
     pub sign_in: crate::ui::signin::Fields,
     pub invite_open: bool,
+    /// The choices for a new link are open, and the search for a friend.
+    pub invite_edit: bool,
+    pub invite_query: TextEdit,
     /// The tags picked in the thread-tags dialog, while it's open.
     pub tags: Vec<String>,
     pub tags_open: bool,
@@ -21,6 +24,10 @@ pub struct Ui {
     pub group_name: TextEdit,
     pub told_group_name: String,
     pub group_open: bool,
+    /// Folder Settings' name field and colour, none for the default.
+    pub folder_name: TextEdit,
+    pub folder_color: Option<u32>,
+    pub folder_open: bool,
 }
 
 impl Default for Ui {
@@ -32,11 +39,16 @@ impl Default for Ui {
             react_item: None,
             sign_in: Default::default(),
             invite_open: false,
+            invite_edit: false,
+            invite_query: TextEdit::new(""),
             tags: Vec::new(),
             tags_open: false,
             group_name: TextEdit::new(""),
             told_group_name: String::new(),
             group_open: false,
+            folder_name: TextEdit::new(""),
+            folder_color: None,
+            folder_open: false,
         }
     }
 }

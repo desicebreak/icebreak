@@ -205,7 +205,11 @@ impl Prefs {
 
         Self {
             root: root.to_path_buf(),
-            theme: string("theme"),
+            // Older builds put `installed:` before an installed theme's id.
+            theme: string("theme").map(|id| match id.strip_prefix("installed:") {
+                Some(id) => id.to_owned(),
+                None => id,
+            }),
             interface_language,
             message_display_compact: flag("message_display_compact", false),
             developer_mode: flag("developer_mode", false),
@@ -544,16 +548,6 @@ impl Prefs {
     pub fn set_streamer_silence_notifications(&mut self, on: bool) {
         self.streamer.silence_notifications = on;
         self.set_streamer_bool("silence_notifications", on);
-    }
-
-    #[cfg(feature = "plugins")]
-    pub fn set_input_volume(&mut self, volume: u8) {
-        self.set_value("microphone_volume", &volume.min(200));
-    }
-
-    #[cfg(feature = "plugins")]
-    pub fn set_output_volume(&mut self, volume: u8) {
-        self.set_value("speaker_volume", &volume.min(200));
     }
 
     #[cfg(feature = "plugins")]

@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use crate::message::{
     Attachment, IS_SPOILER, PREVIEW_HEIGHT, PREVIEW_WIDTH, Shown, VIEW_HEIGHT, VIEW_WIDTH,
-    alt_text, animated, scaled_url,
+    alt_text, animated, preview_url, scaled_url,
 };
 
 mod select;

@@ -52,9 +52,9 @@ use icebreak_discord_proto::{
 };
 
 pub use media::{
-    KeptGif, KeptPicture, KeptReader, gif_ahead_skipped, gif_download, gif_room, has_gif, keep_gif,
-    keep_gif_home, kept_gif, kept_gif_home, kept_picture, open_picture, picture_is_kept,
-    pictures_kept, retain_gif_home, retain_gif_thumbnails, skip_gif_ahead, videos,
+    KeptGif, KeptPicture, KeptReader, forget_gif, gif_download, gif_is_gone, gif_room,
+    gif_was_gone, has_gif, keep_gif, keep_gif_home, kept_gif, kept_gif_home, kept_picture,
+    open_picture, picture_is_kept, pictures_kept, retain_gif_home, retain_gif_thumbnails, videos,
 };
 
 mod media_io;

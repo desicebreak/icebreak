@@ -18,7 +18,7 @@ pub trait DiscordFriends {
         text: String,
         clear_after: ClearAfter,
     ) -> Vec<Effect>;
-    fn answer_request(&self, accept: bool) -> Vec<Effect>;
+    fn answer_request(&self, room: String, accept: bool) -> Vec<Effect>;
     /// Keeps the profile beside a one-to-one DM to the open DM's other
     /// person, fetching the rest of a Discord profile once per person.
     fn show_panel_profile(&mut self) -> Vec<Effect>;
@@ -156,18 +156,14 @@ impl DiscordFriends for Application {
         self.save_status(Some(status))
     }
 
-    fn answer_request(&self, accept: bool) -> Vec<Effect> {
-        match self.state.selected_room() {
-            Some(room) if room.request && self.state.discord().online => {
-                vec![Effect::Backend(Command::People(
-                    PeopleCommand::AnswerRequest {
-                        room: room.id.clone(),
-                        accept,
-                    },
-                ))]
-            }
-            _ => vec![],
+    fn answer_request(&self, room: String, accept: bool) -> Vec<Effect> {
+        let asks = |known: &ChatRoom| known.id == room && known.request;
+        if !self.state.discord().online || !self.state.rooms.iter().any(|known| asks(known)) {
+            return vec![];
         }
+        vec![Effect::Backend(Command::People(
+            PeopleCommand::AnswerRequest { room, accept },
+        ))]
     }
 
     fn show_panel_profile(&mut self) -> Vec<Effect> {

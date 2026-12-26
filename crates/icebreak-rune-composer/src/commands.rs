@@ -156,6 +156,14 @@ fn command_row(w: &Window, look: &Look, index: usize, item: &CommandRow, command
         })
         .child(badge)
         .child(words);
+    if let Some(address) = item.icon.clone() {
+        r = r.on_visible(move |w: &mut Window, shown, _| {
+            if shown {
+                let urls = w.missing(std::iter::once(address.as_str()));
+                w.load(urls);
+            }
+        });
+    }
     if !item.app.is_empty() {
         r = r.child(
             text(item.app.clone())

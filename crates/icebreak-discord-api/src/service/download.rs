@@ -1,19 +1,44 @@
-use super::*;
+use icebreak_model::retry::Tries;
+
+use super::{steady::Steady, *};
 
 impl Discord {
-    /// Downloads a file from Discord's CDN, or a picture kept on disk.
+    /// Downloads a file from Discord's CDN, or a picture kept on disk, in
+    /// its turn, trying a few times.
     pub async fn download(&self, url: &str, limit: usize) -> Result<Vec<u8>> {
-        self.fetch(url, limit, true).await
+        self.fetch(url, limit, true, Some(Tries::few())).await
     }
 
-    /// Downloads a file as [`Self::download`] does, without waiting behind
-    /// the pictures downloading: one someone opened, saved or copied, or
-    /// one whose caller keeps turns of its own, as avatars and icons do.
+    /// Downloads a file as [`Self::download`] does, for as long as it takes:
+    /// each try has a turn of its own, so none waits behind it.
+    pub async fn download_patiently(&self, url: &str, limit: usize) -> Result<Vec<u8>> {
+        self.fetch(url, limit, true, Some(Tries::while_wanted()))
+            .await
+    }
+
+    /// Downloads a file someone opened and waits for, ahead of the pictures
+    /// downloading. While Discord is out of reach it's tried until it comes;
+    /// dropping it stops it. An error means Discord doesn't have the file,
+    /// or that Icebreak doesn't take it.
+    pub async fn download_wanted(&self, url: &str, limit: usize) -> Result<Vec<u8>> {
+        self.fetch(url, limit, false, Some(Tries::while_wanted()))
+            .await
+    }
+
+    /// Downloads a file once, without waiting behind the pictures
+    /// downloading: for a caller that keeps turns and tries of its own, as
+    /// avatars and icons do.
     pub async fn download_now(&self, url: &str, limit: usize) -> Result<Vec<u8>> {
-        self.fetch(url, limit, false).await
+        self.fetch(url, limit, false, None).await
     }
 
-    pub(super) async fn fetch(&self, url: &str, limit: usize, queued: bool) -> Result<Vec<u8>> {
+    async fn fetch(
+        &self,
+        url: &str,
+        limit: usize,
+        queued: bool,
+        tries: Option<Tries>,
+    ) -> Result<Vec<u8>> {
         // An activity names a game's icon by the game until Discord says
         // which picture it is.
         let icon;
@@ -35,10 +60,16 @@ impl Discord {
             return Ok(data);
         }
         tracing::trace!(%url, queued, "fetching a Discord picture from network");
-        let data = if queued {
-            self.api.download(url, limit).await?
-        } else {
-            self.api.download_now(url, limit).await?
+        let get = |url: String| async move {
+            if queued {
+                self.api.download(&url, limit).await
+            } else {
+                self.api.download_now(&url, limit).await
+            }
+        };
+        let data = match tries {
+            Some(tries) => self.steadily(url, tries, get).await?,
+            None => get(url.to_owned()).await?,
         };
         if let Some(target) = kept {
             cache::keep_at_detached(target, &data);
@@ -67,29 +98,30 @@ impl Discord {
         Ok(icon)
     }
 
-    /// Stream to a sibling file so a failed or cancelled save leaves the
-    /// chosen destination untouched, including when replacing an older copy.
-    pub async fn save_attachment(&self, url: &str, path: &Path, limit: u64) -> Result<()> {
-        let folder = path.parent().unwrap_or(Path::new("."));
-        let mut file = tempfile::NamedTempFile::new_in(folder)?;
-        self.download_into(url, file.as_file_mut(), limit).await?;
-        file.persist(path).map_err(|error| error.error)?;
-        Ok(())
-    }
-
-    /// Downloads a file from Discord's CDN into `file` as it arrives,
-    /// returning its size, as a GIF favourite's is kept.
+    /// Downloads a file from Discord's CDN into `file`, empty so far, as it
+    /// arrives, returning its size, as a GIF favourite's is kept. It's tried
+    /// a few times.
     pub async fn download_into(
         &self,
         url: &str,
         file: &mut std::fs::File,
         limit: u64,
     ) -> Result<u64> {
-        self.api.download_into(url, file, limit).await
+        use std::io::Seek;
+        let mut steady = Steady::new(url, Tries::few());
+        loop {
+            match self.api.download_into(&steady.url, file, limit).await {
+                Ok(size) => return Ok(size),
+                Err(error) => steady.after(self, error).await?,
+            }
+            file.set_len(0)?;
+            file.rewind()?;
+        }
     }
 
     /// Asks Discord's CDN for a file's bytes from `from`, up to `to`, as
-    /// [`Api::download_part`] does; a video plays while it downloads.
+    /// [`Api::download_part`] does; a video plays while it downloads. It's
+    /// asked for until Discord answers; the bytes may still stop partway.
     pub async fn download_part(
         &self,
         url: &str,
@@ -104,7 +136,10 @@ impl Discord {
             + use<>,
         >,
     > {
-        self.api.download_part(url, from, to, limit).await
+        self.steadily(url, Tries::while_wanted(), |url| async move {
+            self.api.download_part(&url, from, to, limit).await
+        })
+        .await
     }
 
     /// Changes whenever a name, avatar or role that messages show changes.

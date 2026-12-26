@@ -41,6 +41,26 @@ fn a_linked_discord_profile_loads_for_someone_not_listed() {
     assert_eq!(view.profile.handle, "nia");
 }
 
+/// A message's sender carries the network's prefix, which Discord knows
+/// nobody by.
+#[test]
+fn a_message_senders_profile_is_asked_for_by_their_own_id() {
+    let mut app = discord_server();
+    app.dispatch(Action::Overlay(OverlayAction::Navigate(
+        Navigation::Server("discord:10".into()),
+    )));
+    app.dispatch(Action::Open("discord:10:11".into()));
+    let effects = app.dispatch(Action::ShowProfile {
+        user: "discord:4242".into(),
+        large: false,
+    });
+    assert!(effects.iter().any(|effect| matches!(
+        effect,
+        Effect::Backend(Command::People(PeopleCommand::Profile { user, .. })) if user == "4242"
+    )));
+    assert_eq!(app.state.profile.as_ref().unwrap().profile.id, "4242");
+}
+
 /// Someone whose card opens off the member list's loaded rows gets their
 /// status from the presence Discord answers for the profile's server.
 #[test]

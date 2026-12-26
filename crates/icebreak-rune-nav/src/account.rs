@@ -252,7 +252,7 @@ fn devices(w: &Window) -> El {
 
 /// A folded sidebar owns its card so the controls follow the pane as it opens.
 pub fn shared(w: &Window) -> bool {
-    if w.compact() || w.plugin_hides(Part::Sidebar) || w.plugin_hides(Part::AccountPanel) {
+    if w.plugin_hides(Part::Sidebar) || w.plugin_hides(Part::AccountPanel) {
         return false;
     }
     #[cfg(feature = "plugins")]
@@ -346,7 +346,15 @@ pub fn bar(w: &Window) -> El {
                 )),
         );
     if linked || state.preview {
-        identity = identity.on_press(|w: &mut Window| w.toggle_account_popover());
+        // What the popover shows besides, there by the press.
+        identity = identity
+            .on_press(|w: &mut Window| w.toggle_account_popover())
+            .on_hover_change(|w: &mut Window, inside: bool, tx: &mut rune::Tx| {
+                tx.live_only();
+                if inside && w.client.state().discord().profile.is_none() {
+                    w.dispatch(Action::LoadOwnProfile);
+                }
+            });
     }
 
     let mut tools = row()

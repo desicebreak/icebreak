@@ -102,7 +102,7 @@ A reply's line starts over the avatar: a spine from the avatar up to the
 answered author's face, "@name" in their role colour, their tag and the first
 line of what they wrote. A message shows the line above it (that quote, or who
 used the command it answers), the author line, its text, `(edited)`, its pictures,
-a file's card (its name and size), link previews and bots' cards (a bar of
+a file's card (its name and size, 432 px wide), link previews and bots' cards (a bar of
 their colour, site, author, title, description, fields, pictures,
 thumbnail and footer), stickers, a poll, a voice message, an app's
 components, and reactions. Cards are up to 432 px wide. When you can remove
@@ -125,7 +125,9 @@ author who is timed out, only for an account that may time them out
 only visible to moderators and indicates this user is timed out." The row
 checks the end when it's drawn, as Discord's client checks it when it
 renders, so nothing wakes for it. A notice shows its icon in place of the avatar
-and its words in Discord's wording. An app's answer still to come says
+and its words in Discord's wording, what they name (a pinned message, the
+pins, a thread, the thread list) opening on a click; under the notice of a
+thread's start is the thread's card. An app's answer still to come says
 "{app} is thinking…", and "The application did not respond" once it's 15
 minutes old.
 
@@ -164,13 +166,17 @@ slash command, where one may write, is written in the composer
   neither; a video's poster there that doesn't play here (YouTube's) shows
   a play mark and opens the video's page. A thumbnail beside a card's
   text is pressed as a gallery's picture is. A
-  picture clicked shows large:
-  the core's full picture once it
-  comes, the preview until then at the size it opened at, fitted beside
-  its bars in the current window layout; its name and place among the
+  picture clicked shows large: the full picture, never its preview, fitted
+  beside its bars in the current window layout. It's asked for once the
+  pointer has rested on the picture for 60 ms, as a DM's messages are
+  ([navigation.md](navigation.md)), and at once as the button goes down, so
+  it's mostly here by the click; the pictures a step either way are asked
+  for as it opens. The last four stay decoded until the conversation closes
+  or memory runs short (`ImagesAhead`). One still on its way leaves the
+  room empty, and says that it's loading only after 0.4 s. Its name and place among the
   message's pictures, Zoom In, Save, Share (where the system has a sheet) and Close above, round buttons
-  and the arrow keys stepping through them, and a note while the full one
-  loads or why it can't. Escape, Close or a click outside closes it, and
+  and the arrow keys stepping through them, and why it can't show when no
+  source has it. Escape, Close or a click outside closes it, and
   the core lets go of it. Zoom is Discord's one toggle (`crates/icebreak-rune-timeline/src/viewer_zoom.rs`: `El::scale` and `El::offset` inside a clipped room): Zoom In, or a click on the
   picture, grows it to 2.5 times its fitted size (about the point clicked),
   over as much of the room as it then covers; a drag or the wheel moves it
@@ -182,25 +188,23 @@ slash command, where one may write, is written in the composer
   (alone when the message has none).
   Saving, from there or a file's card, asks where with the system's
   dialog, offering only the file's own name. Discord downloads stream to a
-  temporary file in the chosen folder, up to 100 MiB. The download replaces
+  temporary file in the chosen folder, up to 1 GiB, and one cut short goes on from where it stopped. The download replaces
   the destination only after it finishes.
 - A video (`playback.rs`) shows its poster with a play mark; clicked, it
   plays in its cell, its frames coming through the stream worker's shared
   mapping as a watched stream's do. While the
-  pointer is on it, or it's paused, a bar along its foot plays or pauses
-  it, shows its time, moves through it and mutes it; a volume slider rises
-  over the mute button under the pointer, the wheel over either turning it
-  5 % a step (a touchpad by the part of a step it moved, a turn sideways
-  not at all), and the last button shows it full screen in the viewer
-  (`crates/icebreak-rune-timeline/src/viewer.rs`), its name, Save and Exit full screen above it and the
-  same bar below. Its frames follow the viewer's size as the window
-  layout changes. In full screen it takes the keys
+  pointer is on it, or it's paused, its controls lie over the picture's
+  foot (`playback/controls.rs`): play, the time, a track to press or drag
+  through it, mute with the volume's track beside it, and full screen;
+  Save and Close are at its top right. A click on the picture plays or
+  pauses it. Full screen (`playback/fullscreen.rs`) fills the window with
+  the same controls. Its frames follow the size it shows at. In full screen it takes the keys
  : Space plays or pauses, Left and
   Right move five seconds, Escape brings it back; a right click on it
   opens the video's rows of the menu alone. In the compact layout a
   picture, poster or video is at most as wide as its column and keeps its
-  shape; there, and on a touch screen at any width, the bar's track has
-  a line of its own, its buttons wrapping under it.
+  shape; for fingers the controls have no volume track, and leave out the
+  time where the picture is under 330 px wide.
 - Stickers show at 160 px, playing if they move (Lottie ones as the core
   renders them).
 - Custom emoji are pictures in the text's line, larger when the message is
@@ -212,8 +216,9 @@ slash command, where one may write, is written in the composer
   account may use it there. Text in no timeline row (a bio, a topic, a
   found card, or the composer's reply bar) shows its still.
 - A poll lists its answers to pick, one or several, then
-  Vote; once voted or ended it shows each answer's share with a bar, and
-  Show results looks without voting. Its time left counts down. With the
+  Vote, faded while none is picked; once voted or ended it shows each
+  answer's share as a part of a track, and Show results looks without
+  voting. This account's own vote keeps its check as the poll closes. Its time left counts down. With the
   shares showing, a click on an answer opens the Reactions window on who
   voted for it ("Votes", the answers down its left), and
   one on the votes so far opens it on the first answer. In a found card
@@ -224,10 +229,7 @@ slash command, where one may write, is written in the composer
 - A sound file shows as a file's card with a note
   for its icon over a video's controls, on Discord's black at 40 % with
   rounded corners, without full screen. Until it plays they hold Play and
-  "0:00"; Play plays it as a video. A video's and a sound
-  file's volume slider, like a voice message's, rises from the mute in a
-  popover that takes presses before what it covers, such as the card's
-  Save, and hides the pointer from it, its padding too. Its time is the core's
+  "0:00"; Play plays it as a video. Its time is the core's
   (`Video::played_ms`), not a frame's, and why it stopped shows in place of
   its time, with Play to try again.
 - A voice message (`playback.rs`) plays and pauses from its button; its
@@ -270,8 +272,9 @@ slash command, where one may write, is written in the composer
   (`reacts_in`): where it allows none, as while timed out, a chip takes
   no click; where it allows only reactions already there, as without Add
   Reactions, the hover bar, the menu and the `+` key offer no new one.
-- Right-clicking a message or choosing More opens a 222 px wide menu.
-  The menu scrolls when needed. Its actions include the
+- Right-clicking a message or choosing More opens a 222 px wide menu,
+  which slides up to show whole and scrolls only when taller than the
+  window. The message stays lit while its menu is open. Its actions include the
   four reactions used most, Add Reaction, View Reactions, Edit, Reply,
   Forward, Copy Text, Copy Selection, End Poll Now (asked about in the poll's card), Pin or
   Unpin, Mark Unread, Copy Message Link, Delete and Copy Message ID.

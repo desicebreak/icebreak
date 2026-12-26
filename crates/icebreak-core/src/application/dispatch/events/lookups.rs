@@ -98,7 +98,7 @@ impl EventsLookups for Application {
                 } else if std::mem::take(&mut self.starting_dm) {
                     self.pending_call = false;
                     self.pending_message = None;
-                    self.state.notice = Some(error);
+                    self.state.show_error(error);
                 }
             }
             Event::Room(RoomEvent::ThreadOpened { room, result }) => {
@@ -164,9 +164,6 @@ impl EventsLookups for Application {
             }
             Event::Expressions(ExpressionEvent::KeptStickerPacks(packs)) => {
                 return self.kept_sticker_packs_came(packs);
-            }
-            Event::Expressions(ExpressionEvent::StickerPicture { url, picture }) => {
-                self.sticker_picture_came(url, picture);
             }
             Event::Expressions(ExpressionEvent::StickerSent { room, result }) => {
                 self.sticker_sent(room, result);

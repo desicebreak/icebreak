@@ -3,7 +3,9 @@
 
 use crate::prelude::*;
 use icebreak_app_state::state::prelude::*;
-use icebreak_model::chat::{EFFECT_PICTURE, VIEW_AVATAR, is_frame_layer, moving_banner};
+use icebreak_model::chat::{
+    EFFECT_PICTURE, HOLDS_EXPRESSIONS, VIEW_AVATAR, is_frame_layer, moving_banner,
+};
 
 mod on_screen;
 
@@ -13,6 +15,11 @@ pub(crate) use on_screen::{tag_badge, visible_range};
 /// How many of the latest statuses' emoji stay in memory: more than fit on
 /// screen, 16 KB each.
 const STATUS_EMOJI: usize = 128;
+/// The most custom emoji the picker holds decoded, 16 KB each, and the most
+/// stickers, 36 KB each: more than all but a few accounts have. The rest are
+/// read from the disk as they come near.
+const WARM_EMOJI: usize = 6000;
+const WARM_STICKERS: usize = 2500;
 
 /// What the window asks of this area.
 pub trait PicturesQueries {
@@ -30,25 +37,28 @@ pub trait PicturesActions {
     /// of channels, are gone through only when they changed: this runs on
     /// every event.
     fn request_pictures(&mut self) -> Option<Effect>;
-    /// Lets go of the custom emoji pictures in memory, but those the messages
-    /// on screen and a short scroll away show, the thread beside and the
-    /// topic: the picker that asked for the rest closed, the disk cache keeps
-    /// them all, and its next look reads them from there. So an account's
-    /// emoji cost memory only while they are looked at. The pictures asked for
-    /// are forgotten with them, so a look asks again rather than showing
-    /// nothing. One is 16 KB decoded.
+    /// Lets go of the custom emoji and stickers in memory, but those held warm,
+    /// and those the messages on screen and a short scroll away show, the
+    /// thread beside and the topic: the picker that asked for the rest closed,
+    /// the disk cache keeps them all, and its next look reads them from there.
+    /// The pictures asked for are forgotten with them, so a look asks again
+    /// rather than showing nothing.
     fn unload_emoji_pictures(&mut self) -> Vec<Effect>;
-    /// The custom emoji pictures the open picker holds that aren't among
+    /// The emoji and stickers the open picker holds that aren't warm, among
     /// `keep`, the ones near what it shows, nor shown elsewhere, let go of
-    /// as it scrolls: an account's emoji cost memory only as far as the picker
-    /// asks for ahead, however far it scrolled. Nothing on screen changes, so
-    /// nothing is laid out again.
+    /// as it scrolls. Nothing on screen changes, so nothing is laid out again.
     fn keep_emoji_pictures(&mut self, keep: Vec<String>) -> Vec<Effect>;
-    /// Fetches custom emoji pictures to disk once per URL this session, at
-    /// startup and when the picker opens. Existing cache entries are read by
-    /// the fetcher without a network request; a partially populated cache must
-    /// not prevent the rest of the account's emoji from being fetched.
+    /// Warms the custom emoji once per URL this session, at startup and when
+    /// the picker opens. A partially populated cache must not prevent the rest
+    /// of the account's emoji from being fetched.
     fn cache_emoji_pictures(&mut self) -> Vec<Effect>;
+    /// A picker opens: what memory running short let go of is warmed again.
+    fn warm_again(&mut self);
+    /// Has the pickers' pictures at `urls`, emoji or stickers, ready before
+    /// anyone looks: on disk, and on a desktop decoded and held as well, up to
+    /// [`WARM_EMOJI`] and [`WARM_STICKERS`]. They load behind every picture
+    /// something shows.
+    fn warm_pictures(&mut self, urls: Vec<String>) -> Vec<Effect>;
     /// Keeps the picture of an emoji a status on screen starts with: rows
     /// ask for it as they show, not again when it goes.
     fn status_emoji_shown(&mut self, url: &str);
@@ -62,8 +72,8 @@ pub trait PicturesActions {
     /// have, forgets those off screen, which are asked for again when they
     /// show. So that pictures on screen don't make it go through them each
     /// time one arrives, it waits for twice as many as it kept last. Custom
-    /// emoji stay: the emoji picker asks for hundreds at once, and they're
-    /// small. They don't count towards when the others go, or the emoji of a
+    /// emoji and stickers stay: the pickers ask for hundreds at once, and
+    /// they're small. They don't count towards when the others go, or the emoji of a
     /// few servers would let thousands of avatars pile up.
     fn keep_picture(&mut self, url: String, picture: Arc<Picture>);
 }
@@ -174,12 +184,55 @@ impl PicturesActions for Application {
                 .collect();
             if !urls.is_empty() {
                 tracing::info!(pictures = urls.len(), "prefetching custom emoji pictures");
-                return vec![Effect::Backend(Command::Media(
-                    MediaCommand::PrefetchPictures(urls),
-                ))];
             }
+            self.warm_pictures(urls)
         }
-        Vec::new()
+    }
+
+    fn warm_again(&mut self) {
+        if std::mem::take(&mut self.warm_let_go) {
+            self.emoji_prefetched.clear();
+            self.emoji_cache_current = false;
+            self.state.stickers.prefetched.clear();
+            self.state.stickers.prefetched_servers.clear();
+        }
+    }
+
+    fn warm_pictures(&mut self, urls: Vec<String>) -> Vec<Effect> {
+        let mut stickers = self
+            .warm_pictures
+            .iter()
+            .filter(|url| is_sticker(url))
+            .count();
+        let mut emoji = self.warm_pictures.len() - stickers;
+        let (mut decode, mut disk) = (Vec::new(), Vec::new());
+        for url in urls {
+            if url.is_empty() || self.warm_pictures.contains(&url) {
+                continue;
+            }
+            let (held, most) = if is_sticker(&url) {
+                (&mut stickers, WARM_STICKERS)
+            } else {
+                (&mut emoji, WARM_EMOJI)
+            };
+            if !HOLDS_EXPRESSIONS || *held >= most {
+                disk.push(url);
+                continue;
+            }
+            *held += 1;
+            if !self.state.pictures.contains_key(&url) {
+                decode.push(url.clone());
+            }
+            self.warm_pictures.insert(url);
+        }
+        [
+            (!decode.is_empty()).then_some(MediaCommand::WarmPictures(decode)),
+            (!disk.is_empty()).then_some(MediaCommand::PrefetchPictures(disk)),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|command| Effect::Backend(Command::Media(command)))
+        .collect()
     }
 
     fn status_emoji_shown(&mut self, url: &str) {
@@ -203,6 +256,13 @@ impl PicturesActions for Application {
     }
 
     fn release_unshown_pictures(&mut self, held: Vec<String>) {
+        // The next picker opened warms them again, not the next event.
+        self.warm_let_go |= !std::mem::take(&mut self.warm_pictures).is_empty();
+        self.images_ahead.let_go();
+        if !self.state.gifs.open {
+            self.state.gifs.pictures = HashMap::new();
+            self.state.gifs.held = false;
+        }
         let mut shown = self.shown_pictures();
         shown.extend(held);
         // The topic's emoji, and the reactions a message's menu offers,
@@ -235,14 +295,14 @@ impl PicturesActions for Application {
             .state
             .pictures
             .keys()
-            .filter(|url| is_custom_emoji(url))
+            .filter(|url| is_expression(url))
             .count();
         self.pictures_kept = self.state.pictures.len() - self.emoji_pictures;
         self.state.picture_changes += 1;
     }
 
     fn keep_picture(&mut self, url: String, picture: Arc<Picture>) {
-        let emoji = is_custom_emoji(&url);
+        let emoji = is_expression(&url);
         // A card's own large pictures go with it.
         if url.ends_with(EFFECT_PICTURE)
             || is_frame_layer(&url)
@@ -260,9 +320,8 @@ impl PicturesActions for Application {
         }
         let shown = self.shown_pictures();
         // The viewer releases its enlarged avatar as soon as it closes.
-        let kept = |url: &String| {
-            shown.contains(url) || is_custom_emoji(url) || url.ends_with(VIEW_AVATAR)
-        };
+        let kept =
+            |url: &String| shown.contains(url) || is_expression(url) || url.ends_with(VIEW_AVATAR);
         self.state.pictures.retain(|url, _| kept(url));
         let pictures = &self.state.pictures;
         self.requested_pictures
@@ -411,8 +470,12 @@ impl PicturesHelpers for Application {
             .chain(frequent.iter().map(String::as_str))
             .chain(self.status_emoji.iter().map(String::as_str))
             .collect();
+        let warm = &self.warm_pictures;
         let kept = |url: &String| {
-            !is_custom_emoji(url) || shown.contains(url.as_str()) || keep.contains(url)
+            !is_expression(url)
+                || shown.contains(url.as_str())
+                || keep.contains(url)
+                || warm.contains(url)
         };
         let before = self.state.pictures.len();
         self.state.pictures.retain(|url, _| kept(url));
@@ -430,7 +493,7 @@ impl PicturesHelpers for Application {
             .state
             .pictures
             .keys()
-            .filter(|url| is_custom_emoji(url))
+            .filter(|url| is_expression(url))
             .count();
         (self.state.pictures.len() != before, called_off)
     }

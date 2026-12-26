@@ -10,7 +10,7 @@ use crate::window::Window;
 /// `nav` (the sections) or `right` (the open section) as a whole page.
 /// `detail` is whether a section has been chosen; `Window::mobile_detail_back`
 /// returns from it, as Back does.
-pub fn sections(w: &Window, key: &str, nav: El, right: El, detail: bool) -> El {
+pub fn sections(w: &Window, key: &str, title: &str, nav: El, right: El, detail: bool) -> El {
     let [top, right_inset, bottom, left] = w.mobile.layout().inset;
     let look = &w.look;
     let screen = col()
@@ -26,6 +26,6 @@ pub fn sections(w: &Window, key: &str, nav: El, right: El, detail: bool) -> El {
     if detail {
         screen.child(page(right))
     } else {
-        screen.child(bar::panel_bar(w)).child(page(nav))
+        screen.child(bar::panel_bar(w, title)).child(page(nav))
     }
 }

@@ -158,6 +158,33 @@ fn folding_a_category_keeps_the_open_room_and_follows_selection() {
 }
 
 #[test]
+fn a_categorys_menu_folds_it_and_every_other() {
+    use icebreak_rune_kit::ui::menu::{Act, Check, Row};
+    use icebreak_rune_people::menu::place::WindowMenuPlace;
+    let mut rt = with_server();
+    let fold = |rt: &mut rune::Runtime<crate::window::Window>, act: &Act| -> Row {
+        rt.state
+            .open_place_menu("discord:10:4", (10.0, 10.0), false);
+        let menu = rt.state.areas.menus.menu.as_ref().expect("a menu");
+        let at = menu.rows.iter().position(|row| row.act == *act).unwrap();
+        let row = menu.rows[at].clone();
+        rt.invalidate();
+        super::press(rt, &format!("menu/row/{at}"));
+        row
+    };
+    let folded =
+        |rt: &rune::Runtime<crate::window::Window>| rt.state.client.state().folded_categories.len();
+    assert_eq!(fold(&mut rt, &Act::FoldCategory).check, Check::Box(false));
+    assert_eq!(folded(&rt), 1);
+    assert_eq!(fold(&mut rt, &Act::FoldCategories).check, Check::Box(false));
+    assert!(folded(&rt) > 1);
+    assert_eq!(fold(&mut rt, &Act::FoldCategory).check, Check::Box(true));
+    assert_eq!(fold(&mut rt, &Act::FoldCategories).check, Check::Box(false));
+    assert_eq!(fold(&mut rt, &Act::FoldCategories).check, Check::Box(true));
+    assert_eq!(folded(&rt), 0);
+}
+
+#[test]
 fn a_categorys_plus_opens_creation_without_toggling_it() {
     let mut rt = with_server();
     rt.state.client.app.state.preview = false;

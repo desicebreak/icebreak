@@ -17,6 +17,18 @@ pub struct ViewerZoom {
     pub slide: Live<[f32; 2]>,
     /// The drag in progress is such a pull.
     pub sliding: bool,
+    /// The wait for the image shown, while it's on its way.
+    pub loading: Option<Loading>,
+}
+
+/// The wait for an image the viewer opened on.
+#[derive(Clone, Copy)]
+pub struct Loading {
+    /// The viewer's request and the image's place in its message.
+    pub image: (u64, usize),
+    /// When the viewer says that it's loading, and whether it does.
+    pub due: f64,
+    pub long: bool,
 }
 
 impl Default for ViewerZoom {
@@ -29,6 +41,7 @@ impl Default for ViewerZoom {
             room: [0.0; 2],
             slide: Live::new([0.0, 0.0]),
             sliding: false,
+            loading: None,
         }
     }
 }

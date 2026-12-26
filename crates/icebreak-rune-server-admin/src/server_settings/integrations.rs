@@ -27,10 +27,7 @@ fn webhook_kind(kind: u8) -> &'static str {
 
 pub fn integrations(w: &Window, core: &ServerSettings, page: &IntegrationsPage) -> El {
     let look = &w.look;
-    let mut body = col()
-        .w_full()
-        .gap(20.0)
-        .child(form::title(look, tr("Integrations")));
+    let mut body = col().w_full().gap(20.0);
 
     if let Some(webhooks) = &page.webhooks {
         body = body.child(webhooks_section(w, core, page, webhooks));

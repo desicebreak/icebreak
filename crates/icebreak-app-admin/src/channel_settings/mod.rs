@@ -51,7 +51,8 @@ pub trait ChannelSettingsQueries {
 }
 
 trait ChannelSettingsHelpers {
-    /// The Discord id of @everyone in the server a room is in: the server's.
+    /// The Discord id of @everyone in a server, or the server a room is in:
+    /// the server's.
     fn everyone_of(&self, room: &str) -> String;
     /// Whether this account could still do what `bit` allows in a channel
     /// with `overwrites`; Discord's client refuses a change after which it
@@ -97,7 +98,7 @@ impl ChannelSettingsQueries for Application {
 
     fn overwrite_rules(&self, room: &str) -> OverwriteRules {
         let directory = self.state.directory_of(room);
-        if ids::in_server(room)
+        if ids::server_of(room).is_some()
             && let Some(me) = directory.own_id()
             && let Some(held) = directory.held_bits(room)
         {
@@ -222,7 +223,7 @@ impl ChannelSettingsQueries for Application {
 
 impl ChannelSettingsHelpers for Application {
     fn everyone_of(&self, room: &str) -> String {
-        ids::split_room(room)
+        ids::split_place(room)
             .map(|(guild, _)| guild.to_owned())
             .unwrap_or_default()
     }

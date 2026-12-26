@@ -3,7 +3,7 @@ use super::*;
 use icebreak_app_state::{OverlayAction, PlaceAction};
 use icebreak_rune_kit::widgets::{avatar, group_avatar, with_presence};
 use icebreak_rune_people::members::tag_chip;
-use icebreak_text::i18n::fill;
+use icebreak_text::i18n::trn;
 
 pub(super) fn navigation(w: &Window) -> El {
     let state = w.client.state();
@@ -13,7 +13,8 @@ pub(super) fn navigation(w: &Window) -> El {
         .is_none()
         .then_some(state.dm_screen)
         .flatten();
-    let pending = icebreak_rune_people::requests::waiting(state) as u64;
+    let pending = icebreak_rune_people::requests::waiting(state);
+    let befriending = icebreak_rune_people::pending::incoming(state);
     let nav_row = |key: &str, label: &str, target: icebreak_app_state::DmScreen, badge: u64| {
         let active = screen == Some(target);
         let ink = if active { look.text } else { look.secondary };
@@ -59,7 +60,7 @@ pub(super) fn navigation(w: &Window) -> El {
                     "dm/friends",
                     tr("Friends"),
                     icebreak_app_state::DmScreen::Friends,
-                    0,
+                    befriending,
                 ))
                 .child(nav_row(
                     "dm/requests",
@@ -97,6 +98,17 @@ pub(super) fn navigation(w: &Window) -> El {
                         .child(icons::draw(&icons::ADD, 16., look.secondary)),
                 ),
         )
+}
+
+/// A conversation's picture alone, `side` points square: a list that names
+/// many draws it without decoration or status.
+pub fn face_at(w: &Window, room: &ChatRoom, side: f32, ring: rune::Color) -> El {
+    if let Some(group) = &room.group_avatars {
+        return w
+            .icon(room.avatar.as_deref(), side, side / 2.)
+            .unwrap_or_else(|| group_avatar(w, group, side, ring));
+    }
+    avatar(w, room.avatar.as_deref(), &room.name, side, None, ring)
 }
 
 pub(super) fn face(w: &Window, room: &ChatRoom, open: bool) -> El {
@@ -157,7 +169,7 @@ pub(super) fn caption(w: &Window, room: &ChatRoom, ink: rune::Color, unread: boo
             .contains(icebreak_model::capability::Capability::GroupDms)
     {
         Some(
-            text(fill(tr("{} members"), &[&room.members]))
+            text(trn("{n} member", "{n} members", room.members as usize))
                 .font(type_::SMALL)
                 .color(look.secondary)
                 .truncate(),

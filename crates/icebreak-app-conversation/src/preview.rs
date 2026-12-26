@@ -171,7 +171,8 @@ impl PreviewActions for Application {
                 self.state.voice.speakers = devices.speakers;
                 self.state.voice.cameras = devices.cameras;
             }
-            Err(error) => self.state.voice.error = Some(error),
+            // The lists say themselves that they found nothing.
+            Err(error) => tracing::warn!(%error, "could not list the audio devices"),
         }
     }
 

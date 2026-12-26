@@ -160,6 +160,59 @@ pub(super) async fn shows_embeds_and_media() {
     assert_eq!(&linked[4..8], b"ftyp");
 }
 
+/// A CDN that fails or drops the connection is asked again, and a save goes
+/// on from where it stopped: nobody hears of it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "starts testing/fake_discord.ts with bun; run scripts/test-fake-discord"]
+pub(super) async fn downloads_carry_on_through_failures() {
+    let Fixture {
+        _fake,
+        discord,
+        server,
+        guild,
+        general,
+        ..
+    } = Fixture::start("downloads_carry_on_through_failures").await;
+    // The picture is on the page before the newest.
+    let latest = discord
+        .history(&guild, &general, Span::Latest)
+        .await
+        .unwrap();
+    let oldest = latest.oldest.unwrap().to_string();
+    let messages = discord
+        .history(&guild, &general, Span::Before(&oldest))
+        .await
+        .unwrap()
+        .messages;
+    let image = messages
+        .iter()
+        .flat_map(|message| &message.attachments)
+        .find(|file| file.image && !file.from_embed)
+        .expect("the fixture has a picture");
+    let whole = discord.download_now(&image.url, 1 << 20).await.unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("saved.png");
+    post_control(server, "/_control/cdn-faults?next=cut,503,cut", "");
+    discord
+        .save_attachment(&image.url, &path, 1 << 20)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), whole);
+
+    let view = image.view_url.as_deref().unwrap();
+    post_control(server, "/_control/cdn-faults?next=503,cut,cut,503", "");
+    let viewed = discord.download_wanted(view, 1 << 20).await.unwrap();
+    assert!(viewed.starts_with(b"\x89PNG"));
+
+    post_control(server, "/_control/cdn-faults?next=503,503", "");
+    let (start, size, _) = download_part(&discord, &image.url, 8, None).await;
+    assert_eq!((start, size), (8, Some(whole.len() as u64)));
+
+    // One that isn't there is said to be gone at once.
+    let missing = format!("{server}/attachments/1/2/missing.png");
+    assert!(discord.download_wanted(&missing, 1 << 20).await.is_err());
+}
+
 /// A part of a file, as [`Discord::download_part`] gives it: where it
 /// starts, the file's size, and its bytes.
 pub(super) async fn download_part(

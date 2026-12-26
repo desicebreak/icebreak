@@ -1,201 +1,220 @@
-//! Pending on the Friends page: incoming friend requests and message
-//! requests, sent friend requests, and spam folded away.
-
-use std::collections::{HashMap, HashSet};
+//! Message Requests on the DM home: the conversations people outside the
+//! account's DMs started, and on a tab of its own what Discord takes for
+//! spam.
 
 use icebreak_app_state::{Action, AppState};
 use icebreak_model::chat::ChatRoom;
 use icebreak_rune_kit::discord;
-use icebreak_text::i18n::tr;
-use rune::{El, Icon, ScrollSpec, Tx, col, el, row, text};
+use icebreak_text::{clock, i18n::tr};
+use rune::{Color, El, Icon, ScrollSpec, TextStyle, Tx, col, el, row, text};
 
-use crate::friends::{ROW, STATUS, count_text, search};
-use icebreak_rune_kit::widgets::{Kind, avatar, small_button};
-use icebreak_rune_kit::{icons, look::type_, window::Window};
+use crate::friends::{ROW, STATUS, contains_lower, count_text, search};
+use icebreak_rune_kit::widgets::{avatar, count_pill};
+use icebreak_rune_kit::{
+    icons,
+    look::{Look, type_},
+    window::Window,
+};
 
-/// Incoming friend requests and message requests waiting for an answer.
-pub fn waiting(state: &AppState) -> usize {
-    let mut count = 0;
-    let mut incoming_ids = HashSet::new();
-    for req in state.discord().friend_requests.iter() {
-        if !req.spam && req.incoming {
-            count += 1;
-            incoming_ids.insert(req.id.as_str());
-        }
-    }
-    for room in state
-        .scoped_rooms()
-        .filter(|r| r.category == discord::REQUESTS)
-    {
-        let duplicate = room
-            .person
-            .as_deref()
-            .is_some_and(|person| incoming_ids.contains(person));
-        if !duplicate {
-            count += 1;
-        }
-    }
-    count
+/// The page's title beside its icon, as the Friends page's.
+const TITLE: TextStyle = TextStyle::new(14.0, 600.0);
+
+/// Message requests waiting for an answer, spam left out.
+pub fn waiting(state: &AppState) -> u64 {
+    of(state, false).count() as u64
 }
 
-struct RequestRow<'a> {
-    id: &'a str,
-    name: &'a str,
-    avatar: Option<&'a str>,
-    friend: Option<bool>,
-    room: Option<&'a str>,
-    message: Option<&'a str>,
-    unread: bool,
-}
-
-fn collect(
-    state: &AppState,
-) -> (
-    Vec<RequestRow<'_>>,
-    Vec<RequestRow<'_>>,
-    Vec<RequestRow<'_>>,
-) {
-    let msg_reqs: Vec<&ChatRoom> = state
-        .scoped_rooms()
-        .filter(|r| r.category == discord::REQUESTS)
-        .collect();
-    let spam_rooms: Vec<&ChatRoom> = state
-        .scoped_rooms()
-        .filter(|r| r.category == discord::SPAM)
-        .collect();
-    let mut room_by_person: HashMap<&str, &ChatRoom> =
-        HashMap::with_capacity(msg_reqs.len() + spam_rooms.len());
-    for &room in msg_reqs.iter().chain(&spam_rooms) {
-        if let Some(person) = room.person.as_deref() {
-            room_by_person.entry(person).or_insert(room);
-        }
-    }
-    let friend_req_ids: HashSet<&str> = state
-        .discord()
-        .friend_requests
+fn of(state: &AppState, spam: bool) -> impl Iterator<Item = &ChatRoom> {
+    let category = if spam {
+        discord::SPAM
+    } else {
+        discord::REQUESTS
+    };
+    state
+        .rooms
         .iter()
-        .map(|r| r.id.as_str())
-        .collect();
-    let (mut incoming, mut sent, mut spam) = (Vec::new(), Vec::new(), Vec::new());
-    for req in state.discord().friend_requests.iter() {
-        let room = room_by_person.get(req.id.as_str()).copied();
-        let row = RequestRow {
-            id: &req.id,
-            name: &req.name,
-            avatar: req.avatar.as_deref(),
-            friend: Some(req.incoming),
-            room: room.map(|r| r.id.as_str()),
-            message: room.and_then(|r| r.preview.as_ref().map(|p| p.text.as_str())),
-            unread: room.is_some_and(|r| r.unread > 0),
-        };
-        if req.spam || room.is_some_and(|r| r.category == discord::SPAM) {
-            spam.push(row);
-        } else if req.incoming || room.is_some() {
-            incoming.push(row);
-        } else {
-            sent.push(row);
-        }
-    }
-    let has_friend_req =
-        |person: Option<&str>| person.is_some_and(|id| friend_req_ids.contains(id));
-    for room in msg_reqs {
-        if !has_friend_req(room.person.as_deref()) {
-            incoming.push(RequestRow {
-                id: room.person.as_deref().unwrap_or(&room.id),
-                name: &room.name,
-                avatar: room.avatar.as_deref(),
-                friend: None,
-                room: Some(&room.id),
-                message: room.preview.as_ref().map(|p| p.text.as_str()),
-                unread: room.unread > 0,
-            });
-        }
-    }
-    for room in spam_rooms {
-        if !has_friend_req(room.person.as_deref()) {
-            spam.push(RequestRow {
-                id: room.person.as_deref().unwrap_or(&room.id),
-                name: &room.name,
-                avatar: room.avatar.as_deref(),
-                friend: None,
-                room: Some(&room.id),
-                message: room.preview.as_ref().map(|p| p.text.as_str()),
-                unread: room.unread > 0,
-            });
-        }
-    }
-    (incoming, sent, spam)
+        .map(std::ops::Deref::deref)
+        .filter(move |room| room.request && room.category == category)
 }
 
-/// Pending, under the friends header: what waits for an answer, as friend
-/// rows.
-pub(super) fn view(w: &Window) -> El {
+/// The page: its header over the tab's conversations.
+pub(crate) fn view(w: &Window) -> El {
+    let spam = w.friends.spam_requests;
+    let needle = w.friends.filter.text.trim().to_lowercase();
+    let rooms: Vec<_> = of(w.client.state(), spam)
+        .filter(|room| contains_lower(&room.name, &needle))
+        .collect();
+    let mut rows = Vec::new();
+    if rooms.is_empty() {
+        rows.push(words(
+            &w.look,
+            tr("No requests"),
+            if !needle.is_empty() {
+                tr("No request's name matches that.")
+            } else if spam {
+                tr("Requests Discord thinks may be spam show up here.")
+            } else {
+                tr("Messages from people you don't know show up here.")
+            },
+        ));
+    } else {
+        let label = if spam { tr("Spam") } else { tr("Requests") };
+        rows.push(section(&w.look, label, rooms.len()));
+        rows.extend(rooms.into_iter().map(|room| conversation(w, room)));
+    }
+    page(w, "requests", rows)
+}
+
+/// Its title, then Requests and Spam, each with how many it holds.
+pub(crate) fn header(w: &Window) -> El {
     let look = &w.look;
+    let compact = w.compact();
+    let tab = |key: &str, label: &str, spam: bool, count: u64| {
+        let active = w.friends.spam_requests == spam;
+        let ink = if active { look.text } else { look.secondary };
+        let mut tab = row()
+            .key(key)
+            .role("button")
+            .label(label)
+            .focusable(true)
+            .h(w.tap(32.))
+            .px(if compact { 8. } else { 13. })
+            .gap(6.)
+            .radius(8.)
+            .center()
+            .fill(if active { look.active } else { look.chat })
+            .hover(look.hover)
+            .child(text(label).font(type_::MENU).color(ink))
+            .on_press(move |w: &mut Window| w.friends.spam_requests = spam);
+        if count > 0 {
+            tab = tab.child(if spam {
+                // Spam asks for nothing, so its count isn't a badge.
+                text(count.to_string()).font(type_::SMALL).color(look.muted)
+            } else {
+                count_pill(look, count)
+            });
+        }
+        tab
+    };
     let state = w.client.state();
-    let (mut incoming, mut sent, mut spam) = collect(state);
-    let trimmed = w.friends.filter.text.trim();
-    let filtered = !trimmed.is_empty();
-    if filtered {
-        let needle = trimmed.to_lowercase();
-        for list in [&mut incoming, &mut sent, &mut spam] {
-            list.retain(|item| crate::friends::contains_lower(item.name, &needle));
-        }
-    }
-    let mut list = col().w_full().pl(14.).pr(26.);
-    if incoming.is_empty() && sent.is_empty() && spam.is_empty() {
-        let (title, words) = if filtered {
-            (tr("No requests"), tr("No request's name matches that."))
-        } else {
-            (
-                tr("No requests"),
-                tr("Friend requests and messages from people you don't know show up here."),
-            )
-        };
-        list = list.child(
-            col()
-                .w_full()
-                .px(10.)
-                .py(16.)
-                .gap(6.)
-                .child(text(title).font(type_::ROW).color(look.text))
-                .child(text(words).font(type_::ROW).color(look.muted).wrap()),
-        );
-    }
-    for (label, items) in [(tr("Requests"), incoming), (tr("Sent"), sent)] {
-        if items.is_empty() {
-            continue;
-        }
-        // The list is inset by what a friend row is; its headings aren't.
-        list = list.child(
+    row()
+        .key("requests/header")
+        .w_full()
+        .h(49.)
+        .pt(1.)
+        .px(if compact { 4. } else { 16. })
+        .gap(if compact { 2. } else { 8. })
+        .items_center()
+        .children(w.back_lead())
+        .child(
             row()
-                .w_full()
-                .px(10.)
-                .pt(6.)
-                .h(58.)
+                .pl(6.)
+                .pr(5.)
+                .gap(6.)
+                .shrink()
+                .min_w(0.)
                 .items_center()
-                .child(count_text(look, label, items.len())),
+                .child(icons::draw(&icons::MAIL, 20., look.secondary))
+                .child(
+                    text(tr("Message Requests"))
+                        .font(TITLE)
+                        .color(look.text)
+                        .truncate(),
+                )
+                .child(el().size(4., 4.).ml(7.).radius(2.).fill(look.faint)),
+        )
+        .child(tab(
+            "requests/tab-requests",
+            tr("Requests"),
+            false,
+            waiting(state),
+        ))
+        .child(tab(
+            "requests/tab-spam",
+            tr("Spam"),
+            true,
+            of(state, true).count() as u64,
+        ))
+}
+
+/// A request: who, their latest message and when it came. It opens the
+/// conversation; its buttons answer without opening it.
+fn conversation(w: &Window, room: &ChatRoom) -> El {
+    let look = &w.look;
+    let id = room.id.as_str();
+    let said = room
+        .preview
+        .as_ref()
+        .filter(|preview| !preview.text.is_empty());
+    let words = said.map_or(tr("Open to read their message"), |preview| &preview.text);
+    let unread = room.unread > 0;
+    let ink = if unread { look.text } else { look.secondary };
+    let open = room.id.clone();
+    let mut line = line_of(
+        w,
+        format!("message-request/{id}"),
+        (&room.name, room.avatar.as_deref()),
+        words,
+        ink,
+    )
+    .role("button")
+    .label(room.name.as_str())
+    .focusable(true)
+    .on_press(move |w: &mut Window, _: &mut Tx| w.dispatch(Action::SelectRoom(open.clone())));
+    if let Some(said) = said {
+        line = line.child(
+            text(came(said.at / 1000))
+                .font(type_::SMALL)
+                .color(look.muted),
         );
-        for item in items {
-            list = list.child(request_item(w, &item, false));
-        }
     }
-    if !spam.is_empty() {
-        let label = format!("{} \u{2013} {}", tr("Spam"), spam.len());
-        list = list.child(row().w_full().px(10.).py(12.).child(small_button(
-            look,
-            "requests/spam-toggle",
-            label,
-            Kind::Plain,
-            |w| w.friends.spam_open = !w.friends.spam_open,
-        )));
-        if w.friends.spam_open {
-            for item in spam {
-                list = list.child(request_item(w, &item, true));
-            }
-        }
+    if unread {
+        line = line.child(
+            text(tr("New"))
+                .font(type_::SMALL)
+                .color(look.on_accent)
+                .px(5.0)
+                .fill(look.accent)
+                .radius(4.0),
+        );
     }
+    let reply = |key: &str, icon: &'static Icon, label: &str, accept: bool| {
+        let room = room.id.clone();
+        answer(look, format!("{key}/{id}"), icon, label, move |w| {
+            w.dispatch(Action::AnswerRequest {
+                room: room.clone(),
+                accept,
+            });
+        })
+    };
+    line.child(reply(
+        "message-request-accept",
+        &icons::CHECK,
+        tr("Accept"),
+        true,
+    ))
+    .child(reply(
+        "message-request-ignore",
+        &icons::X,
+        tr("Ignore"),
+        false,
+    ))
+}
+
+/// When a message came: the time today, else the day.
+fn came(seconds: u64) -> String {
+    let day = clock::day(seconds);
+    if day == clock::day(clock::now_ms() / 1000) {
+        clock::time(seconds)
+    } else {
+        day
+    }
+}
+
+/// A page of requests under its header: the search over its rows.
+pub(crate) fn page(w: &Window, key: &str, rows: Vec<El>) -> El {
     col()
-        .key("requests")
+        .key(key)
         .grow(1.0)
         .shrink()
         .min_w(0.0)
@@ -203,41 +222,51 @@ pub(super) fn view(w: &Window) -> El {
         .child(search(w))
         .child(
             col()
-                .key("requests/scroll")
+                .key(format!("{key}/scroll"))
                 .grow(1.0)
                 .min_h(0.0)
                 .w_full()
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
-                .child(list),
+                .child(col().w_full().pl(14.).pr(26.).children(rows)),
         )
 }
 
-fn request_item(w: &Window, item: &RequestRow<'_>, spam: bool) -> El {
+/// The heading over some rows, which are inset where it isn't.
+pub(crate) fn section(look: &Look, label: &str, count: usize) -> El {
+    row()
+        .w_full()
+        .px(10.)
+        .pt(6.)
+        .h(58.)
+        .items_center()
+        .child(count_text(look, label, count))
+}
+
+/// What a page without rows says.
+pub(crate) fn words(look: &Look, title: &str, about: &str) -> El {
+    col()
+        .w_full()
+        .px(10.)
+        .py(16.)
+        .gap(6.)
+        .child(text(title).font(type_::ROW).color(look.text))
+        .child(text(about).font(type_::ROW).color(look.muted).wrap())
+}
+
+/// Someone asking, as a friend's row shows a friend: their picture and
+/// name over a line about them.
+pub(crate) fn line_of(
+    w: &Window,
+    key: String,
+    (name, picture): (&str, Option<&str>),
+    about: &str,
+    ink: Color,
+) -> El {
     let look = &w.look;
-    let about = match (spam, item.friend, item.room.is_some()) {
-        (true, _, _) => tr("Maybe spam"),
-        (_, Some(true), true) => tr("Sent you a friend request and a message"),
-        (_, Some(true), false) => tr("Sent you a friend request"),
-        (_, Some(false), _) => tr("You sent a friend request"),
-        (_, None, _) => tr("Wants to message you"),
-    };
-    let message = item.message.filter(|preview| !preview.is_empty());
-    let line = match message {
-        Some(preview) => format!("{about} \u{b7} {preview}"),
-        None if item.friend.is_none() => tr("Open to read their message").to_owned(),
-        None => about.to_owned(),
-    };
-    let ink = if spam {
-        look.danger
-    } else if item.unread {
-        look.text
-    } else {
-        look.secondary
-    };
-    let mut r = row()
-        .key(format!("request/{}", item.id))
+    row()
+        .key(key)
         .w_full()
         .h(ROW)
         .px(10.0)
@@ -251,66 +280,33 @@ fn request_item(w: &Window, item: &RequestRow<'_>, spam: bool) -> El {
                 .h(1.)
                 .fill(look.line),
         )
-        .child(avatar(w, item.avatar, item.name, 32.0, None, look.chat).mr(2.0))
+        .child(avatar(w, picture, name, 32.0, None, look.chat).mr(2.0))
         .child(
             col()
                 .grow(1.0)
                 .shrink()
                 .min_w(0.0)
-                .child(
-                    text(item.name)
-                        .font(type_::NAME)
-                        .color(look.text)
-                        .truncate(),
-                )
-                .child(text(line).font(STATUS).color(ink).truncate()),
-        );
-    if let Some(room) = item.room {
-        let room_id = room.to_owned();
-        r = r.role("button").label(item.name).focusable(true).on_press(
-            move |w: &mut Window, _: &mut Tx| {
-                w.dispatch(Action::SelectRoom(room_id.clone()));
-            },
-        );
-    }
-    if item.unread {
-        r = r.child(
-            text(tr("New"))
-                .font(type_::SMALL)
-                .color(look.on_accent)
-                .px(5.0)
-                .fill(look.accent)
-                .radius(4.0),
-        );
-    }
-    let round = |key: String, icon: &'static Icon, label: &str, press: fn(&mut Window, String)| {
-        let id = item.id.to_owned();
-        icons::ghost_button(
-            look,
-            key,
-            icon,
-            label,
-            (36., 20.),
-            look.secondary,
-            Some(move |w: &mut Window| press(w, id.clone())),
+                .child(text(name).font(type_::NAME).color(look.text).truncate())
+                .child(text(about).font(STATUS).color(ink).truncate()),
         )
-        .radius(18.)
-    };
-    if item.friend == Some(true) {
-        r = r.child(round(
-            format!("request-accept/{}", item.id),
-            &icons::CHECK,
-            tr("Accept"),
-            |w, id| w.dispatch(Action::Befriend(id)),
-        ));
-    }
-    if let Some(incoming) = item.friend {
-        r = r.child(round(
-            format!("request-remove/{}", item.id),
-            &icons::X,
-            if incoming { tr("Ignore") } else { tr("Cancel") },
-            |w, id| w.dispatch(Action::RemoveFriendRequest(id)),
-        ));
-    }
-    r
+}
+
+/// A round button that answers a request.
+pub(crate) fn answer(
+    look: &Look,
+    key: String,
+    icon: &'static Icon,
+    label: &str,
+    press: impl Fn(&mut Window) + 'static,
+) -> El {
+    icons::ghost_button(
+        look,
+        key,
+        icon,
+        label,
+        (36., 20.),
+        look.secondary,
+        Some(press),
+    )
+    .radius(18.)
 }

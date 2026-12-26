@@ -54,9 +54,52 @@ fn roster_toggles_and_a_member_opens_a_profile() {
             .name,
         "Sam"
     );
-    press(&mut runtime, "profile/close");
+    // Discord's card, beside the list and not in its place.
+    assert!(runtime.find("profile").is_none(), "no side panel");
+    let find = |key: &str| {
+        let elements = runtime.elements();
+        let found = elements.iter().find(|e| e.key.as_deref() == Some(key));
+        found.unwrap_or_else(|| panic!("no {key}")).rect
+    };
+    let card = find("profile-card");
+    let list = find("members");
+    assert!(card[0] + card[2] <= list[0], "{card:?} beside {list:?}");
+    assert!(card[1] >= 0.0 && card[1] + card[3] <= 800.0, "{card:?}");
+    press(&mut runtime, "conversation/header");
     assert!(runtime.state.client.state().profile.is_none());
-    assert!(runtime.find("members").is_some());
+    assert!(runtime.find("profile-card").is_none());
+}
+
+#[test]
+fn a_press_on_another_member_moves_the_card_to_them_and_escape_closes_it() {
+    let mut runtime = preview();
+    press(&mut runtime, "member/@sam:preview.local");
+    let shown = |runtime: &rune::Runtime<crate::window::Window>| {
+        let state = runtime.state.client.state();
+        state.profile.as_ref().map(|view| view.profile.id.clone())
+    };
+    assert_eq!(shown(&runtime).as_deref(), Some("@sam:preview.local"));
+    let other = runtime
+        .elements()
+        .iter()
+        .filter_map(|e| e.key.as_deref())
+        .find_map(|key| {
+            let id = key.strip_prefix("member/@")?;
+            (!id.starts_with("sam")).then(|| format!("@{id}"))
+        })
+        .expect("another member");
+    press(&mut runtime, &format!("member/{other}"));
+    assert_eq!(shown(&runtime), Some(other), "one click, not two");
+    assert!(runtime.find("profile-card").is_some());
+    // On the card itself, a press does nothing under it.
+    press(&mut runtime, "profile-card/scroll");
+    assert!(shown(&runtime).is_some());
+    runtime.key(rune::KeyEvent {
+        key: rune::Key::Escape,
+        mods: Default::default(),
+    });
+    runtime.frame(1.0 / 60.0);
+    assert!(shown(&runtime).is_none());
 }
 
 #[test]
@@ -89,6 +132,38 @@ fn author_avatar_opens_the_senders_profile() {
     press(&mut runtime, &format!("author/{}", message.item));
     let card = runtime.state.client.state().profile.as_ref().unwrap();
     assert_eq!(card.profile.id, message.sender);
+}
+
+/// On an ultrawide's page friends share a line, so a row's buttons stay by
+/// its name; on a wide window each has its own.
+#[test]
+fn friends_share_a_line_on_an_ultrawide() {
+    let mut runtime = preview();
+    let friends: Vec<_> = (1..=5)
+        .map(|id| friend(&id.to_string(), &format!("Friend {id}"), Presence::Online))
+        .collect();
+    let state = &mut runtime.state.client.app.state;
+    state.discord_mut().user = Some("100".into());
+    state.discord_mut().friends = friends.into();
+    let to = Navigation::DirectMessages;
+    runtime
+        .state
+        .dispatch(Action::Overlay(OverlayAction::Navigate(to)));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "dm/friends");
+    let top = |runtime: &mut rune::Runtime<_>, size, id: u8| {
+        runtime.set_viewport(size, 1.0);
+        runtime.invalidate();
+        runtime.frame(1.0 / 60.0);
+        super::settled(runtime, &format!("friend-msg/{id}")).1
+    };
+    let wide = (1920.0, 1080.0);
+    assert_ne!(top(&mut runtime, wide, 1), top(&mut runtime, wide, 2));
+    let ultrawide = (3440.0, 1440.0);
+    let first = top(&mut runtime, ultrawide, 1);
+    assert_eq!(first, top(&mut runtime, ultrawide, 3));
+    assert_ne!(first, top(&mut runtime, ultrawide, 4));
 }
 
 #[test]
@@ -211,11 +286,8 @@ fn requests_screen_lists_incoming_sent_and_collapsible_spam() {
         )));
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
-    press(&mut runtime, "dm/requests");
-    assert_eq!(
-        runtime.state.client.state().dm_screen,
-        Some(DmScreen::Requests)
-    );
+    press(&mut runtime, "dm/friends");
+    press(&mut runtime, "friends/tab-pending");
     assert!(runtime.find("request/10").is_some());
     assert!(runtime.find("request-accept/10").is_some());
     assert!(runtime.find("request/11").is_some());
@@ -238,7 +310,7 @@ fn profile_block_requires_confirmation_before_acting() {
     }
     runtime.state.dispatch(Action::ShowFriendProfile {
         user: "2".into(),
-        large: false,
+        large: true,
     });
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);

@@ -310,13 +310,34 @@ pub enum ThreadEdit {
     Archived(bool),
 }
 
-/// What a Discord channel is: a text or voice channel, or a category.
+/// What a Discord channel is. A channel that exists reads as text, voice or
+/// a category; the rest are what a new one can be besides.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChannelKind {
     #[default]
     Text,
     Voice,
     Category,
+    Announcement,
+    Forum,
+    Stage,
+}
+
+impl ChannelKind {
+    /// It's read rather than talked in, and its name is lower case with
+    /// dashes for spaces.
+    pub fn is_text(self) -> bool {
+        matches!(self, Self::Text | Self::Announcement | Self::Forum)
+    }
+
+    pub fn is_voice(self) -> bool {
+        matches!(self, Self::Voice | Self::Stage)
+    }
+
+    /// Only a Community server has it.
+    pub fn needs_community(self) -> bool {
+        matches!(self, Self::Announcement | Self::Stage)
+    }
 }
 
 /// A voice datacenter Discord offers for manual selection.
@@ -332,6 +353,8 @@ pub struct VoiceRegion {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChannelSettings {
     pub name: String,
+    /// A new channel or category only those let in can see.
+    pub private: bool,
     pub topic: String,
     pub slowmode: u32,
     pub nsfw: bool,

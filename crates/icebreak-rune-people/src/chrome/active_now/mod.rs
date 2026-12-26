@@ -28,13 +28,21 @@ const MAX_WIDTH: f32 = 420.0;
 const NAME: rune::TextStyle = rune::TextStyle::new(14.0, 600.0);
 const DOING: rune::TextStyle = rune::TextStyle::new(13.0, 500.0);
 
+/// The column's width in a window `window_width` wide; none where it hides.
+pub(crate) fn width(window_width: f32) -> f32 {
+    if window_width <= WINDOW {
+        return 0.0;
+    }
+    ((window_width - 376.0) * SHARE).clamp(MIN_WIDTH, MAX_WIDTH)
+}
+
 /// `main`, the friends list, with Active Now beside it when the window is
 /// wide enough.
 pub fn beside(w: &Window, main: El, window_width: f32) -> El {
-    if window_width <= WINDOW {
+    let width = width(window_width);
+    if width == 0.0 {
         return main;
     }
-    let width = ((window_width - 376.0) * SHARE).clamp(MIN_WIDTH, MAX_WIDTH);
     row()
         .key("friends/with-active")
         .grow(1.0)
@@ -65,6 +73,9 @@ fn column(w: &Window, width: f32) -> El {
                     .color(look.text),
             ),
         );
+    if cards.is_empty() && w.client.state().discord_opening() {
+        return page;
+    }
     if cards.is_empty() {
         return page.child(
             col()

@@ -322,25 +322,28 @@ pub fn menu(w: &Window, share: &Share) -> El {
         .child(text(label).font(type_::NAME).color(ink));
     if ready {
         go = go
-            .hover(look.accent.mix(look.text, 0.08))
+            .hover(look.lift(look.accent))
             .on_press(|w: &mut Window| event(w, Event::Go));
     }
-    // Only the sources give way where the window is short.
+    // Only the sources give way where the window is short. There are none to
+    // choose here where the system asks as the stream starts.
+    let sources = (!choices.children.is_empty()).then(|| {
+        choices
+            .shrink()
+            .min_h(0.0)
+            .max_h(SOURCES_TALLEST)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
+    });
+    let between = sources.is_some().then(|| line(look).my(8.0));
     col()
         .w_full()
         .shrink()
         .min_h(0.0)
         .padding(6.0)
-        .child(
-            choices
-                .shrink()
-                .min_h(0.0)
-                .max_h(SOURCES_TALLEST)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                }),
-        )
-        .child(line(look).my(8.0))
+        .children(sources)
+        .children(between)
         .child(settings)
         .child(col().w_full().px(4.0).pt(10.0).pb(4.0).child(go))
 }

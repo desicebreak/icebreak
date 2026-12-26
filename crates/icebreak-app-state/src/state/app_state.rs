@@ -53,6 +53,8 @@ pub struct AppState {
     pub leave: Option<LeaveDialog>,
     /// A Discord server's privacy settings dialog, while it's open.
     pub server_privacy: Option<ServerPrivacyDialog>,
+    /// A rail folder's settings, while they're open.
+    pub folder_dialog: Option<FolderDialog>,
     /// Asks whether a channel dragged into a category takes its
     /// permissions, while it's open.
     pub move_sync: Option<MoveSync>,
@@ -223,7 +225,8 @@ pub struct AppState {
     /// The window's session is connected: Matrix's sync, or in a build
     /// without Matrix, Discord's connection, until the backend stops.
     pub online: bool,
-    pub notice: Option<String>,
+    /// What just happened; an error shows in a dialog, the rest in a banner.
+    pub notice: Option<StatusNotice>,
     /// Shared with the networks' lists they're shown from.
     pub rooms: Vec<Arc<ChatRoom>>,
     pub servers: Vec<Arc<ChatServer>>,

@@ -29,7 +29,6 @@ pub fn stickers(w: &Window, core: &ServerSettings, page: &StickersPage) -> El {
     let mut body = col()
         .w_full()
         .gap(20.0)
-        .child(form::title(look, tr("Stickers")))
         .child(form::note(
             look,
             tr(

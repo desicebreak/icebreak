@@ -4,8 +4,10 @@
 
 mod emoji;
 mod emoji_cache;
+mod gif_cache;
 mod gifs;
 mod grid;
+mod rows;
 mod sticker_cache;
 mod stickers;
 mod tools;
@@ -16,6 +18,7 @@ use width::panel_width;
 
 use icebreak_app_account::prelude::*;
 use icebreak_app_state::{Action, GifPicture, PickerAction};
+use icebreak_model::chat::HOLDS_EXPRESSIONS;
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, el, row, text};
@@ -29,9 +32,9 @@ use icebreak_rune_kit::{
 };
 
 pub(crate) const MODAL_H: f32 = 486.0;
-const MAX_KEPT_EMOJI: usize = 120;
-const MAX_SHOWN_GIFS: usize = 48;
-const MAX_SHOWN_STICKERS: usize = 60;
+/// How many of the emoji and stickers it doesn't hold anyway the picker has
+/// decoded before it lets go of those far from what it shows.
+const MAX_KEPT: usize = if HOLDS_EXPRESSIONS { 2000 } else { 400 };
 
 pub trait WindowPicker {
     /// Open the expression picker on `tab`, requesting the tab's data from core.
@@ -40,13 +43,12 @@ pub trait WindowPicker {
     fn switch_picker_tab(&mut self, tab: PickerTab);
     /// Close the expression picker and let go of fetched picker pictures.
     fn close_picker(&mut self);
-    /// A custom emoji's tile came on screen, which asks for its picture, or
-    /// left it. Past `MAX_KEPT_EMOJI`, the pictures out of sight go.
-    fn emoji_seen(&mut self, picture: &str, shown: bool);
     /// Insert `text` (a Unicode emoji or `:custom:` shortcode) into the composer.
     fn insert_emoji_text(&mut self, value: &str);
     /// Sync search inputs and ask the core for visible emoji, GIF, or sticker pictures.
     fn sync_picker(&mut self);
+    /// Searches ahead for the GIFs of the card the pointer has rested on.
+    fn sync_picker_ahead(&mut self, now: f64);
 }
 
 impl WindowPicker for Window {
@@ -66,9 +68,7 @@ impl WindowPicker for Window {
     }
 
     fn switch_picker_tab(&mut self, tab: PickerTab) {
-        emoji_cache::clear();
-        sticker_cache::clear();
-        self.picker.near_emoji.clear();
+        self.forget_lists();
         self.picker.hovered = None;
         self.picker.tones_open = false;
         self.picker.seen_sections.clear();
@@ -76,6 +76,7 @@ impl WindowPicker for Window {
         self.picker.tab = tab;
         match tab {
             PickerTab::Emoji => {
+                self.dispatch(Action::CacheEmojiPictures);
                 if self.picker.target != PickerTarget::Status {
                     self.dispatch(Action::Picker(PickerAction::AskTopEmojis));
                 }
@@ -113,8 +114,7 @@ impl WindowPicker for Window {
     }
 
     fn close_picker(&mut self) {
-        emoji_cache::clear();
-        sticker_cache::clear();
+        self.forget_lists();
         self.areas.servers.react_item = None;
         if !self.picker.open {
             return;
@@ -130,33 +130,8 @@ impl WindowPicker for Window {
         if self.client.state().stickers.open {
             self.dispatch(Action::Picker(PickerAction::CloseStickers));
         }
-        self.picker.near_emoji.clear();
-        if self.picker.loaded_emoji > 0 {
-            self.picker.loaded_emoji = 0;
+        if std::mem::take(&mut self.picker.loaded) > 0 {
             self.dispatch(Action::UnloadEmojiPictures);
-        }
-        self.picker.shown_gifs.clear();
-        self.picker.shown_stickers.clear();
-    }
-
-    fn emoji_seen(&mut self, picture: &str, shown: bool) {
-        let near = &mut self.picker.near_emoji;
-        if !shown {
-            if let Some(at) = near.iter().position(|url| url == picture) {
-                near.swap_remove(at);
-            }
-            return;
-        }
-        if !near.iter().any(|url| url == picture) {
-            near.push(picture.to_owned());
-        }
-        let urls = self.missing(std::iter::once(picture));
-        self.picker.loaded_emoji += urls.len();
-        self.load(urls);
-        if self.picker.loaded_emoji > MAX_KEPT_EMOJI {
-            let near = self.picker.near_emoji.clone();
-            self.picker.loaded_emoji = near.len();
-            self.dispatch(Action::KeepEmojiPictures(near));
         }
     }
 
@@ -172,15 +147,7 @@ impl WindowPicker for Window {
             self.close_picker();
             return;
         }
-        let cursor = self.composer.focus.min(self.composer.text.len());
-        let mut next = String::with_capacity(self.composer.text.len() + value.len() + 1);
-        next.push_str(&self.composer.text[..cursor]);
-        next.push_str(value);
-        let caret = next.len();
-        next.push_str(&self.composer.text[cursor..]);
-        self.composer.replace_text(next);
-        self.composer.anchor = caret;
-        self.composer.focus = caret;
+        insert(&mut self.composer, value);
     }
 
     fn sync_picker(&mut self) {
@@ -188,8 +155,10 @@ impl WindowPicker for Window {
             return;
         }
         match self.picker.tab {
-            // Its tiles ask for their own pictures as they show.
-            PickerTab::Emoji => {}
+            PickerTab::Emoji => {
+                let near = emoji::near(self);
+                self.load_near(near);
+            }
             PickerTab::Gifs => {
                 if self.picker.gif_query.text != self.picker.told_gif_query {
                     let next = self.picker.gif_query.text.clone();
@@ -197,20 +166,9 @@ impl WindowPicker for Window {
                     self.client
                         .dispatch(Action::Picker(PickerAction::SearchGifs(next)));
                 }
-                let sizes = gifs::sizes(self);
-                if !gifs::matches_shown(
-                    self.client.state(),
-                    sizes,
-                    MAX_SHOWN_GIFS,
-                    &self.picker.shown_gifs,
-                ) {
-                    let shown = gifs::wanted_pictures(self.client.state(), sizes, MAX_SHOWN_GIFS);
-                    self.picker.shown_gifs.clone_from(&shown);
+                if let Some((shown, near_end)) = gifs::near(self) {
                     self.client
-                        .dispatch(Action::Picker(PickerAction::GifsShown {
-                            shown,
-                            near_end: false,
-                        }));
+                        .dispatch(Action::Picker(PickerAction::GifsShown { shown, near_end }));
                 }
             }
             PickerTab::Stickers => {
@@ -220,21 +178,52 @@ impl WindowPicker for Window {
                     self.client
                         .dispatch(Action::Picker(PickerAction::SearchStickers(next)));
                 }
-                let nitro = self.client.app.discord_nitro();
-                if !stickers::matches_shown(
-                    self.client.state(),
-                    nitro,
-                    MAX_SHOWN_STICKERS,
-                    &self.picker.shown_stickers,
-                ) {
-                    let shown =
-                        stickers::wanted_pictures(self.client.state(), nitro, MAX_SHOWN_STICKERS);
-                    self.picker.shown_stickers.clone_from(&shown);
-                    self.client
-                        .dispatch(Action::Picker(PickerAction::StickersShown(shown)));
-                }
+                let near = stickers::near(self);
+                self.load_near(near);
             }
         }
+    }
+
+    fn sync_picker_ahead(&mut self, now: f64) {
+        if let Some(query) = gifs::rested(self, now) {
+            self.dispatch(Action::Picker(PickerAction::AheadGifs(query)));
+        }
+    }
+}
+
+trait PickerPictures {
+    /// Asks for the emoji or stickers `near` what's shown, the ones on screen
+    /// first, and lets go of the rest once there are many.
+    fn load_near(&mut self, near: Option<Vec<String>>);
+    /// The lists shown are another tab's, or none.
+    fn forget_lists(&mut self);
+}
+
+impl PickerPictures for Window {
+    fn load_near(&mut self, near: Option<Vec<String>>) {
+        let Some(near) = near else {
+            return;
+        };
+        // Those on their way are asked for again, to come before what the
+        // last place asked for; one that can't be had isn't.
+        let absent = &self.client.app.absent_pictures;
+        let wanted = near.iter().filter(|url| !absent.contains(*url));
+        let wanted: Vec<String> = wanted.cloned().collect();
+        self.picker.loaded += self.missing(wanted.iter().map(String::as_str)).len();
+        self.dispatch(Action::LoadPicturesFirst(wanted));
+        if self.picker.loaded > MAX_KEPT {
+            self.picker.loaded = near.len();
+            self.dispatch(Action::KeepEmojiPictures(near));
+        }
+    }
+
+    fn forget_lists(&mut self) {
+        emoji_cache::clear();
+        gif_cache::clear();
+        sticker_cache::clear();
+        self.picker.rows = 0..0;
+        self.picker.asked = None;
+        self.picker.resting = None;
     }
 }
 
@@ -271,7 +260,8 @@ pub fn modal(w: &Window) -> El {
         tab == PickerTab::Emoji,
         PickerTab::Emoji,
     ));
-    let anchored = composer && !w.compact() && w.picker.composer_bounds.is_some();
+    let anchor = width::anchor(w);
+    let anchored = anchor.is_some();
     let mut header = row()
         .w_full()
         .h(if anchored { 59. } else { 56. })
@@ -298,10 +288,6 @@ pub fn modal(w: &Window) -> El {
         PickerTab::Stickers => stickers::view(w),
     };
 
-    let anchor = w
-        .picker
-        .composer_bounds
-        .filter(|_| !w.compact() && w.picker.target == PickerTarget::Composer);
     let width = panel_width(w);
     let height = panel_height(w, if composer { MODAL_H } else { 432. });
     let card = col()
@@ -431,20 +417,11 @@ pub(crate) fn search(w: &Window, field: El) -> El {
         .child(field.grow(1.).min_w(0.).h(38.))
 }
 
+/// The picture of a card on the GIFs' home, filling it.
 pub(super) fn gif_pic(state: &icebreak_app_state::AppState, url: &str) -> Option<El> {
-    match state.gifs.pictures.get(url).map(|p| &p.picture) {
-        Some(GifPicture::Shown(picture)) => {
-            let fit = if state.gifs.view == icebreak_app_state::GifView::Home {
-                rune::SurfaceFit::Fill
-            } else {
-                rune::SurfaceFit::Fit
-            };
-            icebreak_rune_kit::pictures::image_kind(
-                picture,
-                fit,
-                icebreak_rune_kit::pictures::Kind::Gif,
-            )
-        }
+    use icebreak_rune_kit::pictures::{Kind, image_kind};
+    match &state.gifs.pictures.get(url)?.picture {
+        GifPicture::Shown(picture) => image_kind(picture, rune::SurfaceFit::Fill, Kind::Gif),
         _ => None,
     }
 }
@@ -468,6 +445,19 @@ pub(super) fn placeholder_box(
                 .color(look.muted)
                 .truncate(),
         )
+}
+
+/// Puts `value` in `field` where its cursor is, and the cursor after it.
+fn insert(field: &mut TextEdit, value: &str) {
+    let cursor = field.focus.min(field.text.len());
+    let mut next = String::with_capacity(field.text.len() + value.len() + 1);
+    next.push_str(&field.text[..cursor]);
+    next.push_str(value);
+    let caret = next.len();
+    next.push_str(&field.text[cursor..]);
+    field.replace_text(next);
+    field.anchor = caret;
+    field.focus = caret;
 }
 
 pub trait WindowPicker2 {
@@ -500,6 +490,13 @@ impl WindowPicker2 for Window {
                 self.insert_emoji_text(&self.client.app.composer_text(key));
                 if !keep_open {
                     tx.focus_when_shown("composer", false);
+                }
+            }
+            PickerTarget::Aside => {
+                let text = self.client.app.composer_text(key);
+                insert(&mut self.threads_ui.aside_composer, &text);
+                if !keep_open {
+                    tx.focus_when_shown("aside/composer", false);
                 }
             }
             PickerTarget::React(item) => {

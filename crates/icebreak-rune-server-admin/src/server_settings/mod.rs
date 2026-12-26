@@ -144,6 +144,7 @@ pub fn view(w: &Window, core: &ServerSettings) -> El {
         icebreak_rune_kit::mobile::sections(
             w,
             "server-settings",
+            tr("Server Settings"),
             nav(w, core),
             right,
             w.mobile.detail,

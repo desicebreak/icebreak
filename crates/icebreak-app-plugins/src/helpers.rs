@@ -97,7 +97,7 @@ impl PluginsHelpers for Application {
             Ok(false) => return Vec::new(),
             Ok(true) => {}
             Err(error) => {
-                self.state.notice = Some(format!(
+                self.state.show_error(format!(
                     "Where {plugin} runs changed, and couldn't be written down, so it lasts until Icebreak closes: {error:#}"
                 ));
             }
@@ -137,7 +137,7 @@ impl PluginsHelpers for Application {
             None => return vec![],
         };
         if let Err(error) = result {
-            self.state.notice = Some(format!(
+            self.state.show_error(format!(
                 "Couldn't {} {plugin}: {error}",
                 if enabled { "enable" } else { "disable" }
             ));
@@ -169,7 +169,8 @@ impl PluginsHelpers for Application {
         let pattern = match icebreak_plugin_api::capability::HostPattern::parse(host) {
             Ok(pattern) => pattern,
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't answer about {host}: {error}"));
+                self.state
+                    .show_error(format!("Couldn't answer about {host}: {error}"));
                 return self.close_consent();
             }
         };
@@ -181,7 +182,8 @@ impl PluginsHelpers for Application {
         if let Some(plugins) = self.state.plugins.as_ref()
             && let Err(error) = plugins.answer_consent(plugin, &pattern, allow, lasts)
         {
-            self.state.notice = Some(format!("Couldn't answer about {host}: {error:#}"));
+            self.state
+                .show_error(format!("Couldn't answer about {host}: {error:#}"));
         }
         self.close_consent()
     }
@@ -199,7 +201,7 @@ impl PluginsHelpers for Application {
         if let Some(plugins) = self.state.plugins.as_mut()
             && let Err(reason) = plugins.run_command(&plugin, invocation)
         {
-            self.state.notice = Some(reason);
+            self.state.show_error(reason);
         }
         vec![]
     }

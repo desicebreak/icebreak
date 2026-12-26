@@ -4,12 +4,14 @@
 use icebreak_app_state::{Action, DmScreen, Navigation, OverlayAction, SavedAction};
 use icebreak_model::chat::MentionsQuery;
 use icebreak_rune_kit::icons;
+use icebreak_rune_kit::ui::friends::FriendTab;
 use icebreak_text::i18n::tr;
 use rune::{El, col, el, row, text};
 
 pub use icebreak_rune_kit::ui::inbox::InboxTab;
 use icebreak_rune_kit::widgets::{Kind, line, small_button};
 use icebreak_rune_kit::{
+    found,
     look::type_,
     segments::{self, Segment},
     window::Window,
@@ -196,49 +198,25 @@ fn mentions_body(w: &Window) -> El {
         return list.child(super::chrome::unreads::made_it_through(w));
     }
 
+    let places = found::Places::of(state);
     for (room_id, msg) in state.recent_mentions.iter() {
-        let rname = state
-            .rooms
-            .iter()
-            .find(|r| &r.id == room_id)
-            .map(|r| r.name.as_str())
-            .unwrap_or("channel");
+        let key = format!("inbox/mention/{room_id}/{}", msg.item);
         let rid = room_id.clone();
         let item = msg.item.clone();
         list = list.child(
             col()
-                .key(format!("inbox/mention/{room_id}/{}", msg.item))
+                .key(key.clone())
                 .role("button")
                 .label(&msg.author)
                 .focusable(true)
                 .w_full()
                 .padding(10.0)
-                .gap(4.0)
+                .gap(8.0)
                 .radius(8.0)
                 .fill(look.chat)
                 .hover(look.hover)
-                .child(
-                    row()
-                        .w_full()
-                        .gap(6.0)
-                        .child(
-                            text(msg.author.clone())
-                                .font(type_::HEADING)
-                                .color(look.text),
-                        )
-                        .child(
-                            text(format!("#{rname}"))
-                                .font(type_::SMALL)
-                                .color(look.muted)
-                                .truncate(),
-                        ),
-                )
-                .child(
-                    text(msg.body.clone())
-                        .font(type_::ROW)
-                        .color(look.secondary)
-                        .wrap(),
-                )
+                .children(places.heading(w, room_id))
+                .child(found::message(w, format!("{key}/body"), room_id, msg, None))
                 .on_press(move |w: &mut Window| {
                     w.dispatch(Action::JumpInRoom {
                         room: rid.clone(),
@@ -315,7 +293,7 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
             );
         }
     }
-    let waiting = icebreak_rune_people::requests::waiting(w.client.state()) as u64;
+    let waiting = icebreak_rune_people::pending::incoming(w.client.state());
     let mut friends = row()
         .key("inbox/friend-requests")
         .role("button")
@@ -328,8 +306,9 @@ fn head_buttons(w: &Window, tab: InboxTab) -> El {
         .hover(look.hover)
         .on_press(|w: &mut Window| {
             w.close_inbox();
+            w.friends.tab = FriendTab::Pending;
             w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
-                DmScreen::Requests,
+                DmScreen::Friends,
             )));
         })
         .child(rune::icon(&icons::USERS, 16.0).color(look.secondary));

@@ -82,6 +82,7 @@ mod saved_messages;
 mod send;
 mod send_sound;
 mod start;
+mod steady;
 mod top_emojis;
 
 pub use member_presence::*;
@@ -92,6 +93,8 @@ pub use send_sound::*;
 pub struct Person {
     pub id: String,
     pub name: String,
+    /// Such as `ann`.
+    pub username: Option<String>,
     pub avatar: String,
     /// A Discord friend, rather than someone known from a server or a message.
     pub friend: bool,

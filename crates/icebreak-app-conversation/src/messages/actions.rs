@@ -407,7 +407,7 @@ impl MessagesActions for Application {
         forwarding.note = note;
         forwarding.error = None;
         if self.state.preview {
-            self.state.notice = Some("Message forwarded.".into());
+            self.state.show_news("Message forwarded.");
         } else {
             self.forwards.push(ForwardSent {
                 request,
@@ -459,11 +459,11 @@ impl MessagesActions for Application {
         };
         let (unsent, unforwarded) = (places(&notes_unsent), places(&failed));
         if let Some((_, why)) = notes_unsent.first() {
-            self.state.notice = Some(format!(
+            self.state.show_error(format!(
                 "Forwarded, but the message you added didn't go to {unsent}: {why}"
             ));
         } else if failed.is_empty() {
-            self.state.notice = Some("Message forwarded.".into());
+            self.state.show_news("Message forwarded.");
         }
         let Some((_, why)) = failed.first() else {
             return;

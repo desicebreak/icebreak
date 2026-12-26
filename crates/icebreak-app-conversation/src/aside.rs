@@ -77,11 +77,14 @@ impl AsideActions for Application {
             .iter()
             .find(|listed| listed.id == room)
             .and_then(|listed| listed.last_read.clone());
-        self.state.aside = Some(Aside {
+        let before = self.state.aside.replace(Aside {
             room: room.clone(),
             seen,
             ..Default::default()
         });
+        if let Some(before) = before {
+            self.images_ahead.close(&before.room);
+        }
         self.aside_visible.clear();
         self.aside_latest_visible = None;
         vec![Effect::Backend(Command::Room(RoomCommand::Aside(Some(
@@ -157,9 +160,10 @@ impl AsideActions for Application {
         self.pending_aside = None;
         // A new thread's first message stays in its composer.
         self.first_message = None;
-        if self.state.aside.take().is_none() {
+        let Some(aside) = self.state.aside.take() else {
             return vec![];
-        }
+        };
+        self.images_ahead.close(&aside.room);
         self.let_go_unread();
         self.aside_visible.clear();
         self.aside_latest_visible = None;

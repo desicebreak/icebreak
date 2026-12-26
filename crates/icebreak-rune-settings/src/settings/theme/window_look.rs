@@ -11,12 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use super::super::{
     catalog::{Card, Key},
-    form,
+    dropdown, form,
     picking::{self, Purpose},
 };
 use icebreak_rune_kit::{
     look::type_,
-    segments::{self, Segment},
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -139,21 +138,43 @@ fn icon_grid(w: &Window, target: IconTarget, chosen: &IconChoice) -> El {
     let prefix = format!("settings/{}-icon", target_key(target));
     let custom = *chosen == IconChoice::Custom;
     let own = if custom {
-        "Custom image"
+        tr("Custom image")
     } else {
-        "Upload image…"
+        tr("Upload image…")
     };
-    let icons = BUILT_IN.iter().map(|preset| {
-        let on = *chosen == icon_of(preset.id);
-        Segment::new(format!("{prefix}/{}", preset.id), preset.name, on)
-    });
-    let own = Segment::new(format!("{prefix}/custom"), own, custom);
-    let grid = segments::bar(&w.look, icons.chain([own]), move |w, at| {
-        match BUILT_IN.get(at) {
+    let (list, id) = match target {
+        IconTarget::Application => ("app-icon", "settings/app-icon/choice"),
+        IconTarget::Tray => ("tray-icon", "settings/tray-icon/choice"),
+    };
+    let current = if custom {
+        Some(BUILT_IN.len())
+    } else {
+        BUILT_IN
+            .iter()
+            .position(|preset| *chosen == icon_of(preset.id))
+    };
+    let items = BUILT_IN
+        .iter()
+        .map(|preset| dropdown::Item {
+            key: format!("{prefix}/{}", preset.id),
+            name: preset.name,
+        })
+        .chain([dropdown::Item {
+            key: format!("{prefix}/custom"),
+            name: own,
+        }]);
+    let grid = dropdown::view(
+        w,
+        id,
+        list,
+        items,
+        current,
+        "",
+        move |w, at, _| match BUILT_IN.get(at) {
             Some(preset) => choose_icon(w, target, icon_of(preset.id)),
             None => pick_icon(w, target),
-        }
-    });
+        },
+    );
     let mut out = col().w_full().gap(8.0).child(grid);
     if custom {
         out = out.child(row().child(small_button(
@@ -316,7 +337,7 @@ fn see_through_card(w: &Window) -> El {
             Look::Blurred => tr("blurred"),
             Look::Frosted => tr("frosted glass"),
         };
-        below = below.child(form::note(
+        below = below.child(form::note_flush(
             w,
             if window.amount == 0 {
                 tr("This theme keeps the window solid. Choose My own to set your own.").to_owned()
@@ -330,18 +351,24 @@ fn see_through_card(w: &Window) -> El {
         return see_through_rows(w, below);
     }
     if see.follow_theme {
-        below = below.child(form::note(
+        below = below.child(form::note_flush(
             w,
             tr("This theme doesn't set a window look, so yours shows."),
         ));
     }
     below = below
-        .child(percent(w, "settings/see-through/amount", tr("See-through"), see.amount, |see, at| {
-            see.amount = at;
-        }))
-        .child(form::note(
+        .child(percent(
             w,
-            tr("How much of your desktop shows through the window's background. Text, menus and popouts stay solid. 0% is the solid window."),
+            "settings/see-through/amount",
+            tr("See-through"),
+            see.amount,
+            |see, at| {
+                see.amount = at;
+            },
+        ))
+        .child(form::note_flush(
+            w,
+            tr("Text, menus and popouts stay solid. 0% is the solid window."),
         ));
     if see.amount == 0 {
         return see_through_rows(w, below);
@@ -359,7 +386,7 @@ fn see_through_card(w: &Window) -> El {
         |w, at| change(w, |see| see.look = Look::ALL[at]),
     ));
     if see.look.blurs() {
-        below = below.child(form::note(
+        below = below.child(form::note_flush(
             w,
             if w.around.blur_supported() {
                 tr("Your system blurs what's behind the window, as strongly as it blurs its own.")
@@ -385,7 +412,7 @@ fn see_through_card(w: &Window) -> El {
             .child(percent(w, "settings/see-through/frost", tr("Frost"), see.tint, |see, at| {
                 see.tint = at;
             }))
-            .child(form::note(w, tr("The frost's light wash over the blur.")))
+            .child(form::note_flush(w, tr("The frost's light wash over the blur.")))
             .child(glass_switch(
                 w,
                 "edges",

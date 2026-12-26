@@ -315,12 +315,19 @@ impl Discord {
             return;
         }
         let (reply, arrived) = oneshot::channel();
+        let (asked, started) = (unknown.len(), std::time::Instant::now());
         let _ = self.requests.send(Request::Members {
             guild: guild.into(),
             users: unknown.into_iter().collect(),
             reply: Some(reply),
         });
-        let _ = tokio::time::timeout(SEARCH_TIMEOUT, arrived).await;
+        let answer = tokio::time::timeout(SEARCH_TIMEOUT, arrived).await;
+        tracing::debug!(
+            asked,
+            found = ?answer.map(|found| found.map_or(0, |found| found.len())),
+            ms = started.elapsed().as_millis(),
+            "asked Discord for members"
+        );
     }
 
     /// The threads of a page Discord gave, this account's thread members

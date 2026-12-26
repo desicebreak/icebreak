@@ -360,9 +360,7 @@ fn card(
         start: activity
             .and_then(|activity| activity.start)
             .map(|ms| ms / 1000),
-        icon: activity
-            .and_then(|a| a.small_image.as_ref().or(a.large_image.as_ref()))
-            .cloned(),
+        icon: activity.and_then(mark).map(Into::into),
         decoration: first.decoration.clone(),
         face: Someone {
             id: first.id.clone(),
@@ -371,6 +369,19 @@ fn card(
         },
         presence: first.presence,
         rows,
+    }
+}
+
+/// The picture that says which app it is: a game's own. For music and shows
+/// that's the cover, so theirs is the service's small mark.
+fn mark(activity: &Activity) -> Option<&str> {
+    let (small, large) = (
+        activity.small_image.as_deref(),
+        activity.large_image.as_deref(),
+    );
+    match activity.kind {
+        ActivityKind::Listening | ActivityKind::Watching => small.or(large),
+        _ => large.or(small),
     }
 }
 
@@ -402,9 +413,9 @@ fn detail_row(activity: &Activity) -> CardRow {
             str::to_owned,
         ),
         icon: activity
-            .small_image
+            .large_image
             .as_deref()
-            .or(activity.large_image.as_deref())
+            .or(activity.small_image.as_deref())
             .map(str::to_owned),
         named: activity.name.to_string(),
         start: activity.start.map(|ms| ms / 1000),

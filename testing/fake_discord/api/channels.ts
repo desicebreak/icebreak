@@ -45,18 +45,19 @@ export async function channelRoutes(req: Request, path: string, origin: string, 
     const known = guildChannels();
     const parent = body.parent_id ?? null;
     const invalid =
-      typeof body.name !== "string" || body.name.length < 1 || body.name.length > 100 || ![0, 2, 4].includes(type) ||
+      typeof body.name !== "string" || body.name.length < 1 || body.name.length > 100 || ![0, 2, 4, 5, 13, 15].includes(type) ||
       (parent !== null && (type === 4 || !known.some((channel) => channel.id === parent && channel.type === 4))) ||
       (body.topic != null && String(body.topic).length > 4096) ||
       (body.rate_limit_per_user != null && !(body.rate_limit_per_user >= 0 && body.rate_limit_per_user <= 21600));
     if (invalid) return json({ message: "Invalid Form Body", code: 50035 }, 400);
     const id = nextId(Date.now());
     // Discord makes text channel names lower case, with dashes for spaces.
-    const name = type === 0 ? body.name.trim().toLowerCase().replace(/\s+/g, "-") : body.name.trim();
+    const reads = [0, 5, 15].includes(type);
+    const name = reads ? body.name.trim().toLowerCase().replace(/\s+/g, "-") : body.name.trim();
     const siblings = known.filter((channel) => channel.parent_id === parent && (channel.type === 4) === (type === 4));
     const channel = guildChannel(id, name, type, body.position ?? siblings.length, parent);
     channel.permission_overwrites = body.permission_overwrites ?? [];
-    if (type === 0) {
+    if (reads) {
       messages.set(id, []);
       Object.assign(channel, { topic: body.topic ?? null, nsfw: body.nsfw === true, rate_limit_per_user: body.rate_limit_per_user ?? 0 });
     }

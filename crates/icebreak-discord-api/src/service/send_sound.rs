@@ -69,8 +69,7 @@ impl Discord {
     /// A sound's file, MP3 or Ogg, at once rather than behind the pictures
     /// queued: it plays as soon as it's here.
     pub async fn sound_file(&self, id: &str) -> Result<Vec<u8>> {
-        self.api
-            .download_now(&soundboard::file(id), SOUND_FILE_LIMIT)
+        self.download_wanted(&soundboard::file(id), SOUND_FILE_LIMIT)
             .await
     }
 }
@@ -125,6 +124,7 @@ pub(super) fn find_people(snapshot: &Snapshot, names: &Names, query: &str) -> Ve
     let person = |id: &String, friend: bool| Person {
         id: id.clone(),
         name: names.user_name(id).unwrap_or("Discord user").to_owned(),
+        username: names.username(id).map(str::to_owned),
         avatar: names.avatar(None, id),
         friend,
     };
@@ -135,7 +135,10 @@ pub(super) fn find_people(snapshot: &Snapshot, names: &Names, query: &str) -> Ve
         .filter_map(|id| {
             let name = names.user_name(id).unwrap_or("Discord user").to_lowercase();
             (name.starts_with(&lower)
-                || name.split_whitespace().any(|word| word.starts_with(&lower)))
+                || name.split_whitespace().any(|word| word.starts_with(&lower))
+                || names
+                    .username(id)
+                    .is_some_and(|username| username.starts_with(&lower)))
             .then_some((name, id))
         })
         .collect();

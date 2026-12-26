@@ -92,7 +92,7 @@ pub fn control(look: &Look, key: impl Into<String>, label: &str, on: bool, press
         );
     if let Some(press) = press {
         button = button
-            .hover(ground.mix(look.text, 0.08))
+            .hover(look.lift(ground))
             .on_press(move |w: &mut Window| press(w));
     }
     button

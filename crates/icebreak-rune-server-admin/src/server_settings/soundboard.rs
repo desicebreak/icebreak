@@ -42,12 +42,15 @@ pub fn soundboard(w: &Window, core: &ServerSettings, page: &SoundboardPage) -> E
     let rules = w.client.app.expression_rules(&core.server);
     let can_upload = (rules.manage || rules.create) && !page.full();
 
-    let mut header = row()
-        .w_full()
-        .items_center()
-        .gap(12.0)
-        .child(form::title(look, tr("Soundboard")))
-        .child(el().grow(1.0));
+    let mut header =
+        row()
+            .w_full()
+            .items_center()
+            .gap(16.0)
+            .child(el().grow(1.0).min_w(0.0).child(form::note(
+                look,
+                tr("Upload custom sound reactions that anyone in this server can use."),
+            )));
     if can_upload {
         header = header.child(small_button(
             look,
@@ -62,24 +65,14 @@ pub fn soundboard(w: &Window, core: &ServerSettings, page: &SoundboardPage) -> E
         ));
     }
 
-    let mut body = col().w_full().gap(20.0).child(header).child(form::note(
-        look,
-        "Upload custom sound reactions that anyone in this server can use. Nitro members will be able to access these sounds in any server on Discord.",
-    ));
+    let mut body = col().w_full().gap(20.0).child(header);
 
     if page.sounds.is_empty() {
-        body = body.child(
-            col()
-                .w_full()
-                .gap(4.0)
-                .padding(12.0)
-                .child(text(tr("No Sounds")).font(type_::NAME).color(look.text))
-                .child(
-                    text(tr("Get the party started by uploading a sound"))
-                        .font(type_::ROW)
-                        .color(look.muted),
-                ),
-        );
+        body = body.child(super::moderation::empty(
+            look,
+            tr("No Sounds"),
+            tr("Get the party started by uploading a sound"),
+        ));
     } else {
         body = body.child(
             text(slots_left(

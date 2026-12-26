@@ -263,7 +263,7 @@ impl HeaderActions for Application {
                     picker.adding = false;
                     picker.error = Some(error);
                 }
-                None => self.state.notice = Some(error),
+                None => self.state.show_error(error),
             },
         }
     }
@@ -373,7 +373,7 @@ impl HeaderActions for Application {
                     edit.saving = false;
                     edit.error = Some(error);
                 }
-                None => self.state.notice = Some(error),
+                None => self.state.show_error(error),
             },
         }
     }

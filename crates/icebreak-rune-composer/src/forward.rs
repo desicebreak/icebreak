@@ -85,6 +85,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
         .gap(10.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(text(tr("Forward To")).font(type_::TITLE).color(look.text))
         .child(
             text(heading_words(forwarding))
@@ -123,7 +124,7 @@ pub fn view(w: &Window, forwarding: &Forwarding) -> El {
         );
     }
     if let Some(error) = &forwarding.error {
-        modal = modal.child(text(error).font(type_::SMALL).color(look.danger).wrap());
+        modal = modal.child(icebreak_rune_kit::form::error(look, error));
     }
     modal = modal
         .child(

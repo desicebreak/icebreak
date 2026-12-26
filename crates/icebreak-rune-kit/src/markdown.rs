@@ -19,6 +19,7 @@ use icebreak_text::{
 };
 use rune::{Color, El, memo};
 
+use crate::look::bits;
 use crate::pictures;
 use crate::rich_text::{Ctx, draw};
 use crate::window::Window;
@@ -42,6 +43,7 @@ pub fn view(w: &Window, message: &ChatMessage, markup: Markup, ink: Color) -> El
             emoji: &message.emoji,
             ink,
             extras,
+            edited: message.edited,
         };
         draw(w, &ctx, &rich)
     };
@@ -49,12 +51,12 @@ pub fn view(w: &Window, message: &ChatMessage, markup: Markup, ink: Color) -> El
         message.item.as_str(),
         (
             &message.body,
-            message.deleted,
+            (message.deleted, message.edited),
             message.formatted,
             markup,
             extras,
             revealed_stamp(w, &message.item, &message.body, markup),
-            w.look.size,
+            (w.look.stamp(), bits(ink)),
             crate::code::stamp(w, &message.body),
             mentions_stamp(&message.mentions),
             emoji_stamp(w, &message.emoji),
@@ -174,6 +176,7 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
             extras,
             revealed_stamp(w, &key, value, Markup::ChatMarkdown),
             crate::code::stamp(w, value),
+            w.look.stamp(),
         ),
         || {
             let rich = discord_markdown::parse(
@@ -193,8 +196,41 @@ pub fn field(w: &Window, key: String, value: &str) -> El {
                 emoji: &[],
                 ink: w.look.text,
                 extras,
+                edited: false,
             };
             draw(w, &ctx, &rich)
+        },
+    )
+}
+
+/// A message's text in a list outside its conversation, under the list's own
+/// `key`: a spoiler opened there stays shut in the timeline.
+pub fn found(w: &Window, key: String, markup: Markup, message: &ChatMessage) -> El {
+    let extras = extras(w);
+    let body = &message.body;
+    memo(
+        key.as_str(),
+        (
+            body,
+            (message.formatted, message.edited),
+            revealed_stamp(w, &key, body, markup),
+            w.look.stamp(),
+            crate::code::stamp(w, body),
+            mentions_stamp(&message.mentions),
+            emoji_stamp(w, &message.emoji),
+        ),
+        || {
+            let ctx = Ctx {
+                item: &key,
+                src: body,
+                marks: &message.marks,
+                mentions: &message.mentions,
+                emoji: &message.emoji,
+                ink: w.look.text,
+                extras,
+                edited: message.edited,
+            };
+            draw(w, &ctx, &parse(message, markup, extras))
         },
     )
 }

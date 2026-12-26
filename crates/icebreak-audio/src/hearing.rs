@@ -117,8 +117,8 @@ impl Listener for Hearing {
         if self.deafened.load(Ordering::Relaxed) {
             return;
         }
-        let output = self.output.lock().unwrap();
-        let Some(output) = output.as_ref() else {
+        let mut speakers = self.output.lock().unwrap();
+        let Some(output) = speakers.as_ref() else {
             return;
         };
         let version = crate::volume::version();
@@ -154,8 +154,11 @@ impl Listener for Hearing {
             Ok(()) => {}
             Err(TrySendError::Full(frame)) => recycle(frame),
             Err(TrySendError::Disconnected(frame)) => {
+                // Said once: until there are speakers again, there's nothing
+                // to mix for.
                 tracing::warn!("Discord speakers stopped");
                 recycle(frame);
+                *speakers = None;
             }
         }
     }

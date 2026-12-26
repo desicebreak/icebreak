@@ -115,16 +115,27 @@ Icebreak follows the rules Discord documents for every client:
   Avatars, server icons, banners, emoji and stickers have eight turns of
   their own, apart from previews and files, so neither waits behind the
   other. Their newest batch goes first, in its order: rows on screen now
-  come before rows scrolled past, and opening the emoji picker queues its
-  pictures in the picker's order instead of asking for hundreds at once.
-  A start fetches the sticker picker's pictures ahead into the disk cache,
-  which decodes none of them and holds none.
+  come before rows scrolled past. A start queues every custom emoji and
+  sticker behind them all: a desktop decodes and holds them
+  (`MediaCommand::WarmPictures`), a phone only keeps them on disk
+  (`PrefetchPictures`). A tile that shows one before its turn moves it ahead.
   One kept on disk shows without waiting for a turn. A file someone asked
   for, such as the image the viewer shows or one they save or copy, skips
   the queue. A
-  download that gets nothing from Discord for 20 seconds gives up, so a
-  connection lost to a network change or sleep doesn't hold the queue; while
+  download that gets nothing from Discord for 20 seconds gives up its turn, so
+  a connection lost to a network change or sleep doesn't hold the queue; while
   requests wait, an HTTP/2 ping that goes unanswered closes that connection.
+- A dropped connection is never an error to a person. A picture on screen or
+  in the viewer, a video, a sound, a voice message and a save are asked for
+  again until they come or nothing wants them any more
+  (`icebreak-discord-api/src/service/steady.rs`), after 0.1 s at first and 10 s
+  at most (`icebreak_model::retry`, which Matrix's and Fluxer's downloads
+  follow too). Videos and saves go on from where they stopped. An attached
+  file's address that Discord refuses, as once its signature runs out, is
+  signed again (`POST /attachments/refresh-urls`). The viewer takes the file
+  itself where the media proxy can't make the size it asks for, and what the
+  timeline shows where Discord has neither. What's left to fail is a file
+  Discord no longer has or one Icebreak can't read, and the log says which.
 
 ## Why not an existing bridge
 

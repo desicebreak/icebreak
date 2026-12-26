@@ -8,11 +8,11 @@ use icebreak_app_state::{
     Action, PersonAsk, PlaceAction, ProfileEditor, ProfileText, SettingsAction,
 };
 use icebreak_protocol::chat::{ProfilePicture, service_name};
-use icebreak_rune_kit::{icons, services};
+use icebreak_rune_kit::{services, status_text};
 use icebreak_text::i18n::{self, tr};
 use rune::{El, ScrollSpec, col, el, row, text, text_input};
 
-use super::{EditorUi, Pop, core, form, styles, tags::tag_picker, too_long};
+use super::{EditorUi, actions::own_actions, core, form, styles, tags::tag_picker, too_long};
 use icebreak_rune_kit::{
     form as kit_form,
     look::{Look, rgb, type_},
@@ -160,12 +160,21 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
     let mut top = col().w_full().child(banner);
     let mut beside = row().w_full().px(18.0).gap(12.0).items_end().child(avatar);
     if main {
+        let status = w.client.state().discord().custom_status.as_ref();
+        let said = status.and_then(status_text::own);
+        let label = if said.is_some() {
+            tr("Change custom status")
+        } else {
+            tr("Set a custom status")
+        };
         beside = beside.child(
             row()
                 .key("profile-editor/status")
                 .role("button")
-                .label(tr("Set a custom status"))
+                .label(label)
                 .focusable(true)
+                .shrink()
+                .min_w(0.0)
                 .px(12.0)
                 .py(6.0)
                 .mb(10.0)
@@ -175,11 +184,10 @@ fn top(w: &Window, core: &ProfileEditor) -> El {
                 .on_press(|w: &mut Window| {
                     w.dispatch(Action::Settings(SettingsAction::OpenStatusEditor));
                 })
-                .child(
-                    text(tr("Set a custom status"))
-                        .font(type_::ROW)
-                        .color(look.secondary),
-                ),
+                .child(match said {
+                    Some(said) => status_text::two_lines(w, &said, look.text, type_::ROW),
+                    None => text(label).font(type_::ROW).color(look.secondary),
+                }),
         );
     } else {
         beside = beside.child(
@@ -255,65 +263,6 @@ fn names(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El {
         names = names.child(tag_picker(w, core, ui));
     }
     names
-}
-
-/// The card's own actions: Message (which isn't on one's own card), the
-/// shop and More.
-fn own_actions(w: &Window, ui: &EditorUi) -> El {
-    let look = &w.look;
-    let id = w.client.state().discord().user.clone().unwrap_or_default();
-    let mut more = col().gap(4.0).child(small_button(
-        look,
-        "profile-editor/more",
-        "…",
-        Kind::Plain,
-        |w| {
-            let ui = &mut w.areas.profile.editor;
-            ui.pop = (ui.pop != Some(Pop::More)).then_some(Pop::More);
-        },
-    ));
-    if ui.pop == Some(Pop::More) {
-        more = more.child(
-            row()
-                .key("profile-editor/copy-id")
-                .role("button")
-                .label(tr("Copy User ID"))
-                .focusable(true)
-                .w(170.0)
-                .h(34.0)
-                .px(10.0)
-                .items_center()
-                .radius(6.0)
-                .fill(look.sidebar)
-                .hover(look.hover)
-                .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
-                    w.areas.profile.editor.pop = None;
-                    tx.copy(&id);
-                })
-                .child(text(tr("Copy User ID")).font(type_::ROW).color(look.text)),
-        );
-    }
-    row()
-        .gap(8.0)
-        .items_start()
-        .child(
-            row()
-                .key("profile-editor/message")
-                .h(30.0)
-                .px(10.0)
-                .center()
-                .radius(6.0)
-                .fill(look.raised.alpha(0.5))
-                .child(text(tr("Message")).font(type_::SMALL).color(look.muted)),
-        )
-        .child(link_with(
-            look,
-            "profile-editor/shop",
-            tr("Shop"),
-            SHOP,
-            icons::draw(&icons::SHOP, 18.0, look.accent),
-        ))
-        .child(more)
 }
 
 /// The bio in its field, with what's left of Discord's limit.
@@ -568,7 +517,7 @@ pub(super) fn view(w: &Window) -> Option<El> {
     if let Some(bar) = form::bar(w, "profile-editor/bar") {
         middle = middle.child(bar);
     }
-    let mut card = row().w_full().h(640.0).radius(16.0).fill(look.chat);
+    let mut card = row().w_full().h(640.0).clip_rounded(16.0).fill(look.chat);
     if main && ui.side {
         card = card.child(styles::column(w, core));
     }

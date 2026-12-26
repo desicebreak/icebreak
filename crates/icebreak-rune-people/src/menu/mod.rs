@@ -29,8 +29,42 @@ use icebreak_rune_kit::{look::type_, window::Window};
 /// What a menu draws over its rows.
 type Head = fn(&Window) -> El;
 
-/// How wide a menu is.
+/// How wide a menu is, at least and at most: as wide as its longest row
+/// needs in between, as Discord's are.
 const WIDTH: f32 = 198.0;
+const WIDEST: f32 = 320.0;
+/// The Back row over a submenu's page on a phone.
+const BACK: f32 = 48.0;
+
+/// The width `rows` need for their labels to show whole.
+fn width(rows: &[Row]) -> f32 {
+    let needed = rows.iter().map(|entry| {
+        let mut wide = rune::text::measure(&entry.label, &[], type_::CONTEXT, None).0;
+        if lead(entry).is_some() {
+            wide += 28.0;
+        }
+        if !matches!(entry.check, Check::None) {
+            wide += 28.0;
+        }
+        if !entry.submenu.is_empty() {
+            wide += 24.0;
+        }
+        // The menu's own padding and border, and the row's.
+        wide + 34.0
+    });
+    needed.fold(WIDTH, f32::max).min(WIDEST).ceil()
+}
+
+/// The icon a row starts with.
+fn lead(entry: &Row) -> Option<&'static rune::Icon> {
+    entry.icon.or(match entry.act {
+        Act::Place(MenuChoice::CopyId) => Some(&icons::ID),
+        Act::Place(MenuChoice::AddFavorite | MenuChoice::RemoveFavorite) => {
+            Some(&icons::STAR_FILLED)
+        }
+        _ => None,
+    })
+}
 
 /// The menu over the window: a backdrop that closes it, the rows at the
 /// pointer, and the open submenu beside its row.
@@ -48,9 +82,11 @@ pub fn view(w: &Window, menu: &Menu) -> El {
         |index| format!("menu/row/{index}"),
     );
     // At the pointer, sliding up where the window ends under it.
-    let list = match (menu.above, menu.at) {
+    let (x, y) = menu.at;
+    let list = match (menu.above, menu.under) {
         (Some(control), _) => list.anchored_fit(control, Side::Top, Align::Start, 6.0),
-        (None, (x, y)) => list.anchored_rect_fit([x, y, 1.0, 1.0], Side::Right, Align::Start, 0.0),
+        (None, Some(control)) => list.anchored_fit(control, Side::Bottom, Align::Start, 6.0),
+        (None, None) => list.anchored_rect_fit([x, y, 1.0, 1.0], Side::Right, Align::Start, 0.0),
     };
     let mut layer = el()
         .key("menu")
@@ -126,9 +162,9 @@ fn sheet(w: &Window, menu: &Menu) -> El {
     .w_full()
     .radius(0.0)
     .border(0.0, look.line);
-    // The head is a slider over its mute, or two.
-    let rows_high = rows.len() as f32 * 46.0 + 12.0 + if head.is_some() { 150.0 } else { 0.0 };
-    let room = w.card_height(rows_high);
+    // As tall as its rows, until they'd leave no window over it to press.
+    let back = if parent.is_some() { BACK } else { 0.0 };
+    let room = (w.card_height(f32::MAX) - back).max(0.0);
     let mut card = col()
         .key("menu/sheet")
         .w_full()
@@ -146,7 +182,7 @@ fn sheet(w: &Window, menu: &Menu) -> El {
                 .label(icebreak_text::i18n::tr("Back"))
                 .focusable(true)
                 .w_full()
-                .h(48.0)
+                .h(BACK)
                 .px(16.0)
                 .gap(8.0)
                 .items_center()
@@ -162,8 +198,9 @@ fn sheet(w: &Window, menu: &Menu) -> El {
     }
     card = card.child(
         col()
+            .key("menu/scroll")
             .w_full()
-            .h(room)
+            .max_h(room)
             .min_h(0.0)
             .scroll(ScrollSpec {
                 stick_bottom: false,
@@ -241,7 +278,7 @@ fn panel(
     if w.compact() {
         list.key(key).padding(8.0).fill(look.raised)
     } else {
-        icebreak_rune_kit::widgets::menu_panel(look, key, WIDTH, list)
+        icebreak_rune_kit::widgets::menu_panel(look, key, width(rows), list)
     }
 }
 
@@ -261,19 +298,10 @@ fn item(w: &Window, entry: &Row, index: usize, open: bool, folds: bool, key: Str
         Check::Box(ticked) => Some(icons::checkbox(look, ticked)),
         Check::Radio(on) => Some(icons::radio(look, on)),
     };
-    let lead = entry
-        .icon
-        .or(match entry.act {
-            Act::Place(MenuChoice::CopyId) => Some(&icons::ID),
-            Act::Place(MenuChoice::AddFavorite | MenuChoice::RemoveFavorite) => {
-                Some(&icons::STAR_FILLED)
-            }
-            _ => None,
-        })
-        .map(|icon| {
-            let plain = !entry.disabled && !entry.danger;
-            icons::draw(icon, 20.0, if plain { look.secondary } else { ink })
-        });
+    let lead = lead(entry).map(|icon| {
+        let plain = !entry.disabled && !entry.danger;
+        icons::draw(icon, 20.0, if plain { look.secondary } else { ink })
+    });
     let font = if w.compact() {
         type_::MENU
     } else {

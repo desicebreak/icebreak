@@ -25,6 +25,8 @@ pub struct Ui {
     /// The box's words and focus last frame.
     pub told: String,
     pub was_focused: bool,
+    /// A panel beside the conversation showed last frame.
+    pub beside: bool,
     /// `history` was read from `layout.toml`.
     pub loaded: bool,
     /// The search last kept in `history`.

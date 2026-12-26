@@ -4,8 +4,8 @@
 //! doing, and the note on an answer only this account sees.
 
 use icebreak_app_state::{Action, OverlayAction};
+use icebreak_model::chat::ChatMessage;
 use icebreak_model::chat::Delivery;
-use icebreak_model::chat::{ChatMessage, UsedCommand};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{self, tr};
 use rune::{El, col, el, row, text};
@@ -97,48 +97,6 @@ pub fn thinking(w: &Window, message: &ChatMessage) -> El {
             .font(w.look.size.body())
             .color(w.look.muted)
     }
-}
-
-/// The line above an app's answer: "{user} used /{command}", and on whom.
-pub fn used(w: &Window, used: &UsedCommand) -> El {
-    let look = &w.look;
-    let mut line = row()
-        .gap(4.0)
-        .items_center()
-        .child(
-            text(used.user.clone())
-                .font(w.look.size.name())
-                .color(look.text)
-                .truncate(),
-        )
-        .child(text(tr("used")).font(w.look.size.small()).color(look.muted));
-    line = line.child(
-        match used.slash.as_deref().filter(|slash| !slash.is_empty()) {
-            Some(slash) => {
-                let slash = slash.to_owned();
-                text(used.name.clone())
-                    .key(format!("used/{slash}"))
-                    .role("button")
-                    .focusable(true)
-                    .font(w.look.size.name())
-                    .color(look.accent)
-                    .on_press(move |w: &mut Window| {
-                        w.composer.replace_text(format!("/{slash} "));
-                    })
-            }
-            None => text(used.name.clone())
-                .font(w.look.size.name())
-                .color(look.accent),
-        },
-    );
-    if let Some(target) = used.target.as_deref().filter(|target| !target.is_empty()) {
-        line = line.child(
-            text(i18n::fill(tr("on @{}"), &[&target]))
-                .font(w.look.size.small())
-                .color(look.muted),
-        );
-    }
-    line
 }
 
 /// How a message being sent is doing: upload progress, a paused send, or

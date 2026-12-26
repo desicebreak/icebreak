@@ -209,5 +209,5 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .on_press(|w: &mut Window| w.areas.messages.media = None)
                 .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.media = None),
         )
-        .child(list.anchored_rect_fit([at.0, at.1, 0.0, 0.0], Side::Bottom, Align::Start, 0.0))
+        .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
 }

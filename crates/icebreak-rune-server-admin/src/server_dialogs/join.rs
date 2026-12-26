@@ -10,7 +10,7 @@ use super::{NARROW, frame};
 use icebreak_rune_kit::{
     form,
     look::type_,
-    widgets::{Kind, button, initials},
+    widgets::{Kind, button, server_icon, typed_first},
     window::Window,
 };
 
@@ -31,19 +31,22 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
                 tr("Paste an invite link or code to join a server you were invited to."),
             ),
             form::heading(look, tr("INVITE LINK")),
-            text_input(&w.servers_ui.join_input, type_::ROW)
-                .key("server/join-input")
-                .label(tr("INVITE LINK"))
-                .placeholder("https://discord.gg/icebreak", look.faint)
-                .align_y(Align::Center)
-                .color(look.text)
-                .w_full()
-                .h(40.0)
-                .px(12.0)
-                .radius(6.0)
-                .fill(look.field)
-                .on_edit(|w: &mut Window| &mut w.servers_ui.join_input)
-                .on_submit(|w: &mut Window, _| find(w)),
+            typed_first(
+                w,
+                text_input(&w.servers_ui.join_input, type_::ROW)
+                    .key("server/join-input")
+                    .label(tr("INVITE LINK"))
+                    .placeholder("https://discord.gg/icebreak", look.faint)
+                    .align_y(Align::Center)
+                    .color(look.text)
+                    .w_full()
+                    .h(40.0)
+                    .px(12.0)
+                    .radius(6.0)
+                    .fill(look.field)
+                    .on_edit(|w: &mut Window| &mut w.servers_ui.join_input)
+                    .on_submit(|w: &mut Window, _| find(w)),
+            ),
         ]);
     }
     if let Some(preview) = preview {
@@ -54,9 +57,7 @@ pub fn join_modal(w: &Window, dialog: &JoinDialog) -> El {
             _ if preview.voice => preview.channel.clone(),
             _ => format!("#{}", preview.channel),
         };
-        let face = w
-            .icon(preview.icon.as_deref(), 48.0, 24.0)
-            .unwrap_or_else(|| initials(look, &preview.name, 48.0));
+        let face = server_icon(w, preview.icon.as_deref(), &preview.name, 48.0);
         body.push(
             row()
                 .key("server/join-preview")

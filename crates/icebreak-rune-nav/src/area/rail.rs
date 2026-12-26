@@ -26,7 +26,7 @@ pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
         {
             w.dispatch(Action::OpenFolders(open.into_iter().collect()));
         }
-        crate::channels::category::restore(w);
+        icebreak_rune_kit::category_folds::WindowCategoryFolds::restore_category_folds(w);
     }
     let revision = w.prefs.revision();
     if w.areas.rail.read_at != Some(revision) {

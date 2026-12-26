@@ -197,7 +197,7 @@ fn private_and_sync_work_as_discords_do() {
     let view = permission::VIEW_CHANNEL;
     input(&mut app, ChannelInput::Private(true));
     let page = &screen(&app).permissions;
-    assert!(page.private(view));
+    assert!(page.private());
     assert_eq!(
         page.draft(),
         [

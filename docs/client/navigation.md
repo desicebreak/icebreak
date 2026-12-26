@@ -194,7 +194,9 @@ carets at every width and the name and status are cut with "…" to what
 they leave. When Discord is connected and no activity or custom status
 takes the line, it shows the chosen presence, including Invisible.
 The avatar and the name open the
-status's popover once Discord is linked. Right-click the account avatar
+status's popover once Discord is linked: the banner, the name, username,
+tag and badges, which are asked for as the pointer comes onto the card,
+then the custom status and the account's choices. Right-click the account avatar
 in the dock or click the larger avatar in the popover to open it in the
 image viewer. Without a linked Discord account, clicking the dock avatar
 opens it directly when an image is available. The mic and headphones mute and
@@ -313,7 +315,7 @@ server or of the DMs takes the last one's place at once, without a fade.
 So that this wait is rarely seen, recent DMs and unread channels are
 fetched after connecting, and where a click will go is fetched ahead of it
 (`Action::Prefetch`, `icebreak-rune-nav/src/ahead.rs`): a DM's or channel's
-row, or the channel a server's tile opens on, once the pointer has rested on
+row, a picture the viewer opens on ([timeline.md](timeline.md)), or the channel a server's tile opens on, once the pointer has rested on
 it for 60 ms, and at once as the button goes down, since it opens as the
 button comes up. A touch only counts as resting, as it may start a scroll.
 What's fetched is the page it opens on, which for one with many unread is

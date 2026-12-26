@@ -19,9 +19,10 @@ use icebreak_rune_kit::{
     profile_kit::{self, modal_within},
     profile_look,
     profile_look::{Tab, friend_found, mutuals_known, tab_label, tabs, wishlist_note},
-    widgets::{Kind, avatar, line, small_button},
+    widgets::{Kind, avatar, line, server_icon, small_button},
 };
 use icebreak_rune_kit::{
+    icons,
     look::{Look, type_},
     window::Window,
 };
@@ -109,7 +110,7 @@ pub fn escape(w: &mut Window) -> bool {
 
 /// The full profile on a phone: Close over one column that scrolls, the
 /// person's card above the tabs.
-fn compact(w: &Window, banner: El, details: El, heads: El, page: El) -> El {
+fn compact(w: &Window, person: El, heads: El, page: El) -> El {
     let look = &w.look;
     let card = col()
         .key("profile-full/card")
@@ -117,8 +118,7 @@ fn compact(w: &Window, banner: El, details: El, heads: El, page: El) -> El {
         .fill(look.sidebar)
         .radius(12.0)
         .clip_rounded(12.0)
-        .child(banner)
-        .child(details);
+        .child(person);
     let head = row()
         .w_full()
         .px(12.0)
@@ -160,7 +160,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     };
     let look = &w.look;
     let (width, height, card) = size(w);
-    let (banner, details) = profile::parts(w, view);
+    let person = profile::parts(w, view);
     let tab = shown(w, view);
     let known = mutuals_known(view);
     let mut heads = row().w_full().gap(16.0).flex_wrap();
@@ -191,7 +191,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         );
     }
     if w.compact() {
-        out.push(compact(w, banner, details, heads, page(w, view, tab)));
+        out.push(compact(w, person, heads, page(w, view, tab)));
         return;
     }
     let side = col()
@@ -202,7 +202,6 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
         .fill(look.sidebar)
         .radius(12.0)
         .clip_rounded(12.0)
-        .child(banner)
         .child(
             col()
                 .w_full()
@@ -211,7 +210,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
-                .child(details),
+                .child(person),
         );
     let right = col()
         .w_full()
@@ -224,12 +223,14 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
                 .gap(8.0)
                 .items_start()
                 .child(heads.grow(1.0))
-                .child(small_button(
+                .child(icons::ghost_button(
                     look,
                     "profile-full/close",
+                    &icons::X,
                     tr("Close"),
-                    Kind::Plain,
-                    close,
+                    (32.0, 20.0),
+                    look.secondary,
+                    Some(close),
                 )),
         )
         .child(line(look))
@@ -255,6 +256,7 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
             .gap(24.0)
             .radius(16.0)
             .fill(look.chat)
+            .border(1.0, look.line)
             .child(side)
             .child(right),
         close,
@@ -451,9 +453,7 @@ fn servers_page(w: &Window, profile: &Profile) -> El {
     let mut list = col().w_full().gap(2.0);
     for server in &profile.servers {
         let id = server.id.clone();
-        let face = w
-            .icon(server.icon.as_deref(), 32.0, 10.0)
-            .unwrap_or_else(|| icebreak_rune_kit::widgets::initials(look, &server.name, 32.0));
+        let face = server_icon(w, server.icon.as_deref(), &server.name, 32.0);
         list = list.child(list_row(
             look,
             format!("profile-full/server/{}", server.id),

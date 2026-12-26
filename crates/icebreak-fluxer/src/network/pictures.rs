@@ -7,8 +7,13 @@
 use std::{io::Write as _, path::PathBuf, sync::Arc};
 
 use icebreak_media::decoders::decode_picture;
-use icebreak_model::chat::{
-    MAX_PREVIEW_DOWNLOAD_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH, Picture, VIEW_HEIGHT, VIEW_WIDTH,
+use icebreak_model::{
+    chat::{
+        MAX_PREVIEW_DOWNLOAD_BYTES, MAX_VIEW_DOWNLOAD_BYTES, PREVIEW_HEIGHT, PREVIEW_WIDTH,
+        Picture, VIEW_HEIGHT, VIEW_WIDTH,
+    },
+    density::pixels,
+    retry::{Passing, Tries},
 };
 use icebreak_protocol::chat::{Event, MediaCommand, MediaEvent};
 use tokio::sync::{Semaphore, mpsc::UnboundedSender};
@@ -54,30 +59,70 @@ enum Failed {
     Download,
 }
 
-/// Streams `url`'s bytes to `write`, giving up once they pass `max`.
+/// Streams `url`'s bytes to `write`, giving up once they pass `max`. While
+/// the instance is out of reach it's tried until they come.
 async fn download(
     client: &reqwest::Client,
     url: Url,
     max: u64,
     mut write: impl FnMut(&[u8]) -> std::io::Result<()>,
 ) -> Result<(), Failed> {
-    let mut response = client.get(url).send().await.map_err(|_| Failed::Download)?;
+    let mut tries = Tries::while_wanted();
+    let mut written = 0;
+    loop {
+        let had = written;
+        match download_once(client, url.clone(), max, &mut written, &mut write).await {
+            Ok(()) => return Ok(()),
+            Err(Stopped::Passing(failure)) => {
+                if written > had {
+                    tries.progressed();
+                }
+                let wait = tries.after(failure).ok_or(Failed::Download)?;
+                tokio::time::sleep(wait).await;
+            }
+            Err(Stopped::ForGood(failed)) => return Err(failed),
+        }
+    }
+}
+
+/// Why one try at a download ended.
+enum Stopped {
+    Passing(Passing),
+    ForGood(Failed),
+}
+
+/// One try at [`download`]: the first `written` bytes, which earlier tries
+/// gave to `write`, are passed over.
+async fn download_once(
+    client: &reqwest::Client,
+    url: Url,
+    max: u64,
+    written: &mut usize,
+    write: &mut impl FnMut(&[u8]) -> std::io::Result<()>,
+) -> Result<(), Stopped> {
+    let unreachable = |_| Stopped::Passing(Passing::Unreachable);
+    let mut response = client.get(url).send().await.map_err(unreachable)?;
     if !response.status().is_success() {
-        return Err(Failed::Download);
+        return Err(Passing::of_status(response.status().as_u16())
+            .map_or(Stopped::ForGood(Failed::Download), Stopped::Passing));
     }
     if response.content_length().is_some_and(|length| length > max) {
-        return Err(Failed::TooLarge);
+        return Err(Stopped::ForGood(Failed::TooLarge));
     }
     let bounds = Bounds {
         max_bytes: max,
         ..Bounds::default()
     };
     let mut meter = Meter::default();
-    while let Some(chunk) = response.chunk().await.map_err(|_| Failed::Download)? {
+    let mut at = 0;
+    while let Some(chunk) = response.chunk().await.map_err(unreachable)? {
         meter
             .take(chunk.len(), &bounds)
-            .map_err(|_| Failed::TooLarge)?;
-        write(&chunk).map_err(|_| Failed::Download)?;
+            .map_err(|_| Stopped::ForGood(Failed::TooLarge))?;
+        let new = &chunk[(*written - at).min(chunk.len())..];
+        write(new).map_err(|_| Stopped::ForGood(Failed::Download))?;
+        at += chunk.len();
+        *written = at.max(*written);
     }
     Ok(())
 }
@@ -87,9 +132,10 @@ async fn picture(
     client: &reqwest::Client,
     url: Url,
     (width, height): (u32, u32),
+    max: usize,
 ) -> Result<Option<Arc<Picture>>, Failed> {
     let mut data = Vec::new();
-    download(client, url, MAX_PREVIEW_DOWNLOAD_BYTES as u64, |chunk| {
+    download(client, url, max as u64, |chunk| {
         data.extend_from_slice(chunk);
         Ok(())
     })
@@ -142,7 +188,13 @@ impl Login {
             if self.pictures.contains_key(&id) {
                 continue;
             }
-            let size = (PREVIEW_WIDTH, PREVIEW_HEIGHT);
+            // A moving picture keeps to its points: each of its frames is
+            // decoded as it plays.
+            let size = if file.content_type.as_deref() == Some("image/gif") {
+                (PREVIEW_WIDTH, PREVIEW_HEIGHT)
+            } else {
+                (pixels(PREVIEW_WIDTH), pixels(PREVIEW_HEIGHT))
+            };
             let Some(url) = self.address(channel.as_str(), &file, Some(size)) else {
                 continue;
             };
@@ -158,7 +210,10 @@ impl Login {
                 let Ok(_slot) = slots.acquire().await else {
                     return;
                 };
-                let found = picture(&client, url, size).await.ok().flatten();
+                let found = picture(&client, url, size, MAX_PREVIEW_DOWNLOAD_BYTES)
+                    .await
+                    .ok()
+                    .flatten();
                 let _ = sender.send((room, id, found));
             });
         }
@@ -183,18 +238,20 @@ impl Login {
                 tokio::spawn(async move {
                     let picture = match url {
                         None => Err("This image is no longer available."),
-                        Some(url) => match picture(&client, url, size).await {
-                            Ok(Some(picture)) => Ok(picture),
-                            Ok(None) => {
-                                Err("Icebreak can't show this image. Save it to open it elsewhere.")
+                        Some(url) => {
+                            match picture(&client, url, size, MAX_VIEW_DOWNLOAD_BYTES).await {
+                                Ok(Some(picture)) => Ok(picture),
+                                Ok(None) => Err(
+                                    "Icebreak can't show this image. Save it to open it elsewhere.",
+                                ),
+                                Err(Failed::TooLarge) => Err(
+                                    "This image is too large to show here. Save it to open it elsewhere.",
+                                ),
+                                Err(Failed::Download) => Err(
+                                    "Icebreak couldn't download this image. Check your connection and try again.",
+                                ),
                             }
-                            Err(Failed::TooLarge) => Err(
-                                "This image is too large to show here. Save it to open it elsewhere.",
-                            ),
-                            Err(Failed::Download) => Err(
-                                "Icebreak couldn't download this image. Check your connection and try again.",
-                            ),
-                        },
+                        }
                     };
                     let _ = events.send(Event::Media(MediaEvent::Image {
                         request,

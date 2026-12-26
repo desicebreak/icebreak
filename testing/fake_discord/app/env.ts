@@ -68,7 +68,7 @@ const ENV_IDS = 1_450_000_000_000_000_000n;
  *  the account's own session and calls. The rest name the fixture's people
  *  and channels. */
 export const GENERIC_CONTROLS = new Set([
-  "media-requests", "history", "forwards", "gif-selects", "nitro", "profile", "profile-reset", "server-profile", "health", "presence", "logouts",
+  "media-requests", "cdn-faults", "history", "forwards", "gif-selects", "nitro", "profile", "profile-reset", "server-profile", "health", "presence", "logouts",
   "voice-identifies", "voice-primes", "voice-changes", "call-audio", "call-video", "voice-link", "voice-drop", "voice-move", "voice-kick",
   "stream-move", "sessions", "other-session", "cookies", "list-requests", "audit-log", "slow", "gateway-reconnect", "qr-scan",
   "qr-confirm", "qr-captcha", "qr-cancel", "qr-expire",

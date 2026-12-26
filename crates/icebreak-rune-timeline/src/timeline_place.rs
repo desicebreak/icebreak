@@ -100,16 +100,17 @@ impl WindowTimelinePlace for Window {
             .filter(|_| self.areas.messages.place.aside_at_end)
             .and_then(|aside| Some((&aside.room, &aside.messages.last()?.item)));
         let told = self.areas.messages.place.aside_told.as_ref();
-        if newest == told.map(|(room, item)| (room, item)) {
+        let near = self.areas.messages.place.aside_near.clone();
+        if newest == told.map(|(room, item)| (room, item)) && !self.areas.messages.place.aside_moved
+        {
             return;
         }
         let told = newest.map(|(room, item)| (room.clone(), item.clone()));
         let report = state.aside.as_ref().map(|aside| {
             Action::Overlay(OverlayAction::VisibleMessages {
                 room: aside.room.clone(),
-                // The panel draws them all.
-                items: aside
-                    .messages
+                items: aside.messages
+                    [near.start.min(aside.messages.len())..near.end.min(aside.messages.len())]
                     .iter()
                     .map(|message| message.item.clone())
                     .collect(),
@@ -117,6 +118,7 @@ impl WindowTimelinePlace for Window {
             })
         });
         self.areas.messages.place.aside_told = told;
+        self.areas.messages.place.aside_moved = false;
         if let Some(report) = report {
             self.dispatch(report);
         }

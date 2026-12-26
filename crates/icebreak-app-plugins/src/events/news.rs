@@ -361,8 +361,12 @@ impl PluginsEventsActions for Application {
                 effects.push(AppEffect::Plugin(Effect::Page));
                 effects
             }
-            News::Notice(Notice::Command { text, .. }) => {
-                self.state.notice = Some(text);
+            News::Notice(Notice::Command { text, failed, .. }) => {
+                if failed {
+                    self.state.show_error(text);
+                } else {
+                    self.state.show_news(text);
+                }
                 vec![]
             }
             // What a plugin drew: the interface keeps it and shows the slots

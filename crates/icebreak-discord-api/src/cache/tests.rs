@@ -276,17 +276,23 @@ fn gif_home_freshness_expires_after_a_day() {
 }
 
 #[test]
-fn old_gif_skips_get_one_bounded_retry_under_the_larger_limit() {
-    use std::sync::atomic::AtomicUsize;
+fn only_a_gone_gif_is_left_out_and_only_for_a_while() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("test.skip");
-    let retries = AtomicUsize::new(1);
-    assert!(!media::skip_marker(&path, &retries));
-    std::fs::write(&path, [1]).unwrap();
-    assert!(media::skip_marker(&path, &retries));
-    std::fs::write(&path, []).unwrap();
-    assert!(!media::skip_marker(&path, &retries));
-    assert!(media::skip_marker(&path, &retries));
+    assert!(!media::gone_marker(&path));
+    // Earlier versions marked large ones, which are fetched now.
+    for large in [&[][..], &[1]] {
+        std::fs::write(&path, large).unwrap();
+        assert!(!media::gone_marker(&path));
+    }
+    std::fs::write(&path, [2]).unwrap();
+    assert!(media::gone_marker(&path));
+    let days = std::time::Duration::from_secs(8 * 24 * 60 * 60);
+    let marker = std::fs::File::options().write(true).open(&path).unwrap();
+    marker
+        .set_modified(std::time::SystemTime::now() - days)
+        .unwrap();
+    assert!(!media::gone_marker(&path));
 }
 
 #[test]

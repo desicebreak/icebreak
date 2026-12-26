@@ -18,6 +18,9 @@ pub enum PickerAction {
     ShowGifs(GifView),
     /// Search for a trending term from the GIF picker's home.
     SearchGifCategory(String),
+    /// The pointer rests on the card of a trending term, or of the GIFs
+    /// trending with none: search for it ahead of the click.
+    AheadGifs(Option<String>),
     /// The pictures of the GIFs on screen or about to be, with the size to
     /// decode each at, and whether the list is scrolled near its end.
     GifsShown {
@@ -42,8 +45,6 @@ pub enum PickerAction {
     /// Open the sticker picker, or close it.
     OpenStickers,
     CloseStickers,
-    /// The pictures of the picker's tiles in sight, by their addresses.
-    StickersShown(Vec<String>),
     /// The sticker picker's search field: the stickers whose names hold it.
     SearchStickers(String),
     /// Send a sticker, by its id, as a message of its own.

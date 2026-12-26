@@ -42,6 +42,17 @@ impl Poll {
         })
     }
 
+    /// Keeps this account's votes as `before` had them: an update goes to
+    /// everyone alike, so its counts don't say whose votes they are.
+    pub fn keep_votes(&mut self, before: &Self) {
+        for answer in &mut self.answers {
+            answer.me |= before
+                .answers
+                .iter()
+                .any(|kept| kept.id == answer.id && kept.me);
+        }
+    }
+
     /// Whether it no longer takes votes at `now`, in Unix milliseconds.
     pub fn closed(&self, now: u64) -> bool {
         self.finalized || self.expiry.is_some_and(|expiry| expiry <= now)

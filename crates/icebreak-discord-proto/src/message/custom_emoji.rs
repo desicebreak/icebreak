@@ -2,12 +2,6 @@ use super::*;
 
 pub const VIEW_HEIGHT: u64 = 1200;
 
-/// Asks Discord's media proxy for the image fitted into `max_width` by
-/// `max_height` and never enlarged, as the official client does, so a phone
-/// photo doesn't download in full. It comes as WebP, but a GIF stays a GIF,
-/// so it moves. With `animated`, as Discord's client asks, an animated
-/// picture, such as an AVIF, comes as an animated WebP rather than its first
-/// frame; a video's poster asks without, for its first frame alone.
 /// Alt text Discord gave a picture or file, when it has any.
 pub(crate) fn alt_text(description: &Value) -> Option<String> {
     description
@@ -17,6 +11,50 @@ pub(crate) fn alt_text(description: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// [`scaled_url`] for a preview shown in at most `max_width` by `max_height`
+/// points, in as many pixels as the display draws them with
+/// (`icebreak_model::density`). A moving picture keeps to its points: every
+/// frame of it is decoded as it plays.
+pub(crate) fn preview_url(
+    media: &Value,
+    max_width: u64,
+    max_height: u64,
+    animated: bool,
+) -> Option<String> {
+    let density = icebreak_model::density::get();
+    dense_url(media, (max_width, max_height), animated, density)
+}
+
+fn dense_url(
+    media: &Value,
+    (width, height): (u64, u64),
+    animated: bool,
+    density: f64,
+) -> Option<String> {
+    let density = if super::animated(media) || is_gif(media) {
+        1.0
+    } else {
+        density
+    };
+    let dense = |side: u64| (side as f64 * density).round() as u64;
+    scaled_url(media, dense(width), dense(height), animated)
+}
+
+/// Whether the media proxy has `media` as a GIF.
+fn is_gif(media: &Value) -> bool {
+    media["content_type"].as_str() == Some("image/gif")
+        || media["proxy_url"]
+            .as_str()
+            .and_then(|url| url.split('?').next())
+            .is_some_and(|path| path.ends_with(".gif"))
+}
+
+/// Asks Discord's media proxy for the image fitted into `max_width` by
+/// `max_height` and never enlarged, as the official client does, so a phone
+/// photo doesn't download in full. It comes as WebP, but a GIF stays a GIF,
+/// so it moves. With `animated`, as Discord's client asks, an animated
+/// picture, such as an AVIF, comes as an animated WebP rather than its first
+/// frame; a video's poster asks without, for its first frame alone.
 pub(crate) fn scaled_url(
     attachment: &Value,
     max_width: u64,
@@ -40,12 +78,7 @@ pub(crate) fn scaled_url(
     );
     let fit = |side: u64| ((side as f64 * scale).round() as u64).max(1);
     let separator = if url.contains('?') { '&' } else { '?' };
-    let gif = attachment["content_type"].as_str() == Some("image/gif")
-        || url
-            .split('?')
-            .next()
-            .is_some_and(|path| path.ends_with(".gif"));
-    let format = match (gif, animated) {
+    let format = match (is_gif(attachment), animated) {
         (true, _) => "",
         (false, true) => "animated=true&format=webp&",
         (false, false) => "format=webp&",
@@ -416,5 +449,26 @@ impl Platforms {
             .into_iter()
             .zip([self.desktop, self.mobile, self.web, self.embedded, self.vr])
             .filter_map(|(name, status)| Some((name, status?)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_dense_display_gets_a_sharper_preview_unless_it_moves() {
+        let mut media = serde_json::json!({
+            "proxy_url": "https://media/a.png", "width": 1600, "height": 800,
+        });
+        let asked = |media: &Value, density| dense_url(media, (550, 400), true, density).unwrap();
+        assert!(asked(&media, 1.0).ends_with("width=550&height=275"));
+        assert!(asked(&media, 2.0).ends_with("width=1100&height=550"));
+        // No more than the picture has.
+        media["width"] = 700.into();
+        media["height"] = 350.into();
+        assert!(asked(&media, 2.0).ends_with("width=700&height=350"));
+        media["proxy_url"] = "https://media/a.gif?ex=1".into();
+        assert!(asked(&media, 2.0).ends_with("width=550&height=275"));
     }
 }

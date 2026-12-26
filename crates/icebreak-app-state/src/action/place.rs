@@ -94,6 +94,8 @@ pub enum PlaceAction {
         max_uses: u32,
     },
     CloseInvite,
+    /// Send the open invite dialog's link to a friend, by their user id.
+    InviteFriend(String),
     /// Send a Discord user an invite to a server, by its server id, from
     /// their menu's Invite to server submenu.
     InviteToServer {
@@ -178,6 +180,14 @@ pub enum PlaceAction {
     OpenServerPrivacy(String),
     SetServerPrivacy(icebreak_model::chat::ServerPrivacy),
     CloseServerPrivacy,
+    /// Open a rail folder's settings, save the open one's name and colour,
+    /// which closes it, or close it.
+    OpenFolderSettings(String),
+    SaveFolder {
+        name: String,
+        color: Option<u32>,
+    },
+    CloseFolderSettings,
     /// Open the editor of this account's main Discord profile, or of its
     /// profile in a Discord server, by its server id or one of its
     /// channels' room ids; change a text in it; read a picture chosen for

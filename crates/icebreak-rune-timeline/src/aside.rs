@@ -1,21 +1,35 @@
 //! Side panel displaying an open Discord thread (`AppState::aside`) alongside
 //! the current channel, with its timeline, history loader, and composer.
 
+use std::sync::Arc;
+
+use icebreak_app_state::state::aside::Aside;
 use icebreak_app_state::{Action, Compose};
-use icebreak_model::chat::ChatMessage;
+use icebreak_rune_composer::chrome::composer::tool;
+use icebreak_rune_composer::picker::{PickerTarget, WindowPicker2};
 use icebreak_rune_kit::icons;
 use icebreak_rune_kit::threads::WindowThreads;
-use icebreak_rune_kit::times::WindowTimes;
 use icebreak_text::i18n::{self, tr};
-use rune::{Align, El, ScrollSpec, col, el, row, text, text_input};
+use rune::{Align, El, GrowthSpec, ScrollSpec, col, el, row, text, text_input};
 
+use crate::timeline_place::WindowTimelinePlace;
 use icebreak_rune_kit::widgets::{Kind, line, small_button};
-use icebreak_rune_kit::{
-    look::{Look, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 
-const PANEL_WIDTH: f32 = 380.0;
+/// The panel's width: a share of the window's, so that a wide one gives the
+/// thread room to read, between these.
+const SHARE: f32 = 0.28;
+const NARROWEST: f32 = 380.0;
+const WIDEST: f32 = 640.0;
+/// How close to the first message loaded the ones before it are asked for.
+const EARLIER: usize = 5;
+/// The messages around those on screen whose pictures load with them.
+const AROUND: usize = 6;
+
+/// How wide a panel of messages beside the main one is.
+pub(crate) fn width(w: &Window) -> f32 {
+    w.side((w.mobile.layout().width * SHARE).clamp(NARROWEST, WIDEST))
+}
 
 /// Side panel displaying `AppState::aside` alongside the channel.
 pub fn panel(w: &Window) -> El {
@@ -43,9 +57,10 @@ pub fn panel(w: &Window) -> El {
                 .grow(1.0)
                 .truncate(),
         )
-        .child(small_button(
+        .child(icons::icon_button(
             look,
             "aside/expand",
+            &icons::MAXIMIZE,
             tr("Expand"),
             Kind::Plain,
             |w| w.dispatch(Action::ExpandAside),
@@ -61,32 +76,7 @@ pub fn panel(w: &Window) -> El {
             },
         ));
 
-    let mut list = col().w_full().padding(12.0).gap(10.0);
-    if !aside.history_start && !aside.loading_history && aside.ready {
-        list = list.child(small_button(
-            look,
-            "aside/earlier",
-            "Load earlier",
-            Kind::Plain,
-            |w| w.dispatch(Action::AsideEarlier),
-        ));
-    }
-    if aside.messages.is_empty() {
-        let empty = if !aside.ready {
-            "Loading thread…".to_owned()
-        } else if aside.split {
-            i18n::fill(tr("This is the start of {}."), &[&title])
-        } else {
-            i18n::fill(tr("This is the start of the {} thread."), &[&title])
-        };
-        list = list.child(text(empty).font(type_::SMALL).color(look.muted));
-    } else {
-        for message in aside.messages.iter() {
-            list = list.child(aside_message(look, message, w.sent_time(message)));
-        }
-    }
-
-    let mut composer_box = col().w_full().px(12.0).py(8.0).gap(6.0);
+    let mut composer_box = col().w_full().px(8.0).pt(4.0).pb(8.0).gap(6.0);
     if let Some(Compose::Reply { author, .. }) = state.aside_compose() {
         composer_box = composer_box.child(
             row()
@@ -118,7 +108,7 @@ pub fn panel(w: &Window) -> El {
     } else {
         i18n::fill(tr("Message {}"), &[&title])
     };
-    let mut input = text_input(&w.threads_ui.aside_composer, type_::ROW)
+    let mut input = text_input(&w.threads_ui.aside_composer, w.look.size.body())
         .key("aside/composer")
         .label(tr("Message"))
         .placeholder(placeholder, look.faint)
@@ -126,38 +116,63 @@ pub fn panel(w: &Window) -> El {
         .color(look.text)
         .grow(1.0)
         .min_w(0.0)
-        .px(12.0)
+        .min_h(44.0)
+        .px(4.0)
+        .py(12.0)
         .radius(8.0)
         .fill(look.field);
-    input = w.message_field(input, 38.0);
     if !read_only {
-        input = input
+        input = w
+            .message_input(input)
             .on_edit(|w: &mut Window| &mut w.threads_ui.aside_composer)
             .on_input_paste(|w: &mut Window, content, _| {
                 icebreak_rune_kit::clipboard::mask_paste(&mut w.threads_ui.aside_composer, content)
             })
             .on_submit(|w: &mut Window, _| w.send_aside());
     }
-    let mut input_row = row().w_full().gap(6.0).items_center();
+    // The box the open conversation's composer is in.
+    let mut input_row = row()
+        .key("aside/input-row")
+        .on_layout(|w: &mut Window, bounds: [f32; 4]| {
+            w.picker.aside_bounds = Some(bounds);
+        })
+        .w_full()
+        .min_h(58.0)
+        .px(12.0)
+        .gap(8.0)
+        .items_center()
+        .radius(8.0)
+        .fill(look.field)
+        .border(1.0, look.line);
     if !read_only && state.aside_can_attach() {
         input_row = input_row.child(
-            row()
-                .key("aside/attach")
-                .role("button")
-                .label(tr("Attach files"))
-                .focusable(true)
-                .size(w.tap(36.0), w.tap(36.0))
-                .center()
-                .radius(8.0)
-                .fill(look.field)
-                .hover(look.hover)
-                .on_press(|w: &mut Window| {
-                    w.attach_files(icebreak_rune_kit::uploads::Place::Aside);
-                })
-                .child(rune::icon(&icons::FILE, 16.0).color(look.secondary)),
+            tool(
+                w,
+                "aside/attach",
+                tr("Attach files"),
+                &icons::ADD,
+                false,
+                true,
+            )
+            .on_press(|w: &mut Window| {
+                w.attach_files(icebreak_rune_kit::uploads::Place::Aside);
+            }),
         );
     }
     input_row = input_row.child(input);
+    if !read_only {
+        input_row = input_row.child(
+            tool(
+                w,
+                "aside/emoji",
+                tr("Open emoji picker"),
+                &icons::SMILE,
+                w.picker.open && w.picker.target == PickerTarget::Aside,
+                true,
+            )
+            .on_press(|w: &mut Window| w.open_emoji_picker_for(PickerTarget::Aside)),
+        );
+    }
     let written = !w.threads_ui.aside_composer.text.trim().is_empty();
     if !read_only && w.fingers() && (written || !state.aside_staged().is_empty()) {
         input_row = input_row.child(w.send_button("aside/send", true, |w| w.send_aside()));
@@ -166,10 +181,10 @@ pub fn panel(w: &Window) -> El {
 
     col()
         .key("aside/panel")
-        .w(w.side(PANEL_WIDTH))
+        .w(width(w))
         .h_full()
         .min_h(0.0)
-        .fill(look.sidebar)
+        .fill(look.chat)
         .on_drop_hover(|w: &mut Window, over, _| {
             w.set_drop_hover(icebreak_rune_kit::uploads::Place::Aside, over);
         })
@@ -185,40 +200,139 @@ pub fn panel(w: &Window) -> El {
                 .grow(1.0)
                 .min_h(0.0)
                 .scroll(ScrollSpec { stick_bottom: true })
-                .child(list),
+                .child(el().grow(1.0).min_h(0.0))
+                .child(top(w, aside, title))
+                .child(rows(w, aside))
+                .child(el().h(8.0)),
         ))
-        .child(line(look))
         .child(composer_box)
 }
 
-fn aside_message(look: &Look, message: &ChatMessage, time: String) -> El {
-    let name_ink = message
-        .color
-        .map_or(look.text, |color| look.name(color, look.sidebar));
+/// Whether `item` is a message of the thread beside the open conversation.
+pub(crate) fn holds(w: &Window, item: &str) -> bool {
+    let aside = w.client.state().aside.as_ref();
+    aside.is_some_and(|aside| aside.messages.iter().any(|message| message.item == item))
+}
+
+/// What's above the first message loaded: the thread's own start once it's
+/// reached, and a way to try again when the ones before didn't come. They're
+/// asked for as they come near, as the open conversation's are.
+fn top(w: &Window, aside: &Aside, title: &str) -> El {
+    let look = &w.look;
+    let edge = col().key("aside/top").w_full().px(16.0).pt(16.0).gap(8.0);
+    if aside.history_failed {
+        return edge.child(small_button(
+            look,
+            "aside/earlier",
+            tr("Couldn't load earlier messages. Retry"),
+            Kind::Plain,
+            |w| w.dispatch(Action::AsideEarlier),
+        ));
+    }
+    if !aside.ready || !(aside.history_start || aside.messages.is_empty()) {
+        return edge;
+    }
+    let words = if aside.split {
+        i18n::fill(tr("This is the start of {}."), &[&title])
+    } else {
+        i18n::fill(tr("This is the start of the {} thread."), &[&title])
+    };
+    let mark = if aside.split {
+        &icons::HASH
+    } else {
+        &icons::THREAD
+    };
+    edge.child(
+        el().size(56.0, 56.0)
+            .center()
+            .radius(28.0)
+            .fill(look.raised)
+            .child(rune::icon(mark, 28.0).color(look.text)),
+    )
+    .child(
+        text(title.to_owned())
+            .font(type_::HERO)
+            .color(look.text)
+            .wrap(),
+    )
+    .child(text(words).font(type_::ROW).color(look.secondary).wrap())
+}
+
+/// The thread's messages, as the open conversation draws its own.
+fn rows(w: &Window, aside: &Aside) -> El {
+    let state = w.client.state();
+    let room = state.aside_room();
+    let markup = room.map_or(icebreak_model::network::Markup::ChatMarkdown, |room| {
+        room.network.info().markup
+    });
+    let op = crate::message_extras::post_author_in(state, room).map(str::to_owned);
     col()
-        .key(format!("aside/msg/{}", message.item))
+        .key("aside/rows")
         .w_full()
-        .gap(2.0)
-        .child(
-            row()
-                .gap(6.0)
-                .items_center()
-                .child(
-                    text(message.author.clone())
-                        .font(type_::NAME)
-                        .color(name_ink)
-                        .truncate(),
-                )
-                .child(text(time).font(type_::SMALL).color(look.faint)),
+        .growth(GrowthSpec::default())
+        .virtual_rows(
+            aside.messages.len(),
+            48.0,
+            |w: &Window, index| {
+                let aside = w.client.state().aside.as_ref();
+                aside
+                    .and_then(|aside| aside.messages.get(index))
+                    .map_or("".into(), |message| message.item.as_str().into())
+            },
+            move |w: &Window, index| {
+                let Some(aside) = w.client.state().aside.as_ref() else {
+                    return el();
+                };
+                let ends = crate::timeline::Ends {
+                    start: aside.history_start,
+                    unread: None,
+                };
+                crate::timeline::row_at(w, &aside.messages, index, &ends, markup, op.as_deref())
+            },
         )
-        .child(
-            text(message.body.clone())
-                .font(type_::ROW)
-                .color(if message.deleted {
-                    look.muted
-                } else {
-                    look.text
-                })
-                .wrap(),
-        )
+        .on_visible_rows(seen)
+}
+
+/// Messages `range` of the thread beside are on screen: their pictures load,
+/// and the ones before them once the first is near.
+fn seen(w: &mut Window, range: std::ops::Range<usize>) -> bool {
+    let state = w.client.state();
+    let Some(aside) = state.aside.as_ref() else {
+        return false;
+    };
+    let messages = Arc::clone(&aside.messages);
+    if state.preview || range.is_empty() || range.end > messages.len() {
+        return false;
+    }
+    let earlier = range.start < EARLIER
+        && aside.ready
+        && !aside.loading_history
+        && !aside.history_start
+        && !aside.history_failed;
+    let near = range.start.saturating_sub(AROUND)..(range.end + AROUND).min(messages.len());
+    let urls = w.missing(messages[near.clone()].iter().flat_map(|message| {
+        message
+            .avatar
+            .as_deref()
+            .into_iter()
+            .chain(
+                message
+                    .reply
+                    .as_ref()
+                    .and_then(|reply| reply.avatar.as_deref()),
+            )
+            .chain(message.emoji.iter().map(|emoji| emoji.picture.as_str()))
+    }));
+    w.load(urls);
+    w.resolve_invites_in(&messages, near.clone());
+    let place = &mut w.areas.messages.place;
+    if place.aside_near != near {
+        place.aside_near = near;
+        place.aside_moved = true;
+        w.sync_aside_reading();
+    }
+    if earlier {
+        w.dispatch(Action::AsideEarlier);
+    }
+    false
 }

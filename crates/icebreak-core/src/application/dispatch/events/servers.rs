@@ -45,7 +45,7 @@ impl EventsServers for Application {
                 Ok(()) => self.state.voice_recording = None,
                 Err(error) => {
                     self.state.voice_recording = None;
-                    self.state.notice = Some(error);
+                    self.state.show_error(error);
                 }
             },
             Event::Server(ServerEvent::InviteMade { room, result }) => {
@@ -55,7 +55,9 @@ impl EventsServers for Application {
                     return self.invites_after(&room);
                 }
             }
-            Event::Server(ServerEvent::InviteSent { result, .. }) => self.invite_sent(result),
+            Event::Server(ServerEvent::InviteSent { user, result, .. }) => {
+                self.invite_sent(&user, result);
+            }
             Event::Server(ServerEvent::InviteResolved { code, result }) => {
                 return self.invite_resolved(code, result);
             }
@@ -63,7 +65,7 @@ impl EventsServers for Application {
                 return self.join_captcha(code, page);
             }
             Event::Account(_, AccountEvent::Captcha(Some(page))) => {
-                self.state.notice = Some(CAPTCHA_NOTICE.into());
+                self.state.show_error(CAPTCHA_NOTICE);
                 return vec![Effect::OpenPage(page)];
             }
             Event::Account(_, AccountEvent::Captcha(None)) => {

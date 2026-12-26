@@ -183,7 +183,7 @@ impl RoomsActions for Application {
             self.pending_jump.take_if(|(target, _)| *target == room);
             let beside = self.pending_aside.take_if(|pending| *pending == room);
             if opening.is_some() || beside.is_some() {
-                self.state.notice = Some(error);
+                self.state.show_error(error);
             }
         }
     }
@@ -336,6 +336,7 @@ impl RoomsHelpers for Application {
         self.state.poll_draft = None;
         self.state.forwarding = None;
         self.state.viewer = None;
+        self.images_ahead.clear();
         self.state.video = None;
         self.state.voice_message = None;
         self.state.profile = None;
@@ -417,8 +418,8 @@ impl RoomsHelpers for Application {
             // Discord would refuse its messages, and refusals count against
             // the account, so Icebreak doesn't ask.
             self.state.room_ready = true;
-            self.state.notice =
-                Some("Your roles on this Discord server don't let you read this channel.".into());
+            self.state
+                .show_error("Your roles on this Discord server don't let you read this channel.");
             effects.push(Effect::Backend(Command::Room(RoomCommand::CloseRoom)));
         } else {
             effects.push(Effect::Backend(Command::Room(RoomCommand::Open(id))));
@@ -450,6 +451,7 @@ impl RoomsHelpers for Application {
         self.state.poll_draft = None;
         self.state.forwarding = None;
         self.state.viewer = None;
+        self.images_ahead.clear();
         self.state.video = None;
         self.state.voice_message = None;
         self.state.room_ready = false;

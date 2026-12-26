@@ -180,6 +180,35 @@ fn the_bar_shows_the_call_on_other_pages_and_returns_to_it() {
 }
 
 #[test]
+fn a_tap_on_a_voice_channel_joins_it_on_its_own_page() {
+    let (mut runtime, room) = in_call(&[]);
+    press(&mut runtime, "stage/leave");
+    runtime.state.dispatch(Action::Open(room.clone()));
+    back(&mut runtime);
+    assert_eq!(runtime.state.mobile.pane, Pane::Home);
+
+    press(&mut runtime, &room);
+    settle(&mut runtime);
+    assert_eq!(runtime.state.client.state().selected, Some(room));
+    assert_eq!(runtime.state.mobile.pane, Pane::Conversation);
+    tappable(&runtime, "stage/leave");
+}
+
+#[test]
+fn the_calls_buttons_share_one_row() {
+    let (mut runtime, _) = in_call(&[]);
+    let state = &mut runtime.state.client.app.state;
+    state.voice.can_film = true;
+    state.voice.soundboard = Some([].into());
+    settle(&mut runtime);
+    let mute = rect(&runtime, "stage/mute").unwrap();
+    for key in ["stage/camera", "stage/soundboard", "stage/leave"] {
+        tappable(&runtime, key);
+        assert_eq!(rect(&runtime, key).unwrap()[1], mute[1], "{key}");
+    }
+}
+
+#[test]
 fn the_bar_goes_with_the_call() {
     let (mut runtime, _) = in_call(&[]);
     let other = runtime

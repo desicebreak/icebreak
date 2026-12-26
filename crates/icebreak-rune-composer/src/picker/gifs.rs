@@ -2,14 +2,21 @@
 //! GIFs, and category cards), Trending/Search/Favorites grids, and starring.
 
 use crate::picker::WindowPicker;
-use icebreak_app_state::{Action, AppState, GifView, PickerAction};
+use icebreak_app_state::{Action, AppState, GifPicture, GifView, PickerAction};
+use icebreak_model::chat::{GIF_CARD, GIF_TILE};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
-use rune::{Align, El, col, row, text, text_input};
+use rune::{Align, El, Tx, WakeKey, col, el, row, text, text_input};
+use std::time::Duration;
 
-use super::{gif_pic, placeholder_box, width::tiles};
+use super::{
+    gif_cache::{self, GifItem},
+    gif_pic, grid, placeholder_box, rows,
+    width::tiles,
+};
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
+    pictures,
     widgets::{Kind, small_button},
     window::Window,
 };
@@ -20,6 +27,16 @@ const WIDTH: f32 = 230.;
 const HEIGHT: f32 = 110.;
 const TILE_W: f32 = 152.0;
 const TILE_H: f32 = 104.0;
+/// Between tiles.
+const GAP: f32 = 8.0;
+/// How many of the results a card was rested on for load before the click.
+const RESULTS_AHEAD: usize = 24;
+/// How near the last row counts as near the end.
+const END_ROWS: usize = 4;
+/// How long the pointer rests on a term's card before it's searched for:
+/// longer than for a room, as each is a search of Discord's.
+const REST: Duration = Duration::from_millis(120);
+const REST_WAKE: WakeKey = WakeKey::new(0x0067_6966_7201);
 
 /// A tile's sides in a picker as wide as it is now.
 fn card_size(w: &Window) -> (f32, f32) {
@@ -27,114 +44,55 @@ fn card_size(w: &Window) -> (f32, f32) {
     (side, HEIGHT)
 }
 
-fn tile_size(w: &Window) -> (f32, f32) {
-    let (_, side) = tiles(super::panel_width(w) - 26., TILE_W, 8.);
-    (side, (side * TILE_H / TILE_W).round())
+/// How many GIFs go in a row, and a tile's sides.
+fn tile_size(w: &Window) -> (usize, (f32, f32)) {
+    let (columns, side) = tiles(super::panel_width(w) - 26., TILE_W, GAP);
+    (columns, (side, (side * TILE_H / TILE_W).round()))
 }
 
-/// The size GIFs are decoded at, a term's card and a GIF's tile: that of the
-/// picker's own width, or the largest their tiles stretch to in a wider one.
-#[derive(Clone, Copy)]
-pub(super) struct Sizes {
-    card: (u32, u32),
-    tile: (u32, u32),
-}
+/// Pictures by address, each with the size to decode it at.
+type Wanted = Vec<(String, u32, u32)>;
 
-pub(super) fn sizes(w: &Window) -> Sizes {
-    if super::panel_width(w) > super::MODAL_W {
-        Sizes {
-            card: (352, 168),
-            tile: (206, 141),
-        }
+/// The pictures of the GIFs on screen and near it, with the size to decode
+/// each at, and whether the list is near its end; once for each place the
+/// list is at.
+pub(super) fn near(w: &mut Window) -> Option<(Wanted, bool)> {
+    let plan = gif_cache::get_or_build(w);
+    let (columns, _) = tile_size(w);
+    if !rows::to_ask(w, plan.stamp, columns) {
+        return None;
+    }
+    let state = w.client.state();
+    let gifs = &state.gifs;
+    let mut wanted: Vec<(&str, (u32, u32))> = Vec::new();
+    let mut near_end = false;
+    if gifs.view == GifView::Home {
+        let favorite = state.favorite_gifs.iter().flatten().take(1);
+        let cards = favorite.map(|gif| gif.src.as_str()).chain(gifs.home());
+        wanted.extend(cards.map(|src| (src, GIF_CARD)));
+        let results = gifs.results.iter().take(RESULTS_AHEAD);
+        wanted.extend(results.map(|gif| (gif.src.as_str(), GIF_TILE)));
     } else {
-        Sizes {
-            card: (WIDTH as u32, HEIGHT as u32),
-            tile: (TILE_W as u32, TILE_H as u32),
+        let count = plan.items.len().div_ceil(columns);
+        for row in rows::around(&w.picker.rows, count) {
+            let items = plan.items.iter().skip(row * columns).take(columns);
+            wanted.extend(items.map(|item| (item.src.as_str(), GIF_TILE)));
         }
+        near_end = w.picker.rows.end + END_ROWS >= count;
     }
+    let mut seen = std::collections::HashSet::new();
+    let wanted = wanted
+        .into_iter()
+        .filter(|(src, _)| !src.is_empty() && seen.insert(*src))
+        .map(|(src, (width, height))| (src.to_owned(), width, height))
+        .collect();
+    Some((wanted, near_end))
 }
 
-fn for_each_wanted(
-    state: &AppState,
-    sizes: Sizes,
-    limit: usize,
-    mut f: impl FnMut(&str, u32, u32) -> bool,
-) {
-    let mut count = 0;
-    let mut push = |src: &str, (w, h): (u32, u32)| -> bool {
-        if count >= limit {
-            return false;
-        }
-        count += 1;
-        f(src, w, h)
-    };
-    match state.gifs.view {
-        GifView::Home => {
-            if let Some(fav) = state.favorite_gifs.as_deref().and_then(|list| list.first())
-                && !push(&fav.src, sizes.card)
-            {
-                return;
-            }
-            if let Some(gif) = &state.gifs.trending_preview
-                && !push(&gif.src, sizes.card)
-            {
-                return;
-            }
-            for cat in &state.gifs.categories {
-                if !push(&cat.src, sizes.card) {
-                    return;
-                }
-            }
-        }
-        GifView::Trending | GifView::Search => {
-            for gif in state.gifs.results.iter().take(limit) {
-                if !push(&gif.src, sizes.tile) {
-                    return;
-                }
-            }
-        }
-        GifView::Favorites => {
-            for fav in state.shown_favorite_gifs().into_iter().take(limit) {
-                if !push(&fav.src, sizes.tile) {
-                    return;
-                }
-            }
-        }
-    }
-}
-
-pub(super) fn wanted_pictures(
-    state: &AppState,
-    sizes: Sizes,
-    limit: usize,
-) -> Vec<(String, u32, u32)> {
-    let mut out = Vec::new();
-    for_each_wanted(state, sizes, limit, |src, w, h| {
-        out.push((src.to_owned(), w, h));
-        true
-    });
-    out
-}
-
-pub(super) fn matches_shown(
-    state: &AppState,
-    sizes: Sizes,
-    limit: usize,
-    current: &[(String, u32, u32)],
-) -> bool {
-    let mut idx = 0;
-    let mut same = true;
-    for_each_wanted(state, sizes, limit, |src, w, h| match current.get(idx) {
-        Some((cur_src, cur_w, cur_h)) if cur_src == src && *cur_w == w && *cur_h == h => {
-            idx += 1;
-            true
-        }
-        _ => {
-            same = false;
-            false
-        }
-    });
-    same && idx == current.len()
+/// The search whose card the pointer has rested on, once it's time to ask.
+pub(super) fn rested(w: &mut Window, now: f64) -> Option<Option<String>> {
+    let (query, _) = w.picker.resting.take_if(|(_, due)| now >= *due)?;
+    Some(query)
 }
 
 pub fn view(w: &Window) -> (El, El) {
@@ -173,8 +131,8 @@ pub fn view(w: &Window) -> (El, El) {
 
     let body = match gifs.view {
         GifView::Home => home_view(look, state, card_size(w)),
-        GifView::Trending | GifView::Search => results_view(look, state, tile_size(w)),
-        GifView::Favorites => favorites_view(look, state, tile_size(w)),
+        GifView::Trending | GifView::Search => results_view(w),
+        GifView::Favorites => favorites_view(w),
     };
     (top, body)
 }
@@ -198,31 +156,37 @@ fn home_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
         .trending_preview
         .as_ref()
         .and_then(|g| gif_pic(state, &g.src));
-    grid = grid.child(category_card(
-        look,
-        size,
-        "picker/gif/trending",
-        tr("Trending GIFs"),
-        trending_pic,
-        |w| w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Trending))),
-    ));
+    grid = grid.child(
+        category_card(
+            look,
+            size,
+            "picker/gif/trending",
+            tr("Trending GIFs"),
+            trending_pic,
+            |w| w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Trending))),
+        )
+        .on_hover_change(rest_on(None)),
+    );
     for (idx, cat) in gifs.categories.iter().enumerate() {
         let name = cat.name.clone();
         let pic = gif_pic(state, &cat.src);
-        grid = grid.child(category_card(
-            look,
-            size,
-            &format!("picker/gif/cat/{idx}"),
-            &cat.name,
-            pic,
-            move |w| {
-                w.picker.gif_query.replace_text(name.clone());
-                w.picker.told_gif_query.clone_from(&name);
-                w.dispatch(Action::Picker(PickerAction::SearchGifCategory(
-                    name.clone(),
-                )));
-            },
-        ));
+        grid = grid.child(
+            category_card(
+                look,
+                size,
+                &format!("picker/gif/cat/{idx}"),
+                &cat.name,
+                pic,
+                move |w| {
+                    w.picker.gif_query.replace_text(name.clone());
+                    w.picker.told_gif_query.clone_from(&name);
+                    w.dispatch(Action::Picker(PickerAction::SearchGifCategory(
+                        name.clone(),
+                    )));
+                },
+            )
+            .on_hover_change(rest_on(Some(cat.name.clone()))),
+        );
     }
 
     let mut content = col().w_full().gap(8.0).child(grid);
@@ -230,15 +194,16 @@ fn home_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
         content = content.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted));
     }
     if let Some(err) = &gifs.home_error {
-        content = content.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        content = content.child(icebreak_rune_kit::form::error(look, err));
     }
     content
 }
 
-fn results_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
-    let gifs = &state.gifs;
+fn results_view(w: &Window) -> El {
+    let look = &w.look;
+    let gifs = &w.client.state().gifs;
     let mut content = col().w_full().gap(8.0);
-    if !gifs.suggestions.is_empty() {
+    let suggested = (!gifs.suggestions.is_empty()).then(|| {
         let mut chips = row().w_full().gap(6.0).flex_wrap();
         for (idx, term) in gifs.suggestions.iter().enumerate() {
             let term_owned = term.clone();
@@ -254,16 +219,16 @@ fn results_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
                 },
             ));
         }
-        content = content.child(chips);
-    }
+        chips
+    });
     if let Some(err) = &gifs.error {
-        return content.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        return content.child(icebreak_rune_kit::form::error(look, err));
     }
     if gifs.loading && gifs.results.is_empty() {
         return content.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted));
     }
     if gifs.results.is_empty() {
-        content = content.child(
+        content = content.children(suggested).child(
             text(tr("No GIFs match your search."))
                 .font(type_::SMALL)
                 .color(look.muted),
@@ -280,18 +245,13 @@ fn results_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
         }
         return content;
     }
-    let mut grid = row().w_full().gap(8.0).flex_wrap();
-    for (idx, gif) in gifs.results.iter().enumerate() {
-        let is_fav = state.is_favorite_gif(&gif.url);
-        let pic = gif_pic(state, &gif.src);
-        grid = grid.child(gif_tile(look, size, idx, &gif.url, is_fav, pic));
-    }
-    content.child(grid)
+    // Below the results, which they'd push down as they come.
+    content.child(tiles_view(w)).children(suggested)
 }
 
-fn favorites_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
-    let favs = state.shown_favorite_gifs();
-    if favs.is_empty() {
+fn favorites_view(w: &Window) -> El {
+    let (look, state) = (&w.look, w.client.state());
+    if gif_cache::get_or_build(w).items.is_empty() {
         let none = state
             .favorite_gifs
             .as_ref()
@@ -305,12 +265,45 @@ fn favorites_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
         .color(look.muted)
         .wrap();
     }
-    let mut grid = row().w_full().gap(8.0).flex_wrap();
-    for (idx, fav) in favs.into_iter().enumerate() {
-        let pic = gif_pic(state, &fav.src);
-        grid = grid.child(gif_tile(look, size, idx, &fav.url, true, pic));
+    tiles_view(w)
+}
+
+/// The GIFs listed, a row at a time: those on screen move.
+fn tiles_view(w: &Window) -> El {
+    let plan = gif_cache::get_or_build(w);
+    let (columns, size) = tile_size(w);
+    col()
+        .key("picker/gif/rows")
+        .w_full()
+        .growth(rune::GrowthSpec::default())
+        .virtual_rows(
+            plan.items.len().div_ceil(columns),
+            size.1 + GAP,
+            |_: &Window, index| format!("picker/gif/row/{index}").into(),
+            move |w: &Window, index| {
+                let moves = w.picker.rows.contains(&index);
+                let first = index * columns;
+                let items = plan.items.iter().enumerate().skip(first).take(columns);
+                row()
+                    .w_full()
+                    .h(size.1 + GAP)
+                    .gap(GAP)
+                    .children(items.map(|(idx, item)| gif_tile(w, size, idx, item, moves)))
+            },
+        )
+        .on_visible_rows(rows::scrolled)
+}
+
+/// The pointer came onto the card of `query`, or left it.
+fn rest_on(query: Option<String>) -> impl Fn(&mut Window, bool, &mut Tx) {
+    move |w, over, tx| {
+        if over {
+            w.picker.resting = Some((query.clone(), tx.clock() + REST.as_secs_f64()));
+            tx.wake_after_key(REST_WAKE, REST);
+        } else {
+            w.picker.resting.take_if(|(at, _)| *at == query);
+        }
     }
-    grid
 }
 
 fn category_card(
@@ -350,34 +343,45 @@ fn category_card(
     tile.child(overlay.child(text(label).font(font).color(white).truncate()))
 }
 
+/// A GIF's tile, which `moves` while it's on screen.
 fn gif_tile(
-    look: &Look,
+    w: &Window,
     (width, height): (f32, f32),
     idx: usize,
-    url: &str,
-    is_fav: bool,
-    pic: Option<El>,
+    item: &GifItem,
+    moves: bool,
 ) -> El {
-    let send_url = url.to_owned();
-    let fav_url = url.to_owned();
-    let preview = match pic {
+    let look = &w.look;
+    let send_url = item.url.clone();
+    let fav_url = item.url.clone();
+    let asked = w.client.state().gifs.pictures.get(&item.src);
+    let picture = asked.and_then(|asked| match &asked.picture {
+        GifPicture::Shown(picture) => pictures::image_or_still(picture, pictures::Kind::Gif, moves),
+        _ => None,
+    });
+    let preview = match picture {
         Some(img) => img.size(width, height).radius(6.0).label("GIF"),
-        None => placeholder_box(look, "GIF", width, height),
+        // Blank while it's on its way.
+        None if asked.is_some_and(|asked| matches!(asked.picture, GifPicture::Failed)) => {
+            placeholder_box(look, "GIF", width, height)
+        }
+        None => el().size(width, height),
     };
     col()
         .key(format!("picker/gif/item/{idx}"))
-        .w(width)
-        .gap(2.0)
-        .radius(8.0)
+        .size(width, height)
+        .hover_group()
+        .radius(6.0)
         .fill(look.raised)
         .child(
             col()
                 .role("button")
                 .label("Send GIF")
                 .focusable(true)
+                .size(width, height)
                 .hover(look.hover)
                 .radius(6.0)
-                .on_press(move |w: &mut Window, tx: &mut rune::Tx| {
+                .on_press(move |w: &mut Window, tx: &mut Tx| {
                     w.dispatch(Action::Picker(PickerAction::PickGif {
                         url: send_url.clone(),
                         insert: tx.mods().shift,
@@ -387,28 +391,12 @@ fn gif_tile(
                 .child(preview),
         )
         .child(
-            row().w_full().justify_end().px(4.0).pb(4.0).child(
-                icons::icon_button(
-                    look,
-                    format!("picker/gif/star/{idx}"),
-                    if is_fav {
-                        &icons::STAR_FILLED
-                    } else {
-                        &icons::STAR
-                    },
-                    if is_fav {
-                        tr("Remove from Favorites")
-                    } else {
-                        tr("Add to Favorites")
-                    },
-                    Kind::Plain,
-                    move |w| w.dispatch(Action::Picker(PickerAction::FavoriteGif(fav_url.clone()))),
-                )
-                .label(if is_fav {
-                    tr("Remove from Favorites")
-                } else {
-                    tr("Add to Favorites")
-                }),
-            ),
+            grid::favorite(
+                look,
+                format!("picker/gif/star/{idx}"),
+                item.favorite,
+                move |w| w.dispatch(Action::Picker(PickerAction::FavoriteGif(fav_url.clone()))),
+            )
+            .absolute(width - 24., 6.),
         )
 }

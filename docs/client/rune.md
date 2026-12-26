@@ -357,9 +357,9 @@ Saved by Settings and not read by the Rune window yet, with why:
   chat toggle, Start/Join Voice Call, Start Video Call, Threads, the
   notification bell with its mute and levels, Pinned messages, Add friends
   to the DM or group, member list (a group's with its count), profile, Search in the
-  server or room, Inbox; a group's name opens Edit Group); global status
-  banners (Discord stopped /
-  relink, dismissible notices, voice errors); grouped messages, replies,
+  server or room, Inbox; a group's name opens Edit Group); the
+  banners under it (`problems.rs`: news such as "Message forwarded.", which
+  Dismiss closes, and Discord stopped / relink); grouped messages, replies,
   reactions, "(edited)", author avatars, inline attachment previews,
   image viewer lightbox, polls (voting + ending confirmation + poll
   creator modal), forwarding modal, a pins popover and search results under the channel header, detached
@@ -451,7 +451,8 @@ Saved by Settings and not read by the Rune window yet, with why:
   (`profile_tabs.rs` draws what the tabs and the editor's share,
   `profile_look.rs` works out the tabs, counts and offers). The card also
   says Friends Since, Member since for a connection, the call someone is in
-  and its Join, and keeps Copy User ID under More actions.
+  and its Join, and keeps Copy User ID under More actions. One's own has
+  Edit Profile there, which closes it and opens the editor.
 
 The fake Discord server with `--extra 100 --images 3` supplies an image
 for every third extra message in the general channel.

@@ -221,6 +221,7 @@ impl WindowWindow for Window {
         self.sync_composer_tools();
         self.sync_uploads();
         self.sync_picker();
+        self.sync_picker_ahead(now);
         changed |= self.sync_video();
         changed |= self.sync_call_video();
         self.sync_servers();

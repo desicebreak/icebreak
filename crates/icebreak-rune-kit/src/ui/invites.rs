@@ -21,7 +21,16 @@ impl Window {
     /// Asks the core to look up the invites that messages `range` of the
     /// open conversation link, for their cards.
     pub fn resolve_invites(&mut self, range: std::ops::Range<usize>) {
-        let messages = &self.client.state().messages;
+        let messages = std::sync::Arc::clone(&self.client.state().messages);
+        self.resolve_invites_in(&messages, range);
+    }
+
+    /// The same for `messages`, the thread beside's.
+    pub fn resolve_invites_in(
+        &mut self,
+        messages: &[std::sync::Arc<icebreak_model::chat::ChatMessage>],
+        range: std::ops::Range<usize>,
+    ) {
         let end = range.end.min(messages.len());
         let codes: Vec<String> = messages[range.start.min(end)..end]
             .iter()

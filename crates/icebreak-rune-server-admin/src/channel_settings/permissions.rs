@@ -107,7 +107,7 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
     } else {
         1u64 << 10
     };
-    let private = page.private(access);
+    let private = page.private();
     let locked = (0..64).any(|bit| access & (1u64 << bit) != 0 && rules.locked(bit));
     let description = if category {
         tr(

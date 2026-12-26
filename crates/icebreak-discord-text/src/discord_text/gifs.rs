@@ -7,21 +7,28 @@ use tokio::sync::{Semaphore, SemaphorePermit, watch};
 
 mod ahead;
 mod favorites;
+mod library;
 mod pictures;
 
-use ahead::{
-    FetchedAhead, fetch_favorite_ahead, keep_home_pictures, kept_gif, kept_home, now_ms, thumbnail,
-};
+use ahead::{keep_home_pictures, kept_gif, kept_home, now_ms, thumbnail};
 pub(crate) use favorites::favorite_gif;
 pub(super) use favorites::favorites;
 use favorites::{favorite, gif};
-use pictures::{KEPT_AS_IS, KEPT_UNMADE, NoDownload, download_gif, favorite_picture, picture};
+use pictures::{
+    KEPT_AS_IS, KEPT_UNMADE, MAX_FAVORITE_BYTES, NoDownload, download_gif, favorite_picture,
+    picture,
+};
 
 /// The largest GIF picture the picker downloads. A favourite from another
 /// client may be a full-size `.gif`.
 const MAX_GIF_BYTES: usize = 8 * 1024 * 1024;
 /// Keep download buffers and blocking decodes bounded during fast scrolling.
-static PICTURE_TURNS: Semaphore = Semaphore::const_new(4);
+static PICTURE_TURNS: Semaphore =
+    Semaphore::const_new(if icebreak_discord_api::media_policy::PHONE {
+        4
+    } else {
+        8
+    });
 
 /// A tile can leave while waiting for either a preview or a thumbnail
 /// encoder. Cancellation wins even if a slot has just opened.
@@ -56,7 +63,7 @@ pub(super) fn command(
             | ExpressionCommand::SetFavoriteEmojis(_)
             | ExpressionCommand::SetFavoriteStickers(_)
             | ExpressionCommand::GifPicture { .. }
-            | ExpressionCommand::PrefetchFavorites(_),
+            | ExpressionCommand::PrefetchFavorites { .. },
             Ok(discord),
         ) => discord.clone(),
         (ExpressionCommand::GifCategories, Err(why)) => {
@@ -85,7 +92,7 @@ pub(super) fn command(
             | ExpressionCommand::SetFavoriteEmojis(_)
             | ExpressionCommand::SetFavoriteStickers(_)
             | ExpressionCommand::GifPicture { .. }
-            | ExpressionCommand::PrefetchFavorites(_),
+            | ExpressionCommand::PrefetchFavorites { .. },
             Err(_),
         ) => return None,
         _ => return Some(Command::Expressions(command)),
@@ -259,86 +266,8 @@ pub(super) fn command(
                 }
             });
         }
-        ExpressionCommand::PrefetchFavorites(urls) => {
-            tokio::spawn(async move {
-                // The favourites are exactly these, so the cache lets the others go.
-                let Ok((urls, room)) = tokio::task::spawn_blocking(move || {
-                    icebreak_discord_api::cache::retain_gif_thumbnails(&urls);
-                    (urls, icebreak_discord_api::cache::gif_room())
-                })
-                .await
-                else {
-                    return;
-                };
-                let favorites = urls.len();
-                // Revisit old size-based skips gradually, even for large libraries.
-                let retries = Arc::new(std::sync::atomic::AtomicUsize::new(
-                    if icebreak_discord_api::media_policy::PHONE {
-                        0
-                    } else {
-                        48
-                    },
-                ));
-                let tenor = urls
-                    .iter()
-                    .filter(|url| icebreak_discord_proto::gifs::small_video(url).is_some())
-                    .count();
-                let ahead = Arc::new(std::sync::Mutex::new(FetchedAhead::default()));
-                let workers = tokio::select! {
-                    budget = icebreak_discord_api::media_policy::unmetered() => budget.gifs,
-                    _ = events.closed() => return,
-                };
-                let turns = Arc::new(tokio::sync::Semaphore::new(workers));
-                for url in urls {
-                    let Ok(turn) = turns.clone().acquire_owned().await else {
-                        return;
-                    };
-                    // Discord's files have no limit to keep to until one answers
-                    // 429, and then the rest can wait for the next start.
-                    let (bytes, limited) = {
-                        let ahead = ahead
-                            .lock()
-                            .unwrap_or_else(|poisoned| poisoned.into_inner());
-                        (ahead.bytes, ahead.rate_limited > 0)
-                    };
-                    if bytes >= room || limited {
-                        break;
-                    }
-                    tokio::select! {
-                        _ = icebreak_discord_api::media_policy::unmetered() => {}
-                        _ = events.closed() => return,
-                    }
-                    let discord = discord.clone();
-                    let ahead = ahead.clone();
-                    let retries = retries.clone();
-                    tokio::spawn(async move {
-                        let _turn = turn;
-                        let fetched = fetch_favorite_ahead(&discord, &url, retries).await;
-                        ahead
-                            .lock()
-                            .unwrap_or_else(|poisoned| poisoned.into_inner())
-                            .count(fetched);
-                    });
-                }
-                // Every turn back means every download ended.
-                let _ = turns.acquire_many(workers as u32).await;
-                let ahead = ahead
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                tracing::info!(
-                    favorites,
-                    tenor,
-                    already_kept = ahead.already_kept,
-                    skipped = ahead.skipped,
-                    fetched = ahead.fetched,
-                    megabytes = ahead.bytes / 1_000_000,
-                    left_for_tiles = ahead.left_for_tiles,
-                    gone = ahead.gone,
-                    failed = ahead.failed,
-                    rate_limited = ahead.rate_limited,
-                    "fetched favourite GIFs ahead"
-                );
-            });
+        ExpressionCommand::PrefetchFavorites { urls, decode } => {
+            tokio::spawn(library::keep_favorites(discord, urls, decode, events));
         }
         ExpressionCommand::GifPicture {
             url,

@@ -38,7 +38,7 @@ const TABS: [Tab; 4] = [
 
 pub(in crate::settings) fn page(w: &Window) -> El {
     let ui = &w.areas.themes;
-    let mut top = sheet::over().child(form::note(
+    let mut top = sheet::over().child(form::note_flush(
         w,
         tr(
             "Themes restyle Icebreak: its colours, fonts, shapes, art and sounds. A theme is data, never code, and you see what one changes before it's installed.",
@@ -77,7 +77,9 @@ pub(in crate::settings) fn page(w: &Window) -> El {
     match tab {
         Tab::Installed => page.children(installed_tab(w)),
         Tab::Create => page.child(create_tab(w)),
-        Tab::Marketplace | Tab::AddFromUrl => page.child(form::note(w, tr("Not available yet."))),
+        Tab::Marketplace | Tab::AddFromUrl => {
+            page.child(form::note_flush(w, tr("Not available yet.")))
+        }
     }
 }
 
@@ -115,7 +117,7 @@ fn installed_tab(w: &Window) -> Vec<El> {
                 .iter()
                 .map(|package| package_row(w, package)),
         );
-        out.push(form::titled(w, tr("INSTALLED"), rows));
+        out.push(form::titled(w, tr("Installed"), rows));
     }
     if !shelf.refused.is_empty() {
         let mut rows = vec![form::note(
@@ -259,6 +261,7 @@ fn package_row(w: &Window, package: &Packaged) -> El {
                 .size(48.0, 36.0)
                 .radius(6.0)
                 .fill(sample.chat)
+                .border(1.0, look.line)
                 .child(el().w(10.0).h_full().fill(sample.rail))
                 .child(el().w(14.0).h_full().fill(sample.sidebar))
                 .child(el().size(8.0, 8.0).radius(4.0).fill(sample.accent)),
@@ -339,7 +342,7 @@ fn create_tab(w: &Window) -> El {
                         .font(type_::HEADING)
                         .color(w.look.muted),
                 )
-                .child(form::note(
+                .child(form::note_flush(
                     w,
                     tr("Click one to show it, or its pencil to edit it."),
                 ))

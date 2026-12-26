@@ -1,5 +1,7 @@
 //! State the window keeps between frames for `view/picker`.
 
+use std::ops::Range;
+
 use rune::TextEdit;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,6 +22,8 @@ pub enum PickerTab {
 pub enum PickerTarget {
     #[default]
     Composer,
+    /// The message box of the thread beside.
+    Aside,
     React(String),
     Status,
 }
@@ -28,6 +32,8 @@ pub enum PickerTarget {
 pub struct PickerUi {
     /// Last measured composer input in window coordinates.
     pub composer_bounds: Option<[f32; 4]>,
+    /// The same of the thread beside's.
+    pub aside_bounds: Option<[f32; 4]>,
     pub open: bool,
     /// The tabbed picker's width while its edge is dragged; else it's the
     /// one kept.
@@ -49,12 +55,27 @@ pub struct PickerUi {
     pub told_gif_query: String,
     pub sticker_query: TextEdit,
     pub told_sticker_query: String,
-    /// The pictures of the custom emoji on screen, one for each tile.
-    pub near_emoji: Vec<String>,
-    /// How many pictures the emoji tab has asked for and not let go of.
-    pub loaded_emoji: usize,
-    pub shown_gifs: Vec<(String, u32, u32)>,
-    pub shown_stickers: Vec<String>,
+    /// The rows of the tab's list on screen; none until it says.
+    pub rows: Range<usize>,
+    /// What the pictures near those rows were last asked for with.
+    pub asked: Option<PickerAsked>,
+    /// How many emoji and stickers were asked for and not let go of.
+    pub loaded: usize,
+    /// The GIF search the pointer rests on the card of, and when it's asked
+    /// for ahead of the click; without a term, those trending.
+    pub resting: Option<(Option<String>, f64)>,
+}
+
+/// What decides which pictures a list has ready: another of any of these
+/// asks again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PickerAsked {
+    /// The list's stamp, which no other list has.
+    pub plan: u64,
+    pub columns: usize,
+    pub rows: Range<usize>,
+    /// How many sections are folded away.
+    pub folded: usize,
 }
 
 impl Default for PickerUi {
@@ -63,6 +84,7 @@ impl Default for PickerUi {
             open: false,
             width: None,
             composer_bounds: None,
+            aside_bounds: None,
             target: PickerTarget::Composer,
             status_emoji: None,
             tab: PickerTab::Emoji,
@@ -76,10 +98,10 @@ impl Default for PickerUi {
             told_gif_query: String::new(),
             sticker_query: TextEdit::new(""),
             told_sticker_query: String::new(),
-            near_emoji: Vec::new(),
-            loaded_emoji: 0,
-            shown_gifs: Vec::new(),
-            shown_stickers: Vec::new(),
+            rows: 0..0,
+            asked: None,
+            loaded: 0,
+            resting: None,
         }
     }
 }

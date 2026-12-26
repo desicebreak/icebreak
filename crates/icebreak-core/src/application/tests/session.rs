@@ -174,3 +174,25 @@ fn login_recovery_and_error_state_do_not_depend_on_widgets() {
     }));
     assert!(!app.dispatch(Action::Recover("key".into())).is_empty());
 }
+
+#[test]
+fn a_connection_that_stopped_is_told_once_and_stays_in_a_banner() {
+    let mut app = connected();
+    let failed = Command::Account(AccountCommand::RefreshTrust);
+    app.backend_failed(&failed);
+    let told = |app: &Application| {
+        let notice = app.state.notice.as_ref().expect("a notice");
+        assert!(notice.error);
+        notice.seen
+    };
+    assert!(!told(&app), "a dialog says it");
+    app.dispatch(Action::DismissNotice);
+    assert!(told(&app), "then a banner");
+    app.backend_failed(&failed);
+    assert!(told(&app), "the next command that fails opens no dialog");
+    // The preview has no connection to lose.
+    let mut app = new_application();
+    app.state.preview = true;
+    app.backend_failed(&failed);
+    assert_eq!(app.state.notice, None);
+}

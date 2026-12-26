@@ -236,6 +236,7 @@ fn channel_settings_pages_fit() {
     for section in [ChannelSection::Overview, ChannelSection::Permissions] {
         let mut runtime = phone();
         let settings = ChannelSettings {
+            private: false,
             name: "general".into(),
             topic: "Say hi".into(),
             slowmode: 0,

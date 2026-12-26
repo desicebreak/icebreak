@@ -7,13 +7,18 @@ use super::*;
 #[derive(Clone)]
 pub enum ExpressionCommand {
     /// The GIF picker's home: trending terms with a GIF each, and a GIF for
-    /// "Trending GIFs"; [`ExpressionEvent::GifCategories`] follows.
+    /// "Trending GIFs"; [`ExpressionEvent::GifCategories`] follows, and an
+    /// [`ExpressionEvent::GifPicture`] of each, to fit [`GIF_CARD`], where
+    /// the picker holds them.
     GifCategories,
-    /// Fetches ahead the favourite GIFs at these addresses that are cheap to
-    /// keep, videos and small files; a tile makes the others'
-    /// thumbnails when it first shows. The list is the whole set: what's kept
-    /// of a GIF no longer favourited goes.
-    PrefetchFavorites(Vec<String>),
+    /// Fetches every favourite GIF at these addresses to the disk, the first
+    /// first. The list is the whole set: what's kept of a GIF no longer
+    /// favourited goes. Those in `decode` are decoded as well, to fit
+    /// [`GIF_TILE`], each an [`ExpressionEvent::GifPicture`].
+    PrefetchFavorites {
+        urls: Vec<String>,
+        decode: HashSet<String>,
+    },
     /// GIFs for a search, or with `None` those trending; [`ExpressionEvent::Gifs`]
     /// follows.
     Gifs(Option<String>),
@@ -49,9 +54,6 @@ pub enum ExpressionCommand {
     /// [`ExpressionEvent::StickerPacks`] follows, and [`ExpressionEvent::KeptStickerPacks`] first
     /// when Icebreak kept them.
     StickerPacks,
-    /// Download a sticker's picture and decode it for the picker's tile, a
-    /// Lottie one drawn as it animates; [`ExpressionEvent::StickerPicture`] follows.
-    StickerPicture { url: String },
     /// Post sticker `id` in `room` as a message of its own, as Discord's
     /// client does, as a reply to timeline item `reply` when the composer
     /// replies to one (`quiet_reply`: without notifying its author); the

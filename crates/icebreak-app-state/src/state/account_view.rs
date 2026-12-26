@@ -33,6 +33,7 @@ impl AppState {
                     discord.stopped = Some(DiscordStopped {
                         reason: reason.clone(),
                         relink: *relink,
+                        seen: false,
                     });
                 }
             }

@@ -87,6 +87,8 @@ pub struct Window {
     pub profile_note_saved: String,
     pub profile_confirm: Option<(String, RelationshipChange)>,
     pub profile_pictures: Weak<ProfileView>,
+    /// The account's own profile whose pictures were asked for.
+    pub own_pictures: Weak<icebreak_model::chat::Profile>,
     pub leaving: Option<String>,
     pub menu: Option<String>,
     pub editing: Option<String>,
@@ -173,6 +175,7 @@ impl Window {
             profile_note_saved: String::new(),
             profile_confirm: None,
             profile_pictures: Weak::new(),
+            own_pictures: Weak::new(),
             leaving: None,
             menu: None,
             editing: None,
@@ -214,6 +217,7 @@ impl Window {
     }
 
     pub fn dispatch_now(&mut self, action: Action) {
+        let action = self.mobile_joins(action);
         let enters = self.mobile_enters(&action);
         self.client.dispatch(action);
         if enters {

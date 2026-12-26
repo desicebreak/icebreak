@@ -35,6 +35,21 @@ pub struct ServerPrivacyDialog {
     pub error: Option<String>,
 }
 
+/// A rail folder's settings, as they stand when the dialog opens: the window
+/// keeps what's typed and picked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FolderDialog {
+    /// The folder's id, such as `discord-folder:7`.
+    pub folder: String,
+    pub name: Option<String>,
+    pub color: Option<u32>,
+    /// Its servers' names, which name it while it has none of its own.
+    pub placeholder: String,
+}
+
+/// The longest name a folder takes.
+pub const FOLDER_NAME_LIMIT: usize = 100;
+
 /// Asks before leaving a Discord server or group DM.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeaveDialog {
@@ -70,6 +85,8 @@ pub struct ChannelDialog {
     pub name: String,
     /// What it makes, changes or deletes.
     pub kind: ChannelKind,
+    /// The server is a Community server, which has more kinds of channels.
+    pub community: bool,
     /// Its settings as they stand; none while Discord sends them.
     pub settings: Option<ChannelSettings>,
     pub saving: bool,
@@ -120,5 +137,8 @@ pub struct InviteDialog {
     /// The link, once Discord made it.
     pub link: Option<String>,
     pub making: bool,
+    /// The friends it was sent to from the dialog, and whether Discord has
+    /// taken it yet.
+    pub invited: Vec<(String, bool)>,
     pub error: Option<String>,
 }

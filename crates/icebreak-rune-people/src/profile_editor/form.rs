@@ -413,11 +413,7 @@ pub(super) fn bio_field(w: &Window, core: &ProfileEditor, enabled: bool) -> El {
         .w_full()
         .gap(4.0)
         .child(field)
-        .child(
-            text(left.to_string())
-                .font(type_::SMALL)
-                .color(if left < 0 { look.danger } else { look.muted }),
-        )
+        .child(form::left(look, left))
         .child(
             super::too_long(core, ProfileText::Bio)
                 .map_or_else(|| rune::el().h(0.0), |words| form::error(look, &words)),

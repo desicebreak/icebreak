@@ -38,6 +38,7 @@ pub mod playback;
 pub mod plugins;
 #[cfg(feature = "plugins")]
 pub mod plugins_parts;
+pub mod profile_card;
 pub mod profile_editor;
 pub mod profile_full;
 pub mod reminders;

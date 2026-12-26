@@ -230,7 +230,9 @@ impl CallSession<'_> {
     /// What the share's worker reported.
     pub(super) fn on_report(&mut self, report: Option<Report>) {
         match report {
-            Some(Report::AudioError(error)) => self.state.error = Some(error),
+            Some(Report::AudioError(error) | Report::NotSwitched(error)) => {
+                self.state.error = Some(error);
+            }
             Some(Report::GpuEncodingFallback { active }) => {
                 if let Some(sharing) = self.state.sharing.as_mut() {
                     sharing.gpu_encoding_fallback = active;

@@ -1,4 +1,4 @@
-//! The Friends and Requests screens on the DM home, in place of a
+//! The Friends and Message Requests screens on the DM home, in place of a
 //! conversation. Visible rows load their avatars on demand.
 
 use crate::menu::person::WindowMenuPerson;
@@ -20,12 +20,31 @@ use icebreak_rune_kit::{
 };
 
 pub(crate) const ROW: f32 = 62.0;
+/// The least a friend's row is wide with others beside it, the gap between
+/// them, and the most that share a line.
+const COLUMN: f32 = 600.0;
+const COLUMN_GAP: f32 = 24.0;
+const COLUMNS: usize = 3;
 const HEADING: TextStyle = TextStyle::new(13.0, 600.0);
 pub(crate) const STATUS: TextStyle = TextStyle::new(13.0, 500.0);
 
 pub fn view(w: &Window, screen: DmScreen) -> El {
     match screen {
-        DmScreen::Friends | DmScreen::Requests => friends_view(w, screen),
+        DmScreen::Friends => {
+            let (header, menu) = (header::view(w), header::menu(w));
+            let content = if let Some(dialog) = &w.client.state().add_friend {
+                super::friends_extra::add_friend_view(w, dialog)
+            } else if w.friends.tab == FriendTab::Pending {
+                beside(w, super::pending::view(w))
+            } else {
+                beside(w, friends_list(w))
+            };
+            screen_of(w, "friends", header, content).children(menu)
+        }
+        DmScreen::Requests => {
+            let content = beside(w, super::requests::view(w));
+            screen_of(w, "requests/page", super::requests::header(w), content)
+        }
         DmScreen::Discover => discover_stub(w),
     }
 }
@@ -50,30 +69,25 @@ fn discover_stub(w: &Window) -> El {
         .child(line(look))
 }
 
-/// The Friends page: its header over the list, Pending or Add Friend.
-fn friends_view(w: &Window, screen: DmScreen) -> El {
+/// A list with Active Now beside it, where there's room.
+fn beside(w: &Window, main: El) -> El {
+    crate::chrome::active_now::beside(w, main, w.mobile.layout().width)
+}
+
+/// A screen in place of a conversation: its header over its content.
+fn screen_of(w: &Window, key: &str, header: El, content: El) -> El {
     let look = &w.look;
-    let state = w.client.state();
-    let beside = |main| crate::chrome::active_now::beside(w, main, w.mobile.layout().width);
-    let content = if screen == DmScreen::Requests {
-        beside(super::requests::view(w))
-    } else if let Some(dialog) = &state.add_friend {
-        super::friends_extra::add_friend_view(w, dialog)
-    } else {
-        beside(friends_list(w))
-    };
     col()
-        .key("friends")
+        .key(key)
         .grow(1.0)
         .shrink()
         .min_w(0.0)
         .h_full()
         .min_h(0.0)
         .fill(look.chat)
-        .child(header::view(w))
+        .child(header)
         .child(line(look))
         .child(content)
-        .children(header::menu(w))
 }
 
 pub(crate) fn contains_lower(haystack: &str, needle_lower: &str) -> bool {
@@ -201,6 +215,7 @@ fn friends_list(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let query = &w.friends.filter.text;
+    let columns = columns(w.mobile.layout().width);
     let (heading, body) = if w.friends.tab == FriendTab::Blocked {
         let list = matching_blocked(state, query);
         let count = list.len();
@@ -209,6 +224,7 @@ fn friends_list(w: &Window) -> El {
             super::friends_extra::no_blocked(w, !query.trim().is_empty())
         } else {
             roster(
+                columns,
                 state.discord().blocked.clone(),
                 list,
                 |p| format!("blocked/{}", p.id),
@@ -224,8 +240,15 @@ fn friends_list(w: &Window) -> El {
             FriendTab::Online => tr("Online"),
             _ => tr("All Friends"),
         };
-        let heading = count_heading(look, label, count);
-        let body = if count == 0 && state.discord().friends.is_empty() {
+        let opening = count == 0 && state.discord_opening();
+        let heading = if opening {
+            el()
+        } else {
+            count_heading(look, label, count)
+        };
+        let body = if opening {
+            icebreak_rune_kit::widgets::rows_to_come(look, 8, 32.0, ROW)
+        } else if count == 0 && state.discord().friends.is_empty() {
             super::friends_extra::no_friends(w)
         } else if count == 0 {
             let empty = if !query.trim().is_empty() {
@@ -237,6 +260,7 @@ fn friends_list(w: &Window) -> El {
         } else {
             let flags = FriendFlags::read(w);
             roster(
+                columns,
                 state.discord().friends.clone(),
                 list,
                 |p| format!("friend/{}", p.id),
@@ -258,7 +282,7 @@ fn friends_list(w: &Window) -> El {
     let note = (w.friends.tab != FriendTab::Blocked)
         .then(|| super::friends_extra::blocked_note(w))
         .flatten()
-        .map(|note| row().w_full().px(16.0).pt(12.0).child(note));
+        .map(|note| row().w_full().pl(24.0).pr(16.0).pt(12.0).child(note));
     let mut page = col().grow(1.0).min_h(0.0).min_w(0.0);
     if let Some(note) = note {
         page = page.child(note);
@@ -278,9 +302,18 @@ fn friends_list(w: &Window) -> El {
     )
 }
 
+/// How many friends share a line in a window this wide: a row across an
+/// ultrawide's page has its buttons far from its name.
+fn columns(window_width: f32) -> usize {
+    // The rail and the sidebar, then the list's own margins.
+    let list = window_width - 376.0 - crate::chrome::active_now::width(window_width) - 40.0;
+    (((list + COLUMN_GAP) / (COLUMN + COLUMN_GAP)) as usize).clamp(1, COLUMNS)
+}
+
 /// Keep the same account snapshot and matching indices for key lookup,
 /// visible rows and avatar requests, even if a sync replaces the roster.
 fn roster<T: 'static>(
+    columns: usize,
     people: std::sync::Arc<[T]>,
     indices: Rc<[usize]>,
     key: fn(&T) -> String,
@@ -297,17 +330,32 @@ fn roster<T: 'static>(
         .growth(GrowthSpec::default())
         .scroll_anchor_off_top()
         .virtual_rows(
-            indices.len(),
+            indices.len().div_ceil(columns),
             ROW,
-            move |_: &Window, i| key(&keyed[keys[i]]).into(),
-            move |w: &Window, i| draw(w, &people[rows[i]]),
+            move |_: &Window, i| key(&keyed[keys[i * columns]]).into(),
+            move |w: &Window, i| {
+                if columns == 1 {
+                    return draw(w, &people[rows[i]]);
+                }
+                let first = i * columns;
+                row()
+                    .w_full()
+                    .gap(COLUMN_GAP)
+                    .children((first..first + columns).map(|at| {
+                        let cell = el().w(0.0).grow(1.0);
+                        match rows.get(at) {
+                            Some(&person) => cell.child(draw(w, &people[person])),
+                            None => cell,
+                        }
+                    }))
+            },
         )
         .on_visible_rows(move |w: &mut Window, range| {
             if !w.client.state().preview && !range.is_empty() {
                 let flags = FriendFlags::read(w);
                 let urls = w.missing(
                     indices
-                        .get(range)
+                        .get(range.start * columns..(range.end * columns).min(indices.len()))
                         .unwrap_or_default()
                         .iter()
                         .flat_map(|&i| pictures(flags, &visible[i]))

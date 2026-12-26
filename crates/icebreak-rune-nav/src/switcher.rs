@@ -2,22 +2,31 @@
 //! `AppState::switcher_places()`.
 
 use icebreak_app_state::{Action, AppState, Place};
+use icebreak_model::chat::{ChatRoom, ChatServer};
 use icebreak_rune_kit::icons;
 use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
-use icebreak_rune_kit::widgets::{Kind, button, count_pill};
+use icebreak_rune_kit::chrome::modal::backdrop;
+use icebreak_rune_kit::widgets::{Kind, count_pill, server_icon, typed_first};
 use icebreak_rune_kit::{look::type_, window::Window};
 
-struct Entry {
-    id: String,
-    name: String,
-    detail: String,
-    prefix: &'static rune::Icon,
+/// What's in front of a place's name.
+enum Face<'a> {
+    Icon(&'static rune::Icon),
+    Direct(&'a ChatRoom),
+    Server(&'a ChatServer),
+}
+
+struct Entry<'a> {
+    id: &'a str,
+    name: &'a str,
+    detail: &'a str,
+    face: Face<'a>,
     mentions: u64,
 }
 
-fn collect_entries(state: &AppState) -> Vec<Entry> {
+fn collect_entries(state: &AppState) -> Vec<Entry<'_>> {
     let channel_server: std::collections::HashMap<&str, &str> = state
         .servers
         .iter()
@@ -33,41 +42,33 @@ fn collect_entries(state: &AppState) -> Vec<Entry> {
     for place in state.switcher_places().into_iter().chain(mentioned) {
         match place {
             Place::Room(room) => {
-                let prefix = if room.direct {
-                    &icons::AT_SIGN
-                } else if room.voice {
-                    &icons::VOICE
-                } else {
-                    &icons::HASH
-                };
-                let detail = (!room.direct)
-                    .then(|| channel_server.get(room.id.as_str()).copied())
-                    .flatten()
-                    .map(str::to_owned)
-                    .unwrap_or_else(|| {
-                        if room.direct {
-                            tr("Direct message").to_owned()
-                        } else {
-                            tr("Channel").to_owned()
-                        }
-                    });
+                let server = channel_server.get(room.id.as_str()).copied();
                 entries.push(Entry {
-                    id: room.id.clone(),
-                    name: room.name.clone(),
-                    detail,
-                    prefix,
+                    id: &room.id,
+                    name: &room.name,
+                    // A DM's face says what it is.
+                    detail: if room.direct {
+                        ""
+                    } else {
+                        server.unwrap_or(tr("Channel"))
+                    },
+                    face: if room.direct {
+                        Face::Direct(room)
+                    } else if room.voice {
+                        Face::Icon(&icons::VOICE)
+                    } else {
+                        Face::Icon(&icons::HASH)
+                    },
                     mentions: room.mentions,
                 });
             }
-            Place::Server(server) => {
-                entries.push(Entry {
-                    id: server.id.clone(),
-                    name: server.name.clone(),
-                    detail: tr("Server").to_owned(),
-                    prefix: &icons::COMMUNITY,
-                    mentions: 0,
-                });
-            }
+            Place::Server(server) => entries.push(Entry {
+                id: &server.id,
+                name: &server.name,
+                detail: tr("Server"),
+                face: Face::Server(server),
+                mentions: 0,
+            }),
         }
     }
     entries
@@ -142,7 +143,7 @@ pub fn view(w: &Window) -> El {
     let searching = !w.switcher.query.text.trim().is_empty();
 
     let mentions_at = mentions_at(state, entries.len());
-    let mut list = col().w_full().gap(4.0);
+    let mut list = col().w_full().gap(2.0);
     if entries.is_empty() {
         list = list.child(
             text(if searching {
@@ -166,35 +167,37 @@ pub fn view(w: &Window) -> El {
                 );
             }
             let active = index == chosen;
-            let id = entry.id.clone();
+            let id = entry.id.to_owned();
             let mut item = row()
                 .key(format!("switcher/item/{}", entry.id))
                 .role("button")
-                .label(&entry.name)
+                .label(entry.name)
                 .focusable(true)
                 .w_full()
                 .h(38.0)
                 .px(10.0)
-                .gap(8.0)
+                .gap(10.0)
                 .items_center()
                 .radius(6.0)
-                .fill(if active { look.active } else { look.raised })
                 .hover(look.hover)
                 .on_press(move |w: &mut Window| w.dispatch(Action::SwitchTo(id.clone())))
-                .child(icons::draw(entry.prefix, 18.0, look.muted))
+                .child(face(w, &entry.face))
                 .child(
-                    text(&entry.name)
+                    text(entry.name)
                         .font(if active { type_::NAME } else { type_::ROW })
                         .color(look.text)
                         .grow(1.0)
                         .truncate(),
                 )
                 .child(
-                    text(&entry.detail)
+                    text(entry.detail)
                         .font(type_::SMALL)
                         .color(look.muted)
                         .truncate(),
                 );
+            if active {
+                item = item.fill(look.active);
+            }
             if entry.mentions > 0 {
                 item = item.child(count_pill(look, entry.mentions));
             }
@@ -216,31 +219,37 @@ pub fn view(w: &Window) -> El {
         .gap(10.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(
             row()
                 .w_full()
                 .items_center()
                 .gap(8.0)
-                .child(
+                .child(typed_first(
+                    w,
                     text_input(&w.switcher.query, type_::TITLE)
                         .key("switcher/input")
                         .label(tr("Where would you like to go?"))
                         .placeholder(tr("Where would you like to go?"), look.faint)
                         .grow(1.0)
-                        .padding(10.0)
+                        .padding(12.0)
                         .fill(look.field)
                         .radius(8.0)
                         .color(look.text)
                         .on_edit(|w: &mut Window| &mut w.switcher.query)
                         .on_submit(|w: &mut Window, _| w.go_switcher()),
-                )
-                .child(button(
-                    look,
-                    "switcher/close",
-                    tr("Close"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::CloseSwitcher)),
-                )),
+                ))
+                // Escape and a press beside it close it on a desktop.
+                .children(w.compact().then(|| {
+                    icons::icon_button(
+                        look,
+                        "switcher/close",
+                        &icons::X,
+                        tr("Close"),
+                        Kind::Plain,
+                        close,
+                    )
+                })),
         )
         .children(hint)
         .child(
@@ -263,14 +272,22 @@ pub fn view(w: &Window) -> El {
             .wrap(),
         );
 
-    col()
-        .key("switcher/backdrop")
-        .absolute(0.0, 0.0)
-        .w_full()
-        .h_full()
-        .fill(look.rail.alpha(0.75))
-        .center()
-        .child(modal)
+    backdrop("switcher", modal.modal(true, close), close)
+}
+
+fn close(w: &mut Window) {
+    w.dispatch(Action::CloseSwitcher);
+}
+
+/// The person's or server's picture, or the kind of channel.
+fn face(w: &Window, face: &Face<'_>) -> El {
+    let look = &w.look;
+    let inner = match face {
+        Face::Icon(icon) => icons::draw(icon, 20.0, look.muted),
+        Face::Direct(room) => crate::channels::direct::face_at(w, room, 24.0, look.sidebar),
+        Face::Server(server) => server_icon(w, server.icon.as_deref(), &server.name, 24.0),
+    };
+    row().size(24.0, 24.0).center().child(inner)
 }
 
 /// Where the Mentions heading goes: after the places found, when others

@@ -8,10 +8,10 @@ use icebreak_text::{
     i18n::tr,
     mention::{self, Candidate},
 };
-use rune::{Align, El, ScrollSpec, TextEdit, Tx, col, row, text, text_input};
+use rune::{Align, El, TextEdit, Tx, col, row, text, text_input};
 
 use icebreak_rune_kit::segments::{self, Segment};
-use icebreak_rune_kit::widgets::{Kind, button, line, small_button};
+use icebreak_rune_kit::widgets::{Kind, button, line, small_button, typed_first};
 use icebreak_rune_kit::{look::type_, window::Window};
 
 pub trait WindowComposerTools {
@@ -360,7 +360,7 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
             draft.duration == idx,
         )
     });
-    let durations = segments::bar(look, durations, |w, idx| {
+    let durations = segments::wide(look, durations, |w, idx| {
         w.dispatch(Action::EditPoll(PollEdit::Duration(idx)));
     });
 
@@ -369,7 +369,8 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
         .w_full()
         .gap(10.0)
         .child(text(tr("QUESTION")).font(type_::HEADING).color(look.muted))
-        .child(
+        .child(typed_first(
+            w,
             text_input(&w.composer_tools.poll_question, type_::ROW)
                 .key("poll-draft/question")
                 .label(tr("QUESTION"))
@@ -382,49 +383,31 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 .radius(6.0)
                 .fill(look.field)
                 .on_edit(|w: &mut Window| &mut w.composer_tools.poll_question),
-        )
+        ))
         .child(text(tr("ANSWERS")).font(type_::HEADING).color(look.muted))
         .child(answers_col)
-        .child(text("DURATION").font(type_::HEADING).color(look.muted))
+        .child(text(tr("DURATION")).font(type_::HEADING).color(look.muted))
         .child(durations)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .gap(8.0)
-                .child(
-                    text(tr("Allow Multiple Answers"))
-                        .font(type_::ROW)
-                        .color(look.text)
-                        .grow(1.0),
-                )
-                .child(small_button(
-                    look,
-                    "poll-draft/multiselect",
-                    if multi { "On" } else { "Off" },
-                    if multi { Kind::Primary } else { Kind::Plain },
-                    move |w| w.dispatch(Action::EditPoll(PollEdit::Multiselect(!multi))),
-                )),
-        );
+        .child(icebreak_rune_kit::form::switch(
+            look,
+            "poll-draft/multiselect",
+            tr("Allow Multiple Answers"),
+            None,
+            multi,
+            Some(std::rc::Rc::new(move || {
+                Action::EditPoll(PollEdit::Multiselect(!multi))
+            })),
+        ));
 
     if let Some(msg) = draft.error.as_deref().or_else(|| draft.problem()) {
-        body = body.child(text(msg.to_owned()).font(type_::SMALL).color(look.danger));
+        body = body.child(icebreak_rune_kit::form::error(look, msg));
     }
 
-    let modal = icebreak_rune_kit::widgets::modal_card(w, "poll-draft/modal", 460.0, 520.0)
+    let modal = icebreak_rune_kit::widgets::modal_card_fitting(w, "poll-draft/modal", 500.0, 640.0)
         .gap(12.0)
         .child(header)
         .child(line(look))
-        .child(
-            col()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(body),
-        )
+        .child(icebreak_rune_kit::widgets::fitting_body(w, body, 480.0))
         .child(line(look))
         .child(
             row()
@@ -450,7 +433,8 @@ pub fn poll_modal(w: &Window, draft: &PollDraft) -> El {
                 )),
         );
 
-    backdrop("poll-draft", modal, |w| {
+    fn close(w: &mut Window) {
         w.dispatch(Action::ClosePollDraft);
-    })
+    }
+    backdrop("poll-draft", modal.modal(true, close), close)
 }

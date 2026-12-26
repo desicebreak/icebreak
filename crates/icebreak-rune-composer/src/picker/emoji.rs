@@ -15,11 +15,40 @@ use icebreak_text::i18n::{self, tr};
 use rune::{Align, Color, El, Tx, col, el, row, text, text_input};
 
 use super::{
-    PickerTarget, WindowPicker, WindowPicker2,
-    emoji_cache::{self, Favorites, MixedItem, SectionIcon, SectionItems, describe},
+    PickerTarget, WindowPicker2,
+    emoji_cache::{self, EmojiPlan, Favorites, MixedItem, SectionIcon, SectionItems, describe},
     grid::{self, Grid},
+    rows::{self, Rows},
     width::{list_width, spread},
 };
+
+fn plan(w: &Window) -> Arc<EmojiPlan> {
+    let query = w.picker.emoji_query.text.trim().to_lowercase();
+    emoji_cache::get_or_build(w, &query, w.prefs.emoji_skin_tone())
+}
+
+fn rows_of(w: &Window, plan: &EmojiPlan, columns: usize) -> Rows {
+    Rows::new(
+        columns,
+        plan.sections
+            .iter()
+            .map(|section| rows::unfolded(w, &section.title, section.items.len())),
+    )
+}
+
+/// The pictures of the custom emoji on screen and near it, once for each
+/// place the list is at.
+pub(super) fn near(w: &mut Window) -> Option<Vec<String>> {
+    let plan = plan(w);
+    let (columns, _) = spread(list_width(w), 48., 0.);
+    rows::to_ask(w, plan.stamp, columns).then(|| {
+        let rows = rows_of(w, &plan, columns);
+        rows::once(
+            rows.near(&w.picker.rows)
+                .flat_map(|(nth, first)| plan.sections[nth].items.pictures(first, columns)),
+        )
+    })
+}
 
 pub fn view(w: &Window) -> (El, El) {
     let look = &w.look;
@@ -36,10 +65,9 @@ pub fn view(w: &Window) -> (El, El) {
     );
     let tone = w.prefs.emoji_skin_tone();
     let search = super::tools::emoji_bar(w, search, tone);
-    let query = w.picker.emoji_query.text.trim().to_lowercase();
-    let plan = emoji_cache::get_or_build(w, &query, tone);
+    let plan = plan(w);
 
-    if !query.is_empty() && !plan.matched {
+    if !w.picker.emoji_query.text.trim().is_empty() && !plan.matched {
         return (
             search,
             col().px(12.).child(
@@ -56,44 +84,42 @@ pub fn view(w: &Window) -> (El, El) {
 
     let (columns, gap) = spread(list_width(w), 48., 0.);
     let mut grid = Grid::new(w);
-    let mut starts = Vec::with_capacity(plan.sections.len());
-    let mut count = 0usize;
-    for section in &plan.sections {
+    let rows = Arc::new(rows_of(w, &plan, columns));
+    for (nth, section) in plan.sections.iter().enumerate() {
         let icon = section_icon(w, &section.icon, grid::RAIL, grid.ink(w));
-        grid = grid.shortcut(w, &section.title, icon, format!("picker/emoji-row/{count}"));
-        starts.push(count);
-        count += 1;
-        if !grid::folded(w, &section.title) {
-            count += section.items.len().div_ceil(columns);
-        }
+        let key = format!("picker/emoji-row/{}", rows.start(nth));
+        grid = grid.shortcut(w, &section.title, icon, key);
     }
-    if count > 0 {
-        let starts = Arc::new(starts);
-        let row_starts = Arc::clone(&starts);
+    if rows.count > 0 {
+        let row_of = Arc::clone(&rows);
         let row_plan = Arc::clone(&plan);
         let body = col()
             .key("picker/emoji-rows")
             .w_full()
             .growth(rune::GrowthSpec::default())
             .virtual_rows(
-                count,
+                rows.count,
                 48.,
                 |_: &Window, index| format!("picker/emoji-row/{index}").into(),
                 move |w: &Window, index| {
-                    let nth = row_starts.partition_point(|&start| start <= index) - 1;
-                    let start = row_starts[nth];
+                    let (nth, first) = row_of.at(index);
                     let section = &row_plan.sections[nth];
-                    if start == index {
+                    let Some(offset) = first else {
                         let face = section_icon(w, &section.icon, grid::HEAD, w.look.text);
                         return row().w_full().child(grid::heading(w, &section.title, face));
-                    }
-                    let offset = (index - start - 1) * columns;
+                    };
+                    let moves = w.picker.rows.contains(&index);
                     let mut line = row().w_full().h(48.).gap(gap);
                     match &section.items {
                         SectionItems::Custom { prefix, items } => {
                             for emoji in items.iter().skip(offset).take(columns) {
-                                line =
-                                    line.child(custom_tile(w, emoji, &row_plan.favorites, prefix));
+                                line = line.child(custom_tile(
+                                    w,
+                                    emoji,
+                                    &row_plan.favorites,
+                                    prefix,
+                                    moves,
+                                ));
                             }
                         }
                         SectionItems::Mixed { prefix, items } => {
@@ -108,7 +134,7 @@ pub fn view(w: &Window) -> (El, El) {
                                         tone,
                                     ),
                                     MixedItem::Custom(emoji) => {
-                                        custom_tile(w, emoji, &row_plan.favorites, prefix)
+                                        custom_tile(w, emoji, &row_plan.favorites, prefix, moves)
                                     }
                                 });
                             }
@@ -130,18 +156,12 @@ pub fn view(w: &Window) -> (El, El) {
                     line
                 },
             )
-            .on_visible_rows(move |w: &mut Window, range| {
-                let nth = starts.partition_point(|&start| start <= range.start);
-                let section = (!range.is_empty()).then(|| nth.saturating_sub(1));
-                let changed = w.picker.row_section != section;
-                w.picker.row_section = section;
-                changed
-            });
+            .on_visible_rows(move |w: &mut Window, range| rows::seen(w, &rows, range));
         grid = grid.append(body);
     }
 
     let foot = match w.picker.target {
-        PickerTarget::Composer => tr("Pick an emoji for your message."),
+        PickerTarget::Composer | PickerTarget::Aside => tr("Pick an emoji for your message."),
         PickerTarget::React(_) => tr("Pick an emoji to react with."),
         PickerTarget::Status => tr("Pick an emoji for your status."),
     };
@@ -237,7 +257,14 @@ fn unicode_tile(
     tile(look, button, star, describe(glyph))
 }
 
-fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str) -> El {
+/// A custom emoji's tile, whose picture `moves` while it's on screen.
+fn custom_tile(
+    w: &Window,
+    e: &CustomEmoji,
+    favorites: &Favorites,
+    prefix: &str,
+    moves: bool,
+) -> El {
     let look = &w.look;
     let key = names::custom_key(e);
     let active = favorites.contains_key(key.as_str());
@@ -246,7 +273,7 @@ fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str)
         .state()
         .pictures
         .get(&e.picture)
-        .and_then(|p| pictures::image_as(p, pictures::Kind::Emoji));
+        .and_then(|p| pictures::image_or_still(p, pictures::Kind::Emoji, moves));
     let face = match pic {
         Some(img) => img.size(40., 40.),
         // Blank until its picture comes, as Discord's is.
@@ -272,7 +299,5 @@ fn custom_tile(w: &Window, e: &CustomEmoji, favorites: &Favorites, prefix: &str)
             w.dispatch(Action::Picker(PickerAction::FavoriteEmoji(id.clone())));
         },
     );
-    let picture = e.picture.clone();
     tile(look, button, star, format!("custom/{}", e.id))
-        .on_visible(move |w: &mut Window, shown, _| w.emoji_seen(&picture, shown))
 }

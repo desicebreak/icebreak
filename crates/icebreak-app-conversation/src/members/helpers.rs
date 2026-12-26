@@ -85,7 +85,11 @@ impl MembersHelpers for Application {
             choices.extend(state.relationship_choices(user));
         }
         if self.may_in_server(place, Permission::ManageRoles)
-            && !self.server_roles(place).is_empty()
+            // What its submenu lists.
+            && self
+                .role_choices(place, user)
+                .iter()
+                .any(|role| role.grantable || role.held)
         {
             choices.push(MenuChoice::Roles);
         }

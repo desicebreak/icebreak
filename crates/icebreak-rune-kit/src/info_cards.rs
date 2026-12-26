@@ -213,7 +213,7 @@ fn role_card(w: &Window, at: (f32, f32)) -> Option<El> {
             stick_bottom: false,
         }));
     }
-    Some(card.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Bottom, Align::Start, 0.0))
+    Some(card.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
 }
 
 fn server_card(w: &Window, server: &ProfileServer, at: (f32, f32)) -> El {
@@ -276,7 +276,7 @@ fn server_card(w: &Window, server: &ProfileServer, at: (f32, f32)) -> El {
         .child(banner)
         .child(row().px(10.0).mt(-32.0).child(icon))
         .child(body)
-        .anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Bottom, Align::Start, 0.0)
+        .anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0)
 }
 
 fn go_to(w: &Window, id: String) -> El {
@@ -292,7 +292,7 @@ fn go_to(w: &Window, id: String) -> El {
         .center()
         .radius(8.0)
         .fill(look.accent)
-        .hover(look.accent.mix(look.text, 0.08))
+        .hover(look.lift(look.accent))
         .child(
             text(tr("Go to server"))
                 .font(type_::ROW)

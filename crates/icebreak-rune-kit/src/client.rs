@@ -287,7 +287,15 @@ impl Client {
                         None => Err(command),
                     };
                     if let Err(command) = result {
+                        // Tests lay the window out signed in with no
+                        // backend, which isn't one that stopped.
+                        #[cfg(feature = "testing")]
+                        let told = self.app.state.notice.clone();
                         self.app.backend_failed(&command);
+                        #[cfg(feature = "testing")]
+                        if self.backend.is_none() {
+                            self.app.state.notice = told;
+                        }
                     }
                 }
                 // Dropped, the backend stops; its events end, and the

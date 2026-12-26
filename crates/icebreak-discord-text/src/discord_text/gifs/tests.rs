@@ -1,7 +1,8 @@
 use super::*;
 use super::{
-    ahead::{Ahead, is_own_thumbnail, names_video},
+    ahead::is_own_thumbnail,
     favorites::favorite_key,
+    library::{Ahead, FetchedAhead},
     pictures::{THUMBNAIL_TURNS, make_thumbnail},
 };
 
@@ -157,7 +158,7 @@ fn keeps_a_favourites_thumbnail_as_vp9_unless_small() {
     let kept = thumbnail(url, &download(url, &small), 32).unwrap();
     assert_eq!(std::fs::read(kept).unwrap(), small);
 
-    // Only what needs no encoding is fetched ahead.
+    // A video needs no encoding, however large.
     let (mp4, mut file) = icebreak_discord_api::cache::gif_download("video").unwrap();
     let start = [0, 0, 0, 24, b'f', b't', b'y', b'p'];
     std::io::Write::write_all(&mut file, &start).unwrap();
@@ -175,25 +176,10 @@ fn tells_why_a_download_gave_up() {
 }
 
 #[test]
-fn knows_a_video_by_its_address() {
-    assert!(names_video(
-        "https://images-ext-1.discordapp.net/external/a/https/media.tenor.com/b/c.mp4"
-    ));
-    assert!(names_video(
-        "https://media.discordapp.net/a/b.webm?ex=1&is=2"
-    ));
-    assert!(!names_video(
-        "https://media.discordapp.net/a/b.gif?name=c.mp4"
-    ));
-    assert!(!names_video("https://static.klipy.com/a.webp"));
-}
-
-#[test]
 fn counts_what_a_start_fetched_ahead() {
     let mut ahead = FetchedAhead::default();
     ahead.count(Ahead::Fetched(10));
     ahead.count(Ahead::Fetched(5));
-    ahead.count(Ahead::LeftForTile);
     ahead.count(Ahead::AlreadyKept);
     ahead.count(Ahead::Skipped);
     ahead.count(Ahead::Gone);
@@ -202,12 +188,7 @@ fn counts_what_a_start_fetched_ahead() {
     assert_eq!((ahead.fetched, ahead.bytes), (2, 15));
     assert_eq!((ahead.skipped, ahead.gone), (1, 1));
     assert_eq!(
-        (
-            ahead.already_kept,
-            ahead.left_for_tiles,
-            ahead.rate_limited,
-            ahead.failed
-        ),
-        (1, 1, 1, 1)
+        (ahead.already_kept, ahead.rate_limited, ahead.failed),
+        (1, 1, 1)
     );
 }

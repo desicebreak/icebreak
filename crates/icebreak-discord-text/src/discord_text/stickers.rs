@@ -1,12 +1,8 @@
-//! The sticker picker's commands: Discord's default packs, the pictures the
-//! picker shows, and a sticker clicked.
+//! The sticker picker's commands: Discord's default packs, and a sticker
+//! clicked. Its pictures load as emoji and icons do.
 
 use super::*;
 use icebreak_model::chat::{Sticker, StickerCollection};
-
-/// The largest sticker picture the picker downloads: a sticker is a PNG,
-/// APNG or GIF under 512 KiB, or a Lottie animation of JSON under 2 MiB.
-const MAX_STICKER_BYTES: usize = 4 * 1024 * 1024;
 
 /// Carries out a sticker picker command, or gives back any other.
 pub(super) fn command(
@@ -18,12 +14,9 @@ pub(super) fn command(
         return Some(command);
     };
     let discord = match (&command, discord) {
-        (
-            ExpressionCommand::StickerPacks
-            | ExpressionCommand::StickerPicture { .. }
-            | ExpressionCommand::SendSticker { .. },
-            Ok(discord),
-        ) => discord.clone(),
+        (ExpressionCommand::StickerPacks | ExpressionCommand::SendSticker { .. }, Ok(discord)) => {
+            discord.clone()
+        }
         (ExpressionCommand::StickerPacks, Err(why)) => {
             let _ = events.send(Event::Expressions(ExpressionEvent::StickerPacks(Err(
                 why.into()
@@ -37,7 +30,6 @@ pub(super) fn command(
             }));
             return None;
         }
-        (ExpressionCommand::StickerPicture { .. }, Err(_)) => return None,
         _ => return Some(Command::Expressions(command)),
     };
     let events = events.clone();
@@ -62,15 +54,6 @@ pub(super) fn command(
                     .map(|packs| packs.into_iter().map(collection).collect())
                     .map_err(|error| format!("Couldn't load the stickers: {error}"));
                 let _ = events.send(Event::Expressions(ExpressionEvent::StickerPacks(result)));
-            });
-        }
-        ExpressionCommand::StickerPicture { url } => {
-            tokio::spawn(async move {
-                let picture = sticker_picture(&discord, &url).await;
-                let _ = events.send(Event::Expressions(ExpressionEvent::StickerPicture {
-                    url,
-                    picture: picture.map(Arc::new),
-                }));
             });
         }
         ExpressionCommand::SendSticker {
@@ -124,30 +107,4 @@ fn collection(collection: icebreak_discord_proto::stickers::Collection) -> Stick
         stickers: collection.stickers.into_iter().map(sticker).collect(),
         cover: collection.cover,
     }
-}
-
-/// The sticker picture at `url`, at the size the picker's tiles show it: a
-/// Lottie sticker drawn as it animates, and any other as a picture. The
-/// download finds it kept on disk when the start fetched it ahead.
-async fn sticker_picture(discord: &Discord, url: &str) -> Option<Picture> {
-    let data = match discord.download(url, MAX_STICKER_BYTES).await {
-        Ok(data) => data,
-        Err(error) => {
-            tracing::debug!(%error, %url, "could not download a sticker");
-            return None;
-        }
-    };
-    let lottie = icebreak_discord_proto::ready::lottie_sticker(url);
-    let size = icebreak_discord_proto::stickers::TILE_SIZE;
-    tokio::task::spawn_blocking(move || {
-        // Only a Lottie sticker's address reaches ThorVG's parser.
-        if lottie {
-            icebreak_media::decoders::decode_lottie(&data, size, size)
-        } else {
-            icebreak_media::decoders::decode_picture(&data, size, size)
-        }
-    })
-    .await
-    .ok()
-    .flatten()
 }

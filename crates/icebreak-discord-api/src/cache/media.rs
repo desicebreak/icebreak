@@ -28,17 +28,28 @@ const PICTURE_PATHS: [&str; 11] = [
     "/emojis/",
     "/stickers/",
 ];
-/// The most the kept pictures take; the least lately shown go first.
-pub(super) const PICTURES_SIZE: u64 =
-    (if crate::media_policy::PHONE { 128 } else { 384 }) * 1024 * 1024;
+/// The most the kept pictures take; the least lately shown go first. An
+/// account in many servers has thousands of emoji and stickers, all kept for
+/// the pickers beside every avatar seen.
+pub(super) const PICTURES_SIZE: u64 = (if crate::media_policy::PHONE {
+    128
+} else {
+    1024
+}) * 1024
+    * 1024;
 /// The most the kept previews take; the least lately shown go first.
 pub(super) const PREVIEWS_SIZE: u64 =
     (if crate::media_policy::PHONE { 256 } else { 768 }) * 1024 * 1024;
 /// The most the favourite GIFs' thumbnails take; the least lately shown go
-/// first. A start fetches ahead no further than [`prune`] brings them down to,
-/// so it doesn't fetch again what pruning just let go.
-pub(super) const GIFS_SIZE: u64 =
-    (if crate::media_policy::PHONE { 256 } else { 768 }) * 1024 * 1024;
+/// first. A desktop has room for every one. A start fetches ahead no further
+/// than [`prune`] brings them down to, so it doesn't fetch again what pruning
+/// just let go.
+pub(super) const GIFS_SIZE: u64 = (if crate::media_policy::PHONE {
+    256
+} else {
+    4096
+}) * 1024
+    * 1024;
 /// Downloads larger than this aren't kept, such as a file being saved.
 const LARGEST_PICTURE: usize = 8 * 1024 * 1024;
 
@@ -111,33 +122,43 @@ pub fn has_gif(url: &str) -> bool {
     gif_file(url).is_some_and(|file| file.is_file())
 }
 
-/// Remembers that a start shouldn't ask for the favourite GIF at `url` again,
-/// being too large to fetch ahead or gone.
-pub fn skip_gif_ahead(url: &str) {
+/// Marks a favourite GIF that's gone. What earlier versions marked otherwise
+/// was too large for them, and is asked for.
+const GONE: u8 = 2;
+
+/// Remembers that there's no favourite GIF at `url`, or nothing that shows.
+pub fn gif_is_gone(url: &str) {
     if let Some(file) = gif_file(url) {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         if let Ok(mut marker) = open_in_folder(&options, &file.with_extension("skip")) {
-            // Empty markers predate the larger desktop download limit.
-            let _ = marker.write_all(&[1]);
+            let _ = marker.write_all(&[GONE]);
         }
     }
 }
 
-/// Whether [`skip_gif_ahead`] remembers the favourite GIF at `url`.
-pub fn gif_ahead_skipped(url: &str, retries: &std::sync::atomic::AtomicUsize) -> bool {
-    gif_file(url).is_some_and(|file| skip_marker(&file.with_extension("skip"), retries))
+/// How long a favourite GIF that was gone isn't asked for.
+const GONE_FOR: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 60 * 60);
+
+/// Whether [`gif_is_gone`] said so of the favourite GIF at `url` lately: a
+/// host that was down answers as if it were gone.
+pub fn gif_was_gone(url: &str) -> bool {
+    gif_file(url).is_some_and(|file| gone_marker(&file.with_extension("skip")))
 }
 
-pub(super) fn skip_marker(path: &Path, retries: &std::sync::atomic::AtomicUsize) -> bool {
-    use std::sync::atomic::Ordering::Relaxed;
-    let Ok(marker) = path.metadata() else {
-        return false;
-    };
-    marker.len() != 0
-        || retries
-            .try_update(Relaxed, Relaxed, |n| n.checked_sub(1))
-            .is_err()
+pub(super) fn gone_marker(path: &Path) -> bool {
+    std::fs::read(path).is_ok_and(|marker| marker.first() == Some(&GONE))
+        && path
+            .metadata()
+            .and_then(|marker| marker.modified())
+            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age < GONE_FOR))
+}
+
+/// Lets go of the thumbnail of the favourite GIF at `url`, which doesn't show.
+pub fn forget_gif(url: &str) {
+    if let Some(file) = gif_file(url) {
+        let _ = std::fs::remove_file(file);
+    }
 }
 
 /// How many more bytes a start may fetch ahead into `discord-gifs/`.

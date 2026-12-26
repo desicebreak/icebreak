@@ -18,7 +18,7 @@ use icebreak_rune_kit::{
     window::Window,
 };
 
-/// How many more accounts See more shows, as Discord's client.
+/// How many accounts a list starts with; See more shows the rest.
 const STEP: usize = 5;
 
 /// Show me as idle: kept, and the away watcher reads it as it next looks.
@@ -226,7 +226,7 @@ fn people(
         );
     }
     if count > shown {
-        let more = i18n::fill(tr("See {} more"), &[&(count - shown).min(STEP)]);
+        let more = i18n::fill(tr("See {} more"), &[&(count - shown)]);
         out = out.child(small_button(
             look,
             format!("settings/{which}/more"),

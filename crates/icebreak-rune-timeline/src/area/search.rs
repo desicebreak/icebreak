@@ -36,8 +36,26 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
 }
 
 /// True when this area changed what the view shows.
-pub fn sync(w: &mut Window, tx: &Tx) -> bool {
+pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
+    leave_panel(w, tx);
     w.sync_search(tx)
+}
+
+/// A panel beside the conversation that closes puts the keys back in the
+/// composer. Left alone they'd go to the nearest control, which is the search
+/// box, and its popout would open.
+fn leave_panel(w: &mut Window, tx: &mut Tx) {
+    let state = w.client.state();
+    let beside = w.inbox_ui.open
+        || state.search_shown().is_some()
+        || state.new_thread().is_some()
+        || state.aside.is_some()
+        || state.thread_list().is_some()
+        || state.pins.is_some();
+    let was = std::mem::replace(&mut w.areas.search.beside, beside);
+    if was && !beside && !w.fingers() && !w.search_input.focused {
+        tx.focus("composer", false);
+    }
 }
 
 /// Pushes this area's overlays over the workspace.

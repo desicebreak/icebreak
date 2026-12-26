@@ -38,6 +38,7 @@ fn escape(runtime: &mut Runtime<Window>) {
 
 fn open(runtime: &mut Runtime<Window>, section: ChannelSection) {
     let settings = ChannelSettings {
+        private: false,
         name: "general".into(),
         topic: "Say hi".into(),
         slowmode: 0,

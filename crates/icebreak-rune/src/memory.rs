@@ -52,6 +52,7 @@ impl WindowMemory for Window {
 fn ask_again(window: &mut Window) {
     window.forum_ui.pictures_for = usize::MAX;
     window.profile_pictures = std::sync::Weak::new();
+    window.own_pictures = std::sync::Weak::new();
     window.areas.server_admin.peek.made_for = None;
     window.areas.profile.editor.asked = (0, false);
 }

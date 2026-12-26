@@ -1,5 +1,5 @@
 //! Headless tests for bot interactions/modals, Inbox (Unreads & Mentions),
-//! MFA verification prompts, global status banners, and Alt+Left/Right history.
+//! MFA verification prompts, the error dialog and banners, and Alt+Left/Right history.
 
 use std::sync::Arc;
 
@@ -242,37 +242,63 @@ fn mfa_modal_switches_methods_handles_backup_warning_and_cancels() {
 }
 
 #[test]
-fn global_banners_dismiss_and_alt_arrows_walk_navigation_history() {
+fn errors_show_once_in_a_dialog_one_at_a_time() {
     let mut runtime = preview();
-    let (first, second) = {
-        let state = &mut runtime.state.client.app.state;
-        state.notice = Some("Saved settings".into());
-        state.discord_mut().stopped = Some(DiscordStopped {
-            reason: "Session expired".into(),
-            relink: true,
-        });
-        state.voice.error = Some("Microphone unavailable".into());
-        let first = state.selected.clone().expect("selected room");
-        let second = state
-            .rooms
-            .iter()
-            .find(|r| r.id != first && !r.voice)
-            .expect("second room")
-            .id
-            .clone();
-        (first, second)
-    };
+    let state = &mut runtime.state.client.app.state;
+    state.show_error("Couldn't save your Favorites");
+    state.discord_mut().stopped = Some(DiscordStopped {
+        reason: "Session expired".into(),
+        relink: true,
+        seen: false,
+    });
+    state.voice.error = Some("Microphone unavailable".into());
     runtime.invalidate();
     runtime.frame(1.0 / 60.0);
+    // Only the dialog says it: no banner, and nothing in the call's dock.
+    assert!(runtime.find("problem/dialog").is_some());
+    for elsewhere in ["banner/notice", "banner/discord-stopped", "voice/error"] {
+        assert!(runtime.find(elsewhere).is_none(), "{elsewhere}");
+    }
 
+    // The call's error, then the notice, then Discord's.
+    press(&mut runtime, "problem/close");
+    let state = runtime.state.client.state();
+    assert!(state.voice.error.is_none() && state.notice.is_some());
+    assert!(runtime.find("problem/relink").is_none());
+    escape(&mut runtime);
+    assert!(runtime.state.client.state().notice.is_none());
+    assert!(runtime.find("problem/relink").is_some());
+
+    // Discord stays disconnected, so a banner takes over from the dialog.
+    press(&mut runtime, "problem/close");
+    assert!(runtime.find("problem/dialog").is_none());
     assert!(runtime.find("banner/discord-stopped").is_some());
-    assert!(runtime.find("banner/notice").is_some());
-    assert!(runtime.find("banner/voice-error").is_some());
+    assert!(runtime.find("banner/relink").is_some());
+}
 
+#[test]
+fn news_is_a_banner_that_dismiss_closes() {
+    let mut runtime = preview();
+    let state = &mut runtime.state.client.app.state;
+    state.show_news("Message forwarded.");
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("banner/notice").is_some());
+    assert!(runtime.find("problem/dialog").is_none());
     press(&mut runtime, "banner/notice-dismiss");
     assert!(runtime.state.client.state().notice.is_none());
-    press(&mut runtime, "banner/voice-dismiss");
-    assert!(runtime.state.client.state().voice.error.is_none());
+}
+
+#[test]
+fn alt_arrows_walk_navigation_history() {
+    let mut runtime = preview();
+    let state = runtime.state.client.state();
+    let first = state.selected.clone().expect("selected room");
+    let second = (state.rooms.iter())
+        .find(|r| r.id != first && !r.voice)
+        .expect("second room")
+        .id
+        .clone();
 
     // Navigate to another room and walk back/forward with Alt+Left / Alt+Right.
     runtime.state.dispatch(Action::SelectRoom(second.clone()));

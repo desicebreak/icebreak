@@ -95,7 +95,6 @@ impl ApplierActions for Application {
             | Event::Expressions(ExpressionEvent::GifPicture { .. })
             | Event::Expressions(ExpressionEvent::StickerPacks(..))
             | Event::Expressions(ExpressionEvent::KeptStickerPacks(..))
-            | Event::Expressions(ExpressionEvent::StickerPicture { .. })
             | Event::Expressions(ExpressionEvent::StickerSent { .. })
             | Event::Room(RoomEvent::Reactors { .. })
             | Event::Room(RoomEvent::Threads { .. })

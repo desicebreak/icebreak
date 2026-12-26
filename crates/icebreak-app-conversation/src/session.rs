@@ -30,16 +30,17 @@ impl SessionActions for Application {
         let matrix_call = (self.state.voice.room.as_deref())
             .is_some_and(|room| Network::of(room) == Network::Matrix);
         if self.state.voice.active() && matrix_call {
-            self.state.notice = Some("Leave voice before recovering this device.".into());
+            self.state
+                .show_error("Leave voice before recovering this device.");
             return vec![];
         }
         let key = key.trim().to_owned();
         if key.is_empty() {
-            self.state.notice = Some("Enter your Matrix recovery key.".into());
+            self.state.show_error("Enter your Matrix recovery key.");
             return vec![];
         }
         self.state.busy = true;
-        self.state.notice = Some("Recovering encryption keys...".into());
+        self.state.show_news("Recovering encryption keys...");
         vec![Effect::Backend(Command::Account(AccountCommand::Recover(
             key,
         )))]
@@ -54,7 +55,7 @@ impl SessionActions for Application {
             vec![]
         } else if self.state.primary().signed_in.is_some() {
             self.state.busy = true;
-            self.state.notice = Some("Signing out...".into());
+            self.state.show_news("Signing out...");
             let network = self.state.primary().network;
             vec![Effect::Backend(Command::Account(AccountCommand::Logout(
                 network,
@@ -79,10 +80,6 @@ impl SessionActions for Application {
             }
             // The backend's start sends the preference again.
             Command::Account(AccountCommand::ShowHiddenChannels(_)) => return,
-            Command::Voice(_) => {
-                self.state.voice.error = Some("Voice is unavailable. Reconnect and retry.".into());
-                return;
-            }
             Command::Room(RoomCommand::Send { room, .. })
             | Command::Room(RoomCommand::Edit { room, .. }) => {
                 if self.state.sending.as_ref() == Some(room) {
@@ -110,7 +107,7 @@ impl SessionActions for Application {
         }
         self.stop_waiting();
         self.state.online = false;
-        self.state.notice = Some(STOPPED.into());
+        self.state.show_stopped();
     }
 
     fn stopped(&mut self) {
@@ -127,7 +124,7 @@ impl SessionActions for Application {
         self.state.loading_history = false;
         self.stop_waiting();
         if self.state.primary().signed_in.is_some() && (self.state.notice.is_none() || was_busy) {
-            self.state.notice = Some(STOPPED.into());
+            self.state.show_stopped();
         }
     }
 

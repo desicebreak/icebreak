@@ -59,7 +59,8 @@ pointer reveal for Redacted off.
 ## Cards and rows
 
 As on Discord's, a page is a column of cards 32 px apart: a 20 px title in
-sentence case over its rows, straight on the page's ground. A switch is a
+sentence case over its rows, straight on the page's ground. A plain button
+is a step lighter than a card (`Look::button`), so it shows on one. A switch is a
 track and knob (`form::track` in the kit). A choice of a few is one card
 split into segments, the chosen one filled (`segments.rs` in the kit). Built-in themes are 48 px squares
 with a check on the current one. A line parts the groups of the sections

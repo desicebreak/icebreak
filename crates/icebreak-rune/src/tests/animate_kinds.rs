@@ -9,7 +9,7 @@ use super::preview;
 use icebreak_rune_kit::pictures::{self, Kind};
 
 /// A 2 × 2 GIF of two frames, 100 ms each.
-fn two_frames() -> Picture {
+pub(super) fn two_frames() -> Picture {
     pictures::install();
     let mut gif = b"GIF89a\x02\x00\x02\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff".to_vec();
     for _ in 0..2 {

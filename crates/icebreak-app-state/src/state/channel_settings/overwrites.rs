@@ -224,10 +224,11 @@ impl Overwrites {
         }
     }
 
-    /// Whether @everyone, as the draft has it, is denied all of `access`,
-    /// as Discord calls a channel private.
-    pub fn private(&self, access: u64) -> bool {
-        self.overwrite(&self.everyone).deny & access == access
+    /// Whether @everyone, as the draft has it, can't see the channel, as
+    /// Discord calls one private. Nobody joins a voice channel they can't
+    /// see, whatever Connect says.
+    pub fn private(&self) -> bool {
+        self.overwrite(&self.everyone).deny & super::VIEW_CHANNEL != 0
     }
 
     /// Makes the channel private or not, as Discord's switch does: @everyone

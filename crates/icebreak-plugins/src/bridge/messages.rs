@@ -84,7 +84,11 @@ pub enum Notice {
         status: PluginStatus,
     },
     /// A command answered with a line for the person, or failed with a reason.
-    Command { plugin: PluginId, text: String },
+    Command {
+        plugin: PluginId,
+        text: String,
+        failed: bool,
+    },
     /// A fetch finished, for the page's Add from URL: the plugin it found, or
     /// the sentence saying why there is none.
     Fetched {

@@ -1,124 +1,7 @@
+//! The home's pictures kept on disk, and the thumbnails made of favourites.
+
 use super::*;
-
-/// What one favourite's fetching ahead came to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Ahead {
-    AlreadyKept,
-    /// An earlier start found it too large, or gone.
-    Skipped,
-    /// Kept, at this many bytes.
-    Fetched(u64),
-    /// Larger than is cheap to keep: a tile makes its thumbnail.
-    LeftForTile,
-    Gone,
-    RateLimited,
-    Failed,
-}
-
-/// What a start's fetching ahead came to, which the log reports.
-#[derive(Default)]
-pub(super) struct FetchedAhead {
-    pub(super) already_kept: usize,
-    pub(super) skipped: usize,
-    pub(super) fetched: usize,
-    pub(super) bytes: u64,
-    pub(super) left_for_tiles: usize,
-    pub(super) gone: usize,
-    pub(super) rate_limited: usize,
-    pub(super) failed: usize,
-}
-
-impl FetchedAhead {
-    pub(super) fn count(&mut self, ahead: Ahead) {
-        match ahead {
-            Ahead::AlreadyKept => self.already_kept += 1,
-            Ahead::Skipped => self.skipped += 1,
-            Ahead::Fetched(size) => {
-                self.fetched += 1;
-                self.bytes += size;
-            }
-            Ahead::LeftForTile => self.left_for_tiles += 1,
-            Ahead::Gone => self.gone += 1,
-            Ahead::RateLimited => self.rate_limited += 1,
-            Ahead::Failed => self.failed += 1,
-        }
-    }
-}
-
-/// Whether the address at `url` names a video, whose file is its own thumbnail
-/// however large: most favourites' are Discord's proxy of one.
-pub(super) fn names_video(url: &str) -> bool {
-    let path = url.split(['?', '#']).next().unwrap_or_default();
-    path.ends_with(".mp4") || path.ends_with(".webm")
-}
-
-/// Keep medium-sized originals on unmetered desktops without starting
-/// an encoder for every favourite. Phone tiles keep the smaller threshold.
-const ORIGINAL_LIMIT: u64 = if icebreak_discord_api::media_policy::PHONE {
-    KEPT_AS_IS
-} else {
-    1024 * 1024
-};
-
-pub(super) async fn fetch_favorite_ahead(
-    discord: &Discord,
-    url: &str,
-    retries: Arc<std::sync::atomic::AtomicUsize>,
-) -> Ahead {
-    use icebreak_discord_api::cache::{gif_ahead_skipped, has_gif, skip_gif_ahead};
-    let known = url.to_owned();
-    let found = tokio::task::spawn_blocking(move || {
-        if has_gif(&known) {
-            Some(Ahead::AlreadyKept)
-        } else {
-            gif_ahead_skipped(&known, &retries).then_some(Ahead::Skipped)
-        }
-    })
-    .await;
-    if let Ok(Some(found)) = found {
-        return found;
-    }
-    if icebreak_discord_api::media_policy::current().gifs == 0 {
-        return Ahead::Skipped;
-    }
-    let limit = if names_video(url) {
-        KEPT_UNMADE
-    } else {
-        ORIGINAL_LIMIT
-    };
-    let download = match download_gif(discord, url, KEPT_UNMADE, limit).await {
-        Ok(download) => download,
-        Err(NoDownload::TooLarge) => {
-            skip_gif_ahead(url);
-            return Ahead::LeftForTile;
-        }
-        Err(NoDownload::Gone) => {
-            skip_gif_ahead(url);
-            return Ahead::Gone;
-        }
-        Err(NoDownload::RateLimited) => return Ahead::RateLimited,
-        Err(NoDownload::Failed) => return Ahead::Failed,
-    };
-    let url = url.to_owned();
-    tokio::task::spawn_blocking(move || {
-        let ahead = match std::fs::metadata(&download).map(|file| file.len()) {
-            Ok(size) if size > ORIGINAL_LIMIT && !is_own_thumbnail(&download, size) => {
-                skip_gif_ahead(&url);
-                Ahead::LeftForTile
-            }
-            Ok(size) => icebreak_discord_api::cache::keep_gif(
-                &url,
-                icebreak_discord_api::cache::KeptGif::File(&download),
-            )
-            .map_or(Ahead::Failed, |_| Ahead::Fetched(size)),
-            Err(_) => Ahead::Failed,
-        };
-        let _ = std::fs::remove_file(&download);
-        ahead
-    })
-    .await
-    .unwrap_or(Ahead::Failed)
-}
+use icebreak_model::chat::{GIF_CARD, HOLDS_EXPRESSIONS};
 
 /// Whether the picture in `file`, `size` bytes, needs no thumbnail made of it.
 pub(super) fn is_own_thumbnail(file: &std::path::Path, size: u64) -> bool {
@@ -160,10 +43,13 @@ pub(super) async fn keep_home_pictures(
             _ = icebreak_discord_api::media_policy::unmetered() => {}
             _ = events.closed() => return,
         }
-        let discord = discord.clone();
+        let (discord, events) = (discord.clone(), events.clone());
         tokio::spawn(async move {
             let _turn = turn;
             keep_home_picture(&discord, &url).await;
+            if HOLDS_EXPRESSIONS {
+                show_home_picture(url, &events).await;
+            }
         });
     }
 }
@@ -234,6 +120,24 @@ pub(super) async fn keep_home_picture(discord: &Discord, url: &str) -> Option<()
     })
     .await
     .ok()?
+}
+
+/// Decodes the home's picture kept of `url`, for the picker to hold.
+async fn show_home_picture(url: String, events: &UnboundedSender<Event>) {
+    let address = url.clone();
+    let picture = tokio::task::spawn_blocking(move || {
+        let kept = icebreak_discord_api::cache::kept_gif_home(&address)?;
+        icebreak_media::decoders::decode_picture_at(&kept, GIF_CARD.0, GIF_CARD.1)
+    })
+    .await
+    .ok()
+    .flatten();
+    if let Some(picture) = picture {
+        let _ = events.send(Event::Expressions(ExpressionEvent::GifPicture {
+            url,
+            picture: Some(Arc::new(picture)),
+        }));
+    }
 }
 
 /// Keeps the picture downloaded to `download` as the favourite's thumbnail:

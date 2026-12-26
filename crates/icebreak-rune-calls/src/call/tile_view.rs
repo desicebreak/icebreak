@@ -16,9 +16,10 @@ use rune::{Color, El, Icon, PointerPress, SurfaceFit, col, el, row, text};
 use super::{
     popout,
     popups::{person, stream},
-    stage::{self, Focus, Rectangle, Slot, call_stage, focus_tile, status},
+    stage::{self, Focus, Rectangle, Slot, call_stage, focus_tile, trouble},
 };
 use icebreak_rune_kit::{
+    icons,
     look::{Look, rgb, type_},
     ui::call_video::StreamPicture,
     widgets::avatar,
@@ -324,7 +325,7 @@ pub fn tile(
                 }
                 // On a small tile the picture sits above the name's chip.
                 let small = height < 200.0;
-                let side = ((height * 0.45).min(80.0)).round().max(16.0);
+                let side = ((height * 0.45).min(120.0)).round().max(16.0);
                 col()
                     .size(width, height)
                     .center()
@@ -352,7 +353,7 @@ pub fn tile(
                 content,
                 ground,
                 person.user.clone(),
-                status(person).to_owned(),
+                trouble(person).unwrap_or_default().to_owned(),
                 streams_here,
             )
         }
@@ -400,6 +401,22 @@ pub fn tile(
             .color(rgb(0xffffff))
             .truncate(),
     );
+    if let Slot::Person(index) = slot {
+        let person = &voice.participants[index];
+        let mark = if person.deafened {
+            Some((&icons::HEADPHONE_OFF, tr("Deafened")))
+        } else if person.muted {
+            Some((&icons::MIC_OFF, tr("Muted")))
+        } else {
+            None
+        };
+        chip = chip.children(mark.map(|(icon, label)| {
+            row()
+                .role("img")
+                .label(label)
+                .child(icons::draw(icon, 16.0, rgb(0xb5bac1)))
+        }));
+    }
     if !marks.is_empty() {
         chip = chip.child(text(marks).font(type_::SMALL).color(rgb(0xb5bac1)));
     }
@@ -453,14 +470,14 @@ pub fn tile(
     let labels = [
         watch.as_ref().map(|_| tr("Watch stream")),
         stop.as_ref().map(|_| tr("Stop watching")),
-        pop_out.as_ref().map(|tile| super::popout::label(w, tile)),
     ];
     let wanted = labels
         .iter()
         .flatten()
         .map(|label| label_width(label) + 6.0)
         .sum::<f32>()
-        + if alongside { 32.0 } else { 0.0 };
+        + if alongside { 32.0 } else { 0.0 }
+        + if pop_out.is_some() { 32.0 } else { 0.0 };
     let compact = wanted > width - 16.0;
     let mut top = row()
         .absolute(8.0, 8.0)
@@ -556,16 +573,18 @@ pub fn tile(
         any = true;
         let key = format!("stage/pop-out/{place}");
         let label = super::popout::label(w, &tile_focus);
-        let button = if compact {
-            glass_icon(look, key, &POP_OUT, label)
-        } else {
-            glass_face(look, key, label)
-        };
+        let button = glass_icon(look, key, &POP_OUT, label);
         top = top.child(button.on_press(move |w: &mut Window, tx: &mut rune::Tx| {
             super::popout::pop(w, tx, tile_focus.clone());
         }));
     }
     if any {
+        // What a watched or filmed tile offers shows under the pointer;
+        // Watch stream always, and all of it where there's no pointer.
+        if watch.is_none() && !w.compact() {
+            tile = tile.hover_group();
+            top = top.group_opacity(0.0, 1.0);
+        }
         tile = tile.child(top);
     }
     tile

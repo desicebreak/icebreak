@@ -403,6 +403,29 @@ pub(super) fn own_status(
         }
         return None;
     }
+    if let Command::Server(ServerCommand::EditFolder {
+        folder,
+        name,
+        color,
+    }) = command
+    {
+        match discord {
+            Ok(discord) => {
+                let (discord, events) = (discord.clone(), events.clone());
+                tokio::spawn(async move {
+                    let result = discord
+                        .edit_folder(&folder, name, color)
+                        .await
+                        .map_err(|error| error.to_string());
+                    let _ = events.send(Event::Server(ServerEvent::ServerFiled(result)));
+                });
+            }
+            Err(why) => {
+                let _ = events.send(Event::Server(ServerEvent::ServerFiled(Err(why.into()))));
+            }
+        }
+        return None;
+    }
     if let Command::Room(RoomCommand::FavoriteChannel { room, favorite }) = command {
         match discord {
             Ok(discord) => {

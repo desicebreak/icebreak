@@ -14,7 +14,7 @@ use icebreak_text::i18n::later;
 /// their permissions' bit numbers.
 pub fn channel_groups(kind: ChannelKind) -> &'static [(&'static str, &'static [u32])] {
     match kind {
-        ChannelKind::Text => {
+        ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum => {
             const {
                 &[
                     (later("General Channel Permissions"), GENERAL),
@@ -24,7 +24,7 @@ pub fn channel_groups(kind: ChannelKind) -> &'static [(&'static str, &'static [u
                 ]
             }
         }
-        ChannelKind::Voice => {
+        ChannelKind::Voice | ChannelKind::Stage => {
             const {
                 &[
                     (later("General Channel Permissions"), GENERAL),

@@ -73,7 +73,10 @@ impl Window {
             }
             Err(error) => {
                 tracing::warn!(%error, "could not make room to save the attachment");
-                self.client.app.state.notice = Some(tr("Couldn't save the file.").into());
+                self.client
+                    .app
+                    .state
+                    .show_error(tr("Couldn't save the file."));
             }
         }
     }
@@ -103,7 +106,7 @@ impl Window {
             }
             Err(why) => {
                 let _ = std::fs::remove_file(held);
-                self.client.app.state.notice = Some(why.to_owned());
+                self.client.app.state.show_error(why);
             }
         }
     }

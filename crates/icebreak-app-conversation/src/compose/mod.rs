@@ -79,7 +79,7 @@ impl ComposeHelpers for Application {
         }
         let staged = self.state.staged.entry(id).or_default();
         staged.extend(files);
-        self.state.notice = problem;
+        self.state.notice = problem.map(StatusNotice::error);
     }
 }
 

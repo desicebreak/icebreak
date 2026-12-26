@@ -26,8 +26,9 @@ pub struct Ui {
     pub meter: Option<InputMeter>,
     /// The share menu's choices, once its sources are listed.
     pub share: Option<Share>,
-    /// The control the share menu opens above, by its key.
-    pub share_above: Option<&'static str>,
+    /// The control the open popup is above, by its key, where that isn't its
+    /// own.
+    pub popup_above: Option<&'static str>,
     /// What the stream shared the sound of last, which turning its sound
     /// back on shares again.
     pub last_stream_audio: Option<StreamAudio>,

@@ -20,6 +20,8 @@ mod lottie;
 pub mod pipewire;
 #[cfg(feature = "discord")]
 pub mod playback;
+#[cfg(all(target_os = "linux", feature = "gpu"))]
+mod screen_pick;
 #[cfg(feature = "discord")]
 pub mod sound_file;
 #[cfg(feature = "discord")]
@@ -37,3 +39,19 @@ use webrtc_sys as _;
 
 #[cfg(feature = "discord")]
 mod packed;
+
+/// Runs `work`, long and wanted by nobody waiting, on a thread that gives way
+/// to everything else on the machine (on Linux; elsewhere it runs as it is).
+pub fn quietly<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+    #[cfg(target_os = "linux")]
+    let work = || {
+        // SAFETY: plain values. Zero names the calling thread, which only
+        // this work runs on.
+        let _ = unsafe { libc::setpriority(libc::PRIO_PROCESS, 0, 19) };
+        work()
+    };
+    std::thread::scope(|scope| match scope.spawn(work).join() {
+        Ok(done) => done,
+        Err(panic) => std::panic::resume_unwind(panic),
+    })
+}

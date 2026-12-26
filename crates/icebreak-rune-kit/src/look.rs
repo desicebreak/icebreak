@@ -1,6 +1,8 @@
 //! The window's colours and type. The colours are the core's built-in
 //! themes, converted to Rune colours when a theme is applied.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use icebreak_themes::theme::{BUILT_IN, Colour, Theme};
 use rune::{Color, TextStyle};
 
@@ -17,6 +19,8 @@ pub struct Look {
     pub panel: Color,
     pub field: Color,
     pub hover: Color,
+    /// A message's row under the pointer.
+    pub row_hover: Color,
     pub active: Color,
     pub line: Color,
     /// The spine from a reply to the message it answers.
@@ -34,6 +38,15 @@ pub struct Look {
     pub size: Chat,
 }
 
+/// `part` of the way from one colour to another as the eye sees it, so the
+/// same step shows as much on a dark theme as on a light one.
+fn step(from: Color, to: Color, part: f32) -> Color {
+    let (from, to) = (from.to_oklab(), to.to_oklab());
+    Color::from_oklab(std::array::from_fn(|at| {
+        from[at] + (to[at] - from[at]) * part
+    }))
+}
+
 impl Look {
     pub fn of(theme: &Theme) -> Self {
         Self {
@@ -44,6 +57,7 @@ impl Look {
             panel: colour(theme.panel),
             field: colour(theme.field),
             hover: colour(theme.hover),
+            row_hover: colour(theme.row_hover),
             active: colour(theme.active),
             line: colour(theme.line),
             spine: colour(theme.reply_spine),
@@ -59,6 +73,59 @@ impl Look {
             size: Chat::default(),
         }
     }
+
+    /// The ground of a word set apart in a message, such as `code` or a
+    /// time: a step from the chat's, so it shows in every theme.
+    pub fn chip(&self) -> Color {
+        step(self.chat, self.text, 0.1)
+    }
+
+    /// `ground` under the pointer: a step towards the text's colour.
+    pub fn lift(&self, ground: Color) -> Color {
+        step(ground, self.text, 0.08)
+    }
+
+    /// The ground of a plain button: a step above a card's, so the button
+    /// shows on one.
+    pub fn button(&self) -> Color {
+        self.lift(self.raised)
+    }
+
+    /// What covers a hidden spoiler, and fills a switch that's off.
+    pub fn cover(&self) -> Color {
+        step(self.chat, self.text, 0.2)
+    }
+
+    /// An address in a text: blue enough to read on the chat's ground.
+    pub fn link(&self) -> Color {
+        rgb(if self.chat.luminance() > 0.4 {
+            0x006ce7
+        } else {
+            0x70b5ff
+        })
+    }
+
+    /// What tells a text kept as it was drawn that its colours or its size
+    /// changed since, as with another theme.
+    pub fn stamp(&self) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        for color in [
+            self.chat,
+            self.rail,
+            self.raised,
+            self.text,
+            self.secondary,
+            self.muted,
+            self.faint,
+            self.accent,
+            self.on_accent,
+        ] {
+            bits(color).hash(&mut hasher);
+        }
+        self.size.hash(&mut hasher);
+        hasher.finish()
+    }
+
     pub fn from_id(id: Option<&str>) -> (&'static str, Self) {
         let wanted = id.unwrap_or(DEFAULT);
         let built_in = BUILT_IN
@@ -68,6 +135,11 @@ impl Look {
             .unwrap_or(&BUILT_IN[0]);
         (built_in.id, Self::of(&built_in.theme))
     }
+}
+
+/// A colour as something that hashes.
+pub fn bits(color: Color) -> [u32; 4] {
+    [color.r, color.g, color.b, color.a].map(f32::to_bits)
 }
 
 impl Default for Look {
@@ -166,6 +238,26 @@ mod tests {
         assert_eq!(chat.body().line_height, 22.0);
         assert_eq!(chat.name().line_height, 22.0);
         assert_eq!(chat.small(), type_::SMALL);
+    }
+
+    #[test]
+    fn another_theme_or_size_changes_the_stamp() {
+        let (dark, light) = (
+            Look::from_id(None).1,
+            Look {
+                chat: Color::WHITE,
+                text: Color::BLACK,
+                ..Look::default()
+            },
+        );
+        assert_eq!(dark.stamp(), Look::default().stamp());
+        assert_ne!(dark.stamp(), light.stamp());
+        let big = Look {
+            size: Chat::new(24),
+            ..dark
+        };
+        assert_ne!(dark.stamp(), big.stamp());
+        assert_ne!(dark.link(), light.link(), "darker on a light ground");
     }
 
     #[test]

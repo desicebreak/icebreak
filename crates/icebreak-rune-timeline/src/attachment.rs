@@ -71,7 +71,11 @@ fn picture(w: &Window, item: &str, index: usize, file: &Attachment, width: f32, 
     .label(file.description.as_deref().unwrap_or(&file.name));
     if file.image {
         let item = item.to_owned();
-        el = el
+        let place = icebreak_app_state::Ahead::Image {
+            item: item.clone(),
+            index,
+        };
+        el = icebreak_rune_nav::ahead::rested(el, place)
             .key(format!("image/{item}/{index}"))
             .role("button")
             .focusable(true)
@@ -115,6 +119,9 @@ fn spoiler_card(look: &Look, key: &str) -> El {
         )
 }
 
+/// A file's card is as wide as Discord's, however wide the timeline.
+const FILE_WIDTH: f32 = 432.0;
+
 fn file_card(look: &Look, item: &str, index: usize, file: &Attachment) -> El {
     let mut meta = col().grow(1.0).min_w(0.0).gap(2.0).child(
         text(file.name.clone())
@@ -134,6 +141,7 @@ fn file_card(look: &Look, item: &str, index: usize, file: &Attachment) -> El {
     }
     let mut card = row()
         .key(format!("attachment/{item}/{index}"))
+        .w(FILE_WIDTH)
         .max_w_full()
         .px(12.0)
         .py(10.0)

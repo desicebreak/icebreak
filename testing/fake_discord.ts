@@ -238,6 +238,8 @@
 // Alice Nitro,
 // so every server's emoji are hers to use, and `--cdn-delay MS` makes each
 // emoji and sticker take that long, as a round trip to the real CDN does.
+// POST /_control/cdn-faults?next=503,cut has the next request for an attached
+// file answered 503 and the one after stop halfway.
 // GET /guilds/{id}/top-emojis ranks "Server"'s custom emoji, the newest first,
 // and GET /_control/top-emoji-asks lists the servers asked about.
 // POST /_control/showcase makes

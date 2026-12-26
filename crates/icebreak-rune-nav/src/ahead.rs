@@ -1,5 +1,5 @@
-//! Loading where a click will go before it lands: a row or a server the
-//! pointer rests on, and at once the one being pressed, whose press opens it
+//! Loading where a click will go before it lands: a row, a server or an image
+//! the pointer rests on, and at once the one being pressed, whose press opens it
 //! only as the button comes up (docs/client/navigation.md).
 
 use icebreak_app_state::{Action, Ahead};
@@ -21,6 +21,16 @@ pub(crate) fn over(w: &mut Window, place: &Ahead, over: bool, tx: &mut Tx) {
     } else {
         ahead.take_if(|(at, _)| at == place);
     }
+}
+
+/// `item`, a control that opens `place`: it loads once the pointer has rested
+/// on it, or as the press begins.
+pub fn rested(item: El, place: Ahead) -> El {
+    let hovered = place.clone();
+    pressed(item, place).on_hover_change(move |w: &mut Window, inside: bool, tx: &mut Tx| {
+        tx.live_only();
+        over(w, &hovered, inside, tx);
+    })
 }
 
 /// `item`, a control that opens `place`: it loads as the press begins.

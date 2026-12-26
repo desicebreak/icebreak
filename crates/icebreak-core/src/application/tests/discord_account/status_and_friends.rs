@@ -356,7 +356,7 @@ fn api_captcha_opens_browser_and_clears_notice_when_done() {
         Network::Discord,
         AccountEvent::Captcha(Some(page)),
     ));
-    app.state.notice = Some("Something else".into());
+    app.state.show_error("Something else");
     app.apply(Event::Account(
         Network::Discord,
         AccountEvent::Captcha(None),
@@ -382,8 +382,12 @@ fn a_stopped_connection_says_why_until_it_reconnects() {
         Some(icebreak_app_state::DiscordStopped {
             reason: refused.into(),
             relink: true,
+            seen: false,
         })
     );
+    // Closing its dialog lasts until it stops again.
+    app.dispatch(Action::DismissDiscordStopped);
+    assert!(app.state.discord().stopped.as_ref().unwrap().seen);
     // Reconnecting, or another account connecting, isn't stopped.
     app.apply(discord_event(Snapshot {
         status: Status::Offline("Can't reach Discord. Reconnecting...".into()),

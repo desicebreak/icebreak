@@ -1,4 +1,5 @@
 // Pictures: GIFs, effects, collectibles, avatars and icons.
+import { faulty } from "./cdn_faults.ts";
 import { collectibleAnimations, fixtures, setCollectibleAnimations } from "../base/config.ts";
 import { collectiblePicture, COLLECTIBLES_PATH, effectPicture, profileEffects } from "../base/looks.ts";
 import { picture, png } from "../base/images.ts";
@@ -21,7 +22,7 @@ export async function pictureRoutes(req: Request, path: string, origin: string, 
   }
   if (path === "/_control/gif-selects") return Response.json(gifSelects);
   if (req.method === "GET" && path.startsWith("/media/attachments/")) {
-    return serveFile(path.slice("/media/attachments/".length), url, req.headers.get("range"));
+    return faulty(serveFile(path.slice("/media/attachments/".length), url, req.headers.get("range")));
   }
   // Discord's CDN: server icons, avatars and banners, and those uploaded
   // as they came.

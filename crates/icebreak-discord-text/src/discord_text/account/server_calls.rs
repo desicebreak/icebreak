@@ -141,6 +141,7 @@ pub(super) fn manage_channel(
     let channel = |room: &str| discord::parse_room(room).map(|(_, channel)| channel.to_owned());
     let settings = |settings: &ChannelSettings| icebreak_discord_api::service::ChannelSettings {
         name: settings.name.clone(),
+        overwrites: Vec::new(),
         topic: settings.topic.clone(),
         slowmode: settings.slowmode,
         nsfw: settings.nsfw,
@@ -162,6 +163,7 @@ pub(super) fn manage_channel(
                         let known = known?;
                         let voice_regions_unavailable = regions.is_err();
                         Ok::<_, anyhow::Error>(ChannelSettings {
+                            private: false,
                             name: known.name,
                             topic: known.topic,
                             slowmode: known.slowmode,
@@ -183,6 +185,7 @@ pub(super) fn manage_channel(
                 kind,
                 parent,
                 copy_of,
+                overwrites,
                 settings: chosen,
             }) => {
                 let guild = discord::parse_server(&server)
@@ -192,10 +195,16 @@ pub(super) fn manage_channel(
                     ChannelKind::Text => 0,
                     ChannelKind::Voice => 2,
                     ChannelKind::Category => 4,
+                    ChannelKind::Announcement => 5,
+                    ChannelKind::Stage => 13,
+                    ChannelKind::Forum => 15,
                 };
                 let parent = parent.as_deref().and_then(channel);
                 let copy_of = copy_of.as_deref().and_then(channel);
-                let chosen = settings(&chosen);
+                let chosen = icebreak_discord_api::service::ChannelSettings {
+                    overwrites: crate::discord_text::overwrites::wire(&overwrites),
+                    ..settings(&chosen)
+                };
                 let made = discord
                     .stepping_up(|| {
                         discord.create_channel(

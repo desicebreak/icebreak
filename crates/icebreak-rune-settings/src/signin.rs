@@ -117,18 +117,11 @@ fn form(w: &Window) -> El {
     if let Some(notice) = &state.notice
         && (state.busy || phase.is_none())
     {
-        let ink = if state.busy {
-            look.secondary
+        form = form.child(if notice.error {
+            icebreak_rune_kit::form::error(look, notice)
         } else {
-            look.danger
-        };
-        form = form.child(
-            text(notice.clone())
-                .font(type_::BODY)
-                .color(ink)
-                .wrap()
-                .w_full(),
-        );
+            words(look, notice)
+        });
     }
     if w.areas.servers.sign_in.restore_available && !state.busy {
         form = form.child(button(

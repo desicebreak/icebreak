@@ -11,10 +11,11 @@ use rune::{El, IntersectionSpec, SurfaceFit, col, el, row, text};
 
 use crate::call_video::WindowCallVideo;
 
+mod controls;
 mod fullscreen;
 pub use fullscreen::fullscreen_overlay;
 
-use icebreak_rune_kit::widgets::{Kind, media_box, small_button};
+use icebreak_rune_kit::widgets::{Kind, media_box, play_mark};
 use icebreak_rune_kit::{
     look::{Look, rgb, type_},
     pictures,
@@ -24,7 +25,11 @@ use icebreak_rune_kit::{
 
 const MAX_VIDEO_W: f32 = 400.0;
 const MAX_VIDEO_H: f32 = 300.0;
-const TRACK_SEGMENTS: usize = 24;
+const AUDIO_W: f32 = 420.0;
+/// What's beside a message's pictures on a phone: the avatar and the edges.
+const PHONE_MARGINS: f32 = 88.0;
+/// The words over a video, whatever the theme.
+const ON_BLACK: u32 = 0xf2f3f5;
 
 pub trait WindowPlayback {
     /// Exits video fullscreen on Escape if active.
@@ -109,8 +114,8 @@ fn watched(w: &Window, surface: El) -> El {
     })
 }
 
-/// Inline video attachment: poster + play trigger when idle, live frame +
-/// controls bar when active.
+/// Inline video attachment: its poster under a play mark when idle, else its
+/// picture with the controls over it.
 pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
     let look = &w.look;
     let active = w
@@ -154,30 +159,28 @@ pub fn video_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
     let play_item = item.to_owned();
     let req_w = width.round().max(1.0) as u32;
     let req_h = height.round().max(1.0) as u32;
-    let play_btn = icons::icon_button(
-        look,
-        format!("video/play/{item}/{index}"),
-        &icons::PLAY,
-        tr("Play"),
-        Kind::Primary,
-        move |w| {
-            w.dispatch(Action::PlayVideo {
-                item: play_item.clone(),
-                index,
-                width: req_w,
-                height: req_h,
-            });
-        },
-    )
-    .label(tr("Play"));
-
     media_box(w, el(), width, height)
         .key(format!("video/{item}/{index}"))
         .child(poster)
         .child(
-            media_box(w, el().absolute(0.0, 0.0), width, height)
+            row()
+                .key(format!("video/play/{item}/{index}"))
+                .role("button")
+                .label(tr("Play"))
+                .focusable(true)
+                .w_full()
+                .h_full()
+                .absolute(0.0, 0.0)
                 .center()
-                .child(play_btn),
+                .on_press(move |w: &mut Window| {
+                    w.dispatch(Action::PlayVideo {
+                        item: play_item.clone(),
+                        index,
+                        width: req_w,
+                        height: req_h,
+                    });
+                })
+                .child(play_mark()),
         )
 }
 
@@ -229,26 +232,71 @@ fn active_video(
         .and_then(|(_, _, _, time)| *time)
         .or(video.played_ms)
         .unwrap_or(0);
-    let mut card = col()
-        .key(format!("video/active/{item}/{index}"))
-        .max_w(MAX_VIDEO_W)
-        .gap(4.0)
-        .child(watched(
-            w,
-            surface.key(format!("video/picture/{item}/{index}")),
+    // Over the picture's foot, while the pointer is on it or it's paused.
+    let shade = rgb(0x000000).alpha(0.65);
+    let resting = if w.fingers() || !video.playing {
+        1.0
+    } else {
+        0.0
+    };
+    let ink = rgb(ON_BLACK);
+    let (save_item, save_name) = (item.to_owned(), file.name.clone());
+    let corner = row()
+        .padding(3.0)
+        .radius(8.0)
+        .fill(shade)
+        .child(icons::ghost_button(
+            look,
+            format!("media/save/{item}/{index}"),
+            &icons::DOWNLOAD,
+            tr("Save"),
+            (28.0, 16.0),
+            ink,
+            Some(move |w: &mut Window| {
+                w.save_attachment(save_item.clone(), index, save_name.clone());
+            }),
         ))
-        .child(controls_bar(w, item, index, file, video, pos_ms));
+        .child(icons::ghost_button(
+            look,
+            format!("media/stop/{item}/{index}"),
+            &icons::X,
+            tr("Close"),
+            (28.0, 16.0),
+            ink,
+            Some(|w: &mut Window| w.dispatch(Action::Video(VideoCommand::Stop))),
+        ))
+        .group_opacity(resting, 1.0);
+    // A phone's column is narrower than the picture may be.
+    let room = if w.compact() {
+        width.min(w.mobile.layout().width - PHONE_MARGINS)
+    } else {
+        width
+    };
+    let bar = controls::bar(w, video, pos_ms, room, ink, true)
+        .fill(shade)
+        .group_opacity(resting, 1.0);
+    let picture = media_box(w, el(), width, height)
+        .key(format!("video/active/{item}/{index}"))
+        .clip_rounded(8.0)
+        .hover_group()
+        .child(
+            watched(w, surface.key(format!("video/picture/{item}/{index}")))
+                .on_press(controls::toggle),
+        )
+        .child(corner.pin(None, Some(8.0), Some(8.0), None))
+        .child(bar.pin(Some(0.0), None, Some(0.0), Some(0.0)));
+    let mut card = col().max_w(MAX_VIDEO_W).gap(4.0).child(picture);
     if w.fingers() {
         card = card.w_full();
     }
     if let Some(err) = &video.error {
-        card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        card = card.child(icebreak_rune_kit::form::error(look, err));
     }
     card
 }
 
 /// Inline audio attachment card with play/pause, seek track, duration, mute,
-/// stop (when active), and save buttons.
+/// volume and save buttons.
 pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El {
     let look = &w.look;
     let active = w
@@ -311,17 +359,22 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
             .label(if playing { tr("Pause") } else { tr("Play") }),
         )
         .child(meta)
-        .child(small_button(
+        .child(icons::ghost_button(
             look,
             format!("attachment/save/{item}/{index}"),
+            &icons::DOWNLOAD,
             tr("Save"),
-            Kind::Plain,
-            move |w| w.save_attachment(save_item.clone(), index, save_name.clone()),
+            (30.0, 18.0),
+            look.secondary,
+            Some(move |w: &mut Window| {
+                w.save_attachment(save_item.clone(), index, save_name.clone());
+            }),
         ));
 
     let mut card = col()
         .key(format!("audio/{item}/{index}"))
-        .max_w(420.0)
+        .w_full()
+        .max_w(AUDIO_W)
         .px(12.0)
         .py(10.0)
         .gap(6.0)
@@ -331,192 +384,13 @@ pub fn audio_card(w: &Window, item: &str, index: usize, file: &Attachment) -> El
 
     if let Some(video) = active {
         let pos_ms = video.played_ms.unwrap_or(0);
-        card = card.child(controls_bar(w, item, index, file, video, pos_ms));
+        let room = AUDIO_W.min(w.mobile.layout().width);
+        card = card.child(controls::bar(w, video, pos_ms, room, look.secondary, false).px(0.0));
         if let Some(err) = &video.error {
-            card = card.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+            card = card.child(icebreak_rune_kit::form::error(look, err));
         }
     }
     card
-}
-
-fn controls_bar(
-    w: &Window,
-    item: &str,
-    index: usize,
-    file: &Attachment,
-    video: &Video,
-    pos_ms: u64,
-) -> El {
-    let look = &w.look;
-    // Under a finger the track has a line of its own, and the buttons wrap
-    // under it: beside them a card has no room left for it.
-    let compact = w.fingers();
-    let playing = video.playing;
-    let muted = video.muted;
-    let duration_ms = video.duration_ms.unwrap_or(0);
-    let progress = if duration_ms > 0 {
-        (pos_ms as f32 / duration_ms as f32).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-
-    let mut track = row().grow(1.0).gap(2.0).items_center().h(16.0);
-    for seg in 0..TRACK_SEGMENTS {
-        let frac = (seg as f32 + 0.5) / TRACK_SEGMENTS as f32;
-        let seek_ms = ((seg as f32 / TRACK_SEGMENTS as f32) * duration_ms as f32) as u64;
-        track = track.child(
-            el().key(format!("media/seek/{item}/{index}/{seg}"))
-                .role("button")
-                .label(tr("Seek"))
-                .focusable(duration_ms > 0)
-                .grow(1.0)
-                .h(6.0)
-                .radius(3.0)
-                .fill(if frac <= progress {
-                    look.accent
-                } else {
-                    look.faint
-                })
-                .on_press(move |w: &mut Window| {
-                    if duration_ms > 0 {
-                        w.dispatch(Action::Video(VideoCommand::Seek(seek_ms)));
-                    }
-                }),
-        );
-    }
-
-    let time = if duration_ms > 0 {
-        format!("{} / {}", format_ms(pos_ms), format_ms(duration_ms))
-    } else {
-        format_ms(pos_ms)
-    };
-    let save_item = item.to_owned();
-    let save_name = file.name.clone();
-
-    let mut track = Some(track);
-    let mut bar = row().gap(6.0).items_center().child(
-        icons::icon_button(
-            look,
-            format!("media/toggle/{item}/{index}"),
-            if video.loading {
-                &icons::ELLIPSIS
-            } else if playing {
-                &icons::PAUSE
-            } else {
-                &icons::PLAY
-            },
-            if playing { tr("Pause") } else { tr("Play") },
-            Kind::Plain,
-            move |w| {
-                w.dispatch(Action::Video(if playing {
-                    VideoCommand::Pause
-                } else {
-                    VideoCommand::Play
-                }));
-            },
-        )
-        .label(if playing { tr("Pause") } else { tr("Play") }),
-    );
-    if !compact {
-        bar = bar.children(track.take());
-    }
-    bar = bar
-        .child(text(time).font(type_::SMALL).color(look.secondary))
-        .child(
-            icons::icon_button(
-                look,
-                format!("media/mute/{item}/{index}"),
-                if muted {
-                    &icons::VOLUME_OFF
-                } else {
-                    &icons::VOICE
-                },
-                if muted { tr("Unmute") } else { tr("Mute") },
-                Kind::Plain,
-                move |w| w.dispatch(Action::Video(VideoCommand::Mute(!muted))),
-            )
-            .label(if muted { tr("Unmute") } else { tr("Mute") }),
-        );
-    let vol_pct = if muted {
-        0
-    } else {
-        (video.volume * 100.0).round() as u8
-    };
-    let vol_down = (video.volume - 0.1).clamp(0.0, 1.0);
-    let vol_up = (video.volume + 0.1).clamp(0.0, 1.0);
-    // A phone has volume keys of its own, and no room here for these.
-    if !cfg!(any(target_os = "android", target_os = "ios")) {
-        bar = bar
-            .child(
-                icons::icon_button(
-                    look,
-                    format!("media/vol-down/{item}/{index}"),
-                    &icons::VOLUME_OFF,
-                    tr("Volume down"),
-                    Kind::Plain,
-                    move |w| w.dispatch(Action::Video(VideoCommand::Volume(vol_down))),
-                )
-                .label(tr("Volume down")),
-            )
-            .child(
-                text(format!("{vol_pct}%"))
-                    .font(type_::SMALL)
-                    .color(look.muted),
-            )
-            .child(
-                small_button(
-                    look,
-                    format!("media/vol-up/{item}/{index}"),
-                    "+",
-                    Kind::Plain,
-                    move |w| w.dispatch(Action::Video(VideoCommand::Volume(vol_up))),
-                )
-                .label(tr("Volume up")),
-            );
-    }
-    if !file.audio {
-        bar = bar
-            .child(
-                icons::icon_button(
-                    look,
-                    format!("media/fullscreen/{item}/{index}"),
-                    &icons::MAXIMIZE,
-                    tr("Full screen"),
-                    Kind::Plain,
-                    |w| w.playback.fullscreen = !w.playback.fullscreen,
-                )
-                .label(tr("Full screen")),
-            )
-            .child(small_button(
-                look,
-                format!("media/save/{item}/{index}"),
-                tr("Save"),
-                Kind::Plain,
-                move |w| w.save_attachment(save_item.clone(), index, save_name.clone()),
-            ));
-    }
-    bar = bar.child(
-        icons::icon_button(
-            look,
-            format!("media/stop/{item}/{index}"),
-            &icons::X,
-            tr("Close"),
-            Kind::Plain,
-            |w| w.dispatch(Action::Video(VideoCommand::Stop)),
-        )
-        .label(tr("Close")),
-    );
-    let key = format!("media/controls/{item}/{index}");
-    let frame = match track {
-        // The track's row over the buttons', which wraps.
-        Some(track) => col()
-            .key(key)
-            .gap(6.0)
-            .child(row().items_center().child(track))
-            .child(bar.flex_wrap()),
-        None => bar.key(key),
-    };
-    frame.w_full().px(8.0).py(4.0).radius(6.0).fill(look.rail)
 }
 
 fn fit_dimensions(dims: Option<(u32, u32)>, max_w: f32, max_h: f32) -> (f32, f32) {
@@ -527,9 +401,4 @@ fn fit_dimensions(dims: Option<(u32, u32)>, max_w: f32, max_h: f32) -> (f32, f32
     let h = h.max(1) as f32;
     let scale = (max_w / w).min(max_h / h).min(1.0);
     ((w * scale).max(160.0), (h * scale).max(90.0))
-}
-
-fn format_ms(ms: u64) -> String {
-    let secs = ms / 1000;
-    format!("{}:{:02}", secs / 60, secs % 60)
 }

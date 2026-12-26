@@ -7,6 +7,7 @@ use icebreak_text::i18n::tr;
 use rune::{El, ScrollSpec, col, row, text};
 
 use super::{EditorUi, Pop};
+use crate::members::tag_chip;
 use icebreak_rune_kit::{form as kit_form, look::type_, window::Window};
 
 /// The server tag worn, which opens the servers whose tags can be.
@@ -25,9 +26,14 @@ pub(super) fn tag_picker(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El 
             .as_ref()
             .and_then(|profile| profile.fallback.tag.as_ref()),
     };
-    let label = worn.map_or_else(|| tr("Server Tag").to_owned(), |tag| tag.text.to_string());
+    let face = match worn {
+        Some(tag) => tag_chip(w, tag),
+        None => text(tr("Server Tag"))
+            .font(type_::SMALL)
+            .color(look.secondary),
+    };
     let open = ui.pop == Some(Pop::Tag);
-    let mut picker = col().gap(4.0).child(
+    let mut picker = col().gap(4.0).items_start().child(
         row()
             .key("profile-editor/tag")
             .role("button")
@@ -44,7 +50,7 @@ pub(super) fn tag_picker(w: &Window, core: &ProfileEditor, ui: &EditorUi) -> El 
                 let ui = &mut w.areas.profile.editor;
                 ui.pop = (ui.pop != Some(Pop::Tag)).then_some(Pop::Tag);
             })
-            .child(text(label).font(type_::SMALL).color(look.secondary))
+            .child(face)
             .child(rune::icon(&icons::CHEVRON_DOWN, 14.0).color(look.muted)),
     );
     if open {

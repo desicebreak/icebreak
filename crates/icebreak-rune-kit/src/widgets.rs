@@ -5,6 +5,7 @@ use icebreak_model::chat::Presence;
 use rune::{Color, El, col, el, row, text};
 
 use crate::{
+    icons,
     look::{Look, rgb, type_},
     window::Window,
 };
@@ -19,6 +20,55 @@ pub fn media_box(w: &Window, el: El, width: f32, height: f32) -> El {
     } else {
         el.size(width, height).max_w_full()
     }
+}
+
+/// Colours to pick one of, `default` first, each a square ticked while it's
+/// `chosen`. With no `pick` they only show.
+pub fn swatches(
+    key: &str,
+    default: u32,
+    colors: &[u32],
+    chosen: u32,
+    pick: Option<fn(&mut Window, u32)>,
+) -> El {
+    let swatch = |name: &str, color: u32| {
+        let mut cell = el()
+            .key(format!("{key}/{name}"))
+            .size(28.0, 28.0)
+            .center()
+            .radius(6.0)
+            .fill(rgb(color));
+        if chosen == color {
+            cell = cell.child(rune::icon(&icons::CHECK, 16.0).color(rgb(0xffffff)));
+        }
+        if let Some(pick) = pick {
+            cell = cell
+                .role("button")
+                .label(format!("#{color:06x}"))
+                .focusable(true)
+                .on_press(move |w: &mut Window| pick(w, color));
+        }
+        cell
+    };
+    let mut all = row()
+        .w_full()
+        .gap(6.0)
+        .flex_wrap()
+        .child(swatch("default", default));
+    for (index, &color) in colors.iter().enumerate() {
+        all = all.child(swatch(&index.to_string(), color));
+    }
+    all
+}
+
+/// The mark over the picture of a video that plays when it's clicked, dark so
+/// that it shows on any picture.
+pub fn play_mark() -> El {
+    el().size(56.0, 56.0)
+        .radius(28.0)
+        .center()
+        .fill(rgb(0x000000).alpha(0.6))
+        .child(crate::icons::draw(&crate::icons::PLAY, 28.0, rgb(0xffffff)))
 }
 
 /// Rune sizes the outer menu to the room beside its anchor. Only the
@@ -96,8 +146,8 @@ pub fn button_with(
 ) -> El {
     let (ground, ink) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
-        Kind::Plain => (look.raised, look.text),
-        Kind::Danger => (look.danger, look.on_accent),
+        Kind::Plain => (look.button(), look.text),
+        Kind::Danger => (look.danger, look.on_danger),
     };
     let mut button = row()
         .key(key)
@@ -111,7 +161,7 @@ pub fn button_with(
         .fill(if enabled { ground } else { ground.alpha(0.5) })
         .child(text(label).font(type_::ROW).color(ink));
     if enabled {
-        button = button.hover(ground.mix(look.text, 0.08)).on_press(press);
+        button = button.hover(look.lift(ground)).on_press(press);
     }
     button
 }
@@ -127,8 +177,8 @@ pub fn small_button(
     let label = label.into();
     let (ground, ink) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
-        Kind::Plain => (look.raised, look.text),
-        Kind::Danger => (look.danger, look.on_accent),
+        Kind::Plain => (look.button(), look.text),
+        Kind::Danger => (look.danger, look.on_danger),
     };
     row()
         .key(key.into())
@@ -140,7 +190,7 @@ pub fn small_button(
         .center()
         .radius(6.0)
         .fill(ground)
-        .hover(ground.mix(look.text, 0.08))
+        .hover(look.lift(ground))
         .child(text(label).font(type_::SMALL).color(ink))
         .on_press(press)
 }
@@ -175,6 +225,42 @@ pub fn initials(_look: &Look, name: &str, side: f32) -> El {
             text(letter.to_uppercase())
                 .font(rune::TextStyle::new(side * 0.4, 500.0))
                 .color(rgb(0xffffff)),
+        )
+}
+
+/// A server's icon in the rail's shape, a rounded square, or its letters
+/// while it has none.
+pub fn server_icon(w: &Window, address: Option<&str>, name: &str, side: f32) -> El {
+    w.icon(address, side, server_corner(side))
+        .unwrap_or_else(|| server_letters(&w.look, name, side))
+}
+
+/// How round a server's icon is, `side` across.
+pub fn server_corner(side: f32) -> f32 {
+    side * 0.3
+}
+
+/// A server's letters where its icon would be: as many as `side` has room
+/// for.
+pub fn server_letters(look: &Look, name: &str, side: f32) -> El {
+    let most = if side < 20.0 { 1 } else { 3 };
+    let short: String = crate::rail::server_initials(name)
+        .chars()
+        .take(most)
+        .collect();
+    let size = if short.chars().count() < 3 {
+        0.42
+    } else {
+        0.34
+    };
+    el().size(side, side)
+        .radius(server_corner(side))
+        .fill(look.raised)
+        .center()
+        .child(
+            text(short)
+                .font(rune::TextStyle::new(side * size, 500.0))
+                .color(look.text),
         )
 }
 
@@ -304,12 +390,87 @@ pub fn group_avatar(
     )
 }
 
+/// Rows still to come, as a circle and a bar each: the shape of a list while
+/// what's in it isn't known yet.
+pub fn rows_to_come(look: &Look, count: usize, face: f32, height: f32) -> El {
+    const WIDTHS: [f32; 5] = [0.62, 0.45, 0.7, 0.52, 0.38];
+    let ink = look.text.alpha(0.07);
+    let rows = (0..count).map(|at| {
+        // Fainter down the list, which has no known end.
+        let faint = 1.0 - at as f32 / count.max(1) as f32;
+        row()
+            .w_full()
+            .h(height)
+            .px(8.0)
+            .gap(12.0)
+            .items_center()
+            .opacity(faint)
+            .child(el().size(face, face).radius(face / 2.0).fill(ink))
+            .child(
+                el().w_frac(WIDTHS[at % WIDTHS.len()])
+                    .h(14.0)
+                    .radius(7.0)
+                    .fill(ink),
+            )
+    });
+    col().key("rows-to-come").w_full().children(rows)
+}
+
+/// A panel beside the chat, with a line at its edge: some themes draw both in
+/// one colour. A phone's panel takes the page.
+pub fn beside(w: &Window, panel: El) -> El {
+    if w.compact() {
+        return panel;
+    }
+    row()
+        .h_full()
+        .min_h(0.0)
+        .child(el().w(1.0).h_full().fill(w.look.line))
+        .child(panel)
+}
+
+/// A dialog's field, ready to type in as the dialog opens. A phone waits for
+/// a tap, as its keyboard would cover half the dialog. The dialog has to be
+/// an `El::modal`.
+pub fn typed_first(w: &Window, field: El) -> El {
+    if w.compact() {
+        field
+    } else {
+        field.autofocus()
+    }
+}
+
 /// The card of a dialog, for its content to be added to: a centred box of
 /// `width` by `height` on the desktop, and in the compact layout a page, the
 /// whole window under the safe area (docs/client/rune.md, "Compact layout").
 /// The caller adds its `gap` and children, and puts the card over its own
 /// backdrop as before.
 pub fn modal_card(w: &Window, key: &str, width: f32, height: f32) -> El {
+    let card = modal_card_fitting(w, key, width, height);
+    if w.mobile.layout().compact {
+        card
+    } else {
+        card.h(height)
+    }
+}
+
+/// The part of a [`modal_card_fitting`] that scrolls, once `content` is
+/// taller than `most`; on a phone it takes the page's room.
+pub fn fitting_body(w: &Window, content: El, most: f32) -> El {
+    let body = col()
+        .w_full()
+        .scroll(rune::ScrollSpec::default())
+        .child(content);
+    if w.mobile.layout().compact {
+        body.grow(1.0).min_h(0.0)
+    } else {
+        body.max_h(most)
+    }
+}
+
+/// A [`modal_card`] as tall as its content, up to `most`: for a form, where a
+/// fixed height leaves a gap. What scrolls in it is a [`fitting_body`].
+pub fn modal_card_fitting(w: &Window, key: &str, width: f32, most: f32) -> El {
     let card = col().key(key.to_owned()).fill(w.look.sidebar);
     let layout = w.mobile.layout();
     if layout.compact {
@@ -321,6 +482,10 @@ pub fn modal_card(w: &Window, key: &str, width: f32, height: f32) -> El {
             .pb(bottom + 16.0)
             .pl(left + 16.0)
     } else {
-        card.w(width).h(height).padding(16.0).radius(12.0)
+        card.w(width)
+            .max_h(most)
+            .padding(16.0)
+            .radius(12.0)
+            .border(1.0, w.look.line)
     }
 }

@@ -1,5 +1,5 @@
 //! A code block's frame: the language over it (as typed, or as guessed with
-//! "(guessed)" after it), a Copy button, line numbers when Settings asks, and
+//! "(guessed)" after it), a Copy button while the pointer is on it, line numbers when Settings asks, and
 //! a fold for a long block when Collapse long messages is on. The colours come
 //! from `highlight`, and only the text shown is handed to Rune.
 
@@ -100,34 +100,44 @@ pub fn block(
 /// `body` in the block's frame: over the language and the Copy button, which
 /// copies `source`.
 pub fn frame(w: &Window, id: &str, language: Option<&Language<'_>>, source: &str, body: El) -> El {
+    let look = &w.look;
+    let label = language.map(|language| {
+        text(if language.guessed {
+            format!("{} {}", language.name, tr("(guessed)"))
+        } else {
+            language.name.to_owned()
+        })
+        .font(type_::SMALL)
+        .color(look.muted)
+    });
     col()
         .w_full()
         .gap(4.0)
         .padding(10.0)
-        .fill(w.look.rail)
+        .fill(look.rail)
+        .border(1.0, look.line)
         .radius(6.0)
-        .child(header(w, id, language, source))
+        .hover_group()
+        .children(label)
         .child(body)
+        .child(
+            row()
+                .w_full()
+                .absolute(0.0, 0.0)
+                .padding(5.0)
+                .justify_end()
+                .child(copy_button(w, id, source)),
+        )
 }
 
-/// The language and the Copy button.
-fn header(w: &Window, id: &str, language: Option<&Language<'_>>, code: &str) -> El {
+/// The Copy button, in the block's corner so that it takes no line of its
+/// own. A finger has no pointer to bring it out, and always sees it.
+fn copy_button(w: &Window, id: &str, code: &str) -> El {
     let look = &w.look;
     let copied_key = format!("{id}/copied");
     let copied = w.revealed.contains(&copied_key);
-    let mut label = row().w_full().items_center().gap(8.0);
-    label = label.child(
-        text(match language {
-            Some(language) if language.guessed => format!("{} {}", language.name, tr("(guessed)")),
-            Some(language) => language.name.to_owned(),
-            None => String::new(),
-        })
-        .font(type_::SMALL)
-        .color(look.muted)
-        .grow(1.0),
-    );
     let whole: Rc<str> = Rc::from(code);
-    let button = row()
+    row()
         .key(format!("{id}/copy"))
         .role("button")
         .label(tr("Copy code"))
@@ -135,7 +145,10 @@ fn header(w: &Window, id: &str, language: Option<&Language<'_>>, code: &str) -> 
         .px(8.0)
         .py(2.0)
         .radius(4.0)
+        .fill(look.panel)
+        .border(1.0, look.line)
         .hover(look.hover)
+        .group_opacity(if w.fingers() { 1.0 } else { 0.0 }, 1.0)
         .child(
             text(if copied { tr("Copied") } else { tr("Copy") })
                 .font(type_::SMALL)
@@ -144,8 +157,7 @@ fn header(w: &Window, id: &str, language: Option<&Language<'_>>, code: &str) -> 
         .on_press(move |w: &mut Window, tx: &mut Tx| {
             tx.copy(&*whole);
             w.revealed.insert(copied_key.clone());
-        });
-    label.child(button)
+        })
 }
 
 fn fold_toggle(look: &Look, id: &str, more: String, folded: bool, lines: usize) -> El {

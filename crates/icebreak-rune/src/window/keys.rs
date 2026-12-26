@@ -58,6 +58,7 @@ pub(crate) trait WindowKeys {
 
 impl WindowKeys for Window {
     fn on_key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+        self.areas.profile.card.pressed = None;
         if self.modifier_key(event, tx) {
             return true;
         }
@@ -94,7 +95,9 @@ impl WindowKeys for Window {
         if self.client.state().viewer.is_some() {
             match event.key {
                 Key::Escape => {
-                    self.dispatch(Action::CloseImage);
+                    if self.areas.messages.media.take().is_none() {
+                        self.dispatch(Action::CloseImage);
+                    }
                     return true;
                 }
                 Key::Left => {
@@ -161,7 +164,11 @@ impl WindowKeys for Window {
         if self.compact() && self.leaving.take().is_some() {
             return true;
         }
-        // The "Share to" page is over every dialog.
+        // What went wrong is over every dialog and page.
+        if icebreak_rune_settings::problems::dismiss(self) {
+            return true;
+        }
+        // The "Share to" page is over every other dialog.
         if self.cancel_share() {
             return true;
         }
@@ -205,10 +212,6 @@ impl WindowKeys for Window {
         }
         if self.account_ui.open {
             self.account_ui.open = false;
-            return true;
-        }
-        if self.servers_ui.server_menu_open {
-            self.servers_ui.server_menu_open = false;
             return true;
         }
         if self.composer_tools.tools_open {

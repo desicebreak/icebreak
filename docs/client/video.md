@@ -204,6 +204,15 @@ a screen or window through the system's own APIs, without libwebrtc
 1. `Portal::pick` asks the screen cast portal (ashpd, over D-Bus) for one
    screen or window, the cursor drawn in or left out; the portal's dialog
    picks it and opens a PipeWire remote that has only its stream.
+   A cancel within 400 ms is the desktop's own, as no person saw a dialog,
+   and a screen alone is asked for then: xdg-desktop-portal-wlr without a
+   chooser set passes over slurp, which picks screens, when windows are
+   asked for too. When the portal gives nothing, `Unpicked` tells why, and
+   `icebreak-media`'s `screen_pick` words it for the error dialog: no portal,
+   a picker that never opened, or one that failed, each with what to do. A
+   person who closes the dialog gets no error. Its own error is in the log.
+   Asked for another screen during a share, the same one stays shared, and
+   the dialog says why just the same.
 2. `Stream::connect` takes that node's pictures on a thread running
    PipeWire's loop (the `pipewire` crate). It offers XRGB8888, ARGB8888,
    XBGR8888 and ABGR8888, and their 10-bit forms (XR30, AR30, XB30, AB30),
@@ -433,7 +442,7 @@ The app films its cameras through PipeWire (`camera/pipewire.rs` in
 camera filmed it (`Camera::open_raw`), on the camera's own thread. A call's
 camera encodes in H264 on a GPU (`camera::gpu`): `Encoders::find` asks the
 GPUs which encode it, without making a device, before the camera opens, and
-a computer with none says so in the voice panel (`NO_CAMERA_ENCODING`);
+a computer with none says so in the error dialog (`NO_CAMERA_ENCODING`);
 the encoder itself opens on the camera's thread, as VA-API's stays on the
 thread that made it. Each picture is uploaded once, scaled to the call's
 size and encoded there, and the self-view is the same upload scaled to its

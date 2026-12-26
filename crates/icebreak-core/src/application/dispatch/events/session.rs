@@ -96,10 +96,12 @@ impl EventsSession for Application {
             }) => {
                 // The room it came from: the selected one, or the thread
                 // beside it.
-                if self.state.room_of(&item) == Some(&room)
+                let result = picture.as_ref().map_err(|why| *why);
+                if self.images_ahead.came(request, &item, index, result)
+                    && self.state.room_of(&item) == Some(&room)
                     && let Some(viewer) = &mut self.state.viewer
                     && viewer.item == item
-                    && viewer.request == request
+                    && matches!(viewer.pictures.get(&index), Some(None))
                 {
                     viewer.pictures.insert(index, Some(picture));
                 }
@@ -108,6 +110,10 @@ impl EventsSession for Application {
                 self.absent_pictures.insert(url);
             }
             Event::Media(MediaEvent::Picture { url, picture }) => {
+                // One the pickers warm counts as asked for once it's here.
+                if self.warm_pictures.contains(&url) {
+                    self.requested_pictures.insert(url.clone());
+                }
                 if self.requested_pictures.contains(&url) {
                     self.keep_picture(url, picture);
                 }
@@ -269,7 +275,7 @@ impl EventsSession for Application {
                         .as_ref()
                         .is_some_and(|aside| aside.room == room)
                 {
-                    self.state.notice = Some(message);
+                    self.state.show_error(message);
                 }
             }
             _ => unreachable!("the `match` in `mod.rs` sends only this group's events here"),

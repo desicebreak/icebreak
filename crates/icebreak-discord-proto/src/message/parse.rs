@@ -167,7 +167,7 @@ pub fn parse(value: &Value) -> Option<Message> {
                     })
                     .flatten(),
                 preview_url: (image || video)
-                    .then(|| scaled_url(attachment, PREVIEW_WIDTH, PREVIEW_HEIGHT, image))
+                    .then(|| preview_url(attachment, PREVIEW_WIDTH, PREVIEW_HEIGHT, image))
                     .flatten(),
                 view_url: image
                     .then(|| scaled_url(attachment, VIEW_WIDTH, VIEW_HEIGHT, true))

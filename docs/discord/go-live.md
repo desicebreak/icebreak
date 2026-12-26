@@ -90,7 +90,9 @@ picture `size` (or "up to" the job's bounds before one was reported).
 `ICEBREAK_STREAM_WORKER`, which names the program to start instead of Icebreak.
 In a Wayland session, the worker asks the screen sharing portal what to share
 itself, and shares it on a GPU (below). Icebreak tells Discord it's live only
-once frames flow, so a cancelled dialog shares nothing. Windows has no such
+once frames flow, so a cancelled dialog shares nothing, and says nothing; a
+portal or picker that's missing or fails is
+[named in the error dialog](../client/video.md#capturing-the-screen-on-linux). Windows has no such
 dialog, and the portal is only on Wayland, so elsewhere, as on Windows and
 in an X11 session such as XFCE's, the share menu lists the screens and
 windows there are (`stream_worker::shareable`), and the worker captures the

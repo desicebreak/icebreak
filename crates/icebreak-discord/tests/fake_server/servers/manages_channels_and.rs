@@ -107,6 +107,36 @@ pub(super) async fn manages_channels_and_categories() {
         Some(shelf.as_str())
     );
 
+    // A private forum: what it's made with keeps @everyone out.
+    let forum = discord
+        .create_channel(
+            &guild,
+            15,
+            Some(&shelf),
+            None,
+            &ChannelSettings {
+                overwrites: vec![icebreak_discord_proto::ready::Overwrite {
+                    id: guild.clone(),
+                    member: false,
+                    allow: 0,
+                    deny: 1 << 10,
+                }],
+                ..named("Help Desk")
+            },
+        )
+        .await
+        .unwrap();
+    let snapshot = snapshot_where(&discord, |snapshot| {
+        let channels = &snapshot.servers[0].text_channels;
+        channels.iter().any(|channel| channel.id == forum)
+    })
+    .await;
+    let made = snapshot.servers[0].channel(&forum).unwrap();
+    assert_eq!(made.name, "help-desk");
+    let kept = &made.overwrites;
+    assert_eq!((kept.len(), kept[0].deny), (1, 1 << 10));
+    discord.delete_channel(&forum).await.unwrap();
+
     let lounge = discord
         .create_channel(&guild, 2, None, None, &named("Region test"))
         .await

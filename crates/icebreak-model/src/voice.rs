@@ -3,7 +3,7 @@
 //! and drives a call is `runner`.
 use std::sync::Arc;
 
-use icebreak_text::i18n::later;
+use icebreak_text::i18n::{later, tr};
 
 mod stats;
 pub use stats::*;
@@ -17,6 +17,21 @@ pub const NO_HARDWARE_ENCODING: &str =
 /// shows translated.
 pub const NO_CAMERA_ENCODING: &str =
     later("Your camera needs hardware video encoding, which isn't available on this computer.");
+
+/// Why a screen share didn't start where the desktop has no screen cast
+/// portal. The voice panel shows it and the next two translated.
+pub const NO_SCREEN_PORTAL: &str = later(
+    "This desktop has no screen sharing portal, so there's no way to pick a screen. Install xdg-desktop-portal and the backend for your desktop, then try again.",
+);
+
+/// Why one didn't start where the portal never showed its dialog.
+pub const NO_SCREEN_PICKER: &str = later(
+    "Your desktop didn't open a screen picker. If it uses xdg-desktop-portal-wlr, as Sway and Wayfire do, install slurp or set a chooser for it, then try again.",
+);
+
+/// Why one didn't start where the portal or its dialog failed.
+pub const SCREEN_PICKER_FAILED: &str =
+    later("Your desktop's screen picker failed. Restart xdg-desktop-portal, then try again.");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -480,6 +495,22 @@ pub fn said(error: &str, failed: &str, missing: &str) -> String {
     .any(|words| error.contains(words));
     tracing::warn!(error, gone, "said plainly in the voice panel");
     if gone { missing } else { failed }.to_owned()
+}
+
+/// A voice error in the interface's language, where Icebreak words it here;
+/// the rest come as services word them.
+pub fn translated(error: &str) -> &str {
+    const OURS: [&str; 5] = [
+        NO_HARDWARE_ENCODING,
+        NO_CAMERA_ENCODING,
+        NO_SCREEN_PORTAL,
+        NO_SCREEN_PICKER,
+        SCREEN_PICKER_FAILED,
+    ];
+    match OURS.iter().position(|ours| *ours == error) {
+        Some(ours) => tr(OURS[ours]),
+        None => error,
+    }
 }
 
 /// Whether `text` is one of Icebreak's messages: a capitalised sentence with

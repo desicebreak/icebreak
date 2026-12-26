@@ -4,29 +4,27 @@
 //! the call) and for how long, which fit the default sidebar's width; who's
 //! in the call, with their marks, when Settings turn the list
 //! on; while sharing, that it's live; a line of soundboard, camera, share
-//! and streamer mode buttons; and what went wrong, with a way to dismiss it.
+//! and streamer mode buttons. What went wrong is the error dialog's.
 //! Mute and deafen are the account card's.
 
 use icebreak_model::voice::{Participant, SharePhase, Sharing};
 use std::time::{Duration, Instant};
 
 use icebreak_app_state::Action;
-use icebreak_model::voice::{
-    CameraPhase, Command, NO_CAMERA_ENCODING, NO_HARDWARE_ENCODING, Phase, Quality,
-};
+use icebreak_model::voice::{CameraPhase, Command, Phase, Quality};
 use icebreak_text::i18n::{self, tr};
 use rune::{Color, El, Icon, PointerPress, col, row, text};
 
 use super::{
     Press,
-    popups::{Popup, device, open, person, stream::share},
+    popups::{Popup, device, open, person, shows_above, stream::share},
     pressing, ready,
 };
 use icebreak_rune_kit::{
     icons,
     look::{Look, rgb, type_},
     ui::call::SHARE_CONTROL,
-    widgets::{Kind, avatar, line, small_button},
+    widgets::{avatar, line},
     window::Window,
 };
 
@@ -146,13 +144,13 @@ pub(super) fn noise_button(w: &Window) -> Option<El> {
     ))
 }
 
-/// The dock, while there's a call or what went wrong with the last.
+/// The dock, while there's a call.
 pub fn view(w: &Window) -> Option<El> {
     let look = &w.look;
     let state = w.client.state();
     let voice = &state.voice;
     let active = voice.active();
-    if !active && voice.error.is_none() {
+    if !active {
         return None;
     }
     let ok = ready(voice);
@@ -217,21 +215,7 @@ pub fn view(w: &Window) -> Option<El> {
         dock = dock.child(extra);
     }
     let note = |words: &str, ink| text(words).font(type_::SMALL).color(ink).w_full().wrap();
-    if let Some(error) = &voice.error {
-        // The errors worded here; the rest come as services word them.
-        let error = match error.as_str() {
-            NO_HARDWARE_ENCODING => tr(NO_HARDWARE_ENCODING),
-            NO_CAMERA_ENCODING => tr(NO_CAMERA_ENCODING),
-            error => error,
-        };
-        dock = dock.child(
-            note(error, look.danger)
-                .key("voice/error")
-                .fill(look.danger.alpha(0.2))
-                .padding(6.0)
-                .radius(6.0),
-        );
-    } else if let Some(warning) = &voice.warning {
+    if let Some(warning) = &voice.warning {
         dock = dock.child(note(warning, look.accent));
     }
     if voice
@@ -243,15 +227,6 @@ pub fn view(w: &Window) -> Option<El> {
             tr("GPU encoding is unavailable for this stream. Using H.264 on the CPU."),
             look.accent,
         ));
-    }
-    if voice.error.is_some() {
-        dock = dock.child(w.tapped(small_button(
-            look,
-            "voice/dismiss-error",
-            tr("Dismiss"),
-            Kind::Plain,
-            |w| w.dispatch(Action::DismissVoiceError),
-        )));
     }
     Some(col().w_full().child(line(look)).child(dock))
 }
@@ -467,7 +442,7 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
                 "voice/soundboard",
                 &icons::SOUNDBOARD,
                 tr("Open Soundboard"),
-                w.areas.calls.popup == Some(Popup::Soundboard),
+                shows_above(w, Popup::Soundboard, "voice/soundboard"),
                 ok.then(|| pressing(|w| open(w, Popup::Soundboard)))
                     .flatten(),
             )
@@ -511,7 +486,7 @@ fn buttons(w: &Window, ok: bool) -> Option<El> {
             &icons::SCREEN_SHARE,
             label,
             // Lit from the press, while what can be shared is listed.
-            sharing || w.areas.calls.share_above == Some(SHARE_CONTROL),
+            sharing || w.areas.calls.popup_above == Some(SHARE_CONTROL),
             ok.then(|| pressing(|w| share(w, SHARE_CONTROL))).flatten(),
         ));
     }
@@ -577,7 +552,7 @@ fn dock_button(
         .child(icons::draw(icon, 20.0, ink));
     if let Some(press) = press {
         button = button
-            .hover(ground.mix(look.text, 0.08))
+            .hover(look.lift(ground))
             .on_press(move |w: &mut Window| press(w));
     }
     button

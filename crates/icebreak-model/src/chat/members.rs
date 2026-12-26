@@ -57,7 +57,7 @@ pub struct Contact {
     pub name: String,
     /// The address of their avatar; see [`MediaCommand::Pictures`].
     pub avatar: Option<String>,
-    /// Who they are to this account, such as "Discord friend", or their Matrix id.
+    /// Who they are to this account, their username, or their Matrix id.
     pub detail: String,
     pub discord: bool,
 }

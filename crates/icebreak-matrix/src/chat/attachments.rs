@@ -1,4 +1,6 @@
 //! An item's attachment: the picture to view and the file to save.
+use icebreak_model::chat::MAX_VIEW_DOWNLOAD_BYTES;
+
 use super::*;
 
 /// The media source and display name of an item's attachment.
@@ -65,7 +67,7 @@ pub(super) async fn view_image(
     };
     let (client, events) = (client.clone(), events.clone());
     open.tasks.spawn(async move {
-        let picture = match media::content(&client, &source, MAX_PREVIEW_DOWNLOAD_BYTES).await {
+        let picture = match media::content(&client, &source, MAX_VIEW_DOWNLOAD_BYTES).await {
             Ok(data) => tokio::task::spawn_blocking(move || decode_view(&data))
                 .await
                 .ok()
@@ -89,17 +91,51 @@ pub(super) async fn view_image(
     });
 }
 
+/// Saves an item's file to `path`, in a task of its own: a large file or a
+/// slow server holds up nothing else asked of the session.
 pub(super) async fn save_attachment(
     client: &Client,
     open: Option<&OpenRoom>,
+    room: String,
+    item: &str,
+    path: PathBuf,
+    events: &UnboundedSender<Event>,
+) {
+    let source = file_source(open, &room, item).await;
+    let (client, events) = (client.clone(), events.clone());
+    tokio::spawn(async move {
+        let result = match source {
+            Ok(source) => media::save(&client, &source, MAX_SAVE_BYTES, &path)
+                .await
+                .map_err(|failed| match failed {
+                    media::Failed::TooLarge => "This file is larger than Icebreak saves.",
+                    media::Failed::Write => {
+                        "Icebreak could not write the file there. Choose another folder."
+                    }
+                    media::Failed::Download | media::Failed::Decrypt => {
+                        "Icebreak could not download or decrypt this file. Check your connection and retry."
+                    }
+                }),
+            Err(why) => Err(why),
+        };
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let _ = events.send(Event::Media(MediaEvent::Saved { room, name, result }));
+    });
+}
+
+/// Where the file of an item of the open room is.
+async fn file_source(
+    open: Option<&OpenRoom>,
     room: &str,
     item: &str,
-    path: &Path,
-) -> Result<(), &'static str> {
+) -> Result<MediaSource, &'static str> {
     let timeline =
         active_timeline(open, room).ok_or("Open this conversation again, then retry.")?;
     let id = parse_item(item).ok_or("This file is no longer available.")?;
-    let source = timeline
+    timeline
         .items()
         .await
         .iter()
@@ -107,18 +143,7 @@ pub(super) async fn save_attachment(
         .find(|event| event.identifier() == id)
         .and_then(attachment_source)
         .map(|(source, _)| source)
-        .ok_or("This file is no longer available.")?;
-    media::save(client, &source, MAX_SAVE_BYTES, path)
-        .await
-        .map_err(|failed| match failed {
-            media::Failed::TooLarge => "This file is larger than Icebreak saves.",
-            media::Failed::Write => {
-                "Icebreak could not write the file there. Choose another folder."
-            }
-            media::Failed::Download | media::Failed::Decrypt => {
-                "Icebreak could not download or decrypt this file. Check your connection and retry."
-            }
-        })
+        .ok_or("This file is no longer available.")
 }
 
 /// The largest attachment Icebreak saves. It goes to disk as it arrives; a

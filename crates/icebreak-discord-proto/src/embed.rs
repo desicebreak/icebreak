@@ -5,7 +5,9 @@
 
 use serde_json::Value;
 
-use crate::message::{Attachment, Shown, VIEW_HEIGHT, VIEW_WIDTH, date, iso_ms, scaled_url};
+use crate::message::{
+    Attachment, Shown, VIEW_HEIGHT, VIEW_WIDTH, date, iso_ms, preview_url, scaled_url,
+};
 
 /// The size thumbnails beside an embed's text are downloaded at: twice what
 /// they show at, for high-DPI displays.
@@ -67,7 +69,7 @@ fn picture(value: &Value, shown: Shown, thumbnail: bool) -> Option<Attachment> {
     };
     // A video's poster is its first frame alone.
     let animated = !matches!(shown, Shown::Poster(_));
-    let preview_url = scaled_url(value, width, height, animated)?;
+    let preview_url = preview_url(value, width, height, animated)?;
     let name = file_name(value["url"].as_str().unwrap_or(proxy)).unwrap_or("image");
     Some(Attachment {
         name: name.to_owned(),

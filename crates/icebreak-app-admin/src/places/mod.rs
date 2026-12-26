@@ -5,12 +5,15 @@
 
 use crate::prelude::*;
 use crate::*;
+use icebreak_app_state::state::channel_settings::{CONNECT, Overwrites, VIEW_CHANNEL};
 use icebreak_app_state::state::places::{
     CHANNEL_NAME_LIMIT, CHANNEL_TOPIC_LIMIT, ChannelAsk, ChannelDialog, FIRST_INVITE, HEADER,
     INVITE_AGES, INVITE_USES, InviteDialog, LeaveDialog, SLOWMODES, ServerPrivacyDialog,
 };
 use icebreak_model::chat::ServerPrivacy;
-use icebreak_model::chat::{ChannelKind, ChannelSettings, Permission, ServerNotifications};
+use icebreak_model::chat::{
+    ChannelKind, ChannelOverwrite, ChannelSettings, Permission, ServerNotifications,
+};
 
 mod channels;
 mod helpers;

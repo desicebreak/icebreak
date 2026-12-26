@@ -7,13 +7,13 @@ use icebreak_app_admin::prelude::*;
 use icebreak_app_state::{Action, ChannelAsk, ChannelDialog, POST_TAGS, PlaceAction};
 use icebreak_model::chat::{ChannelKind, ChannelSettings, Permission};
 use icebreak_text::i18n::{self, tr};
-use rune::{Align, El, col, row, text, text_input};
+use rune::{Align, El, Tx, col, row, text, text_input};
 
-use super::{WIDE, checkbox, choices, frame};
+use super::{WIDE, checkbox, frame};
 use icebreak_rune_kit::{
-    form,
+    form, icons,
     look::type_,
-    widgets::{Kind, button},
+    widgets::{Kind, button, typed_first},
     window::Window,
 };
 
@@ -103,19 +103,7 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
     if matches!(asked.ask, ChannelAsk::Create { .. }) && !category {
         body.extend([
             form::heading(look, tr("CHANNEL TYPE")),
-            choices(
-                look,
-                "channel-dialog/kind",
-                &[tr("Text"), tr("Voice")],
-                usize::from(w.servers_ui.channel_kind == ChannelKind::Voice),
-                |w, index| {
-                    w.servers_ui.channel_kind = if index == 1 {
-                        ChannelKind::Voice
-                    } else {
-                        ChannelKind::Text
-                    };
-                },
-            ),
+            kinds(w, asked.community, w.servers_ui.channel_kind),
         ]);
     }
     if let ChannelAsk::EditThreadTags(room) = &asked.ask
@@ -178,20 +166,48 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
         };
         body.extend([
             form::heading(look, field),
-            text_input(&w.servers_ui.channel_name, type_::ROW)
-                .key("channel-dialog/name")
-                .label(field)
-                .placeholder(placeholder, look.faint)
-                .align_y(Align::Center)
-                .color(look.text)
-                .w_full()
-                .h(40.0)
-                .px(12.0)
-                .radius(6.0)
-                .fill(look.field)
-                .on_edit(|w: &mut Window| &mut w.servers_ui.channel_name)
-                .on_submit(|w: &mut Window, _| save(w)),
+            typed_first(
+                w,
+                text_input(&w.servers_ui.channel_name, type_::ROW)
+                    .key("channel-dialog/name")
+                    .label(field)
+                    .placeholder(placeholder, look.faint)
+                    .align_y(Align::Center)
+                    .color(look.text)
+                    .w_full()
+                    .h(40.0)
+                    .px(12.0)
+                    .radius(6.0)
+                    .fill(look.field)
+                    .on_edit(|w: &mut Window| &mut w.servers_ui.channel_name)
+                    .on_submit(|w: &mut Window, _| save(w)),
+            ),
         ]);
+    }
+    if matches!(asked.ask, ChannelAsk::Create { .. }) {
+        let (label, meaning) = if category {
+            (
+                tr("Private Category"),
+                tr(
+                    "Only selected members and roles will be able to view this category. Choose them in its permissions.",
+                ),
+            )
+        } else {
+            (
+                tr("Private Channel"),
+                tr(
+                    "Only selected members and roles will be able to view this channel. Choose them in its permissions.",
+                ),
+            )
+        };
+        body.push(form::window_switch(
+            look,
+            "channel-dialog/private",
+            label,
+            Some(meaning),
+            w.servers_ui.channel_private,
+            |w| w.servers_ui.channel_private ^= true,
+        ));
     }
     if let Some(error) = &asked.error {
         body.push(form::error(look, error));
@@ -227,6 +243,94 @@ pub fn channel_modal(w: &Window, asked: &ChannelDialog) -> El {
     )
 }
 
+/// The room the rest of the dialog takes in the window's height.
+const AROUND_KINDS: f32 = 420.0;
+
+/// What a new channel can be, down the dialog as Discord's lists them.
+fn kinds(w: &Window, community: bool, chosen: ChannelKind) -> El {
+    let look = &w.look;
+    let kinds = [
+        (
+            ChannelKind::Text,
+            &icons::HASH,
+            tr("Text"),
+            tr("Send messages, images, GIFs, emoji, opinions, and puns"),
+        ),
+        (
+            ChannelKind::Voice,
+            &icons::VOICE,
+            tr("Voice"),
+            tr("Hang out together with voice, video, and screen share"),
+        ),
+        (
+            ChannelKind::Forum,
+            &icons::FORUM,
+            tr("Forum"),
+            tr("Create a space for organized discussions"),
+        ),
+        (
+            ChannelKind::Announcement,
+            &icons::ANNOUNCEMENT,
+            tr("Announcement"),
+            tr("Important updates for people in and out of the server"),
+        ),
+        (
+            ChannelKind::Stage,
+            &icons::STAGE,
+            tr("Stage"),
+            tr("Host events with moderated audience participation"),
+        ),
+    ];
+    let mut list = col()
+        .key("channel-dialog/kinds")
+        .w_full()
+        .gap(8.0)
+        .max_h((w.mobile.layout().height - AROUND_KINDS).max(130.0))
+        .scroll(rune::ScrollSpec {
+            stick_bottom: false,
+        });
+    let kinds = kinds
+        .into_iter()
+        .filter(|(kind, ..)| community || !kind.needs_community());
+    for (index, (kind, icon, name, meaning)) in kinds.enumerate() {
+        let selected = kind == chosen;
+        list = list.child(
+            row()
+                .key(format!("channel-dialog/kind/{index}"))
+                .role("radio")
+                .label(name)
+                .focusable(true)
+                .w_full()
+                .px(12.0)
+                .py(10.0)
+                .gap(12.0)
+                .items_center()
+                .radius(8.0)
+                .fill(if selected { look.active } else { look.raised })
+                .hover(look.hover)
+                .on_press(move |w: &mut Window, tx: &mut Tx| {
+                    w.servers_ui.channel_kind = kind;
+                    // Its name comes next, but on a phone, where the
+                    // keyboard would cover the kinds.
+                    if !w.compact() {
+                        tx.focus("channel-dialog/name", false);
+                    }
+                })
+                .child(icons::draw(icon, 24.0, look.secondary))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(2.0)
+                        .child(text(name).font(type_::NAME).color(look.text))
+                        .child(form::note(look, meaning)),
+                )
+                .child(icons::radio(look, selected)),
+        );
+    }
+    list
+}
+
 /// Carries out the dialog: saves the tags picked, or the name and kind
 /// typed (the core knows what to do with a deletion or an archiving).
 fn save(w: &mut Window) {
@@ -241,13 +345,10 @@ fn save(w: &mut Window) {
         w.dispatch(Action::Place(PlaceAction::SaveThreadTags(tags)));
         return;
     }
-    let kind = if w.servers_ui.channel_kind == ChannelKind::Voice {
-        ChannelKind::Voice
-    } else {
-        ChannelKind::Text
-    };
+    let kind = w.servers_ui.channel_kind;
     let settings = ChannelSettings {
         name: w.servers_ui.channel_name.text.clone(),
+        private: w.servers_ui.channel_private,
         ..Default::default()
     };
     w.dispatch(Action::Place(PlaceAction::SaveChannel { kind, settings }));

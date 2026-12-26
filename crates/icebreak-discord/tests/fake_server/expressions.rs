@@ -356,6 +356,16 @@ async fn finds_gifs_as_discords_client_does() {
         control(server, "GET", "/_control/gif-selects", "").contains(r#""id":"9102","q":"dance""#)
     );
 
+    // An attached file's address, whose signature ran out, is signed again.
+    let expired = "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=1&is=1&hm=1".to_owned();
+    let signed = discord
+        .refresh_attachments(std::slice::from_ref(&expired))
+        .await
+        .unwrap();
+    assert_eq!(signed.len(), 1);
+    assert_eq!(signed[0].0, expired);
+    assert!(signed[0].1.contains("/attachments/1/2/cat.gif?ex=7fffffff"));
+
     // The same settings count the places Alice used, which rank where the
     // Forward To dialog lists them: Weekend plans and #general.
     let places = discord.places_used().await.unwrap();

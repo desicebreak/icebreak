@@ -10,6 +10,7 @@ use icebreak_app_state::{
 use icebreak_model::chat::{ChannelKind, NotificationChange};
 use icebreak_model::voice::{Command, StreamAudio};
 use icebreak_protocol::chat::MemberChange;
+use icebreak_rune_kit::category_folds::WindowCategoryFolds;
 use icebreak_rune_kit::rail_folders::WindowAreaRail;
 use icebreak_rune_kit::ui::call::{SHARE_CONTROL, open_share};
 #[cfg(not(feature = "plugins"))]
@@ -130,6 +131,8 @@ pub fn choose(w: &mut Window, row: &Row) {
             icebreak_app_state::Navigation::Server(row.key.clone()),
         ))),
         Act::ViewServerIcon => w.view_server_icon(&place),
+        Act::FoldCategory => w.fold_category(&place, ticked == Some(true)),
+        Act::FoldCategories => w.fold_categories(ticked == Some(true)),
         Act::CloseFolders => w.keep_folders(Default::default()),
         Act::AllActivity => w.show_all_activity(),
         Act::ActivityPrivacy => w.show_activity_privacy(),
@@ -204,6 +207,7 @@ fn choose_place(w: &mut Window, place: String, choice: MenuChoice) {
         MenuChoice::LeaveGroup => Action::Place(PlaceAction::AskLeaveGroup(place)),
         MenuChoice::EditGroup => Action::Place(PlaceAction::OpenGroupEdit(place)),
         MenuChoice::EditServerProfile => Action::Place(PlaceAction::EditServerProfile(place)),
+        MenuChoice::FolderSettings => Action::Place(PlaceAction::OpenFolderSettings(place)),
         MenuChoice::ServerPrivacy => Action::Place(PlaceAction::OpenServerPrivacy(place)),
         MenuChoice::ServerSettings => Action::Settings(SettingsAction::OpenServerSettings(place)),
         MenuChoice::EditChannel => Action::Place(PlaceAction::OpenChannelSettings(place)),

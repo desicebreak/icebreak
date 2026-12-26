@@ -7,6 +7,8 @@ that closes it, and closes it on Escape.
 - A menu opens beside the pointer, whole: near the window's foot it slides
   up, and only one taller than the window scrolls. One with `above` opens
   above that control instead, as Stream Settings does ([calls](calls.md)).
+- A person's, a place's or an activity's menu is as wide as its longest row
+  needs, from 198 to 320 px, so a longer language isn't cut short.
 - Rows are lettered at 13 px with grey icons, except a destructive row's,
   and light up under the pointer.
 - A row has its label, an optional subtitle, a tick (a level in force, or a
@@ -46,10 +48,17 @@ that closes it, and closes it on Escape.
   the next frame (`Ui::copy`, `Ui::open`).
 
 In the compact layout the same rows draw as a bottom sheet (docs/client/rune.md,
-"Compact layout").
+"Compact layout"), as tall as its rows and scrolling once they'd fill the
+window.
 
+A category's menu has Collapse Category and Collapse All Categories under
+Mark as Read, ticked while folded (`crates/icebreak-rune-kit/src/category_folds.rs`).
+Folder Settings, in a folder's menu while Discord is connected, opens its
+name (its servers' names suggested while it has none) and its colour
+(`server_dialogs/folder.rs` of `icebreak-rune-server-admin`); Done shows both
+at once and saves them to the account's server list, as Discord keeps it.
 Close all folders closes every open folder, and shows only while the core has
-one open (the Rune rail draws no folders yet). A profile activity's More menu
+one open. A profile activity's More menu
 (`menu/activity.rs`) has View All Activity and, on one's own game, Manage
 Privacy; a message's menu has Copy selection while words are selected in the
 timeline (`Ui::selected`, kept as the selection changes and carried by the menu

@@ -182,7 +182,12 @@ fn rows(w: &Window, message: &ChatMessage) -> Vec<Row> {
         rows.push(row_of(Act::Forward, "forward", tr("Forward"), Some("F")));
     }
     // A message someone wrote starts a thread, or leads to its own.
-    if w.client.app.can_start_threads() && message.can_reply && sent && message.thread.is_none() {
+    if w.client.app.can_start_threads()
+        && message.can_reply
+        && sent
+        && message.thread.is_none()
+        && !crate::aside::holds(w, &message.item)
+    {
         rows.push(row_of(
             Act::NewThread,
             "new-thread",
@@ -387,7 +392,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
             list = list.child(saved::reminder_rows(w, &menu.item));
         }
     }
-    // Where it was opened, kept inside the window.
+    // Where it was opened, sliding up as far as it takes to show whole.
     let list = icebreak_rune_kit::widgets::menu_panel(look, "message-menu", WIDTH, list);
     let at = menu.at;
     el().w_full()
@@ -401,7 +406,7 @@ pub fn view(w: &Window, menu: &Menu) -> El {
                 .on_press(|w: &mut Window| w.areas.messages.menu = None)
                 .on_secondary_press(|w: &mut Window, _, _| w.areas.messages.menu = None),
         )
-        .child(list.anchored_rect_fit([at.0, at.1, 0.0, 0.0], Side::Bottom, Align::Start, 0.0))
+        .child(list.anchored_rect_fit([at.0, at.1, 1.0, 1.0], Side::Right, Align::Start, 0.0))
 }
 
 /// The apps' commands, under the Apps row.
@@ -482,8 +487,14 @@ fn run(w: &mut Window, tx: &mut Tx, act: Act, item: &str) {
             tx.focus_when_shown("edit/field", false);
         }
         Act::Reply => {
+            // A reply goes to the room its message is in, so its words do too.
+            let field = if crate::aside::holds(w, &item) {
+                "aside/composer"
+            } else {
+                "composer"
+            };
             w.dispatch(Action::Reply(item));
-            tx.focus_when_shown("composer", false);
+            tx.focus_when_shown(field, false);
         }
         Act::Forward => {
             w.dispatch(Action::StartForward(item));

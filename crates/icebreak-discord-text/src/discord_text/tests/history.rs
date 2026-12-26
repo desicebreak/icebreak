@@ -290,11 +290,12 @@ fn votes_count_live_and_last_through_an_update_without_them() {
     assert!(open.live(&vote(1, false, false)));
     assert_eq!(votes(&open), [(0, false), (1, true)]);
     // An update without the votes keeps those counted; one with them
-    // takes them, as when the poll closes.
+    // takes them, as when the poll closes, and keeps this account's own,
+    // which an update everyone gets doesn't say.
     assert!(open.live(&Live::Updated(asked(poll(false, [0, 0])))));
     assert_eq!(votes(&open), [(0, false), (1, true)]);
     assert!(open.live(&Live::Updated(asked(poll(true, [4, 2])))));
-    assert_eq!(votes(&open), [(4, false), (2, false)]);
+    assert_eq!(votes(&open), [(4, false), (2, true)]);
 }
 
 #[test]

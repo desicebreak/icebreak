@@ -161,69 +161,65 @@ pub fn interaction_modal(w: &Window, modal: &InteractionModal) -> El {
         );
     }
     if let Some(err) = &modal.error {
-        fields_col = fields_col.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        fields_col = fields_col.child(icebreak_rune_kit::form::error(look, err));
     }
 
     let can_submit = modal.supported && !modal.saving();
-    let box_el = icebreak_rune_kit::widgets::modal_card(w, "bot-modal/container", 480.0, 480.0)
-        .gap(12.0)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .child(
-                    text(modal.title.clone())
-                        .font(type_::TITLE)
-                        .color(look.text)
-                        .grow(1.0)
-                        .truncate(),
-                )
-                .child(icons::icon_button(
-                    look,
-                    "bot-modal/close",
-                    &icons::X,
-                    tr("Close"),
-                    Kind::Plain,
-                    |w| {
-                        w.dispatch(Action::Overlay(OverlayAction::CloseModal));
-                    },
-                )),
-        )
-        .child(
-            col()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec::default())
-                .child(fields_col),
-        )
-        .child(line(look))
-        .child(
-            row()
-                .w_full()
-                .justify_end()
-                .gap(8.0)
-                .child(button(
-                    look,
-                    "bot-modal/cancel",
-                    tr("Cancel"),
-                    Kind::Plain,
-                    Some(|w| w.dispatch(Action::Overlay(OverlayAction::CloseModal))),
-                ))
-                .child(button(
-                    look,
-                    "bot-modal/submit",
-                    if modal.saving() {
-                        tr("Submitting…")
-                    } else {
-                        tr("Submit")
-                    },
-                    Kind::Primary,
-                    can_submit.then_some(|w: &mut Window| {
-                        w.dispatch(Action::Overlay(OverlayAction::SubmitModal));
-                    }),
-                )),
-        );
+    let box_el =
+        icebreak_rune_kit::widgets::modal_card_fitting(w, "bot-modal/container", 480.0, 640.0)
+            .gap(12.0)
+            .child(
+                row()
+                    .w_full()
+                    .items_center()
+                    .child(
+                        text(modal.title.clone())
+                            .font(type_::TITLE)
+                            .color(look.text)
+                            .grow(1.0)
+                            .truncate(),
+                    )
+                    .child(icons::icon_button(
+                        look,
+                        "bot-modal/close",
+                        &icons::X,
+                        tr("Close"),
+                        Kind::Plain,
+                        |w| {
+                            w.dispatch(Action::Overlay(OverlayAction::CloseModal));
+                        },
+                    )),
+            )
+            .child(icebreak_rune_kit::widgets::fitting_body(
+                w, fields_col, 480.0,
+            ))
+            .child(line(look))
+            .child(
+                row()
+                    .w_full()
+                    .justify_end()
+                    .gap(8.0)
+                    .child(button(
+                        look,
+                        "bot-modal/cancel",
+                        tr("Cancel"),
+                        Kind::Plain,
+                        Some(|w| w.dispatch(Action::Overlay(OverlayAction::CloseModal))),
+                    ))
+                    .child(button(
+                        look,
+                        "bot-modal/submit",
+                        if modal.saving() {
+                            tr("Submitting…")
+                        } else {
+                            tr("Submit")
+                        },
+                        Kind::Primary,
+                        can_submit.then_some(|w: &mut Window| {
+                            w.dispatch(Action::Overlay(OverlayAction::SubmitModal));
+                        }),
+                    )),
+            );
     backdrop("bot-modal", box_el, |w| {
         w.dispatch(Action::Overlay(OverlayAction::CloseModal));
     })

@@ -115,3 +115,25 @@ fn server_and_channel_settings_fill_the_window_as_settings_does() {
     settle(&mut runtime);
     assert_eq!(rect(&runtime, "channel-settings"), settings);
 }
+
+/// Behind an open Settings nothing hears the pointer: a press on what it
+/// covers does nothing, and no message under it shows its buttons.
+#[test]
+fn settings_keep_the_pointer_from_what_they_cover() {
+    let mut runtime = preview();
+    settle(&mut runtime);
+    let covered = rect(&runtime, "rail/dms");
+    let before = runtime.state.client.state().navigation.clone();
+    runtime.state.open_settings_on(Section::Appearance);
+    settle(&mut runtime);
+    let (x, y) = (covered[0] + covered[2] / 2.0, covered[1] + covered[3] / 2.0);
+    runtime.pointer_move(x, y);
+    runtime.pointer_down(x, y);
+    runtime.pointer_up(x, y);
+    settle(&mut runtime);
+    assert_eq!(runtime.state.client.state().navigation, before);
+    assert!(
+        runtime.state.settings.open,
+        "a press beside it keeps it open"
+    );
+}

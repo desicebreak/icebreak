@@ -1,6 +1,6 @@
 //! An article or bot card. Attachments reference their embed by index.
 
-use icebreak_model::chat::{ChatMessage, Embed, Placement};
+use icebreak_model::chat::{Attachment, ChatMessage, Embed, Placement};
 use icebreak_text::{
     i18n::{self, tr},
     links,
@@ -52,6 +52,12 @@ pub(crate) fn view_grouped(
     view_inner(w, message, index, embed, Some((files, thumbnail)))
 }
 
+/// A card's width, and that of one with a large picture, which ends where the
+/// picture does: its edge, its margins and the most a picture takes.
+const WIDTH: f32 = 480.0;
+const PICTURE_WIDTH: f32 = 4.0 + 2.0 * PADDING + 400.0;
+const PADDING: f32 = 12.0;
+
 fn view_inner(
     w: &Window,
     message: &ChatMessage,
@@ -61,7 +67,12 @@ fn view_inner(
 ) -> El {
     let look = &w.look;
     let key = format!("embed/{}/{index}", message.item);
-    let mut card = col().grow(1.0).shrink().min_w(0.0).padding(12.0).gap(6.0);
+    let mut card = col()
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .padding(PADDING)
+        .gap(6.0);
     if !embed.provider.is_empty() {
         card = card.child(
             text(&embed.provider)
@@ -93,12 +104,13 @@ fn view_inner(
                 .role("link")
                 .focusable(true)
                 .help(icebreak_rune_kit::link_tip::element_tip(&url))
-                .color(rgb(0x70b5ff))
+                .color(look.link())
                 .on_press(move |w: &mut Window| markdown::follow(w, &url));
         }
         card = card.child(title);
     }
-    if !embed.description.is_empty() {
+    // A video's own words stay behind its title, as in Discord's client.
+    if !embed.description.is_empty() && !embed.video {
         card = card.child(markdown::field(
             w,
             format!("{key}/description"),
@@ -128,11 +140,12 @@ fn view_inner(
         card = card.child(line);
     }
     let mut thumbnail = None;
+    let above = card.children.len();
     match precomputed {
         Some((files, thumb_index)) => {
             for &i in files {
                 if let Some(file) = message.attachments.get(i) {
-                    card = card.child(attachment::view(w, &message.item, i, file));
+                    card = card.child(large(w, message, embed, i, file));
                 }
             }
             if let Some(i) = thumb_index
@@ -150,7 +163,7 @@ fn view_inner(
             for (i, file) in message.attachments.iter().enumerate() {
                 match file.placement {
                     Placement::Embed(at) if at == index => {
-                        card = card.child(attachment::view(w, &message.item, i, file));
+                        card = card.child(large(w, message, embed, i, file));
                     }
                     Placement::Thumbnail(at) if at == index => {
                         thumbnail = Some(col().w(92.0).padding(6.0).child(attachment::view(
@@ -165,6 +178,7 @@ fn view_inner(
             }
         }
     }
+    let pictured = card.children.len() > above;
     if !embed.footer.is_empty() {
         card = card.child(
             text(&embed.footer)
@@ -173,9 +187,15 @@ fn view_inner(
                 .wrap(),
         );
     }
+    let closes = message.can_suppress_embeds;
+    if closes && above > 0 {
+        // The card's first line leaves room for the button in its corner.
+        let first = std::mem::replace(&mut card.children[0], el());
+        card.children[0] = row().w_full().pr(16.0).child(first.grow(1.0).min_w(0.0));
+    }
     let mut frame = row()
         .key(&key)
-        .w(480.0)
+        .w(if pictured { PICTURE_WIDTH } else { WIDTH })
         .max_w_full()
         .radius(6.0)
         .fill(look.raised)
@@ -188,12 +208,39 @@ fn view_inner(
     if let Some(thumbnail) = thumbnail {
         frame = frame.child(thumbnail);
     }
-    if message.can_suppress_embeds {
-        frame = frame.child(col().padding(2.0).child(
-            icebreak_rune_kit::chrome::dialogs::suppress_button(w, &message.item),
-        ));
+    if closes {
+        let button = icebreak_rune_kit::chrome::dialogs::suppress_button(w, &message.item);
+        frame = frame.child(button.pin(None, Some(4.0), Some(4.0), None));
     }
     frame
+}
+
+/// A card's large picture. A video's poster has a play button over it, and
+/// both open the video where it plays.
+fn large(w: &Window, message: &ChatMessage, embed: &Embed, index: usize, file: &Attachment) -> El {
+    let shown = attachment::view(w, &message.item, index, file);
+    if !embed.video || file.video || !links::openable(&embed.url) {
+        return shown;
+    }
+    let url = embed.url.clone();
+    let play = icebreak_rune_kit::widgets::play_mark();
+    // Over the picture, whose own press would open it in the viewer.
+    let over = row()
+        .key(format!("embed/{}/{index}/play", message.item))
+        .role("button")
+        .label(tr("Play"))
+        .focusable(true)
+        .w_full()
+        .h_full()
+        .absolute(0.0, 0.0)
+        .center()
+        .on_press(move |w: &mut Window| markdown::follow(w, &url))
+        .child(play);
+    if w.compact() {
+        // The picture is as wide as its column there.
+        return el().w_full().child(shown).child(over);
+    }
+    row().child(el().child(shown).child(over))
 }
 
 /// What a message whose only content is a card says while link previews are

@@ -1,6 +1,7 @@
 //! Friends navigation spans both the roster and Active Now.
 use super::FriendTab;
-use icebreak_app_state::{Action, DmScreen, OverlayAction, SettingsAction};
+use crate::pending::incoming;
+use icebreak_app_state::{Action, SettingsAction};
 use icebreak_rune_kit::{
     icons,
     look::type_,
@@ -13,33 +14,12 @@ use rune::{El, TextEdit, TextStyle, col, el, row, text};
 /// The page's title beside its icon, smaller than other headers' titles.
 const TITLE: TextStyle = TextStyle::new(14.0, 600.0);
 
-/// Back to the friends list from Pending, which shares its header.
-fn show_list(w: &mut Window) {
-    if w.client.state().dm_screen != Some(DmScreen::Friends) {
-        w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
-            DmScreen::Friends,
-        )));
-    }
-}
-
-/// Friend requests waiting for an answer, which the Pending tab counts.
-fn incoming(w: &Window) -> u64 {
-    w.client
-        .state()
-        .discord()
-        .friend_requests
-        .iter()
-        .filter(|request| request.incoming && !request.spam)
-        .count() as u64
-}
-
 /// Discord shows the Pending tab while there's something on it.
 fn pending_tab(w: &Window) -> bool {
-    w.client.state().dm_screen == Some(DmScreen::Requests) || incoming(w) > 0
+    w.friends.tab == FriendTab::Pending || incoming(w.client.state()) > 0
 }
 
 fn select(w: &mut Window, tab: FriendTab) {
-    show_list(w);
     if w.client.state().add_friend.is_some() {
         w.dispatch(Action::Settings(SettingsAction::CloseAddFriend));
     }
@@ -51,10 +31,10 @@ pub(super) fn view(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
     let adding = state.add_friend.is_some();
-    let requests = state.dm_screen == Some(DmScreen::Requests);
+    let requests = !adding && w.friends.tab == FriendTab::Pending;
     let compact = w.compact() || w.mobile.layout().width < 850.;
     let tab = |key: &str, label: &str, which: FriendTab| {
-        let active = !adding && !requests && w.friends.tab == which;
+        let active = !adding && w.friends.tab == which;
         row()
             .key(key)
             .role("button")
@@ -86,7 +66,7 @@ pub(super) fn view(w: &Window) -> El {
         bar = bar.child(back);
     }
     if !compact {
-        let label = if !adding && !requests && w.friends.tab == FriendTab::Blocked {
+        let label = if !adding && w.friends.tab == FriendTab::Blocked {
             tr("Blocked")
         } else {
             tr("Friends")
@@ -114,7 +94,7 @@ pub(super) fn view(w: &Window) -> El {
         .child(tab("friends/tab-online", tr("Online"), FriendTab::Online))
         .child(tab("friends/tab-all", tr("All"), FriendTab::All));
     if !compact && pending_tab(w) {
-        let count = incoming(w);
+        let count = incoming(state);
         let mut item = row()
             .key("friends/tab-pending")
             .role("button")
@@ -145,20 +125,19 @@ pub(super) fn view(w: &Window) -> El {
             .role("button")
             .focusable(true)
             .label(label)
-            .help(label)
             .h(w.tap(32.))
             .px(if compact { 8. } else { 14. })
             .center()
             .radius(8.)
             .fill(look.accent)
-            .hover(look.accent.mix(look.text, 0.12))
+            .hover(look.lift(look.accent))
             .on_press(|w: &mut Window| {
-                show_list(w);
                 w.friends.add_name = TextEdit::new("");
                 w.dispatch(Action::Settings(SettingsAction::OpenAddFriend));
             });
         bar = bar.child(if compact {
-            add.child(icons::draw(&icons::USER_PLUS, 18., look.on_accent))
+            add.help(label)
+                .child(icons::draw(&icons::USER_PLUS, 18., look.on_accent))
         } else {
             add.child(text(label).font(type_::MENU).color(look.on_accent))
         });
@@ -183,13 +162,11 @@ pub(super) fn view(w: &Window) -> El {
                     Kind::Plain,
                     |w| select(w, FriendTab::Blocked),
                 ))
-                .fill(
-                    if !adding && !requests && w.friends.tab == FriendTab::Blocked {
-                        look.active
-                    } else {
-                        look.chat
-                    },
-                ),
+                .fill(if !adding && w.friends.tab == FriendTab::Blocked {
+                    look.active
+                } else {
+                    look.chat
+                }),
             )
             .child(
                 icon(icons::icon_button(
@@ -218,10 +195,7 @@ pub(super) fn view(w: &Window) -> El {
 }
 
 fn pending(w: &mut Window) {
-    w.friends.menu_open = false;
-    w.dispatch(Action::Overlay(OverlayAction::OpenDmScreen(
-        DmScreen::Requests,
-    )));
+    select(w, FriendTab::Pending);
 }
 
 pub(super) fn menu(w: &Window) -> Option<El> {

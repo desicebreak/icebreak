@@ -41,6 +41,7 @@ pub fn panel(w: &Window, key: &str, title: &str, body: Vec<El>, buttons: Vec<El>
         .gap(12.0)
         .radius(12.0)
         .fill(look.raised)
+        .border(1.0, look.line)
         .child(text(title.to_owned()).font(type_::TITLE).color(look.text));
     card = w.scrolling(card, key, body);
     let mut foot = row()

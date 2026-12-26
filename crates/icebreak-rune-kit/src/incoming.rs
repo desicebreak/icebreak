@@ -144,7 +144,10 @@ impl Window {
         waiting.file_count = files.len();
         if files.is_empty() && waiting.text.is_empty() {
             self.incoming.waiting = None;
-            self.client.app.state.notice = Some(tr("Some of what was shared was left out.").into());
+            self.client
+                .app
+                .state
+                .show_news(tr("Some of what was shared was left out."));
             return;
         }
         waiting.files = Some(files);
@@ -216,7 +219,10 @@ impl Window {
             self.dispatch(Action::SetDraft(draft));
         }
         if cut {
-            self.client.app.state.notice = Some(tr("Some of what was shared was left out.").into());
+            self.client
+                .app
+                .state
+                .show_news(tr("Some of what was shared was left out."));
         }
     }
 }

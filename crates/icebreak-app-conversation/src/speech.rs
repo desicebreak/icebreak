@@ -72,7 +72,7 @@ impl SpeechActions for Application {
         {
             self.state.speaking = None;
             if let Err(reason) = result {
-                self.state.notice = Some(why(reason).into());
+                self.state.show_error(why(reason));
             }
         }
     }

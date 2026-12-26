@@ -65,6 +65,20 @@ pub fn open(w: &mut Window, popup: Popup) {
     w.areas.calls.popup = Some(popup);
 }
 
+/// [`open`] above `control` in place of the popup's own, such as the stage's
+/// button for what the dock opens too.
+pub fn open_above(w: &mut Window, popup: Popup, control: &'static str) {
+    open(w, popup);
+    let calls = &mut w.areas.calls;
+    calls.popup_above = calls.popup.map(|_| control);
+}
+
+/// Whether `popup` is open above `control`.
+pub fn shows_above(w: &Window, popup: Popup, control: &str) -> bool {
+    let calls = &w.areas.calls;
+    calls.popup == Some(popup) && calls.popup_above.unwrap_or(popup.anchor()) == control
+}
+
 pub fn close(w: &mut Window) {
     let calls = &mut w.areas.calls;
     if calls.popup == Some(Popup::Link) {
@@ -73,7 +87,7 @@ pub fn close(w: &mut Window) {
     calls.popup = None;
     calls.region_picker = None;
     calls.share = None;
-    calls.share_above = None;
+    calls.popup_above = None;
     calls.listing = false;
     calls.soundboard_volume = None;
     calls.meter = None;
@@ -123,8 +137,8 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
         return;
     }
     out.push(backdrop("call/popup-backdrop"));
+    let above = w.areas.calls.popup_above.unwrap_or(popup.anchor());
     if let Some(share) = &w.areas.calls.share {
-        let above = w.areas.calls.share_above.unwrap_or(popup.anchor());
         // As tall as the window has room for, its sources scrolling.
         out.push(
             panel(&w.look, "call/popup", share::width(w, share), content).anchored_fit(
@@ -135,7 +149,7 @@ pub fn overlay(w: &Window, out: &mut Vec<El>) {
             ),
         );
     } else {
-        out.push(panel(&w.look, "call/popup", popup.width(), content).above(popup.anchor(), 6.0));
+        out.push(panel(&w.look, "call/popup", popup.width(), content).above(above, 6.0));
     }
     if let Some(share) = &w.areas.calls.share
         && let Some(side) = share::side_list(w, share)

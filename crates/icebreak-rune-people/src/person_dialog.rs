@@ -15,11 +15,8 @@ use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, TextEdit, col, el, row, text, text_input};
 
 pub use icebreak_rune_kit::ui::person_dialog::PersonText;
-use icebreak_rune_kit::widgets::{Kind, small_button};
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::widgets::{Kind, button, small_button, typed_first};
+use icebreak_rune_kit::{look::type_, window::Window};
 
 pub trait WindowPersonDialog {
     /// A new dialog's field holds what the core has (the note, once it
@@ -138,6 +135,7 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
         .gap(12.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(
             text(prompt.title)
                 .font(type_::TITLE)
@@ -192,24 +190,27 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
     }
     let loading = dialog.text.is_none();
     if !prompt.field.is_empty() {
-        let field = text_input(&w.person_text.edit, type_::BODY)
-            .key("person-dialog/field")
-            .label(prompt.field)
-            .placeholder(
-                if loading {
-                    tr("Loading...")
-                } else {
-                    prompt.field
-                },
-                look.faint,
-            )
-            .align_y(Align::Center)
-            .color(look.text)
-            .w_full()
-            .h(40.0)
-            .px(12.0)
-            .radius(6.0)
-            .fill(look.field);
+        let field = typed_first(
+            w,
+            text_input(&w.person_text.edit, type_::BODY)
+                .key("person-dialog/field")
+                .label(prompt.field)
+                .placeholder(
+                    if loading {
+                        tr("Loading...")
+                    } else {
+                        prompt.field
+                    },
+                    look.faint,
+                )
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .h(40.0)
+                .px(12.0)
+                .radius(6.0)
+                .fill(look.field),
+        );
         body = body.child(if loading {
             field
         } else {
@@ -243,47 +244,33 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
         );
     }
     if let Some(error) = &dialog.error {
-        body = body.child(
-            text(error.clone())
-                .font(type_::SMALL)
-                .color(look.danger)
-                .w_full()
-                .wrap(),
-        );
+        body = body.child(icebreak_rune_kit::form::error(look, error).w_full().wrap());
     }
     let ready = !loading && !dialog.saving;
-    let ground = if prompt.danger {
-        rgb(0xda373c)
+    let kind = if prompt.danger {
+        Kind::Danger
     } else {
-        look.accent
+        Kind::Primary
     };
-    let mut confirm = row()
-        .key("person-dialog/confirm")
-        .role("button")
-        .label(prompt.confirm)
-        .focusable(ready)
-        .h(36.0)
-        .px(16.0)
-        .center()
-        .radius(8.0)
-        .fill(ground.alpha(if ready { 1.0 } else { 0.5 }))
-        .child(text(prompt.confirm).font(type_::ROW).color(rgb(0xffffff)));
-    if ready {
-        confirm = confirm.on_press(|w: &mut Window| w.answer_person());
-    }
     body = body.child(
         row()
             .w_full()
             .gap(8.0)
-            .child(el().grow(1.0))
-            .child(small_button(
+            .justify_end()
+            .child(button(
                 look,
                 "person-dialog/cancel",
                 tr("Cancel"),
                 Kind::Plain,
-                |w| w.dispatch(Action::Settings(SettingsAction::ClosePersonDialog)),
+                Some(|w| w.dispatch(Action::Settings(SettingsAction::ClosePersonDialog))),
             ))
-            .child(confirm),
+            .child(button(
+                look,
+                "person-dialog/confirm",
+                prompt.confirm,
+                kind,
+                ready.then_some(|w: &mut Window| w.answer_person()),
+            )),
     );
     col()
         .key("person-dialog/backdrop")
@@ -292,7 +279,9 @@ pub fn modal(w: &Window, dialog: &PersonDialog) -> El {
         .h_full()
         .fill(look.rail.alpha(0.75))
         .center()
-        .child(body)
+        .child(body.modal(true, |w: &mut Window| {
+            w.dispatch(Action::Settings(SettingsAction::ClosePersonDialog));
+        }))
 }
 
 /// What the person dialog says.

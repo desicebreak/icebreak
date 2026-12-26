@@ -11,7 +11,7 @@ use rune::{El, GrowthSpec, ScrollSpec, col, el, row};
 
 use icebreak_rune_kit::{
     lists::Row,
-    widgets::{count_pill, initials},
+    widgets::{count_pill, initials, server_icon},
     window::Window,
 };
 use icebreak_rune_plugins_ui::kit_icons::kit_icon;
@@ -92,10 +92,7 @@ fn head(w: &Window, shown: bool) -> El {
             let Some(server) = state.servers.iter().find(|server| server.id == *id) else {
                 return slot;
             };
-            slot.child(
-                w.icon(server.icon.as_deref(), side, side / 3.0)
-                    .unwrap_or_else(|| initials(look, &server.name, side)),
-            )
+            slot.child(server_icon(w, server.icon.as_deref(), &server.name, side))
         }
         _ => match kit_icon("message") {
             Some(icon) => slot.child(rune::icon(icon, 24.0).color(look.text)),

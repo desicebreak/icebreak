@@ -37,9 +37,13 @@ pub fn view(w: &Window) -> El {
         return el().key("rail").w(0.0).h_full();
     }
     let model = &w.areas.rail.model;
+    // Under a title bar Home starts at once; with none it keeps off the
+    // window's edge, level with the header beside it.
+    let bare = w.areas.titlebar.height.get() == 0.0;
     let list = col()
         .key("rail/list")
         .w_full()
+        .pt(if bare { 8.0 } else { 0.0 })
         .gap(8.0)
         .pb(8.0)
         .items_center()

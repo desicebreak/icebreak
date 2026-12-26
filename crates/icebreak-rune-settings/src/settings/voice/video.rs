@@ -93,7 +93,7 @@ pub(super) fn video_card(w: &Window) -> El {
         Command::Camera,
     )
     .or_else(|| {
-        Some(form::note(
+        Some(form::note_flush(
             w,
             tr("No camera found. Connect one, then refresh."),
         ))

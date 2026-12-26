@@ -167,6 +167,7 @@ pub fn view(w: &Window, core: &ChannelSettingsScreen) -> El {
         icebreak_rune_kit::mobile::sections(
             w,
             "channel-settings",
+            tr("Edit Channel"),
             nav(w, core),
             right,
             w.mobile.detail,

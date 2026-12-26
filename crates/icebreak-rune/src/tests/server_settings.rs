@@ -194,7 +194,6 @@ fn a_ban_dialog_chooses_and_escape_closes_it_first() {
     assert_eq!(runtime.state.person_text.edit.text, "s");
 
     key(&mut runtime, Key::Escape);
-    key(&mut runtime, Key::Escape);
     assert!(runtime.state.client.state().person_dialog.is_none());
     assert!(
         runtime.state.client.state().server_settings.is_some(),

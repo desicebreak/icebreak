@@ -89,6 +89,7 @@ impl ActionsPlaces for Application {
                 self.state.invite = None;
                 vec![]
             }
+            PlaceAction::InviteFriend(user) => self.invite_friend(user),
             PlaceAction::InviteToServer { user, server } => self.invite_to_server(user, server),
             PlaceAction::OpenJoinServer => self.open_join(),
             PlaceAction::OpenCreateServer => self.open_create_server(),
@@ -172,6 +173,12 @@ impl ActionsPlaces for Application {
             PlaceAction::SetServerPrivacy(privacy) => self.set_server_privacy(privacy),
             PlaceAction::CloseServerPrivacy => {
                 self.state.server_privacy = None;
+                vec![]
+            }
+            PlaceAction::OpenFolderSettings(folder) => self.open_folder_settings(folder),
+            PlaceAction::SaveFolder { name, color } => self.save_folder(&name, color),
+            PlaceAction::CloseFolderSettings => {
+                self.state.folder_dialog = None;
                 vec![]
             }
             PlaceAction::EditProfile => self.edit_profile(false),

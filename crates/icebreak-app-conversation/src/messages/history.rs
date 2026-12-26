@@ -221,8 +221,8 @@ impl MessagesHistoryActions for Application {
                 self.state.jump = Some((seeking.item, count));
             }
         } else if !seeking.unread {
-            self.state.notice =
-                Some("Icebreak couldn't find that message. It may have been deleted.".into());
+            self.state
+                .show_error("Icebreak couldn't find that message. It may have been deleted.");
         }
         vec![]
     }

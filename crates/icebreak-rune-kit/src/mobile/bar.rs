@@ -61,8 +61,8 @@ pub fn header(w: &Window, title: El, tools: El) -> El {
         )
 }
 
-/// The bar over a panel's page: Back, and a line under it.
-pub fn panel_bar(w: &Window) -> El {
+/// The bar over a panel's page: Back, its `title`, and a line under it.
+pub fn panel_bar(w: &Window, title: &str) -> El {
     col()
         .key("mobile/panel-bar")
         .w_full()
@@ -72,7 +72,14 @@ pub fn panel_bar(w: &Window) -> El {
                 .h(TAP + 8.0)
                 .px(4.0)
                 .items_center()
-                .child(back(w, "mobile/back")),
+                .gap(4.0)
+                .child(back(w, "mobile/back"))
+                .child(
+                    rune::text(title.to_owned())
+                        .font(crate::look::type_::TITLE)
+                        .color(w.look.text)
+                        .truncate(),
+                ),
         )
         .child(crate::widgets::line(&w.look))
 }

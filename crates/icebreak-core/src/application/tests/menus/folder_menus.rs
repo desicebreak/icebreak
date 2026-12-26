@@ -422,3 +422,50 @@ fn someones_menu_blocks_and_unblocks_them_but_never_this_account() {
     app.apply(discord_event(snapshot(true)));
     assert!(app.dispatch(Action::Befriend("5".into())).is_empty());
 }
+
+#[test]
+fn a_folders_settings_save_its_name_and_colour() {
+    let mut app = connected();
+    app.state.discord_mut().online = true;
+    let mut servers = owned(&app.state.servers);
+    servers[0].name = "Garden".into();
+    servers[0].folder = Some(icebreak_model::chat::ServerFolder {
+        id: "discord-folder:7".into(),
+        name: None,
+        color: None,
+    });
+    let rooms = owned(&app.state.rooms);
+    app.apply(matrix_index(RoomIndex { rooms, servers }));
+    assert!(
+        app.menu_choices("discord-folder:7")
+            .contains(&MenuChoice::FolderSettings)
+    );
+    let mut save = |name: &str, color| {
+        app.dispatch(Action::Place(PlaceAction::OpenFolderSettings(
+            "discord-folder:7".into(),
+        )));
+        let dialog = app.state.folder_dialog.as_ref().expect("it opens");
+        assert_eq!(
+            (dialog.placeholder.as_str(), &dialog.name),
+            ("Garden", &None)
+        );
+        let sent = app.dispatch(Action::Place(PlaceAction::SaveFolder {
+            name: name.into(),
+            color,
+        }));
+        assert!(app.state.folder_dialog.is_none());
+        sent.into_iter().find_map(|effect| match effect {
+            Effect::Backend(Command::Server(ServerCommand::EditFolder {
+                folder,
+                name,
+                color,
+            })) => Some((folder, name, color)),
+            _ => None,
+        })
+    };
+    assert_eq!(save(" ", None), None, "nothing changed");
+    assert_eq!(
+        save(" Plants ", Some(0x2ecc71)),
+        Some(("7".into(), Some("Plants".into()), Some(0x2ecc71)))
+    );
+}

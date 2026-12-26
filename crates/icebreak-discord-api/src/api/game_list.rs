@@ -142,7 +142,7 @@ impl Api {
         while let Some(chunk) = self.next_chunk(&mut response).await? {
             data.extend_from_slice(&chunk);
             if data.len() > limit {
-                bail!("the file is too large");
+                return Err(TooLarge.into());
             }
         }
         Ok(data)

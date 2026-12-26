@@ -2,7 +2,7 @@
 //! with a mark at its middle and its value in words.
 
 use icebreak_audio::volume::MAX_PERCENT;
-use rune::{Drag, El, Phase, col, el, row, text};
+use rune::{Color, Drag, El, Phase, col, el, row, text};
 
 use icebreak_rune_kit::{look::type_, window::Window};
 
@@ -29,6 +29,44 @@ pub fn percent(position: u32) -> u32 {
     }
 }
 
+/// The track itself: the part up to `value` of `end` lit, a mark in `ink`
+/// there, and the rest. `change` is called with the value under the pointer
+/// and whether the drag ended.
+pub fn track(
+    w: &Window,
+    key: String,
+    label: &str,
+    (value, end): (u32, u32),
+    ink: Color,
+    change: impl Fn(&mut Window, u32, bool) + 'static,
+) -> El {
+    let end = end.max(1);
+    let value = value.min(end);
+    let part = |share: u32| el().h(4.0).grow(share as f32).radius(2.0);
+    row()
+        .key(key)
+        .role("slider")
+        .label(label)
+        .focusable(true)
+        .w_full()
+        .h(w.tap(18.0))
+        .items_center()
+        .on_drag(move |w: &mut Window, d: &mut Drag, _| {
+            let at = (d.x / d.w.max(1.0)).clamp(0.0, 1.0);
+            let value = (at * end as f32).round() as u32;
+            change(w, value, d.phase == Phase::Up);
+        })
+        .child(
+            row()
+                .w_full()
+                .h(18.0)
+                .items_center()
+                .child(part(value).fill(w.look.accent))
+                .child(el().size(12.0, 12.0).radius(6.0).fill(ink))
+                .child(part(end - value).fill(ink.alpha(0.25))),
+        )
+}
+
 /// What a slider shows and does: `label`, `value` of `end` (`shown` in
 /// words), and `change` called with the value and whether
 /// it is the drag's last.
@@ -43,40 +81,14 @@ pub struct Slider {
 impl Slider {
     pub fn view(self, w: &Window, change: impl Fn(&mut Window, u32, bool) + 'static) -> El {
         let look = &w.look;
-        let end = self.end.max(1);
-        let value = self.value.min(end);
-        let track = row()
-            .key(self.key)
-            .role("slider")
-            .label(&self.label)
-            .focusable(true)
-            .w_full()
-            .h(w.tap(18.0))
-            .items_center()
-            .on_drag(move |w: &mut Window, d: &mut Drag, _| {
-                let at = (d.x / d.w.max(1.0)).clamp(0.0, 1.0);
-                let value = (at * end as f32).round() as u32;
-                change(w, value, d.phase == Phase::Up);
-            })
-            .child(
-                row()
-                    .w_full()
-                    .h(18.0)
-                    .items_center()
-                    .child(
-                        el().h(4.0)
-                            .grow(value.max(1) as f32 * f32::from(value > 0))
-                            .radius(2.0)
-                            .fill(look.accent),
-                    )
-                    .child(el().size(12.0, 12.0).radius(6.0).fill(look.text))
-                    .child(
-                        el().h(4.0)
-                            .grow((end - value).max(1) as f32 * f32::from(end > value))
-                            .radius(2.0)
-                            .fill(look.line),
-                    ),
-            );
+        let track = track(
+            w,
+            self.key,
+            &self.label,
+            (self.value, self.end),
+            look.text,
+            change,
+        );
         let head = row()
             .w_full()
             .gap(8.0)

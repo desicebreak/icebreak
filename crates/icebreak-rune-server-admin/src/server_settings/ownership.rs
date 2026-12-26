@@ -74,6 +74,7 @@ pub fn dialog(w: &Window, core: &ServerSettings, ownership: &Ownership) -> El {
             .gap(14.0)
             .radius(12.0)
             .fill(look.sidebar)
+            .border(1.0, look.line)
             .child(
                 text(title)
                     .font(type_::TITLE)

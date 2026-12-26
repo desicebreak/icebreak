@@ -10,15 +10,10 @@ use rune::{Key, KeyEvent, Mods, Runtime};
 use super::{press, preview};
 use crate::window::Window;
 
-pub(super) fn in_discord_channel() -> (Runtime<Window>, String) {
+/// Has Discord say the server has the emoji `ids`.
+pub(super) fn server_emoji(rt: &mut Runtime<Window>, ids: std::ops::Range<usize>) {
     use icebreak_discord_api::service::{Snapshot, Status};
     use icebreak_discord_proto::ready::{Channel, Emoji, Server};
-    let mut rt = preview();
-    let room = "discord:10:21".to_owned();
-    rt.state.client.app.state.primary_mut().signed_in = Some("1".into());
-    rt.state.client.app.state.preview = false;
-    rt.state.client.app.state.busy = false;
-    rt.state.client.app.state.room_ready = true;
     rt.state
         .client
         .app
@@ -31,14 +26,13 @@ pub(super) fn in_discord_channel() -> (Runtime<Window>, String) {
                     name: "Test".into(),
                     owner_id: Some("1".into()),
                     emojis: Arc::new(
-                        ["30", "31"]
-                            .map(|id| Emoji {
-                                id: id.into(),
-                                name: format!("emoji{id}"),
-                                available: true,
-                                ..Default::default()
-                            })
-                            .into(),
+                        ids.map(|id| Emoji {
+                            id: id.to_string(),
+                            name: format!("emoji{id}"),
+                            available: true,
+                            ..Default::default()
+                        })
+                        .collect(),
                     ),
                     text_channels: vec![Channel {
                         id: "21".into(),
@@ -51,6 +45,16 @@ pub(super) fn in_discord_channel() -> (Runtime<Window>, String) {
             ],
             ..Default::default()
         }));
+}
+
+pub(super) fn in_discord_channel() -> (Runtime<Window>, String) {
+    let mut rt = preview();
+    let room = "discord:10:21".to_owned();
+    rt.state.client.app.state.primary_mut().signed_in = Some("1".into());
+    rt.state.client.app.state.preview = false;
+    rt.state.client.app.state.busy = false;
+    rt.state.client.app.state.room_ready = true;
+    server_emoji(&mut rt, 30..32);
     rt.state
         .client
         .app

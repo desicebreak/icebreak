@@ -377,16 +377,43 @@ impl Discord {
         folder: bool,
         before: Option<bool>,
     ) -> Result<()> {
-        let _turn = self.folder_writes.lock().await;
-        let (reply, changed) = oneshot::channel();
-        let _ = self.requests.send(Request::FileServer {
+        self.change_server_list(|reply| Request::FileServer {
             server: server.to_owned(),
             source_folder,
             target: target.to_owned(),
             folder,
             before,
             reply,
-        });
+        })
+        .await
+    }
+
+    /// Names and colours a folder of the server list; none for a name or
+    /// colour goes back to Discord's own.
+    pub async fn edit_folder(
+        &self,
+        folder: &str,
+        name: Option<String>,
+        color: Option<u32>,
+    ) -> Result<()> {
+        self.change_server_list(|reply| Request::EditFolder {
+            folder: folder.to_owned(),
+            name,
+            color,
+            reply,
+        })
+        .await
+    }
+
+    /// Changes the server list as `ask` says, here at once and then at
+    /// Discord; one it doesn't take goes back.
+    async fn change_server_list(
+        &self,
+        ask: impl FnOnce(oneshot::Sender<Option<ServerListWrite>>) -> Request,
+    ) -> Result<()> {
+        let _turn = self.folder_writes.lock().await;
+        let (reply, changed) = oneshot::channel();
+        let _ = self.requests.send(ask(reply));
         let Some(change) = changed.await.context("Discord isn't connected right now")? else {
             return Ok(());
         };

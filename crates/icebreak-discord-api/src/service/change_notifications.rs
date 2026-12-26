@@ -89,12 +89,18 @@ impl Discord {
     /// message's gateway events show both.
     pub async fn send_invite(&self, user: &str, channel: &str) -> Result<()> {
         let code = self.api.create_invite_once(channel).await?;
+        self.send_invite_link(user, &format!("https://discord.gg/{code}"))
+            .await
+    }
+
+    /// Sends `user` an invite made already, by its `link`, in their DM, as
+    /// the invite dialog's list of friends does.
+    pub async fn send_invite_link(&self, user: &str, link: &str) -> Result<()> {
         let dm = self.dm_with(user).await?;
-        let link = format!("https://discord.gg/{code}");
         let nonce = icebreak_discord_proto::message::nonce();
         let sent = self
             .api
-            .send_from("context_menu", &dm, &link, &nonce, false)
+            .send_from("context_menu", &dm, link, &nonce, false)
             .await?;
         self.write_names().learn_message(None, &sent);
         Ok(())
@@ -350,7 +356,10 @@ impl Discord {
         copy_of: Option<&str>,
         settings: &ChannelSettings,
     ) -> Result<String> {
-        let mut body = json!({"name": settings.name, "type": kind, "permission_overwrites": []});
+        let overwrites: Vec<Value> = settings.overwrites.iter().map(overwrite_body).collect();
+        let mut body = json!({
+            "name": settings.name, "type": kind, "permission_overwrites": overwrites,
+        });
         if let Some(source) = copy_of {
             let source = self.api.channel(source).await?;
             for key in [

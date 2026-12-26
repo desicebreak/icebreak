@@ -295,6 +295,8 @@ pub struct SoundsUi {
     pub ring_preview: Option<Ringer>,
     /// Entrance sounds: the server chosen ("All servers" first).
     pub entrance_server: usize,
+    /// The sounds were asked for, to name the entrance sound.
+    pub asked_names: bool,
     /// Whether Choose's list of sounds is open.
     pub choosing: bool,
 }

@@ -8,15 +8,14 @@ use icebreak_app_state::{
     RoleInput, RoleLock, RoleRules, RoleTab, RolesPage, SettingsAction,
 };
 use icebreak_protocol::chat::{RoleManager, ServerPicture};
-use icebreak_rune_kit::icons;
 use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, el, row, text};
 
 use super::{lock_text, members};
 use icebreak_rune_kit::form;
 use icebreak_rune_kit::{
-    look::{Look, rgb, type_},
-    widgets::{Kind, line, small_button},
+    look::{Look, type_},
+    widgets::{Kind, line, small_button, swatches},
     window::Window,
 };
 
@@ -161,35 +160,28 @@ fn display_tab(
         },
     ]));
 
-    let mut row1 = row().w_full().gap(6.0).child(swatch(
-        look,
-        "default",
+    let chosen = match draft.color {
+        0 => DEFAULT_ROLE_COLOR,
+        color => color,
+    };
+    let colors = swatches(
+        "server-settings/role-editor/color",
         DEFAULT_ROLE_COLOR,
-        draft.color == 0 || draft.color == DEFAULT_ROLE_COLOR,
-        editable,
-    ));
-    let mut row2 = row().w_full().gap(6.0);
-    for (idx, &color) in ROLE_COLORS.iter().enumerate() {
-        let chip = swatch(
-            look,
-            &format!("{idx}"),
-            color,
-            draft.color == color,
-            editable,
-        );
-        if idx < 10 {
-            row1 = row1.child(chip);
-        } else {
-            row2 = row2.child(chip);
-        }
-    }
+        &ROLE_COLORS,
+        chosen,
+        editable.then_some(|w: &mut Window, color| {
+            w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Color(
+                color,
+            ))));
+        }),
+    );
     body = body.child(form::group([
         form::heading(look, tr("ROLE COLOR")),
         form::note(
             look,
             tr("Members use the color of the highest role they have on the roles list."),
         ),
-        col().w_full().gap(6.0).child(row1).child(row2),
+        colors,
     ]));
 
     {
@@ -304,36 +296,6 @@ fn display_tab(
             editable.then(|| form::act(RoleInput::Mentionable, |value| Action::Settings(SettingsAction::Roles(value)))),
         ));
     body
-}
-
-fn swatch(look: &Look, key: &str, color: u32, selected: bool, editable: bool) -> El {
-    let mut cell = el()
-        .key(format!("server-settings/role-editor/color/{key}"))
-        .size(28.0, 28.0)
-        .radius(6.0)
-        .fill(rgb(color));
-    if selected {
-        cell = cell.child(
-            row()
-                .size(28.0, 28.0)
-                .center()
-                .child(rune::icon(&icons::CHECK, 16.0).color(rgb(0xffffff))),
-        );
-    }
-    if editable {
-        cell = cell
-            .role("button")
-            .label(format!("#{color:06x}"))
-            .focusable(true)
-            .on_press(move |w: &mut Window| {
-                w.dispatch(Action::Settings(SettingsAction::Roles(RoleInput::Color(
-                    color,
-                ))));
-            });
-    } else {
-        let _ = look;
-    }
-    cell
 }
 
 fn permissions_tab(

@@ -84,7 +84,7 @@ pub(super) fn media(
         image: !video,
         dimensions: side("width").zip(side("height")),
         // A video's poster is its first frame alone.
-        preview_url: scaled_url(item, size.0, size.1, !video)
+        preview_url: preview_url(item, size.0, size.1, !video)
             .or_else(|| (from_embed && !video).then(|| proxy.to_owned())),
         view_url: (!video)
             .then(|| {

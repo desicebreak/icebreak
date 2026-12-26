@@ -326,7 +326,7 @@ pub fn people(w: &Window) -> El {
                 .child(list),
         );
     if let Some(error) = &picker.error {
-        modal = modal.child(text(error.clone()).font(type_::SMALL).color(look.danger));
+        modal = modal.child(icebreak_rune_kit::form::error(look, error));
     }
     modal = modal.child(icebreak_rune_kit::widgets::button(
         look,

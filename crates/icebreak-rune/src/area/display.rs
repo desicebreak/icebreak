@@ -86,6 +86,7 @@ pub(crate) fn view(w: &Window, cx: &mut Cx<Window>) -> El {
         .scale
         .set(f64::from(cx.env().scale / applied.max(f32::EPSILON)));
     ui.seen.zoom.set(Some(drawn));
+    icebreak_model::density::set(ui.seen.scale.get() * f64::from(drawn));
     ui.seen.maximized.set(cx.is_maximized());
     crate::view::view(w, cx).on_wheel(|w: &mut Window, event: WheelEvent, tx: &mut Tx| {
         let step = w

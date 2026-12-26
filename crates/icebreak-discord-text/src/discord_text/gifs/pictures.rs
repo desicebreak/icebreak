@@ -72,7 +72,8 @@ pub(super) async fn favorite_picture(
     if *cancelled.borrow() {
         return None;
     }
-    let download = download_gif(discord, url, MAX_FAVORITE_BYTES, MAX_FAVORITE_BYTES)
+    let source = signed(discord, url).await;
+    let download = download_gif(discord, &source, MAX_FAVORITE_BYTES, MAX_FAVORITE_BYTES)
         .await
         .ok()?;
     let path = make_thumbnail(url, download, width, cancelled).await?;
@@ -121,13 +122,36 @@ impl NoDownload {
     }
 }
 
+/// `url`, signed again when it's an attached file's, whose signature runs out.
+async fn signed(discord: &Discord, url: &str) -> String {
+    if icebreak_discord_proto::gifs::attached(url) {
+        match discord.refresh_attachments(&[url.to_owned()]).await {
+            Ok(mut fresh) if !fresh.is_empty() => return fresh.swap_remove(0).1,
+            Ok(_) => {}
+            Err(error) => tracing::debug!(%error, "could not sign a favourite GIF's address"),
+        }
+    }
+    url.to_owned()
+}
+
+/// Whether the picture in `file` moves, off the runtime's threads.
+async fn moves(file: PathBuf) -> bool {
+    tokio::task::spawn_blocking(move || {
+        icebreak_media::decoders::decode_picture_at(&file, 16, 16)
+            .is_some_and(|picture| picture.animation.is_some())
+    })
+    .await
+    .unwrap_or(false)
+}
+
 /// Downloads the GIF at `url` to a new file: Tenor's small MP4 when it's
-/// Tenor's, up to `video_limit`, or else the picture itself, up to `limit`.
-/// A host answering 429 isn't asked for the other.
+/// Tenor's, or a small one Discord's proxy makes, up to `small_limit`, or
+/// else the picture itself, up to `limit`. A host answering 429 isn't asked
+/// for the others.
 pub(super) async fn download_gif(
     discord: &Discord,
     url: &str,
-    video_limit: u64,
+    small_limit: u64,
     limit: u64,
 ) -> Result<PathBuf, NoDownload> {
     use std::io::Seek;
@@ -138,13 +162,21 @@ pub(super) async fn download_gif(
             .ok()
             .flatten()
             .ok_or(NoDownload::Failed)?;
-    let video = icebreak_discord_proto::gifs::small_video(url).map(|video| (video, video_limit));
+    let video = icebreak_discord_proto::gifs::small_video(url);
+    let resized = icebreak_discord_proto::gifs::resized(url);
     let mut end = NoDownload::Failed;
-    for (source, limit) in video.into_iter().chain([(url.to_owned(), limit)]) {
+    for (source, limit) in video
+        .into_iter()
+        .map(|video| (video, small_limit))
+        .chain(resized.clone().map(|small| (small, small_limit)))
+        .chain([(url.to_owned(), limit)])
+    {
         if file.set_len(0).and_then(|()| file.rewind()).is_err() {
             break;
         }
         match discord.download_into(&source, &mut file, limit).await {
+            // The proxy may answer with a still of what it can't make move.
+            Ok(_) if Some(&source) == resized.as_ref() && !moves(download.clone()).await => {}
             Ok(_) => return Ok(download),
             Err(error) => {
                 tracing::debug!(%error, %source, "could not download a GIF");

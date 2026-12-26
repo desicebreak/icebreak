@@ -9,10 +9,7 @@ use icebreak_rune_kit::{
 use icebreak_text::i18n::tr;
 use rune::{El, SurfaceFit, col, el, row, text};
 
-use super::{controls_bar, watched};
-
-/// The words on the overlay's near-black, whatever the theme.
-const ON_BLACK: u32 = 0xf2f3f5;
+use super::{ON_BLACK, controls, watched};
 
 /// Full-window overlay when the user expands an active video attachment.
 pub fn fullscreen_overlay(w: &Window) -> Option<El> {
@@ -55,7 +52,14 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
         .and_then(|(_, _, _, time)| *time)
         .or(video.played_ms)
         .unwrap_or(0);
-    let bar = controls_bar(w, &video.item, video.index, file, video, pos_ms);
+    let bar = controls::bar(
+        w,
+        video,
+        pos_ms,
+        w.mobile.layout().width,
+        rgb(ON_BLACK),
+        true,
+    );
     let mut header = row().w_full().items_center().gap(8.0).child(
         text(file.name.clone())
             .font(type_::BODY)
@@ -100,10 +104,10 @@ pub fn fullscreen_overlay(w: &Window) -> Option<El> {
         .pl(left + 20.0)
         .gap(12.0)
         .child(header)
-        .child(watched(w, surface))
+        .child(watched(w, surface).on_press(controls::toggle))
         .child(bar);
     if let Some(err) = &video.error {
-        sheet = sheet.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        sheet = sheet.child(icebreak_rune_kit::form::error(look, err));
     }
     Some(
         el().key("media/fullscreen-overlay")

@@ -147,8 +147,10 @@ if command -v cargo-nextest >/dev/null; then
   fi
 
   # The core's tests share a fake. Run them serially across Nextest's processes.
+  # A test program can't be its own media worker, so a thread is.
   start_fake target/fake-discord.log
-  ICEBREAK_DISCORD_TEST_SERVER=$server "${nextest[@]}" --test-threads 1 "${no_tests[@]}" \
+  ICEBREAK_STREAM_WORKER=thread ICEBREAK_DISCORD_TEST_SERVER=$server \
+    "${nextest[@]}" --test-threads 1 "${no_tests[@]}" \
     -E 'kind(lib) & (
       (package(icebreak-discord-text) & (test(discord_text::tests::) | test(network::tests::)))
       | (package(icebreak-discord-voice) & test(discord_voice::tests::))
@@ -199,7 +201,8 @@ run_ignored() {
     done
   done <<< "$listed"
   if [[ ${#tests[@]} -gt 0 ]]; then
-    ICEBREAK_DISCORD_TEST_SERVER=$server "${core[@]}" -- --ignored --test-threads 1 --exact "${tests[@]}"
+    ICEBREAK_STREAM_WORKER=thread ICEBREAK_DISCORD_TEST_SERVER=$server \
+      "${core[@]}" -- --ignored --test-threads 1 --exact "${tests[@]}"
   fi
 }
 FILTERS=("$@")

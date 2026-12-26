@@ -55,6 +55,78 @@ pub fn small_video(url: &str) -> Option<String> {
         .then(|| format!("https://media.tenor.com/{id}{SMALL_VIDEO}/{name}.mp4"))
 }
 
+/// How wide the GIFs kept of the favourites are: sharp on the picker's widest
+/// tile, and as wide as Tenor's small MP4.
+pub const KEPT_WIDTH: u32 = 320;
+
+/// The picture at `url` made [`KEPT_WIDTH`] wide by Discord's media proxy, as
+/// an animated WebP: a fraction of a full-size GIF. Only what the proxy
+/// serves, and no video, of which it makes a still.
+pub fn resized(url: &str) -> Option<String> {
+    let (host, rest) = url.strip_prefix("https://")?.split_once('/')?;
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let host = match host {
+        // The CDN keeps attachments as they were sent.
+        "cdn.discordapp.com" if path.starts_with("attachments/") => "media.discordapp.net",
+        "media.discordapp.net" => host,
+        _ if host.starts_with("images-ext-") && host.ends_with(".discordapp.net") => host,
+        _ => return None,
+    };
+    if path.ends_with(".mp4") || path.ends_with(".webm") {
+        return None;
+    }
+    let mut asked: Vec<&str> = query
+        .split('&')
+        .filter(|pair| {
+            let name = pair.split('=').next().unwrap_or_default();
+            !matches!(
+                name,
+                "" | "width" | "height" | "quality" | "size" | "format" | "animated"
+            )
+        })
+        .collect();
+    let width = format!("width={KEPT_WIDTH}");
+    asked.extend(["animated=true", "format=webp", &width]);
+    Some(format!("https://{host}/{path}?{}", asked.join("&")))
+}
+
+/// Whether `url` is a file's attached to a message, which Discord serves only
+/// with a signature that runs out.
+pub fn attached(url: &str) -> bool {
+    [
+        "https://cdn.discordapp.com/",
+        "https://media.discordapp.net/",
+    ]
+    .iter()
+    .filter_map(|host| url.strip_prefix(host))
+    .any(|path| path.starts_with("attachments/") || path.starts_with("ephemeral-attachments/"))
+}
+
+/// `url` with the signature `fresh`, the same file's address signed again,
+/// carries: what else `url` asks for, such as a size, stays.
+pub fn signed_as(url: &str, fresh: &str) -> Option<String> {
+    const SIGNATURE: [&str; 3] = ["ex", "is", "hm"];
+    let is_signature = |pair: &&str| {
+        let name = pair.split_once('=').map_or(*pair, |(name, _)| name);
+        SIGNATURE.contains(&name)
+    };
+    let signature: Vec<&str> = fresh
+        .split_once('?')?
+        .1
+        .split('&')
+        .filter(is_signature)
+        .collect();
+    if signature.is_empty() {
+        return None;
+    }
+    let (file, query) = url.split_once('?').unwrap_or((url, ""));
+    let rest = query
+        .split('&')
+        .filter(|pair| !pair.is_empty() && !is_signature(pair));
+    let query: Vec<&str> = signature.iter().copied().chain(rest).collect();
+    Some(format!("{file}?{}", query.join("&")))
+}
+
 /// A GIF the provider found.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Gif {
@@ -266,6 +338,19 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn a_new_signature_keeps_the_size_asked_for() {
+        let file = "https://media.discordapp.net/attachments/1/2/a.png";
+        assert_eq!(
+            super::signed_as(
+                &format!("{file}?ex=1&is=2&hm=3&format=webp&width=550"),
+                "https://cdn.discordapp.com/attachments/1/2/a.png?ex=7&is=8&hm=9&",
+            ),
+            Some(format!("{file}?ex=7&is=8&hm=9&format=webp&width=550"))
+        );
+        assert_eq!(super::signed_as(file, file), None, "nothing new in it");
+    }
+
+    #[test]
     fn finds_tenors_small_video_of_a_gif() {
         assert_eq!(
             super::small_video("https://media.tenor.com/4ktqlaDob2wAAAAC/bowing-thank-you.gif")
@@ -315,6 +400,31 @@ mod tests {
         );
         // Settings without favourites don't say.
         assert_eq!(read_favorites(""), None);
+    }
+
+    #[test]
+    fn asks_discords_proxy_for_a_small_moving_picture() {
+        let small = "animated=true&format=webp&width=320";
+        let external = "https://images-ext-1.discordapp.net/external/x/https/example.com/a.gif";
+        assert_eq!(resized(external), Some(format!("{external}?{small}")));
+        // An attachment keeps its signature, and comes from the proxy.
+        assert_eq!(
+            resized("https://cdn.discordapp.com/attachments/1/2/a.gif?ex=1&is=2&hm=3&width=40&"),
+            Some(format!(
+                "https://media.discordapp.net/attachments/1/2/a.gif?ex=1&is=2&hm=3&{small}"
+            ))
+        );
+        for other in [
+            "https://images-ext-1.discordapp.net/external/x/https/media.tenor.com/a.mp4",
+            "https://static.klipy.com/a.webp",
+            "https://cdn.discordapp.com/emojis/1.gif",
+        ] {
+            assert_eq!(resized(other), None);
+        }
+        assert!(attached(
+            "https://media.discordapp.net/attachments/1/2/a.gif"
+        ));
+        assert!(!attached(external));
     }
 
     #[test]

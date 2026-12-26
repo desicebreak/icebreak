@@ -303,7 +303,7 @@ impl Artwork {
             }
             let svg = LOGO_SVG
                 .replacen(
-                    r##"fill="#fff" mask"##,
+                    r#"fill="currentColor" mask"#,
                     &format!("fill=\"#{accent:06x}\" mask"),
                     1,
                 )

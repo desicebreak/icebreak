@@ -425,7 +425,12 @@ fn discord_message_requests_are_answered_not_written_to() {
         messages: timeline(vec![]),
     }));
     assert!(!app.state.can_write(), "replying waits for accepting");
-    let effects = app.dispatch(Action::AnswerRequest(true));
+    let answer = |room: &str, accept| Action::AnswerRequest {
+        room: room.into(),
+        accept,
+    };
+    assert!(app.dispatch(answer("discord:@me:41", true)).is_empty());
+    let effects = app.dispatch(answer("discord:@me:40", true));
     assert!(matches!(
         effects.as_slice(),
         [Effect::Backend(Command::People(PeopleCommand::AnswerRequest { room, accept: true }))] if room == "discord:@me:40"
@@ -433,7 +438,7 @@ fn discord_message_requests_are_answered_not_written_to() {
     app.apply(discord_event(snapshot(false)));
     assert!(app.state.can_write(), "an accepted request is a DM");
     assert!(
-        app.dispatch(Action::AnswerRequest(false)).is_empty(),
+        app.dispatch(answer("discord:@me:40", false)).is_empty(),
         "only requests are answered"
     );
 }

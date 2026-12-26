@@ -66,16 +66,21 @@ An opening one's field takes the keys, else nothing under it does, and
 Escape closes it.
 
 - Invite: "Invite friends to" the server and the channel the link lands
-  people in, the link with Copy (Copied once copied), how long it lasts
-  and how often it works, why it couldn't be made, and Expire after and
-  Max number of uses, starting from the link's, for Generate a new link.
+  people in; the account's Discord friends under a search, each with
+  Invite, which sends them the link in their DM and then says Sent
+  (`invite_friends.rs`); the link with Copy (Copied once copied), how long
+  it lasts and how often it works, and why it couldn't be made or sent.
+  Edit invite link opens Expire after and Max number of uses, starting
+  from the link's, for Generate a new link.
 - Join a Server, from the rail's button or a clicked invite link: the
   field (Join's alone; Enter finds the invite), the server once found
   with its icon and who is online, whether it is looking the invite up or
   the account is in the server already, and Find Invite, Join in Browser
   or Open Server; Join in Browser goes through the core to the browser.
-- Create channel (Text or Voice) and Create category, in the server or
-  the category the menu was for, Duplicate channel with its name to change,
+- Create channel (Text, Voice or Forum, and Announcement or Stage in a
+  community server) and Create category, in the server or the category the
+  menu was for, each with a Private switch that starts on in a private
+  category; Duplicate channel with its name to change,
   and Delete channel or category in red, which Delete Channel in the
   channel's settings opens too; Enter does what the button does, and the
   core says while it saves and why it couldn't.
@@ -124,3 +129,21 @@ the menu loads or a report goes, the dialog says so; a failure shows its
 reason with Retry. Escape closes an open dropdown, then the dialog, as
 Cancel and a click outside do. See
 [reporting a message](../discord/messages.md#reporting-a-message).
+
+## Errors
+
+What went wrong shows in a dialog over everything (`problems::dialog` in
+`icebreak-rune-settings`), with a warning sign, one error at a time: a call's
+(`VoiceState::error`), an action's (`AppState::show_error`), then Discord no
+longer reconnecting, with Link Discord where that's the way back. Okay, Escape
+or a click beside it closes it, and the next takes its place. It's said
+nowhere else: the call's dock and the conversation don't repeat it. Discord,
+or the backend (`AppState::show_stopped`), stays disconnected after its dialog
+closes, so a banner over the conversation then says so, and commands that fail
+meanwhile don't open the dialog again. The preview has no connection to lose
+and says nothing.
+
+`AppState::show_news` is for what isn't an error ("Message forwarded."),
+which is a banner. An error in a dialog or panel that's already open, such as
+a refused invite or a list that didn't load, stays there, with the same sign
+(`form::error` in the kit). The sign-in screen says its own.

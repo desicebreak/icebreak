@@ -254,7 +254,8 @@ impl InteractionsActions for Application {
             .map(|choice| choice.value.clone())
             .collect();
         if values.len() < menu.min || values.len() > menu.max {
-            self.state.notice = Some("Choose the required number of options.".into());
+            self.state
+                .show_error("Choose the required number of options.");
             return vec![];
         }
         let menu = self.state.select_menu.take().unwrap();

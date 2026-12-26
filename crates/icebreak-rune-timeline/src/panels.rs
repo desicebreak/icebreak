@@ -2,7 +2,7 @@
 //! Results (`AppState::search`).
 
 use icebreak_app_state::{Action, Pins, PlaceAction, SEARCH_PAGE, SEARCH_PAGES, Search};
-use icebreak_model::chat::{ChatMessage, SearchSort};
+use icebreak_model::chat::{ChatMessage, SearchHit, SearchSort};
 #[cfg(not(feature = "plugins"))]
 use icebreak_rune_plugins_ui::look::WindowPluginsLook;
 #[cfg(feature = "plugins")]
@@ -10,10 +10,11 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_text::i18n::tr;
 use rune::{Align, El, ScrollSpec, Side, col, el, row, text};
 
-use icebreak_rune_kit::{icons, look::type_, times::WindowTimes, window::Window};
 use icebreak_rune_kit::{
-    markdown,
-    widgets::{Kind, button, line, small_button},
+    found, icons,
+    look::type_,
+    widgets::{Kind, line, small_button},
+    window::Window,
 };
 
 const WIDTH: f32 = 420.0;
@@ -34,7 +35,7 @@ pub fn pins(w: &Window, pins: &Pins) -> El {
             );
         }
         Some(Err(error)) => {
-            body = body.child(text(error).font(type_::ROW).color(look.danger).wrap());
+            body = body.child(icebreak_rune_kit::form::error(look, error));
         }
         Some(Ok(list)) if list.is_empty() => {
             let empty = if direct {
@@ -143,51 +144,63 @@ fn pin_card(w: &Window, message: &ChatMessage) -> El {
             move |w| w.dispatch(Action::PinMessage(unpin_id.clone())),
         ));
     }
-    let mut card = col()
+    col()
         .key(format!("pin/{}", message.item))
         .w_full()
         .padding(10.0)
         .gap(6.0)
         .radius(8.0)
         .fill(look.chat)
-        .child(
-            row()
-                .w_full()
-                .items_center()
-                .gap(6.0)
-                .child(icebreak_rune_kit::widgets::avatar(
-                    w,
-                    message.avatar.as_deref(),
-                    &message.author,
-                    32.0,
-                    None,
-                    look.chat,
-                ))
-                .child(
-                    text(&message.author)
-                        .font(type_::NAME)
-                        .color(look.text)
-                        .grow(1.0)
-                        .truncate(),
-                )
-                .child(
-                    text(w.sent_time(message))
-                        .font(type_::SMALL)
-                        .color(look.muted),
-                )
-                .child(controls),
-        );
-    if !message.body.is_empty() {
-        card = card.child(markdown::field(
+        .hover_group()
+        .child(found::message(
             w,
             format!("pin-body/{}", message.item),
-            &message.body,
-        ));
-    }
-    if let Some(poll) = &message.poll {
-        card = card.child(icebreak_rune_kit::poll::found_view(w, message, poll));
-    }
-    card
+            w.client.state().selected.as_deref().unwrap_or_default(),
+            message,
+            Some(on_hover(w, controls)),
+        ))
+}
+
+/// A card's own buttons: while the pointer is on it, or always for fingers.
+fn on_hover(w: &Window, controls: El) -> El {
+    controls.group_opacity(if w.fingers() { 1.0 } else { 0.0 }, 1.0)
+}
+
+/// One result, which a press jumps to.
+fn result(w: &Window, hit: &SearchHit) -> El {
+    let look = &w.look;
+    let jump = {
+        let (room, item) = (hit.room.clone(), hit.message.item.clone());
+        move |w: &mut Window| {
+            w.dispatch(Action::JumpInRoom {
+                room: room.clone(),
+                item: item.clone(),
+            });
+        }
+    };
+    let button = small_button(
+        look,
+        format!("search-jump/{}", hit.message.item),
+        tr("Jump"),
+        Kind::Plain,
+        jump.clone(),
+    );
+    col()
+        .key(format!("search-hit/{}", hit.message.item))
+        .w_full()
+        .padding(10.0)
+        .radius(8.0)
+        .fill(look.chat)
+        .hover(look.hover)
+        .hover_group()
+        .on_press(jump)
+        .child(found::message(
+            w,
+            format!("search-body/{}", hit.message.item),
+            &hit.room,
+            &hit.message,
+            Some(on_hover(w, button)),
+        ))
 }
 
 pub fn search(w: &Window, search: &Search) -> El {
@@ -235,7 +248,7 @@ pub fn search(w: &Window, search: &Search) -> El {
     if search.loading || search.indexing {
         body = body.child(text(tr("Searching...")).font(type_::ROW).color(look.muted));
     } else if let Some(error) = &search.error {
-        body = body.child(text(error).font(type_::ROW).color(look.danger).wrap());
+        body = body.child(icebreak_rune_kit::form::error(look, error));
     } else if search.results.is_empty() {
         body = body.child(
             text(tr(
@@ -257,81 +270,24 @@ pub fn search(w: &Window, search: &Search) -> El {
         if let Some(bots) = super::chrome::search::bots(w, search) {
             body = body.child(bots);
         }
-        let room_names = search
-            .results
-            .iter()
-            .any(|hit| hit.thread.is_none())
-            .then(|| {
-                state
-                    .rooms
-                    .iter()
-                    .map(|r| (r.id.as_str(), r.name.as_str()))
-                    .collect::<std::collections::HashMap<&str, &str>>()
-            });
+        let places = found::Places::of(state);
+        let mut under = None;
         for hit in &search.results {
-            let room_name = hit
-                .thread
-                .as_ref()
-                .map(|(name, _)| name.as_str())
-                .or_else(|| {
-                    room_names
-                        .as_ref()
-                        .and_then(|map| map.get(hit.room.as_str()).copied())
-                })
-                .unwrap_or("");
-            let room = hit.room.clone();
-            let item = hit.message.item.clone();
-            let mut card = col()
-                .key(format!("search-hit/{}", hit.message.item))
-                .w_full()
-                .padding(10.0)
-                .gap(4.0)
-                .radius(8.0)
-                .fill(look.chat);
-            if !room_name.is_empty() {
-                card = card.child(
-                    text(format!("#{room_name}"))
-                        .font(type_::SMALL)
-                        .color(look.muted)
-                        .truncate(),
-                );
-            }
-            card = card.child(
-                row()
-                    .w_full()
-                    .items_center()
-                    .gap(6.0)
-                    .child(
-                        text(&hit.message.author)
-                            .font(type_::NAME)
+            // Results from one place in a row share its heading.
+            let place = (hit.room.as_str(), hit.thread.as_ref().map(|(name, _)| name));
+            if under != Some(place) {
+                under = Some(place);
+                body = body.children(match &hit.thread {
+                    Some((name, _)) => Some(
+                        text(format!("#{name}"))
+                            .font(type_::HEADING)
                             .color(look.text)
-                            .grow(1.0)
                             .truncate(),
-                    )
-                    .child(small_button(
-                        look,
-                        format!("search-jump/{}", hit.message.item),
-                        tr("Jump"),
-                        Kind::Plain,
-                        move |w| {
-                            w.dispatch(Action::JumpInRoom {
-                                room: room.clone(),
-                                item: item.clone(),
-                            });
-                        },
-                    )),
-            );
-            if !hit.message.body.is_empty() {
-                card = card.child(markdown::field(
-                    w,
-                    format!("search-body/{}", hit.message.item),
-                    &hit.message.body,
-                ));
+                    ),
+                    None => places.heading(w, &hit.room),
+                });
             }
-            if let Some(poll) = &hit.message.poll {
-                card = card.child(icebreak_rune_kit::poll::found_view(w, &hit.message, poll));
-            }
-            body = body.child(card);
+            body = body.child(result(w, hit));
         }
         let pages = search.total.div_ceil(SEARCH_PAGE).min(SEARCH_PAGES);
         if pages > 1 {
@@ -388,19 +344,17 @@ pub fn search(w: &Window, search: &Search) -> El {
                         .grow(1.0)
                         .truncate(),
                 )
-                .child(
-                    button(
-                        look,
-                        "search/close",
-                        tr("Close"),
-                        Kind::Plain,
-                        Some(|w| {
-                            w.search_input.replace_text(String::new());
-                            w.dispatch(Action::Place(PlaceAction::Search(String::new())));
-                        }),
-                    )
-                    .help(tr("Close search")),
-                ),
+                .child(icons::icon_button(
+                    look,
+                    "search/close",
+                    &icons::X,
+                    tr("Close search"),
+                    Kind::Plain,
+                    |w| {
+                        w.search_input.replace_text(String::new());
+                        w.dispatch(Action::Place(PlaceAction::Search(String::new())));
+                    },
+                )),
         )
         .child(line(look))
         .child(sorts)

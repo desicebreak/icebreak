@@ -91,8 +91,8 @@ fn video_and_audio_attachments_show_playback_cards_and_controls() {
 
     assert!(rt.find(&format!("video/active/{item}/0")).is_some());
     assert!(rt.find(&format!("media/controls/{item}/0")).is_some());
-    assert!(rt.find(&format!("media/vol-down/{item}/0")).is_some());
-    assert!(rt.find(&format!("media/vol-up/{item}/0")).is_some());
+    assert!(rt.find(&format!("media/seek/{item}/0")).is_some());
+    assert!(rt.find(&format!("media/volume/{item}/0")).is_some());
     // It stays on screen from view to view, as a phone's decoder needs it to:
     // the timeline builds its rows after the view has returned.
     for _ in 0..4 {

@@ -47,12 +47,32 @@ pub fn note(look: &Look, words: &str) -> El {
         .wrap()
 }
 
+/// How many characters a field still takes, at its end, once few are left.
+pub fn left(look: &Look, left: i64) -> El {
+    const FEW: i64 = 50;
+    if left > FEW {
+        return el().h(0.0);
+    }
+    row().w_full().justify_end().child(
+        text(left.to_string())
+            .font(type_::SMALL)
+            .color(if left < 0 { look.danger } else { look.muted }),
+    )
+}
+
+/// What went wrong, in the dialog or panel it went wrong in.
 pub fn error(look: &Look, words: &str) -> El {
-    text(words.to_owned())
-        .font(type_::SMALL)
-        .color(look.danger)
+    row()
         .w_full()
-        .wrap()
+        .gap(6.0)
+        .child(icons::draw(&icons::TRIANGLE_ALERT, 16.0, look.danger))
+        .child(
+            text(words.to_owned())
+                .font(type_::SMALL)
+                .color(look.danger)
+                .grow(1.0)
+                .wrap(),
+        )
 }
 
 /// A heading over what it's about.
@@ -69,8 +89,7 @@ pub fn track(look: &Look, on: bool) -> El {
         .px(3.0)
         .radius(12.0)
         .items_center()
-        .fill(if on { look.accent } else { look.field })
-        .border(1.0, if on { look.accent } else { look.line });
+        .fill(if on { look.accent } else { look.cover() });
     let track = if on { track.justify_end() } else { track };
     track.child(el().size(18.0, 18.0).radius(9.0).fill(rgb(0xffffff)))
 }
@@ -85,7 +104,33 @@ pub fn switch(
     on: bool,
     press: Option<Press>,
 ) -> El {
-    let enabled = press.is_some();
+    let switch = switch_row(look, key.into(), label, description, on, press.is_some());
+    match press {
+        Some(action) => switch.on_press(move |w: &mut Window| w.dispatch(action())),
+        None => switch,
+    }
+}
+
+/// A switch the window keeps itself, such as a dialog's before it's saved.
+pub fn window_switch(
+    look: &Look,
+    key: impl Into<String>,
+    label: &str,
+    description: Option<&str>,
+    on: bool,
+    press: fn(&mut Window),
+) -> El {
+    switch_row(look, key.into(), label, description, on, true).on_press(press)
+}
+
+fn switch_row(
+    look: &Look,
+    key: String,
+    label: &str,
+    description: Option<&str>,
+    on: bool,
+    enabled: bool,
+) -> El {
     let mut words = col().grow(1.0).min_w(0.0).gap(4.0).child(
         text(label.to_owned())
             .font(type_::ROW)
@@ -96,8 +141,8 @@ pub fn switch(
     if let Some(description) = description {
         words = words.child(note(look, description));
     }
-    let mut switch = row()
-        .key(key.into())
+    row()
+        .key(key)
         .role("switch")
         .label(label)
         .focusable(enabled)
@@ -106,11 +151,7 @@ pub fn switch(
         .gap(12.0)
         .items_center()
         .child(words)
-        .child(track(look, on));
-    if let Some(action) = press {
-        switch = switch.on_press(move |w: &mut Window| w.dispatch(action()));
-    }
-    switch
+        .child(track(look, on))
 }
 
 /// One of a list of options: its title, what it means, its colour.
@@ -129,16 +170,7 @@ pub fn options(look: &Look, key: &str, choices: Vec<Choice>, chosen: Option<usiz
     for (index, choice) in choices.into_iter().enumerate() {
         let selected = chosen == Some(index);
         let enabled = choice.action.is_some();
-        let dot = el()
-            .size(18.0, 18.0)
-            .radius(9.0)
-            .fill(if selected { look.accent } else { look.field })
-            .center()
-            .child(el().size(8.0, 8.0).radius(4.0).fill(if selected {
-                look.on_accent
-            } else {
-                look.field
-            }));
+        let dot = icons::radio(look, selected);
         let ink = if enabled { look.text } else { look.muted };
         let mut words = col().grow(1.0).min_w(0.0).gap(2.0).child(
             text(choice.title.clone())

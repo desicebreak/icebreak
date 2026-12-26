@@ -9,7 +9,7 @@ use rune::{El, col, row, text};
 
 use super::super::{
     catalog::{Card, Key},
-    form,
+    dropdown, form,
 };
 use icebreak_rune_kit::{
     look::type_,
@@ -84,19 +84,26 @@ fn entrance_sound(w: &Window, state: &AppState) -> El {
                 (None, Some(_)) => tr("A sound that's gone").to_owned(),
             }
         });
-    let names: Vec<&str> = servers.iter().map(|(_, name)| name.as_str()).collect();
-    let places = form::choice_wide(
+    let items = servers
+        .iter()
+        .enumerate()
+        .map(|(at, (_, name))| dropdown::Item {
+            key: format!("settings/entrance/server/{at}"),
+            name,
+        });
+    let places = dropdown::view(
         w,
         "settings/entrance/server",
-        &names,
+        "entrance",
+        items,
         Some(chosen),
-        |w, at| {
+        "",
+        |w, at, _| {
             let ui = &mut w.areas.settings.sounds;
             ui.entrance_server = at;
             ui.choosing = false;
         },
-    )
-    .flex_wrap();
+    );
     let nitro = w.client.app.discord_nitro();
     let mut line = row().w_full().gap(8.0).items_center().child(
         text(sound.clone().unwrap_or_else(|| tr("None").to_owned()))

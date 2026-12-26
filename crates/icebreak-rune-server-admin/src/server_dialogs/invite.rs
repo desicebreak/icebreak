@@ -1,11 +1,12 @@
-//! The invite link to a server or channel: the link with Copy, how long it
-//! lasts and how often it works, and the choices for a new one.
+//! The invite to a server or channel: the friends it can go to, the link with
+//! Copy, how long it lasts and how often it works, and, once asked for, the
+//! choices for a new one.
 
 use icebreak_app_state::{Action, INVITE_AGES, INVITE_USES, InviteDialog, PlaceAction};
 use icebreak_text::i18n::{self, later, tr};
 use rune::{El, row, text};
 
-use super::{WIDE, choices, frame};
+use super::{WIDE, choices, frame, invite_friends};
 use icebreak_rune_kit::{
     form,
     look::type_,
@@ -80,44 +81,68 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
         .fill(look.field)
         .child(row().grow(1.0).min_w(0.0).child(shown.truncate()))
         .child(copy.mr(4.0));
-    let mut body = vec![
-        form::note(look, &i18n::fill(tr("They'll land in {}."), &[&place])),
-        form::heading(look, tr("INVITE LINK")),
-        link_box,
-    ];
+    let mut body = vec![form::note(
+        look,
+        &i18n::fill(tr("They'll land in {}."), &[&place]),
+    )];
+    body.extend(invite_friends::list(w, dialog));
+    body.extend([form::heading(look, tr("INVITE LINK")), link_box]);
+    let editing = ui.invite_edit;
     if dialog.link.is_some() {
-        body.push(form::note(
-            look,
-            &i18n::fill(
-                tr("This link {0}{1}."),
-                &[&lasts(dialog.max_age), &works(dialog.max_uses)],
-            ),
-        ));
+        let says = i18n::fill(
+            tr("This link {0}{1}."),
+            &[&lasts(dialog.max_age), &works(dialog.max_uses)],
+        );
+        let mut line = row()
+            .w_full()
+            .gap(6.0)
+            .flex_wrap()
+            .child(text(says).font(type_::SMALL).color(look.muted));
+        if !editing {
+            line = line.child(
+                row()
+                    .key("invite/edit")
+                    .role("button")
+                    .label(tr("Edit invite link"))
+                    .focusable(true)
+                    .on_press(|w: &mut Window| w.areas.servers.invite_edit = true)
+                    .child(
+                        text(tr("Edit invite link"))
+                            .font(type_::SMALL)
+                            .color(look.link()),
+                    ),
+            );
+        }
+        body.push(line);
     }
     if let Some(error) = &dialog.error {
         body.push(form::error(look, error));
     }
-    let ages = AGES.map(tr);
-    let uses = USES.map(tr);
-    body.extend([
-        form::heading(look, tr("EXPIRE AFTER")),
-        choices(look, "invite/age", &ages, ui.invite_age, |w, index| {
-            w.areas.servers.invite_age = index;
-        }),
-        form::heading(look, tr("MAX NUMBER OF USES")),
-        choices(look, "invite/uses", &uses, ui.invite_uses, |w, index| {
-            w.areas.servers.invite_uses = index;
-        }),
-    ]);
-    let buttons = vec![
-        button(
-            look,
-            "invite/done",
-            tr("Done"),
-            Kind::Plain,
-            Some(|w| w.dispatch(Action::Place(PlaceAction::CloseInvite))),
-        ),
-        button(
+    // The choices for another link show once asked for, or when none was made.
+    let editing = editing || (dialog.link.is_none() && !dialog.making);
+    if editing {
+        let ages = AGES.map(tr);
+        let uses = USES.map(tr);
+        body.extend([
+            form::heading(look, tr("EXPIRE AFTER")),
+            choices(look, "invite/age", &ages, ui.invite_age, |w, index| {
+                w.areas.servers.invite_age = index;
+            }),
+            form::heading(look, tr("MAX NUMBER OF USES")),
+            choices(look, "invite/uses", &uses, ui.invite_uses, |w, index| {
+                w.areas.servers.invite_uses = index;
+            }),
+        ]);
+    }
+    let mut buttons = vec![button(
+        look,
+        "invite/done",
+        tr("Done"),
+        Kind::Plain,
+        Some(|w| w.dispatch(Action::Place(PlaceAction::CloseInvite))),
+    )];
+    if editing {
+        buttons.push(button(
             look,
             "invite/remake",
             tr("Generate a new link"),
@@ -130,8 +155,8 @@ pub fn invite_modal(w: &Window, dialog: &InviteDialog) -> El {
                 });
                 w.dispatch(action);
             }),
-        ),
-    ];
+        ));
+    }
     frame(
         w,
         "invite/",

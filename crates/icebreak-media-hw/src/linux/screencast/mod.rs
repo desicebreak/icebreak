@@ -17,7 +17,7 @@ mod wayland;
 pub use cameras::{Camera, cameras};
 pub use output::{Kind, Source};
 pub use pod::Offer;
-pub use portal::{Picked, Portal};
+pub use portal::{Picked, Portal, Unpicked};
 pub use stream::{MemoryFrame, Picture, Stream};
 
 /// The pods the test screen's PipeWire source offers.

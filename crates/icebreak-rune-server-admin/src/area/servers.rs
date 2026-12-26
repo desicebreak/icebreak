@@ -32,6 +32,8 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
         Action::Place(PlaceAction::AnswerMoveSync(None))
     } else if state.server_privacy.is_some() {
         Action::Place(PlaceAction::CloseServerPrivacy)
+    } else if state.folder_dialog.is_some() {
+        Action::Place(PlaceAction::CloseFolderSettings)
     } else {
         return false;
     };
@@ -64,6 +66,8 @@ pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
             ui.invite_age = index(&INVITE_AGES, age).unwrap_or(0);
             ui.invite_uses = index(&INVITE_USES, uses).unwrap_or(0);
             ui.invite_copied = None;
+            ui.invite_edit = false;
+            ui.invite_query = TextEdit::new("");
             ui.invite_open = true;
             changed = true;
         }
@@ -81,6 +85,18 @@ pub fn sync(w: &mut Window, _tx: &mut Tx) -> bool {
             ui.tags.clear();
         }
         Some(_) => {}
+    }
+    match &w.client.state().folder_dialog {
+        Some(dialog) if !w.areas.servers.folder_open => {
+            let (name, color) = (dialog.name.clone().unwrap_or_default(), dialog.color);
+            let ui = &mut w.areas.servers;
+            ui.folder_name = TextEdit::new(name);
+            ui.folder_color = color;
+            ui.folder_open = true;
+            changed = true;
+        }
+        Some(_) => {}
+        None => w.areas.servers.folder_open = false,
     }
     changed |= w.sync_sign_in();
     changed | w.sync_group_edit()
@@ -197,5 +213,8 @@ pub fn overlays(w: &Window, out: &mut Vec<El>) {
     }
     if let Some(dialog) = &state.server_privacy {
         out.push(server_dialogs::privacy_modal(w, dialog));
+    }
+    if let Some(dialog) = &state.folder_dialog {
+        out.push(server_dialogs::folder_modal(w, dialog));
     }
 }

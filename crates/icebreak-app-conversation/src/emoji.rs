@@ -317,7 +317,7 @@ impl EmojiActions for Application {
                 favorites.remove(index);
             }
             None if favorites.len() >= MOST_FAVORITE_EMOJIS => {
-                self.state.notice = Some(format!(
+                self.state.show_error(format!(
                     "You can have up to {MOST_FAVORITE_EMOJIS} favourite emoji."
                 ));
                 return vec![];

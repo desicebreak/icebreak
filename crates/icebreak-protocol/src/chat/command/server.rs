@@ -53,11 +53,12 @@ pub enum ServerCommand {
     },
     /// Invite a Discord user to a server: make an invite to its channel,
     /// by its room id, that works once and lasts a day, and send its link
-    /// in a message to their DM, opening the DM if need be;
-    /// [`ServerEvent::InviteSent`] follows.
+    /// in a message to their DM, opening the DM if need be; or send `link`,
+    /// an invite made already. [`ServerEvent::InviteSent`] follows.
     SendInvite {
         user: String,
         room: String,
+        link: Option<String>,
     },
     /// Look up an invite to a Discord server by its code, before joining
     /// by it; `typed` is what someone typed into Join a Server, if they
@@ -98,6 +99,8 @@ pub enum ServerCommand {
         kind: ChannelKind,
         parent: Option<String>,
         copy_of: Option<String>,
+        /// What it lets whom do; a copy has its original's.
+        overwrites: Vec<ChannelOverwrite>,
         settings: Box<ChannelSettings>,
     },
     /// A Discord channel's or category's settings, by its room id, for its
@@ -164,6 +167,13 @@ pub enum ServerCommand {
         target: String,
         folder: bool,
         before: Option<bool>,
+    },
+    /// Names and colours a folder of the rail, by the network's own id for
+    /// it; none goes back to the network's name or colour.
+    EditFolder {
+        folder: String,
+        name: Option<String>,
+        color: Option<u32>,
     },
     /// A page of a Discord server's settings, by its server id, as it
     /// opens; [`ServerEvent::ServerSettingsLoaded`] follows.

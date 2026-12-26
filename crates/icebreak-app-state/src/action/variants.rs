@@ -8,6 +8,11 @@ pub enum Ahead {
     Room(String),
     /// The conversation a server or the DMs open on.
     Place(Navigation),
+    /// The viewer, on the image attachment at `index` of a message.
+    Image {
+        item: String,
+        index: usize,
+    },
 }
 
 pub enum Action {
@@ -316,8 +321,8 @@ pub enum Action {
     /// Peek at a room's newest messages without opening or reading it, as
     /// holding Alt over it in the channel list asks, or stop.
     Peek(Option<String>),
-    /// The pointer rests on a place in the lists, or presses it (`sure`):
-    /// have the messages it opens on ready for the click.
+    /// The pointer rests on a place in the lists or an image, or presses it
+    /// (`sure`): have what it opens ready for the click.
     Prefetch {
         place: Ahead,
         sure: bool,
@@ -408,6 +413,9 @@ pub enum Action {
         user: String,
     },
     DismissVoiceError,
+    /// Close the dialog saying Discord stopped reconnecting, which leaves
+    /// its banner.
+    DismissDiscordStopped,
     Voice(icebreak_model::voice::Command),
     /// Watch someone's stream beside those watched already, by their id,
     /// as Shift and a click on their tile, or its Start watching multiple
@@ -471,8 +479,11 @@ pub enum Action {
     SetCosmetics(Cosmetics),
     /// Mark Discord channels read on Discord when reading them in Icebreak.
     SyncDiscordReads(bool),
-    /// Accept the selected Discord message request, or ignore it.
-    AnswerRequest(bool),
+    /// Accept a Discord message request, by its conversation, or ignore it.
+    AnswerRequest {
+        room: String,
+        accept: bool,
+    },
     /// Show the profile of a member of the selected room, as a card beside
     /// the member list or large.
     ShowProfile {

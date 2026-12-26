@@ -388,6 +388,26 @@ impl Api {
             .await
     }
 
+    /// Signs the addresses of files attached to messages again, up to fifty
+    /// at once: Discord serves them only signed, and for a while. Each comes
+    /// with the address asked for.
+    pub async fn refresh_attachments(&self, urls: &[String]) -> Result<Vec<(String, String)>> {
+        let body = json!({"attachment_urls": urls});
+        let answer = self
+            .json(with_json(
+                self.request(Method::POST, "/attachments/refresh-urls"),
+                &body,
+            ))
+            .await?;
+        let text = |value: &Value| value.as_str().map(str::to_owned);
+        Ok(answer["refreshed_urls"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|url| Some((text(&url["original"])?, text(&url["refreshed"])?)))
+            .collect())
+    }
+
     /// The account's settings, `PreloadedUserSettings`, in base64.
     pub async fn user_settings(&self) -> Result<String> {
         let answer = self

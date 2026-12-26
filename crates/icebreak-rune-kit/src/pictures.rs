@@ -92,7 +92,12 @@ pub fn plays(kind: Kind) -> bool {
 
 /// True when at least one animated picture is currently being tracked.
 pub fn has_active() -> bool {
-    ANIMS.with(|map| !map.borrow().is_empty())
+    moving() > 0
+}
+
+/// How many animated pictures were drawn moving within the last second.
+pub fn moving() -> usize {
+    ANIMS.with(|map| map.borrow().len())
 }
 
 /// Advances any visible animated pictures whose next frame is due and schedules
@@ -191,6 +196,15 @@ pub fn image_as(picture: &Picture, kind: Kind) -> Option<El> {
     image_kind(picture, SurfaceFit::Fit, kind)
 }
 
+/// A picture of `kind` that `moves`, or its first frame.
+pub fn image_or_still(picture: &Picture, kind: Kind, moves: bool) -> Option<El> {
+    if moves {
+        image_as(picture, kind)
+    } else {
+        still(picture, SurfaceFit::Fit)
+    }
+}
+
 /// A picture that isn't a GIF, sticker or emoji: an avatar, a banner, a
 /// server's icon.
 pub fn image_fit(picture: &Picture, fit: SurfaceFit) -> Option<El> {
@@ -240,6 +254,13 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
             return Some(el().pixels_fit(&pixels, fit));
         }
     }
+    still(picture, fit)
+}
+
+/// A picture that doesn't move, an animation's first frame: what a list draws
+/// off screen, where decoding frames would be for nobody.
+pub fn still(picture: &Picture, fit: SurfaceFit) -> Option<El> {
+    let source = picture.rgba.buffer::<Shared>()?;
     let pixels = source
         .handle
         .get_or_init(|| Pixels::from_shared(picture.width, picture.height, source.bytes.clone()));
@@ -347,7 +368,26 @@ impl Window {
         self.load(urls);
     }
 
+    /// What the account's popover shows of its own profile.
+    fn own_pictures(&mut self) {
+        let Some(profile) = &self.client.state().discord().profile else {
+            return;
+        };
+        if std::ptr::eq(self.own_pictures.as_ptr(), Arc::as_ptr(profile)) {
+            return;
+        }
+        let tag = profile.tag.as_ref().and_then(|tag| tag.badge.as_deref());
+        let wanted = [profile.banner.as_deref(), tag]
+            .into_iter()
+            .flatten()
+            .chain(profile.badges.iter().map(|badge| badge.icon.as_str()));
+        let (urls, seen) = (self.missing(wanted), Arc::downgrade(profile));
+        self.own_pictures = seen;
+        self.load(urls);
+    }
+
     pub fn profile_pictures(&mut self) {
+        self.own_pictures();
         let Some(view) = self.client.state().profile.as_ref() else {
             self.profile_pictures = std::sync::Weak::new();
             return;

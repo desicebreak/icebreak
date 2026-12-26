@@ -6,9 +6,11 @@ use std::sync::Arc;
 
 use icebreak_app_state::{Action, Pins, Search};
 use icebreak_model::chat::{Attachment, Placement, Poll, PollAnswer, SearchHit, SearchSort};
-use rune::{Key, KeyEvent, Mods};
+use icebreak_protocol::chat::{Event, MediaEvent};
+use rune::{Key, KeyEvent, Mods, Runtime};
 
 use super::{press, preview};
+use crate::window::Window;
 
 fn escape(runtime: &mut rune::Runtime<crate::window::Window>) {
     runtime.key(KeyEvent {
@@ -78,6 +80,84 @@ fn image_viewer_opens_steps_and_closes_on_escape() {
     escape(&mut runtime);
     assert!(runtime.state.client.state().viewer.is_none());
     assert!(runtime.find("viewer").is_none());
+}
+
+#[test]
+fn an_image_loads_as_the_pointer_rests_on_it_and_never_opens_on_its_preview() {
+    use icebreak_model::chat::{Picture, Pixels};
+    icebreak_rune_kit::pictures::install();
+    let mut runtime = preview();
+    let picture = |side: u32| {
+        Arc::new(Picture {
+            width: side,
+            height: side,
+            rgba: Pixels::new(side, side, vec![200; (side * side * 4) as usize]),
+            animation: None,
+        })
+    };
+    let mut file = image_attachment("a.png", "https://example.invalid/a.png");
+    file.dimensions = Some((400, 400));
+    file.preview = Some(picture(100));
+    let item = {
+        let state = &mut runtime.state.client.app.state;
+        state.preview = false;
+        state.primary_mut().signed_in = Some("1".into());
+        state.busy = false;
+        state.room_ready = true;
+        let messages = Arc::make_mut(&mut state.messages);
+        let message = Arc::make_mut(messages.last_mut().expect("preview has messages"));
+        message.attachments = vec![file];
+        message.item.clone()
+    };
+    let room = runtime.state.client.state().selected.clone().unwrap();
+    let cell = format!("image/{item}/0");
+    runtime.invalidate();
+    let frames = |runtime: &mut Runtime<Window>, count: usize| {
+        for _ in 0..count {
+            runtime.frame(1.0 / 60.0);
+        }
+    };
+    frames(&mut runtime, 10);
+    let asked = |runtime: &Runtime<Window>| {
+        let app = &runtime.state.client.app;
+        app.images_ahead
+            .find(&item, 0, Some("https://example.invalid/a.png"))
+    };
+    let (x, y) = runtime.find(&cell).expect("the picture's cell");
+    runtime.pointer_move(x, y);
+    frames(&mut runtime, 1);
+    assert!(
+        asked(&runtime).is_none(),
+        "it waits for the pointer to rest"
+    );
+    frames(&mut runtime, 6);
+    assert_eq!(asked(&runtime), Some(None), "it's on its way");
+    let request = runtime.state.client.app.viewer_request;
+
+    press(&mut runtime, &cell);
+    frames(&mut runtime, 2);
+    assert!(
+        runtime.find("viewer").is_some(),
+        "the click opens it at once"
+    );
+    assert!(
+        runtime.find("viewer/picture").is_none(),
+        "not on the preview"
+    );
+    runtime
+        .state
+        .client
+        .app
+        .apply(Event::Media(MediaEvent::Image {
+            request,
+            room,
+            item: item.clone(),
+            index: 0,
+            picture: Ok(picture(300)),
+        }));
+    runtime.invalidate();
+    frames(&mut runtime, 3);
+    assert!(runtime.find("viewer/picture").is_some(), "the full image");
 }
 
 #[test]

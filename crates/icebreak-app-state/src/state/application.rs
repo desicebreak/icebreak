@@ -95,6 +95,7 @@ pub struct Application {
     /// Large pictures requested for profile cards: effects, frames and banners.
     pub effect_pictures: Vec<String>,
     pub viewer_request: u64,
+    pub images_ahead: crate::state::images_ahead::ImagesAhead,
     /// Forwards sent, until each conversation they went to answers.
     pub forwards: Vec<ForwardSent>,
     pub forward_request: u64,
@@ -201,6 +202,11 @@ pub struct Application {
     /// The current emoji list was checked: searches and reflows need not
     /// rebuild every server's emoji just to discover there is nothing new.
     pub emoji_cache_current: bool,
+    /// The emoji and stickers the pickers hold decoded, or have asked for in
+    /// the background, by address: they stay whatever shows them.
+    pub warm_pictures: HashSet<String>,
+    /// Memory ran short and those went.
+    pub warm_let_go: bool,
     /// The server icons fetched ahead, so each is fetched once.
     pub server_icons_prefetched: HashSet<String>,
     /// Names searched for in the selected room, lowercased.

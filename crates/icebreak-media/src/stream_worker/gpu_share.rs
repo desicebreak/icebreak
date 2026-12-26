@@ -24,6 +24,7 @@ use super::{
     sink::{Encoding, Video},
     *,
 };
+use crate::screen_pick;
 
 mod camera;
 mod casting;
@@ -80,7 +81,10 @@ pub(super) fn start(
     let cursor = !hide_cursor;
     let casting = match &source {
         Source::Camera(id) => Casting::camera(id, &sink)?,
-        Source::Screen if portal_picks() => portal(&engines, cursor)?,
+        Source::Screen if portal_picks() => match portal(&engines, cursor)? {
+            Some(casting) => casting,
+            None => return Ok(()),
+        },
         source => Casting::open(source, cursor)?,
     };
     let preview = gpu.and_then(|gpu| Some((FrameSender::from_env()?, gpu.importable.clone())));
@@ -105,8 +109,8 @@ pub(super) fn found(
 }
 
 /// The screen or window the portal's dialog picks, in buffers `engines`
-/// import.
-fn portal(engines: &[Engine], cursor: bool) -> Result<Casting> {
+/// import; none when the person closes the dialog.
+fn portal(engines: &[Engine], cursor: bool) -> Result<Option<Casting>> {
     crate::pipewire::ready();
     let offer = Offer {
         formats: share::offer(engines),
@@ -116,18 +120,15 @@ fn portal(engines: &[Engine], cursor: bool) -> Result<Casting> {
         .ok()
         .and_then(|node| node.parse().ok())
     {
-        Some(node) => Ok(Casting {
+        Some(node) => Ok(Some(Casting {
             capture: Capture::PipeWire(Stream::connect(None, node, offer)?),
             _portal: None,
             what: "screen",
             title: None,
-        }),
-        None => {
-            let picked = Portal::pick(cursor).context(
-                "Screen sharing was cancelled, or this desktop has no screen sharing dialog.",
-            )?;
-            Casting::connect(picked, offer)
-        }
+        })),
+        None => screen_pick::ask(cursor)?
+            .map(|picked| Casting::connect(picked, offer))
+            .transpose(),
     }
 }
 
@@ -185,7 +186,7 @@ impl GpuShare {
     /// Takes the pictures of what's cast until stopped, or until it ends.
     /// A switch asks the portal's dialog again, on a thread of its own, and
     /// what it picks replaces what's cast; until then, or if it's
-    /// cancelled, the first goes on.
+    /// cancelled or fails, which it reports, the first goes on.
     pub(super) fn run(
         &mut self,
         mut casting: Casting,
@@ -195,7 +196,7 @@ impl GpuShare {
     ) -> Result<()> {
         let mut reported = None;
         let mut due = Instant::now();
-        let mut switching: Option<channel::Receiver<Result<(Portal, Picked)>>> = None;
+        let mut switching: Option<channel::Receiver<screen_pick::Choice>> = None;
         while next_frame(&mut due, self.sink.fps, stop) {
             let fps = self.sink.fps;
             let switch = self.sink.check(report)?;
@@ -207,7 +208,7 @@ impl GpuShare {
                 Some(Source::Screen) if portal_picks() => {
                     if switching.is_none() {
                         let (picked, picking) = channel::channel();
-                        std::thread::spawn(move || picked.send(Portal::pick(cursor)));
+                        std::thread::spawn(move || picked.send(screen_pick::ask(cursor)));
                         switching = Some(picking);
                     }
                 }
@@ -216,7 +217,7 @@ impl GpuShare {
                 None => {}
             }
             match switching.as_ref().map(channel::Receiver::try_recv) {
-                Some(Ok(Ok(picked))) => {
+                Some(Ok(Ok(Some(picked)))) => {
                     switching = None;
                     let offer = Offer {
                         formats: share::offer(&self.engines),
@@ -226,12 +227,9 @@ impl GpuShare {
                 }
                 Some(Ok(Err(error))) => {
                     switching = None;
-                    tracing::info!(
-                        error = format!("{error:#}"),
-                        "sharing the same screen or window"
-                    );
+                    report(Report::NotSwitched(format!("{error:#}")));
                 }
-                Some(Err(channel::TryRecvError::Disconnected)) => switching = None,
+                Some(Ok(Ok(None)) | Err(channel::TryRecvError::Disconnected)) => switching = None,
                 _ => {}
             }
             match next {

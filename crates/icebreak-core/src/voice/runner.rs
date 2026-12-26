@@ -128,10 +128,12 @@ async fn worker(
                 state.disconnected();
                 trim_after_call();
             }
-            Command::Devices => match devices(&mut state) {
-                Ok(()) => state.error = None,
-                Err(error) => state.error = Some(error.to_string()),
-            },
+            // The lists say themselves that they found nothing.
+            Command::Devices => {
+                if let Err(error) = devices(&mut state) {
+                    tracing::warn!(%error, "could not list the audio devices");
+                }
+            }
             Command::Microphone(id) => {
                 state.microphone = Some(id);
                 Chosen::write(remembered.as_deref(), &state);

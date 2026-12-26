@@ -26,6 +26,12 @@ pub trait PlacesActions {
     /// Opens the Privacy Settings dialog for a Discord server.
     fn open_server_privacy(&mut self, server: String) -> Vec<Effect>;
 
+    /// Opens a rail folder's settings.
+    fn open_folder_settings(&mut self, folder: String) -> Vec<Effect>;
+
+    /// Saves the open folder's name and colour, and closes its settings.
+    fn save_folder(&mut self, name: &str, color: Option<u32>) -> Vec<Effect>;
+
     /// Saves updated privacy switches for the open Privacy Settings dialog.
     fn set_server_privacy(&mut self, privacy: ServerPrivacy) -> Vec<Effect>;
 
@@ -147,6 +153,42 @@ impl PlacesActions for Application {
             error: None,
         });
         vec![]
+    }
+
+    fn open_folder_settings(&mut self, folder: String) -> Vec<Effect> {
+        let servers: Vec<&ChatServer> = self.state.folder_servers(&folder).collect();
+        let Some(known) = servers.first().and_then(|server| server.folder.as_ref()) else {
+            return vec![];
+        };
+        let names: Vec<&str> = servers.iter().map(|server| server.name.as_str()).collect();
+        self.state.folder_dialog = Some(FolderDialog {
+            name: known.name.clone(),
+            color: known.color,
+            placeholder: names.join(", "),
+            folder,
+        });
+        vec![]
+    }
+
+    fn save_folder(&mut self, name: &str, color: Option<u32>) -> Vec<Effect> {
+        let Some(dialog) = self.state.folder_dialog.take() else {
+            return vec![];
+        };
+        let name: String = name.trim().chars().take(FOLDER_NAME_LIMIT).collect();
+        let name = (!name.is_empty()).then_some(name);
+        let Some(folder) = ids::split_folder(&dialog.folder) else {
+            return vec![];
+        };
+        if dialog.name == name && dialog.color == color {
+            return vec![];
+        }
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::EditFolder {
+                folder: folder.to_owned(),
+                name,
+                color,
+            },
+        ))]
     }
 
     fn set_server_privacy(&mut self, privacy: ServerPrivacy) -> Vec<Effect> {

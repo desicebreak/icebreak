@@ -207,6 +207,24 @@ export async function eventAndCommandRoutes(req: Request, path: string, origin: 
     return json({ attachments });
   }
 
+  // Signs attached files' addresses again, 50 at most, whatever they're of;
+  // the rest of an address stays.
+  if (method === "POST" && path === "/attachments/refresh-urls") {
+    const asked: string[] = (await req.json().catch(() => ({}))).attachment_urls ?? [];
+    if (!asked.length || asked.length > 50) {
+      return json({ message: "Invalid Form Body", code: 50035 }, 400);
+    }
+    return json({
+      refreshed_urls: asked.map((original) => {
+        const refreshed = new URL(original);
+        refreshed.searchParams.set("ex", "7fffffff");
+        refreshed.searchParams.set("is", "60000000");
+        refreshed.searchParams.set("hm", "0".repeat(64));
+        return { original, refreshed: refreshed.toString() };
+      }),
+    });
+  }
+
   if (method === "DELETE" && path.startsWith("/attachments/")) {
     uploads.delete(decodeURIComponent(path.slice("/attachments/".length)));
     return empty();

@@ -182,15 +182,11 @@ fn server_dialogs_fit_and_close() {
                     max_uses: 0,
                     link: Some("https://discord.gg/abc123abc123abc123".into()),
                     making: false,
+                    invited: Vec::new(),
                     error: None,
                 });
             },
-            controls: &[
-                "invite/link",
-                "invite/age/2",
-                "invite/uses/3",
-                "invite/done",
-            ],
+            controls: &["invite/link", "invite/edit", "invite/done"],
             close: Close::Key("invite/close"),
         },
         Case {
@@ -219,6 +215,7 @@ fn server_dialogs_fit_and_close() {
                     server_name: "Preview Server".into(),
                     name: String::new(),
                     kind: ChannelKind::Text,
+                    community: true,
                     settings: None,
                     saving: false,
                     error: None,

@@ -50,7 +50,10 @@ impl Window {
             }
             Err(error) => {
                 tracing::warn!(%error, "could not make room to share the attachment");
-                self.client.app.state.notice = Some(tr("Couldn't share the file.").into());
+                self.client
+                    .app
+                    .state
+                    .show_error(tr("Couldn't share the file."));
             }
         }
     }
@@ -122,7 +125,10 @@ impl Window {
     pub fn pictures_taken(&mut self, files: Option<Vec<PathBuf>>) {
         let asked = self.outgoing.pictures_for.take();
         let Some(files) = files else {
-            self.client.app.state.notice = Some(tr("Couldn't get the picture.").into());
+            self.client
+                .app
+                .state
+                .show_error(tr("Couldn't get the picture."));
             return;
         };
         if files.is_empty() {

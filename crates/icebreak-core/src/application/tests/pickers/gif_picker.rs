@@ -118,9 +118,80 @@ fn discords_list_of_favourite_gifs_is_what_is_fetched_ahead() {
     assert!(!app.apply(came(vec![])).is_empty());
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
-            if urls == &["one.webp", "two.webp"]
+        [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites { urls, decode })) ]
+            if urls == &["one.webp", "two.webp"] && decode.len() == 2
     ));
+}
+
+#[test]
+fn every_favourites_picture_is_held_whether_the_picker_is_open_or_not() {
+    use icebreak_model::chat::{FavoriteGif, Gif};
+    let mut app = connected();
+    let gif = |name: &str| Gif {
+        url: format!("https://klipy.com/gifs/{name}"),
+        src: format!("{name}.webp"),
+        ..Default::default()
+    };
+    let list = ["one", "two"].map(|name| FavoriteGif::of(&gif(name), &[]));
+    app.apply(Event::Expressions(ExpressionEvent::FavoriteGifs(Ok(
+        list.to_vec()
+    ))));
+    let came = |app: &mut Application, src: &str| {
+        app.apply(Event::Expressions(ExpressionEvent::GifPicture {
+            url: src.into(),
+            picture: Some(Arc::new(Picture::default())),
+        }));
+    };
+    // They come with no tile asking; one nobody listed is let go of.
+    for src in ["one.webp", "two.webp", "stray.webp"] {
+        came(&mut app, src);
+    }
+    let held = |app: &Application| {
+        let mut held: Vec<_> = app.state.gifs.pictures.keys().cloned().collect();
+        held.sort();
+        held
+    };
+    assert_eq!(held(&app), ["one.webp", "two.webp"]);
+    app.state.gifs.open = true;
+    app.dispatch(Action::Picker(PickerAction::GifsShown {
+        shown: vec![("other.webp".into(), 206, 141)],
+        near_end: false,
+    }));
+    assert_eq!(held(&app), ["one.webp", "other.webp", "two.webp"]);
+    app.dispatch(Action::Picker(PickerAction::CloseGifs));
+    assert_eq!(held(&app), ["one.webp", "two.webp"]);
+    // While memory is short they go, for the next start or star to bring.
+    app.release_unshown_pictures(vec![]);
+    assert!(held(&app).is_empty() && !app.state.gifs.held);
+}
+
+#[test]
+fn resting_on_a_terms_card_searches_before_the_click() {
+    let mut app = connected();
+    app.state.gifs.open = true;
+    let asks = |effects: &[Effect], term: &str| {
+        effects.iter().any(|effect| {
+            matches!(effect, Effect::Backend(Command::Expressions(
+                ExpressionCommand::Gifs(Some(query)))) if query == term)
+        })
+    };
+    let ahead = app.dispatch(Action::Picker(PickerAction::AheadGifs(Some(
+        "happy".into(),
+    ))));
+    assert!(asks(&ahead, "happy"));
+    assert_eq!(app.state.gifs.view, GifView::Home, "the home stays");
+    // The click finds the search asked for, and so does resting there again.
+    let again = app.dispatch(Action::Picker(PickerAction::AheadGifs(Some(
+        "happy".into(),
+    ))));
+    assert!(again.is_empty());
+    let click = app.dispatch(Action::Picker(PickerAction::SearchGifCategory(
+        "happy".into(),
+    )));
+    assert!(click.is_empty());
+    // Off the home, its results are what's on screen.
+    let elsewhere = app.dispatch(Action::Picker(PickerAction::AheadGifs(Some("sad".into()))));
+    assert!(elsewhere.is_empty());
 }
 
 #[test]
@@ -131,7 +202,7 @@ fn no_favourite_gifs_left_still_lets_go_of_those_kept() {
     ))));
     assert!(matches!(
         effects.as_slice(),
-        [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites(urls)))]
+        [Effect::Backend(Command::Expressions(ExpressionCommand::PrefetchFavorites { urls, .. }))]
             if urls.is_empty()
     ));
 }
@@ -422,12 +493,7 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     assert_eq!(shown_width(&app), 293);
     // A picture smaller than its tile keeps its own size, so a still larger
     // tile asks for none.
-    let pending = sized(&mut app, 400, 200);
-    let [Command::Expressions(ExpressionCommand::GifPicture { cancelled, .. })] =
-        pending.as_slice()
-    else {
-        panic!("the larger tile requests another picture");
-    };
+    assert_eq!(sized(&mut app, 400, 200).len(), 1);
     came(&mut app, 300, true);
     assert!(sized(&mut app, 600, 300).is_empty());
 
@@ -436,13 +502,24 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
     let saved = backend(app.dispatch(Action::Picker(PickerAction::FavoriteGif(gif("dog").url))));
     assert!(matches!(
         saved.as_slice(),
-        [Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites))]
-            if favorites == &[FavoriteGif::of(&gif("dog"), &[])]
+        [
+            Command::Expressions(ExpressionCommand::SetFavoriteGifs(favorites)),
+            Command::Expressions(ExpressionCommand::PrefetchFavorites { urls, .. }),
+        ] if favorites == &[FavoriteGif::of(&gif("dog"), &[])] && urls == &[gif("dog").src]
     ));
     assert!(app.state.is_favorite_gif(&gif("dog").url));
+    let pending = backend(app.dispatch(Action::Picker(PickerAction::GifsShown {
+        shown: shown(&["cat", "dog"]),
+        near_end: false,
+    })));
+    let [Command::Expressions(ExpressionCommand::GifPicture { cancelled, .. })] =
+        pending.as_slice()
+    else {
+        panic!("cat's picture went as it scrolled away");
+    };
 
     // A click sends the page as its own message and reports the pick; the
-    // picker closes, letting go of its pictures.
+    // picker closes, letting go of its pictures but the favourite's.
     let sent = backend(app.dispatch(Action::Picker(PickerAction::PickGif {
         url: gif("cat").url,
         insert: false,
@@ -456,7 +533,9 @@ fn the_gif_picker_searches_sends_and_keeps_favorites() {
         ] if room == "discord:10:21" && body == &gif("cat").url && files.is_empty()
             && id == "id-cat" && query == "happy"
     ));
-    assert!(!app.state.gifs.open && app.state.gifs.pictures.is_empty());
+    assert!(!app.state.gifs.open);
+    let held: Vec<_> = app.state.gifs.pictures.keys().collect();
+    assert_eq!(held, [&gif("dog").src]);
     assert!(*cancelled.borrow(), "closing cancels pending preview work");
     // The search stays for next time.
     assert_eq!(app.state.gifs.query, "happy");

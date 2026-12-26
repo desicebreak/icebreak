@@ -38,7 +38,6 @@ pub fn emoji(w: &Window, core: &ServerSettings, page: &EmojiPage) -> El {
     let mut body = col()
         .w_full()
         .gap(16.0)
-        .child(form::title(look, tr("Emoji")))
         .child(form::note(
             look,
             &fill(
@@ -58,19 +57,11 @@ pub fn emoji(w: &Window, core: &ServerSettings, page: &EmojiPage) -> El {
         ));
     }
     if page.emojis.is_empty() {
-        return body.child(
-            col()
-                .w_full()
-                .gap(6.0)
-                .padding(24.0)
-                .items_center()
-                .child(text(tr("No Emoji")).font(type_::NAME).color(look.text))
-                .child(
-                    text(tr("Get the party started by uploading an emoji"))
-                        .font(type_::ROW)
-                        .color(look.secondary),
-                ),
-        );
+        return body.child(super::moderation::empty(
+            look,
+            tr("No Emoji"),
+            tr("Get the party started by uploading an emoji"),
+        ));
     }
     for (animated, title) in [(false, tr("Emoji")), (true, tr("Animated Emoji"))] {
         // Newest first; a table without emoji isn't shown.

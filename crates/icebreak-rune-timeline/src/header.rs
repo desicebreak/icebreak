@@ -17,7 +17,7 @@ use icebreak_rune_plugins_ui::look::on::WindowPluginsLookOn;
 use icebreak_text::i18n::{self, tr};
 use rune::{Align, El, Icon, Tx, el, row, text, text_input};
 
-use icebreak_rune_kit::{icons, look::type_, window::Window};
+use icebreak_rune_kit::{icons, look::type_, widgets::with_presence, window::Window};
 
 /// A header button: `icon` on its key, as the iced toolbar drew it, named
 /// `label` (its tip and what a screen reader says), lit while its panel is
@@ -163,12 +163,12 @@ pub fn inbox_tool(w: &Window) -> El {
 pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     let look = &w.look;
     let state = w.client.state();
-    let glyph = if room.direct {
-        &icons::AT_SIGN
-    } else if room.voice {
+    let glyph = if room.voice {
         &icons::VOICE
     } else if room.forum {
         &icons::FORUM
+    } else if room.parent.is_some() {
+        &icons::THREAD
     } else {
         &icons::HASH
     };
@@ -177,7 +177,12 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         .gap(8.0)
         .items_center()
         .min_w(0.0)
-        .child(icons::draw(glyph, 24.0, look.muted))
+        .child(if room.direct {
+            let face = icebreak_rune_nav::channels::direct::face_at(w, room, 24.0, look.chat);
+            with_presence(face, look, 24.0, room.presence, look.chat)
+        } else {
+            icons::draw(glyph, 24.0, look.muted)
+        })
         .child(
             text(room.name.clone())
                 .font(type_::TITLE)
@@ -200,7 +205,10 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     let mut tools: Vec<El> = Vec::new();
     if room.voice_chat() {
         let chat_open = state.voice_chat;
-        let label = if chat_open {
+        let beside = super::conversation::chat_beside(w);
+        let label = if beside {
+            tr("Close chat")
+        } else if chat_open {
             tr("Show voice channel")
         } else {
             tr("Open chat")
@@ -208,7 +216,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         tools.push(tool(
             w,
             "voice/chat-toggle",
-            if chat_open {
+            if chat_open && !beside {
                 &icons::VOICE
             } else {
                 &icons::FORUM
@@ -292,7 +300,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         ));
     }
     if state.lists_members() {
-        let active = members && state.profile.is_none() && state.search_shown().is_none();
+        let active = members && state.search_shown().is_none();
         let label = if active {
             tr("Hide member list")
         } else {
@@ -360,7 +368,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
     for button in tools {
         header = header.child(button);
     }
-    if state.search_place().is_some() {
+    let search = state.search_place().is_some().then(|| {
         let words = search_label(w, room);
         // A trailing action overlays the reserved padding. Replacing the
         // magnifier with Clear must not move any tool or the filter anchor.
@@ -395,26 +403,29 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
                 let text = w.search_input.text.clone();
                 w.run_search(text);
             });
-        header = header.child(
+        // The sheet's box has a line of its own, tall enough for a finger.
+        let place = if w.compact() {
+            row().w_full().h(40.)
+        } else {
+            row().w(244.).ml(4.0).shrink().min_w(96.).h(32.)
+        };
+        place.child(field).child(
             row()
-                .w(244.)
-                .ml(4.0)
-                .shrink()
-                .min_w(96.)
-                .h(32.)
-                .child(field)
-                .child(
-                    row()
-                        .absolute(0., 0.)
-                        .w_full()
-                        .h_full()
-                        .items_center()
-                        .justify_end()
-                        .pr(3.)
-                        .child(action),
-                ),
-        );
-    }
+                .absolute(0., 0.)
+                .w_full()
+                .h_full()
+                .items_center()
+                .justify_end()
+                .pr(3.)
+                .child(action),
+        )
+    });
+    let (search, sheet_search) = if w.compact() {
+        (None, search)
+    } else {
+        (search, None)
+    };
+    let header = header.children(search);
     // The title bar holds them while it shows Discord's parts (`view/title_bar.rs`).
     let header = if w.areas.titlebar.parts.get() {
         header
@@ -427,7 +438,7 @@ pub fn bar(w: &Window, room: &ChatRoom, members: bool) -> El {
         .into_iter()
         .fold(header, |header, button| header.child(button));
     match title {
-        Some(title) => icebreak_rune_kit::mobile::header(w, title, header),
+        Some(title) => icebreak_rune_kit::mobile::header(w, title, header.children(sheet_search)),
         None => header,
     }
 }

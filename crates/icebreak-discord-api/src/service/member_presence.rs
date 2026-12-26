@@ -25,6 +25,12 @@ pub(super) enum Request {
         before: Option<bool>,
         reply: oneshot::Sender<Option<ServerListWrite>>,
     },
+    EditFolder {
+        folder: String,
+        name: Option<String>,
+        color: Option<u32>,
+        reply: oneshot::Sender<Option<ServerListWrite>>,
+    },
     RestoreServerList(ServerListWrite),
     Favorites(String),
     /// A thread about to open, from its channel object, for the tracker to
@@ -164,6 +170,8 @@ pub struct VoiceRegion {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChannelSettings {
     pub name: String,
+    /// A new channel's; changing one goes by [`Discord::put_overwrites`].
+    pub overwrites: Vec<icebreak_discord_proto::ready::Overwrite>,
     pub topic: String,
     pub slowmode: u32,
     pub nsfw: bool,
@@ -174,6 +182,7 @@ impl ChannelSettings {
     pub(super) fn of(channel: &Value) -> Self {
         Self {
             name: channel["name"].as_str().unwrap_or_default().to_owned(),
+            overwrites: Vec::new(),
             topic: channel["topic"].as_str().unwrap_or_default().to_owned(),
             slowmode: channel["rate_limit_per_user"]
                 .as_u64()

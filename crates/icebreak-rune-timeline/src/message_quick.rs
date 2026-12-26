@@ -121,7 +121,7 @@ pub(super) fn view(w: &Window, item: &str, quick: &[Quick]) -> Option<El> {
             .center()
             .radius(8.0)
             .fill(look.active)
-            .hover(look.active.mix(look.text, 0.08))
+            .hover(look.lift(look.active))
             .child(face)
             .on_press(move |w: &mut Window, tx: &mut Tx| react(w, tx, &item, &key));
         if digits {

@@ -39,6 +39,17 @@ pub(super) trait PlacesHelpers {
     /// A category's menu: marking its channels read, then its notification
     /// choices, then copying its id, as Discord's has them.
     fn category_choices(&self, id: &str, listed: &[MenuChoice]) -> Vec<MenuChoice>;
+    /// Whether a channel or category keeps @everyone from `access`.
+    fn keeps_out(&self, place: &str, access: u64) -> bool;
+    /// What a new channel or category lets whom do: what its category does,
+    /// and made private or not where that differs, as Private Channel does.
+    fn new_overwrites(
+        &self,
+        parent: Option<&str>,
+        server: &str,
+        kind: ChannelKind,
+        private: bool,
+    ) -> Vec<ChannelOverwrite>;
     /// The server id of the server a room id names.
     fn server_of(&self, room: &str) -> Option<String>;
     fn open_channel_dialog(
@@ -124,6 +135,9 @@ impl PlacesHelpers for Application {
                 MenuChoice::MuteFolder
             });
             listed.push(MenuChoice::FolderNotifications);
+        }
+        if self.state.discord().online && ids::split_folder(id).is_some() {
+            listed.push(MenuChoice::FolderSettings);
         }
         listed
     }
@@ -297,6 +311,42 @@ impl PlacesHelpers for Application {
         choices
     }
 
+    fn keeps_out(&self, place: &str, access: u64) -> bool {
+        let everyone = ids::split_room(place).map_or("", |(guild, _)| guild);
+        self.snapshot_overwrites(place)
+            .unwrap_or_default()
+            .iter()
+            .any(|known| !known.member && known.id == everyone && known.deny & access == access)
+    }
+
+    fn new_overwrites(
+        &self,
+        parent: Option<&str>,
+        server: &str,
+        kind: ChannelKind,
+        private: bool,
+    ) -> Vec<ChannelOverwrite> {
+        let own = parent
+            .and_then(|parent| self.snapshot_overwrites(parent))
+            .unwrap_or_default();
+        if parent.is_some_and(|parent| self.keeps_out(parent, VIEW_CHANNEL)) == private {
+            return own;
+        }
+        let everyone = ids::split_server(server).unwrap_or_default().to_owned();
+        let access = if kind.is_voice() {
+            VIEW_CHANNEL | CONNECT
+        } else {
+            VIEW_CHANNEL
+        };
+        let mut page = Overwrites::new(own, everyone);
+        page.make_private(
+            private,
+            access,
+            &self.overwrite_rules(parent.unwrap_or(server)),
+        );
+        page.draft()
+    }
+
     fn server_of(&self, room: &str) -> Option<String> {
         ids::server_of(room).map(str::to_owned)
     }
@@ -310,19 +360,16 @@ impl PlacesHelpers for Application {
         settings: Option<ChannelSettings>,
     ) {
         let server = self.server_of(place).unwrap_or_else(|| place.to_owned());
-        let server_name = self
-            .state
-            .servers
-            .iter()
-            .find(|known| known.id == server)
-            .map(|known| known.name.clone())
-            .unwrap_or_default();
+        let known = self.state.servers.iter().find(|known| known.id == server);
+        let community = known.is_some_and(|known| known.community);
+        let server_name = known.map(|known| known.name.clone()).unwrap_or_default();
         self.state.channel_dialog = Some(ChannelDialog {
             ask,
             server,
             server_name,
             name,
             kind,
+            community,
             settings,
             saving: false,
             error: None,

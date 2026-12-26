@@ -157,6 +157,7 @@ impl Session {
                 shared.announce(Notice::Command {
                     plugin: plugin.clone(),
                     text,
+                    failed: false,
                 });
             }
             CommandOutcome::Value(value) => {
@@ -168,6 +169,7 @@ impl Session {
                 shared.announce(Notice::Command {
                     plugin: plugin.clone(),
                     text: message,
+                    failed: true,
                 });
             }
         }

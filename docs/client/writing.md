@@ -159,8 +159,7 @@ the section at the top of the view; the Unicode groups have icons there.
 The standalone regional indicators are among Symbols. The Unicode
 rows share one virtual list, so scrolling into a group builds just the
 nearby rows. A section's head folds it until the window closes; a search looks
-in folded ones too. A custom emoji asks for its picture as its tile comes on
-screen, and past 120 loaded the ones out of sight are let go. Search accepts glyphs and names. An emoji
+in folded ones too. Search accepts glyphs and names. An emoji
 newer than the bundled Twemoji is listed only where the system's emoji font
 draws it (`crates/icebreak-rune-kit/src/emoji_fonts.rs`), so no tile is an
 empty box. Unavailable
@@ -174,13 +173,27 @@ Picking an emoji inserts it, reacts or sets the status emoji, then closes
 the picker. Shift-click keeps the picker open for another insertion or
 reaction. Closing clears the emoji search.
 
+No tab shows a picture loading in. A desktop holds every custom emoji (up to
+6000) and sticker (2500) of the account decoded from the start, and the first
+frame of every favorite GIF and of the home's cards; they stay as the picker
+closes. Beyond those, on a phone, and in a GIF search, a tab asks for the
+pictures of the rows on screen first, then of three screens below and two
+above, and asks again as the rows change (`picker/rows.rs`). Past 2000 emoji
+and stickers (400 on a phone) that aren't among those held, the ones far from
+the rows on screen go. A tile whose picture isn't there yet is blank; one that
+can't be had shows its name. Only the rows on screen move: the rest draw their
+first frame.
+
 The GIFs tab shows Favorites, Trending GIFs and Klipy categories in
-cards at least 230 px wide and 110 high. Search results and favorites have separate grids.
-Back returns to the categories. Picking a GIF or an available sticker
+cards at least 230 px wide and 110 high. Search results and favorites are
+virtual lists of tiles, with a star at the corner of the one pointed at.
+Resting 120 ms on a category's card, or on Trending GIFs, searches for it, and
+loads its first 24 pictures, before the click. Other terms to try show below
+the results. Back returns to the categories. Picking a GIF or an available sticker
 sends it and closes the picker. Shift-click inserts a GIF link into the
 draft. Stickers are grouped by collection in
 96 px tiles with the same rail and hover controls as emoji. GIF preview
-loads run four at a time. Scrolling past a tile or closing the picker cancels
+loads run eight at a time, four on a phone. Scrolling past a tile or closing the picker cancels
 its waiting work, including a favourite waiting for a thumbnail encoder.
 Downloads already started may finish, and obsolete results are discarded.
 

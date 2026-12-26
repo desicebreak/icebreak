@@ -69,6 +69,23 @@ impl Tracker {
             folder,
             before,
         )?;
+        self.show_server_list(patch)
+    }
+
+    pub(in super::super) fn edit_folder(
+        &mut self,
+        folder: &str,
+        name: Option<&str>,
+        color: Option<u32>,
+    ) -> Option<super::super::ServerListWrite> {
+        let joined = self.servers.iter().map(|server| server.id.as_str());
+        let patch = settings::edit_folder(&self.server_list, joined, folder, name, color)?;
+        self.show_server_list(patch)
+    }
+
+    /// Shows the server list `patch` writes before Discord has it; none when
+    /// it's the one that shows.
+    fn show_server_list(&mut self, patch: String) -> Option<super::super::ServerListWrite> {
         let shown = settings::server_list(&patch)?;
         if *self.server_list == shown {
             return None;

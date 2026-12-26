@@ -69,28 +69,24 @@ pub fn members(w: &Window, core: &ServerSettings, page: &MembersPage) -> El {
             .collect(),
         true,
     );
-    let mut parts = col()
-        .w_full()
-        .gap(14.0)
-        .child(form::title(look, tr("Server Members")))
-        .child(
-            row()
-                .w_full()
-                .gap(12.0)
-                .items_center()
-                .child(
-                    text(if page.searched() {
-                        tr("Search Results")
-                    } else {
-                        tr("Recent Members")
-                    })
-                    .font(type_::TITLE)
-                    .color(look.text)
-                    .grow(1.0),
-                )
-                .child(search)
-                .child(col().w(240.0).child(sort)),
-        );
+    let mut parts = col().w_full().gap(14.0).child(
+        row()
+            .w_full()
+            .gap(12.0)
+            .items_center()
+            .child(
+                text(if page.searched() {
+                    tr("Search Results")
+                } else {
+                    tr("Recent Members")
+                })
+                .font(type_::TITLE)
+                .color(look.text)
+                .grow(1.0),
+            )
+            .child(search)
+            .child(col().w(240.0).child(sort)),
+    );
     if page.indexing {
         parts = parts.child(form::note(
             look,

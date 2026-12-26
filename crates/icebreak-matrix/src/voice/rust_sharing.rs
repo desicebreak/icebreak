@@ -116,6 +116,10 @@ impl Sharing {
     pub(crate) async fn on(&mut self, call: &impl Publishes, state: &mut State, event: Event) {
         let (sent, source) = match event {
             Event::Size { sent, source } => (sent, source),
+            Event::NotSwitched(error) => {
+                state.error = Some(failed(&error));
+                return;
+            }
             Event::Ended(error) => {
                 self.stop(state).await;
                 state.error = error.as_deref().map(failed);

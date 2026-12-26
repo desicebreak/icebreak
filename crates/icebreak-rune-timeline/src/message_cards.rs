@@ -106,6 +106,7 @@ fn invite(w: &Window, own: bool, code: &str) -> Option<El> {
         el().size(48.0, 48.0)
             .radius(12.0)
             .fill(look.raised)
+            .border(1.0, look.line)
             .center()
             .child(inside)
     };

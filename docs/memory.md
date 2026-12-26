@@ -39,7 +39,9 @@ Once, each time memory turns short, in this order:
 1. **Decoded pictures nothing shows** (avatars, icons, custom emoji,
    stickers): all but those on screen, a short scroll from it, or held by the
    window's view. Each is asked for again as it shows, and read from the disk
-   cache. Views that ask for their pictures only when what they list changes
+   cache. The emoji, stickers and favourite GIFs a desktop holds for its
+   pickers ([the pickers](client/writing.md)) go too, unless the GIFs tab is
+   open, and are held again once a picker opens. Views that ask for their pictures only when what they list changes
    (forum posts, a peek, the profile editor) ask again.
 2. **Spare previews:** the decoded attachment previews kept beside the rooms
    for switching back. What a row shows is the row's, and stays.
@@ -50,8 +52,7 @@ Nothing on screen changes, and drafts, sends, clicks and calls wait for none
 of it.
 
 The rest stays. The stream worker's memory is its decoder's or encoder's,
-in use while it runs, with next to nothing free to give back. The emoji,
-sticker and GIF pickers let go of their pictures as they close. Plugin
+in use while it runs, with next to nothing free to give back. Plugin
 sounds and video decoders' surfaces are in use.
 
 ## Back to normal

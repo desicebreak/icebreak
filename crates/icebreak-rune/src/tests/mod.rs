@@ -55,6 +55,7 @@ mod person_menus;
 mod phone_background;
 mod phone_share;
 mod picker;
+mod picker_ahead;
 #[cfg(feature = "plugins")]
 mod plugin_column;
 #[cfg(feature = "plugins")]

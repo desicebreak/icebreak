@@ -8,9 +8,8 @@
 //! are anyone's to send, as its client has them. A server's stickers come with
 //! the snapshot, as READY and GUILD_STICKERS_UPDATE give them, and one its
 //! boosts no longer cover isn't listed. The default packs are kept on disk for
-//! a day and the pictures are fetched ahead into the disk cache; the pictures
-//! decoded for the tiles, and the lists, are held only while the picker is
-//! open.
+//! a day, and the pictures are fetched ahead and held as custom emoji are; the
+//! lists are held only while the picker is open.
 
 use crate::prelude::*;
 use crate::*;
@@ -31,8 +30,8 @@ pub trait StickersQueries {
 #[doc(hidden)]
 pub trait StickersActions {
     fn open_stickers(&mut self) -> Vec<Effect>;
-    /// Closes the picker, letting go of the pictures it decoded and the
-    /// lists it made of the snapshot's, which its next opening makes again.
+    /// Closes the picker, letting go of the lists it made of the snapshot's,
+    /// which its next opening makes again.
     fn close_stickers(&mut self) -> Vec<Effect>;
     /// Takes the open room's server, and the stickers the snapshot carries of
     /// every server, while the picker is open.
@@ -45,16 +44,9 @@ pub trait StickersActions {
     -> Vec<Effect>;
     /// The default packs as Icebreak kept them, shown until Discord's come.
     fn kept_sticker_packs_came(&mut self, packs: Vec<StickerCollection>) -> Vec<Effect>;
-    /// Fetches the pictures of every sticker the picker offers into the disk
-    /// cache, ahead of it showing them, once a collection: nothing is decoded
-    /// or held, and a tile then reads its picture from the disk.
+    /// Has the pictures of every sticker the picker offers ready before it
+    /// shows them, once a collection.
     fn prefetch_stickers(&mut self) -> Vec<Effect>;
-    /// The pictures of the picker's tiles in sight: those are asked for and
-    /// the rest let go, so a tile scrolled away or a closed picker costs no
-    /// memory.
-    fn stickers_shown(&mut self, shown: Vec<String>) -> Vec<Effect>;
-    /// A sticker's picture came, or failed to.
-    fn sticker_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>);
     /// A sticker clicked: sends it as a message of its own in the open room,
     /// and the picker closes. One this account may not use goes nothing, as
     /// the picker shows it locked.
@@ -107,6 +99,7 @@ impl StickersActions for Application {
         // The account's favourite and most used stickers come with the
         // settings that hold its favourite GIFs and emoji.
         effects.extend(self.load_favorite_gifs());
+        self.warm_again();
         effects.extend(self.prefetch_stickers());
         effects
     }
@@ -114,7 +107,6 @@ impl StickersActions for Application {
     fn close_stickers(&mut self) -> Vec<Effect> {
         let picker = &mut self.state.stickers;
         picker.open = false;
-        picker.pictures = HashMap::new();
         picker.servers = Vec::new();
         picker.unavailable = HashSet::new();
         picker.unlocked = false;
@@ -199,46 +191,7 @@ impl StickersActions for Application {
                 wanted.push(sticker.picture.clone());
             }
         }
-        // What the disk already holds needs no download: the check is a stat,
-        // and keeps a cache that lost a picture from staying short one.
-        wanted.retain(|url| icebreak_model::kept::kept_picture(url).is_none());
-        (!wanted.is_empty())
-            .then_some(Effect::Backend(Command::Media(
-                MediaCommand::PrefetchPictures(wanted),
-            )))
-            .into_iter()
-            .collect()
-    }
-
-    fn stickers_shown(&mut self, shown: Vec<String>) -> Vec<Effect> {
-        let picker = &mut self.state.stickers;
-        if !picker.open {
-            return vec![];
-        }
-        let kept: HashSet<&str> = shown.iter().map(String::as_str).collect();
-        picker.pictures.retain(|url, _| kept.contains(url.as_str()));
-        let mut effects = vec![];
-        for url in shown {
-            if url.is_empty() || picker.pictures.contains_key(&url) {
-                continue;
-            }
-            picker.pictures.insert(url.clone(), StickerPicture::Loading);
-            effects.push(Effect::Backend(Command::Expressions(
-                ExpressionCommand::StickerPicture { url },
-            )));
-        }
-        effects
-    }
-
-    fn sticker_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>) {
-        let picker = &mut self.state.stickers;
-        let Some(shown) = picker.pictures.get_mut(&url) else {
-            return;
-        };
-        *shown = match picture {
-            Some(picture) => StickerPicture::Shown(picture),
-            None => StickerPicture::Failed,
-        };
+        self.warm_pictures(wanted)
     }
 
     fn pick_sticker(&mut self, id: String) -> Vec<Effect> {
@@ -383,7 +336,8 @@ impl StickersActions for Application {
             }
             let most = MOST_FAVORITE_STICKERS;
             if self.state.stickers.discord_favorites.len() >= most {
-                self.state.notice = Some(format!("You can have up to {most} favourite stickers."));
+                self.state
+                    .show_error(format!("You can have up to {most} favourite stickers."));
                 return vec![];
             }
             self.state.stickers.discord_favorites.push(id);
@@ -410,7 +364,7 @@ impl StickersActions for Application {
             return;
         }
         if let Err(error) = result {
-            self.state.notice = Some(error);
+            self.state.show_error(error);
         }
     }
 

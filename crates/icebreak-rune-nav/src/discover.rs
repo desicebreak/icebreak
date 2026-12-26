@@ -1,12 +1,12 @@
 //! Server Discovery screen (`DmScreen::Discover`) and Browse Channels screen
 //! (`AppState::browse`) for Community servers.
 
-use icebreak_app_state::{Action, DiscoverState, OverlayAction};
+use icebreak_app_state::{Action, DiscoverState, OverlayAction, emoji_card::grouped};
 use icebreak_model::chat::DiscoverableServer;
 use icebreak_text::i18n::{self, later, tr};
 use rune::{Align, El, ScrollSpec, col, row, text, text_input};
 
-use icebreak_rune_kit::widgets::{Kind, initials, line, small_button};
+use icebreak_rune_kit::widgets::{Kind, line, server_icon, small_button};
 use icebreak_rune_kit::{look::type_, window::Window};
 
 const CATEGORIES: &[(u32, &str)] = &[
@@ -113,7 +113,7 @@ pub fn discover_view(w: &Window, discover: Option<&DiscoverState>) -> El {
 
     let mut content = col().w_full().padding(16.0).gap(10.0);
     if let Some(err) = &discover.error {
-        content = content.child(text(err.clone()).font(type_::ROW).color(look.danger));
+        content = content.child(icebreak_rune_kit::form::error(look, err));
     }
     if discover.loading && discover.guilds.is_empty() {
         content = content.child(
@@ -203,9 +203,7 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
         .iter()
         .any(|s| s.id == icebreak_rune_kit::discord::server_id(&guild.id));
     let open = id.clone();
-    let icon = w
-        .icon(guild.icon.as_deref(), 40.0, 12.0)
-        .unwrap_or_else(|| initials(look, &guild.name, 40.0));
+    let icon = server_icon(w, guild.icon.as_deref(), &guild.name, 40.0);
     row()
         .key(format!("discover/guild/{}", guild.id))
         .role("button")
@@ -239,8 +237,8 @@ fn guild_card(w: &Window, guild: &DiscoverableServer) -> El {
                 .child(
                     text(format!(
                         "{} · {}",
-                        i18n::fill(tr("{} Online"), &[&guild.online]),
-                        i18n::fill(tr("{} Members"), &[&guild.members]),
+                        i18n::fill(tr("{} Online"), &[&grouped(guild.online)]),
+                        i18n::fill(tr("{} Members"), &[&grouped(guild.members)]),
                     ))
                     .font(type_::SMALL)
                     .color(look.muted),

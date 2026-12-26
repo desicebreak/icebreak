@@ -148,15 +148,20 @@ fn card(w: &Window, message: &ChatMessage, poll: &Poll, interactive: bool) -> El
             .child(line);
         if results && total > 0 {
             let fraction = (answer.votes as f32 / total as f32).clamp(0.0, 1.0);
-            option = option.child(el().w_full().h(4.0).radius(2.0).fill(look.sidebar).child(
-                el().w((380.0 * fraction).max(2.0)).h(4.0).radius(2.0).fill(
+            let mut bar = row().w_full().h(4.0).radius(2.0).fill(look.sidebar);
+            if fraction > 0.0 {
+                bar = bar.child(el().w(0.0).grow(fraction).h(4.0).radius(2.0).fill(
                     if leading || answer.mine {
                         look.accent
                     } else {
                         look.muted
                     },
-                ),
-            ));
+                ));
+            }
+            if fraction < 1.0 {
+                bar = bar.child(el().w(0.0).grow(1.0 - fraction));
+            }
+            option = option.child(bar);
         }
         if interactive {
             let target = item.clone();
@@ -305,7 +310,7 @@ fn footer(
             }
         });
         if !enabled {
-            button = button.disabled(true);
+            button = button.disabled(true).fill(look.accent.alpha(0.5));
         }
         footer = footer.child(button);
     }

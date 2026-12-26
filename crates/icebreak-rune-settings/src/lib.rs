@@ -9,6 +9,7 @@ pub mod desktop_scheme;
 pub mod keybinds;
 pub mod legacy;
 pub mod mfa;
+pub mod problems;
 pub mod settings;
 pub mod signin;
 pub mod signin_compact;

@@ -90,7 +90,7 @@ impl PluginsPageMarket for Application {
         };
         let chosen = change(plugins.limits());
         if let Err(error) = plugins.set_limits(chosen) {
-            self.state.notice = Some(format!(
+            self.state.show_error(format!(
                 "These limits apply now, but couldn't be saved: {error:#}"
             ));
         }
@@ -119,19 +119,22 @@ impl PluginsPageMarket for Application {
                 if let Some(plugins) = self.state.plugins.as_mut()
                     && let Err(error) = plugins.revoke_powerful(&id, capability)
                 {
-                    self.state.notice = Some(format!("Couldn't take {name} back: {error:#}"));
+                    self.state
+                        .show_error(format!("Couldn't take {name} back: {error:#}"));
                 }
                 return vec![AppEffect::Plugin(crate::Effect::Page)];
             }
         };
         let (Ok(id), Ok(pattern)) = (PluginId::parse(plugin), HostPattern::parse(host)) else {
-            self.state.notice = Some(format!("Couldn't take {host} back from {plugin}"));
+            self.state
+                .show_error(format!("Couldn't take {host} back from {plugin}"));
             return Vec::new();
         };
         if let Some(plugins) = self.state.plugins.as_ref()
             && let Err(error) = plugins.revoke_host(&id, &pattern)
         {
-            self.state.notice = Some(format!("Couldn't take {host} back: {error:#}"));
+            self.state
+                .show_error(format!("Couldn't take {host} back: {error:#}"));
             return Vec::new();
         }
         // A question about the host that was just taken back has its answer:
@@ -360,7 +363,7 @@ impl PluginsPageMarket for Application {
             .and_then(|registry| registry.entry(plugin))
             .cloned()
         else {
-            self.state.notice = Some(format!(
+            self.state.show_error(format!(
                 "The marketplace doesn't list {plugin}. Reload the page to read it again."
             ));
             return Vec::new();
@@ -406,20 +409,22 @@ impl PluginsPageMarket for Application {
         let fetched = match installing::from_file(path) {
             Ok(fetched) => fetched,
             Err(error) => {
-                self.state.notice = Some(error);
+                self.state.show_error(error);
                 return Vec::new();
             }
         };
         let name = fetched.review().name;
         let Some(plugins) = self.state.plugins.as_mut() else {
-            self.state.notice = Some(self.plugins_unavailable("nothing can be installed"));
+            self.state
+                .show_error(self.plugins_unavailable("nothing can be installed"));
             return Vec::new();
         };
         match plugins.install(&fetched.into_package()) {
             // The row it becomes offers the switch, so nothing has to say so.
             Ok(()) => vec![AppEffect::Plugin(crate::Effect::Page)],
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't install {name}: {error:#}"));
+                self.state
+                    .show_error(format!("Couldn't install {name}: {error:#}"));
                 Vec::new()
             }
         }
@@ -427,19 +432,21 @@ impl PluginsPageMarket for Application {
 
     fn plugins_load_folder(&mut self, folder: &std::path::Path) -> Vec<AppEffect> {
         let Some(plugins) = self.state.plugins.as_mut() else {
-            self.state.notice = Some(self.plugins_unavailable("no folder can be loaded"));
+            self.state
+                .show_error(self.plugins_unavailable("no folder can be loaded"));
             return Vec::new();
         };
         match plugins.load_folder(folder) {
             Ok(plugin) => {
-                self.state.notice = Some(format!(
+                self.state.show_news(format!(
                     "{plugin} is loaded from {} and reloads when it changes.",
                     folder.display()
                 ));
                 vec![AppEffect::Plugin(crate::Effect::Page)]
             }
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't load {}: {error:#}", folder.display()));
+                self.state
+                    .show_error(format!("Couldn't load {}: {error:#}", folder.display()));
                 Vec::new()
             }
         }
@@ -449,7 +456,8 @@ impl PluginsPageMarket for Application {
         let parsed = match PluginId::parse(plugin) {
             Ok(id) => id,
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't remove {plugin}: {error}"));
+                self.state
+                    .show_error(format!("Couldn't remove {plugin}: {error}"));
                 return Vec::new();
             }
         };
@@ -459,7 +467,8 @@ impl PluginsPageMarket for Application {
         match plugins.uninstall(&parsed, delete_data) {
             Ok(()) => vec![AppEffect::Plugin(crate::Effect::Page)],
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't remove {plugin}: {error}"));
+                self.state
+                    .show_error(format!("Couldn't remove {plugin}: {error}"));
                 Vec::new()
             }
         }
@@ -472,14 +481,16 @@ impl PluginsPageMarket for Application {
         let parsed = match PluginId::parse(plugin) {
             Ok(id) => id,
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't roll {plugin} back: {error}"));
+                self.state
+                    .show_error(format!("Couldn't roll {plugin} back: {error}"));
                 return Vec::new();
             }
         };
         match plugins.roll_back(&parsed) {
             Ok(()) => vec![AppEffect::Plugin(crate::Effect::Page)],
             Err(error) => {
-                self.state.notice = Some(format!("Couldn't roll {plugin} back: {error}"));
+                self.state
+                    .show_error(format!("Couldn't roll {plugin} back: {error}"));
                 Vec::new()
             }
         }

@@ -470,7 +470,7 @@ Icebreak reports call problems instead of leaving them in the log:
 - Join failures name the cause users can act on: a homeserver without sticky
   events (MSC4354), a missing MatrixRTC transport, or a calling service that
   refused the connection.
-- The voice panel shows only Icebreak's own sentences (`voice::said`). A
+- The error dialog shows only Icebreak's own sentences (`voice::said`). A
   library's or the system's words, such as PipeWire's "error input enum
   formats: No such file or directory", go to the log, and the panel says what
   stopped in plain words: "No camera found. Connect one and try again." when

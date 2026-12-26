@@ -104,16 +104,35 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
         super::picture(w, core, ProfilePicture::Avatar, (side, side), side / 2.0)
             .unwrap_or_else(|| icebreak_rune_kit::widgets::initials(look, &name, side))
     };
+    // What the account wears shows on its tile, over the plus that gets one.
+    let worn = w.client.state().discord();
+    let plate = worn.nameplate.as_ref().map_or_else(
+        || {
+            row()
+                .gap(8.0)
+                .px(8.0)
+                .items_center()
+                .child(face(26.0))
+                .child(plus(look))
+        },
+        |plate| {
+            let ground = row()
+                .w_full()
+                .h(42.0)
+                .px(8.0)
+                .gap(8.0)
+                .items_center()
+                .radius(6.0);
+            crate::members::nameplate(w, plate, ground, 42.0, look.raised, false)
+                .child(face(26.0))
+                .child(text(name.clone()).font(type_::NAME).color(look.text))
+        },
+    );
     let nameplate = cell(
         look,
         "profile-editor/nameplate",
         tr("Nameplate"),
-        row()
-            .gap(8.0)
-            .px(8.0)
-            .items_center()
-            .child(face(26.0))
-            .child(plus(look)),
+        plate,
         42.0,
         None,
         shop(),
@@ -135,7 +154,8 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
         look,
         "profile-editor/tile-decoration",
         tr("Avatar & Decoration"),
-        plus(look),
+        w.icon(worn.decoration.as_deref(), 76.0, 0.0)
+            .unwrap_or_else(|| plus(look)),
         100.0,
         None,
         shop(),
@@ -223,14 +243,8 @@ pub(super) fn column(w: &Window, core: &ProfileEditor) -> El {
         None,
         shop(),
     );
-    // Across a phone, each tile is held to its half of the row.
-    let half = |tile: El| {
-        if w.compact() {
-            el().grow(1.0).min_w(0.0).child(tile)
-        } else {
-            tile
-        }
-    };
+    // Each tile is held to its half of the row, however wide its picture.
+    let half = |tile: El| el().w(0.0).grow(1.0).child(tile);
     let tiles = |a: El, b: El| row().w_full().gap(8.0).child(half(a)).child(half(b));
     let list = col()
         .w_full()

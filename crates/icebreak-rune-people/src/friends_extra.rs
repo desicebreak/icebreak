@@ -130,35 +130,46 @@ pub(super) fn blocked_note(w: &Window) -> Option<rune::El> {
     }
     let look = &w.look;
     let user = user.clone();
+    let words = text(tr("Looking for accounts you've blocked or ignored?"))
+        .font(type_::NAME)
+        .color(look.text)
+        .wrap();
+    let settings = row()
+        .key("friends/blocked-note-settings")
+        .role("button")
+        .label(tr("Go to Settings"))
+        .focusable(true)
+        .h(w.tap(24.0))
+        .items_center()
+        .child(
+            text(tr("Go to Settings"))
+                .font(type_::NAME)
+                .color(look.accent),
+        )
+        .on_press(|w: &mut Window| w.open_settings_on(Section::Discord));
+    // A phone has no room for the link beside the words.
+    let said = if w.compact() {
+        col().child(words).child(row().child(settings))
+    } else {
+        row()
+            .gap(8.0)
+            .items_center()
+            .child(words.shrink().min_w(0.0))
+            .child(settings)
+    };
     Some(
         row()
             .key("friends/blocked-note")
             .w_full()
             .px(16.0)
-            .py(12.0)
+            .pt(12.0)
+            // The link's own height leaves room under it.
+            .pb(if w.compact() { 2.0 } else { 12.0 })
             .gap(8.0)
             .items_center()
             .radius(8.0)
             .fill(look.raised)
-            .child(
-                text(tr("Looking for accounts you've blocked or ignored?"))
-                    .font(type_::NAME)
-                    .color(look.text),
-            )
-            .child(
-                row()
-                    .key("friends/blocked-note-settings")
-                    .role("button")
-                    .label(tr("Go to Settings"))
-                    .focusable(true)
-                    .child(
-                        text(tr("Go to Settings"))
-                            .font(type_::NAME)
-                            .color(look.accent),
-                    )
-                    .on_press(|w: &mut Window| w.open_settings_on(Section::Discord)),
-            )
-            .child(el().grow(1.0))
+            .child(said.grow(1.0).min_w(0.0))
             .child(small_button(
                 look,
                 "friends/blocked-note-dismiss",

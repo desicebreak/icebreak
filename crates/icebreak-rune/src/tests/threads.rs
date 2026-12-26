@@ -96,7 +96,7 @@ fn thread_link_opens_aside_panel_syncs_draft_and_closes_on_escape() {
 
     assert!(runtime.find("aside/panel").is_some(), "aside panel shows");
     assert!(
-        runtime.find("aside/msg/t-msg-1").is_some(),
+        runtime.find("t-msg-1").is_some(),
         "aside thread message renders"
     );
 

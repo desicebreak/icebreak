@@ -85,7 +85,8 @@ impl PluginsActions for Application {
                     "could not read the plugin store; starting without plugins"
                 );
                 // The page says what can't be done, and this says why.
-                self.state.notice = Some(format!("The plugin system couldn't start: {error:#}"));
+                self.state
+                    .show_error(format!("The plugin system couldn't start: {error:#}"));
                 return vec![];
             }
         };
@@ -163,7 +164,7 @@ impl PluginsActions for Application {
                 match result {
                     Ok(()) => self.state.plugin_sign_in = None,
                     // The dialog stays up for another try.
-                    Err(error) => self.state.notice = Some(format!("{error:#}")),
+                    Err(error) => self.state.show_error(format!("{error:#}")),
                 }
                 vec![AppEffect::Plugin(Effect::Page)]
             }
@@ -183,7 +184,8 @@ impl PluginsActions for Application {
                 match result {
                     Ok(()) => self.state.plugin_sign_in = None,
                     Err(error) => {
-                        self.state.notice = Some(format!("A sign-in link was ignored: {error:#}"));
+                        self.state
+                            .show_error(format!("A sign-in link was ignored: {error:#}"));
                     }
                 }
                 vec![AppEffect::Plugin(Effect::Page)]
@@ -202,7 +204,8 @@ impl PluginsActions for Application {
                 if let Some(plugins) = self.state.plugins.as_mut()
                     && let Err(error) = plugins.answer_powerful(&plugin, capability, allow, folder)
                 {
-                    self.state.notice = Some(format!("Couldn't keep that answer: {error:#}"));
+                    self.state
+                        .show_error(format!("Couldn't keep that answer: {error:#}"));
                 }
                 vec![AppEffect::Plugin(Effect::Page)]
             }
@@ -210,7 +213,8 @@ impl PluginsActions for Application {
                 if let Some(plugins) = self.state.plugins.as_mut()
                     && let Err(error) = plugins.set_powerful_enabled(enabled)
                 {
-                    self.state.notice = Some(format!("Couldn't change that: {error:#}"));
+                    self.state
+                        .show_error(format!("Couldn't change that: {error:#}"));
                 }
                 vec![AppEffect::Plugin(Effect::Page)]
             }
@@ -221,7 +225,8 @@ impl PluginsActions for Application {
                         icebreak_plugin_api::capability::Capability::MessagesSendAgent,
                     )
                 {
-                    self.state.notice = Some(format!("Couldn't stop it: {error:#}"));
+                    self.state
+                        .show_error(format!("Couldn't stop it: {error:#}"));
                 }
                 if self
                     .state
@@ -260,7 +265,7 @@ impl PluginsActions for Application {
                     }
                     // The person is told too: the size is theirs to see.
                     Err(message) => {
-                        self.state.notice = Some(message.clone());
+                        self.state.show_error(message.clone());
                         HostReturn::Error { message }
                     }
                 };
@@ -481,7 +486,8 @@ impl PluginsActions for Application {
         });
         if let (Some(folder), Some(plugins)) = (folder, self.state.plugins.as_mut()) {
             if let Err(error) = plugins.load_folder(&folder) {
-                self.state.notice = Some(format!("Couldn't reload {plugin}: {error:#}"));
+                self.state
+                    .show_error(format!("Couldn't reload {plugin}: {error:#}"));
             }
             return vec![AppEffect::Plugin(Effect::Page)];
         }

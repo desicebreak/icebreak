@@ -28,15 +28,34 @@ pub fn sized(w: &Window, status: &str, ink: Color, style: TextStyle) -> El {
         text(words)
     };
     let words = words.font(style).color(ink).truncate();
-    let Some(picture) = picture else {
-        return words;
-    };
+    // No wider than its words, so that right-to-left ones start at the left
+    // too, beside whose they are.
     row()
         .min_w(0.0)
         .gap(4.0)
         .items_center()
-        .child(face(w, picture, FACE))
+        .children(picture.map(|picture| face(w, picture, FACE)))
         .child(words.shrink().min_w(0.0))
+}
+
+/// `status` over two lines at most, no wider than its words.
+pub fn two_lines(w: &Window, status: &str, ink: Color, style: TextStyle) -> El {
+    let (picture, words) = status_parts(status);
+    row()
+        .shrink()
+        .min_w(0.0)
+        .gap(4.0)
+        // Level with the first line.
+        .children(picture.map(|picture| row().pt(1.0).child(face(w, picture, FACE))))
+        .child(
+            text(words.trim().to_owned())
+                .font(style)
+                .color(ink)
+                .shrink()
+                .min_w(0.0)
+                .wrap()
+                .max_lines(2),
+        )
 }
 
 /// The whole of `status`, over as many lines as it takes. An emoji alone is

@@ -1,38 +1,29 @@
-//! Compact profile beside the conversation or friends screen. The core fills
-//! the initial member details with the service's profile when it arrives.
+//! What the full profile's left side and a phone's page show of someone. The
+//! core fills the initial member details with the service's profile when it
+//! arrives. The card a click opens on a desktop is `profile_card`.
 
 use icebreak_app_state::{Action, Navigation, OverlayAction, ProfileView, SettingsAction};
 use icebreak_model::chat::Profile;
 use icebreak_protocol::chat::service_name;
 use icebreak_rune_kit::services;
-#[cfg(not(feature = "plugins"))]
-use icebreak_rune_plugins_ui::look::WindowPluginsLook;
-#[cfg(feature = "plugins")]
-use icebreak_rune_plugins_ui::look::surfaces::WindowPluginsLookSurfaces5;
 use icebreak_text::i18n::{self, tr};
-use rune::{El, ScrollSpec, TextEdit, col, el, row, text, text_input};
+use rune::{El, ScrollSpec, TextEdit, col, row, text, text_input};
 
 use super::{
     profile_actions::{actions, bio, enlarge_button, mutual_line},
+    profile_head::{names, roles, top},
     profile_tabs::{first_activity_card, voice_card},
 };
-use icebreak_rune_kit::{
-    look::{rgb, type_},
-    window::Window,
-};
+use icebreak_rune_kit::{look::type_, window::Window};
 use icebreak_rune_kit::{
     profile_look::friends_since,
     status_text,
-    widgets::{Kind, avatar, button, initials, small_button},
+    widgets::{Kind, button, initials, server_icon, small_button},
 };
 
-/// The name on the full profile.
-const NAME: rune::TextStyle = rune::TextStyle::new(20.0, 700.0);
-
-/// What they say they're up to, in a bubble of its own; none for a line
-/// about something they're doing, which has its card.
-fn status(w: &Window, profile: &Profile) -> Option<El> {
-    let look = &w.look;
+/// What they say they're up to; none for a line about something they're
+/// doing, which has its card, nor on a private profile.
+pub(super) fn status_line(w: &Window, profile: &Profile) -> Option<String> {
     let discord = w.client.state().discord();
     let own = discord.user.as_deref() == Some(profile.id.as_str());
     let line = discord
@@ -41,12 +32,19 @@ fn status(w: &Window, profile: &Profile) -> Option<El> {
         .filter(|_| own)
         .and_then(status_text::own)
         .or_else(|| profile.activity.clone())
-        .filter(|line| !line.trim().is_empty())?;
+        .filter(|line| !line.trim().is_empty() && !profile.private)?;
     let doing = profile
         .activities
         .iter()
         .any(|activity| activity.line().is_some_and(|said| said == line));
-    (!doing).then(|| {
+    (!doing).then_some(line)
+}
+
+/// The status whole, in a bubble of its own.
+fn status(w: &Window, profile: &Profile) -> Option<El> {
+    let look = &w.look;
+    let line = status_line(w, profile)?;
+    Some(
         col()
             .key("profile/status")
             .w_full()
@@ -54,56 +52,29 @@ fn status(w: &Window, profile: &Profile) -> Option<El> {
             .py(9.0)
             .radius(12.0)
             .fill(look.raised)
-            .child(status_text::whole(w, &line, look.text, type_::MENU))
-    })
+            .child(status_text::whole(w, &line, look.text, type_::MENU)),
+    )
 }
 
-/// The card's banner, and what goes under it: the person, their buttons and
-/// what the profile says. The full profile has the same down its left.
-pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
+/// The person down the full profile's left, and a phone's page of them: the
+/// banner and avatar, who they are, their buttons and what the profile says.
+pub(super) fn parts(w: &Window, view: &ProfileView) -> El {
     let look = &w.look;
     let state = w.client.state();
     let profile = &view.profile;
-    let banner = w
-        .banner(
-            profile.banner.as_deref(),
-            if view.large { 128.0 } else { 84.0 },
-        )
-        .unwrap_or_else(|| {
-            el().w_full()
-                .h(if view.large { 84.0 } else { 48.0 })
-                .fill(profile.accent.map_or(look.accent, rgb))
-        });
-    let face = avatar(
-        w,
-        profile.avatar.as_deref(),
-        &profile.name,
-        if view.large { 84.0 } else { 68.0 },
-        profile.presence,
-        look.sidebar,
-    );
-    let mut details = col().w_full().padding(16.0).gap(8.0).child(face).child(
-        text(&profile.name)
-            .font(if view.large { NAME } else { type_::TITLE })
-            .color(look.text)
-            .wrap(),
-    );
-    for line in [&profile.handle, &profile.pronouns] {
-        if !line.is_empty() {
-            details = details.child(text(line).font(type_::SMALL).color(look.secondary).wrap());
-        }
-    }
+    let sizes = if view.large && !w.compact() {
+        (140.0, 96.0)
+    } else {
+        (112.0, 80.0)
+    };
+    let mut details = col()
+        .w_full()
+        .px(16.0)
+        .pb(16.0)
+        .gap(10.0)
+        .child(names(w, profile, false));
     if let Some(line) = mutual_line(w, view) {
         details = details.child(line);
-    }
-    if !profile.badges.is_empty() {
-        let mut badges = row().w_full().gap(4.0).flex_wrap();
-        for badge in &profile.badges {
-            if let Some(icon) = w.icon(Some(&badge.icon), 20.0, 4.0) {
-                badges = badges.child(icon.label(&badge.description));
-            }
-        }
-        details = details.child(badges);
     }
     if let Some(extra_badges) = icebreak_rune_plugins_ui::plugin_profile_badges(w, &profile.id) {
         details = details.child(
@@ -113,7 +84,7 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
                 .child(extra_badges),
         );
     }
-    if let Some(status) = status(w, profile).filter(|_| !profile.private) {
+    if let Some(status) = status(w, profile) {
         details = details.child(status);
     }
     if let Some(actions) = actions(w, profile) {
@@ -144,7 +115,10 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
     } else {
         details = body(w, profile, view, details);
     }
-    details = relations(w, profile, details);
+    details = details.children(connections(w, profile));
+    if !view.large {
+        details = shared(w, profile, details);
+    }
     if let Some(extra_section) = icebreak_rune_plugins_ui::plugin_profile_section(w, &profile.id) {
         details = details.child(
             col()
@@ -160,13 +134,16 @@ pub(super) fn parts(w: &Window, view: &ProfileView) -> (El, El) {
     {
         details = note_editor(w, &profile.id, details);
     }
-    (banner, details)
+    col()
+        .w_full()
+        .child(top(w, profile, sizes, None, None))
+        .child(details)
 }
 
+/// A phone's page of someone.
 pub fn view(w: &Window, view: &ProfileView) -> El {
     let look = &w.look;
     let profile = &view.profile;
-    let (banner, details) = parts(w, view);
     col()
         .key("profile")
         .w(w.side(268.0))
@@ -198,7 +175,6 @@ pub fn view(w: &Window, view: &ProfileView) -> El {
                     }),
                 )),
         )
-        .child(banner)
         .child(
             col()
                 .key(format!("profile/{}", profile.id))
@@ -208,7 +184,7 @@ pub fn view(w: &Window, view: &ProfileView) -> El {
                 .scroll(ScrollSpec {
                     stick_bottom: false,
                 })
-                .child(details),
+                .child(parts(w, view)),
         )
 }
 
@@ -248,68 +224,67 @@ fn body(w: &Window, profile: &Profile, view: &ProfileView, mut details: El) -> E
             )
             .child(text(since).font(type_::SMALL).color(look.secondary));
     }
-    if !profile.roles.is_empty() {
-        details = details.child(text(tr("Roles")).font(type_::HEADING).color(look.muted));
-        for role in &profile.roles {
-            let line = row()
-                .gap(6.0)
-                .items_center()
-                .child(
-                    el().size(9.0, 9.0)
-                        .radius(4.5)
-                        .fill(role.color.map_or(look.muted, rgb)),
-                )
-                .child(text(&role.name).font(type_::SMALL).color(look.text).wrap());
-            details = details.child(w.plugin_role_line(line, &role.id));
-        }
+    if let Some(roles) = roles(w, profile) {
+        details = details
+            .child(text(tr("Roles")).font(type_::HEADING).color(look.muted))
+            .child(roles);
     }
     details
 }
 
-fn relations(w: &Window, profile: &Profile, mut details: El) -> El {
-    let look = &w.look;
-    if !profile.connections.is_empty() {
-        details = details.child(
-            text(tr("Connections"))
-                .font(type_::HEADING)
-                .color(look.muted),
-        );
-        for conn in &profile.connections {
-            let mut words = col().grow(1.0).min_w(0.0).child(
-                text(&conn.name)
-                    .font(type_::SMALL)
-                    .color(look.text)
-                    .truncate(),
-            );
-            if let Some(since) = &conn.since {
-                words = words.child(
-                    text(i18n::fill(tr("Member since {}"), &[since]))
-                        .font(type_::SMALL)
-                        .color(look.muted),
-                );
-            }
-            let mut item = row()
-                .w_full()
-                .px(8.0)
-                .py(6.0)
-                .radius(6.0)
-                .gap(8.0)
-                .items_center()
-                .fill(look.raised)
-                .help(service_name(&conn.kind))
-                .child(services::tile(&conn.kind, 24.0))
-                .child(words);
-            if let Some(url) = conn.url.clone() {
-                item = item
-                    .role("button")
-                    .label(&conn.name)
-                    .focusable(true)
-                    .hover(look.hover)
-                    .on_press(move |w: &mut Window| w.leaving = Some(url.clone()));
-            }
-            details = details.child(item);
-        }
+/// The accounts they connected, each opening its page.
+pub(super) fn connections(w: &Window, profile: &Profile) -> Option<El> {
+    if profile.connections.is_empty() {
+        return None;
     }
+    let look = &w.look;
+    let mut list = col().w_full().gap(8.0).child(
+        text(tr("Connections"))
+            .font(type_::HEADING)
+            .color(look.muted),
+    );
+    for conn in &profile.connections {
+        let mut words = col().grow(1.0).min_w(0.0).child(
+            text(&conn.name)
+                .font(type_::SMALL)
+                .color(look.text)
+                .truncate(),
+        );
+        if let Some(since) = &conn.since {
+            words = words.child(
+                text(i18n::fill(tr("Member since {}"), &[since]))
+                    .font(type_::SMALL)
+                    .color(look.muted),
+            );
+        }
+        let mut item = row()
+            .w_full()
+            .px(8.0)
+            .py(6.0)
+            .radius(6.0)
+            .gap(8.0)
+            .items_center()
+            .fill(look.raised)
+            .help(service_name(&conn.kind))
+            .child(services::tile(&conn.kind, 24.0))
+            .child(words);
+        if let Some(url) = conn.url.clone() {
+            item = item
+                .role("button")
+                .label(&conn.name)
+                .focusable(true)
+                .hover(look.hover)
+                .on_press(move |w: &mut Window| w.leaving = Some(url.clone()));
+        }
+        list = list.child(item);
+    }
+    Some(list)
+}
+
+/// Who and what is shared, on a phone's page: the full profile has a tab for
+/// each.
+fn shared(w: &Window, profile: &Profile, mut details: El) -> El {
+    let look = &w.look;
     if !profile.servers.is_empty() {
         details = details.child(
             text(tr("Mutual Servers"))
@@ -318,9 +293,7 @@ fn relations(w: &Window, profile: &Profile, mut details: El) -> El {
         );
         for server in &profile.servers {
             let id = server.id.clone();
-            let icon = w
-                .icon(server.icon.as_deref(), 22.0, 6.0)
-                .unwrap_or_else(|| initials(look, &server.name, 22.0));
+            let icon = server_icon(w, server.icon.as_deref(), &server.name, 22.0);
             details = details.child(
                 row()
                     .key(format!("profile/server/{}", server.id))

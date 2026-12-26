@@ -111,8 +111,8 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
     assert!(matches!(
         app.dispatch(Action::Place(PlaceAction::SaveChannel { kind: ChannelKind::Text, settings: named(" Plans  For Later ") })).as_slice(),
         [Effect::Backend(Command::Server(ServerCommand::CreateChannel {
-            server, kind: ChannelKind::Text, parent: None, copy_of: None, settings
-        }))] if server == "discord:10" && settings.name == "plans-for-later"
+            server, kind: ChannelKind::Text, parent: None, copy_of: None, overwrites, settings
+        }))] if server == "discord:10" && overwrites.is_empty() && settings.name == "plans-for-later"
     ));
     assert!(
         app.dispatch(Action::Place(PlaceAction::SaveChannel {
@@ -278,4 +278,79 @@ fn discord_channels_and_categories_are_made_changed_and_deleted_from_their_menus
         )
     }));
     assert!(!app.menu_choices("discord:10:11").contains(&EditChannel));
+}
+
+#[test]
+fn a_new_channel_takes_its_categorys_permissions_and_can_be_private() {
+    use icebreak_app_state::state::channel_settings::{CONNECT, VIEW_CHANNEL};
+    use icebreak_model::chat::{ChannelKind, ChannelOverwrite, ChannelSettings};
+    const MANAGE_CHANNELS: u64 = 1 << 4;
+    let mut app = discord_server();
+    change_server(&mut app, |server| {
+        server.put_role(
+            &serde_json::json!({"id": "10", "name": "@everyone", "position": 0,
+                                "permissions": (VIEW_CHANNEL | MANAGE_CHANNELS).to_string()}),
+        );
+    });
+    // What a new channel is sent with, and whether its dialog starts private.
+    let made = |app: &mut Application, place: &str, kind, private: Option<bool>| {
+        app.dispatch(Action::Place(PlaceAction::NewChannel {
+            place: place.into(),
+            kind,
+        }));
+        let dialog = app.state.channel_dialog.as_ref().unwrap();
+        let starts = dialog.settings.as_ref().unwrap().private;
+        let settings = ChannelSettings {
+            name: "new".into(),
+            private: private.unwrap_or(starts),
+            ..Default::default()
+        };
+        let effects = app.dispatch(Action::Place(PlaceAction::SaveChannel { kind, settings }));
+        app.dispatch(Action::Place(PlaceAction::CloseChannelDialog));
+        app.state.channel_dialog = None;
+        match effects.as_slice() {
+            [
+                Effect::Backend(Command::Server(ServerCommand::CreateChannel {
+                    overwrites, ..
+                })),
+            ] => (starts, overwrites.clone()),
+            _ => panic!("no channel made"),
+        }
+    };
+    let denied = |overwrites: &[ChannelOverwrite]| {
+        overwrites
+            .iter()
+            .find(|known| known.id == "10")
+            .map_or(0, |known| known.deny)
+    };
+
+    let (starts, overwrites) = made(&mut app, "discord:10:4", ChannelKind::Text, None);
+    assert!(!starts && overwrites.is_empty(), "an open category");
+    let (_, overwrites) = made(&mut app, "discord:10:4", ChannelKind::Voice, Some(true));
+    assert_eq!(denied(&overwrites), VIEW_CHANNEL | CONNECT);
+    let mine: Vec<_> = overwrites.iter().filter(|known| known.member).collect();
+    assert!(
+        matches!(mine.as_slice(), [me] if me.allow == VIEW_CHANNEL | CONNECT && !me.id.is_empty()),
+        "whoever made it keeps seeing it: {mine:?}"
+    );
+    let (_, alone) = made(&mut app, "discord:10", ChannelKind::Voice, Some(true));
+    assert_eq!(alone, overwrites, "outside any category too");
+
+    change_server(&mut app, |server| {
+        server.put_channel(&serde_json::json!({
+            "id": "4", "type": 4, "name": "Talk", "position": 0,
+            "permission_overwrites": [
+                {"id": "10", "type": 0, "allow": "0", "deny": VIEW_CHANNEL.to_string()},
+                {"id": "20", "type": 0, "allow": VIEW_CHANNEL.to_string(), "deny": "0"},
+                {"id": "1", "type": 1,
+                 "allow": (VIEW_CHANNEL | MANAGE_CHANNELS).to_string(), "deny": "0"},
+            ],
+        }));
+    });
+    let (starts, overwrites) = made(&mut app, "discord:10:4", ChannelKind::Forum, None);
+    assert!(starts, "private, as its category is");
+    assert_eq!(denied(&overwrites), VIEW_CHANNEL);
+    assert_eq!(overwrites.len(), 3, "with all its category lets in");
+    let (_, overwrites) = made(&mut app, "discord:10:4", ChannelKind::Text, Some(false));
+    assert_eq!(denied(&overwrites), 0, "opened to everyone");
 }

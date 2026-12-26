@@ -460,3 +460,31 @@ pub(super) fn tells_of_a_closed_poll_and_its_winner() {
         "'s poll \u{201c}Lunch?\u{201d} has closed. There was no winner."
     );
 }
+
+#[test]
+fn an_update_keeps_the_votes_this_account_gave() {
+    let poll = |me: bool| {
+        Poll::of(&json!({
+            "question": {"text": "Which one?"},
+            "answers": [
+                {"answer_id": 1, "poll_media": {"text": "First"}},
+                {"answer_id": 2, "poll_media": {"text": "Second"}},
+            ],
+            "results": {"is_finalized": !me, "answer_counts": [
+                {"id": 1, "count": 1, "me_voted": me},
+            ]},
+        }))
+        .expect("a poll")
+    };
+    let mut closed = poll(false);
+    closed.keep_votes(&poll(true));
+    assert!(closed.finalized);
+    assert_eq!(
+        closed
+            .answers
+            .iter()
+            .map(|answer| answer.me)
+            .collect::<Vec<_>>(),
+        [true, false]
+    );
+}

@@ -58,39 +58,12 @@ pub fn view(w: &Window) -> El {
             },
             move |w: &Window, index| {
                 let messages = &w.client.state().messages;
-                match messages.get(index) {
-                    Some(message) => {
-                        let state = w.client.state();
-                        let before = index.checked_sub(1).and_then(|i| messages.get(i));
-                        let day = message.timestamp != 0
-                            && before.map_or(state.history_start, |prev| {
-                                prev.timestamp != 0
-                                    && prev.timestamp / 900 != message.timestamp / 900
-                                    && icebreak_text::clock::date(prev.timestamp)
-                                        != icebreak_text::clock::date(message.timestamp)
-                            });
-                        let unread = state.first_unread.as_deref() == Some(message.item.as_str());
-                        let joined =
-                            !day && !unread && before.is_some_and(|prev| joins(prev, message));
-                        let content = message_row(
-                            w,
-                            message,
-                            joined,
-                            day || unread,
-                            room_markup,
-                            op.as_deref(),
-                        );
-                        if day || unread {
-                            col()
-                                .w_full()
-                                .child(timeline_edges::divider(w, message, day, unread))
-                                .child(content)
-                        } else {
-                            content
-                        }
-                    }
-                    None => el(),
-                }
+                let state = w.client.state();
+                let ends = Ends {
+                    start: state.history_start,
+                    unread: state.first_unread.as_deref(),
+                };
+                row_at(w, messages, index, &ends, room_markup, op.as_deref())
             },
         )
         .on_visible_rows(Window::timeline_visible);
@@ -134,6 +107,47 @@ pub fn view(w: &Window) -> El {
     }
 }
 
+/// Where a list of messages starts, and the first unread one of it.
+pub(super) struct Ends<'a> {
+    pub start: bool,
+    pub unread: Option<&'a str>,
+}
+
+/// Message `index` of `messages`, under the day it starts or the line above
+/// the first unread one: a row of the open conversation, and of the thread
+/// beside it.
+pub(super) fn row_at(
+    w: &Window,
+    messages: &[Arc<ChatMessage>],
+    index: usize,
+    ends: &Ends<'_>,
+    markup: icebreak_model::network::Markup,
+    op: Option<&str>,
+) -> El {
+    let Some(message) = messages.get(index) else {
+        return el();
+    };
+    let before = index.checked_sub(1).and_then(|i| messages.get(i));
+    let day = message.timestamp != 0
+        && before.map_or(ends.start, |prev| {
+            prev.timestamp != 0
+                && prev.timestamp / 900 != message.timestamp / 900
+                && icebreak_text::clock::date(prev.timestamp)
+                    != icebreak_text::clock::date(message.timestamp)
+        });
+    let unread = ends.unread == Some(message.item.as_str());
+    let joined = !day && !unread && before.is_some_and(|prev| joins(prev, message));
+    let content = message_row(w, message, joined, day || unread, markup, op);
+    if day || unread {
+        col()
+            .w_full()
+            .child(timeline_edges::divider(w, message, day, unread))
+            .child(content)
+    } else {
+        content
+    }
+}
+
 /// Whether `message` sits under `before` without its sender's name again.
 fn joins(before: &ChatMessage, message: &ChatMessage) -> bool {
     !before.deleted
@@ -165,7 +179,19 @@ fn message_row(
     if let Some(notice) = &message.notice
         && !message.deleted
     {
-        return icebreak_rune_kit::chrome::notice::view(w, message, notice);
+        let words = icebreak_rune_kit::chrome::notice::view(w, message, notice);
+        // A thread started here has its card under the words.
+        return match &message.thread {
+            Some(thread) => col().w_full().child(words).child(
+                row()
+                    .w_full()
+                    .pl(GUTTER + AVATAR + GUTTER)
+                    .pr(GUTTER)
+                    .pb(4.0)
+                    .child(message_cards::thread(w, thread, true)),
+            ),
+            None => words,
+        };
     }
     let compact = w.prefs.message_display_compact;
     let mut body = col().grow(1.0).shrink().min_w(0.0).gap(0.0);
@@ -178,12 +204,23 @@ fn message_row(
         if compact && w.prefs.display_compact_avatars() {
             head = head.child(author_face(w, message, w.look.size.body().size.round()));
         }
-        head = head.child(
-            text(message.author.clone())
-                .font(w.look.size.name())
-                .color(name_ink)
-                .truncate(),
-        );
+        let name = text(message.author.clone())
+            .font(w.look.size.name())
+            .color(name_ink)
+            .truncate();
+        head = head.child(if message.sender.is_empty() {
+            name
+        } else {
+            let user = message.sender.clone();
+            row()
+                .key(format!("author-name/{}", message.item))
+                .role("button")
+                .label(&message.author)
+                .shrink()
+                .min_w(0.0)
+                .on_press(move |w: &mut Window| show_author(w, &user))
+                .child(name.shrink().min_w(0.0))
+        });
         if let Some(tag) = &message.tag {
             head = head.child(icebreak_rune_kit::chrome::tag_card::chip(
                 w,
@@ -218,13 +255,19 @@ fn message_row(
             ),
         );
     }
-    if let Some(used) = &message.used {
-        body = body.child(message_extras::used(w, used));
+    // Compact keeps this and the quote in the body; the cozy layout draws
+    // them above.
+    if let Some(used) = message.used.as_ref().filter(|_| compact) {
+        body = body.child(
+            row()
+                .gap(4.0)
+                .items_center()
+                .children(reply_line::used_words(w, used)),
+        );
     }
     if message.forwarded {
         body = body.child(message_extras::forwarded(w));
     }
-    // Compact keeps the quote in the body; the cozy layout draws it above.
     if let Some(reply) = message.reply.as_ref().filter(|_| compact) {
         body = body.child(
             text(format!("↪ {}: {}", reply.author, reply.body))
@@ -291,7 +334,8 @@ fn message_row(
             body = body.child(text(hidden).font(w.look.size.body()).color(look.muted));
         }
     }
-    if message.edited {
+    // Its text ends with it otherwise.
+    if message.edited && message.body.is_empty() {
         body = body.child(
             text(tr("(edited)"))
                 .font(w.look.size.small())
@@ -410,7 +454,7 @@ fn message_row(
         body = body.child(message_extras::ephemeral(w, message));
     }
     if let Some(thread) = &message.thread {
-        body = body.child(message_cards::thread(w, thread, message.notice.is_some()));
+        body = body.child(message_cards::thread(w, thread, false));
     }
     let lead = if compact {
         el().w(0.0)
@@ -433,7 +477,12 @@ fn message_row(
         w.plugin_size(Sized::GroupGap)
             .unwrap_or_else(|| f32::from(w.prefs.group_spacing()) + between + 1.0)
     };
-    let quoted = message.reply.as_ref().filter(|_| !compact);
+    let above = match (&message.reply, &message.used) {
+        _ if compact => None,
+        (Some(reply), _) => Some(reply_line::view(w, message, reply)),
+        (None, Some(used)) => Some(reply_line::used(w, message, used)),
+        (None, None) => None,
+    };
     let right = if w.compact() { GUTTER } else { 40.0 };
     // The gap over a group stays outside the row, so the pointer's highlight
     // starts just above the name, as Discord's does.
@@ -442,18 +491,13 @@ fn message_row(
         .w_full()
         .pl(GUTTER)
         .pr(right)
-        .pt(between + quoted.map_or(0.0, |_| reply_line::SPACE))
+        .pt(between + above.as_ref().map_or(0.0, |_| reply_line::SPACE))
         .pb(between)
         .gap(if compact { 0.0 } else { GUTTER })
-        .hover(look.hover)
+        .hover(look.row_hover)
         .child(lead);
-    if let Some(reply) = quoted {
-        container = container.child(reply_line::view(w, message, reply).pin(
-            Some(GUTTER),
-            Some(between),
-            Some(right),
-            None,
-        ));
+    if let Some(above) = above {
+        container = container.child(above.pin(Some(GUTTER), Some(between), Some(right), None));
     }
     let container = timeline_place::tinted(w, &message.item, container);
     let container = super::message_keys::light(w, &message.item, container);
@@ -480,12 +524,14 @@ fn author_face(w: &Window, message: &ChatMessage, side: f32) -> El {
         .role("button")
         .label(&message.author)
         .focusable(true)
-        .on_press(move |w: &mut Window| {
-            w.dispatch(Action::ShowProfile {
-                user: user.clone(),
-                large: false,
-            });
-        })
+        .on_press(move |w: &mut Window| show_author(w, &user))
+}
+
+fn show_author(w: &mut Window, user: &str) {
+    w.dispatch(Action::ShowProfile {
+        user: user.to_owned(),
+        large: false,
+    });
 }
 
 /// A reaction's emoji, or a custom emoji's name until its picture is

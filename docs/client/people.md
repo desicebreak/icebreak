@@ -185,15 +185,14 @@ offline a ring, and mobile-only a phone.
   too long or a picture is read. Escape ends the editing, closes what's
   open, then the editor.
 - The friends list (`crates/icebreak-rune-people/src/friends.rs`, Pending in
-  `crates/icebreak-rune-people/src/requests.rs`) opens on the Online tab when Discord starts on
+  `crates/icebreak-rune-people/src/pending.rs`) opens on the Online tab when Discord starts on
   the DM home. It can also be opened from Friends in the sidebar. The
   header spans the list and Active Now. Online and All filter the roster.
   Add Friend replaces the list and hides Active Now. While friend requests
   wait, a Pending tab counts the incoming ones; without it, Pending is in
-  the menu on the Friends title, beside Blocked. Message Requests in the
-  sidebar opens the same Pending page: incoming requests and message
-  requests, sent ones, and spam folded away, in the friends' rows with
-  round Accept and Ignore or Cancel buttons, filtered by the same search.
+  the menu on the Friends title, beside Blocked. Pending lists the friend
+  requests received, those sent, and spam folded away, in the friends' rows
+  with round Accept and Ignore or Cancel buttons, filtered by the same search.
   A new group DM is on the right. Narrow layouts use an icon for Add
   Friend, and icons on the right for Blocked and Pending.
 
@@ -215,11 +214,12 @@ offline a ring, and mobile-only a phone.
   card 12 px round with a lighter head, the person's status dot on their
   avatar, no rules between rows, rows at least 83 px tall and a game's
   icon 24 px.
-- Requests: friend requests and message requests, a person's on one row
-  with Accept and Ignore (or Cancel for those sent) and their latest
-  message, which opens the conversation, with its time today on the clock
-  Settings choose, else its day; then those sent, and spam folded
-  away. The Requests row counts a person's two requests once.
+- Message Requests, from its row in the sidebar
+  (`crates/icebreak-rune-people/src/requests.rs`): its header has the tabs
+  Requests and Spam with how many each holds, over the same search and rows.
+  A row shows the latest message, which opens the conversation, with its time
+  today on the clock Settings choose, else its day, and Accept and Ignore. The
+  sidebar's row counts the requests, spam left out.
 - Add Friend's page, on the friends list, and its dialog, anywhere else
   one is asked for, send a request by username and say how it went (Send
   Friend Request, in the same box as the field on the page, "Sent {name} a

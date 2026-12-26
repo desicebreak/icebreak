@@ -2,69 +2,54 @@
 //! (Frequently Used, Favorites, server stickers, default packs), locked
 //! indicators for unavailable external stickers, and starring.
 
-use std::{collections::HashSet, sync::Arc};
+use std::sync::Arc;
 
 use icebreak_app_account::prelude::*;
-use icebreak_app_state::{Action, AppState, PickerAction, StickerPicture};
-use icebreak_rune_kit::{
-    icons,
-    look::{Look, type_},
-    pictures,
-    widgets::initials,
-    window::Window,
-};
+use icebreak_app_state::{Action, AppState, PickerAction};
+use icebreak_model::chat::Sticker;
+use icebreak_rune_kit::{icons, look::type_, pictures, widgets::initials, window::Window};
 use icebreak_text::i18n::tr;
-use rune::{Align, Color, El, col, row, text, text_input};
+use rune::{Align, Color, El, col, el, row, text, text_input};
 
 use super::{
     WindowPicker,
     grid::{self, Grid},
     placeholder_box,
-    sticker_cache::{self, StickerMeta, StickerSection},
+    rows::{self, Rows},
+    sticker_cache::{self, StickerItem, StickerMeta, StickerPlan, StickerSection},
     width::{list_width, spread},
 };
 
 const TILE: f32 = 96.0;
 const ROW_H: f32 = 108.0;
 
-pub fn wanted_pictures(state: &AppState, nitro: bool, limit: usize) -> Vec<String> {
-    let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for collection in state.stickers.listed(nitro) {
-        for (sticker, _) in collection.stickers {
-            if !sticker.picture.is_empty() && seen.insert(sticker.picture.as_str()) {
-                out.push(sticker.picture.clone());
-                if out.len() >= limit {
-                    return out;
-                }
-            }
-        }
-    }
-    out
+fn rows_of(w: &Window, plan: &StickerPlan, columns: usize) -> Rows {
+    Rows::new(
+        columns,
+        plan.sections
+            .iter()
+            .map(|section| rows::unfolded(w, &section.name, section.items.len())),
+    )
 }
 
-pub(super) fn matches_shown(
-    state: &AppState,
-    nitro: bool,
-    limit: usize,
-    current: &[String],
-) -> bool {
-    let mut seen = HashSet::new();
-    let mut idx = 0;
-    for collection in state.stickers.listed(nitro) {
-        for (sticker, _) in collection.stickers {
-            if !sticker.picture.is_empty() && seen.insert(sticker.picture.as_str()) {
-                if current.get(idx).map(String::as_str) != Some(sticker.picture.as_str()) {
-                    return false;
-                }
-                idx += 1;
-                if idx >= limit {
-                    return idx == current.len();
-                }
-            }
-        }
-    }
-    idx == current.len()
+/// The pictures of the stickers on screen and near it, and those the rail
+/// shows, once for each place the list is at.
+pub(super) fn near(w: &mut Window) -> Option<Vec<String>> {
+    let plan = sticker_cache::get_or_build(w, w.client.app.discord_nitro());
+    let (columns, _) = spread(list_width(w), TILE, 12.);
+    rows::to_ask(w, plan.stamp, columns).then(|| {
+        let rows = rows_of(w, &plan, columns);
+        let tiles = rows.near(&w.picker.rows).flat_map(|(nth, first)| {
+            let items = plan.sections[nth].items.iter();
+            items.skip(first).take(columns)
+        });
+        let covers = plan.sections.iter();
+        rows::once(
+            tiles
+                .map(|item| item.sticker.picture.as_str())
+                .chain(covers.filter_map(|section| section.cover_picture.as_deref())),
+        )
+    })
 }
 
 pub fn view(w: &Window) -> (El, El) {
@@ -85,7 +70,7 @@ pub fn view(w: &Window) -> (El, El) {
     let plan = sticker_cache::get_or_build(w, nitro);
     let mut sections = col().w_full().grow(1.).min_h(0.);
     if let Some(err) = &state.stickers.error {
-        sections = sections.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        sections = sections.child(icebreak_rune_kit::form::error(look, err));
     }
     if state.stickers.loading && plan.sections.is_empty() {
         return (
@@ -107,67 +92,39 @@ pub fn view(w: &Window) -> (El, El) {
     let (columns, gap) = spread(list_width(w), TILE, 12.);
 
     let mut groups = Grid::new(w);
-    let mut starts = Vec::with_capacity(plan.sections.len());
-    let mut count = 0usize;
-    for section in &plan.sections {
+    let rows = Arc::new(rows_of(w, &plan, columns));
+    for (nth, section) in plan.sections.iter().enumerate() {
         let face = section_face(w, section, grid::RAIL, groups.ink(w));
-        groups = groups.shortcut(
-            w,
-            &section.name,
-            face,
-            format!("picker/sticker-row/{count}"),
-        );
-        starts.push(count);
-        count += 1;
-        if !grid::folded(w, &section.name) {
-            count += section.items.len().div_ceil(columns);
-        }
+        let key = format!("picker/sticker-row/{}", rows.start(nth));
+        groups = groups.shortcut(w, &section.name, face, key);
     }
-    if count > 0 {
-        let starts = Arc::new(starts);
-        let row_starts = Arc::clone(&starts);
+    if rows.count > 0 {
+        let row_of = Arc::clone(&rows);
         let row_plan = Arc::clone(&plan);
         let body = col()
             .key("picker/sticker-rows")
             .w_full()
             .growth(rune::GrowthSpec::default())
             .virtual_rows(
-                count,
+                rows.count,
                 ROW_H,
                 |_: &Window, index| format!("picker/sticker-row/{index}").into(),
                 move |w: &Window, index| {
-                    let nth = row_starts.partition_point(|&start| start <= index) - 1;
-                    let start = row_starts[nth];
+                    let (nth, first) = row_of.at(index);
                     let section = &row_plan.sections[nth];
-                    if start == index {
+                    let Some(offset) = first else {
                         let face = section_face(w, section, grid::HEAD, w.look.text);
                         return row().w_full().child(grid::heading(w, &section.name, face));
-                    }
-                    let state = w.client.state();
-                    let offset = (index - start - 1) * columns;
+                    };
+                    let moves = w.picker.rows.contains(&index);
                     let mut line = row().w_full().h(ROW_H).gap(gap);
                     for item in section.items.iter().skip(offset).take(columns) {
-                        let pic = sticker_picture(state, &item.sticker.picture);
-                        let tile = sticker_tile(
-                            &w.look,
-                            &item.sticker.id,
-                            &item.sticker.name,
-                            item.usable,
-                            item.is_fav,
-                            pic,
-                        );
-                        line = line.child(tile);
+                        line = line.child(sticker_tile(w, item, moves));
                     }
                     line
                 },
             )
-            .on_visible_rows(move |w: &mut Window, range| {
-                let nth = starts.partition_point(|&start| start <= range.start);
-                let section = (!range.is_empty()).then(|| nth.saturating_sub(1));
-                let changed = w.picker.row_section != section;
-                w.picker.row_section = section;
-                changed
-            });
+            .on_visible_rows(move |w: &mut Window, range| rows::seen(w, &rows, range));
         groups = groups.append(body);
     }
 
@@ -196,7 +153,7 @@ fn section_face(w: &Window, section: &StickerSection, size: f32, ink: Color) -> 
             .and_then(|server| w.icon(server.icon.as_deref(), size, size / 2.))
             .or_else(|| {
                 let pic = section.cover_picture.as_deref()?;
-                sticker_picture(state, pic).map(|img| img.size(size, size).radius(size / 5.))
+                sticker_picture(state, pic, true).map(|img| img.size(size, size).radius(size / 5.))
             })
             .unwrap_or_else(|| initials(&w.look, &section.name, size)),
     }
@@ -211,37 +168,36 @@ fn sticker_preview(w: &Window, meta: &StickerMeta) -> El {
         .as_deref()
         .and_then(|sid| state.servers.iter().find(|known| known.id == sid))
         .and_then(|known| w.icon(known.icon.as_deref(), 32., 8.));
-    let image = sticker_picture(state, &meta.sticker.picture);
+    let image = sticker_picture(state, &meta.sticker.picture, true);
     grid::preview(w, image, &meta.sticker.name, meta.origin.as_deref(), badge)
 }
 
-fn sticker_picture(state: &AppState, url: &str) -> Option<El> {
-    match state.stickers.pictures.get(url) {
-        Some(StickerPicture::Shown(picture)) => {
-            pictures::image_as(picture, pictures::Kind::Sticker)
-        }
-        _ => None,
-    }
+fn sticker_picture(state: &AppState, url: &str, moves: bool) -> Option<El> {
+    pictures::image_or_still(state.pictures.get(url)?, pictures::Kind::Sticker, moves)
 }
 
-fn sticker_tile(
-    look: &Look,
-    id: &str,
-    name: &str,
-    usable: bool,
-    is_fav: bool,
-    pic: Option<El>,
-) -> El {
-    let send_id = id.to_owned();
-    let fav_id = id.to_owned();
+/// A sticker's tile, whose picture `moves` while it's on screen.
+fn sticker_tile(w: &Window, item: &StickerItem, moves: bool) -> El {
+    let look = &w.look;
+    let Sticker {
+        id, name, picture, ..
+    } = &item.sticker;
+    let usable = item.usable;
+    let send_id = id.clone();
+    let fav_id = id.clone();
     let label = if usable {
         name.to_owned()
     } else {
         format!("🔒 {name}")
     };
-    let preview = match pic {
+    let preview = match sticker_picture(w.client.state(), picture, moves) {
         Some(img) => img.size(TILE, TILE).radius(6.0).label(name),
-        None => placeholder_box(look, &label, TILE, TILE),
+        // Its name stands in for a picture that can't be had, not for one on
+        // its way.
+        None if w.client.app.absent_pictures.contains(picture) => {
+            placeholder_box(look, &label, TILE, TILE)
+        }
+        None => el().size(TILE, TILE),
     };
     let mut click = col()
         .key(format!("picker/sticker/item/{id}"))
@@ -265,13 +221,13 @@ fn sticker_tile(
     col()
         .size(TILE, TILE)
         .hover_group()
-        .on_hover_change(grid::describe(id.to_owned()))
+        .on_hover_change(grid::describe(id.clone()))
         .child(click)
         .child(
             grid::favorite(
                 look,
                 format!("picker/sticker/star/{id}"),
-                is_fav,
+                item.is_fav,
                 move |w| {
                     w.dispatch(Action::Picker(PickerAction::FavoriteSticker(
                         fav_id.clone(),

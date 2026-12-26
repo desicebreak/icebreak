@@ -27,9 +27,10 @@ pub use channels::{
     ForumInfo, LayoutEntry, LayoutKind, ListFollow, ReadMarks, ThreadRights,
 };
 pub use discovery::{
-    DiscordEmojis, DiscoverableServer, DiscoveryPage, FavoriteGif, Gif, GifCategory, InvitePreview,
-    JoinedServer, MOST_FAVORITE_STICKERS, PlaceUses, STICKER_TILE_SIZE, ServerPreview,
-    ServerStickers, Sticker, StickerCollection, TagServer, TagServerAnswer,
+    DiscordEmojis, DiscoverableServer, DiscoveryPage, FavoriteGif, GIF_CARD, GIF_TILE, Gif,
+    GifCategory, HOLDS_EXPRESSIONS, InvitePreview, JoinedServer, MOST_FAVORITE_STICKERS, PlaceUses,
+    STICKER_TILE_SIZE, ServerPreview, ServerStickers, Sticker, StickerCollection, TagServer,
+    TagServerAnswer,
 };
 pub use embeds::{
     Beside, ButtonStyle, Card, CardButton, CardOption, CardRow, Embed, EmbedField, ForwardOrigin,
@@ -84,6 +85,9 @@ pub use uploads::{OutgoingFile, Refusal, Staged, file_size, share_list, share_sl
 pub const MAX_MESSAGE_BYTES: usize = 16_000;
 /// Larger downloads only get a file card, never an inline preview.
 pub const MAX_PREVIEW_DOWNLOAD_BYTES: usize = 20 * 1024 * 1024;
+/// The largest picture the viewer downloads: a GIF at its size there can be
+/// many times its preview.
+pub const MAX_VIEW_DOWNLOAD_BYTES: usize = 128 * 1024 * 1024;
 pub const PREVIEW_WIDTH: u32 = 550;
 pub const PREVIEW_HEIGHT: u32 = 400;
 /// The pictures a pinned message's or a search result's card shows at

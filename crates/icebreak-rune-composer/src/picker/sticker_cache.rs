@@ -30,6 +30,7 @@ pub(super) struct StickerMeta {
 }
 
 pub(super) struct StickerPlan {
+    pub stamp: u64,
     pub sections: Vec<StickerSection>,
     pub by_id: HashMap<String, StickerMeta>,
     pub first: Option<String>,
@@ -221,6 +222,7 @@ fn build_plan(w: &Window, nitro: bool) -> StickerPlan {
         });
     }
     StickerPlan {
+        stamp: super::rows::stamp(),
         sections,
         by_id,
         first,

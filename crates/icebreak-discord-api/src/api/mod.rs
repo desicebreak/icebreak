@@ -269,6 +269,12 @@ impl Refused {
         self.0 == StatusCode::TOO_MANY_REQUESTS
     }
 
+    /// Whether the address may not be asked for, as once its signature ran
+    /// out.
+    pub fn forbidden(&self) -> bool {
+        self.0 == StatusCode::FORBIDDEN
+    }
+
     /// Whether the file isn't there any more.
     pub fn gone(&self) -> bool {
         matches!(self.0, StatusCode::NOT_FOUND | StatusCode::GONE)

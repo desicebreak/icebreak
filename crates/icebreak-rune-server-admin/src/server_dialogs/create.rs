@@ -13,7 +13,7 @@ use icebreak_rune_kit::{
     look::type_,
     pictures::image_fit,
     pump::DialogIcon,
-    widgets::{Kind, button, initials, small_button},
+    widgets::{Kind, button, server_corner, server_letters, small_button, typed_first},
     window::Window,
 };
 
@@ -24,8 +24,8 @@ pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
         .icon
         .as_ref()
         .and_then(|picked| image_fit(&picked.preview, SurfaceFit::Fill))
-        .map(|picture| picture.size(72.0, 72.0).radius(36.0))
-        .unwrap_or_else(|| initials(look, &dialog.name, 72.0));
+        .map(|picture| picture.size(72.0, 72.0).radius(server_corner(72.0)))
+        .unwrap_or_else(|| server_letters(look, &dialog.name, 72.0));
     let mut icon_actions = row().gap(8.0).items_center();
     icon_actions = icon_actions.child(small_button(
         look,
@@ -66,19 +66,22 @@ pub fn create_modal(w: &Window, dialog: &CreateServerDialog) -> El {
             .child(el().size(72.0, 72.0).child(icon))
             .child(icon_actions),
         form::heading(look, tr("SERVER NAME")),
-        text_input(&w.servers_ui.create_name, type_::ROW)
-            .key("server/create-name")
-            .label(tr("SERVER NAME"))
-            .placeholder(tr("Server name"), look.faint)
-            .align_y(Align::Center)
-            .color(look.text)
-            .w_full()
-            .h(40.0)
-            .px(12.0)
-            .radius(6.0)
-            .fill(look.field)
-            .on_edit(|w: &mut Window| &mut w.servers_ui.create_name)
-            .on_submit(|w: &mut Window, _| create(w)),
+        typed_first(
+            w,
+            text_input(&w.servers_ui.create_name, type_::ROW)
+                .key("server/create-name")
+                .label(tr("SERVER NAME"))
+                .placeholder(tr("Server name"), look.faint)
+                .align_y(Align::Center)
+                .color(look.text)
+                .w_full()
+                .h(40.0)
+                .px(12.0)
+                .radius(6.0)
+                .fill(look.field)
+                .on_edit(|w: &mut Window| &mut w.servers_ui.create_name)
+                .on_submit(|w: &mut Window, _| create(w)),
+        ),
     ];
     if dialog.reading_icon {
         body.push(form::note(look, tr("Reading picture...")));

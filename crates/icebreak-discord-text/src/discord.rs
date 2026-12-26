@@ -43,6 +43,7 @@ mod index;
 mod links;
 pub use icebreak_discord_proto::ready::allowed as permissions;
 mod pictures;
+mod prefetch;
 mod rooms;
 mod turns;
 mod view;
@@ -56,6 +57,7 @@ use index::{in_voice, voice_person};
 pub use links::{emoji_markup, emoji_picture, invite_codes, status_parts};
 use permissions::allowed;
 pub(crate) use pictures::{Pictures, read_kept};
+use prefetch::Prefetch;
 use rooms::{dm_room, server_rooms};
 use turns::{Backoff, Turn, Turns, locked};
 pub use view::Views;
@@ -108,6 +110,11 @@ const COLLECTIBLE_SIZE: (u32, u32) = (448, 160);
 const FRAME_SIZE: (u32, u32) = (460, 1600);
 /// The most a profile badge's icon is decoded at: twice the 20px it shows at.
 const BADGE_SIZE: u32 = 40;
+/// A sticker on the picker's tile.
+const STICKER_SIZE: (u32, u32) = (
+    icebreak_discord_proto::stickers::TILE_SIZE,
+    icebreak_discord_proto::stickers::TILE_SIZE,
+);
 /// The most a profile effect's picture is decoded at: Discord's are 450 by 880
 /// pixels, and cover a card of 340 pixels or so.
 const EFFECT_SIZE: (u32, u32) = (340, 680);

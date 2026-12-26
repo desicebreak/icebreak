@@ -32,7 +32,8 @@ which joins or leaves it where the core says it may
 
 ## Threads
 
-A thread opens beside its channel, 420 px wide. It opens: from a
+A thread opens beside its channel, 28 % of the window wide, from 380 to
+640 px. It opens: from a
 message's thread card, View Thread in its menu, or a listed thread opened
 with Shift. The card sits last under its message, after the reactions, as
 Discord's client puts it, as wide as its two lines up to 480 px: the
@@ -58,8 +59,12 @@ Saving changes to a post in the forum's search results refreshes that
 search. Deleting a post also drops its card from loaded archive pages.
 A thread's messages are drawn as the channel's timeline's rows are, so a message's look, menu, hover bar (two quick
 reactions here), spoilers and selection work the same on either side;
-selecting stays on one side. It loads earlier messages as its top comes
-into view, tells the core which of its messages show, and its composer has its own draft, reply bar, files and Send.
+selecting stays on one side. The start of its history says who started the
+thread. It loads earlier messages as its top comes
+into view, tells the core which of its messages show, and its composer has its own draft, reply bar, files, emoji button and Send.
+Reply in the thread's message menu writes there, and files pasted go to
+whichever composer has the keys. Closing the panel, as closing the search
+or the pins, gives the keys back to the channel's composer.
 Closing it, or the core letting go of it, drops its rows.
 
 Keys nothing took go on the end of the

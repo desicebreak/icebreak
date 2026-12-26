@@ -7,7 +7,7 @@ use icebreak_text::i18n::{fill, tr};
 use rune::{El, col, row, text};
 
 use icebreak_rune_kit::times::WindowTimes;
-use icebreak_rune_kit::{icons, look::type_, widgets::Kind, window::Window};
+use icebreak_rune_kit::{found, icons, look::type_, widgets::Kind, window::Window};
 
 pub fn body(w: &Window) -> El {
     let look = &w.look;
@@ -36,8 +36,9 @@ pub fn body(w: &Window) -> El {
                 )),
         );
     }
+    let places = found::Places::of(w.client.state());
     for entry in saved.list.iter() {
-        list = list.child(card(w, entry));
+        list = list.child(card(w, &places, entry));
     }
     list
 }
@@ -55,22 +56,9 @@ fn due(w: &Window, due_ms: u64) -> (String, bool) {
     (fill(words, &[&when]), overdue)
 }
 
-fn card(w: &Window, saved: &SavedMessage) -> El {
+fn card(w: &Window, places: &found::Places<'_>, saved: &SavedMessage) -> El {
     let look = &w.look;
     let item = saved.item.clone();
-    let place = w
-        .client
-        .state()
-        .rooms
-        .iter()
-        .find(|room| room.id == saved.room)
-        .map(|room| {
-            if room.direct {
-                room.name.clone()
-            } else {
-                format!("#{}", room.name)
-            }
-        });
     let author = match &saved.message {
         Some(message) => message.author.clone(),
         None => tr("Deleted message").to_owned(),
@@ -86,27 +74,18 @@ fn card(w: &Window, saved: &SavedMessage) -> El {
     let mut words = col()
         .grow(1.0)
         .min_w(0.0)
-        .gap(4.0)
-        .child(
-            row()
-                .w_full()
-                .gap(6.0)
-                .child(
-                    text(author.clone())
-                        .font(type_::HEADING)
-                        .color(look.text)
-                        .truncate(),
-                )
-                .children(
-                    place.map(|place| text(place).font(type_::SMALL).color(look.muted).truncate()),
-                ),
-        )
-        .children(saved.message.as_ref().map(|message| {
-            text(message.body.clone())
-                .font(type_::ROW)
-                .color(look.secondary)
-                .wrap()
-        }));
+        .gap(8.0)
+        .children(places.heading(w, &saved.room))
+        .child(match &saved.message {
+            Some(message) => found::message(
+                w,
+                format!("inbox/saved/{}/body", saved.item),
+                &saved.room,
+                message,
+                None,
+            ),
+            None => text(author.clone()).font(type_::ROW).color(look.muted),
+        });
     if let Some(due_ms) = saved.due_ms {
         let (when, overdue) = due(w, due_ms);
         words = words.child(text(when).font(type_::SMALL).color(if overdue {

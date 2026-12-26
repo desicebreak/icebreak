@@ -158,7 +158,7 @@ fn status_option(w: &Window, status: AccountPresence, name: &str, note: &str, on
 }
 
 /// The popover's top: the banner (its picture, else its colour), the
-/// avatar over it, and the name.
+/// avatar over it, and the name with the username, tag and badges.
 fn header(w: &Window) -> El {
     let look = &w.look;
     let state = w.client.state();
@@ -193,13 +193,10 @@ fn header(w: &Window) -> El {
                 .child(el().h(0.0).child(el().absolute(0.0, -32.0).child(face)))
                 .child(el().h(36.0)),
         )
-        .child(
-            col()
-                .w_full()
-                .px(16.0)
-                .pt(8.0)
-                .child(text(name).font(type_::TITLE).color(look.text).truncate()),
-        )
+        .child(col().w_full().px(16.0).pt(8.0).child(match profile {
+            Some(profile) => crate::profile_head::names(w, profile, false),
+            None => text(name).font(type_::TITLE).color(look.text).truncate(),
+        }))
 }
 
 /// How long a game has run, in Discord's words.
@@ -402,6 +399,7 @@ pub fn popover(w: &Window) -> El {
         .w(POPOVER)
         .max_h(620.0)
         .radius(8.0)
+        .clip_rounded(8.0)
         .fill(look.sidebar)
         .border(1.0, look.line)
         .child(

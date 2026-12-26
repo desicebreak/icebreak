@@ -32,11 +32,12 @@ fn the_preview_lists_and_chooses_real_devices_across_calls() {
     assert_eq!(app.state.voice.cameras.len(), 2);
     assert_eq!(app.state.voice.camera.as_deref(), Some("camera-b"));
     app.preview_devices(Err("No sound server.".into()));
-    assert_eq!(app.state.voice.error.as_deref(), Some("No sound server."));
+    assert_eq!(app.state.voice.error, None, "the lists say it");
+    assert_eq!(app.state.voice.microphones.len(), 2);
     // A signed-in session lists devices in its voice worker instead.
     app.dispatch(Action::Logout);
     app.preview_devices(Ok(Devices::default()));
-    assert!(app.state.voice.error.is_none());
+    assert!(app.state.voice.microphones.is_empty());
 }
 
 #[test]

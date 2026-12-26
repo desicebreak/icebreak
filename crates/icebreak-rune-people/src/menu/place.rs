@@ -26,7 +26,7 @@ use super::{
     },
     person,
 };
-use icebreak_rune_kit::window::Window;
+use icebreak_rune_kit::{category_folds::WindowCategoryFolds, window::Window};
 use icebreak_rune_plugins_ui::look::PlaceKind;
 
 #[allow(
@@ -37,6 +37,10 @@ pub trait WindowMenuPlace {
     /// Opens the menu of the place `id` at `at`: the server's header menu
     /// when `header`.
     fn open_place_menu(&mut self, id: &str, at: (f32, f32), header: bool);
+    /// The open server's menu, dropped down from the `control` its name is
+    /// over the channels: Discord's header choices, or on a network without
+    /// them the server's own menu.
+    fn open_server_menu(&mut self, id: &str, control: &'static str);
     /// A thread's header's More: its menu without Mark as read, with Open
     /// in full view while it's in the side panel, and Search and Pins where
     /// its history may be read.
@@ -62,6 +66,14 @@ impl WindowMenuPlace for Window {
             core.menu_choices(id)
         };
         self.place_menu(id, at, header, choices);
+    }
+
+    fn open_server_menu(&mut self, id: &str, control: &'static str) {
+        let header = !self.client.app.header_choices(id).is_empty();
+        self.open_place_menu(id, (0.0, 0.0), header);
+        if let Some(menu) = self.areas.menus.menu.as_mut() {
+            menu.under = Some(control);
+        }
     }
 
     fn open_thread_more(&mut self, room: &str, at: (f32, f32)) {
@@ -112,7 +124,7 @@ impl WindowMenuPlace for Window {
         let mut unread = !folder || state.folder_unread(id);
         if !header
             && !state.preview
-            && (server || state.rooms.iter().any(|room| room.id == id))
+            && (server || category || state.rooms.iter().any(|room| room.id == id))
             && !choices.contains(&MenuChoice::MarkRead)
         {
             choices.insert(0, MenuChoice::MarkRead);
@@ -255,6 +267,39 @@ impl WindowMenuPlace for Window {
                 row
             })
             .collect();
+        if category {
+            // After Mark as Read, as in Discord's menu.
+            let at = usize::from(
+                rows.first()
+                    .is_some_and(|row| row.act == Act::Place(MenuChoice::MarkRead)),
+            );
+            let folds = [
+                (
+                    Act::FoldCategory,
+                    tr("Collapse Category"),
+                    state.folded_categories.contains(id),
+                ),
+                (
+                    Act::FoldCategories,
+                    tr("Collapse All Categories"),
+                    self.categories_folded(),
+                ),
+            ];
+            rows.splice(
+                at..at,
+                folds
+                    .into_iter()
+                    .enumerate()
+                    .map(|(index, (act, text, on))| Row {
+                        separated: index == 0 && at > 0,
+                        check: Check::Box(on),
+                        ..Row::plain(act, text)
+                    }),
+            );
+            if let Some(next) = rows.get_mut(at + 2) {
+                next.separated = true;
+            }
+        }
         if state.servers.iter().any(|server| {
             server.id == id && server.icon.as_ref().is_some_and(|icon| !icon.is_empty())
         }) {

@@ -182,6 +182,7 @@ impl DiscordLinking for Application {
             .retain(|room, _| Network::of(room) != Network::Discord);
         {
             self.emoji_prefetched.clear();
+            self.warm_pictures.clear();
             self.emoji_cache_current = false;
         }
         self.state.discord_mut().forget();
@@ -196,6 +197,7 @@ impl DiscordLinking for Application {
         self.forget_activity_links();
         self.state.person_dialog = None;
         self.state.server_privacy = None;
+        self.state.folder_dialog = None;
         self.state.server_settings = None;
         self.state.channel_settings = None;
         self.state.browse = None;

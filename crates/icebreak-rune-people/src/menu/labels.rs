@@ -63,6 +63,7 @@ pub fn label(choice: MenuChoice) -> &'static str {
             tr("Notification Settings")
         }
         MenuChoice::ServerPrivacy => tr("Privacy Settings"),
+        MenuChoice::FolderSettings => tr("Folder Settings"),
         MenuChoice::MuteFolder => tr("Mute Folder"),
         MenuChoice::UnmuteFolder => tr("Unmute Folder"),
         MenuChoice::ShowAllChannels => tr("Show All Channels"),
@@ -161,6 +162,7 @@ pub fn group_of(choice: MenuChoice) -> u8 {
         | C::Ban => 5,
         C::TransferOwnership | C::RemoveFromGroup | C::TransferGroupOwnership => 9,
         C::ServerSettings
+        | C::FolderSettings
         | C::EditServerProfile
         | C::CreateChannel
         | C::CreateCategory

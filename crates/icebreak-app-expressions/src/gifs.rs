@@ -1,13 +1,15 @@
 //! The GIF picker, as Discord's client has it beside the emoji: a home of
 //! trending terms, a search, the trending GIFs and the account's favourites.
 //! A click sends a GIF's page as a message; Shift puts it in the composer.
-//! The picker keeps pictures only for the GIFs on screen, or about to be,
-//! and none once it closes. A picture whose tile grows, as the picker widens,
-//! is fetched again larger, the smaller one showing until it comes.
+//! The favourites' pictures and the home's are held from the start, all of
+//! them, so that none is seen loading; a phone, and a search's results, keep
+//! only those on screen or about to be, and none once the picker closes. A
+//! picture whose tile grows is fetched again larger, the smaller one showing
+//! until it comes.
 
 use crate::prelude::*;
 use crate::*;
-use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
+use icebreak_model::chat::{FavoriteGif, GIF_CARD, GIF_TILE, Gif, GifCategory, HOLDS_EXPRESSIONS};
 use icebreak_protocol::chat::SendOptions;
 
 #[doc(hidden)]
@@ -20,7 +22,7 @@ pub trait GifsActions {
     /// Asks for the favourites once, as opening the picker or pointing at a
     /// GIF's star does first.
     fn load_favorite_gifs(&mut self) -> Vec<Effect>;
-    /// Closes the picker, letting go of its pictures.
+    /// Closes the picker, letting go of the pictures it doesn't hold.
     fn close_gifs(&mut self) -> Vec<Effect>;
     /// The search field changed, after a pause in typing: search for it,
     /// or in Favorites filter them.
@@ -29,6 +31,9 @@ pub trait GifsActions {
     fn show_gifs(&mut self, view: GifView) -> Vec<Effect>;
     /// A trending term's tile: search for it at once.
     fn search_gif_category(&mut self, name: String) -> Vec<Effect>;
+    /// Searches for `query`, or asks for those trending, before the click
+    /// its card is about to get.
+    fn gifs_ahead(&mut self, query: Option<String>) -> Vec<Effect>;
     /// The pictures of the GIFs on screen or about to be, each with the size
     /// to decode it at; the rest are let go. `near_end` says the list is
     /// scrolled near its end, where a search suggests other terms.
@@ -56,11 +61,15 @@ trait GifsHelpers {
     /// Adds a GIF to the favourites or takes it out, keeping them all on
     /// Discord; before Discord's have come, once they do.
     fn star_gif(&mut self, gif: Gif) -> Vec<Effect>;
-    /// Fetches ahead what's cheap to keep of Discord's list of favourite GIFs,
-    /// on Discord's worker, keeping the cache to the list as it does. Nothing
-    /// is held: the files go to the disk, and a tile decodes one when it shows
-    /// it. The list kept on disk may be out of date, so it doesn't ask.
-    fn prefetch_favorites(&self) -> Option<Effect>;
+    /// Fetches ahead every GIF of Discord's list of favourites, the first the
+    /// picker shows first, on Discord's worker, keeping the cache to the list
+    /// as it does. The files go to the disk, and the picker holds each one's
+    /// first frame, but on a phone. The list kept on disk may be out of date,
+    /// so it doesn't ask.
+    fn prefetch_favorites(&mut self) -> Option<Effect>;
+    /// Lets go of the pictures but those of `near`, and of the favourites and
+    /// the home where they're held, and calls off those still loading.
+    fn let_go_of_gifs(&mut self, near: &HashSet<&str>);
 }
 
 impl GifsActions for Application {
@@ -93,6 +102,10 @@ impl GifsActions for Application {
             effects.extend(self.ask_gifs(asked));
         }
         effects.extend(self.load_favorite_gifs());
+        // Let go of while memory was short.
+        if HOLDS_EXPRESSIONS && self.state.gifs.favorites_fresh && !self.state.gifs.held {
+            effects.extend(self.prefetch_favorites());
+        }
         effects
     }
 
@@ -127,9 +140,7 @@ impl GifsActions for Application {
 
     fn close_gifs(&mut self) -> Vec<Effect> {
         self.state.gifs.open = false;
-        for (_, asked) in std::mem::take(&mut self.state.gifs.pictures) {
-            asked.cancel.send_replace(true);
-        }
+        self.let_go_of_gifs(&HashSet::new());
         vec![]
     }
 
@@ -181,18 +192,32 @@ impl GifsActions for Application {
         self.ask_gifs(Some(name))
     }
 
-    fn gifs_shown(&mut self, shown: Vec<(String, u32, u32)>, near_end: bool) -> Vec<Effect> {
-        let picker = &mut self.state.gifs;
-        if !picker.open {
+    fn gifs_ahead(&mut self, query: Option<String>) -> Vec<Effect> {
+        let picker = &self.state.gifs;
+        // Its results take the place of the last search's, which only the
+        // home doesn't show.
+        if !picker.open
+            || picker.view != GifView::Home
+            || (picker.results_for.as_ref() == Some(&query) && picker.error.is_none())
+        {
             return vec![];
         }
-        picker.pictures.retain(|url, asked| {
-            let keep = shown.iter().any(|(shown, _, _)| shown == url);
-            if !keep {
-                asked.cancel.send_replace(true);
-            }
-            keep
-        });
+        self.ask_gifs(query)
+    }
+
+    fn gifs_shown(&mut self, shown: Vec<(String, u32, u32)>, near_end: bool) -> Vec<Effect> {
+        if !self.state.gifs.open {
+            return vec![];
+        }
+        self.let_go_of_gifs(&shown.iter().map(|(url, _, _)| url.as_str()).collect());
+        let picker = &mut self.state.gifs;
+        let favorites: HashSet<&str> = self
+            .state
+            .favorite_gifs
+            .iter()
+            .flatten()
+            .map(|favorite| favorite.src.as_str())
+            .collect();
         let mut effects = vec![];
         for (url, width, height) in shown {
             if url.is_empty() {
@@ -221,12 +246,7 @@ impl GifsActions for Application {
                     picker.pictures.insert(url.clone(), asked);
                 }
             }
-            let favorite = self
-                .state
-                .favorite_gifs
-                .iter()
-                .flatten()
-                .any(|favorite| favorite.src == url);
+            let favorite = favorites.contains(url.as_str());
             effects.push(Effect::Backend(Command::Expressions(
                 ExpressionCommand::GifPicture {
                     url,
@@ -425,6 +445,19 @@ impl GifsActions for Application {
 
     fn gif_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>) {
         let Some(asked) = self.state.gifs.pictures.get_mut(&url) else {
+            // One to hold, which no tile asked for.
+            if let Some(picture) = picture.filter(|_| HOLDS_EXPRESSIONS) {
+                let favorites = self.state.favorite_gifs.iter().flatten();
+                let size = if favorites.into_iter().any(|gif| gif.src == url) {
+                    GIF_TILE
+                } else if self.state.gifs.home().any(|src| src == url) {
+                    GIF_CARD
+                } else {
+                    return;
+                };
+                let held = AskedPicture::held(picture, size);
+                self.state.gifs.pictures.insert(url, held);
+            }
             return;
         };
         match (picture, &asked.picture) {
@@ -468,24 +501,59 @@ impl GifsHelpers for Application {
             return self.load_favorite_gifs();
         }
         let favorites = self.state.favorite_gifs.clone().unwrap_or_default();
-        vec![Effect::Backend(Command::Expressions(
+        let mut effects = vec![Effect::Backend(Command::Expressions(
             ExpressionCommand::SetFavoriteGifs(favorites),
-        ))]
+        ))];
+        // A new favourite is kept as the rest are, not from the next start.
+        if add {
+            effects.extend(self.prefetch_favorites());
+        }
+        effects
     }
 
-    fn prefetch_favorites(&self) -> Option<Effect> {
+    fn prefetch_favorites(&mut self) -> Option<Effect> {
+        self.state.gifs.held = true;
+        let mut favorites: Vec<&FavoriteGif> = self.state.favorite_gifs.as_ref()?.iter().collect();
+        favorites.sort_by_key(|favorite| std::cmp::Reverse(favorite.order));
         let mut seen = HashSet::new();
-        let urls = self
-            .state
-            .favorite_gifs
-            .as_ref()?
-            .iter()
+        let urls: Vec<String> = favorites
+            .into_iter()
             .filter(|favorite| !favorite.src.is_empty() && seen.insert(favorite.src.as_str()))
             .map(|favorite| favorite.src.clone())
             .collect();
+        let pictures = &self.state.gifs.pictures;
+        let decode = urls
+            .iter()
+            .filter(|_| HOLDS_EXPRESSIONS)
+            .filter(|url| !pictures.get(*url).is_some_and(AskedPicture::shown))
+            .cloned()
+            .collect();
         Some(Effect::Backend(Command::Expressions(
-            ExpressionCommand::PrefetchFavorites(urls),
+            ExpressionCommand::PrefetchFavorites { urls, decode },
         )))
+    }
+
+    fn let_go_of_gifs(&mut self, near: &HashSet<&str>) {
+        let picker = &mut self.state.gifs;
+        let mut pictures = std::mem::take(&mut picker.pictures);
+        let held: HashSet<&str> = self
+            .state
+            .favorite_gifs
+            .iter()
+            .flatten()
+            .map(|favorite| favorite.src.as_str())
+            .chain(picker.home())
+            .filter(|_| HOLDS_EXPRESSIONS)
+            .collect();
+        pictures.retain(|url, asked| {
+            let keep =
+                near.contains(url.as_str()) || (asked.shown() && held.contains(url.as_str()));
+            if !keep {
+                asked.cancel.send_replace(true);
+            }
+            keep
+        });
+        self.state.gifs.pictures = pictures;
     }
 }
 

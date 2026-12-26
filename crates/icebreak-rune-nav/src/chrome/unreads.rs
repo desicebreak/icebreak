@@ -12,6 +12,7 @@ use rune::{El, col, el, row, text};
 
 use icebreak_rune_kit::chrome::modal;
 use icebreak_rune_kit::{
+    found,
     look::type_,
     widgets::{Kind, count_pill, small_button},
     window::Window,
@@ -299,14 +300,6 @@ fn messages(w: &Window, room: &ChatRoom) -> El {
     let mut out = col().w_full().gap(4.0);
     match state.unreads.get(&room.id) {
         Some(Some(Ok(page))) => {
-            if page.messages.is_empty() {
-                return out.child(
-                    text(tr("Its unread messages aren't here anymore."))
-                        .font(type_::SMALL)
-                        .color(look.muted)
-                        .wrap(),
-                );
-            }
             for msg in page.messages.iter().take(SHOWN) {
                 let room_id = room.id.clone();
                 let item = msg.item.clone();
@@ -321,17 +314,13 @@ fn messages(w: &Window, room: &ChatRoom) -> El {
                         .gap(2.0)
                         .radius(6.0)
                         .hover(look.hover)
-                        .child(
-                            text(msg.author.clone())
-                                .font(type_::SMALL)
-                                .color(look.secondary),
-                        )
-                        .child(
-                            text(msg.body.clone())
-                                .font(type_::ROW)
-                                .color(look.text)
-                                .wrap(),
-                        )
+                        .child(found::message(
+                            w,
+                            format!("inbox/msg/{}/{}/body", room.id, msg.item),
+                            &room.id,
+                            msg,
+                            None,
+                        ))
                         .on_press(move |w: &mut Window| {
                             w.dispatch(Action::JumpInRoom {
                                 room: room_id.clone(),
@@ -361,7 +350,7 @@ fn messages(w: &Window, room: &ChatRoom) -> El {
             }
             out
         }
-        Some(Some(Err(err))) => out.child(text(err.clone()).font(type_::SMALL).color(look.danger)),
+        Some(Some(Err(err))) => out.child(icebreak_rune_kit::form::error(look, err)),
         _ => out.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted)),
     }
 }
@@ -393,25 +382,22 @@ pub fn body(w: &Window) -> El {
             .child(header(w, block, folded));
         if !folded && !room.forum {
             card = card.child(messages(w, room));
+            // The first few are asked for as the tab opens, the rest as the
+            // list scrolls to them.
+            if !state.unreads.contains_key(&room.id) {
+                let id = room.id.clone();
+                card = card.on_visible(move |w: &mut Window, shows, _| {
+                    if shows {
+                        w.dispatch(Action::LoadUnreads(vec![id.clone()]));
+                    }
+                });
+            }
         }
         list = list.child(card);
-    }
-    let loading = blocks.iter().any(|block| {
-        !block.room.forum
-            && !w.areas.chrome.folded.contains(&block.room.id)
-            && !matches!(state.unreads.get(&block.room.id), Some(Some(_)))
-    });
-    if loading {
-        list = list.child(
-            text(tr("Loading more unreads..."))
-                .font(type_::SMALL)
-                .color(look.muted),
-        );
     }
     list
 }
 
-/// Marks every room the tab lists read, as Discord's Mark All as Read.
 /// Marks a room read, and keeps it out of the tab at once.
 fn mark_read(w: &mut Window, room: &str) {
     let last = w
@@ -427,6 +413,7 @@ fn mark_read(w: &mut Window, room: &str) {
     }
 }
 
+/// Marks every room the tab lists read, as Discord's Mark All as Read.
 fn mark_all(w: &mut Window) {
     let rooms: Vec<String> = blocks(w).iter().map(|b| b.room.id.clone()).collect();
     for room in rooms {

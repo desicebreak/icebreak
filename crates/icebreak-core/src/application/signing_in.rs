@@ -64,7 +64,7 @@ impl SigningIn for Application {
         }
         if answers.answers.iter().any(|(_, answer)| answer.is_empty()) {
             if flow.kind(answers.answers[0].0).is_some() {
-                self.state.notice = Some("Fill in every field to sign in.".into());
+                self.state.show_error("Fill in every field to sign in.");
             }
             return vec![];
         }

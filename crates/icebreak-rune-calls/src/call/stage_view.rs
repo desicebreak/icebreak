@@ -64,7 +64,11 @@ pub fn panel(w: &Window) -> El {
         .pt(12.0)
         .px(16.0);
     if !(hint && w.prefs.hide_voice_hint()) {
-        let mut said = text(description).font(type_::ROW).color(look.muted).wrap();
+        let mut said = text(description)
+            .font(type_::ROW)
+            .color(look.muted)
+            .align(rune::Align::Center)
+            .wrap();
         // On a phone it's wider than the window unless it may give way.
         if compact {
             said = said.shrink().min_w(0.0);
@@ -113,11 +117,7 @@ pub fn panel(w: &Window) -> El {
         .child(words)
         .child(middle)
         .child(line(look))
-        .child(if compact {
-            super::stage_compact::controls(w)
-        } else {
-            super::stage_controls::controls(w)
-        })
+        .child(super::stage_controls::controls(w))
 }
 
 /// A voice channel this account isn't in: what it is, and a way to join.
@@ -146,6 +146,7 @@ fn join_view(w: &Window, room: &ChatRoom) -> El {
             text(stage::description(w))
                 .font(type_::ROW)
                 .color(look.secondary)
+                .align(rune::Align::Center)
                 .wrap(),
         );
     if !(state.preview || room.call_encrypted()) {
@@ -155,6 +156,7 @@ fn join_view(w: &Window, room: &ChatRoom) -> El {
             ))
             .font(type_::ROW)
             .color(look.accent)
+            .align(rune::Align::Center)
             .wrap(),
         );
     }

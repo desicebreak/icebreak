@@ -27,7 +27,7 @@ const SIDE: f32 = 24.0;
 /// The card's margin from the window's edges.
 const MARGIN: f32 = 40.0;
 /// From the line under the page's head to the first title's row.
-const TOP: f32 = 64.0;
+const TOP: f32 = 32.0;
 
 /// The sidebar's ground and padding, down which its parts stack.
 pub fn sidebar(w: &Window) -> El {
@@ -69,6 +69,8 @@ pub fn nav_row(
     danger: bool,
 ) -> El {
     let look = &w.look;
+    // A phone shows the list on its own, with no page of it open.
+    let active = active && !w.compact();
     let ink = if danger {
         look.danger
     } else if active {
@@ -323,13 +325,15 @@ pub fn card(w: &Window, key: &str, nav: El, right: El) -> El {
         .h((layout.height - 2.0 * MARGIN).max(0.0))
         .border(1.0, look.line)
         .radius(12.0)
+        .clip_rounded(12.0)
         .fill(look.chat)
         .child(nav)
         .child(el().w(1.).h_full().fill(look.line))
         .child(right)
 }
 
-/// `card` over the dimmed window, under the title bar's band.
+/// `card` over the dimmed window, under the title bar's band. It takes the
+/// pointer, which would otherwise reach what it covers.
 pub fn backdrop(w: &Window, key: &str, card: El) -> El {
     col()
         .key(key.to_owned())
@@ -339,6 +343,7 @@ pub fn backdrop(w: &Window, key: &str, card: El) -> El {
         .fill(w.look.rail.alpha(0.75))
         .pb(w.areas.titlebar.height.get())
         .center()
+        .on_press(|_: &mut Window| {})
         .child(card)
 }
 

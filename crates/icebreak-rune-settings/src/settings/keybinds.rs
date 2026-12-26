@@ -14,7 +14,7 @@ use rune::{El, col, row, text};
 use super::{form, toggle_row};
 use crate::keybinds::Target;
 use icebreak_rune_kit::{
-    look::type_,
+    look::{Look, type_},
     segments::{self, Segment},
     widgets::{Kind, small_button},
     window::Window,
@@ -132,13 +132,13 @@ pub(super) fn keybinds_page(w: &Window) -> El {
             .items_center()
             .child(
                 text(tr("Custom keybinds"))
-                    .font(type_::HEADING)
-                    .color(look.muted)
+                    .font(type_::CARD)
+                    .color(look.text)
                     .grow(1.0),
             )
             .child(add),
     );
-    custom = custom.child(form::note(w, note));
+    custom = custom.child(form::note_flush(w, note));
     let mut bindings = w
         .prefs
         .voice
@@ -147,7 +147,7 @@ pub(super) fn keybinds_page(w: &Window) -> El {
         .filter(|b| b.plugin.is_none())
         .peekable();
     if bindings.peek().is_none() {
-        custom = custom.child(form::note(
+        custom = custom.child(form::note_flush(
             w,
             tr("You haven't added any custom keybinds yet."),
         ));
@@ -177,27 +177,29 @@ pub(super) fn keybinds_page(w: &Window) -> El {
     page
 }
 
-/// A shortcut's row: its name and its keys as keycaps.
+/// A shortcut's row: its name and its keys as keycaps, with a plain word
+/// between keys that do the same.
 fn shortcut(w: &Window, label: &str, keys: &str) -> El {
     let look = &w.look;
+    let word = |word: &str| {
+        text(word.to_owned())
+            .font(type_::SMALL)
+            .color(look.muted)
+            .px(2.0)
+    };
     let mut caps = row().gap(4.0).items_center();
-    for key in keys.split(" + ") {
-        let cap = match key {
-            "Up" => "↑".to_owned(),
-            "Down" => "↓".to_owned(),
-            "Left" => "←".to_owned(),
-            "Right" => "→".to_owned(),
-            _ => key.to_uppercase(),
-        };
-        caps = caps.child(
-            text(cap)
-                .font(type_::SMALL)
-                .color(look.secondary)
-                .px(6.0)
-                .py(3.0)
-                .radius(3.0)
-                .fill(look.chat),
-        );
+    for (at, keys) in keys.split(" or ").enumerate() {
+        if at > 0 {
+            caps = caps.child(word(tr("or")));
+        }
+        for pressed in keys.split(" + ") {
+            for (at, key) in pressed.split(" / ").enumerate() {
+                if at > 0 {
+                    caps = caps.child(word("/"));
+                }
+                caps = caps.child(keycap(look, key));
+            }
+        }
     }
     row()
         .w_full()
@@ -281,4 +283,23 @@ fn binding_card(w: &Window, binding: &Binding) -> El {
                 w.watch_keybinds();
             },
         ))
+}
+
+fn keycap(look: &Look, key: &str) -> El {
+    let cap = match key {
+        "Up" => "↑".to_owned(),
+        "Down" => "↓".to_owned(),
+        "Left" => "←".to_owned(),
+        "Right" => "→".to_owned(),
+        _ => key.to_uppercase(),
+    };
+    row()
+        .h(22.0)
+        .min_w(22.0)
+        .px(6.0)
+        .center()
+        .radius(4.0)
+        .fill(look.raised)
+        .border(1.0, look.line)
+        .child(text(cap).font(type_::SMALL).color(look.text))
 }

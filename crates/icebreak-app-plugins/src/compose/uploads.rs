@@ -85,7 +85,7 @@ impl PluginsComposeUploads for Application {
             return vec![];
         };
         if let Some(reason) = blocked {
-            self.state.notice = Some(reason);
+            self.state.show_error(reason);
             return vec![];
         }
         if let Some(name) = name {
@@ -93,7 +93,7 @@ impl PluginsComposeUploads for Application {
         }
         let staged = self.state.staged.entry(room).or_default();
         if staged.len() >= icebreak_model::chat::MAX_FILES {
-            self.state.notice = Some(format!(
+            self.state.show_error(format!(
                 "A message carries up to {} files.",
                 icebreak_model::chat::MAX_FILES
             ));
@@ -106,7 +106,7 @@ impl PluginsComposeUploads for Application {
     fn plugins_upload_held(&mut self, id: u64, plugin: &PluginId, name: &str) -> Vec<AppEffect> {
         if self.pending_uploads.contains_key(&id) {
             let by = self.plugin_name(plugin);
-            self.state.notice = Some(format!("{by} is working on {name}."));
+            self.state.show_news(format!("{by} is working on {name}."));
         }
         vec![]
     }
@@ -148,7 +148,7 @@ impl PluginsComposeUploads for Application {
         staged.size = size;
         let files = self.state.staged.entry(room).or_default();
         if files.len() >= icebreak_model::chat::MAX_FILES {
-            self.state.notice = Some(format!(
+            self.state.show_error(format!(
                 "A message carries up to {} files.",
                 icebreak_model::chat::MAX_FILES
             ));
@@ -194,7 +194,7 @@ impl PluginsComposeUploads for Application {
                         self.save_edit_now()
                     }
                     Err(reason) => {
-                        self.state.notice = Some(reason);
+                        self.state.show_error(reason);
                         vec![]
                     }
                 }
@@ -215,7 +215,7 @@ impl PluginsComposeUploads for Application {
                     }
                     Ok(_) => vec![],
                     Err(reason) => {
-                        self.state.notice = Some(reason);
+                        self.state.show_error(reason);
                         vec![]
                     }
                 };
@@ -232,7 +232,7 @@ impl PluginsComposeUploads for Application {
                 }
                 Ok(_) => vec![],
                 Err(reason) => {
-                    self.state.notice = Some(reason);
+                    self.state.show_error(reason);
                     vec![]
                 }
             },

@@ -102,6 +102,8 @@ pub struct DiscordStopped {
     /// Discord refused the saved login: linking the account again is the
     /// way back.
     pub relink: bool,
+    /// The person closed the dialog that said so; a banner still does.
+    pub seen: bool,
 }
 
 /// Manage Accounts, the dialog that lists the Discord accounts linked on

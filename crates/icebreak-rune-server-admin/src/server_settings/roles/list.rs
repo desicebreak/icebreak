@@ -21,14 +21,10 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
     let listed = page.listed();
     let count = page.order.len();
 
-    let mut body = col()
-        .w_full()
-        .gap(16.0)
-        .child(form::title(look, tr("Roles")))
-        .child(form::note(
-            look,
-            tr("Use roles to group your server members and assign permissions."),
-        ));
+    let mut body = col().w_full().gap(16.0).child(form::note(
+        look,
+        tr("Use roles to group your server members and assign permissions."),
+    ));
     if let Some(everyone) = page.everyone() {
         body = body.child(everyone_card(look, everyone));
     }
@@ -117,9 +113,6 @@ pub(super) fn list(w: &Window, page: &RolesPage, rules: &RoleRules) -> El {
 /// its own words.
 fn members_heading(w: &Window) -> El {
     let look = &w.look;
-    if !w.compact() {
-        return form::heading(look, tr("MEMBERS"));
-    }
     text(tr("MEMBERS"))
         .font(type_::HEADING)
         .color(look.secondary)

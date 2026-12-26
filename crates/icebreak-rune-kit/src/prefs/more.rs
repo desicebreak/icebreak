@@ -111,6 +111,20 @@ impl Prefs {
         self.cached.decorations
     }
 
+    #[cfg(feature = "plugins")]
+    pub fn set_input_volume(&mut self, volume: u8) {
+        self.set_value("microphone_volume", &volume.min(200));
+    }
+
+    #[cfg(feature = "plugins")]
+    pub fn set_output_volume(&mut self, volume: u8) {
+        self.set_value("speaker_volume", &volume.min(200));
+    }
+
+    pub fn card_connections(&self) -> bool {
+        self.flag("card_connections", false)
+    }
+
     pub fn server_tags(&self) -> bool {
         self.cached.server_tags
     }

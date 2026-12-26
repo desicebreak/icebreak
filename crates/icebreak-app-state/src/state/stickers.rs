@@ -4,14 +4,6 @@
 use super::*;
 use icebreak_model::chat::{PlaceUses, Sticker, StickerCollection};
 
-/// A picture the picker shows, by its address.
-#[derive(Clone, Debug)]
-pub enum StickerPicture {
-    Loading,
-    Shown(Arc<Picture>),
-    Failed,
-}
-
 /// A sticker this device sent, and how often, which Frequently Used lists.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StickerUse {
@@ -59,8 +51,6 @@ pub struct StickerPicker {
     pub loading: bool,
     /// Why the packs couldn't be fetched.
     pub error: Option<String>,
-    /// The pictures of the tiles shown, and how to show them.
-    pub pictures: HashMap<String, StickerPicture>,
     /// The packs and favourites whose pictures were fetched ahead, by id.
     pub prefetched: HashSet<String>,
     /// Each server's list of stickers whose pictures were fetched ahead, by

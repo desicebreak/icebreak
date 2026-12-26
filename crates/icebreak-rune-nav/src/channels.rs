@@ -17,7 +17,7 @@ use icebreak_rune_plugins_ui::row_drag::WindowPluginsRowDrag;
 use icebreak_text::i18n::tr;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
 
-use icebreak_rune_kit::widgets::{count_pill, line};
+use icebreak_rune_kit::widgets::{count_pill, line, rows_to_come};
 use icebreak_rune_kit::{
     lists::Row,
     look::{Look, type_},
@@ -26,7 +26,7 @@ use icebreak_rune_kit::{
 use icebreak_rune_plugins_ui::look::{Part, Sized};
 
 pub(crate) mod category;
-mod direct;
+pub mod direct;
 mod voice_people;
 
 pub const WIDTH: f32 = 304.0;
@@ -66,6 +66,7 @@ pub fn view(w: &Window) -> El {
                 .find(|server| server.id == *id)
                 .map_or("", |server| server.name.as_str());
             let server = id.clone();
+            let named = id.clone();
             header
                 .px(12.)
                 .gap(8.)
@@ -85,8 +86,8 @@ pub fn view(w: &Window) -> El {
                         .items_center()
                         .radius(6.)
                         .hover(look.hover)
-                        .on_press(|w: &mut Window| {
-                            w.servers_ui.server_menu_open = !w.servers_ui.server_menu_open;
+                        .on_press(move |w: &mut Window| {
+                            w.open_server_menu(&named, "server/menu-toggle");
                         })
                         .child(
                             text(name)
@@ -134,6 +135,9 @@ pub fn view(w: &Window) -> El {
                 }
                 Some(Row::Room(room)) => room_row(w, room, index),
                 Some(Row::Person(room, id)) => voice_people::row_of(w, room, id, &people_index),
+                Some(Row::Empty(_)) if w.client.state().discord_opening() => {
+                    rows_to_come(&w.look, 10, 32.0, row_h)
+                }
                 Some(Row::Empty(words)) => empty_row(&w.look, words, row_h),
                 Some(Row::VoiceToggle(open)) => voice_toggle(w, *open),
                 None => el(),

@@ -30,6 +30,7 @@ pub(super) struct PreviewCache {
 /// ones likeliest to be opened open at once.
 const PREFETCHED_DMS: usize = 15;
 const PREFETCHED_UNREAD: usize = 6;
+/// What the previews kept may take on a display with a pixel to each point.
 pub(super) const PREVIEW_CACHE_BYTES: usize = if icebreak_discord_api::media_policy::PHONE {
     8 * 1024 * 1024
 } else {
@@ -98,10 +99,13 @@ impl PreviewCache {
             self.remove_slot(idx);
         }
         let bytes = picture.rgba.len();
-        if bytes > PREVIEW_CACHE_BYTES {
+        // A dense display's previews are larger, and as many are kept.
+        let density = icebreak_model::density::get();
+        let most = (PREVIEW_CACHE_BYTES as f64 * density) as usize;
+        if bytes > most {
             return;
         }
-        while self.bytes + bytes > PREVIEW_CACHE_BYTES {
+        while self.bytes + bytes > most {
             let Some(oldest) = self.head else {
                 break;
             };

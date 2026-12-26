@@ -119,11 +119,10 @@ fn a_video_keeps_to_the_message_column_at_its_own_shape() {
         });
         settle(&mut runtime);
         wrong.extend(past_the_sides(&runtime));
-        // The track is the bar's first line, the buttons under it.
-        let track = rect(&runtime, &format!("media/seek/{item}/{index}/0"));
-        let play = rect(&runtime, &format!("media/toggle/{item}/{index}"));
-        if track.zip(play).is_none_or(|(a, b)| a[1] + a[3] > b[1]) {
-            wrong.push(format!("the track {track:?} isn't above Play {play:?}"));
+        // The track keeps room for a finger beside the buttons.
+        let track = rect(&runtime, &format!("media/seek/{item}/{index}"));
+        if track.is_none_or(|[_, _, width, _]| width < 60.0) {
+            wrong.push(format!("no room to drag the track: {track:?}"));
         }
         wrong.extend(misshapen(
             &runtime,

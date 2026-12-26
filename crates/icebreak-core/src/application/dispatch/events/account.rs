@@ -95,7 +95,7 @@ impl EventsAccount for Application {
                 } else if let Err(error) = result {
                     // Remove From Group asks nothing first, so has no dialog
                     // to show its failure in.
-                    self.state.notice = Some(error);
+                    self.state.show_error(error);
                 }
             }
             Event::Account(_, AccountEvent::CustomStatusSet(Ok(()))) => {
@@ -109,24 +109,29 @@ impl EventsAccount for Application {
             }
             Event::Room(RoomEvent::ChannelFavorited(result)) => {
                 if let Err(error) = result {
-                    self.state.notice = Some(format!("Couldn't save your Favorites: {error}"));
+                    self.state
+                        .show_error(format!("Couldn't save your Favorites: {error}"));
                 }
             }
             Event::Server(ServerEvent::ServerFiled(result)) => {
                 if let Err(error) = result {
-                    self.state.notice = Some(format!("Couldn't save your server folders: {error}"));
+                    self.state
+                        .show_error(format!("Couldn't save your server folders: {error}"));
                 }
             }
             Event::Account(_, AccountEvent::StatusSet(result)) => {
                 if let Err(error) = result {
-                    self.state.notice = Some(format!("Couldn't change your status: {error}"));
+                    self.state
+                        .show_error(format!("Couldn't change your status: {error}"));
                 }
             }
             Event::Expressions(ExpressionEvent::SoundboardVolumeSet(Err(error))) => {
-                self.state.notice = Some(format!("Couldn't change the soundboard volume: {error}"));
+                self.state
+                    .show_error(format!("Couldn't change the soundboard volume: {error}"));
             }
             Event::Expressions(ExpressionEvent::JoinSoundSet(Err(error))) => {
-                self.state.notice = Some(format!("Couldn't change your entrance sound: {error}"));
+                self.state
+                    .show_error(format!("Couldn't change your entrance sound: {error}"));
             }
             Event::Expressions(ExpressionEvent::SoundboardVolumeSet(Ok(())))
             | Event::Expressions(ExpressionEvent::JoinSoundSet(Ok(()))) => {}
@@ -142,14 +147,14 @@ impl EventsAccount for Application {
                     return self.load_pictures(pictures);
                 }
                 Err(error) => {
-                    self.state.notice =
-                        Some(format!("Couldn't list the soundboard's sounds: {error}"));
+                    self.state
+                        .show_error(format!("Couldn't list the soundboard's sounds: {error}"));
                 }
             },
             Event::Account(_, AccountEvent::ShowGameSet(result)) => {
                 if let Err(error) = result {
                     self.state.discord_mut().show_game = !self.state.discord().show_game;
-                    self.state.notice = Some(format!(
+                    self.state.show_error(format!(
                         "Couldn't change sharing the game you play: {error}"
                     ));
                 }

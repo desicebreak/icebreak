@@ -11,6 +11,8 @@ pub struct PlaybackUi {
     pub frame: Option<(String, usize, StreamPicture, Option<u64>)>,
     /// Whether the active video is expanded into the full-window overlay.
     pub fullscreen: bool,
+    /// Where its track is dragged to, in thousandths, until it's let go.
+    pub seeking: Option<u32>,
     /// Whether the active video has been built since the last view started.
     pub drawn: Cell<bool>,
     /// Whether it was built for the view before that. The timeline builds its

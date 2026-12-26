@@ -49,6 +49,15 @@ fn the_card_shows_its_parts_and_hides_the_styles() {
     ] {
         assert!(runtime.find(key).is_some(), "{key} shows");
     }
+    // A pair of tiles shares the column's width.
+    let elements = runtime.elements();
+    let [avatar, decoration] = ["tile-avatar", "tile-decoration"].map(|tile| {
+        let key = format!("profile-editor/{tile}");
+        let tile = elements.iter().find(|e| e.key.as_deref() == Some(&key));
+        tile.expect("a tile").rect
+    });
+    assert_eq!(avatar[2], decoration[2]);
+    assert!(avatar[0] + avatar[2] < decoration[0]);
     press(&mut runtime, "profile-editor/hide-styles");
     assert!(runtime.find("profile-editor/styles").is_none());
     press(&mut runtime, "profile-editor/show-styles");
@@ -56,6 +65,25 @@ fn the_card_shows_its_parts_and_hides_the_styles() {
     escape(&mut runtime);
     assert!(runtime.state.client.app.state.profile_editor.is_none());
     assert!(runtime.find("profile-editor").is_none());
+}
+
+#[test]
+fn the_card_says_the_status_already_set() {
+    let mut runtime = preview();
+    runtime.state.client.app.state.discord_mut().custom_status =
+        Some(icebreak_model::chat::CustomStatus {
+            text: "gone fishing".into(),
+            ..Default::default()
+        });
+    open_card(&mut runtime);
+    let label = |runtime: &Runtime<Window>| {
+        let elements = runtime.elements();
+        let status = elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some("profile-editor/status"));
+        status.and_then(|status| status.label.as_deref().map(str::to_owned))
+    };
+    assert_eq!(label(&runtime).as_deref(), Some("Change custom status"));
 }
 
 #[test]

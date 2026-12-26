@@ -204,7 +204,7 @@ impl PluginsPageActions for Application {
                 }
                 let installed = self.plugins_page().installed;
                 if let Some(warning) = registry.warnings(&installed).into_iter().next() {
-                    self.state.notice = Some(warning);
+                    self.state.show_error(warning);
                 }
                 self.plugin_page.catalog = Catalog::Ready(Arc::clone(&registry.listings));
                 self.plugin_page.read_at = std::time::Instant::now().checked_sub(registry.age());
@@ -213,7 +213,7 @@ impl PluginsPageActions for Application {
             // Read again and it failed: the list keeps the copy it has, and an
             // update goes by that, as it would have without the second read.
             Err(error) if refreshed && self.plugin_page.registry.is_some() => {
-                self.state.notice = Some(format!(
+                self.state.show_news(format!(
                     "The marketplace couldn't be read again ({error}), so this is the copy \
                      read earlier."
                 ));

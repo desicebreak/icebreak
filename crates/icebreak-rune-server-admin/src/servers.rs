@@ -1,15 +1,10 @@
 //! Server and channel management dialogs: Create Server, Join Server (invite
 //! preview), Invite People, Leave Server/Group confirmation, Channel create /
-//! duplicate / delete dialog, and the server header menu.
+//! duplicate / delete dialog.
 
-use icebreak_app_admin::prelude::*;
-use icebreak_app_state::{Action, OverlayAction, PlaceAction, SettingsAction};
-use icebreak_model::chat::ChannelKind;
-use icebreak_text::i18n::tr;
-use rune::{El, TextEdit, col, el, row, text};
-
-use icebreak_rune_kit::widgets::line;
-use icebreak_rune_kit::{look::type_, window::Window};
+use icebreak_app_state::{Action, PlaceAction};
+use icebreak_rune_kit::window::Window;
+use rune::TextEdit;
 
 pub trait WindowServers {
     fn sync_servers(&mut self);
@@ -74,7 +69,8 @@ impl WindowServers for Window {
                 || (String::new(), String::new()),
                 |s| (s.name.clone(), s.topic.clone()),
             );
-            (d.kind, name, topic)
+            let private = d.settings.as_ref().is_some_and(|s| s.private);
+            (d.kind, private, name, topic)
         });
         match chan {
             None => {
@@ -84,136 +80,15 @@ impl WindowServers for Window {
                     self.servers_ui.channel_topic = TextEdit::new("");
                 }
             }
-            Some((kind, name, topic)) => {
+            Some((kind, private, name, topic)) => {
                 if !self.servers_ui.channel_open {
                     self.servers_ui.channel_open = true;
                     self.servers_ui.channel_kind = kind;
+                    self.servers_ui.channel_private = private;
                     self.servers_ui.channel_name = TextEdit::new(name);
                     self.servers_ui.channel_topic = TextEdit::new(topic);
                 }
             }
         }
     }
-}
-
-/// Server sidebar header menu popover.
-pub fn server_menu(w: &Window, server_id: &str) -> El {
-    let look = &w.look;
-    let community = w
-        .client
-        .state()
-        .servers
-        .iter()
-        .any(|s| s.id == server_id && s.community);
-    let inv_id = server_id.to_owned();
-    let chan_id = server_id.to_owned();
-    let leave_id = server_id.to_owned();
-    let settings_id = server_id.to_owned();
-    let has_settings = !w.client.app.settings_sections(server_id).is_empty();
-
-    let mut menu = col()
-        .key("server/menu")
-        .w(216.0)
-        .padding(8.0)
-        .gap(4.0)
-        .radius(10.0)
-        .fill(look.raised)
-        .child(menu_item(
-            look,
-            "server/menu-invite",
-            "Invite People",
-            false,
-            move |w| {
-                w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::Place(PlaceAction::OpenInvite(inv_id.clone())));
-            },
-        ))
-        .child(menu_item(
-            look,
-            "server/menu-channel",
-            tr("Create Channel"),
-            false,
-            move |w| {
-                w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::Place(PlaceAction::NewChannel {
-                    place: chan_id.clone(),
-                    kind: ChannelKind::Text,
-                }));
-            },
-        ));
-    if has_settings {
-        menu = menu.child(menu_item(
-            look,
-            "server/menu-settings",
-            tr("Server Settings"),
-            false,
-            move |w| {
-                w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::Settings(SettingsAction::OpenServerSettings(
-                    settings_id.clone(),
-                )));
-            },
-        ));
-    }
-    if community {
-        menu = menu.child(menu_item(
-            look,
-            "server/menu-browse",
-            tr("Browse Channels"),
-            false,
-            |w| {
-                w.servers_ui.server_menu_open = false;
-                w.dispatch(Action::Overlay(OverlayAction::BrowseChannels));
-            },
-        ));
-    }
-    menu = menu.child(line(look)).child(menu_item(
-        look,
-        "server/menu-leave",
-        "Leave Server",
-        true,
-        move |w| {
-            w.servers_ui.server_menu_open = false;
-            w.dispatch(Action::Place(PlaceAction::AskLeaveServer(leave_id.clone())));
-        },
-    ));
-
-    el().w_full()
-        .h_full()
-        .absolute(0.0, 0.0)
-        .child(
-            el().key("server/menu-backdrop")
-                .w_full()
-                .h_full()
-                .absolute(0.0, 0.0)
-                .on_press(|w: &mut Window| w.servers_ui.server_menu_open = false),
-        )
-        .child(menu.absolute(84.0, 52.0))
-}
-
-fn menu_item(
-    look: &icebreak_rune_kit::look::Look,
-    key: &str,
-    label: &str,
-    danger: bool,
-    press: impl Fn(&mut Window) + 'static,
-) -> El {
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .w_full()
-        .h(32.0)
-        .px(10.0)
-        .items_center()
-        .radius(6.0)
-        .hover(look.hover)
-        .on_press(press)
-        .child(
-            text(label)
-                .font(type_::ROW)
-                .color(if danger { look.danger } else { look.text })
-                .truncate(),
-        )
 }

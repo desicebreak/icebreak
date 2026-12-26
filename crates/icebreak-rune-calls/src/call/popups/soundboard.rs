@@ -72,6 +72,10 @@ pub fn sound_board(
                 let press = note.is_none();
                 line = line.child(sound_button(w, sound, press, extras, chosen));
             }
+            // A last row of fewer keeps its sounds as wide as the others'.
+            for _ in chunk.len()..across {
+                line = line.child(el().px(10.0).w(0.0).grow(1.0));
+            }
             rows = rows.child(line);
             count += 1;
         }
@@ -107,6 +111,7 @@ fn sound_button(
                 face = face.child(el().size(18.0, 18.0));
             }
         }
+        None if sound.emoji.is_empty() => {}
         None => face = face.child(text(&sound.emoji).font(type_::ROW)),
     }
     face = face.child(
@@ -121,8 +126,8 @@ fn sound_button(
         .role("button")
         .label(&sound.name)
         .focusable(enabled)
+        .w(0.0)
         .grow(1.0)
-        .min_w(0.0)
         .h(w.tap(SOUND))
         .px(10.0)
         .items_center()
@@ -143,7 +148,8 @@ fn sound_button(
         let preview = sound.id.clone();
         let star = sound.id.clone();
         let favorite = sound.favorite;
-        button = button
+        let mut both = row().gap(4.0).items_center();
+        both = both
             .child(small(
                 w,
                 format!("call/sound-preview/{}", sound.id),
@@ -171,6 +177,19 @@ fn sound_button(
                     )));
                 },
             ));
+        // The name has the button's width until the pointer asks for them.
+        button = if w.compact() {
+            button.child(both)
+        } else {
+            button.hover_group().child(
+                both.px(4.0)
+                    .items_center()
+                    .radius(6.0)
+                    .fill(look.active)
+                    .group_opacity(0.0, 1.0)
+                    .pin(None, Some(0.0), Some(4.0), Some(0.0)),
+            )
+        };
     }
     button
 }

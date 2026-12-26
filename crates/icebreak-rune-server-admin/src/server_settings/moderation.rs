@@ -160,7 +160,8 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
             )
         }),
     )]);
-    if !mfa_note.is_empty() {
+    // The switch says why it's locked itself.
+    if lock.is_none() && !mfa_note.is_empty() {
         mfa = mfa.child(
             text(mfa_note)
                 .font(type_::SMALL)
@@ -175,7 +176,6 @@ pub fn safety(w: &Window, core: &ServerSettings, page: &SafetyPage) -> El {
     col()
         .w_full()
         .gap(20.0)
-        .child(form::title(look, tr("Safety Setup")))
         .child(form::group([
             form::heading(look, tr("VERIFICATION LEVEL")),
             form::note(
@@ -243,7 +243,6 @@ pub fn bans(w: &Window, page: &BansPage) -> El {
     let mut parts = col()
         .w_full()
         .gap(14.0)
-        .child(form::title(look, tr("Server Ban List")))
         .child(form::note(
             look,
             tr(
@@ -344,6 +343,7 @@ pub fn ban_dialog(w: &Window, core: &ServerSettings, page: &BansPage) -> El {
         .gap(12.0)
         .radius(12.0)
         .fill(look.sidebar)
+        .border(1.0, look.line)
         .child(text(name.to_owned()).font(type_::TITLE).color(look.text))
         .child(
             col()
@@ -398,6 +398,8 @@ pub(super) fn empty(look: &Look, title: &str, words: &str) -> El {
             text(words.to_owned())
                 .font(type_::BODY)
                 .color(look.muted)
+                .w_full()
+                .wrap()
                 .align(rune::Align::Center),
         )
 }

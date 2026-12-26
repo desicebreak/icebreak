@@ -18,7 +18,10 @@ pub trait PlacesChannelActions {
 
     /// Says why an invite didn't go. One that went shows in the DM, which
     /// lists it, as Discord's client shows it.
-    fn invite_sent(&mut self, result: Result<(), String>);
+    fn invite_sent(&mut self, user: &str, result: Result<(), String>);
+
+    /// Sends the open invite dialog's link to a friend, once.
+    fn invite_friend(&mut self, user: String) -> Vec<Effect>;
 
     /// Opens the dialog that makes a channel of `kind` from a Discord
     /// server's menu, or from a channel's, one like it in its category.
@@ -61,6 +64,7 @@ impl PlacesChannelActions for Application {
             max_uses: FIRST_INVITE.1,
             link: None,
             making: false,
+            invited: Vec::new(),
             error: None,
         });
         self.make_invite(FIRST_INVITE.0, FIRST_INVITE.1)
@@ -113,17 +117,63 @@ impl PlacesChannelActions for Application {
             && let Some(room) = self.state.directory_of(&server).invite_channel(&server)
         {
             return vec![Effect::Backend(Command::Server(
-                ServerCommand::SendInvite { user, room },
+                ServerCommand::SendInvite {
+                    user,
+                    room,
+                    link: None,
+                },
             ))];
         }
         let _ = (user, server);
         vec![]
     }
 
-    fn invite_sent(&mut self, result: Result<(), String>) {
-        if let Err(error) = result {
-            self.state.notice = Some(error);
+    fn invite_sent(&mut self, user: &str, result: Result<(), String>) {
+        // From the open dialog, which says how it went.
+        if let Some(invite) = self.state.invite.as_mut()
+            && let Some(at) = invite
+                .invited
+                .iter()
+                .position(|(known, sent)| known == user && !sent)
+        {
+            match result {
+                Ok(()) => invite.invited[at].1 = true,
+                Err(error) => {
+                    invite.invited.remove(at);
+                    invite.error = Some(error);
+                }
+            }
+            return;
         }
+        if let Err(error) = result {
+            self.state.show_error(error);
+        }
+    }
+
+    fn invite_friend(&mut self, user: String) -> Vec<Effect> {
+        let friend = self
+            .state
+            .discord()
+            .friends
+            .iter()
+            .any(|friend| friend.id == user);
+        let Some(invite) = self.state.invite.as_mut().filter(|invite| {
+            friend && !invite.making && invite.invited.iter().all(|(known, _)| *known != user)
+        }) else {
+            return vec![];
+        };
+        let Some(link) = invite.link.clone() else {
+            return vec![];
+        };
+        invite.error = None;
+        invite.invited.push((user.clone(), false));
+        vec![Effect::Backend(Command::Server(
+            ServerCommand::SendInvite {
+                user,
+                room: invite.room.clone(),
+                link: Some(link),
+            },
+        ))]
     }
 
     fn new_channel(&mut self, place: String, kind: ChannelKind) -> Vec<Effect> {
@@ -161,12 +211,18 @@ impl PlacesChannelActions for Application {
             Some(_) => ChannelKind::Text,
             None => kind,
         };
+        let private = parent
+            .as_deref()
+            .is_some_and(|parent| self.keeps_out(parent, VIEW_CHANNEL));
         self.open_channel_dialog(
             &place,
             ChannelAsk::Create { parent },
             name,
             kind,
-            Some(ChannelSettings::default()),
+            Some(ChannelSettings {
+                private,
+                ..Default::default()
+            }),
         );
         vec![]
     }
@@ -243,14 +299,12 @@ impl PlacesChannelActions for Application {
             return vec![];
         };
         let kind = match dialog.ask {
-            // Making a channel chooses text or voice; a category stays one,
-            // and a channel stays what it was.
+            // Making a channel chooses its kind; a category stays one, and
+            // a channel stays what it was.
             ChannelAsk::Create { .. } if dialog.kind != ChannelKind::Category => {
-                if kind == ChannelKind::Category {
-                    ChannelKind::Text
-                } else {
-                    kind
-                }
+                let known =
+                    kind != ChannelKind::Category && (dialog.community || !kind.needs_community());
+                if known { kind } else { ChannelKind::Text }
             }
             _ => dialog.kind,
         };
@@ -259,7 +313,7 @@ impl PlacesChannelActions for Application {
         let leading = settings.name.len() - settings.name.trim_start().len();
         settings.name.drain(..leading);
         // Discord's text channel names are lower case, with dashes for spaces.
-        if kind == ChannelKind::Text {
+        if kind.is_text() {
             settings.name = settings
                 .name
                 .to_lowercase()
@@ -291,16 +345,20 @@ impl PlacesChannelActions for Application {
         }
         dialog.saving = true;
         dialog.error = None;
-        let command = match dialog.ask.clone() {
+        dialog.kind = kind;
+        let (ask, server) = (dialog.ask.clone(), dialog.server.clone());
+        let command = match ask {
             ChannelAsk::Create { parent } => ServerCommand::CreateChannel {
-                server: dialog.server.clone(),
+                overwrites: self.new_overwrites(parent.as_deref(), &server, kind, settings.private),
+                server,
                 kind,
                 parent,
                 copy_of: None,
                 settings: Box::new(settings),
             },
             ChannelAsk::Duplicate(room) => ServerCommand::CreateChannel {
-                server: dialog.server.clone(),
+                overwrites: vec![],
+                server,
                 kind,
                 parent: None,
                 copy_of: Some(room),
@@ -311,7 +369,6 @@ impl PlacesChannelActions for Application {
             | ChannelAsk::EditThreadTags(_)
             | ChannelAsk::ArchiveThread { .. } => return vec![],
         };
-        dialog.kind = kind;
         vec![Effect::Backend(Command::from(command))]
     }
 
@@ -396,7 +453,7 @@ impl PlacesChannelActions for Application {
         };
         match result {
             Ok(made) => {
-                if dialog.kind == ChannelKind::Text {
+                if dialog.kind.is_text() {
                     self.pending_open = made;
                 }
                 let effects = match self.state.forum.as_mut() {

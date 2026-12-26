@@ -22,11 +22,9 @@ use icebreak_rune_composer::{
 };
 use icebreak_rune_kit::{mobile, uploads};
 use icebreak_rune_nav::{account, browse, chrome::thread_list, discover, inbox, rail, switcher};
-use icebreak_rune_people::{friends, new_dm, person_dialog, profile};
-use icebreak_rune_server_admin::{
-    channel_settings, onboarding, server_dialogs, server_settings, servers,
-};
-use icebreak_rune_settings::{mfa, settings, signin};
+use icebreak_rune_people::{friends, new_dm, person_dialog, profile, profile_card};
+use icebreak_rune_server_admin::{channel_settings, onboarding, server_dialogs, server_settings};
+use icebreak_rune_settings::{mfa, problems, settings, signin};
 use icebreak_rune_timeline::{aside, conversation, interaction_modals, panels, viewer};
 use rune::{Cx, El, col, el, row};
 
@@ -60,6 +58,7 @@ fn navigation(w: &Window) -> El {
     }
     col()
         .key("navigation")
+        .on_layout(|w: &mut Window, bounds| w.areas.profile.card.sidebar = Some(bounds))
         .h_full()
         .min_h(0.0)
         .fill(w.look.sidebar)
@@ -96,6 +95,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let members = !special_main
         && !w.plugin_hides(Part::Members)
         && state.lists_members()
+        && !conversation::chat_beside(w)
         && w.roster.shows(cx.window_size().0);
     let mut roster = None;
     // Desktop pins float over whichever column is already open.
@@ -108,7 +108,10 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         None
     } else if w.inbox_ui.open {
         Some(inbox::panel(w))
-    } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large) {
+    } else if let Some(profile) = state.profile.as_ref().filter(|view| !view.large)
+        && w.compact()
+    {
+        // Elsewhere it's a card over the window (`profile_card`).
         Some(profile::view(w, profile))
     } else if let Some(pins) = &state.pins
         && w.compact()
@@ -130,7 +133,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     } else if members && w.compact() {
         Some(w.plugin_members())
     } else if members {
-        roster = Some(w.plugin_members());
+        roster = Some(w.plugin_members().on_layout(|w: &mut Window, bounds| {
+            w.areas.profile.card.members = Some(bounds);
+        }));
         None
     } else {
         None
@@ -155,6 +160,7 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         .h_full()
         .min_h(0.0)
         .fill(w.look.chat)
+        .on_any_press(profile_card::note_press)
         .on_drop_hover(|w: &mut Window, over, _| {
             w.set_drop_hover(uploads::Place::Channel, over);
         })
@@ -163,16 +169,8 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
         })
         .child(mobile::under(w, mobile::home(w, navigation), covered))
         .child(mobile::over(w, frame::top(w, main), covered))
-        .children(panel.map(|panel| frame::top(w, panel)));
+        .children(panel.map(|panel| frame::top(w, icebreak_rune_kit::widgets::beside(w, panel))));
     let workspace = mobile::frame(w, icebreak_rune_calls::call::bar::view(w), workspace);
-    let server_menu_id = w
-        .servers_ui
-        .server_menu_open
-        .then_some(&state.navigation)
-        .and_then(|nav| match nav {
-            Navigation::Server(id) => Some(id.as_str()),
-            _ => None,
-        });
     let drop_card = uploads::drop_overlay(w);
     let video_full = playback::fullscreen_overlay(w);
     let area_overlays = crate::area::overlays(w);
@@ -184,9 +182,6 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     let mut root = w
         .plugin_fold_overlays(el().w_full().h_full().child(workspace))
         .children(pin_overlay);
-    if let Some(server_id) = server_menu_id {
-        root = root.child(servers::server_menu(w, server_id));
-    }
     if w.account_ui.open {
         root = root.child(account::popover(w));
     }
@@ -269,6 +264,9 @@ fn page(w: &Window, cx: &mut Cx<Window>) -> El {
     }
     if let Some(card) = drop_card {
         root = root.child(card);
+    }
+    if let Some(problem) = problems::dialog(w) {
+        root = root.child(problem);
     }
     if let Some(link) = leaving {
         root = root.child(icebreak_rune_kit::link_tip::leaving_dialog(w, link));

@@ -119,6 +119,12 @@ impl Discord {
         self.api.gif_select(id, query).await
     }
 
+    /// Signs the addresses of attached files again, up to fifty at once,
+    /// each with the address asked for.
+    pub async fn refresh_attachments(&self, urls: &[String]) -> Result<Vec<(String, String)>> {
+        self.api.refresh_attachments(urls).await
+    }
+
     /// Discord's default sticker packs as Icebreak last saw them, to show
     /// until [`Self::sticker_packs`] answers.
     pub async fn kept_sticker_packs(&self) -> Option<cache::KeptStickerPacks> {

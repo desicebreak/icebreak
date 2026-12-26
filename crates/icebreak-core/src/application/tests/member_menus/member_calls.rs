@@ -151,7 +151,7 @@ fn inviting_someone_sends_them_a_link_to_the_first_channel_by_position() {
     };
     assert!(matches!(
         invite(&mut app, "discord:50").as_slice(),
-        [Effect::Backend(Command::Server(ServerCommand::SendInvite { user, room }))]
+        [Effect::Backend(Command::Server(ServerCommand::SendInvite { user, room, link: None }))]
             if user == "3" && room == "discord:50:54"
     ));
     assert!(
@@ -171,6 +171,53 @@ fn inviting_someone_sends_them_a_link_to_the_first_channel_by_position() {
         app.state.notice.as_deref(),
         Some("Couldn't send the invite: no")
     );
+}
+
+#[test]
+fn the_invite_dialog_sends_its_link_to_a_friend_once() {
+    let mut app = staff();
+    app.state.invite = Some(InviteDialog {
+        server: "Club".into(),
+        room: "discord:50:54".into(),
+        channel: "general".into(),
+        voice: false,
+        max_age: 604_800,
+        max_uses: 0,
+        link: None,
+        making: true,
+        invited: Vec::new(),
+        error: None,
+    });
+    let invite = |app: &mut Application, user: &str| {
+        app.dispatch(Action::Place(PlaceAction::InviteFriend(user.into())))
+    };
+    let sent = |app: &mut Application, result| {
+        app.apply(Event::Server(ServerEvent::InviteSent {
+            user: "4".into(),
+            room: "discord:50:54".into(),
+            result,
+        }));
+        app.state.invite.clone().unwrap()
+    };
+    assert!(invite(&mut app, "4").is_empty(), "no link to send yet");
+    let dialog = app.state.invite.as_mut().unwrap();
+    dialog.making = false;
+    dialog.link = Some("https://discord.gg/abc".into());
+    assert!(invite(&mut app, "3").is_empty(), "Cara isn't a friend");
+    assert!(matches!(
+        invite(&mut app, "4").as_slice(),
+        [Effect::Backend(Command::Server(ServerCommand::SendInvite { user, link: Some(link), .. }))]
+            if user == "4" && link == "https://discord.gg/abc"
+    ));
+    assert!(invite(&mut app, "4").is_empty(), "it's on its way");
+    // One that didn't go says why in the dialog, and can be tried again.
+    let failed = sent(&mut app, Err("no".into()));
+    assert_eq!((failed.invited, failed.error), (vec![], Some("no".into())));
+    assert_eq!(app.state.notice, None);
+    assert_eq!(invite(&mut app, "4").len(), 1);
+    let gone = sent(&mut app, Ok(()));
+    assert_eq!((gone.invited, gone.error), (vec![("4".into(), true)], None));
+    assert!(invite(&mut app, "4").is_empty(), "once");
 }
 
 #[test]

@@ -129,7 +129,7 @@ pub fn view(w: &Window, message: &ChatMessage, voice: &VoiceMessage) -> El {
         );
 
     if let Some(err) = active.and_then(|p| p.error.as_deref()) {
-        card = card.child(text(err.to_owned()).font(type_::SMALL).color(look.danger));
+        card = card.child(icebreak_rune_kit::form::error(look, err));
     }
     card
 }

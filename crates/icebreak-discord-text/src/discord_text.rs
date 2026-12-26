@@ -123,7 +123,7 @@ const MEMBERS_WAIT: Duration = Duration::from_secs(8);
 /// How often idle channels' decoded previews are trimmed.
 const TRIM_EVERY: Duration = Duration::from_secs(20);
 /// The download limit for saving an attachment to disk.
-const MAX_SAVE_BYTES: u64 = 100 * 1024 * 1024;
+const MAX_SAVE_BYTES: u64 = 1024 * 1024 * 1024;
 /// The largest video that plays, past Discord's 500 MB limit for Nitro.
 const MAX_VIDEO_BYTES: u64 = 1024 * 1024 * 1024;
 /// The largest voice message that plays: Discord's are Opus at a few
@@ -366,6 +366,10 @@ impl Chat {
             }
             Command::Media(MediaCommand::PrefetchPictures(urls)) => {
                 self.pictures.prefetch(&self.discord, urls);
+                return;
+            }
+            Command::Media(MediaCommand::WarmPictures(urls)) => {
+                self.pictures.warm(&self.discord, urls, events);
                 return;
             }
             Command::Media(MediaCommand::PlayVideo {

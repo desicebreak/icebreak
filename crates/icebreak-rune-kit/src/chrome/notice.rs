@@ -2,17 +2,19 @@
 //! opening their card, what it tells of (a pin with links to the message
 //! and the pinned messages), then when.
 
-use icebreak_app_state::{Action, PlaceAction};
-use icebreak_model::chat::{ChatMessage, Notice, NoticeKind};
+use icebreak_app_state::{Action, PickerAction, PlaceAction};
+use icebreak_model::chat::{ChatMessage, Notice, NoticeKind, Presence};
 use icebreak_text::i18n::tr;
 use rune::{El, Link, Span, rich, row};
 
-use crate::{look::type_, window::Window};
+use crate::{icons, look::Look, widgets::presence_color, window::Window};
 
 const JUMP: &str = "jump:";
 const USER: &str = "user:";
 const PINS: &str = "pins";
 const EDIT_GROUP: &str = "edit-group";
+const THREAD: &str = "thread:";
+const THREADS: &str = "threads";
 
 /// The words of a notice as pieces: plain text, or bold words that may link.
 #[derive(Default)]
@@ -42,12 +44,7 @@ impl Words {
 
     /// [`Self::fill`] for a template ending in `[Edit Group](<{}>)`: that link's
     /// words, as the language has them, open Edit Group.
-    fn fill_edit(
-        &mut self,
-        template: &str,
-        pieces: Vec<(String, Option<String>)>,
-        look: &crate::look::Look,
-    ) {
+    fn fill_edit(&mut self, template: &str, pieces: Vec<(String, Option<String>)>, look: &Look) {
         const LINK: &str = "](<{}>)";
         let marked = template.find('[').and_then(|open| {
             template[open..]
@@ -175,12 +172,23 @@ pub fn view(w: &Window, message: &ChatMessage, notice: &Notice) -> El {
                 look,
             );
         }
+        NoticeKind::ThreadStarted if message.thread.is_some() => words.fill(
+            tr(" started a thread: {}. See all {}."),
+            vec![
+                message.thread.as_ref().map_or_else(Default::default, |to| {
+                    (to.name.clone(), Some(format!("{THREAD}{}", to.room)))
+                }),
+                (tr("threads").to_owned(), Some(THREADS.to_owned())),
+            ],
+            look.text,
+        ),
         _ if notice.text.starts_with('\'') => words.plain(&notice.text),
         _ => {
             words.plain(" ");
             words.plain(&notice.text);
         }
     }
+    let (icon, tint) = icon(look, &notice.kind);
     let at = words.text.len();
     words.text.push_str("  ");
     words.text.push_str(&message.time);
@@ -196,14 +204,41 @@ pub fn view(w: &Window, message: &ChatMessage, notice: &Notice) -> El {
         .w_full()
         .px(16.0)
         .py(6.0)
-        .hover(look.hover.alpha(0.5))
+        .gap(16.0)
+        .hover(look.row_hover)
+        .child(
+            row()
+                .w(40.0)
+                .h(look.size.body().line_height)
+                .center()
+                .child(icons::draw(icon, 18.0, tint)),
+        )
         .child(
             line.on_link(|w: &mut Window, id, _| follow(w, id))
-                .font(type_::BODY)
+                .font(look.size.body())
                 .color(look.secondary)
                 .wrap()
-                .w_full(),
+                .grow(1.0)
+                .shrink()
+                .min_w(0.0),
         )
+}
+
+/// What stands in place of the avatar, as in Discord's client: green for who
+/// came, red for who went.
+fn icon(look: &Look, kind: &NoticeKind) -> (&'static rune::Icon, rune::Color) {
+    let online = presence_color(look, Presence::Online);
+    match kind {
+        NoticeKind::Pinned(_) => (&icons::PIN, look.secondary),
+        NoticeKind::Joined | NoticeKind::RecipientAdd { .. } => (&icons::ARROW_RIGHT, online),
+        NoticeKind::RecipientRemove { .. } => (&icons::ARROW_LEFT, look.danger),
+        NoticeKind::ThreadStarted => (&icons::THREAD, look.secondary),
+        NoticeKind::Call => (&icons::PHONE, online),
+        NoticeKind::PollResult => (&icons::CHART_BAR, look.secondary),
+        NoticeKind::ChannelNameChange { .. } | NoticeKind::ChannelIconChange => {
+            (&icons::PENCIL, look.secondary)
+        }
+    }
 }
 
 fn follow(w: &mut Window, id: &str) {
@@ -211,6 +246,10 @@ fn follow(w: &mut Window, id: &str) {
         w.dispatch(Action::Jump(item.to_owned()));
     } else if id == PINS {
         w.dispatch(Action::ShowPins(true));
+    } else if let Some(room) = id.strip_prefix(THREAD) {
+        w.dispatch(Action::OpenAside(room.to_owned()));
+    } else if id == THREADS {
+        w.dispatch(Action::Picker(PickerAction::ShowThreads(true)));
     } else if id == EDIT_GROUP {
         if let Some(room) = w.client.state().selected.clone() {
             w.dispatch(Action::Place(PlaceAction::OpenGroupEdit(room)));

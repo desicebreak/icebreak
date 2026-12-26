@@ -52,7 +52,7 @@ mod tests {
         };
         let access = (1 << 10) | (1 << 20);
         page.make_private(true, access, &rules);
-        assert!(page.private(access));
+        assert!(page.private());
         assert_eq!(
             page.draft(),
             [
@@ -61,7 +61,7 @@ mod tests {
             ]
         );
         page.make_private(false, access, &rules);
-        assert!(!page.private(access));
+        assert!(!page.private());
         assert_eq!(page.edits, [overwrite("1", true, access, 0)]);
     }
 

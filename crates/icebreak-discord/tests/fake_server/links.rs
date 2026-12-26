@@ -347,6 +347,24 @@ async fn makes_invites() {
         in_dm.last().map(|message| message.content.as_str()),
         Some(format!("https://discord.gg/{}", sent["code"].as_str().unwrap()).as_str())
     );
+
+    // From the invite dialog's list of friends: its own link, and no other
+    // invite made.
+    let made = invites.as_array().unwrap().len();
+    let link = format!("https://discord.gg/{code}");
+    discord.send_invite_link(&carol_id, &link).await.unwrap();
+    let invites: serde_json::Value =
+        serde_json::from_str(&self::control(server, "GET", "/_control/invites", "")).unwrap();
+    assert_eq!(invites.as_array().unwrap().len(), made);
+    let in_dm = discord
+        .history(PRIVATE, &carol_dm, Span::Latest)
+        .await
+        .unwrap()
+        .messages;
+    assert_eq!(
+        in_dm.last().map(|message| message.content.as_str()),
+        Some(link.as_str())
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

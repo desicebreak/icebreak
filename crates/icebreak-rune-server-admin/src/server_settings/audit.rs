@@ -82,17 +82,13 @@ pub fn audit_log(w: &Window, page: &AuditLogPage) -> El {
             .child(form::heading(look, label))
             .child(dropdown)
     };
-    let mut parts = col()
-        .w_full()
-        .gap(14.0)
-        .child(form::title(look, tr("Audit Log")))
-        .child(
-            row()
-                .w_full()
-                .gap(12.0)
-                .child(filter(tr("Filter by User"), by_user))
-                .child(filter(tr("Filter by Action"), by_action)),
-        );
+    let mut parts = col().w_full().gap(14.0).child(
+        row()
+            .w_full()
+            .gap(12.0)
+            .child(filter(tr("Filter by User"), by_user))
+            .child(filter(tr("Filter by Action"), by_action)),
+    );
     if page.rows.is_empty() && fetching {
         return parts.child(form::note(look, tr("Loading...")));
     }

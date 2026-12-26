@@ -220,7 +220,7 @@ fn theme_card(w: &Window) -> El {
         );
     }
     let filter = ui.filter;
-    let current = ui.shelf.name(super::chosen_id(w)).unwrap_or_default();
+    let current = ui.shelf.name(super::chosen_id(w));
     rows.push(
         row()
             .w_full()
@@ -236,12 +236,12 @@ fn theme_card(w: &Window) -> El {
                 |w, at| w.areas.themes.filter = at,
             ))
             .child(el().grow(1.0))
-            .child(
+            .children(current.map(|current| {
                 text(fill(tr("Current: {}"), &[&current]))
                     .font(type_::SMALL)
                     .color(look.muted)
-                    .truncate(),
-            ),
+                    .truncate()
+            })),
     );
     let includes = |theme: &palette::Theme| match filter {
         1 => theme.dark,

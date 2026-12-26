@@ -1,6 +1,10 @@
 //! What the UI and the networks say to each other: `Command` and `Event`, and
 //! the payloads they carry.
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use icebreak_model::{network::Network, voice};
 

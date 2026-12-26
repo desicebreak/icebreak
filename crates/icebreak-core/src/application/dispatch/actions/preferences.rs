@@ -189,6 +189,12 @@ impl ActionsPreferences for Application {
                 self.state.voice.error = None;
                 vec![]
             }
+            Action::DismissDiscordStopped => {
+                if let Some(stopped) = &mut self.state.discord_mut().stopped {
+                    stopped.seen = true;
+                }
+                vec![]
+            }
             Action::ReplyPing(ping) => {
                 self.state.reply_ping = ping;
                 vec![]
@@ -314,7 +320,7 @@ impl ActionsPreferences for Application {
                 self.state.role = None;
                 vec![]
             }
-            Action::AnswerRequest(accept) => self.answer_request(accept),
+            Action::AnswerRequest { room, accept } => self.answer_request(room, accept),
             Action::Voice(icebreak_model::voice::Command::Join(id)) => {
                 self.dispatch(Action::RequestJoinVoice(id))
             }

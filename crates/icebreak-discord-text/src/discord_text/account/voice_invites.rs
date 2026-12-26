@@ -175,13 +175,17 @@ pub(super) fn voice_invites(
         }
         return None;
     }
-    if let Command::Server(ServerCommand::SendInvite { user, room }) = command {
+    if let Command::Server(ServerCommand::SendInvite { user, room, link }) = command {
         let channel = discord::parse_room(&room).map(|(_, channel)| channel.to_owned());
         match (discord, channel) {
             (Ok(discord), Some(channel)) => {
                 let (discord, events) = (discord.clone(), events.clone());
                 tokio::spawn(async move {
-                    let result = discord.send_invite(&user, &channel).await.map_err(|error| {
+                    let sent = match link {
+                        Some(link) => discord.send_invite_link(&user, &link).await,
+                        None => discord.send_invite(&user, &channel).await,
+                    };
+                    let result = sent.map_err(|error| {
                         tracing::warn!(error = format!("{error:#}"), "could not send an invite");
                         format!("Couldn't send the invite: {error}")
                     });

@@ -37,11 +37,6 @@ pub enum ExpressionEvent {
     StickerPacks(Result<Vec<StickerCollection>, String>),
     /// The default sticker packs Icebreak kept, to show until Discord's come.
     KeptStickerPacks(Vec<StickerCollection>),
-    /// A sticker's picture for the picker's tile, or none when it failed.
-    StickerPicture {
-        url: String,
-        picture: Option<Arc<Picture>>,
-    },
     /// A sticker was sent, or why it couldn't be.
     StickerSent {
         room: String,

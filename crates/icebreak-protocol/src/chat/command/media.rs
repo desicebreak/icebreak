@@ -68,6 +68,10 @@ pub enum MediaCommand {
     /// holding none in memory: what a start prefetches so that the picker's
     /// first look finds its emoji kept. See [`Pictures::prefetch`].
     PrefetchPictures(Vec<String>),
+    /// The same, decoding each too, behind any picture asked for with
+    /// [`MediaCommand::Pictures`]: each comes back as [`MediaEvent::Picture`].
+    /// What the pickers hold before they open.
+    WarmPictures(Vec<String>),
     /// Download server icons and avatars by address. Each that arrives comes
     /// back as [`MediaEvent::Picture`], and one there isn't as
     /// [`MediaEvent::NoPicture`]; one Discord is slow with says nothing.

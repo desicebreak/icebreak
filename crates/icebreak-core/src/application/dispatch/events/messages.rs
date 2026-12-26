@@ -61,7 +61,7 @@ impl EventsMessages for Application {
                         {
                             self.state.drafts.insert(room, text);
                         }
-                        self.state.notice = Some(error.into());
+                        self.state.show_error(error);
                     }
                 }
             }
@@ -81,7 +81,7 @@ impl EventsMessages for Application {
                         }
                         self.state.notice = None;
                     }
-                    Err(error) => self.state.notice = Some(error),
+                    Err(error) => self.state.show_error(error),
                 }
             }
             Event::Room(RoomEvent::Forwarded {
@@ -100,22 +100,22 @@ impl EventsMessages for Application {
             }
             Event::Media(MediaEvent::Saved { room, name, result }) => {
                 if self.state.selected.as_ref() == Some(&room) {
-                    self.state.notice = Some(match result {
-                        Ok(()) => format!("Saved {name}."),
-                        Err(error) => error.into(),
-                    });
+                    match result {
+                        Ok(()) => self.state.show_news(format!("Saved {name}.")),
+                        Err(error) => self.state.show_error(error),
+                    }
                 }
             }
             // Asked for just now, from the conversation or the thread beside it.
             Event::Media(MediaEvent::Copied(picture)) => match picture {
                 Ok(picture) => return vec![Effect::CopyPicture(picture)],
-                Err(error) => self.state.notice = Some(error.into()),
+                Err(error) => self.state.show_error(error),
             },
             Event::Account(network, AccountEvent::Trust { trusted, error }) => {
                 self.state.busy = false;
                 self.state.account_on_mut(network).trusted = trusted;
-                self.state.notice = error.map(str::to_owned).or_else(|| {
-                    (!trusted).then(|| "This device is still unverified. Verify it in another client or enter your recovery key.".into())
+                self.state.notice = error.map(StatusNotice::error).or_else(|| {
+                    (!trusted).then(|| StatusNotice::news("This device is still unverified. Verify it in another client or enter your recovery key."))
                 });
             }
             // The session the notices speak of is the window's account's.
@@ -126,7 +126,7 @@ impl EventsMessages for Application {
             }
             Event::Error(error) => {
                 self.state.busy = false;
-                self.state.notice = Some(error);
+                self.state.show_error(error);
             }
             // The plugin system tells the application what a hook answered and
             // what a tap saw here, on the path every other event takes.

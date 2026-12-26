@@ -48,6 +48,9 @@ pub enum Act {
     StreamFps(u32),
     /// Close every open folder on the rail, as Discord's folder menu does.
     CloseFolders,
+    /// Fold the menu's category, or every one its server lists.
+    FoldCategory,
+    FoldCategories,
     /// One of a server's scheduled events, which only shows.
     Event,
     /// A row a plugin adds; the row's `key` names it and what the menu is about.
@@ -122,6 +125,8 @@ pub struct Menu {
     pub at: (f32, f32),
     /// The control it opens above instead, by its key.
     pub above: Option<&'static str>,
+    /// The control it drops down from instead, by its key.
+    pub under: Option<&'static str>,
     pub rows: Vec<Row>,
     /// The place or person it's about.
     pub place: String,
@@ -142,6 +147,7 @@ impl Menu {
         Self {
             at,
             above: None,
+            under: None,
             rows,
             place: place.to_owned(),
             location: CONTEXT_MENU,

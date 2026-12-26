@@ -33,6 +33,19 @@ pub struct AskedPicture {
 }
 
 impl AskedPicture {
+    /// One that came without a tile asking.
+    pub fn held(picture: Arc<Picture>, size: (u32, u32)) -> Self {
+        Self {
+            picture: GifPicture::Shown(picture),
+            size,
+            cancel: tokio::sync::watch::channel(false).0,
+        }
+    }
+
+    pub fn shown(&self) -> bool {
+        matches!(self.picture, GifPicture::Shown(_))
+    }
+
     /// Its tile has grown past a tenth over the size it was asked for at, and
     /// the picture filled that: a larger one would be sharper. A picture
     /// smaller than its tile keeps its own size, larger or not.
@@ -71,6 +84,8 @@ pub struct GifPicker {
     /// Terms to try instead, for the search shown.
     pub suggestions: Vec<String>,
     pub suggested: Option<String>,
+    /// The pictures of the GIFs in sight and near it, and on a desktop those
+    /// of every favourite and of the home, whether or not the picker is open.
     pub pictures: HashMap<String, AskedPicture>,
     /// The favourites were asked for, and those shown are Discord's rather
     /// than those kept on disk.
@@ -82,9 +97,20 @@ pub struct GifPicker {
     /// taking one out: they show at once and reach Discord's once they come,
     /// so a change made elsewhere meanwhile stays.
     pub starred: Vec<(Gif, bool)>,
+    /// The favourites' pictures were asked for, to hold them all, and none
+    /// let go of since.
+    pub held: bool,
 }
 
 impl GifPicker {
+    /// The addresses of the home's pictures: the terms' and "Trending GIFs"'.
+    pub fn home(&self) -> impl Iterator<Item = &str> {
+        self.categories
+            .iter()
+            .map(|category| category.src.as_str())
+            .chain(self.trending_preview.iter().map(|gif| gif.src.as_str()))
+    }
+
     /// The search the results are for, once they're a search's.
     pub fn searched(&self) -> Option<&str> {
         self.results_for.as_ref()?.as_deref()

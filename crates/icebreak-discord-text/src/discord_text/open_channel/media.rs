@@ -1,4 +1,27 @@
+use icebreak_model::chat::MAX_VIEW_DOWNLOAD_BYTES;
+
 use super::*;
+
+/// Where `attachment`'s picture is, the one to show large first: at viewing
+/// size, the file as it was sent, and, for one Discord has neither of, what
+/// the timeline shows.
+fn view_sources(attachment: &icebreak_discord_proto::message::Attachment) -> Vec<String> {
+    let mut sources = Vec::new();
+    for url in [
+        attachment.view_url.as_deref(),
+        Some(&*attachment.url),
+        attachment.still_url.as_deref(),
+        attachment.preview_url.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if !sources.iter().any(|known| known == url) {
+            sources.push(url.to_owned());
+        }
+    }
+    sources
+}
 
 impl OpenChannel {
     /// Queue encoded media just outside the rendered window. Only newly
@@ -289,6 +312,7 @@ impl OpenChannel {
                 .save_attachment(&url, &path, MAX_SAVE_BYTES)
                 .await
                 .map_err(|error| {
+                    tracing::warn!(error = format!("{error:#}"), "could not save a file");
                     if error.is::<std::io::Error>() {
                         "Could not write the file. Choose another folder."
                     } else {
@@ -325,15 +349,19 @@ impl OpenChannel {
         let (discord, done) = (discord.clone(), done.clone());
         self.tasks.spawn(async move {
             let picture = discord
-                .download_now(&url, MAX_PREVIEW_DOWNLOAD_BYTES)
+                .download_wanted(&url, MAX_VIEW_DOWNLOAD_BYTES)
                 .await
-                .map_err(|_| "Icebreak couldn't copy this picture. Save it instead.");
+                .map_err(|error| {
+                    tracing::warn!(error = format!("{error:#}"), "could not copy a picture");
+                    "Icebreak couldn't copy this picture. Save it instead."
+                });
             let _ = done.send(Done::Copied { room, picture });
         });
     }
 
     /// Downloads an image attachment at viewing size, through Discord's media
-    /// proxy, and decodes it for the viewer.
+    /// proxy, and decodes it for the viewer. It's tried until it comes, and
+    /// the file itself stands in for a size the proxy can't make.
     pub fn view_image(
         &mut self,
         discord: &Discord,
@@ -343,10 +371,8 @@ impl OpenChannel {
         index: usize,
     ) {
         let room = self.room.clone();
-        let Some(url) = self
-            .attachment(&item, index)
-            .and_then(|attachment| attachment.view_url.clone())
-        else {
+        let sources = self.attachment(&item, index).map(view_sources);
+        let Some(sources) = sources.filter(|sources| !sources.is_empty()) else {
             let _ = done.send(Done::Image {
                 request,
                 room,
@@ -358,38 +384,7 @@ impl OpenChannel {
         };
         let (discord, done) = (discord.clone(), done.clone());
         self.tasks.spawn(async move {
-            let size = (
-                icebreak_model::chat::VIEW_WIDTH,
-                icebreak_model::chat::VIEW_HEIGHT,
-            );
-            let picture = if let Some(kept) = super::super::render::cached_still(&url, size).await {
-                Ok(kept)
-            } else {
-                match discord.download_now(&url, MAX_PREVIEW_DOWNLOAD_BYTES).await {
-                    Ok(data) => tokio::task::spawn_blocking({
-                        let url = url.clone();
-                        move || super::super::render::decode(&url, &data, size)
-                    })
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(Arc::new)
-                    .ok_or("Icebreak can't show this image. Save it to open it elsewhere."),
-                    Err(error) => {
-                        // The address stays out of the log: it names the attachment.
-                        let status = error
-                            .downcast_ref::<Refused>()
-                            .map(|Refused(status)| status.as_u16());
-                        let stalled = error.is::<Stalled>();
-                        tracing::warn!(?status, stalled, "could not download an image to view");
-                        Err(if stalled {
-                            "Discord stopped sending this image. Try again."
-                        } else {
-                            "Icebreak couldn't download this image from Discord. Try again."
-                        })
-                    }
-                }
-            };
+            let picture = super::super::render::full(&discord, sources).await;
             let _ = done.send(Done::Image {
                 request,
                 room,
@@ -412,7 +407,7 @@ impl OpenChannel {
         let (discord, done) = (discord.clone(), done.clone());
         let room = self.room.clone();
         self.tasks.spawn(async move {
-            let picture = super::super::render::preview(&discord, &url).await;
+            let picture = super::super::render::preview(&discord, &url, true).await;
             let _ = done.send(Done::Picture { room, url, picture });
         });
     }

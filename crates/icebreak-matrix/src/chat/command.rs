@@ -241,12 +241,7 @@ impl Matrix {
             Command::Media(MediaCommand::SaveAttachment {
                 room, item, path, ..
             }) => {
-                let name = path
-                    .file_name()
-                    .map(|name| name.to_string_lossy().into_owned())
-                    .unwrap_or_default();
-                let result = save_attachment(client, open.as_ref(), &room, &item, &path).await;
-                let _ = events.send(Event::Media(MediaEvent::Saved { room, name, result }));
+                save_attachment(client, open.as_ref(), room, &item, path, events).await;
             }
             Command::Media(MediaCommand::ViewImage {
                 request,

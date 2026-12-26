@@ -1,24 +1,8 @@
 use super::*;
 
-/// Builds a patch that moves a server. With `before` set, insert beside the
-/// target. Otherwise, put the server into the target's folder.
-pub fn file_server<'a>(
-    list: &ServerList,
-    joined: impl Iterator<Item = &'a str>,
-    server: &str,
-    source_folder: bool,
-    target: &str,
-    folder: bool,
-    before: Option<bool>,
-) -> Option<String> {
-    let write = |entries: &[Folder]| {
-        write_server_list(entries)
-            .inspect_err(|error| tracing::warn!(%error, "could not encode the server list"))
-            .ok()
-    };
-    if source_folder == folder && server == target {
-        return None;
-    }
+/// Every entry of the rail in order, as its settings list them: the servers
+/// `joined` that `list` doesn't place come first.
+fn entries<'a>(list: &ServerList, joined: impl Iterator<Item = &'a str>) -> Vec<Folder> {
     let placed: std::collections::HashSet<_> = list.order.iter().map(String::as_str).collect();
     let mut membership = std::collections::HashMap::new();
     for (index, folder) in list.folders.iter().enumerate() {
@@ -44,6 +28,51 @@ pub fn file_server<'a>(
             });
         }
     }
+    entries
+}
+
+fn write(entries: &[Folder]) -> Option<String> {
+    write_server_list(entries)
+        .inspect_err(|error| tracing::warn!(%error, "could not encode the server list"))
+        .ok()
+}
+
+/// Builds a patch that names and colours a folder; none for one that isn't
+/// there, or already has both.
+pub fn edit_folder<'a>(
+    list: &ServerList,
+    joined: impl Iterator<Item = &'a str>,
+    folder: &str,
+    name: Option<&str>,
+    color: Option<u32>,
+) -> Option<String> {
+    let mut entries = entries(list, joined);
+    let entry = entries
+        .iter_mut()
+        .find(|entry| !entry.id.is_empty() && entry.id == folder)?;
+    if entry.name.as_deref() == name && entry.color == color {
+        return None;
+    }
+    entry.name = name.map(str::to_owned);
+    entry.color = color;
+    write(&entries)
+}
+
+/// Builds a patch that moves a server. With `before` set, insert beside the
+/// target. Otherwise, put the server into the target's folder.
+pub fn file_server<'a>(
+    list: &ServerList,
+    joined: impl Iterator<Item = &'a str>,
+    server: &str,
+    source_folder: bool,
+    target: &str,
+    folder: bool,
+    before: Option<bool>,
+) -> Option<String> {
+    if source_folder == folder && server == target {
+        return None;
+    }
+    let mut entries = entries(list, joined);
     let destination = entries.iter().position(|entry| {
         if folder {
             entry.id == target

@@ -68,6 +68,10 @@ fn decoded(runtime: &Runtime<Window>, at: usize) -> bool {
 fn giving_memory_back_changes_nothing_on_screen() {
     let mut runtime = long_room(300);
     assert!(decoded(&runtime, 0), "nothing was let go yet");
+    // Redrawn once, as it is after: the first redraw drops rows built ahead
+    // off screen, which numbers the elements anew.
+    runtime.invalidate();
+    settle(&mut runtime);
     let before = runtime.frame_snapshot(0.0).snapshot;
 
     runtime.state.give_memory_back();

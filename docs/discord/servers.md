@@ -183,7 +183,9 @@ in the first of its channels in Discord's order; each only where the
 account may see the channel and create invites (`CREATE_INSTANT_INVITE`),
 and the choice shows only then. docs.discord.food doesn't say which
 channel Discord's client picks for a server, so Icebreak takes the one it
-would open.
+would open. The dialog's Invite beside a friend sends that link, with the
+second and third requests of [Invite to Server](#invite-to-server) and no
+other invite made.
 
 ## Invite to Server
 
@@ -317,8 +319,15 @@ dialog shows them as they were when it opened.
 Where the account may manage channels (`MANAGE_CHANNELS`, on the server for one
 made there, on the category for one made in it, on the channel for the rest),
 Create channel and Create category make one with `POST /guilds/{id}/channels`
-and a body of its `name`, `type` (0 text, 2 voice, 4 category), `parent_id` for
-a category, and for text its `topic`, `rate_limit_per_user` and `nsfw`. Edit
+and a body of its `name`, `type` (0 text, 2 voice, 4 category, 5 announcement,
+13 stage, 15 forum), `parent_id` for a category, `permission_overwrites`, and
+for text its `topic`, `rate_limit_per_user` and `nsfw`. Announcement and stage
+channels are offered only in a community server, the one kind that has them.
+A new channel is sent with its category's overwrites, so that one made in a
+private category is as private. Private Channel starts as the category stands; turning it on denies
+@everyone View Channel (and Connect, for voice and a stage) and allows this
+account both, and turning it off takes the denial away
+(`new_overwrites`, `crates/icebreak-app-admin/src/places/helpers.rs`). Edit
 channel opens the channel's or category's [settings](server-settings.md#channel-settings).
 Duplicate channel reads the channel and makes another with its type, category,
 permission overwrites, topic, age restriction, slowmode and voice settings

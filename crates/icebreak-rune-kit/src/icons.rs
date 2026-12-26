@@ -248,8 +248,8 @@ pub fn icon_button(
 ) -> El {
     let (ground, ink): (Color, Color) = match kind {
         Kind::Primary => (look.accent, look.on_accent),
-        Kind::Plain => (look.raised, look.text),
-        Kind::Danger => (look.danger, look.on_accent),
+        Kind::Plain => (look.button(), look.text),
+        Kind::Danger => (look.danger, look.on_danger),
     };
     row()
         .key(key.into())
@@ -261,7 +261,7 @@ pub fn icon_button(
         .center()
         .radius(6.0)
         .fill(ground)
-        .hover(ground.mix(look.text, 0.08))
+        .hover(look.lift(ground))
         .child(draw(icon, 16.0, ink))
         .on_press(press)
 }
@@ -336,6 +336,30 @@ mod tests {
             let mask = rune::text::icon::icon_coverage(icon, 24);
             assert_eq!(mask.len(), 24 * 24, "{}", icon.name);
             assert!(mask.iter().any(|&a| a > 0), "{} draws nothing", icon.name);
+        }
+    }
+
+    /// A colour of its own outside a mask would hide the icon on some theme.
+    #[test]
+    fn every_icon_takes_the_ink_it_is_drawn_in() {
+        let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons/ui");
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.file_stem().is_some_and(|name| name == "verified") {
+                continue;
+            }
+            let svg = std::fs::read_to_string(&path).unwrap();
+            let drawn: String = svg
+                .split("<mask")
+                .enumerate()
+                .map(|(at, part)| match at {
+                    0 => part,
+                    _ => part.split_once("</mask>").unwrap().1,
+                })
+                .collect();
+            for fixed in ["fill=\"#", "stroke=\"#", "\"white\"", "\"black\""] {
+                assert!(!drawn.contains(fixed), "{} has {fixed}", path.display());
+            }
         }
     }
 

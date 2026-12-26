@@ -43,20 +43,20 @@ row still would. Switching or signing out of the account clears every
 Discord DM's dots, as Discord's own list of typers empties when it
 connects.
 
-Friend requests, message requests and spam have their own screen. A
-"Requests" entry below Friends at the top of the DM list opens it in place of the
-conversation, with a badge counting the people waiting for an answer: an
-incoming friend request (spam excluded), a message request, or both.
-Message requests come from people outside the account's DMs. The screen
-lists each person once, under "Requests": their friend request, with Accept
-and Ignore, and under it the latest message of their message request, which
-opens the conversation; an unread one is marked New. Discord's own client
-keeps the two apart, friend requests under Friends and message requests on a
-screen of their own; Icebreak puts them together, as one person's asking.
-Friend requests this account sent follow under "Sent". Those Discord marks
-as spam, friend requests and message requests alike, fold away under
-"Spam", so a person Discord misjudged can still be found. The entry stays
-highlighted while a request from the screen is open. Opening one shows its messages with Accept and Ignore in place of the
+Friend requests and message requests are kept apart, as in Discord's client.
+Friend requests are on the Friends page, under Pending: those received, with
+Accept and Ignore, those sent, with Cancel, and those Discord marks as spam
+folded away under "Spam". The Friends row at the top of the DM list counts the
+received ones, spam left out.
+
+Message requests, from people outside the account's DMs, have the Message
+Requests row below it, which counts them and opens their page in place of the
+conversation. Its Requests tab lists each one with its latest message and when
+that came, an unread one marked New, and Accept and Ignore, which answer it
+there (`Action::AnswerRequest`); its Spam tab lists those Discord marks as
+spam (`is_spam`), so a person Discord misjudged can still be found. The row
+stays highlighted while a request from the page is open. Opening one shows its
+messages with Accept and Ignore in place of the
 composer: replying waits for accepting, as in Discord. Accepting makes it an
 ordinary DM; ignoring removes it, and the sender isn't told. Requests count
 no mentions, spam isn't marked unread, and Icebreak never opens a request on its

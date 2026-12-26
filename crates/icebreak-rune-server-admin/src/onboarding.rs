@@ -246,7 +246,7 @@ pub fn view(w: &Window, screen: &OnboardingScreen) -> El {
     }
 
     if let Some(err) = &screen.error {
-        body = body.child(text(err.clone()).font(type_::SMALL).color(look.danger));
+        body = body.child(icebreak_rune_kit::form::error(look, err));
     }
 
     let mut footer = row().w_full().padding(16.0).gap(8.0).items_center();

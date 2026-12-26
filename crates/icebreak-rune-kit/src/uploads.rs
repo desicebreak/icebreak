@@ -65,7 +65,10 @@ impl Window {
     /// focused `TextEdit`.
     pub fn try_paste_attachments(&mut self) {
         let state = self.client.state();
-        let place = if state.new_thread().is_some() && self.can_attach_at(Place::First) {
+        // What's written in the channel stays there while a thread is beside it.
+        let place = if self.composer.focused && self.can_attach_at(Place::Channel) {
+            Place::Channel
+        } else if state.new_thread().is_some() && self.can_attach_at(Place::First) {
             Place::First
         } else if state.aside.is_some() && self.can_attach_at(Place::Aside) {
             Place::Aside

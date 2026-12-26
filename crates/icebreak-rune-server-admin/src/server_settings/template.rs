@@ -18,7 +18,6 @@ pub fn template(w: &Window, page: &TemplatePage) -> El {
     let mut body = col()
         .w_full()
         .gap(20.0)
-        .child(form::title(look, tr("Server Template")))
         .child(form::note(
             look,
             tr("Templates capture channels, categories, roles, and settings so others can start a server with the same layout."),

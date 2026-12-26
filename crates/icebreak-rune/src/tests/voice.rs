@@ -62,6 +62,32 @@ fn voice_channel_joins_mutes_deafens_toggles_chat_and_disconnects() {
     assert!(!runtime.state.client.state().voice_chat);
     assert!(runtime.find("voice/stage").is_some());
 
+    // A wide window has room for both, a narrow one shows the chat alone.
+    runtime.set_viewport((1600.0, 900.0), 1.0);
+    press(&mut runtime, "voice/chat-toggle");
+    let rect = |runtime: &rune::Runtime<crate::window::Window>, key: &str| {
+        let elements = runtime.elements();
+        elements
+            .iter()
+            .find(|element| element.key.as_deref() == Some(key))
+            .map(|element| element.rect)
+    };
+    let stage = rect(&runtime, "voice/stage").expect("the call stays");
+    let chat = rect(&runtime, "voice/chat").expect("its chat beside it");
+    assert!(stage[0] + stage[2] <= chat[0], "{stage:?} {chat:?}");
+    assert!(stage[2] > 400.0 && chat[2] >= 380.0, "{stage:?} {chat:?}");
+    assert!(runtime.find("composer").is_some());
+    runtime.set_viewport((900.0, 900.0), 1.0);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert!(runtime.find("voice/stage").is_none());
+    assert!(runtime.find("composer").is_some());
+    runtime.set_viewport((1600.0, 900.0), 1.0);
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "voice/chat-close");
+    assert!(!runtime.state.client.state().voice_chat);
+
     // Disconnect via the sidebar dock.
     press(&mut runtime, "voice/leave");
     assert!(!runtime.state.client.state().voice.active());

@@ -47,6 +47,23 @@ pub(super) enum SectionItems {
 }
 
 impl SectionItems {
+    /// The addresses of the pictures of `count` tiles from the `first`.
+    pub(super) fn pictures(&self, first: usize, count: usize) -> impl Iterator<Item = &str> {
+        let (custom, mixed) = match self {
+            Self::Custom { items, .. } => (items.as_slice(), [].as_slice()),
+            Self::Mixed { items, .. } => ([].as_slice(), items.as_slice()),
+            Self::Unicode { .. } => ([].as_slice(), [].as_slice()),
+        };
+        let custom = custom.iter().skip(first).take(count);
+        let mixed = mixed.iter().skip(first).take(count);
+        custom
+            .chain(mixed.filter_map(|item| match item {
+                MixedItem::Custom(emoji) => Some(emoji),
+                MixedItem::Unicode(_) => None,
+            }))
+            .map(|emoji| emoji.picture.as_str())
+    }
+
     pub(super) fn len(&self) -> usize {
         match self {
             Self::Custom { items, .. } => items.len(),
@@ -63,6 +80,7 @@ pub(super) struct EmojiSection {
 }
 
 pub(super) struct EmojiPlan {
+    pub stamp: u64,
     pub favorites: Arc<Favorites>,
     pub sections: Vec<EmojiSection>,
     pub by_id: HashMap<String, (CustomEmoji, String)>,
@@ -140,7 +158,7 @@ fn build_key(w: &Window, query: &str, tone: u8) -> CacheKey {
     let account_state = state.discord();
     let account = &account_state.emojis;
     let target_kind = match w.picker.target {
-        PickerTarget::Composer => 0,
+        PickerTarget::Composer | PickerTarget::Aside => 0,
         PickerTarget::React(_) => 1,
         PickerTarget::Status => 2,
     };
@@ -366,6 +384,7 @@ fn build_plan(w: &Window, query: &str, tone: u8) -> EmojiPlan {
         });
     }
     EmojiPlan {
+        stamp: super::rows::stamp(),
         favorites,
         sections,
         by_id,

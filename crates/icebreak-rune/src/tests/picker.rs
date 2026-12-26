@@ -13,9 +13,8 @@ use rune::{Key, KeyEvent, Mods, Runtime};
 use super::commands::in_discord_channel;
 use super::{press, preview};
 use crate::window::Window;
-use icebreak_rune_composer::picker::WindowPicker;
 
-fn discord_room() -> Runtime<Window> {
+pub(super) fn discord_room() -> Runtime<Window> {
     let mut rt = preview();
     let state = &mut rt.state.client.app.state;
     state.preview = false;
@@ -286,19 +285,6 @@ fn a_sections_head_folds_it_and_a_search_looks_in_it_still() {
     rt.paste("grinning");
     rt.frame(1. / 60.);
     assert!(shown(&rt));
-}
-
-#[test]
-fn a_custom_emoji_asks_for_its_picture_once_it_shows() {
-    let mut rt = discord_room();
-    press(&mut rt, "composer/emoji-toggle");
-    let url = "https://cdn.discordapp.com/emojis/5.png?size=64";
-    rt.state.picker.near_emoji.clear();
-    rt.state.emoji_seen(url, true);
-    assert!(rt.state.missing(std::iter::once(url)).is_empty());
-    assert_eq!(rt.state.picker.near_emoji, [url]);
-    rt.state.emoji_seen(url, false);
-    assert!(rt.state.picker.near_emoji.is_empty());
 }
 
 /// Whether the footer or anything in it says `words`.

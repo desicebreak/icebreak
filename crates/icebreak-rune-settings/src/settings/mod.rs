@@ -14,6 +14,7 @@ mod catalog;
 pub mod connected_apps;
 pub mod desktop;
 mod discord;
+mod dropdown;
 mod form;
 mod games;
 mod keybinds;
@@ -115,6 +116,7 @@ pub fn apply(prefs: &icebreak_rune_kit::prefs::Prefs) {
 /// gone once it doesn't.
 pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     discord::sync(w);
+    sounds::sync(w);
     voice::sync(w, tx)
 }
 
@@ -224,6 +226,7 @@ pub fn view(w: &Window) -> El {
         icebreak_rune_kit::mobile::sections(
             w,
             "settings",
+            tr("Settings"),
             nav,
             right,
             w.mobile.detail && !searching,

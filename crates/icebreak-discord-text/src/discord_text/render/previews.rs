@@ -1,3 +1,6 @@
+use icebreak_discord_api::api::{Refused, TooLarge};
+use icebreak_model::{chat::MAX_VIEW_DOWNLOAD_BYTES, density};
+
 use super::*;
 
 /// Gives `found`, as [`found`] made them from `messages`, the previews of
@@ -39,7 +42,7 @@ pub(in super::super) async fn with_previews(
             if let Some(picture) = cached(&url) {
                 return (at, index, Some(picture));
             }
-            let picture = preview(discord, &url).await;
+            let picture = preview(discord, &url, false).await;
             if let Some(picture) = &picture {
                 previews
                     .lock()
@@ -58,8 +61,13 @@ pub(in super::super) async fn with_previews(
     }
 }
 
-/// A picture downloaded and decoded at the timeline's preview size.
-pub(in super::super) async fn preview(discord: &Discord, url: &str) -> Option<Arc<Picture>> {
+/// A picture downloaded and decoded at the timeline's preview size: tried
+/// until it comes when `patient`, for one that nothing else waits behind.
+pub(in super::super) async fn preview(
+    discord: &Discord,
+    url: &str,
+    patient: bool,
+) -> Option<Arc<Picture>> {
     // A sticker is decoded at the size a message shows it, as Discord draws
     // it, whatever the timeline's preview size is.
     let size = if icebreak_discord_proto::ready::is_sticker(url) {
@@ -67,23 +75,81 @@ pub(in super::super) async fn preview(discord: &Discord, url: &str) -> Option<Ar
         (side, side)
     } else {
         (
-            icebreak_model::chat::PREVIEW_WIDTH,
-            icebreak_model::chat::PREVIEW_HEIGHT,
+            density::pixels(icebreak_model::chat::PREVIEW_WIDTH),
+            density::pixels(icebreak_model::chat::PREVIEW_HEIGHT),
         )
     };
     if let Some(picture) = cached_still(url, size).await {
         return Some(picture);
     }
-    let data = discord
-        .download(url, MAX_PREVIEW_DOWNLOAD_BYTES)
-        .await
-        .ok()?;
+    let get = async |url: &str| {
+        if patient {
+            let limit = MAX_PREVIEW_DOWNLOAD_BYTES;
+            discord.download_patiently(url, limit).await
+        } else {
+            discord.download(url, MAX_PREVIEW_DOWNLOAD_BYTES).await
+        }
+    };
+    let data = match get(url).await {
+        // A moving picture too large for a preview shows as a still.
+        Err(error) if error.is::<TooLarge>() && url.contains("width=") => {
+            get(&format!("{url}&format=webp")).await
+        }
+        came => came,
+    }
+    .inspect_err(|error| {
+        tracing::debug!(error = format!("{error:#}"), "could not download a preview");
+    })
+    .ok()?;
     let url = url.to_owned();
     tokio::task::spawn_blocking(move || decode(&url, &data, size))
         .await
         .ok()
         .flatten()
         .map(Arc::new)
+}
+
+/// The picture the viewer shows large, from the first of `sources` it can be
+/// had from, or why it can't be from any.
+pub(in super::super) async fn full(
+    discord: &Discord,
+    sources: Vec<String>,
+) -> Result<Arc<Picture>, &'static str> {
+    let size = (
+        icebreak_model::chat::VIEW_WIDTH,
+        icebreak_model::chat::VIEW_HEIGHT,
+    );
+    let mut gone = true;
+    for (source, url) in sources.into_iter().enumerate() {
+        if let Some(kept) = cached_still(&url, size).await {
+            return Ok(kept);
+        }
+        let error = match discord.download_wanted(&url, MAX_VIEW_DOWNLOAD_BYTES).await {
+            Ok(data) => {
+                let picture = tokio::task::spawn_blocking(move || decode(&url, &data, size))
+                    .await
+                    .ok()
+                    .flatten();
+                if let Some(picture) = picture {
+                    return Ok(Arc::new(picture));
+                }
+                anyhow::anyhow!("it isn't a picture Icebreak reads")
+            }
+            Err(error) => error,
+        };
+        gone &= error.downcast_ref::<Refused>().is_some_and(Refused::gone);
+        // The address stays out of the log: it names the attachment.
+        tracing::warn!(
+            error = format!("{error:#}"),
+            source,
+            "could not get an image to view from here"
+        );
+    }
+    Err(if gone {
+        "Discord no longer has this image."
+    } else {
+        "Icebreak can't show this image. Save it to open it elsewhere."
+    })
 }
 
 /// Private previews have a seekable encrypted cache. The decoder only

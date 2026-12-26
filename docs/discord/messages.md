@@ -37,7 +37,9 @@ and years), when the message renders, as messages render once; a tag with
 another style, or a time it can't place, shows as written. The profile
 editor's preview writes its bio's the same way. Custom emoji and
 stickers show as pictures, every attachment shows, images with previews
-scaled by Discord's media proxy, channels the account can't send in are
+scaled by Discord's media proxy to the pixels the display draws them with
+(once, one and a half or twice their size in points, `icebreak_model::density`;
+a moving one keeps to its points), channels the account can't send in are
 read-only, and attaching files follows Attach Files. Reacting follows Add
 Reactions and Read Message History instead, as in Discord's
 client: a channel the account can't send in, such as an announcement channel,
@@ -83,14 +85,14 @@ pending request. These background reads neither select the conversation nor
 acknowledge messages. A reply from a previous connection cannot replace a
 newer request.
 
-All channels share one 8 MiB cache for decoded preview pixels, with least
-recently used eviction. Only messages in or near the timeline viewport
+All channels share one cache for decoded preview pixels, 32 MiB (8 MiB on a
+phone) times the display's density, with least recently used eviction. Only messages in or near the timeline viewport
 request previews, and previews show as loading until then; evicted previews
 can be decoded again from the disk cache. The UI drops decoded preview
 handles when closing a channel, so remembered UI timelines do not pin pixels
 outside the shared cache. After two minutes without a cache hit or insertion,
 the next check, every 20 seconds, keeps previews on the open channel and thread rows
-plus the most recent 2 MiB of other previews. The window drops unused
+plus the most recent 4 MiB of other previews (2 MiB on a phone). The window drops unused
 handles on its next sync. A quick scroll back uses the full cache. Closing
 to the tray or keeping the window minimized for three seconds empties that
 cache. Visible rows still own their previews, so they can be shown again
@@ -199,7 +201,7 @@ Icebreak starts from Discord as it last saw it, kept in the data directory by
 - `discord-pictures/` holds public avatars, server icons, emoji and stickers.
   Discord gives each version its own address. The decoder maps public
   pictures of 64 KiB or more into memory when loading avatars and icons.
-  The folder is pruned past 384 MiB on desktop and 128 MiB on phones.
+  The folder is pruned past 1 GiB on desktop and 128 MiB on phones.
 - `discord-previews/` holds the media proxy's encrypted previews of
   attachments and links. The proxy's signature (`ex`, `is` and `hm`)
   isn't part of the key, so a picture signed again is found. Still images
@@ -1212,28 +1214,34 @@ its desktop client does:
   row. A term searches for itself; Trending GIFs lists `GET
   /gifs/trending-gifs`.
 - Typing searches with `GET /gifs/search?q=` a quarter second after the last
-  key, as Discord's does. Results come in Discord's masonry: columns at
-  least 200px wide with 12px gutters, each GIF going to the shortest. Within
-  1180px of the end, `GET /gifs/suggest?q=&limit=5` offers other terms, as
+  key, as Discord's does. Within
+  four rows of the end, `GET /gifs/suggest?q=&limit=5` offers other terms, as
   buttons under the results ("Your perfect GIF is in another castle").
 - A click sends the GIF's page URL as a message, keeping a reply that was
   being written, and a search's pick is reported with `POST /gifs/select`
   `{id, q}`. Discord unfurls the URL into a gifv embed, whose picture Icebreak
   plays. Shift and a click puts the URL in the message instead.
-- Icebreak keeps favourite thumbnails in `discord-gifs/`. When Discord
-  returns the same list through the gateway and the settings request, only
-  the first answer starts a warmup. A saved list from disk cannot start one.
-  Removing a favourite removes its thumbnail on the next refresh. Above
-  768 MiB on desktop or 256 MiB on phones, the oldest unused files go first.
-- On an unmetered connection, startup fills up to three quarters of that
-  budget. Videos up to 8 MiB and other files up to 1 MiB on desktop or
-  256 KiB on phones can be kept directly. On a miss, the first visible tile
-  converts non-video files over 256 KiB to VP9 WebM at the tile's width.
-  This keeps startup free of thumbnail encoding.
-- A file too large or gone gets a `.skip` marker. On desktop up to 48 old
-  empty markers per batch can be tried under the new limit. A successful
-  download clears the marker. HTTP 429 stops further favourite downloads
-  for that batch.
+- Every favourite is kept in `discord-gifs/`, whatever its size
+  (`discord_text/gifs/library.rs`). When Discord returns the same list through
+  the gateway and the settings request, only the first answer starts the
+  fetching; starring a GIF starts it for the new one. A saved list from disk
+  cannot start it. Removing a favourite removes its file on the next start.
+  Above 4 GiB on desktop or 256 MiB on phones, the oldest unused files go
+  first.
+- Those on disk are decoded first, newest favourite first and three at a time:
+  a desktop holds each one's first frame, 206 by 141 at most (about 115 KB).
+  Then, on an unmetered connection, the missing ones are fetched: Tenor's own
+  small MP4, or a 320 px animated WebP Discord's media proxy makes, or the
+  original, up to 40 MB, when neither can be had. A file up to 1 MiB or a video
+  is kept as it came; a larger one becomes a VP9 WebM, one at a time, on a
+  thread that gives way to everything else.
+- An attachment's address stops working once its signature runs out, so those
+  are signed again first, 50 at a time, with `POST
+  /attachments/refresh-urls` `{attachment_urls}`, which answers
+  `{refreshed_urls: [{original, refreshed}]}`.
+- A host that answers HTTP 429 is waited for, a minute at a time and up to ten
+  times; another failure is tried once more. Only a file its host says is gone,
+  or that can't be shown at all, is left out, and asked for again after a week.
 - The first GIF of each of the home's trending terms is kept in
   `discord-gif-home/`, fetched when the home's answer comes and pruned to what it
   then offers, so those tiles animate from the disk. Nothing else of the home is
@@ -1246,12 +1254,10 @@ its desktop client does:
 - Discord's GIF endpoints take no page cursor — `/gifs/search` gives "as many as
   Discord gives at once" — so trending and search show one page, as Discord's own
   picker does, and there is nothing further to scroll for.
-- Only the GIFs in sight, and a screen either side, load and play; they come
-  from Klipy's or Tenor's media hosts, at the size they show, and go when the
-  picker closes. Dragging the picker wider moves and stretches the tiles
-  already shown; a quarter second after the width stops changing, a picture
-  whose tile grew by more than a tenth, and that filled its old tile, is
-  fetched again at the new size, the old one showing until it comes.
+- Of a search's results and those trending, the GIFs in sight, three screens
+  below and two above load; they come from Klipy's or Tenor's media hosts and
+  go when the picker closes, where a desktop keeps the favourites and the home's.
+  Only those on screen play.
 - Favourites are kept as Discord's are, in the second settings protobuf
   (`FrecencyUserSettings`, field 2): a map from each GIF's page to its
   picture, size, format and order. `GET /users/@me/settings-proto/2` reads
@@ -1272,17 +1278,12 @@ its desktop client does:
   Icebreak keeps the list on disk, shows it when the picker opens and replaces
   it when Discord answers; a star used meanwhile shows at once and is
   applied to Discord's list once it comes, so a change made on another
-  device stays. Each favourite shown gets a thumbnail in `discord-gifs/`,
-  50 MB at most, the least lately shown going first:
-  - Tenor's own small MP4 when the GIF is Tenor's: its links name the
-    format with a code, `AAAP1` for that MP4.
-  - The picture itself, when it's a video or no larger than 64 KB, which
-    keeps a small GIF's transparency.
-  - Otherwise a VP9 WebM of it at the tiles' width, made once, off the UI
-    thread, with the VP9 encoder already in Icebreak's libwebrtc. It's about
-    a fifth of an animated WebP at the same quality, and a fifth of its
-    decoding work. A transparent GIF goes over the panel's tone, as VP9
-    keeps no transparency.
+  device stays. A favourite's tile that shows before its file was fetched ahead
+  fetches it itself, and a file over 256 KB that isn't a video is made a VP9
+  WebM at the tile's width, with the VP9 encoder already in Icebreak's
+  libwebrtc. It's about a fifth of an animated WebP at the same quality, and a
+  fifth of its decoding work. A transparent GIF goes over the panel's tone, as
+  VP9 keeps no transparency.
 
   The picture downloads to disk as it comes, so a full-size GIF of tens of
   megabytes takes no memory, and the thumbnail plays from its file.
@@ -1424,13 +1425,11 @@ the width is the same for all three tabs and comes back at the next start
   Discord's answer; past that it asks again, which the snapshot asks at every
   start and the picker asks as it opens.
 - The pictures of every sticker the picker offers — the collection buttons'
-  too — are fetched ahead into `discord-pictures/` through
-  `MediaCommand::PrefetchPictures`, as a start and a changed list bring
-  them, which downloads and keeps without decoding or holding anything, so the tiles read them from the disk instead
-  of waiting on the CDN, and cost no memory until they show. A tile's picture
-  is decoded at 96px when it shows, a Lottie sticker's JSON with ThorVG as
-  stickers in messages are, and let go of when the picker closes or the tile
-  scrolls out of sight.
+  too — are fetched ahead into `discord-pictures/`, as a start and a changed
+  list bring them, and on a desktop decoded and held through
+  `MediaCommand::WarmPictures`, 36 KB each; a phone only keeps them on disk
+  (`PrefetchPictures`) until their tiles come near. They're decoded at 96px, a
+  Lottie sticker's JSON with ThorVG as stickers in messages are.
 - A click sends `POST /channels/{id}/messages` with `sticker_ids`, a message of
   the sticker alone as Discord's client sends it; the gateway's MESSAGE_CREATE
   shows it, as it shows a poll. While the composer replies, it goes as the

@@ -173,6 +173,60 @@ fn a_menu_is_a_sheet_from_the_bottom_with_submenus_as_pages() {
 }
 
 #[test]
+fn a_menus_sheet_holds_its_dividers_and_two_line_rows() {
+    use icebreak_rune_people::menu::{Act, Menu, Row};
+    let mut runtime = phone();
+    let rows = (0..7)
+        .map(|_| Row {
+            separated: true,
+            subtitle: Some("All messages".into()),
+            ..Row::plain(Act::Event, "Notification Settings")
+        })
+        .collect();
+    runtime.state.areas.menus.menu = Some(Menu::new((10.0, 10.0), "room", rows));
+    runtime.invalidate();
+    for _ in 0..4 {
+        runtime.frame(1.0 / 60.0);
+    }
+    let [_, top, _, _] = rect(&runtime, "menu/sheet");
+    assert!(top > 0.0, "the window shows over it");
+    let [_, y, _, h] = rect(&runtime, "menu/row/6");
+    assert!(y + h <= 844.0, "the last row is on the screen: {y}+{h}");
+}
+
+#[test]
+fn the_blocked_note_fits_a_phone() {
+    let mut runtime = phone();
+    let state = &mut runtime.state.client.app.state;
+    state.discord_mut().user = Some("100".into());
+    state.discord_mut().ignored = ["7".to_owned()].into_iter().collect();
+    runtime
+        .state
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    press(&mut runtime, "dm/friends");
+    for _ in 0..4 {
+        runtime.frame(1.0 / 60.0);
+    }
+    let [left, _, wide, _] = rect(&runtime, "friends/blocked-note");
+    let field = rect(&runtime, "friends/search-box");
+    assert_eq!((left, wide), (field[0], field[2]), "as wide as the search");
+    for key in [
+        "friends/blocked-note-settings",
+        "friends/blocked-note-dismiss",
+    ] {
+        let [x, _, w, _] = rect(&runtime, key);
+        assert!(
+            x >= left && x + w <= left + wide,
+            "{key} is inside: {x}+{w}"
+        );
+    }
+}
+
+#[test]
 fn a_menu_is_a_pointer_menu_on_the_desktop() {
     use icebreak_rune_people::menu::{Act, Menu, Row};
     let mut runtime = preview();
@@ -200,4 +254,23 @@ fn every_panel_has_back_in_its_own_header_on_a_phone() {
     assert!(w >= 44.0 && h >= 44.0, "finger sized");
     back(&mut runtime);
     assert!(runtime.find("inbox/panel").is_none());
+}
+
+#[test]
+fn home_on_a_phone_has_the_account_card_across_its_foot() {
+    let mut runtime = phone();
+    runtime
+        .state
+        .dispatch(Action::Overlay(OverlayAction::Navigate(
+            Navigation::DirectMessages,
+        )));
+    runtime.invalidate();
+    runtime.frame(1.0 / 60.0);
+    assert_eq!(rect(&runtime, "sidebar/account"), [8.0, 778.0, 374.0, 58.0]);
+    let home = rect(&runtime, "rail/list");
+    assert_eq!(home[1], 0.0);
+    assert!(
+        rect(&runtime, "rail/dms")[1] >= 8.0,
+        "Home keeps off the window's edge"
+    );
 }

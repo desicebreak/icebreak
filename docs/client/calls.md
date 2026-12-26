@@ -7,6 +7,11 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   be joined. A click on the channel in the sidebar joins it without
   showing it, as Discord's client does; a second click, or the dock's
   channel line, shows the call.
+- Open chat, in the header and on the channel's row, shows the channel's
+  messages at the call's right in a panel as wide as a thread's, with Close
+  over it (`voice_with_chat` in `crates/icebreak-rune-timeline/src/conversation.rs`).
+  In a window under 1000 px wide, and on a phone, the messages take the
+  call's place, and the header's button goes back to it.
 - The stage lays the tiles out in a grid, or one large with the rest in a row under
   it; a click on a tile makes it large, and a click beside it the grid
   again. While a tile is large beside others, a pill in a band of its own
@@ -138,9 +143,10 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   immediately. If the system dialog is the only source while switching,
   it opens directly. Escape, a second click, another popup or leaving the
   call cancels a pending source listing.
-- The soundboard lists the server's sounds and the defaults in rows of
-  three, each played on a click, previewed from its speaker under the
-  pointer and starred as a favourite.
+- The soundboard lists the servers' sounds and the defaults in three even
+  columns, each played on a click, with its preview and favourite star
+  over its end under the pointer. It opens above the control pressed, the
+  dock's or the stage's, as the other popups do.
 - Right-click a participant, on the stage, in the dock or under the channel
   in the sidebar, for their menu with User volume over it, and to mute their voice.
   Disable Video replaces their camera with their avatar and leaves their
@@ -256,9 +262,12 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
 
 In the compact layout ([rune.md](rune.md#compact-layout)) the call is one
 column a thumb can work: the connection's line with noise suppression on top
-(`stage_compact::status`), the tiles, and at the bottom round 56 px buttons
-that wrap onto a second row (mute, deafen, camera, soundboard, More, the
-plugins' and Leave). Every other button of the call is at least 44 points
+(`stage_compact::status`), the tiles, and at the bottom round buttons
+on one row (mute, deafen, camera, soundboard, More, the plugins' and
+Leave), as large as lets them share it, from 44 to 56 px
+(`stage_controls::sides`); only a plugin's can wrap onto a second. A tap on
+a voice channel opens this page and joins from it (`mobile_joins`), where a
+wide window joins and stays on what it shows. Every other button of the call is at least 44 points
 each way (`Window::tap`, `Window::tapped`). The device menus, Go Live, the
 soundboard, More Options and someone's volumes are sheets from the bottom
 (`mobile::bottom_sheet`); the soundboard lists one sound a row there, and the

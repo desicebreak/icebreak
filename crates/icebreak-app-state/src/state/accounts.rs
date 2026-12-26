@@ -252,6 +252,17 @@ impl AppState {
         self.account_on(Network::Discord)
     }
 
+    /// Discord is linked but its first lists haven't come yet, so that none
+    /// of them can be called empty.
+    pub fn discord_opening(&self) -> bool {
+        let discord = self.discord();
+        discord.linked
+            && !discord.online
+            && discord.stopped.is_none()
+            && !self.preview
+            && self.rooms.is_empty()
+    }
+
     pub fn discord_mut(&mut self) -> &mut AccountState {
         self.accounts.on_mut(Network::Discord)
     }

@@ -14,6 +14,18 @@ const RAIL: f32 = 80.0;
 /// How far inside the composer's right end it ends.
 pub(super) const INSET: f32 = 24.0;
 
+/// The message box it's over the end of, when it's for one.
+pub(super) fn anchor(w: &Window) -> Option<[f32; 4]> {
+    if w.compact() {
+        return None;
+    }
+    match w.picker.target {
+        PickerTarget::Composer => w.picker.composer_bounds,
+        PickerTarget::Aside => w.picker.aside_bounds,
+        PickerTarget::React(_) | PickerTarget::Status => None,
+    }
+}
+
 /// Whether its edge drags: over the composer, where there's room to grow.
 fn resizes(w: &Window) -> bool {
     w.picker.target == PickerTarget::Composer

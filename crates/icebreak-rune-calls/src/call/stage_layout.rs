@@ -15,10 +15,19 @@ pub const GAP: f32 = 12.0;
 
 pub const INSET: f32 = 24.0;
 
-/// Tiles' shape, and the widest a tile of the grid gets.
+/// Tiles' shape.
 pub const ASPECT: f32 = 0.5625;
 
-pub const WIDEST: f32 = 420.0;
+/// The widest a tile of the grid gets in a call of `count`: a few people
+/// fill the stage, and many keep a size a face reads at.
+fn widest(count: usize) -> f32 {
+    match count {
+        0 | 1 => 960.0,
+        2..=4 => 720.0,
+        _ => 480.0,
+    }
+}
+
 /// The narrowest tile a call of more than four still fits the stage with,
 /// before it scrolls instead: a name, its mute and its avatar still read.
 pub const FITS: f32 = 120.0;
@@ -255,7 +264,7 @@ pub fn tiles(
     let fitted = |columns: usize| {
         let rows = count.div_ceil(columns) as f32;
         let columns = columns as f32;
-        WIDEST
+        widest(count)
             .min((span - (columns - 1.0) * gap) / columns)
             .min((height - 2.0 * inset - (rows - 1.0) * gap) / rows / ASPECT)
     };
@@ -330,7 +339,7 @@ pub fn tiles(
     } else if fit_all.is_some() {
         fitted(columns)
     } else {
-        WIDEST.min((span - (columns as f32 - 1.0) * gap) / columns as f32)
+        widest(count).min((span - (columns as f32 - 1.0) * gap) / columns as f32)
     };
     let tile_height = tile_width * ASPECT;
     let placed = if focusing { others } else { count };
@@ -391,7 +400,21 @@ pub fn tiles(
     (rects, content)
 }
 
-/// How someone shows in their tile: what they're doing, or what's wrong.
+/// What's wrong for someone in the call, in words their tile shows.
+pub fn trouble(person: &Participant) -> Option<&str> {
+    if let Some(problem) = &person.problem {
+        Some(problem)
+    } else if !person.connected {
+        Some(tr("Connection lost"))
+    } else if person.speaking_blocked {
+        Some(tr("Speaking restricted"))
+    } else {
+        None
+    }
+}
+
+/// How someone shows in a window of their own: what they're doing, or what's
+/// wrong.
 pub fn status(person: &Participant) -> &str {
     if let Some(problem) = &person.problem {
         problem

@@ -28,13 +28,19 @@ pub fn keyed(w: &Window, item: &str) -> bool {
     w.areas.messages.keys.item.as_deref() == Some(item)
 }
 
-/// `row`, the message's, lit with its edge when it's stepped on: the place
-/// the menu opens at is kept as it is laid out, and nothing is for the rest.
+/// `row`, the message's, lit while its menu is open, and with its edge when
+/// it's stepped on: the place the menu opens at is kept as it is laid out,
+/// and nothing is for the rest.
 pub fn light(w: &Window, item: &str, row: El) -> El {
     if !keyed(w, item) {
-        return row;
+        let menu = w.areas.messages.menu.as_ref();
+        return if menu.is_some_and(|menu| menu.item == item) {
+            row.fill(w.look.row_hover)
+        } else {
+            row
+        };
     }
-    row.fill(w.look.hover)
+    row.fill(w.look.row_hover)
         .child(
             rune::el()
                 .size(EDGE, 24.0)

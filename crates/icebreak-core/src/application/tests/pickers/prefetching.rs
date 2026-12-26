@@ -30,7 +30,7 @@ fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
         effects
             .into_iter()
             .filter_map(|effect| match effect {
-                Effect::Backend(Command::Media(MediaCommand::PrefetchPictures(urls))) => Some(urls),
+                Effect::Backend(Command::Media(MediaCommand::WarmPictures(urls))) => Some(urls),
                 _ => None,
             })
             .flatten()
@@ -49,10 +49,46 @@ fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
     assert_eq!(added.len(), 1);
     assert!(added[0].contains("/emojis/6.png"));
     assert!(prefetched(app.dispatch(Action::CacheEmojiPictures)).is_empty());
-    assert!(
-        app.state.pictures.is_empty(),
-        "prefetch never requests decoded pictures"
-    );
+    // None counts as asked for until it comes, so that a tile showing one
+    // before then asks for it at once; and then it stays, whatever closes.
+    assert!(!app.picture_requested(&first[0]));
+    app.apply(Event::Media(MediaEvent::Picture {
+        url: first[0].clone(),
+        picture: std::sync::Arc::new(Picture::default()),
+    }));
+    app.dispatch(Action::UnloadEmojiPictures);
+    app.dispatch(Action::KeepEmojiPictures(vec![]));
+    assert!(app.state.pictures.contains_key(&first[0]));
+    // Let go of while memory is short, they're warmed again once the picker
+    // opens.
+    app.release_unshown_pictures(vec![]);
+    assert!(app.state.pictures.is_empty());
+    assert!(prefetched(app.apply(snapshot(&["5", "6"]))).is_empty());
+    let again = prefetched(app.dispatch(Action::CacheEmojiPictures));
+    assert_eq!(again.len(), 2);
+}
+
+#[test]
+fn more_emoji_than_are_held_wait_on_the_disk() {
+    let mut app = connected();
+    let url = |id: usize| format!("https://cdn.discordapp.com/emojis/{id}.png?size=64");
+    let effects = app.warm_pictures((0..6010).map(url).collect());
+    let [
+        Effect::Backend(Command::Media(MediaCommand::WarmPictures(held))),
+        Effect::Backend(Command::Media(MediaCommand::PrefetchPictures(rest))),
+    ] = effects.as_slice()
+    else {
+        panic!("some are held and the rest fetched");
+    };
+    assert_eq!((held.len(), rest.len()), (6000, 10));
+    // Stickers have room of their own.
+    let sticker = "https://cdn.discordapp.com/stickers/7.png?size=96".to_owned();
+    assert!(matches!(
+        app.warm_pictures(vec![sticker]).as_slice(),
+        [Effect::Backend(Command::Media(MediaCommand::WarmPictures(
+            _
+        )))]
+    ));
 }
 
 #[test]
@@ -154,7 +190,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         .into_iter()
         .filter(|command| match command {
             Command::Expressions(ExpressionCommand::StickerPacks) => true,
-            Command::Media(MediaCommand::PrefetchPictures(urls)) => {
+            Command::Media(MediaCommand::WarmPictures(urls)) => {
                 urls.iter().any(|url| url.contains("/stickers/"))
             }
             _ => false,
@@ -165,7 +201,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
             at_start.as_slice(),
             [
                 Command::Expressions(ExpressionCommand::StickerPacks),
-                Command::Media(MediaCommand::PrefetchPictures(urls)),
+                Command::Media(MediaCommand::WarmPictures(urls)),
             ] if urls == &[wave.to_owned()]
         ),
         "a start asks for the packs and fetches the servers' stickers ahead"
@@ -223,7 +259,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
     assert!(
         matches!(
             kept.as_slice(),
-            [Command::Media(MediaCommand::PrefetchPictures(urls))]
+            [Command::Media(MediaCommand::WarmPictures(urls))]
                 if urls == &["https://cdn.discordapp.com/stickers/7.png?size=96"]
         ),
         "a start fetches the kept packs' pictures ahead"
@@ -279,35 +315,8 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         .collect();
     assert_eq!(with_nitro, ["Test", "Wumpus"]);
 
-    // A tile in sight is asked for, once.
-    let shown = backend(
-        app.dispatch(Action::Picker(PickerAction::StickersShown(vec![
-            wave.to_owned(),
-        ]))),
-    );
-    assert!(matches!(
-        shown.as_slice(),
-        [Command::Expressions(ExpressionCommand::StickerPicture { url })] if url == wave
-    ));
-    assert!(
-        backend(
-            app.dispatch(Action::Picker(PickerAction::StickersShown(vec![
-                wave.to_owned()
-            ])))
-        )
-        .is_empty()
-    );
-    app.apply(Event::Expressions(ExpressionEvent::StickerPicture {
-        url: wave.to_owned(),
-        picture: None,
-    }));
-    assert!(matches!(
-        app.state.stickers.pictures.get(wave),
-        Some(StickerPicture::Failed)
-    ));
-
     // A click sends the sticker as a message of its own, and the picker
-    // closes, letting go of its pictures and its lists. While the composer
+    // closes, letting go of its lists. While the composer
     // replies, it goes as the reply, without the ping when that's off, as
     // Discord's client sends it.
     app.apply(Event::Room(RoomEvent::Timeline {
@@ -326,7 +335,7 @@ fn the_sticker_picker_opens_sends_and_lists_the_servers_stickers() {
         app.state.compose().is_some(),
         "the reply bar stays until Discord takes the sticker"
     );
-    assert!(!app.state.stickers.open && app.state.stickers.pictures.is_empty());
+    assert!(!app.state.stickers.open);
     assert!(app.state.stickers.servers.is_empty());
     // The rest is read with the picker open again.
     app.dispatch(Action::Picker(PickerAction::OpenStickers));

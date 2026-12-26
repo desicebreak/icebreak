@@ -6,6 +6,7 @@
 //! and what is open on the card. See "Editing one's profile" in
 //! docs/discord/people.md.
 
+mod actions;
 mod card;
 mod form;
 mod pages;

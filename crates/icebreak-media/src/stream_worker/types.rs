@@ -293,6 +293,9 @@ pub enum Report {
     /// Whether the stream is on x264 after a GPU encoder it had failed, or
     /// gave way to an H264 the GPU doesn't encode.
     GpuEncodingFallback { active: bool },
+    /// Sharing: the desktop's dialog couldn't ask for another screen, with
+    /// what the voice panel says; the same one stays shared.
+    NotSwitched(String),
     /// Frames are flowing, at this size after scaling.
     Sharing { width: u32, height: u32 },
     /// The source dimensions before scaling, for the live quality menu.

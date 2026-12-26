@@ -173,6 +173,7 @@ pub fn view(w: &Window) -> Option<El> {
         .gap(20.0)
         .radius(12.0)
         .fill(look.raised)
+        .border(1.0, look.line)
         .child(head)
         .child(
             col()
@@ -200,6 +201,7 @@ pub fn view(w: &Window) -> Option<El> {
         .gap(12.0)
         .radius(12.0)
         .fill(look.raised)
+        .border(1.0, look.line)
         .child(
             text(tr("Unable to add filter"))
                 .font(type_::TITLE)

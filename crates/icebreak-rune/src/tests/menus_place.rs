@@ -92,7 +92,8 @@ fn a_room_menu_closes_on_its_backdrop() {
         .find(|e| e.key.as_deref() == Some("menu/list"))
         .unwrap()
         .rect;
-    assert_eq!(list[2], 198.0);
+    // As wide as its longest action, within Discord's limits.
+    assert!((198.0..=320.0).contains(&list[2]), "{list:?}");
     assert!(list[3] >= 34.0);
     press(&mut runtime, "menu/backdrop");
     assert!(

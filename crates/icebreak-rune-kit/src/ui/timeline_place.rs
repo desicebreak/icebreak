@@ -23,6 +23,10 @@ pub struct Place {
     /// The thread beside and its newest message as last reported in view;
     /// none while its end is out of view.
     pub aside_told: Option<(String, String)>,
+    /// The messages of the thread beside on screen and a few around them, and
+    /// whether the core hasn't heard of them yet.
+    pub aside_near: std::ops::Range<usize>,
+    pub aside_moved: bool,
 }
 
 impl Place {

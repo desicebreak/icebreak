@@ -378,6 +378,11 @@ pub(super) fn note(w: &Window, words: impl Into<String>) -> El {
         .px(12.0)
 }
 
+/// [`note`] under words that aren't inset, such as a setting's own.
+pub(super) fn note_flush(w: &Window, words: impl Into<String>) -> El {
+    note(w, words).px(0.0)
+}
+
 /// A note that warns.
 pub(super) fn warning(w: &Window, words: impl Into<String>) -> El {
     text(words.into())

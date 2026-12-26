@@ -318,7 +318,7 @@ impl JoinActions for Application {
                     dialog.creating = false;
                     dialog.error = Some(error);
                 } else {
-                    self.state.notice = Some(error);
+                    self.state.show_error(error);
                 }
                 vec![]
             }

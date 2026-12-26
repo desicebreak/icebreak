@@ -1,7 +1,7 @@
 //! The open channel: its loaded messages, sends waiting for Discord, and
 //! the messages as the timeline last showed them.
 
-use icebreak_discord_api::api::{Refused, Span, Stalled};
+use icebreak_discord_api::api::Span;
 use icebreak_discord_proto::{marked::MarkedServer, ready::Deletes};
 
 use std::{
@@ -350,7 +350,14 @@ fn change(messages: &mut BTreeMap<u64, Message>, channel: &str, event: &Live) ->
             };
             let poll = match &message.poll {
                 Some(poll) if !poll.counted => known.poll.take(),
-                poll => poll.clone(),
+                Some(poll) => {
+                    let mut poll = poll.clone();
+                    if let Some(before) = &known.poll {
+                        poll.keep_votes(before);
+                    }
+                    Some(poll)
+                }
+                None => None,
             };
             *known = Message {
                 reactions,

@@ -291,6 +291,30 @@ impl Window {
         }
     }
 
+    /// What a tap on a voice channel does on a phone: it opens the call's
+    /// page and joins from there, where a wide window joins and stays on
+    /// what it shows, with the call in the sidebar's dock. A channel whose
+    /// chat mentions this account still opens on its chat.
+    pub fn mobile_joins(&mut self, action: Action) -> Action {
+        let Action::SelectRoom(id) = action else {
+            return action;
+        };
+        let state = self.client.state();
+        let joins = self.compact()
+            && state.can_join_voice(&id)
+            && !(state.voice.active() && state.voice.room.as_ref() == Some(&id))
+            && state
+                .rooms
+                .iter()
+                .any(|room| room.id == id && room.voice && room.mentions == 0);
+        if !joins {
+            return Action::SelectRoom(id);
+        }
+        self.client.dispatch(Action::Open(id.clone()));
+        self.mobile_enter();
+        Action::RequestJoinVoice(id)
+    }
+
     /// Pushes the Conversation page for a press that enters it, or notes the
     /// conversation on its way, for [`Self::mobile_sync`] to push its page.
     pub fn mobile_enter(&mut self) {

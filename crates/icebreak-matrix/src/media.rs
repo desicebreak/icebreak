@@ -5,6 +5,7 @@
 
 use std::{io::Write, path::Path};
 
+use icebreak_model::retry::{Passing, Tries};
 use matrix_sdk::{
     Client,
     media::{MediaFormat, MediaRequestParameters, store::IgnoreMediaRetentionPolicy},
@@ -139,7 +140,8 @@ fn local(source: &MediaSource) -> bool {
 }
 
 /// Streams `uri`'s bytes, as the server holds them, to `write`, giving up
-/// once they pass `max`. The homeserver's authenticated endpoint takes the
+/// once they pass `max`. While the server is out of reach it's tried until
+/// they come. The homeserver's authenticated endpoint takes the
 /// access token, as the SDK's own downloads do; an older server's takes
 /// none.
 async fn download(
@@ -163,25 +165,61 @@ async fn download(
         }
         path.extend([server.as_str(), media]);
     }
-    let mut request = client.http_client().get(url);
-    if authenticated && let Some(token) = client.access_token() {
-        request = request.bearer_auth(token);
-    }
-    let mut response = request
-        .send()
-        .await
-        .and_then(|response| response.error_for_status())
-        .map_err(|_| Failed::Download)?;
-    if response.content_length().is_some_and(|length| length > max) {
-        return Err(Failed::TooLarge);
-    }
-    let mut received = 0u64;
-    while let Some(chunk) = response.chunk().await.map_err(|_| Failed::Download)? {
-        received += chunk.len() as u64;
-        if received > max {
-            return Err(Failed::TooLarge);
+    let mut tries = Tries::while_wanted();
+    let mut written = 0;
+    loop {
+        let mut request = client.http_client().get(url.clone());
+        if authenticated && let Some(token) = client.access_token() {
+            request = request.bearer_auth(token);
         }
-        write(&chunk).map_err(|_| Failed::Write)?;
+        let had = written;
+        match download_once(request, max, &mut written, &mut write).await {
+            Ok(()) => return Ok(()),
+            Err(Stopped::Passing(failure)) => {
+                if written > had {
+                    tries.progressed();
+                }
+                let wait = tries.after(failure).ok_or(Failed::Download)?;
+                tracing::debug!(?failure, ?wait, "will download a file again");
+                tokio::time::sleep(wait).await;
+            }
+            Err(Stopped::ForGood(failed)) => return Err(failed),
+        }
+    }
+}
+
+/// Why one try at a download ended.
+enum Stopped {
+    Passing(Passing),
+    ForGood(Failed),
+}
+
+/// One try at [`download`]: the first `written` bytes, which earlier tries
+/// gave to `write`, are passed over.
+async fn download_once(
+    request: matrix_sdk::reqwest::RequestBuilder,
+    max: u64,
+    written: &mut u64,
+    write: &mut impl FnMut(&[u8]) -> std::io::Result<()>,
+) -> Result<(), Stopped> {
+    let unreachable = |_| Stopped::Passing(Passing::Unreachable);
+    let mut response = request.send().await.map_err(unreachable)?;
+    if !response.status().is_success() {
+        return Err(Passing::of_status(response.status().as_u16())
+            .map_or(Stopped::ForGood(Failed::Download), Stopped::Passing));
+    }
+    if response.content_length().is_some_and(|length| length > max) {
+        return Err(Stopped::ForGood(Failed::TooLarge));
+    }
+    let mut at = 0u64;
+    while let Some(chunk) = response.chunk().await.map_err(unreachable)? {
+        let known = (*written - at).min(chunk.len() as u64);
+        at += chunk.len() as u64;
+        if at > max {
+            return Err(Stopped::ForGood(Failed::TooLarge));
+        }
+        write(&chunk[known as usize..]).map_err(|_| Stopped::ForGood(Failed::Write))?;
+        *written = at.max(*written);
     }
     Ok(())
 }

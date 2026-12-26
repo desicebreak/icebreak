@@ -70,7 +70,7 @@ impl Popup {
             Popup::Input | Popup::Output | Popup::SoundboardVolume => DEVICE_WIDTH,
             Popup::Share => SHARE_WIDTH,
             Popup::Soundboard => SOUNDBOARD_WIDTH,
-            Popup::MoreOptions | Popup::Route => 250.0,
+            Popup::MoreOptions | Popup::Route => 290.0,
             Popup::Link => DETAILS_WIDTH,
         }
     }
@@ -118,7 +118,7 @@ pub fn open_share(w: &mut Window, above: &'static str) {
     let share = Share::open(w);
     let calls = &mut w.areas.calls;
     calls.share = Some(share);
-    calls.share_above = Some(above);
+    calls.popup_above = Some(above);
     calls.popup = Some(Popup::Share);
 }
 
@@ -310,5 +310,5 @@ impl Size {
 /// How wide the call popups are, by popup: each view draws to its own.
 pub const DEVICE_WIDTH: f32 = 280.0;
 pub const SHARE_WIDTH: f32 = 496.0;
-pub const SOUNDBOARD_WIDTH: f32 = 372.0;
+pub const SOUNDBOARD_WIDTH: f32 = 460.0;
 pub const DETAILS_WIDTH: f32 = 320.0;
