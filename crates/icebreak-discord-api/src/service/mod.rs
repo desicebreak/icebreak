@@ -75,18 +75,22 @@ mod change_status_settings;
 mod delete_channel;
 mod download;
 mod member_presence;
+mod newest;
 mod own_profile;
 mod reporting;
 mod save_roles;
 mod saved_messages;
 mod send;
 mod send_sound;
+mod signing;
 mod start;
 mod steady;
 mod top_emojis;
 
 pub use member_presence::*;
+pub use newest::{Asked, Newest};
 pub use send_sound::*;
+pub use signing::SIGNED_AT_ONCE;
 
 /// Someone this account can start a DM with.
 #[derive(Clone, Debug, PartialEq, Eq)]

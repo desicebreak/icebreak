@@ -28,6 +28,12 @@ use anyhow::Result;
 mod pulse;
 #[cfg(target_os = "linux")]
 use pulse as platform;
+#[cfg(target_os = "linux")]
+#[cfg_attr(
+    not(feature = "discord"),
+    allow(dead_code, reason = "only Discord uses it")
+)]
+mod realtime;
 
 #[cfg(target_os = "windows")]
 mod wasapi;
@@ -97,9 +103,9 @@ pub use lasting::{LastingInput, LastingOutput};
 /// Raises the calling thread to the priority audio threads run at, so a
 /// busy machine, such as one running a game, doesn't hold up what plays:
 /// MMCSS's "Pro Audio" task on Windows, which Discord's and browsers' audio
-/// threads take, and real-time scheduling on Linux where the user's limits
-/// allow it. Otherwise the thread carries on as it was. It lasts until the
-/// thread ends.
+/// threads take, and real-time scheduling on Linux, where RealtimeKit lends
+/// it a moment later if the user's limits don't allow it. Otherwise the
+/// thread carries on as it was. It lasts until the thread ends.
 ///
 /// `thread` names it for the log, which says at info level whether it was
 /// raised, and for [`NO_PRIORITY`], which leaves it at normal priority.
@@ -133,7 +139,17 @@ fn raise(thread: &str, priority: Priority) {
         );
         return;
     }
-    match platform::raise_priority(priority) {
+    let raised = platform::raise_priority(priority);
+    #[cfg(target_os = "linux")]
+    let raised = match raised {
+        // Its own log says what came of it.
+        Err(_) if devices() => match realtime::raise_soon(thread, platform::level(priority)) {
+            Ok(()) => return,
+            Err(error) => Err(error),
+        },
+        raised => raised,
+    };
+    match raised {
         Ok(how) => tracing::info!(thread, how, "an audio thread raised its priority"),
         Err(error) => tracing::info!(thread, %error, "an audio thread stays at normal priority"),
     }

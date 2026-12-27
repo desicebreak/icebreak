@@ -103,6 +103,8 @@ pub(super) enum NoDownload {
     TooLarge,
     RateLimited,
     Gone,
+    /// The host answered with an error that isn't of the connection.
+    Refused,
     Failed,
 }
 
@@ -116,6 +118,8 @@ impl NoDownload {
             Self::RateLimited
         } else if refused.is_some_and(Refused::gone) {
             Self::Gone
+        } else if refused.is_some() {
+            Self::Refused
         } else {
             Self::Failed
         }
@@ -125,9 +129,9 @@ impl NoDownload {
 /// `url`, signed again when it's an attached file's, whose signature runs out.
 async fn signed(discord: &Discord, url: &str) -> String {
     if icebreak_discord_proto::gifs::attached(url) {
-        match discord.refresh_attachments(&[url.to_owned()]).await {
-            Ok(mut fresh) if !fresh.is_empty() => return fresh.swap_remove(0).1,
-            Ok(_) => {}
+        match discord.sign_attachment(url).await {
+            Ok(Some(fresh)) => return fresh,
+            Ok(None) => {}
             Err(error) => tracing::debug!(%error, "could not sign a favourite GIF's address"),
         }
     }

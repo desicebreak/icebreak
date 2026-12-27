@@ -177,7 +177,13 @@ pub(super) fn command(
             });
         }
         ExpressionCommand::Gifs(query) => {
+            // The pointer crossing the terms' cards searches for each it
+            // rests on; the picker takes only the last one's answer.
+            let asked = discord.gif_searches.ask();
             tokio::spawn(async move {
+                let Some(_turn) = asked.turn().await else {
+                    return;
+                };
                 let found = match &query {
                     Some(query) => discord.gifs_search(query).await,
                     None => discord.gifs_trending_gifs().await,
@@ -241,7 +247,7 @@ pub(super) fn command(
                         order: favorite.order,
                     })
                     .collect();
-                if let Err(error) = discord.set_favorite_gifs(&kept).await {
+                if let Err(error) = discord.set_favorite_gifs(kept).await {
                     let _ = events.send(Event::Error(format!(
                         "Couldn't save your favourite GIFs: {error}"
                     )));
@@ -267,7 +273,10 @@ pub(super) fn command(
             });
         }
         ExpressionCommand::PrefetchFavorites { urls, decode } => {
-            tokio::spawn(library::keep_favorites(discord, urls, decode, events));
+            let asked = discord.favorite_gif_lists.ask();
+            tokio::spawn(library::keep_favorites(
+                discord, urls, decode, events, asked,
+            ));
         }
         ExpressionCommand::GifPicture {
             url,

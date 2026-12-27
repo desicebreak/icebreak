@@ -59,13 +59,15 @@ fn emoji_prefetch_fills_partial_accounts_without_repeating_picker_requests() {
     app.dispatch(Action::UnloadEmojiPictures);
     app.dispatch(Action::KeepEmojiPictures(vec![]));
     assert!(app.state.pictures.contains_key(&first[0]));
-    // Let go of while memory is short, they're warmed again once the picker
-    // opens.
-    app.release_unshown_pictures(vec![]);
-    assert!(app.state.pictures.is_empty());
-    assert!(prefetched(app.apply(snapshot(&["5", "6"]))).is_empty());
-    let again = prefetched(app.dispatch(Action::CacheEmojiPictures));
-    assert_eq!(again.len(), 2);
+    // Let go of while memory is short, they're warmed again once it isn't,
+    // or once the picker opens.
+    for again in [Action::HoldPictures, Action::CacheEmojiPictures] {
+        app.release_unshown_pictures(vec![]);
+        assert!(app.state.pictures.is_empty());
+        assert!(prefetched(app.apply(snapshot(&["5", "6"]))).is_empty());
+        assert_eq!(prefetched(app.dispatch(again)).len(), 2);
+        assert!(prefetched(app.dispatch(Action::HoldPictures)).is_empty());
+    }
 }
 
 #[test]

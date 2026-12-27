@@ -6,6 +6,7 @@ use futures_util::StreamExt;
 use icebreak_discord_api::{
     cache::{self, KeptGif},
     media_policy,
+    service::{Asked, SIGNED_AT_ONCE},
 };
 use icebreak_model::chat::GIF_TILE;
 use std::{
@@ -16,8 +17,6 @@ use std::{
 
 /// Favourites decoded at once, beside what a tile asks for.
 const DECODES: usize = 3;
-/// Addresses signed again in one request, the most Discord takes.
-const SIGNED_AT_ONCE: usize = 50;
 /// How long to wait once a host has had enough, and how often.
 const RATE_LIMIT_WAIT: Duration = Duration::from_secs(60);
 const RATE_LIMIT_WAITS: u32 = 10;
@@ -32,12 +31,14 @@ const ORIGINAL_LIMIT: u64 = 1024 * 1024;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Ahead {
     AlreadyKept,
-    /// Found gone in the last week.
+    /// Found gone in the last week, or refused in the last day.
     Skipped,
     /// Kept, from a download of this many bytes.
     Fetched(u64),
     Gone,
     RateLimited,
+    /// The host answers with an error.
+    Refused,
     Failed,
 }
 
@@ -64,7 +65,7 @@ impl FetchedAhead {
             }
             Ahead::Gone => self.gone += 1,
             Ahead::RateLimited => self.rate_limited += 1,
-            Ahead::Failed => self.failed += 1,
+            Ahead::Refused | Ahead::Failed => self.failed += 1,
         }
     }
 }
@@ -77,18 +78,27 @@ struct Library {
     decode: HashSet<String>,
     /// The addresses of attached files, signed again.
     signed: HashMap<String, String>,
+    /// The attached files Discord was asked to sign and didn't.
+    unsigned: HashSet<String>,
     fetched: Mutex<FetchedAhead>,
+    asked: Asked,
 }
 
 /// Keeps the favourites at `urls`, and no others, and decodes those in
-/// `decode`: first those on disk, then the rest as they're fetched.
+/// `decode`: first those on disk, then the rest as they're fetched. A list
+/// asked for later takes over: this one finishes the downloads it started,
+/// which the later one then finds on disk.
 pub(super) async fn keep_favorites(
     discord: Discord,
     urls: Vec<String>,
     decode: HashSet<String>,
     events: UnboundedSender<Event>,
+    asked: Asked,
 ) {
     let favorites = urls.len();
+    let Some(_turn) = asked.turn().await else {
+        return;
+    };
     let Ok((kept, missing, room)) = tokio::task::spawn_blocking(move || {
         // The favourites are exactly these, so the cache lets the others go.
         cache::retain_gif_thumbnails(&urls);
@@ -105,6 +115,8 @@ pub(super) async fn keep_favorites(
         events,
         decode,
         signed: HashMap::new(),
+        unsigned: HashSet::new(),
+        asked,
         fetched: Mutex::new(FetchedAhead {
             already_kept: kept.len(),
             ..FetchedAhead::default()
@@ -116,7 +128,7 @@ pub(super) async fn keep_favorites(
     }
     let workers = tokio::select! {
         budget = media_policy::unmetered() => budget.gifs,
-        _ = library.events.closed() => return,
+        () = library.over() => return,
     };
     let missing: Vec<String> = broken.into_iter().chain(missing).collect();
     library.sign(&missing).await;
@@ -139,6 +151,20 @@ pub(super) async fn keep_favorites(
 }
 
 impl Library {
+    /// Whether nobody wants more of this list: the app closed, or a later
+    /// list takes over.
+    fn is_over(&self) -> bool {
+        self.events.is_closed() || self.asked.superseded()
+    }
+
+    /// Returns once [`Self::is_over`].
+    async fn over(&self) {
+        tokio::select! {
+            () = self.events.closed() => {}
+            () = self.asked.passed() => {}
+        }
+    }
+
     fn fetched(&self) -> std::sync::MutexGuard<'_, FetchedAhead> {
         self.fetched
             .lock()
@@ -159,7 +185,7 @@ impl Library {
     /// Decodes the favourite kept of `url`, if it's wanted; false when it
     /// doesn't show, which lets go of its file.
     async fn show(&self, url: &str) -> bool {
-        if !self.decode.contains(url) || self.events.is_closed() {
+        if !self.decode.contains(url) || self.is_over() {
             return true;
         }
         let address = url.to_owned();
@@ -196,8 +222,15 @@ impl Library {
             .cloned()
             .collect();
         for some in attached.chunks(SIGNED_AT_ONCE) {
+            if self.is_over() {
+                return;
+            }
             match self.discord.refresh_attachments(some).await {
-                Ok(fresh) => self.signed.extend(fresh),
+                Ok(fresh) => {
+                    self.signed.extend(fresh);
+                    let unsigned = some.iter().filter(|url| !self.signed.contains_key(*url));
+                    self.unsigned.extend(unsigned.cloned());
+                }
                 Err(error) => {
                     tracing::debug!(%error, "could not sign favourite GIFs' addresses");
                 }
@@ -211,8 +244,9 @@ impl Library {
         let (mut waits, mut failed) = (0, false);
         let ahead = loop {
             tokio::select! {
+                biased;
+                () = self.over() => return,
                 _ = media_policy::unmetered() => {}
-                _ = self.events.closed() => return,
             }
             if self.fetched().bytes >= room {
                 return;
@@ -223,7 +257,7 @@ impl Library {
                     waits += 1;
                     RATE_LIMIT_WAIT
                 }
-                Ahead::Failed if !failed => {
+                Ahead::Refused | Ahead::Failed if !failed => {
                     failed = true;
                     FAILED_WAIT
                 }
@@ -231,9 +265,13 @@ impl Library {
             };
             tokio::select! {
                 _ = tokio::time::sleep(wait) => {}
-                _ = self.events.closed() => return,
+                () = self.over() => return,
             }
         };
+        if ahead == Ahead::Refused {
+            let refused = url.clone();
+            let _ = tokio::task::spawn_blocking(move || cache::gif_is_refused(&refused)).await;
+        }
         self.fetched().count(ahead);
         if matches!(ahead, Ahead::Fetched(_)) && !self.show(&url).await {
             cache::gif_is_gone(&url);
@@ -246,7 +284,7 @@ impl Library {
             if cache::has_gif(&known) {
                 Some(Ahead::AlreadyKept)
             } else {
-                cache::gif_was_gone(&known).then_some(Ahead::Skipped)
+                cache::gif_is_left_out(&known).then_some(Ahead::Skipped)
             }
         })
         .await;
@@ -256,10 +294,12 @@ impl Library {
         let source = self.signed.get(url).map_or(url, String::as_str);
         match download_gif(&self.discord, source, KEPT_UNMADE, MAX_FAVORITE_BYTES).await {
             Ok(download) => keep(url.to_owned(), download).await,
-            // Discord says so of an attached file that isn't signed, too.
-            Err(NoDownload::Gone)
+            // Discord answers so for an attached file that isn't signed, too, as
+            // when signing them failed.
+            Err(NoDownload::Gone | NoDownload::Refused)
                 if icebreak_discord_proto::gifs::attached(url)
-                    && !self.signed.contains_key(url) =>
+                    && !self.signed.contains_key(url)
+                    && !self.unsigned.contains(url) =>
             {
                 Ahead::Failed
             }
@@ -268,6 +308,7 @@ impl Library {
                 Ahead::Gone
             }
             Err(NoDownload::RateLimited) => Ahead::RateLimited,
+            Err(NoDownload::Refused) => Ahead::Refused,
             Err(NoDownload::Failed) => Ahead::Failed,
         }
     }

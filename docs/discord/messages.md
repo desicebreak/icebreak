@@ -1214,7 +1214,9 @@ its desktop client does:
   row. A term searches for itself; Trending GIFs lists `GET
   /gifs/trending-gifs`.
 - Typing searches with `GET /gifs/search?q=` a quarter second after the last
-  key, as Discord's does. Within
+  key, as Discord's does. Two searches go at once at most, and one that waited
+  is dropped for a newer one, so the pointer crossing the terms' cards, which
+  searches ahead, doesn't reach Discord's limit. Within
   four rows of the end, `GET /gifs/suggest?q=&limit=5` offers other terms, as
   buttons under the results ("Your perfect GIF is in another castle").
 - A click sends the GIF's page URL as a message, keeping a reply that was
@@ -1222,10 +1224,15 @@ its desktop client does:
   `{id, q}`. Discord unfurls the URL into a gifv embed, whose picture Icebreak
   plays. Shift and a click puts the URL in the message instead.
 - Every favourite is kept in `discord-gifs/`, whatever its size
-  (`discord_text/gifs/library.rs`). When Discord returns the same list through
+  (`discord_text/gifs/library.rs`). Discord's clients sign an attachment's
+  address again every few hours, so it's read without its signature
+  (`gifs::favorite_key`): the file, the picture held and the list stay the
+  same. A list written back has the addresses as Discord gave them. When Discord returns the same list through
   the gateway and the settings request, only the first answer starts the
   fetching; starring a GIF starts it for the new one. A saved list from disk
-  cannot start it. Removing a favourite removes its file on the next start.
+  cannot start it. One list is fetched at a time: a later one takes over once
+  the downloads under way are done. Removing a favourite removes its file on
+  the next start.
   Above 4 GiB on desktop or 256 MiB on phones, the oldest unused files go
   first.
 - Those on disk are decoded first, newest favourite first and three at a time:
@@ -1238,10 +1245,13 @@ its desktop client does:
 - An attachment's address stops working once its signature runs out, so those
   are signed again first, 50 at a time, with `POST
   /attachments/refresh-urls` `{attachment_urls}`, which answers
-  `{refreshed_urls: [{original, refreshed}]}`.
+  `{refreshed_urls: [{original, refreshed}]}`. Others that need it, such as
+  tiles and pictures in messages, share a request with those that ask while one
+  is on its way (`service/signing.rs`).
 - A host that answers HTTP 429 is waited for, a minute at a time and up to ten
-  times; another failure is tried once more. Only a file its host says is gone,
-  or that can't be shown at all, is left out, and asked for again after a week.
+  times; another failure is tried once more. A file its host says is gone, or
+  that can't be shown at all, is left out for a week, and one its host answers
+  with an error for a day.
 - The first GIF of each of the home's trending terms is kept in
   `discord-gif-home/`, fetched when the home's answer comes and pruned to what it
   then offers, so those tiles animate from the disk. Nothing else of the home is

@@ -330,22 +330,16 @@ pub(crate) fn gain(snapshot: &Snapshot) -> f32 {
 }
 
 /// The join sound the account's settings give a call in `guild`: the
-/// server's own, else the one for every server, which a DM's call plays.
+/// server's own, else the one for every server. A DM's call has none:
+/// Discord answers that it knows no such server.
 pub fn join_sound<'a>(snapshot: &'a Snapshot, guild: &str) -> Option<&'a JoinSound> {
-    let server = (guild != PRIVATE)
-        .then(|| {
-            snapshot
-                .join_sounds
-                .iter()
-                .find(|join| join.server.as_deref() == Some(guild))
-        })
-        .flatten();
-    server.or_else(|| {
-        snapshot
-            .join_sounds
-            .iter()
-            .find(|join| join.server.is_none())
-    })
+    let of = |server: Option<&str>| {
+        let mut sounds = snapshot.join_sounds.iter();
+        sounds.find(|join| join.server.as_deref() == server)
+    };
+    (guild != PRIVATE)
+        .then(|| of(Some(guild)).or_else(|| of(None)))
+        .flatten()
 }
 
 /// Whether this account has Nitro, which plays any of its servers' sounds.

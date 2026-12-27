@@ -24,7 +24,7 @@ Nothing polls while there's enough.
   event loop, and those warnings count too.
 
 On Linux and Windows a stall, or Rune's own reading, counts only with less than
-a fifth of memory available (of the app's own limit, where its cgroup has
+a tenth of memory available (of the app's own limit, where its cgroup has
 one). With more, it's other programs being read back from swap: what Icebreak
 could give back is no help to them, and it would only load it again.
 
@@ -41,7 +41,8 @@ Once, each time memory turns short, in this order:
    window's view. Each is asked for again as it shows, and read from the disk
    cache. The emoji, stickers and favourite GIFs a desktop holds for its
    pickers ([the pickers](client/writing.md)) go too, unless the GIFs tab is
-   open, and are held again once a picker opens. Views that ask for their pictures only when what they list changes
+   open, and are held again once memory is no longer short, or a picker
+   opens. Views that ask for their pictures only when what they list changes
    (forum posts, a peek, the profile editor) ask again.
 2. **Spare previews:** the decoded attachment previews kept beside the rooms
    for switching back. What a row shows is the row's, and stays.
@@ -57,9 +58,10 @@ sounds and video decoders' surfaces are in use.
 
 ## Back to normal
 
-Memory stops being short ten seconds after the last warning, once a fifth of
+Memory stops being short ten seconds after the last warning, once 15% of
 it is available (where the system says how much is); until then it's looked
-at every five seconds. Trouble that comes back within a minute doubles the
+at every five seconds. The pickers' pictures are then read from the disk
+again (`icebreak_memory::on_enough`), before anyone opens one. Trouble that comes back within a minute doubles the
 quiet it needs, up to 80 seconds, so that it doesn't flap.
 
 ## Seeing it

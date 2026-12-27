@@ -48,15 +48,10 @@ impl Steady {
             .downcast_ref::<api::Refused>()
             .is_some_and(|refused| refused.gone() || refused.forbidden());
         if refused && !self.signed && gifs::attached(&self.url) {
-            match discord
-                .refresh_attachments(std::slice::from_ref(&self.url))
-                .await
-            {
+            match discord.sign_attachment(&self.url).await {
                 Ok(fresh) => {
                     self.signed = true;
-                    let fresh = fresh
-                        .first()
-                        .and_then(|(_, fresh)| gifs::signed_as(&self.url, fresh));
+                    let fresh = fresh.and_then(|fresh| gifs::signed_as(&self.url, &fresh));
                     if let Some(fresh) = fresh.filter(|fresh| *fresh != self.url) {
                         self.url = fresh;
                         return Ok(());

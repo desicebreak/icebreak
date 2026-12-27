@@ -42,6 +42,14 @@ impl AskedPicture {
         }
     }
 
+    /// The picture, once it came.
+    pub fn decoded(&self) -> Option<&Arc<Picture>> {
+        match &self.picture {
+            GifPicture::Shown(picture) => Some(picture),
+            _ => None,
+        }
+    }
+
     pub fn shown(&self) -> bool {
         matches!(self.picture, GifPicture::Shown(_))
     }

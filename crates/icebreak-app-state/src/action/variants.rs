@@ -238,6 +238,9 @@ pub enum Action {
     /// Memory is short: let go of the decoded pictures nothing shows, but
     /// these, which the window's view still holds.
     TrimPictures(Vec<String>),
+    /// Memory is no longer short: hold the pickers' pictures let go of
+    /// again, before a picker opens on them.
+    HoldPictures,
     /// Download pictures the emoji picker shows or is about to, nearest
     /// first, ahead of those it asked for before: one already on its way moves
     /// up rather than going twice. Nothing on screen changes until they come.

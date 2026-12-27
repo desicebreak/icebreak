@@ -160,9 +160,18 @@ fn every_favourites_picture_is_held_whether_the_picker_is_open_or_not() {
     assert_eq!(held(&app), ["one.webp", "other.webp", "two.webp"]);
     app.dispatch(Action::Picker(PickerAction::CloseGifs));
     assert_eq!(held(&app), ["one.webp", "two.webp"]);
-    // While memory is short they go, for the next start or star to bring.
+    let holds = |effects: &[Effect]| {
+        effects.iter().any(|effect| {
+            matches!(effect, Effect::Backend(Command::Expressions(
+                ExpressionCommand::PrefetchFavorites { decode, .. })) if decode.len() == 2)
+        })
+    };
+    assert!(!holds(&app.dispatch(Action::HoldPictures)), "still held");
+    // While memory is short they go, and come back once it isn't.
     app.release_unshown_pictures(vec![]);
     assert!(held(&app).is_empty() && !app.state.gifs.held);
+    assert!(holds(&app.dispatch(Action::HoldPictures)));
+    assert!(!holds(&app.dispatch(Action::HoldPictures)), "on their way");
 }
 
 #[test]

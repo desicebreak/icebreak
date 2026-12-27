@@ -365,6 +365,8 @@ async fn finds_gifs_as_discords_client_does() {
     assert_eq!(signed.len(), 1);
     assert_eq!(signed[0].0, expired);
     assert!(signed[0].1.contains("/attachments/1/2/cat.gif?ex=7fffffff"));
+    let alone = discord.sign_attachment(&expired).await.unwrap();
+    assert_eq!(alone.as_ref(), Some(&signed[0].1));
 
     // The same settings count the places Alice used, which rank where the
     // Forward To dialog lists them: Weekend plans and #general.
@@ -422,7 +424,7 @@ async fn finds_gifs_as_discords_client_does() {
         height: found[0].height,
         order: 3,
     });
-    discord.set_favorite_gifs(&favorites).await.unwrap();
+    discord.set_favorite_gifs(favorites.clone()).await.unwrap();
     let heard = live_where(&mut live, |event| match event {
         Live::FavoriteGifs(heard) => Some(heard),
         _ => None,

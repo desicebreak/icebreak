@@ -255,6 +255,12 @@ pub struct Discord {
     pub(super) shared_music: watch::Receiver<Option<Arc<Value>>>,
     pub(super) folder_writes: Arc<tokio::sync::Mutex<()>>,
     pub(super) favorite_writes: Arc<tokio::sync::Mutex<()>>,
+    /// Attached files' addresses waiting to be signed again.
+    pub(super) signing: Arc<signing::Signing>,
+    /// The GIF picker's searches: only the last one's answer shows.
+    pub gif_searches: Arc<newest::Newest>,
+    /// The lists of favourite GIFs being kept on disk, one at a time.
+    pub favorite_gif_lists: Arc<newest::Newest>,
 }
 
 impl Discord {

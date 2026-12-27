@@ -234,6 +234,15 @@ impl ActionsMessages for Application {
                 self.release_unshown_pictures(held);
                 Vec::new()
             }
+            Action::HoldPictures => {
+                let mut effects = self.hold_favorite_gifs();
+                if self.warm_let_go {
+                    self.warm_again();
+                    effects.extend(self.cache_emoji_pictures());
+                    effects.extend(self.prefetch_stickers());
+                }
+                effects
+            }
             Action::ReleasePreviews => {
                 if self.state.discord().linked {
                     vec![Effect::Backend(Command::Media(

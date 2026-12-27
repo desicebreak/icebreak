@@ -88,6 +88,8 @@ cpal = { version = "0.18", default-features = false, features = ["pulseaudio"] }
 ssip-client = "0.10"
 # Real-time priority for the audio threads.
 libc = "0.2"
+# RealtimeKit, which lends that priority where the user's limits don't.
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 # The input meter reads the microphone locally through PulseAudio, the sound
 # server WebRTC already uses on Linux, without involving a call.
 libpulse-binding = { version = "2", default-features = false }

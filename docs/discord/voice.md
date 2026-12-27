@@ -437,8 +437,14 @@ Windows they join MMCSS's "Pro Audio" task, as Discord's and browsers' audio
 threads do, so a game using every core doesn't hold them up past the 40 ms
 the speakers have queued. On Linux they ask for `SCHED_FIFO` at priority 10,
 below PipeWire's, which works where the user's limits allow real-time
-priority, as PipeWire's set them for its group; otherwise they stay as they
-were. The microphone's thread, which runs the noise suppressor, raises its
+priority, as PipeWire's set them for its group. Elsewhere RealtimeKit, the
+service most desktops run for this, lends them `SCHED_RR` at the same
+priority within two seconds (`audio_io/realtime.rs`). It requires a limit on
+how long such a thread runs without a pause, 200 ms, past which the kernel
+would end Icebreak: one that runs for 100 ms, as the microphone's does while
+it loads its noise suppressor, goes back to normal priority and is raised
+again a second later, up to five times. Without RealtimeKit they stay as
+they were. The microphone's thread, which runs the noise suppressor, raises its
 priority a step below theirs (`audio_io::raise_capture_priority`): MMCSS's
 "Audio" task on Windows, `SCHED_FIFO` at 9 on Linux. Above every ordinary
 thread, a stream's x264 encoder off Linux or a game on a weak processor doesn't hold it
@@ -694,7 +700,8 @@ value changed.
 
 As a call connects, with Nitro and outside a stage channel, Icebreak looks
 up the server's entrance sound, else the one for every server, as Discord's
-client does; a DM's call takes the one for every server. Once the sounds
+client does. A DM's call plays none: Discord refuses it there with 400
+"Unknown Guild". Once the sounds
 have come, within 10 s, and if the account may play that one there and
 isn't deafened or muted by the server, it plays it here and posts `POST
 /channels/{id}/custom-call-sounds` with one of Discord's emoji animations,

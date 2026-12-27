@@ -50,6 +50,9 @@ pub trait GifsActions {
     fn gifs_came(&mut self, query: Option<String>, result: Result<Vec<Gif>, String>);
     fn gif_suggestions_came(&mut self, query: String, terms: Vec<String>);
     fn favorite_gifs_came(&mut self, result: Result<Vec<FavoriteGif>, String>) -> Vec<Effect>;
+    /// Holds the favourites' pictures again, if they were let go of while
+    /// memory was short.
+    fn hold_favorite_gifs(&mut self) -> Vec<Effect>;
     /// Shows the favourites kept on disk, with the stars used since, until
     /// Discord's come.
     fn kept_favorite_gifs_came(&mut self, favorites: Vec<FavoriteGif>);
@@ -102,11 +105,17 @@ impl GifsActions for Application {
             effects.extend(self.ask_gifs(asked));
         }
         effects.extend(self.load_favorite_gifs());
-        // Let go of while memory was short.
-        if HOLDS_EXPRESSIONS && self.state.gifs.favorites_fresh && !self.state.gifs.held {
-            effects.extend(self.prefetch_favorites());
-        }
+        effects.extend(self.hold_favorite_gifs());
         effects
+    }
+
+    fn hold_favorite_gifs(&mut self) -> Vec<Effect> {
+        let gifs = &self.state.gifs;
+        if HOLDS_EXPRESSIONS && gifs.favorites_fresh && !gifs.held {
+            self.prefetch_favorites().into_iter().collect()
+        } else {
+            vec![]
+        }
     }
 
     fn prefetch_gifs(&mut self) -> Vec<Effect> {

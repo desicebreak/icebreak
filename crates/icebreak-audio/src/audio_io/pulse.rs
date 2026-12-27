@@ -23,7 +23,19 @@ use icebreak_model::voice::NAMED;
     not(feature = "discord"),
     allow(dead_code, reason = "only Discord uses it")
 )]
-const REALTIME: i32 = 10;
+const REALTIME: u32 = 10;
+
+/// The real-time priority `priority` stands for.
+#[cfg_attr(
+    not(feature = "discord"),
+    allow(dead_code, reason = "only Discord uses it")
+)]
+pub fn level(priority: super::Priority) -> u32 {
+    match priority {
+        super::Priority::Playback => REALTIME,
+        super::Priority::Capture => REALTIME - 1,
+    }
+}
 
 /// Says how it raised the calling thread, or why it couldn't.
 #[cfg_attr(
@@ -31,11 +43,13 @@ const REALTIME: i32 = 10;
     allow(dead_code, reason = "only Discord uses it")
 )]
 pub fn raise_priority(priority: super::Priority) -> Result<&'static str, String> {
-    let (sched_priority, how) = match priority {
-        super::Priority::Playback => (REALTIME, "SCHED_FIFO 10"),
-        super::Priority::Capture => (REALTIME - 1, "SCHED_FIFO 9"),
+    let how = match priority {
+        super::Priority::Playback => "SCHED_FIFO 10",
+        super::Priority::Capture => "SCHED_FIFO 9",
     };
-    let param = libc::sched_param { sched_priority };
+    let param = libc::sched_param {
+        sched_priority: level(priority).cast_signed(),
+    };
     // SAFETY: 0 is the calling thread, and `param` outlives the call. Threads
     // it starts later begin at normal priority again.
     let raised = unsafe {

@@ -240,6 +240,74 @@ pub struct Favorite {
     pub order: u32,
 }
 
+/// `url` as Discord's client keys a favourite by: an attached file's address
+/// on Discord's CDN or media proxy without `ex`, `is` and `hm`, which sign it
+/// for a while, and any other address as it is.
+pub fn favorite_key(url: &str) -> String {
+    let attached = url
+        .split_once("://")
+        .and_then(|(_, rest)| rest.split_once('/'))
+        .is_some_and(|(host, path)| {
+            ["cdn.discordapp.com", "media.discordapp.net"]
+                .iter()
+                .any(|known| discord_host(host, known))
+                && ["attachments/", "ephemeral-attachments/"]
+                    .iter()
+                    .any(|kept| path.starts_with(kept))
+        });
+    let Some((path, query)) = url.split_once('?').filter(|_| attached) else {
+        return url.to_owned();
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|pair| !matches!(pair.split('=').next(), Some("" | "ex" | "is" | "hm")))
+        .collect();
+    if kept.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{path}?{}", kept.join("&"))
+    }
+}
+
+/// Whether `host` is `known` as Discord's client matches it: itself, a name
+/// under it, or a numbered sibling such as `cdn-2.discordapp.com`.
+fn discord_host(host: &str, known: &str) -> bool {
+    if host == known
+        || host
+            .strip_suffix(known)
+            .is_some_and(|start| start.ends_with('.'))
+    {
+        return true;
+    }
+    let (Some((label, domain)), Some((known_label, known_domain))) =
+        (host.split_once('.'), known.split_once('.'))
+    else {
+        return false;
+    };
+    domain == known_domain
+        && label
+            .strip_prefix(known_label)
+            .and_then(|rest| rest.strip_prefix('-'))
+            .is_some_and(|rest| !rest.is_empty())
+}
+
+/// Gives the pictures of `favorites`, read by [`favorite_key`], the addresses
+/// they have in `given`, Discord's list: a list written back changes nothing
+/// it wasn't meant to.
+pub fn restore_signatures(favorites: &mut [Favorite], given: &[Favorite]) {
+    let given: std::collections::HashMap<&str, &str> = given
+        .iter()
+        .map(|given| (given.url.as_str(), given.src.as_str()))
+        .collect();
+    for favorite in favorites {
+        if let Some(src) = given.get(favorite.url.as_str())
+            && favorite_key(src) == favorite.src
+        {
+            favorite.src = (*src).to_owned();
+        }
+    }
+}
+
 /// `FrecencyUserSettings.favorite_gifs`, a `FavoriteGIFs`: its `gifs`, a
 /// map from page address to `FavoriteGIF`, and `hide_tooltip`.
 const FAVORITE_GIFS: u64 = 2;
@@ -400,6 +468,32 @@ mod tests {
         );
         // Settings without favourites don't say.
         assert_eq!(read_favorites(""), None);
+    }
+
+    #[test]
+    fn a_list_written_back_keeps_the_signatures_discord_gave() {
+        let favorite = |url: &str, src: &str| Favorite {
+            url: url.into(),
+            src: src.into(),
+            ..Favorite::default()
+        };
+        let file = "https://cdn.discordapp.com/attachments/1/2/a.gif";
+        let given = [
+            favorite("a", &format!("{file}?ex=1&is=2&hm=3")),
+            favorite("b", "https://static.klipy.com/b.webp"),
+            favorite("c", "https://static.klipy.com/old.webp"),
+        ];
+        let mut favorites = vec![
+            favorite("a", &favorite_key(&given[0].src)),
+            favorite("b", &given[1].src),
+            favorite("c", "https://static.klipy.com/new.webp"),
+            favorite("d", file),
+        ];
+        assert_eq!(favorites[0].src, file);
+        restore_signatures(&mut favorites, &given);
+        let restored: Vec<&str> = favorites.iter().map(|one| one.src.as_str()).collect();
+        let new = "https://static.klipy.com/new.webp";
+        assert_eq!(restored, [&given[0].src, &given[1].src, new, file]);
     }
 
     #[test]

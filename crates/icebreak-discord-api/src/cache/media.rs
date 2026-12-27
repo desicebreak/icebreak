@@ -102,7 +102,7 @@ fn kept_in(folder: &Path) -> usize {
         .unwrap_or(0)
 }
 
-fn gif_file(url: &str) -> Option<PathBuf> {
+pub(super) fn gif_file(url: &str) -> Option<PathBuf> {
     Some(gifs()?.join(hash(url)))
 }
 
@@ -120,38 +120,6 @@ pub fn kept_gif(url: &str) -> Option<PathBuf> {
 /// without counting as showing it.
 pub fn has_gif(url: &str) -> bool {
     gif_file(url).is_some_and(|file| file.is_file())
-}
-
-/// Marks a favourite GIF that's gone. What earlier versions marked otherwise
-/// was too large for them, and is asked for.
-const GONE: u8 = 2;
-
-/// Remembers that there's no favourite GIF at `url`, or nothing that shows.
-pub fn gif_is_gone(url: &str) {
-    if let Some(file) = gif_file(url) {
-        let mut options = std::fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        if let Ok(mut marker) = open_in_folder(&options, &file.with_extension("skip")) {
-            let _ = marker.write_all(&[GONE]);
-        }
-    }
-}
-
-/// How long a favourite GIF that was gone isn't asked for.
-const GONE_FOR: std::time::Duration = std::time::Duration::from_secs(7 * 24 * 60 * 60);
-
-/// Whether [`gif_is_gone`] said so of the favourite GIF at `url` lately: a
-/// host that was down answers as if it were gone.
-pub fn gif_was_gone(url: &str) -> bool {
-    gif_file(url).is_some_and(|file| gone_marker(&file.with_extension("skip")))
-}
-
-pub(super) fn gone_marker(path: &Path) -> bool {
-    std::fs::read(path).is_ok_and(|marker| marker.first() == Some(&GONE))
-        && path
-            .metadata()
-            .and_then(|marker| marker.modified())
-            .is_ok_and(|at| at.elapsed().is_ok_and(|age| age < GONE_FOR))
 }
 
 /// Lets go of the thumbnail of the favourite GIF at `url`, which doesn't show.

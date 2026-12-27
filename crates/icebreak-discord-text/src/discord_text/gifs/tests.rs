@@ -1,10 +1,10 @@
 use super::*;
 use super::{
     ahead::is_own_thumbnail,
-    favorites::favorite_key,
     library::{Ahead, FetchedAhead},
     pictures::{THUMBNAIL_TURNS, make_thumbnail},
 };
+use icebreak_discord_proto::gifs::favorite_key;
 
 #[tokio::test]
 async fn a_cancelled_favourite_discards_its_download_before_encoding() {
@@ -170,7 +170,11 @@ fn keeps_a_favourites_thumbnail_as_vp9_unless_small() {
 
 #[test]
 fn tells_why_a_download_gave_up() {
-    use icebreak_discord_api::api::TooLarge;
+    use icebreak_discord_api::api::{Refused, TooLarge};
+    let answered = |status: u16| NoDownload::of(&Refused(status.try_into().unwrap()).into());
+    assert_eq!(answered(404), NoDownload::Gone);
+    assert_eq!(answered(429), NoDownload::RateLimited);
+    assert_eq!(answered(500), NoDownload::Refused);
     assert_eq!(NoDownload::of(&TooLarge.into()), NoDownload::TooLarge);
     assert_eq!(NoDownload::of(&anyhow::anyhow!("gone")), NoDownload::Failed);
 }
@@ -185,10 +189,11 @@ fn counts_what_a_start_fetched_ahead() {
     ahead.count(Ahead::Gone);
     ahead.count(Ahead::RateLimited);
     ahead.count(Ahead::Failed);
+    ahead.count(Ahead::Refused);
     assert_eq!((ahead.fetched, ahead.bytes), (2, 15));
     assert_eq!((ahead.skipped, ahead.gone), (1, 1));
     assert_eq!(
         (ahead.already_kept, ahead.rate_limited, ahead.failed),
-        (1, 1, 1)
+        (1, 1, 2)
     );
 }

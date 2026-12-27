@@ -65,6 +65,7 @@ type Listener = Arc<dyn Fn() + Send + Sync>;
 struct State {
     policy: Policy,
     listeners: Vec<Listener>,
+    enough: Vec<Listener>,
     given: Given,
 }
 
@@ -83,6 +84,12 @@ pub fn watch() {
 /// memory turns short. It must not wait for anything.
 pub fn on_short(tell: impl Fn() + Send + Sync + 'static) {
     state().listeners.push(Arc::new(tell));
+}
+
+/// Calls `tell`, on a thread of this crate's, each time memory is no longer
+/// short. It must not wait for anything.
+pub fn on_enough(tell: impl Fn() + Send + Sync + 'static) {
+    state().enough.push(Arc::new(tell));
 }
 
 /// Memory is short, says `source`.
@@ -140,6 +147,10 @@ fn settle() {
                     free_percent = free,
                     "memory is no longer short"
                 );
+                let enough = state().enough.clone();
+                for tell in &enough {
+                    tell();
+                }
                 return;
             }
         }

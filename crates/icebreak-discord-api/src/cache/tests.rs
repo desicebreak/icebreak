@@ -279,20 +279,24 @@ fn gif_home_freshness_expires_after_a_day() {
 fn only_a_gone_gif_is_left_out_and_only_for_a_while() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("test.skip");
-    assert!(!media::gone_marker(&path));
+    assert!(!gif_markers::left_out(&path));
     // Earlier versions marked large ones, which are fetched now.
     for large in [&[][..], &[1]] {
         std::fs::write(&path, large).unwrap();
-        assert!(!media::gone_marker(&path));
+        assert!(!gif_markers::left_out(&path));
     }
-    std::fs::write(&path, [2]).unwrap();
-    assert!(media::gone_marker(&path));
-    let days = std::time::Duration::from_secs(8 * 24 * 60 * 60);
-    let marker = std::fs::File::options().write(true).open(&path).unwrap();
-    marker
-        .set_modified(std::time::SystemTime::now() - days)
-        .unwrap();
-    assert!(!media::gone_marker(&path));
+    // One that's gone for a week, and one its host refuses for a day.
+    for (why, days) in [(2, 7), (3, 1)] {
+        std::fs::write(&path, [why]).unwrap();
+        let marker = std::fs::File::options().write(true).open(&path).unwrap();
+        for (hours, out) in [(0, true), (days * 24 - 1, true), (days * 24 + 1, false)] {
+            let since = std::time::Duration::from_secs(hours * 60 * 60);
+            marker
+                .set_modified(std::time::SystemTime::now() - since)
+                .unwrap();
+            assert_eq!(gif_markers::left_out(&path), out, "{why} after {hours} h");
+        }
+    }
 }
 
 #[test]

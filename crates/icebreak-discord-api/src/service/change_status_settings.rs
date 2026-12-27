@@ -119,12 +119,6 @@ impl Discord {
         self.api.gif_select(id, query).await
     }
 
-    /// Signs the addresses of attached files again, up to fifty at once,
-    /// each with the address asked for.
-    pub async fn refresh_attachments(&self, urls: &[String]) -> Result<Vec<(String, String)>> {
-        self.api.refresh_attachments(urls).await
-    }
-
     /// Discord's default sticker packs as Icebreak last saw them, to show
     /// until [`Self::sticker_packs`] answers.
     pub async fn kept_sticker_packs(&self) -> Option<cache::KeptStickerPacks> {
@@ -212,14 +206,18 @@ impl Discord {
     }
 
     /// Keeps `favorites` as the account's favourite GIFs, in place of the old.
+    /// A picture's address goes back as Discord gave it, with the signature
+    /// Icebreak reads it without.
     pub async fn set_favorite_gifs(
         &self,
-        favorites: &[icebreak_discord_proto::gifs::Favorite],
+        mut favorites: Vec<icebreak_discord_proto::gifs::Favorite>,
     ) -> Result<()> {
+        let given = self.kept_favorite_gifs().await.unwrap_or_default();
+        icebreak_discord_proto::gifs::restore_signatures(&mut favorites, &given);
         self.api
-            .set_frecency_settings(&icebreak_discord_proto::gifs::write_favorites(favorites))
+            .set_frecency_settings(&icebreak_discord_proto::gifs::write_favorites(&favorites))
             .await?;
-        keep_favorite_gifs(favorites.to_vec()).await;
+        keep_favorite_gifs(favorites).await;
         Ok(())
     }
 

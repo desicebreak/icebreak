@@ -13,6 +13,8 @@ use crate::window::Window;
 pub(crate) fn listen(app: App<Window>) -> App<Window> {
     let window: AppHandle<Window> = app.handle();
     icebreak_memory::on_short(move || window.update(|w, _| w.give_memory_back()));
+    let window: AppHandle<Window> = app.handle();
+    icebreak_memory::on_enough(move || window.update(|w, _| w.dispatch(Action::HoldPictures)));
     icebreak_memory::watch();
     app.on_memory_warning(|_, _| {
         icebreak_memory::warn(Source::System);
@@ -59,7 +61,14 @@ fn ask_again(window: &mut Window) {
 
 /// How many decoded pictures the state holds, and their bytes.
 fn decoded(window: &Window) -> (u64, u64) {
-    let pictures = &window.client.state().pictures;
-    let bytes = pictures.values().map(|picture| picture.rgba.len() as u64);
-    (pictures.len() as u64, bytes.sum())
+    let state = window.client.state();
+    let gifs = state
+        .gifs
+        .pictures
+        .values()
+        .filter_map(|asked| asked.decoded());
+    let pictures = state.pictures.values().chain(gifs);
+    pictures.fold((0, 0), |(count, bytes), picture| {
+        (count + 1, bytes + picture.rgba.len() as u64)
+    })
 }

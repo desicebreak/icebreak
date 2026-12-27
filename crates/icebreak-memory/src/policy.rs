@@ -12,8 +12,11 @@ const LONGEST_QUIET: Duration = Duration::from_secs(80);
 /// A warning this soon after memory stopped being short is the same trouble
 /// back again.
 const BACK_WITHIN: Duration = Duration::from_secs(60);
+/// With this share of memory available there's enough, whatever stalls: a
+/// machine with much memory in use works well far below a fifth.
+const SHORT_BELOW_PERCENT: u64 = 10;
 /// The share of memory that has to be free before it stops being short.
-const LEAVE_FREE_PERCENT: u64 = 20;
+const LEAVE_FREE_PERCENT: u64 = 15;
 /// How long to wait before looking again when it's quiet and too little is
 /// free.
 const LOOK_AGAIN: Duration = Duration::from_secs(5);
@@ -25,7 +28,7 @@ const LOOK_AGAIN: Duration = Duration::from_secs(5);
 pub(crate) fn believed(source: Source, free: Option<u64>) -> bool {
     let guessed = cfg!(any(target_os = "linux", windows))
         && matches!(source, Source::Stalls | Source::System);
-    !guessed || free.is_none_or(|free| free < LEAVE_FREE_PERCENT)
+    !guessed || free.is_none_or(|free| free < SHORT_BELOW_PERCENT)
 }
 
 #[derive(Default)]
@@ -117,7 +120,8 @@ mod tests {
     fn stalls_with_plenty_available_are_another_programs() {
         for source in [Source::Stalls, Source::System] {
             assert!(!believed(source, Some(40)));
-            assert!(believed(source, Some(LEAVE_FREE_PERCENT - 1)));
+            assert!(!believed(source, Some(SHORT_BELOW_PERCENT)));
+            assert!(believed(source, Some(SHORT_BELOW_PERCENT - 1)));
             assert!(believed(source, None));
         }
         assert!(believed(Source::VideoMemory, Some(90)));
@@ -144,14 +148,15 @@ mod tests {
             policy.look(Some(60), at(start, 10)),
             Look::Wait(Duration::from_secs(8))
         );
-        // Quiet, but under a fifth is free.
-        assert_eq!(policy.look(Some(19), at(start, 30)), Look::Wait(LOOK_AGAIN));
+        // Quiet, but too little is free.
+        let free = Some(LEAVE_FREE_PERCENT - 1);
+        assert_eq!(policy.look(free, at(start, 30)), Look::Wait(LOOK_AGAIN));
         assert!(policy.short().is_some());
     }
 
     #[test]
     fn it_leaves_after_the_quiet_with_enough_free_or_unknown() {
-        for free in [Some(20), Some(90), None] {
+        for free in [Some(LEAVE_FREE_PERCENT), Some(90), None] {
             let (mut policy, start) = (Policy::default(), Instant::now());
             policy.warned(Source::System, start);
             assert_eq!(

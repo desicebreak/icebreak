@@ -105,6 +105,11 @@ impl Discord {
             shared_music,
             folder_writes: Arc::default(),
             favorite_writes: Arc::default(),
+            signing: Arc::default(),
+            // Two, so that a slow answer to an earlier search doesn't hold up
+            // the one wanted.
+            gif_searches: newest::Newest::new(2),
+            favorite_gif_lists: newest::Newest::new(1),
         })
     }
 
