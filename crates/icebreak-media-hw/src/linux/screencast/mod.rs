@@ -10,13 +10,15 @@ mod colour;
 mod hdr_tests;
 mod output;
 mod pod;
+#[cfg(all(test, feature = "vulkan"))]
+mod pool_tests;
 mod portal;
 mod stream;
 mod wayland;
 
 pub use cameras::{Camera, cameras};
 pub use output::{Kind, Source};
-pub use pod::Offer;
+pub use pod::{Offer, SHOWN};
 pub use portal::{Picked, Portal, Unpicked};
 pub use stream::{MemoryFrame, Picture, Stream};
 

@@ -30,6 +30,16 @@ impl Capture {
         }
     }
 
+    /// Whether the window may hold two of the capture's own buffers, one shown
+    /// and the next: beside them the share keeps the newest, and the
+    /// compositor needs one to draw into, or nothing new comes at all.
+    pub(super) fn lends(&self) -> bool {
+        match self {
+            Self::PipeWire(stream) => stream.lends(),
+            _ => false,
+        }
+    }
+
     /// Why the capture stopped for good, once it has.
     pub(super) fn ended(&self) -> Option<String> {
         match self {

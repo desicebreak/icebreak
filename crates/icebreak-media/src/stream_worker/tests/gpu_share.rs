@@ -1,16 +1,16 @@
 //! Sharing on the GPU, with the test screen's PipeWire source in place of
 //! the portal: the share reports the screen's size, and the window gets its
-//! DMA-BUF to preview. Passes without testing where no GPU encodes H264
-//! through VA-API or no PipeWire runs.
+//! DMA-BUF to preview. Passes without testing where no GPU encodes a share
+//! or no PipeWire runs.
 
 use icebreak_media_hw::{
-    Direction, VideoCodec,
     frame::DRM_FORMAT_XRGB8888,
     linux::{
-        FrameSender, channel, render_nodes,
+        FrameSender, channel,
         screencast::{Offer, Stream},
+        share,
         test_screen::{self, HEIGHT, Producer, WIDTH},
-        vaapi,
+        vulkan::TestPicture,
     },
 };
 
@@ -55,15 +55,9 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
         "shares_the_test_screen_on_the_gpu_and_previews_it",
         Duration::from_secs(30),
     );
-    let named = std::env::var("LIBVA_DRIVER_NAME").ok();
-    let Some(node) = render_nodes().into_iter().find(|node| {
-        named
-            .as_deref()
-            .is_none_or(|named| node.va_driver() == Some(named))
-            && vaapi::probe(node, &[])
-                .is_ok_and(|found| found.has(VideoCodec::H264, Direction::Encode))
-    }) else {
-        eprintln!("no GPU encodes H264 through VA-API: GPU share not tested");
+    let engines = share::engines(None, &[]);
+    let Some(engine) = engines.first() else {
+        eprintln!("no GPU encodes a share: GPU share not tested");
         return;
     };
     if !test_screen::pipewire_runs() {
@@ -71,6 +65,17 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
         return;
     }
     crate::pipewire::ready();
+    let modifiers: Vec<u64> = engine
+        .formats
+        .iter()
+        .filter(|(fourcc, _)| *fourcc == DRM_FORMAT_XRGB8888)
+        .flat_map(|(_, modifiers)| modifiers.iter().copied())
+        .collect();
+    let screen = TestPicture::sized(&engine.node, &modifiers, (WIDTH, HEIGHT)).unwrap();
+    let offer = Offer {
+        formats: engine.formats.clone(),
+        camera: None,
+    };
     let frames = Frames::create(PREVIEW_WIDTH, PREVIEW_HEIGHT).unwrap();
     let (window, worker_end) = channel::pair().unwrap();
     let stop = Arc::new(AtomicBool::new(false));
@@ -78,14 +83,8 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
     let sharing = std::thread::spawn({
         let (stop, path) = (stop.clone(), frames.path().unwrap());
         move || {
-            let display = vaapi::open(&node).unwrap();
-            let (_surface, buffer) = test_screen::picture(&display);
-            let modifier = buffer.modifier();
-            let producer = Producer::start(buffer).unwrap();
-            let offer = Offer {
-                formats: vaapi::capture_formats(&display),
-                camera: None,
-            };
+            let modifier = screen.buffer.modifier();
+            let producer = Producer::start(screen.buffer.clone()).unwrap();
             let casting = Casting {
                 capture: Capture::PipeWire(Stream::connect(None, producer.node, offer).unwrap()),
                 _portal: None,
@@ -122,18 +121,26 @@ fn shares_the_test_screen_on_the_gpu_and_previews_it() {
             height: HEIGHT
         }
     );
-    let deadline = Instant::now() + wait;
-    let shown = loop {
-        if let Some(frame) = window.take().unwrap() {
-            break frame;
+    let next = || {
+        let deadline = Instant::now() + wait;
+        loop {
+            if let Some(frame) = window.take().unwrap() {
+                break frame;
+            }
+            assert!(Instant::now() < deadline, "the preview froze");
+            std::thread::sleep(Duration::from_millis(5));
         }
-        assert!(Instant::now() < deadline, "the window got no preview");
-        std::thread::sleep(Duration::from_millis(10));
     };
-    assert_eq!(
-        (shown.buffer.fourcc, shown.buffer.width, shown.buffer.height),
-        (DRM_FORMAT_XRGB8888, WIDTH, HEIGHT)
-    );
+    // The window draws from a picture until the next takes its place.
+    let mut shown = next();
+    for _ in 0..12 {
+        assert_eq!(
+            (shown.buffer.fourcc, shown.buffer.width, shown.buffer.height),
+            (DRM_FORMAT_XRGB8888, WIDTH, HEIGHT)
+        );
+        let newer = next();
+        drop(std::mem::replace(&mut shown, newer));
+    }
     drop(shown);
     stop.store(true, Ordering::Relaxed);
     sharing.join().unwrap().unwrap();

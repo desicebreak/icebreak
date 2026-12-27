@@ -416,8 +416,11 @@ impl FrameSender {
         self.held.values().filter(|(of, ..)| *of == stream).count()
     }
 
-    /// How many pictures the window holds.
-    pub fn held(&self) -> usize {
+    /// How many pictures the window holds, once it's heard which it let go:
+    /// a worker that waits for room sends nothing that would hear it.
+    pub fn held(&mut self) -> usize {
+        // A closed socket shows at the next send.
+        let _ = self.poll();
         self.held.len()
     }
 }

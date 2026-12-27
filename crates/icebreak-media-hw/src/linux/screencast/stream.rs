@@ -30,7 +30,7 @@ use pipewire::{
 use super::{
     colour,
     output::{Output, Source},
-    pod::{self, Chosen, Format, Offer},
+    pod::{self, Chosen, Format, Offer, SHOWN},
     portal::Picked,
     wayland,
 };
@@ -103,6 +103,8 @@ struct Latest {
     /// The DMA-BUFs the compositor took back, by id, for whoever imported
     /// them to forget.
     removed: Vec<u64>,
+    /// How many buffers the compositor has given.
+    pool: usize,
 }
 
 #[derive(Default)]
@@ -235,6 +237,18 @@ impl Stream {
         self.shared.lock().size
     }
 
+    /// How many buffers the compositor draws its pictures into. It has no
+    /// next one to give while all of them are held.
+    pub fn pool(&self) -> usize {
+        self.shared.lock().pool
+    }
+
+    /// Whether the compositor draws into enough buffers for the window to
+    /// hold [`SHOWN`] of them while the encoder has one.
+    pub fn lends(&self) -> bool {
+        self.pool() >= SHOWN + 2
+    }
+
     /// The ids of the DMA-BUFs the compositor took back since this was
     /// last asked.
     pub fn take_removed(&self) -> Vec<u64> {
@@ -348,9 +362,12 @@ fn run(
             // capture's buffer for another's.
             let id = NEXT_BUFFER.fetch_add(1, Ordering::Relaxed);
             buffers.added.insert(buffer as usize, (id, None));
+            state.shared.lock().pool = buffers.added.len();
         })
         .remove_buffer(|_, state, buffer| {
-            let removed = state.buffers.borrow_mut().added.remove(&(buffer as usize));
+            let mut buffers = state.buffers.borrow_mut();
+            let removed = buffers.added.remove(&(buffer as usize));
+            state.shared.lock().pool = buffers.added.len();
             if let Some((id, Some(_))) = removed {
                 state.shared.lock().removed.push(id);
             }
@@ -429,7 +446,7 @@ fn param_changed(
             state.shared.lock().size = Some((format.width, format.height));
             state.shared.changed.notify_all();
             let buffers = pod::buffers(format.modifier.is_some());
-            stream.update_params(&mut pod::pods(&[buffers]))
+            stream.update_params(&mut pod::pods(&buffers))
         }
         None => {
             state

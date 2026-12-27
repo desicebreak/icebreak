@@ -227,7 +227,12 @@ a screen or window through the system's own APIs, without libwebrtc
    encoder lets go of, goes back to the compositor. A DMA-BUF's files are
    copied once per buffer, so the encoder's import of it stays valid.
    Buffers that carry only the cursor, or are marked damaged, go straight
-   back.
+   back. With every buffer held the compositor has none to draw into and
+   captures nothing, so the capture asks for five (`pod::POOL`):
+   xdg-desktop-portal-wlr gives two unless asked. The window holds two, the
+   picture it draws from until the next replaces it and that next one; the
+   share holds the newest, and one waits for it. Where the compositor gives
+   fewer than four, the window gets a copy instead (`Stream::lends`).
 
 ### HDR screens
 

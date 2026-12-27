@@ -7,7 +7,7 @@ use std::sync::mpsc as channel;
 use icebreak_media_hw::{
     GpuFrame, HwEncoder, VideoCodec,
     frame::{DmabufBuffer, DmabufFrame, Hold, Orientation, Shared},
-    linux::screencast::{MemoryFrame, Offer, Picked, Picture, Portal, Stream},
+    linux::screencast::{MemoryFrame, Offer, Picked, Picture, Portal, SHOWN, Stream},
 };
 use icebreak_model::picture::fit;
 
@@ -195,7 +195,7 @@ impl Share {
                 told = Some((sent, source));
             }
             if fresh {
-                self.show();
+                self.show(casting.capture.lends());
             }
             self.send(&engines, (sent, quality.fps), fresh)?;
             // The encoder took up the probes' instance.
@@ -250,9 +250,10 @@ impl Share {
         )
     }
 
-    /// Hands the newest picture to the window, where it imports its buffer
-    /// and has taken the last; reads a small copy back where it doesn't.
-    fn show(&mut self) {
+    /// Hands the newest picture to the window, where it imports its buffer,
+    /// the capture `lends` it and the window doesn't hold two already; reads
+    /// a small copy back where it doesn't.
+    fn show(&mut self, lends: bool) {
         let Some(Last::Gpu(buffer, hold, _)) = &self.last else {
             return;
         };
@@ -262,12 +263,12 @@ impl Share {
             .preview
             .as_ref()
             .is_some_and(|(_, importable)| importable.contains(&wanted));
-        if !imports {
+        if !(lends && imports) {
             self.read_back();
             return;
         }
-        let held = self.preview.as_ref().map_or(0, |(sender, _)| sender.held());
-        if held > 0 || !self.preview_due() {
+        let held = self.preview.as_mut().map_or(0, |(sender, _)| sender.held());
+        if held >= SHOWN || !self.preview_due() {
             return;
         }
         let Some((sender, _)) = &mut self.preview else {

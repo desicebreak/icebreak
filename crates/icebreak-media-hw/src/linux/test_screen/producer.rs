@@ -18,9 +18,9 @@ use pipewire::{
     properties::properties,
     spa::{
         param::{ParamType, format::FormatProperties},
-        pod::{Object, Pod, Property, PropertyFlags, Value},
+        pod::{ChoiceValue, Object, Pod, Property, PropertyFlags, Value},
         sys as spa_sys,
-        utils::{Direction, Id, Rectangle, SpaTypes},
+        utils::{Choice, ChoiceEnum, ChoiceFlags, Direction, Id, Rectangle, SpaTypes},
     },
     stream::{StreamFlags, StreamRc, StreamState},
 };
@@ -41,16 +41,25 @@ pub struct Producer {
 impl Producer {
     /// Shares `buffer`, a picture of any size and RGB format.
     pub fn start(buffer: Arc<DmabufBuffer>) -> Result<Self> {
-        Self::saying(buffer, None)
+        Self::run(buffer, None, 32)
+    }
+
+    /// Shares `buffer` with never more than two buffers to draw into.
+    pub fn with_two(buffer: Arc<DmabufBuffer>) -> Result<Self> {
+        Self::run(buffer, None, 2)
     }
 
     /// Shares `buffer`, saying its `(transfer, primaries)`, in SPA's
     /// numbers, and insisting on a capture that understands them.
     pub fn saying(buffer: Arc<DmabufBuffer>, colours: Option<(u32, u32)>) -> Result<Self> {
+        Self::run(buffer, colours, 32)
+    }
+
+    fn run(buffer: Arc<DmabufBuffer>, colours: Option<(u32, u32)>, most: i32) -> Result<Self> {
         crate::linux::screencast::load()?;
         let (node, nodes) = mpsc::channel();
         let (quit, quits) = pw::channel::channel();
-        let thread = std::thread::spawn(move || produce(buffer, colours, node, quits));
+        let thread = std::thread::spawn(move || produce(buffer, colours, most, node, quits));
         let node = nodes
             .recv_timeout(Duration::from_secs(5))
             .context("the test screen got no PipeWire node")?;
@@ -115,9 +124,10 @@ fn format(
     }))
 }
 
-/// The producer's buffers: four DMA-BUFs of one block, `stride` wide and
-/// `height` rows tall.
-fn producer_buffers(stride: u32, height: u32) -> Vec<u8> {
+/// The producer's buffers: DMA-BUFs of one block, `stride` wide and `height`
+/// rows tall, two of them unless the capture asks for more, and never more
+/// than `most`, as xdg-desktop-portal-wlr offers them.
+fn producer_buffers(stride: u32, height: u32, most: i32) -> Vec<u8> {
     let int = |key, value: u32| Property {
         key,
         flags: PropertyFlags::empty(),
@@ -127,7 +137,18 @@ fn producer_buffers(stride: u32, height: u32) -> Vec<u8> {
         type_: SpaTypes::ObjectParamBuffers.as_raw(),
         id: ParamType::Buffers.as_raw(),
         properties: vec![
-            int(spa_sys::SPA_PARAM_BUFFERS_buffers, 4),
+            Property {
+                key: spa_sys::SPA_PARAM_BUFFERS_buffers,
+                flags: PropertyFlags::empty(),
+                value: Value::Choice(ChoiceValue::Int(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Range {
+                        default: 2,
+                        min: 2,
+                        max: most,
+                    },
+                ))),
+            },
             int(spa_sys::SPA_PARAM_BUFFERS_blocks, 1),
             int(spa_sys::SPA_PARAM_BUFFERS_size, stride * height),
             int(spa_sys::SPA_PARAM_BUFFERS_stride, stride),
@@ -144,6 +165,7 @@ fn producer_buffers(stride: u32, height: u32) -> Vec<u8> {
 fn produce(
     buffer: Arc<DmabufBuffer>,
     colours: Option<(u32, u32)>,
+    most: i32,
     node: mpsc::Sender<u32>,
     quit: pw::channel::Receiver<()>,
 ) {
@@ -183,7 +205,7 @@ fn produce(
             let reply = if matches!(offer.chosen(param), Some(test_pods::Chosen::Unfixed)) {
                 format(fourcc, &[modifier], size, colours)
             } else {
-                producer_buffers(stride, size.1)
+                producer_buffers(stride, size.1, most)
             };
             stream
                 .update_params(&mut [Pod::from_bytes(&reply).unwrap()])

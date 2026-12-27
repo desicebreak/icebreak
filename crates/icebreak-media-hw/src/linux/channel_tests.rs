@@ -74,7 +74,7 @@ fn pictures_cross_with_their_buffers_once() {
     assert_eq!(released.load(Ordering::SeqCst), 2);
     assert_eq!(sender.held(), 1);
     drop(newest);
-    sender.poll().unwrap();
+    assert_eq!(sender.held(), 0, "hears it without sending another");
     assert_eq!(released.load(Ordering::SeqCst), 3);
 }
 

@@ -13,7 +13,7 @@ use icebreak_media_hw::{
     frame::{DmabufBuffer, DmabufFrame, Hold, Orientation, Shared},
     linux::{
         FrameSender, RenderNode,
-        screencast::{MemoryFrame, Offer, Picked, Picture, Portal, Stream},
+        screencast::{MemoryFrame, Offer, Picked, Picture, Portal, SHOWN, Stream},
         share::{self, Engine, ShareEncoder},
         vulkan,
     },
@@ -150,6 +150,8 @@ pub(super) struct GpuShare {
     /// The window's end for previews, and what it imports.
     preview: Option<(FrameSender, Vec<(u32, u64)>)>,
     last: Option<Last>,
+    /// The window may hold the capture's buffers; see [`Capture::lends`].
+    lends: bool,
     /// The buffers the window was sent, which it forgets when they go.
     shown: std::collections::HashSet<u64>,
     sent: Option<Instant>,
@@ -175,6 +177,7 @@ impl GpuShare {
             encoder: None,
             preview,
             last: None,
+            lends: false,
             shown: std::collections::HashSet::new(),
             sent: None,
             owed: false,
@@ -287,6 +290,7 @@ impl GpuShare {
             let what = casting.what;
             self.sink.captured = Some((what, width, height));
             if fresh {
+                self.lends = capture.lends();
                 self.show();
             }
             self.thumbnail()?;
@@ -315,7 +319,8 @@ impl GpuShare {
     }
 
     /// Hands the newest picture to the window, where it imports its buffer
-    /// and has taken the last; reads a small copy back where it doesn't.
+    /// and has taken the last; reads a small copy back where it doesn't, or
+    /// where the compositor has too few buffers to lend it any.
     fn show(&mut self) {
         let Some(Last::Gpu(buffer, hold)) = &self.last else {
             return;
@@ -324,12 +329,12 @@ impl GpuShare {
         let Some((sender, _)) = self
             .preview
             .as_mut()
-            .filter(|(_, importable)| importable.contains(&wanted))
+            .filter(|(_, importable)| self.lends && importable.contains(&wanted))
         else {
             self.read_back();
             return;
         };
-        if sender.held() > 0 || !self.sink.local_preview_due(Instant::now()) {
+        if sender.held() >= SHOWN || !self.sink.local_preview_due(Instant::now()) {
             return;
         }
         let hold = hold.clone();

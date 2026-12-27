@@ -362,9 +362,36 @@ fn settled(value: &Value) -> Value {
     }
 }
 
-/// The Buffers param for what was settled: DMA-BUFs, or shared memory the
-/// stream maps.
-pub(crate) fn buffers(dmabuf: bool) -> Vec<u8> {
+/// How many of a capture's buffers the window's preview holds: the picture it
+/// shows, which it draws from until the next replaces it, and that next one.
+pub const SHOWN: usize = 2;
+
+/// How many buffers a capture asks the compositor for: the window's preview
+/// holds up to [`SHOWN`], the encoder the newest, one waits for it, and the
+/// compositor draws into another. xdg-desktop-portal-wlr gives two unless
+/// asked, and captures nothing while both are held.
+pub(crate) const POOL: i32 = 5;
+
+/// The Buffers params for what was settled, most wanted first: [`POOL`] or
+/// more, then as many as the compositor gives.
+pub(crate) fn buffers(dmabuf: bool) -> [Vec<u8>; 2] {
+    let count = Property {
+        key: sys::SPA_PARAM_BUFFERS_buffers,
+        flags: PropertyFlags::empty(),
+        value: Value::Choice(ChoiceValue::Int(Choice(
+            ChoiceFlags::empty(),
+            ChoiceEnum::Range {
+                default: POOL,
+                min: POOL,
+                max: 32,
+            },
+        ))),
+    };
+    [Some(count), None].map(|count| buffers_of(dmabuf, count))
+}
+
+/// DMA-BUFs, or shared memory the stream maps, `count` of them.
+fn buffers_of(dmabuf: bool, count: Option<Property>) -> Vec<u8> {
     let types = if dmabuf {
         1 << sys::SPA_DATA_DmaBuf
     } else {
@@ -373,17 +400,20 @@ pub(crate) fn buffers(dmabuf: bool) -> Vec<u8> {
     serialize(&Value::Object(Object {
         type_: SpaTypes::ObjectParamBuffers.as_raw(),
         id: ParamType::Buffers.as_raw(),
-        properties: vec![Property {
-            key: sys::SPA_PARAM_BUFFERS_dataType,
-            flags: PropertyFlags::empty(),
-            value: Value::Choice(ChoiceValue::Int(Choice(
-                ChoiceFlags::empty(),
-                ChoiceEnum::Flags {
-                    default: types,
-                    flags: vec![types],
-                },
-            ))),
-        }],
+        properties: count
+            .into_iter()
+            .chain([Property {
+                key: sys::SPA_PARAM_BUFFERS_dataType,
+                flags: PropertyFlags::empty(),
+                value: Value::Choice(ChoiceValue::Int(Choice(
+                    ChoiceFlags::empty(),
+                    ChoiceEnum::Flags {
+                        default: types,
+                        flags: vec![types],
+                    },
+                ))),
+            }])
+            .collect(),
     }))
 }
 

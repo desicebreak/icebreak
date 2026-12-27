@@ -54,7 +54,7 @@ impl Screen {
     }
 
     /// Whether the window can take another picture now.
-    pub(super) fn has_room(&self) -> bool {
+    pub(super) fn has_room(&mut self) -> bool {
         self.sender.held() < MOST_HELD
     }
 

@@ -92,3 +92,69 @@ fn shares_the_test_screen_into_the_call_and_previews_it() {
     drop(share);
     assert_eq!(events.blocking_recv(), Some(Event::Ended(None)));
 }
+
+/// A window that imports the screen's buffers draws from each until the next
+/// takes its place, and goes on getting them.
+#[test]
+fn the_window_goes_on_getting_the_screens_buffers() {
+    if !test_screen::pipewire_runs() {
+        eprintln!("no PipeWire daemon: the call's share isn't tested");
+        return;
+    }
+    let engines = share::engines(None, &[]);
+    let Some(engine) = engines.first() else {
+        eprintln!("no GPU encodes a share: the call's share isn't tested");
+        return;
+    };
+    crate::pipewire::ready();
+    let modifiers: Vec<u64> = engine
+        .formats
+        .iter()
+        .filter(|(fourcc, _)| *fourcc == DRM_FORMAT_XRGB8888)
+        .flat_map(|(_, modifiers)| modifiers.iter().copied())
+        .collect();
+    let screen = TestPicture::sized(&engine.node, &modifiers, SIZE).unwrap();
+    let producer = Producer::start(screen.buffer.clone()).unwrap();
+    let frames = Frames::create(PREVIEW.0, PREVIEW.1).unwrap();
+    let writer = Writer::open(&frames.path().unwrap()).unwrap();
+    let (window, ours) = channel::pair().unwrap();
+    let imported = vec![(DRM_FORMAT_XRGB8888, screen.buffer.modifier())];
+    let preview = Some((FrameSender::new(ours), imported));
+    let control = Arc::new(Control {
+        quality: Mutex::new(Some(Quality {
+            bounds: (1280, 720),
+            fps: 30,
+        })),
+        ..Control::default()
+    });
+    let sharing = std::thread::spawn({
+        let control = control.clone();
+        move || {
+            let (events, _told) = mpsc::unbounded_channel();
+            run::Share::new(writer, preview, Box::new(Call::default())).run(
+                &control,
+                Pick::Node(producer.node),
+                &events,
+            )
+        }
+    });
+    let next = || {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            if let Some(frame) = window.take().unwrap() {
+                break frame;
+            }
+            assert!(Instant::now() < deadline, "the preview froze");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+    let mut shown = next();
+    for _ in 0..12 {
+        let newer = next();
+        drop(std::mem::replace(&mut shown, newer));
+    }
+    assert_eq!((shown.buffer.width, shown.buffer.height), SIZE);
+    drop(shown);
+    control.stop.store(true, Ordering::Relaxed);
+    sharing.join().unwrap().unwrap();
+}

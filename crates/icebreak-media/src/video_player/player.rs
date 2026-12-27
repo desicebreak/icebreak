@@ -449,7 +449,7 @@ fn show(
             #[cfg(target_os = "linux")]
             if state.show_next
                 && matches!(picture.pixels, Drawn::Gpu(_))
-                && screen.as_ref().is_some_and(|screen| !screen.has_room())
+                && screen.as_mut().is_some_and(|screen| !screen.has_room())
             {
                 break;
             }
