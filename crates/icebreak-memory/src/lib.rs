@@ -20,7 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub use leftovers::used;
+pub use leftovers::{in_use, used};
 use policy::{Look, Policy};
 pub use rows::{Words, rows};
 
@@ -96,8 +96,8 @@ pub fn on_enough(tell: impl Fn() + Send + Sync + 'static) {
     state().enough.push(Arc::new(tell));
 }
 
-/// Calls `tell`, on a thread of this crate's, once many pictures were decoded
-/// and no more are ([`used`]), before the free heap goes back. It must not
+/// Calls `tell`, on a thread of this crate's, once many pictures were decoded,
+/// no more are and nobody is using the app ([`used`]), before the free heap goes back. It must not
 /// wait for anything.
 pub fn on_quiet(tell: impl Fn() + Send + Sync + 'static) {
     state().quiet.push(Arc::new(tell));

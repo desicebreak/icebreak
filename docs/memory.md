@@ -93,8 +93,11 @@ Four things keep the app small without memory being short:
   picture they make, and the allocator keeps what they free. Once 8 MB of
   pictures were decoded or unpacked and none has been for three seconds,
   `icebreak_memory::used` has the window let go of the unpacked pixels nothing
-  draws and gives the free heap back, on a thread of its own, in 2 to 5 ms.
-  The log says "gave back what decoding left".
+  draws and gives the free heap back, on a thread of its own. Any thread that
+  allocates meanwhile waits, 2 to 30 ms by how large the heap is, so it goes
+  back only while nobody would notice (`icebreak_memory::in_use`): the window
+  isn't focused, or the computer hasn't been used for 15 seconds, and there's
+  no call. The log says "gave back what decoding left".
 
 ## Seeing it
 

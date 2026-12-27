@@ -4,7 +4,7 @@
 //! after someone has looked through them.
 
 use std::{
-    sync::{Mutex, PoisonError},
+    sync::{Condvar, Mutex, PoisonError},
     time::{Duration, Instant},
 };
 
@@ -35,17 +35,10 @@ impl Leftovers {
         wait
     }
 
-    /// How much longer to wait, or `None` once it's quiet, which starts the
-    /// count again.
-    fn left(&mut self, now: Instant) -> Option<Duration> {
-        let quiet = self
-            .last
-            .map_or(QUIET, |last| now.saturating_duration_since(last));
-        if quiet < QUIET {
-            return Some(QUIET - quiet);
-        }
-        *self = Self::default();
-        None
+    /// How much longer to wait, or `None` once it's quiet.
+    fn left(&self, now: Instant) -> Option<Duration> {
+        let quiet = now.saturating_duration_since(self.last?);
+        (quiet < QUIET).then(|| QUIET - quiet)
     }
 }
 
@@ -59,8 +52,35 @@ fn leftovers() -> std::sync::MutexGuard<'static, Leftovers> {
     LEFTOVERS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// A `width` by `height` picture was decoded, or unpacked. After enough of them, and once no
-/// more come, the free heap goes back to the system, on a thread of its own.
+/// Whether someone is using the app, who would notice a wait.
+static IN_USE: Mutex<bool> = Mutex::new(false);
+static UNUSED: Condvar = Condvar::new();
+
+/// Someone is using the app, or no longer is. Meanwhile what decoding left
+/// stays: a thread that allocates as the heap goes back waits until it's done,
+/// 20 ms and more with a large heap.
+pub fn in_use(now: bool) {
+    let mut in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    if std::mem::replace(&mut *in_use, now) && !now {
+        UNUSED.notify_all();
+    }
+}
+
+/// Waits while someone is using the app, and says whether anyone was.
+fn waited_for_use() -> bool {
+    let in_use = IN_USE.lock().unwrap_or_else(PoisonError::into_inner);
+    let waited = *in_use;
+    drop(
+        UNUSED
+            .wait_while(in_use, |in_use| *in_use)
+            .unwrap_or_else(PoisonError::into_inner),
+    );
+    waited
+}
+
+/// A `width` by `height` picture was decoded, or unpacked. After enough of them,
+/// once no more come and nobody is using the app ([`in_use`]), the free heap
+/// goes back to the system, on a thread of its own.
 pub fn used(width: u32, height: u32) {
     let bytes = width as usize * height as usize * 4;
     if !leftovers().used(bytes, Instant::now()) {
@@ -69,11 +89,13 @@ pub fn used(width: u32, height: u32) {
     let wait = || {
         loop {
             let left = leftovers().left(Instant::now());
-            match left {
-                Some(left) => std::thread::sleep(left),
-                None => break,
+            if let Some(left) = left {
+                std::thread::sleep(left);
+            } else if !waited_for_use() {
+                break;
             }
         }
+        *leftovers() = Leftovers::default();
         let listeners = crate::state().quiet.clone();
         for tell in &listeners {
             tell();
@@ -111,6 +133,20 @@ mod tests {
             Some(Duration::from_millis(1_900))
         );
         assert_eq!(leftovers.left(after(5_000)), None);
+        leftovers = Leftovers::default();
         assert!(!leftovers.used(WORTH / 2, after(6_000)));
+    }
+
+    #[test]
+    fn it_waits_while_someone_is_using_the_app() {
+        assert!(!waited_for_use());
+        in_use(true);
+        let waiting = std::thread::spawn(waited_for_use);
+        std::thread::sleep(Duration::from_millis(50));
+        in_use(true);
+        assert!(!waiting.is_finished());
+        in_use(false);
+        assert!(waiting.join().unwrap());
+        assert!(!waited_for_use());
     }
 }

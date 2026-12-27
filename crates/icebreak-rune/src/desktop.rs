@@ -32,6 +32,7 @@ mod release;
 #[cfg(desktop)]
 pub use release::release_discord_links;
 
+use crate::memory::WindowMemory;
 use crate::window::Window;
 use icebreak_rune_kit::activation::Token;
 pub use icebreak_rune_kit::ui::desktop::Around;
@@ -357,6 +358,7 @@ impl WindowDesktop for Window {
         self.client.dispatch(Action::WindowFocused(focused));
         self.sync_reading();
         self.background_focus(focused, tx);
+        self.tell_in_use();
     }
 
     fn on_close_request(&mut self, tx: &mut Tx) -> CloseResponse {
@@ -365,6 +367,7 @@ impl WindowDesktop for Window {
             tracing::info!("closing into the tray");
             self.around.shown = false;
             self.around.focused = false;
+            self.tell_in_use();
             self.client.dispatch(Action::WindowFocused(false));
             self.client.dispatch(Action::ReleasePreviews);
             self.around.desktop.release_memory();

@@ -29,6 +29,8 @@ pub(crate) trait WindowMemory {
     fn give_memory_back(&mut self);
     /// Lets go of the decoded pictures nothing shows.
     fn let_go_of_pictures(&mut self);
+    /// Says whether someone would notice the window or a call waiting.
+    fn tell_in_use(&self);
 }
 
 impl WindowMemory for Window {
@@ -49,6 +51,11 @@ impl WindowMemory for Window {
             picture_bytes: bytes.saturating_sub(left_bytes),
             ..Given::default()
         });
+    }
+
+    fn tell_in_use(&self) {
+        let watched = self.around.focused && !self.away.inactive;
+        icebreak_memory::in_use(watched || self.client.state().voice.active());
     }
 }
 

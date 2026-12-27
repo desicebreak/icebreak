@@ -7,6 +7,7 @@
 use crate::away::WindowAway;
 use crate::background::WindowBackground;
 use crate::desktop::WindowDesktop;
+use crate::memory::WindowMemory;
 use crate::reminders::WindowReminders;
 use crate::window::control::WindowControl;
 use icebreak_rune_calls::call_video::WindowCallVideo;
@@ -248,6 +249,7 @@ impl WindowWindow for Window {
         }
         changed |= self.sync_updates(now, tx);
         self.poll_away(now, tx);
+        self.tell_in_use();
         self.sync_background();
         changed |= self.sync_prefs(tx);
         #[cfg(feature = "plugins")]

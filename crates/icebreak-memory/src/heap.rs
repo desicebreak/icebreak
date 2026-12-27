@@ -1,8 +1,10 @@
 //! The pages the allocator holds free, which only it can give back.
 
 /// Gives the free pages of glibc's or Android's allocator back to the system,
-/// and says how much the process's own memory fell by. Takes the allocator's
-/// locks for a few milliseconds, so it never runs on the window's thread.
+/// and says how much the process's own memory fell by. Holds the
+/// allocator's locks throughout, 2 to 30 ms by how large the heap is, and any
+/// thread that allocates then waits: not to be called while someone would
+/// notice, unless memory is short.
 /// Elsewhere there is no measured way to, so nothing is done.
 pub(crate) fn release() -> u64 {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
