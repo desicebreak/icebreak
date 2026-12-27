@@ -59,6 +59,19 @@ pub trait PixelBuffer: std::any::Any + Send + Sync {
     fn straight_rgba(&self) -> Vec<u8> {
         self.bytes().to_vec()
     }
+
+    /// The bytes the buffer keeps, fewer than its pixels' while they're
+    /// packed.
+    fn held(&self) -> usize {
+        self.bytes().len()
+    }
+}
+
+/// What a buffer is made from.
+pub enum PixelSource {
+    /// Straight RGBA.
+    Straight(Vec<u8>),
+    Packed(PackedPixels),
 }
 
 impl PixelBuffer for Vec<u8> {
@@ -67,8 +80,8 @@ impl PixelBuffer for Vec<u8> {
     }
 }
 
-/// Makes a buffer for a `width` by `height` picture holding `rgba`.
-pub type MakePixels = fn(u32, u32, Vec<u8>) -> Box<dyn PixelBuffer>;
+/// Makes a buffer for a `width` by `height` picture of these pixels.
+pub type MakePixels = fn(u32, u32, PixelSource) -> Box<dyn PixelBuffer>;
 
 pub(super) static MAKE_PIXELS: std::sync::OnceLock<MakePixels> = std::sync::OnceLock::new();
 
@@ -79,10 +92,28 @@ pub fn set_pixel_buffers(make: MakePixels) {
 
 impl Pixels {
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
-        Self(Storage::Ready(match MAKE_PIXELS.get() {
-            Some(make) => make(width, height, rgba),
-            None => Box::new(rgba),
+        Self::of(width, height, PixelSource::Straight(rgba))
+    }
+
+    /// Pixels that stay packed until they're drawn.
+    pub fn packed(width: u32, height: u32, pixels: PackedPixels) -> Self {
+        Self::of(width, height, PixelSource::Packed(pixels))
+    }
+
+    fn of(width: u32, height: u32, source: PixelSource) -> Self {
+        Self(Storage::Ready(match (MAKE_PIXELS.get(), source) {
+            (Some(make), source) => make(width, height, source),
+            (None, PixelSource::Straight(rgba)) => Box::new(rgba),
+            (None, PixelSource::Packed(pixels)) => Box::new(pixels),
         }))
+    }
+
+    /// The bytes kept of the pixels, without unpacking them to count.
+    pub fn held(&self) -> usize {
+        match &self.0 {
+            Storage::Ready(pixels) => pixels.held(),
+            Storage::Icon(icon) => icon.full().held(),
+        }
     }
 
     fn inner(&self) -> &dyn PixelBuffer {
@@ -128,7 +159,7 @@ impl std::ops::Deref for Pixels {
 
 impl std::fmt::Debug for Pixels {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "Pixels({} bytes)", self.len())
+        write!(formatter, "Pixels({} bytes)", self.held())
     }
 }
 

@@ -3,12 +3,14 @@
 //! The system says when it is: a pressure stall trigger on Linux, the
 //! low-memory notification and the video memory budget on Windows
 //! ([`watch`]), and the warnings the window receives ([`warn`]). Nothing here
-//! wakes while there's enough. While short, one thread gives the allocator's
+//! wakes while there's enough, but once after many pictures were decoded, to
+//! give back what that left ([`used`]). While short, one thread gives the allocator's
 //! free pages back once and then looks now and then whether it can stop. What
 //! else is given back is up to whoever asks to be told ([`on_short`]). See
 //! docs/memory.md.
 
 mod heap;
+mod leftovers;
 mod policy;
 mod rows;
 mod watch;
@@ -18,6 +20,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+pub use leftovers::used;
 use policy::{Look, Policy};
 pub use rows::{Words, rows};
 
@@ -66,6 +69,7 @@ struct State {
     policy: Policy,
     listeners: Vec<Listener>,
     enough: Vec<Listener>,
+    quiet: Vec<Listener>,
     given: Given,
 }
 
@@ -90,6 +94,13 @@ pub fn on_short(tell: impl Fn() + Send + Sync + 'static) {
 /// short. It must not wait for anything.
 pub fn on_enough(tell: impl Fn() + Send + Sync + 'static) {
     state().enough.push(Arc::new(tell));
+}
+
+/// Calls `tell`, on a thread of this crate's, once many pictures were decoded
+/// and no more are ([`used`]), before the free heap goes back. It must not
+/// wait for anything.
+pub fn on_quiet(tell: impl Fn() + Send + Sync + 'static) {
+    state().quiet.push(Arc::new(tell));
 }
 
 /// Memory is short, says `source`.

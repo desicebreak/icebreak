@@ -3,6 +3,7 @@
 
 use icebreak_app_state::Action;
 use icebreak_memory::{Given, Source};
+use icebreak_rune_kit::pictures::let_go_of_unpacked;
 use rune::{App, AppHandle};
 
 use crate::window::Window;
@@ -15,6 +16,8 @@ pub(crate) fn listen(app: App<Window>) -> App<Window> {
     icebreak_memory::on_short(move || window.update(|w, _| w.give_memory_back()));
     let window: AppHandle<Window> = app.handle();
     icebreak_memory::on_enough(move || window.update(|w, _| w.dispatch(Action::HoldPictures)));
+    let window: AppHandle<Window> = app.handle();
+    icebreak_memory::on_quiet(move || window.update(|_, _| let_go_of_unpacked()));
     icebreak_memory::watch();
     app.on_memory_warning(|_, _| {
         icebreak_memory::warn(Source::System);
@@ -39,6 +42,7 @@ impl WindowMemory for Window {
         let (count, bytes) = decoded(self);
         ask_again(self);
         self.dispatch(Action::TrimPictures(held));
+        let_go_of_unpacked();
         let (left, left_bytes) = decoded(self);
         icebreak_memory::gave(Given {
             pictures: count.saturating_sub(left),
@@ -59,7 +63,8 @@ fn ask_again(window: &mut Window) {
     window.areas.profile.editor.asked = (0, false);
 }
 
-/// How many decoded pictures the state holds, and their bytes.
+/// How many decoded pictures the state holds, and the bytes they take, packed
+/// or not.
 fn decoded(window: &Window) -> (u64, u64) {
     let state = window.client.state();
     let gifs = state
@@ -69,6 +74,6 @@ fn decoded(window: &Window) -> (u64, u64) {
         .filter_map(|asked| asked.decoded());
     let pictures = state.pictures.values().chain(gifs);
     pictures.fold((0, 0), |(count, bytes), picture| {
-        (count + 1, bytes + picture.rgba.len() as u64)
+        (count + 1, bytes + picture.rgba.held() as u64)
     })
 }

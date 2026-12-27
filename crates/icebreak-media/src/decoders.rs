@@ -2,6 +2,13 @@
 //! shrunk to fit and kept within its limits.
 use icebreak_model::chat::*;
 
+mod pack;
+#[cfg(unix)]
+mod shelf;
+pub use pack::pack;
+#[cfg(unix)]
+pub use shelf::shelve_in;
+
 /// Decode an image with dimension and allocation limits, then shrink it for the timeline.
 #[cfg(any(feature = "matrix", test))]
 pub fn decode_preview(data: &[u8]) -> Option<Picture> {

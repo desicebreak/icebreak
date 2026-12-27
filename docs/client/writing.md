@@ -176,7 +176,7 @@ reaction. Closing clears the emoji search.
 No tab shows a picture loading in. A desktop holds every custom emoji (up to
 6000) and sticker (2500) of the account decoded from the start, and the first
 frame of every favorite GIF and of the home's cards; they stay as the picker
-closes. Beyond those, on a phone, and in a GIF search, a tab asks for the
+closes, packed until a row draws them ([memory](../memory.md#with-enough-of-it)). Beyond those, on a phone, and in a GIF search, a tab asks for the
 pictures of the rows on screen first, then of three screens below and two
 above, and asks again as the rows change (`picker/rows.rs`). Past 2000 emoji
 and stickers (400 on a phone) that aren't among those held, the ones far from

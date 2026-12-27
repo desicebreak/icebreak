@@ -15,8 +15,8 @@ pub(crate) use on_screen::{tag_badge, visible_range};
 /// How many of the latest statuses' emoji stay in memory: more than fit on
 /// screen, 16 KB each.
 const STATUS_EMOJI: usize = 128;
-/// The most custom emoji the picker holds decoded, 16 KB each, and the most
-/// stickers, 36 KB each: more than all but a few accounts have. The rest are
+/// The most custom emoji the picker holds decoded, 6 KB each once packed, and
+/// the most stickers, 12 KB each: more than all but a few accounts have. The rest are
 /// read from the disk as they come near.
 const WARM_EMOJI: usize = 6000;
 const WARM_STICKERS: usize = 2500;

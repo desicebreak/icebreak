@@ -127,7 +127,7 @@ async fn show_home_picture(url: String, events: &UnboundedSender<Event>) {
     let address = url.clone();
     let picture = tokio::task::spawn_blocking(move || {
         let kept = icebreak_discord_api::cache::kept_gif_home(&address)?;
-        icebreak_media::decoders::decode_picture_at(&kept, GIF_CARD.0, GIF_CARD.1)
+        decode_held(&kept, GIF_CARD.0, GIF_CARD.1)
     })
     .await
     .ok()

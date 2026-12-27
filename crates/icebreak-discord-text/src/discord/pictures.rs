@@ -1,6 +1,8 @@
 use super::*;
 use icebreak_media::decoders::{ICON_SIDE, decode_icon, decode_picture, decode_svg};
-use icebreak_model::chat::{EFFECT_PICTURE, Picture, VIEW_AVATAR, VIEW_AVATAR_SIDE};
+use icebreak_model::chat::{
+    EFFECT_PICTURE, HOLDS_EXPRESSIONS, Picture, VIEW_AVATAR, VIEW_AVATAR_SIDE,
+};
 
 /// Encoded bytes held until a decoder takes its turn. Public pictures
 /// above one cache chunk can be read in place. Small files stay cheaper
@@ -379,7 +381,18 @@ impl PictureLoads {
             } else {
                 decode_picture(data.bytes(), width, height)
             };
-            picture.map(|picture| read_kept(&address, picture))
+            let picture = picture.map(|picture| read_kept(&address, picture))?;
+            icebreak_memory::used(picture.width, picture.height);
+            Some(
+                if HOLDS_EXPRESSIONS
+                    && (address.contains("/emojis/")
+                        || icebreak_discord_proto::ready::is_sticker(&address))
+                {
+                    icebreak_media::decoders::pack(picture)
+                } else {
+                    picture
+                },
+            )
         })
         .await;
         match decoded {

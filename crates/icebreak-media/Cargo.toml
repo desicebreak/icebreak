@@ -46,6 +46,8 @@ gif = "0.14"
 icebreak-audio = { path = "../icebreak-audio" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-text = { path = "../icebreak-text" }
+# Packs the pictures the pickers hold.
+qoi = { version = "0.4", default-features = false, features = ["std"] }
 icebreak-discord-api = { path = "../icebreak-discord-api", optional = true }
 icebreak-discord-proto = { path = "../icebreak-discord-proto", optional = true }
 icebreak-discord-voice-net = { path = "../icebreak-discord-voice-net", optional = true }

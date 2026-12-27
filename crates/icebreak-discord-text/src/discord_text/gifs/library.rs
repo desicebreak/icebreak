@@ -191,8 +191,7 @@ impl Library {
         let address = url.to_owned();
         let picture = tokio::task::spawn_blocking(move || {
             let file = cache::kept_gif(&address)?;
-            let picture =
-                icebreak_media::decoders::decode_picture_at(&file, GIF_TILE.0, GIF_TILE.1);
+            let picture = decode_held(&file, GIF_TILE.0, GIF_TILE.1);
             if picture.is_none() {
                 cache::forget_gif(&address);
             }

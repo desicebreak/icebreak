@@ -30,6 +30,7 @@ icebreak-audio = { path = "../icebreak-audio", features = ["discord"] }
 icebreak-discord-text = { path = "../icebreak-discord-text" }
 icebreak-discord-voice = { path = "../icebreak-discord-voice" }
 icebreak-media = { path = "../icebreak-media", features = ["discord"] }
+icebreak-memory = { path = "../icebreak-memory" }
 icebreak-model = { path = "../icebreak-model" }
 icebreak-plugins-ui = { path = "../icebreak-plugins-ui", optional = true }
 icebreak-protocol = { path = "../icebreak-protocol" }

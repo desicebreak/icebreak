@@ -15,8 +15,8 @@ pub(crate) use favorites::favorite_gif;
 pub(super) use favorites::favorites;
 use favorites::{favorite, gif};
 use pictures::{
-    KEPT_AS_IS, KEPT_UNMADE, MAX_FAVORITE_BYTES, NoDownload, download_gif, favorite_picture,
-    picture,
+    KEPT_AS_IS, KEPT_UNMADE, MAX_FAVORITE_BYTES, NoDownload, decode_held, download_gif,
+    favorite_picture, picture,
 };
 
 /// The largest GIF picture the picker downloads. A favourite from another

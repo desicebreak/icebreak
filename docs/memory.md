@@ -64,6 +64,32 @@ at every five seconds. The pickers' pictures are then read from the disk
 again (`icebreak_memory::on_enough`), before anyone opens one. Trouble that comes back within a minute doubles the
 quiet it needs, up to 80 seconds, so that it doesn't flap.
 
+## With enough of it
+
+Three things keep the app small without memory being short:
+
+- **The pickers' pictures are held packed.** A desktop holds every custom
+  emoji, sticker and favourite GIF's first frame so that nothing is seen
+  loading. `decoders::pack` packs each with QOI, which loses nothing, as it's
+  decoded. The window unpacks one as it draws it, in 12 µs for an emoji and
+  70 µs for a GIF's tile (`crates/icebreak-rune-kit/src/pictures/shared.rs`),
+  and lets go of the unpacked pixels once nothing draws them, but for the last
+  4 MB, which scrolling back finds. On an account with 4,800 emoji, 1,100
+  stickers and 1,100 GIFs, 200 MB of pixels take 75 MB. A phone holds none, and
+  packs none.
+- **Packed pictures wait in a file.** On Linux and macOS they're written to
+  nameless files in the data folder and read through a mapping
+  (`crates/icebreak-media/src/decoders/shelf.rs`), so the system can drop them
+  as it needs the room, where it would have to swap out memory of the app's own.
+  The files go with the process. Without room on the disk, and on Windows, the
+  pictures stay in memory.
+- **What decoding leaves goes back.** Decoders work in buffers larger than the
+  picture they make, and the allocator keeps what they free. Once 8 MB of
+  pictures were decoded or unpacked and none has been for three seconds,
+  `icebreak_memory::used` has the window let go of the unpacked pixels nothing
+  draws and gives the free heap back, on a thread of its own, in 2 to 5 ms.
+  The log says "gave back what decoding left".
+
 ## Seeing it
 
 The log says when memory turns short, what was given back and when it's over,

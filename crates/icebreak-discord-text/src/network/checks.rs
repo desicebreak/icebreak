@@ -4,10 +4,12 @@
 use std::path::Path;
 
 /// Keeps the cookies Discord sets, and the account as last seen, in `root`
-/// across restarts.
+/// across restarts, and the pickers' pictures while Icebreak runs.
 pub(super) fn keep_files(root: &Path) {
     icebreak_discord_api::cache::keep_in(root.to_path_buf());
     icebreak_discord_api::cookies::keep_in_cache();
+    #[cfg(unix)]
+    icebreak_media::decoders::shelve_in(root);
 }
 
 /// Makes a microphone source and runs Opus, with no device or session.

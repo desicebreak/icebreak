@@ -39,7 +39,7 @@ impl WindowControl for Window {
                 "status" => {
                     let status = icebreak_memory::status();
                     let pictures = &self.client.state().pictures;
-                    let bytes: usize = pictures.values().map(|p| p.rgba.len()).sum();
+                    let bytes: usize = pictures.values().map(|p| p.rgba.held()).sum();
                     tracing::info!(?status, pictures = pictures.len(), bytes, "memory");
                 }
                 _ => tracing::warn!(command, "unknown window control"),

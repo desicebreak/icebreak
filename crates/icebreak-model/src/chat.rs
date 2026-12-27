@@ -10,6 +10,7 @@ mod embeds;
 mod media;
 mod members;
 mod messages;
+mod packed;
 mod pictures;
 mod profile;
 mod roles;
@@ -46,9 +47,10 @@ pub use messages::{
     ChatMessage, NewPoll, NewPollAnswer, Notice, NoticeKind, Poll, PollAnswer, continues_group,
     first_new,
 };
+pub use packed::{PackedBytes, PackedPixels, Unpack};
 pub use pictures::{
     Animation, AnimationFile, AnimationFormat, AnimationReader, DecodeFrames, FrameDecoder,
-    MakePixels, Picture, PixelBuffer, Pixels, Storage, set_pixel_buffers,
+    MakePixels, Picture, PixelBuffer, PixelSource, Pixels, Storage, set_pixel_buffers,
 };
 pub use pictures::{Icon, IconSource};
 pub use profile::{

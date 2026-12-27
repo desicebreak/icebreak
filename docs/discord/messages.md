@@ -1437,7 +1437,7 @@ the width is the same for all three tabs and comes back at the next start
 - The pictures of every sticker the picker offers — the collection buttons'
   too — are fetched ahead into `discord-pictures/`, as a start and a changed
   list bring them, and on a desktop decoded and held through
-  `MediaCommand::WarmPictures`, 36 KB each; a phone only keeps them on disk
+  `MediaCommand::WarmPictures`, packed to 12 KB each; a phone only keeps them on disk
   (`PrefetchPictures`) until their tiles come near. They're decoded at 96px, a
   Lottie sticker's JSON with ThorVG as stickers in messages are.
 - A click sends `POST /channels/{id}/messages` with `sticker_ids`, a message of

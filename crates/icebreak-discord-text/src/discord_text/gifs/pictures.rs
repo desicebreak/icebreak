@@ -1,5 +1,17 @@
 use super::*;
 
+/// The picture in `file` for the picker, which on a desktop holds it from then
+/// on: packed until it's drawn.
+pub(super) fn decode_held(file: &std::path::Path, width: u32, height: u32) -> Option<Picture> {
+    let picture = icebreak_media::decoders::decode_picture_at(file, width, height)?;
+    icebreak_memory::used(picture.width, picture.height);
+    Some(if icebreak_model::chat::HOLDS_EXPRESSIONS {
+        icebreak_media::decoders::pack(picture)
+    } else {
+        picture
+    })
+}
+
 /// The GIF picture at `url`, fit to `width` by `height`.
 pub(super) async fn picture(
     discord: &Discord,
@@ -20,12 +32,10 @@ pub(super) async fn picture(
         return None;
     }
     if let Some(kept) = kept {
-        return tokio::task::spawn_blocking(move || {
-            icebreak_media::decoders::decode_picture_at(&kept, width, height)
-        })
-        .await
-        .ok()
-        .flatten();
+        return tokio::task::spawn_blocking(move || decode_held(&kept, width, height))
+            .await
+            .ok()
+            .flatten();
     }
     // Let the few downloads already started finish. This preserves the
     // shared cache and keeps a fast scroll from opening a new connection
@@ -61,7 +71,7 @@ pub(super) async fn favorite_picture(
             if *tile.borrow() {
                 return None;
             }
-            icebreak_media::decoders::decode_picture_at(&path, width, height)
+            decode_held(&path, width, height)
         })
     })
     .await
@@ -80,11 +90,9 @@ pub(super) async fn favorite_picture(
     if *cancelled.borrow() {
         return None;
     }
-    tokio::task::spawn_blocking(move || {
-        icebreak_media::decoders::decode_picture_at(&path, width, height)
-    })
-    .await
-    .ok()?
+    tokio::task::spawn_blocking(move || decode_held(&path, width, height))
+        .await
+        .ok()?
 }
 
 /// The most a favourite's picture downloads to make its thumbnail from:

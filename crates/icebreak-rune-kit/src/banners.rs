@@ -1,7 +1,7 @@
 //! A profile's banner, and the colour in its place where there's none.
 
 use icebreak_media::dominant_colour::{Order, dominant};
-use icebreak_model::chat::Picture;
+use icebreak_model::chat::{Picture, PixelBuffer};
 use rune::{Color, El, SurfaceFit};
 
 use crate::{
@@ -15,7 +15,7 @@ fn tone(picture: &Picture) -> Option<u32> {
     let shared = picture.rgba.buffer::<Shared>()?;
     *shared
         .tone
-        .get_or_init(|| dominant(&shared.bytes, Order::Rgba))
+        .get_or_init(|| dominant(shared.bytes(), Order::Rgba))
 }
 
 impl Window {

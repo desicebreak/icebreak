@@ -1,30 +1,30 @@
-//! Decoded straight RGBA lives with the core's picture. Rune gets a stable
-//! handle on first display, shared by every row showing that picture.
+//! Decoded straight RGBA lives with the core's picture, packed when it's held
+//! for a picker. Rune gets a stable handle on first display, shared by every
+//! row showing that picture ([`shared`]).
 
 use icebreak_app_account::prelude::*;
-use icebreak_model::chat::set_pixel_buffers;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
     ops::Range,
-    sync::{
-        Arc, OnceLock,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::Arc,
 };
 
 use icebreak_app_state::{Action, OverlayAction};
-use icebreak_model::chat::{Picture, PixelBuffer};
+use icebreak_model::chat::Picture;
 use rune::{El, Pixels, SurfaceFit, Tx, WakeKey, el};
 
 use crate::{lists::Row, window::Window};
+
+mod shared;
+
+pub(crate) use shared::Shared;
+pub use shared::{install, let_go_of_unpacked};
 
 const ANIM_WAKE: WakeKey = WakeKey::new(0x616e_696d_6672);
 /// Drop decoders for animated pictures not drawn within this many seconds.
 const ANIM_IDLE_SECS: f64 = 1.0;
 const MIN_DELAY_SECS: f64 = 0.02;
-
-static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 struct AnimEntry {
     width: u32,
@@ -165,31 +165,6 @@ pub fn tick(now: f64, reduced_motion: bool, tx: &mut Tx) -> bool {
     changed
 }
 
-pub(crate) struct Shared {
-    id: u64,
-    pub(crate) bytes: Arc<[u8]>,
-    handle: OnceLock<Pixels>,
-    /// The colour that stands out most in it, once a banner asked.
-    pub(crate) tone: OnceLock<Option<u32>>,
-}
-
-impl PixelBuffer for Shared {
-    fn bytes(&self) -> &[u8] {
-        &self.bytes
-    }
-}
-
-pub fn install() {
-    set_pixel_buffers(|_, _, bytes| {
-        Box::new(Shared {
-            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
-            bytes: bytes.into(),
-            handle: OnceLock::new(),
-            tone: OnceLock::new(),
-        })
-    });
-}
-
 pub fn image(picture: &Picture) -> Option<El> {
     image_fit(picture, SurfaceFit::Fit)
 }
@@ -264,10 +239,7 @@ pub fn image_kind(picture: &Picture, fit: SurfaceFit, kind: Kind) -> Option<El> 
 /// off screen, where decoding frames would be for nobody.
 pub fn still(picture: &Picture, fit: SurfaceFit) -> Option<El> {
     let source = picture.rgba.buffer::<Shared>()?;
-    let pixels = source
-        .handle
-        .get_or_init(|| Pixels::from_shared(picture.width, picture.height, source.bytes.clone()));
-    Some(el().pixels_fit(pixels, fit))
+    Some(el().pixels_fit(&source.handle(picture), fit))
 }
 
 /// Whether the window's view holds `picture`: an element draws it, on screen
@@ -277,11 +249,7 @@ fn held(picture: &Picture) -> bool {
     let Some(shared) = picture.rgba.buffer::<Shared>() else {
         return false;
     };
-    ANIMS.with(|map| map.borrow().contains_key(&shared.id))
-        || shared
-            .handle
-            .get()
-            .is_some_and(|pixels| Arc::strong_count(&pixels.source) > 1)
+    ANIMS.with(|map| map.borrow().contains_key(&shared.id)) || shared.drawn()
 }
 
 /// A stamp identifying `picture`'s current pixel source (handle id and, for
@@ -546,49 +514,5 @@ impl Window {
             return self.client.state().loading_later;
         }
         false
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rows_share_the_decoded_bytes_and_the_same_rune_handle() {
-        install();
-        let picture = Picture {
-            width: 1,
-            height: 1,
-            rgba: icebreak_model::chat::Pixels::new(1, 1, vec![1, 2, 3, 255]),
-            animation: None,
-        };
-        let shared = picture.rgba.buffer::<Shared>().unwrap();
-        assert!(shared.handle.get().is_none());
-        let _first = image(&picture).unwrap();
-        let handle = shared.handle.get().unwrap();
-        let _second = image(&picture).unwrap();
-        assert_eq!(
-            handle.with_rgba(|_, _, bytes| bytes.as_ptr()),
-            Some(shared.bytes.as_ptr())
-        );
-        assert_eq!(Arc::strong_count(&shared.bytes), 2);
-    }
-
-    /// What is let go while memory is short turns on this: an element that
-    /// draws a picture holds a clone of its handle.
-    #[test]
-    fn a_picture_is_held_while_an_element_draws_it() {
-        install();
-        let picture = Picture {
-            width: 1,
-            height: 1,
-            rgba: icebreak_model::chat::Pixels::new(1, 1, vec![1, 2, 3, 255]),
-            animation: None,
-        };
-        assert!(!held(&picture));
-        let element = image(&picture).unwrap();
-        assert!(held(&picture));
-        drop(element);
-        assert!(!held(&picture));
     }
 }
