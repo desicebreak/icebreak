@@ -9,6 +9,7 @@ use icebreak_audio::meter::InputMeter;
 use icebreak_audio::noise::Suppressor;
 use icebreak_audio::ring::Ringer;
 use icebreak_model::voice::StreamAudio;
+use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::time::Instant;
@@ -49,6 +50,15 @@ pub struct Ui {
     /// The large tile over the whole window, and how much closer it is.
     pub full: bool,
     pub zoom: f32,
+    /// While it is, whether that put the window full screen on the desktop,
+    /// and so takes it back after.
+    pub filled: Option<bool>,
+    /// The window is full screen on the desktop, as last drawn.
+    pub window_full: Cell<bool>,
+    /// How far its picture's middle is from the tile's while it's closer, and
+    /// how far the drag in progress has moved it.
+    pub zoom_at: [f32; 2],
+    pub zoom_pulled: [f32; 2],
     /// The voice channels whose strip of members under a large tile is
     /// hidden, kept while Icebreak runs.
     pub members_hidden: HashSet<String>,
@@ -82,4 +92,12 @@ pub struct Ui {
     pub last_ring_alpha: Option<u8>,
     /// `Prefs::revision()` when `disabled_video` was last synced from TOML.
     pub disabled_video_rev: Option<u64>,
+}
+
+impl Ui {
+    /// Fits the large tile's picture to it again.
+    pub fn fit(&mut self) {
+        self.zoom = 1.0;
+        self.zoom_at = [0.0; 2];
+    }
 }

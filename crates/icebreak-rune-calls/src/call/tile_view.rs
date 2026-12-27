@@ -17,6 +17,7 @@ use super::{
     popout,
     popups::{person, stream},
     stage::{self, Focus, Rectangle, Slot, call_stage, focus_tile, trouble},
+    tile_zoom,
 };
 use icebreak_rune_kit::{
     icons,
@@ -201,12 +202,11 @@ pub fn tile(
     let look = &w.look;
     let voice = &w.client.state().voice;
     let stage = call_stage(w);
-    let calls = &w.areas.calls;
     let (width, height) = (bounds.width, bounds.height);
     let stream_frame = |picture: &StreamPicture| {
         let framed = picture.fill(el().size(width, height), SurfaceFit::Fit);
-        if large && calls.zoom > 1.0 {
-            framed.scale(calls.zoom)
+        if large {
+            tile_zoom::draw(w, framed, [width, height])
         } else {
             framed
         }
@@ -540,34 +540,11 @@ pub fn tile(
     }
     if large && zooms {
         any = true;
-        top = top
-            .child(
-                w.tapped(glass(look, "stage/zoom-in".into(), tr("Zoom in"), |w| {
-                    let zoom = &mut w.areas.calls.zoom;
-                    *zoom = (zoom.max(1.0) + 0.25).min(5.0);
-                })),
-            )
-            .child(
-                w.tapped(glass(look, "stage/zoom-out".into(), tr("Zoom out"), |w| {
-                    let zoom = &mut w.areas.calls.zoom;
-                    *zoom = (*zoom - 0.25).max(1.0);
-                })),
-            );
+        top = top.child(tile_zoom::button(w, look));
     }
     if large && (zooms || stop.is_some()) {
         any = true;
-        top = top.child(w.tapped(glass(
-            look,
-            "stage/full".into(),
-            if full {
-                tr("Exit full screen")
-            } else {
-                tr("Full screen")
-            },
-            move |w| {
-                w.areas.calls.full = !full;
-            },
-        )));
+        top = top.child(tile_zoom::full_button(w, look, full));
     }
     if let Some(tile_focus) = pop_out {
         any = true;

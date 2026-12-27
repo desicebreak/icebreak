@@ -46,6 +46,49 @@ fn a_watched_stream_goes_full_screen_and_back() {
     assert!(rt.find("voice/video/u1").is_some());
 }
 
+#[test]
+fn full_screen_takes_the_desktops_and_escape_leaves_it() {
+    let mut rt = stage_watching_alice();
+    let escape = |rt: &mut rune::Runtime<icebreak_rune_kit::window::Window>| {
+        rt.key(rune::KeyEvent {
+            key: rune::Key::Escape,
+            mods: rune::Mods::default(),
+        });
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        assert!(rt.find("voice/full").is_none(), "Escape leaves it");
+        assert_eq!(rt.state.areas.calls.filled, None);
+    };
+    press(&mut rt, "voice/watching/u1");
+    press(&mut rt, "stage/full");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.areas.calls.filled, Some(true));
+    rt.set_full_screen(true);
+    escape(&mut rt);
+    // A window that was full screen before stays so after.
+    rt.frame(1.0 / 60.0);
+    press(&mut rt, "stage/full");
+    rt.frame(1.0 / 60.0);
+    assert_eq!(rt.state.areas.calls.filled, Some(false));
+    escape(&mut rt);
+}
+
+#[test]
+fn one_button_brings_a_watched_stream_closer_and_fits_it_again() {
+    let mut rt = stage_watching_alice();
+    rt.state.call_video.watching_frames.insert(
+        "u1".into(),
+        StreamPicture::Pixels(rune::Pixels::from_rgba(2, 2, vec![255; 16])),
+    );
+    press(&mut rt, "voice/watching/u1");
+    press(&mut rt, "stage/zoom");
+    assert_eq!(rt.state.areas.calls.zoom, 2.0);
+    press(&mut rt, "stage/full");
+    assert_eq!(rt.state.areas.calls.zoom, 2.0, "as close in full screen");
+    press(&mut rt, "stage/zoom");
+    assert_eq!(rt.state.areas.calls.zoom, 1.0);
+}
+
 /// A call's stage with Alice, filming and streaming, and Bob, streaming;
 /// Alice's stream is watched.
 fn stage_watching_alice() -> rune::Runtime<icebreak_rune_kit::window::Window> {

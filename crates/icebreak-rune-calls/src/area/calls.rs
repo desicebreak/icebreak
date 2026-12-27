@@ -24,7 +24,11 @@ pub fn escape(w: &mut Window, layer: Layer) -> bool {
                 }
                 return true;
             }
-            false
+            let full = call::stage::full_shown(w);
+            if full {
+                w.areas.calls.full = false;
+            }
+            full
         }
         Layer::Dialog | Layer::Overlay => false,
     }
@@ -84,6 +88,7 @@ pub fn sync(w: &mut Window, tx: &mut Tx) -> bool {
     } else if w.areas.calls.full {
         w.areas.calls.full = false;
     }
+    call::stage::fill_screen(w, tx);
     changed |= call::popups::share::sync(w, tx);
     changed |= call::details::sync(w, tx);
     if let Some(meter) = &w.areas.calls.meter {

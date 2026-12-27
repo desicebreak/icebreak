@@ -8,6 +8,7 @@ use icebreak_text::i18n::{self, tr};
 
 pub use super::stage_layout::*;
 use icebreak_rune_kit::window::Window;
+use rune::Tx;
 
 /// The line over a DM's call, and a voice channel's, once others are in
 /// it; its close button hides it for good.
@@ -28,6 +29,29 @@ pub fn full_shown(w: &Window) -> bool {
     calls.full && w.client.state().voice.active() && calls.focus.is_some()
 }
 
+/// The window goes full screen on the desktop with the large tile, and back
+/// with it. One that was already stays so, and a phone's has no other size.
+pub fn fill_screen(w: &mut Window, tx: &mut Tx) {
+    let shown = full_shown(w);
+    let ours = !w.fingers() && !w.areas.calls.window_full.get();
+    let calls = &mut w.areas.calls;
+    match (shown, calls.filled) {
+        (true, None) => {
+            if ours {
+                tx.set_full_screen(true);
+            }
+            calls.filled = Some(ours);
+        }
+        (false, Some(ours)) => {
+            if ours {
+                tx.set_full_screen(false);
+            }
+            calls.filled = None;
+        }
+        _ => {}
+    }
+}
+
 /// The call's tiles, as the stage's settings leave them.
 pub fn call_stage(w: &Window) -> Stage<'_> {
     let calls = &w.areas.calls;
@@ -44,7 +68,7 @@ pub fn focus_tile(w: &mut Window, place: Option<usize>) {
     let focus = place.and_then(|place| call_stage(w).focus_at(place));
     let calls = &mut w.areas.calls;
     if focus != calls.focus {
-        calls.zoom = 1.0;
+        calls.fit();
     }
     calls.focus = focus;
     if calls.focus.is_none() {
@@ -67,7 +91,7 @@ pub fn keep_focus(w: &mut Window) {
         let calls = &mut w.areas.calls;
         calls.focus = None;
         calls.full = false;
-        calls.zoom = 1.0;
+        calls.fit();
     }
 }
 

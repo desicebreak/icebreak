@@ -27,6 +27,7 @@ pub(super) struct Bar {
 pub(super) fn plan(w: &Window, cx: &mut Cx<Window>) -> Bar {
     let own = w.areas.titlebar.own;
     let discord = titlebar::discord(&w.prefs);
+    w.areas.calls.window_full.set(cx.is_full_screen());
     let covered = cx.is_full_screen() || w.playback.fullscreen || stage::full_shown(w);
     // A tablet has the system's bar at the top and no window to move.
     let height = if covered || w.fingers() {

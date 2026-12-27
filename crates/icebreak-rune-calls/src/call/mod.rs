@@ -28,6 +28,7 @@ pub mod stage_controls;
 mod stage_layout;
 pub mod stage_view;
 mod tile_view;
+mod tile_zoom;
 
 pub use popups::Popup;
 

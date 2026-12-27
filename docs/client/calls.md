@@ -43,22 +43,21 @@ The call's views and what they do are in `crates/icebreak-rune-calls/src/call/`.
   tile, with its own Stop watching under the pointer, and its pictures are
   looked for only while the tile is in sight. A watched one shows large
   with Stop
-  watching and the full-screen button under the pointer, and a double click
-  goes full screen too, the stage over the whole window and the window
-  full screen on the desktop until Escape, the button, a double click, or
-  the tile or the call going (after every update). A
-  window the desktop had full screen already stays so after. Closed to
+  watching and the full-screen button under the pointer, which has the stage
+  over the whole window and the window full screen on the desktop until
+  Escape, the button, or the tile or the call going (`stage::fill_screen`,
+  after every update). A window the desktop had full screen already stays
+  so after. Closed to
   the tray meanwhile, the tile is back in the call and the next window
   opens as a window; brought forward while full screen, it stays so. A
   stream or screen share shown large (not a camera) comes closer with the
   wheel, as Discord's client zooms a focused stream: 1.1 times a notch
   about the pointer, from its fitted size up to 5 times, and a drag moves
-  it while it's closer, never past its tile's edges (`media_zoom`). Its
-  frames are then wanted that much larger, which a stream's worker holds
-  to the size the stream is sent at. Under the pointer it has Discord's
-  zoom controls: Zoom in, and while it's closer Zoom out and the zoom
-  level's slider between them, a magnifier stepping 0.25 about the
-  middle. The zoom holds into and out of full screen and goes when
+  it while it's closer, never past its tile's edges (`call/tile_zoom.rs`).
+  Under the pointer it has a magnifier, which brings it twice as close
+  about the middle or, while it's closer, fits it again, and the
+  full-screen button, both icons named by their tooltips. The zoom holds
+  into and out of full screen and goes when
   another tile is shown large. A right click opens the participant or
   stream menu, with Pop Out near the top.
 - A tile pops out from its menu, as Discord's client's does: Pop Out Stream on a stream or the screen shared, Pop Out
