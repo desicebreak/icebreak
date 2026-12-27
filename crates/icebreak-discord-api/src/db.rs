@@ -25,6 +25,9 @@ use fjall::{Database, Keyspace, KeyspaceCreateOptions, PersistMode};
 const CACHE_BYTES: u64 = 4 * 1024 * 1024;
 /// 64 MiB on-disk journal cap (minimum accepted by `fjall`).
 const JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
+/// How much of what was written stays in memory. `fjall` keeps up to 64 MiB of
+/// each keyspace, and reads as much back from the journal as it opens.
+const WRITES_HELD: u64 = 2 * 1024 * 1024;
 
 pub(crate) const META_ACCOUNT: &[u8] = b"account";
 pub(crate) const META_NAMES: &[u8] = b"names";
@@ -93,6 +96,25 @@ impl DiscordDb {
     pub(crate) fn persist(&self) {
         if let Err(error) = self.db.persist(PersistMode::SyncAll) {
             tracing::warn!(%error, "could not persist Discord database");
+        }
+    }
+
+    /// Has the writes held in memory go to the tables on disk, on `fjall`'s own
+    /// thread, once there are [`WRITES_HELD`] of them.
+    pub(crate) fn settle(&self) {
+        if self.db.write_buffer_size() < WRITES_HELD {
+            return;
+        }
+        for keyspace in [
+            &self.meta,
+            &self.messages,
+            &self.profiles,
+            &self.lru,
+            &self.games,
+        ] {
+            if let Err(error) = keyspace.rotate_memtable() {
+                tracing::warn!(%error, "could not move Discord database writes to disk");
+            }
         }
     }
 
@@ -253,4 +275,44 @@ fn now_ms() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|since| since.as_millis() as u64)
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn held(db: &DiscordDb) -> u64 {
+        // The flush is on another thread.
+        for _ in 0..500 {
+            if db.db.write_buffer_size() < WRITES_HELD {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        db.db.write_buffer_size()
+    }
+
+    #[test]
+    fn large_writes_leave_memory_and_stay_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let value = |n: u8| vec![n; 3 * 1024 * 1024];
+        {
+            let db = DiscordDb::open(dir.path()).unwrap();
+            db.put(&db.meta, META_BUILD_NUMBER, b"1").unwrap();
+            db.settle();
+            assert!(db.db.write_buffer_size() > 0, "a small write waits");
+            db.put(&db.meta, META_ACCOUNT, &value(1)).unwrap();
+            db.settle();
+            assert!(held(&db) < WRITES_HELD);
+            assert_eq!(db.get(&db.meta, META_ACCOUNT), Some(value(1)));
+            db.put(&db.meta, META_ACCOUNT, &value(2)).unwrap();
+        }
+        // The journal gives back only what the tables don't have.
+        let db = DiscordDb::open(dir.path()).unwrap();
+        assert!(db.db.write_buffer_size() < 4 * 1024 * 1024);
+        db.settle();
+        assert!(held(&db) < WRITES_HELD);
+        assert_eq!(db.get(&db.meta, META_ACCOUNT), Some(value(2)));
+        assert_eq!(db.get(&db.meta, META_BUILD_NUMBER), Some(b"1".to_vec()));
+    }
 }

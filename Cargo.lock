@@ -4704,6 +4704,7 @@ dependencies = [
  "icebreak-model",
  "keyring",
  "libc",
+ "lz4_flex",
  "rand 0.10.5",
  "reqwest 0.13.5",
  "rmp-serde",

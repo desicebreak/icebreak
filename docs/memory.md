@@ -66,7 +66,7 @@ quiet it needs, up to 80 seconds, so that it doesn't flap.
 
 ## With enough of it
 
-Three things keep the app small without memory being short:
+Four things keep the app small without memory being short:
 
 - **The pickers' pictures are held packed.** A desktop holds every custom
   emoji, sticker and favourite GIF's first frame so that nothing is seen
@@ -83,6 +83,12 @@ Three things keep the app small without memory being short:
   as it needs the room, where it would have to swap out memory of the app's own.
   The files go with the process. Without room on the disk, and on Windows, the
   pictures stay in memory.
+- **The database's writes go to disk.** `fjall` holds up to 64 MiB of what was
+  written to each keyspace, and reads it back from its journal at the next
+  start, while the saved account is written every 20 seconds as it changes.
+  `DiscordDb::settle` moves the writes to the tables once there are 2 MiB of
+  them, after each save and as the app starts. What's saved is compressed with
+  LZ4 before it's encrypted.
 - **What decoding leaves goes back.** Decoders work in buffers larger than the
   picture they make, and the allocator keeps what they free. Once 8 MB of
   pictures were decoded or unpacked and none has been for three seconds,

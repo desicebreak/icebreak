@@ -41,6 +41,8 @@ keyring.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["cookies", "http2", "rustls-no-provider", "socks", "stream"] }
 cookie_store = { version = "0.22", features = ["serde"] }
 fjall.workspace = true
+# Makes the saved account small before it is encrypted; what fjall compresses with.
+lz4_flex = "0.13"
 rmp-serde.workspace = true
 rustls.workspace = true
 serde.workspace = true

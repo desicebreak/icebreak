@@ -20,6 +20,13 @@ pub(super) fn read_sealed_kv<T: DeserializeOwned>(
     if owner != login {
         return None;
     }
+    let plain = match lz4_flex::decompress_size_prepended(&plain) {
+        Ok(plain) => plain,
+        Err(error) => {
+            tracing::warn!(%error, "could not unpack {what}");
+            return None;
+        }
+    };
     match rmp_serde::from_slice(&plain) {
         Ok(value) => Some(value),
         Err(error) => {
@@ -29,6 +36,8 @@ pub(super) fn read_sealed_kv<T: DeserializeOwned>(
     }
 }
 
+/// Seals `plain`, compressed: what's sealed can't be made smaller any more, by
+/// the database or the disk.
 fn write_sealed_plain(
     db: &DiscordDb,
     ks: &fjall::Keyspace,
@@ -38,7 +47,8 @@ fn write_sealed_plain(
     let (Some(enc_key), Some(login)) = (current_key(), current_login()) else {
         return Ok(false);
     };
-    let sealed = sealed::seal_bytes(plain, &enc_key, &login)?;
+    let packed = lz4_flex::compress_prepend_size(plain);
+    let sealed = sealed::seal_bytes(&packed, &enc_key, &login)?;
     db.put(ks, key, &sealed)?;
     Ok(true)
 }
@@ -219,6 +229,7 @@ pub(super) fn save_with_version(
         unreads,
     };
     write_sealed_kv(db, &db.meta, META_ACCOUNT, &saving)?;
+    db.settle();
     Ok(next_version)
 }
 

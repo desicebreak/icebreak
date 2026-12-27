@@ -224,6 +224,7 @@ pub fn keep_in(data_dir: PathBuf) {
         std::thread::spawn(move || {
             let _ = std::fs::remove_dir_all(&earlier);
             if let Some(db) = db {
+                db.settle();
                 db.prune_lru(&db.profiles, LRU_PROFILE, PROFILES);
             }
             if let Some(previews) = &previews {
