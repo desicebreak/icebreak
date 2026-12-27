@@ -40,11 +40,24 @@ pub fn gif_is_left_out(url: &str) -> bool {
     gif_file(url).is_some_and(|file| left_out(&file.with_extension("skip")))
 }
 
+/// Whether the favourite GIF at `url` couldn't be had when it was last asked
+/// for, however long ago.
+pub fn gif_was_missing(url: &str) -> bool {
+    gif_file(url).is_some_and(|file| lasts(&file.with_extension("skip")).is_some())
+}
+
+/// How long what `marker` says holds.
+pub(super) fn lasts(marker: &Path) -> Option<Duration> {
+    match std::fs::read(marker).ok()?.as_slice() {
+        [GONE, ..] => Some(7 * DAY),
+        [REFUSED, ..] => Some(DAY),
+        _ => None,
+    }
+}
+
 pub(super) fn left_out(marker: &Path) -> bool {
-    let lasts = match std::fs::read(marker).ok().as_deref() {
-        Some([GONE, ..]) => 7 * DAY,
-        Some([REFUSED, ..]) => DAY,
-        _ => return false,
+    let Some(lasts) = lasts(marker) else {
+        return false;
     };
     marker
         .metadata()

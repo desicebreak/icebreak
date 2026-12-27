@@ -89,7 +89,9 @@ impl GifsActions for Application {
             self.state.gifs.view = GifView::Favorites;
         }
         let picker = &mut self.state.gifs;
-        picker.open = true;
+        if !std::mem::replace(&mut picker.open, true) {
+            picker.try_failed_again();
+        }
         let mut effects = vec![];
         if picker.categories.is_empty() && !picker.home_loading {
             picker.home_loading = true;
@@ -453,6 +455,7 @@ impl GifsActions for Application {
     }
 
     fn gif_picture_came(&mut self, url: String, picture: Option<Arc<Picture>>) {
+        self.state.gifs.picture_ended(&url, picture.is_some());
         let Some(asked) = self.state.gifs.pictures.get_mut(&url) else {
             // One to hold, which no tile asked for.
             if let Some(picture) = picture.filter(|_| HOLDS_EXPRESSIONS) {

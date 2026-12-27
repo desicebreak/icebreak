@@ -295,6 +295,8 @@ fn only_a_gone_gif_is_left_out_and_only_for_a_while() {
                 .set_modified(std::time::SystemTime::now() - since)
                 .unwrap();
             assert_eq!(gif_markers::left_out(&path), out, "{why} after {hours} h");
+            // The picker leaves it out until it's had, however long that takes.
+            assert!(gif_markers::lasts(&path).is_some());
         }
     }
 }

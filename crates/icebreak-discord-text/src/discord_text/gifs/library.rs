@@ -81,7 +81,16 @@ struct Library {
     /// The attached files Discord was asked to sign and didn't.
     unsigned: HashSet<String>,
     fetched: Mutex<FetchedAhead>,
+    /// Those that can't be had, which the picker leaves out.
+    missing: Mutex<HashSet<String>>,
     asked: Asked,
+}
+
+/// Those of `urls` that couldn't be had when last asked for. They're left out
+/// until one comes, also while they're asked for again.
+pub(super) fn missing(urls: &[String]) -> Vec<String> {
+    let missing = |url: &&String| cache::gif_was_missing(url) && !cache::has_gif(url);
+    urls.iter().filter(missing).cloned().collect()
 }
 
 /// Keeps the favourites at `urls`, and no others, and decodes those in
@@ -99,12 +108,13 @@ pub(super) async fn keep_favorites(
     let Some(_turn) = asked.turn().await else {
         return;
     };
-    let Ok((kept, missing, room)) = tokio::task::spawn_blocking(move || {
+    let Ok((kept, missing, left_out, room)) = tokio::task::spawn_blocking(move || {
         // The favourites are exactly these, so the cache lets the others go.
         cache::retain_gif_thumbnails(&urls);
         let (kept, missing): (Vec<_>, Vec<_>) =
             urls.into_iter().partition(|url| cache::has_gif(url));
-        (kept, missing, cache::gif_room())
+        let left_out = self::missing(&missing);
+        (kept, missing, left_out, cache::gif_room())
     })
     .await
     else {
@@ -117,11 +127,13 @@ pub(super) async fn keep_favorites(
         signed: HashMap::new(),
         unsigned: HashSet::new(),
         asked,
+        missing: Mutex::new(left_out.into_iter().collect()),
         fetched: Mutex::new(FetchedAhead {
             already_kept: kept.len(),
             ..FetchedAhead::default()
         }),
     };
+    library.tell_missing();
     let broken = library.show_kept(kept).await;
     if broken.is_empty() && missing.is_empty() {
         return;
@@ -169,6 +181,33 @@ impl Library {
         self.fetched
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn missing(&self) -> std::sync::MutexGuard<'_, HashSet<String>> {
+        self.missing
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn tell_missing(&self) {
+        let missing = self.missing().iter().cloned().collect();
+        let _ = self
+            .events
+            .send(Event::Expressions(ExpressionEvent::MissingFavoriteGifs(
+                missing,
+            )));
+    }
+
+    /// The favourite at `url` can be had, or can't.
+    fn is_missing(&self, url: &str, missing: bool) {
+        let changed = if missing {
+            self.missing().insert(url.to_owned())
+        } else {
+            self.missing().remove(url)
+        };
+        if changed {
+            self.tell_missing();
+        }
     }
 
     /// Decodes those of `kept` that are wanted, and gives back the ones
@@ -272,8 +311,17 @@ impl Library {
             let _ = tokio::task::spawn_blocking(move || cache::gif_is_refused(&refused)).await;
         }
         self.fetched().count(ahead);
-        if matches!(ahead, Ahead::Fetched(_)) && !self.show(&url).await {
-            cache::gif_is_gone(&url);
+        match ahead {
+            Ahead::Fetched(_) => {
+                let shows = self.show(&url).await;
+                if !shows {
+                    cache::gif_is_gone(&url);
+                }
+                self.is_missing(&url, !shows);
+            }
+            Ahead::AlreadyKept => self.is_missing(&url, false),
+            Ahead::Skipped | Ahead::Gone | Ahead::Refused => self.is_missing(&url, true),
+            Ahead::RateLimited | Ahead::Failed => {}
         }
     }
 

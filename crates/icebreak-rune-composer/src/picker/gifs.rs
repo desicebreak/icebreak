@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::{
     gif_cache::{self, GifItem},
-    gif_pic, grid, placeholder_box, rows,
+    gif_pic, grid, rows,
     width::tiles,
 };
 use icebreak_rune_kit::{
@@ -67,8 +67,11 @@ pub(super) fn near(w: &mut Window) -> Option<(Wanted, bool)> {
     let mut wanted: Vec<(&str, (u32, u32))> = Vec::new();
     let mut near_end = false;
     if gifs.view == GifView::Home {
-        let favorite = state.favorite_gifs.iter().flatten().take(1);
-        let cards = favorite.map(|gif| gif.src.as_str()).chain(gifs.home());
+        let favorite = state.favorites_cover();
+        let cards = favorite
+            .into_iter()
+            .map(|gif| gif.src.as_str())
+            .chain(gifs.home());
         wanted.extend(cards.map(|src| (src, GIF_CARD)));
         let results = gifs.results.iter().take(RESULTS_AHEAD);
         wanted.extend(results.map(|gif| (gif.src.as_str(), GIF_TILE)));
@@ -146,9 +149,7 @@ fn home_view(look: &Look, state: &AppState, size: (f32, f32)) -> El {
         "picker/gif/favorites",
         tr("Favorites"),
         state
-            .favorite_gifs
-            .as_deref()
-            .and_then(|list| list.first())
+            .favorites_cover()
             .and_then(|fav| gif_pic(state, &fav.src)),
         |w| w.dispatch(Action::Picker(PickerAction::ShowGifs(GifView::Favorites))),
     ));
@@ -227,7 +228,7 @@ fn results_view(w: &Window) -> El {
     if gifs.loading && gifs.results.is_empty() {
         return content.child(text(tr("Loading…")).font(type_::SMALL).color(look.muted));
     }
-    if gifs.results.is_empty() {
+    if gif_cache::get_or_build(w).items.is_empty() {
         content = content.children(suggested).child(
             text(tr("No GIFs match your search."))
                 .font(type_::SMALL)
@@ -252,10 +253,7 @@ fn results_view(w: &Window) -> El {
 fn favorites_view(w: &Window) -> El {
     let (look, state) = (&w.look, w.client.state());
     if gif_cache::get_or_build(w).items.is_empty() {
-        let none = state
-            .favorite_gifs
-            .as_ref()
-            .is_some_and(|all| all.is_empty());
+        let none = state.favorite_gifs.is_some() && state.gifs.query.trim().is_empty();
         return text(if none {
             tr("Click the star in the corner of a GIF to favorite it. Favorites will show up here!")
         } else {
@@ -361,10 +359,7 @@ fn gif_tile(
     });
     let preview = match picture {
         Some(img) => img.size(width, height).radius(6.0).label("GIF"),
-        // Blank while it's on its way.
-        None if asked.is_some_and(|asked| matches!(asked.picture, GifPicture::Failed)) => {
-            placeholder_box(look, "GIF", width, height)
-        }
+        // On its way: one that can't be had isn't listed.
         None => el().size(width, height),
     };
     col()

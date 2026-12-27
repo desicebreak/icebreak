@@ -31,6 +31,8 @@ struct CacheKey {
     favorites: (u32, Option<usize>),
     /// The home's pictures, or the results.
     listed: u64,
+    /// Which GIFs have no picture to show.
+    hidden: u32,
 }
 
 thread_local! {
@@ -56,6 +58,7 @@ fn build_key(w: &Window) -> CacheKey {
             state.favorite_gifs_changed,
             state.favorite_gifs.as_ref().map(Vec::len),
         ),
+        hidden: gifs.hidden_changed,
         listed: match gifs.view {
             GifView::Favorites => 0,
             GifView::Home => hash.hash_one((
@@ -99,6 +102,7 @@ pub(super) fn get_or_build(w: &Window) -> Arc<GifPlan> {
             .gifs
             .results
             .iter()
+            .filter(|gif| !state.gifs.hides(&gif.src))
             .map(|gif| GifItem {
                 url: gif.url.clone(),
                 src: gif.src.clone(),

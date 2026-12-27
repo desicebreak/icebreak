@@ -180,8 +180,8 @@ closes, packed until a row draws them ([memory](../memory.md#with-enough-of-it))
 pictures of the rows on screen first, then of three screens below and two
 above, and asks again as the rows change (`picker/rows.rs`). Past 2000 emoji
 and stickers (400 on a phone) that aren't among those held, the ones far from
-the rows on screen go. A tile whose picture isn't there yet is blank; one that
-can't be had shows its name. Only the rows on screen move: the rest draw their
+the rows on screen go. A tile whose picture isn't there yet is blank; an
+emoji or sticker that can't be had shows its name, and a GIF isn't listed. Only the rows on screen move: the rest draw their
 first frame.
 
 The GIFs tab shows Favorites, Trending GIFs and Klipy categories in

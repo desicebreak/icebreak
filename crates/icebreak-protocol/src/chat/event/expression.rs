@@ -22,6 +22,9 @@ pub enum ExpressionEvent {
     /// The favourite GIFs as Icebreak last saw them, to show until Discord's
     /// come.
     KeptFavoriteGifs(Vec<FavoriteGif>),
+    /// The favourite GIFs that can't be had, by their pictures' addresses: gone
+    /// from where they were, or refused. All of them, each time it changes.
+    MissingFavoriteGifs(Vec<String>),
     /// The Discord servers and channels the account used, by id, as fetched
     /// or as another client counted them; or why they couldn't be fetched.
     PlacesUsed(Result<Vec<(String, PlaceUses)>, String>),

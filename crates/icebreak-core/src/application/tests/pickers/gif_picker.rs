@@ -346,31 +346,8 @@ fn favourite_gifs_show_from_disk_and_stars_wait_for_discords() {
 
 #[test]
 fn the_gif_picker_searches_sends_and_keeps_favorites() {
-    use icebreak_discord_proto::ready::{Channel, Server};
     use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
-    let mut app = connected();
-    app.apply(discord_event(icebreak_discord_api::service::Snapshot {
-        status: icebreak_discord_api::service::Status::Online,
-        servers: vec![MarkedServer::from(Server {
-            id: "10".into(),
-            name: "Test".into(),
-            text_channels: vec![Channel {
-                id: "21".into(),
-                name: "general".into(),
-                ..Default::default()
-            }],
-            ..Default::default()
-        })],
-        ..Default::default()
-    }));
-    app.dispatch(Action::Overlay(OverlayAction::Navigate(
-        Navigation::Server("discord:10".into()),
-    )));
-    app.dispatch(Action::SelectRoom("discord:10:21".into()));
-    app.apply(Event::Room(RoomEvent::Timeline {
-        room: "discord:10:21".into(),
-        messages: timeline(vec![]),
-    }));
+    let mut app = in_a_channel();
     assert!(app.state.can_pick_gifs());
     let gif = |name: &str| Gif {
         id: Some(format!("id-{name}")),

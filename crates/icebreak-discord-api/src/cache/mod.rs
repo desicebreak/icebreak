@@ -53,7 +53,7 @@ use icebreak_discord_proto::{
 
 mod gif_markers;
 
-pub use gif_markers::{gif_is_gone, gif_is_left_out, gif_is_refused};
+pub use gif_markers::{gif_is_gone, gif_is_left_out, gif_is_refused, gif_was_missing};
 pub use media::{
     KeptGif, KeptPicture, KeptReader, forget_gif, gif_download, gif_room, has_gif, keep_gif,
     keep_gif_home, kept_gif, kept_gif_home, kept_picture, open_picture, picture_is_kept,

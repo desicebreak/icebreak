@@ -1250,8 +1250,11 @@ its desktop client does:
   is on its way (`service/signing.rs`).
 - A host that answers HTTP 429 is waited for, a minute at a time and up to ten
   times; another failure is tried once more. A file its host says is gone, or
-  that can't be shown at all, is left out for a week, and one its host answers
-  with an error for a day.
+  that can't be shown at all, isn't asked for again for a week, and one its host
+  answers with an error for a day. The picker leaves these favourites out
+  (`GifPicker::hides`) until one can be had again; they stay among Discord's.
+  A GIF whose picture doesn't come while the picker is open goes from the list
+  too, a search's as well, and is tried again the next time it opens.
 - The first GIF of each of the home's trending terms is kept in
   `discord-gif-home/`, fetched when the home's answer comes and pruned to what it
   then offers, so those tiles animate from the disk. Nothing else of the home is

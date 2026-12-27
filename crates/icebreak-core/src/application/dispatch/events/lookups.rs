@@ -123,6 +123,9 @@ impl EventsLookups for Application {
             Event::Expressions(ExpressionEvent::FavoriteGifs(result)) => {
                 return self.favorite_gifs_came(result);
             }
+            Event::Expressions(ExpressionEvent::MissingFavoriteGifs(missing)) => {
+                self.state.gifs.missing_came(missing);
+            }
             Event::Expressions(ExpressionEvent::KeptFavoriteGifs(favorites)) => {
                 self.kept_favorite_gifs_came(favorites);
             }

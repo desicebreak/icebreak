@@ -218,7 +218,13 @@ pub(super) fn command(
         ExpressionCommand::FavoriteGifs => {
             tokio::spawn(async move {
                 if let Some(kept) = discord.kept_favorite_gifs().await {
-                    let kept = kept.into_iter().map(favorite).collect();
+                    let kept: Vec<FavoriteGif> = kept.into_iter().map(favorite).collect();
+                    // Before the list, so that it never shows them.
+                    let urls: Vec<String> = kept.iter().map(|gif| gif.src.clone()).collect();
+                    let missing = tokio::task::spawn_blocking(move || library::missing(&urls));
+                    let _ = events.send(Event::Expressions(ExpressionEvent::MissingFavoriteGifs(
+                        missing.await.unwrap_or_default(),
+                    )));
                     let _ =
                         events.send(Event::Expressions(ExpressionEvent::KeptFavoriteGifs(kept)));
                 }

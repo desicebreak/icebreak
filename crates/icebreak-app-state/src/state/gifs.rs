@@ -1,6 +1,8 @@
 //! The GIF picker, as Discord's client has it beside the emoji: a home of
 //! (the behaviour is in the expressions area; this file holds the types)
 
+use std::collections::HashSet;
+
 use super::*;
 use icebreak_model::chat::{FavoriteGif, Gif, GifCategory};
 
@@ -108,9 +110,46 @@ pub struct GifPicker {
     /// The favourites' pictures were asked for, to hold them all, and none
     /// let go of since.
     pub held: bool,
+    /// The favourites whose picture can't be had, as the network last said.
+    pub missing: HashSet<String>,
+    /// The pictures that didn't come since the picker opened. The next time it
+    /// opens tries them again.
+    pub failed: HashSet<String>,
+    /// Counts the changes to `missing` and `failed`.
+    pub hidden_changed: u32,
 }
 
 impl GifPicker {
+    /// Whether the picker leaves out the GIF whose picture is at `src`, as it
+    /// has none to show.
+    pub fn hides(&self, src: &str) -> bool {
+        src.is_empty() || self.missing.contains(src) || self.failed.contains(src)
+    }
+
+    pub fn missing_came(&mut self, missing: Vec<String>) {
+        let missing = missing.into_iter().collect();
+        if self.missing != missing {
+            self.missing = missing;
+            self.hidden_changed += 1;
+        }
+    }
+
+    /// The picture at `src` came, or can't be had. One shown already stays.
+    pub fn picture_ended(&mut self, src: &str, came: bool) {
+        let changed = if came {
+            self.missing.remove(src) | self.failed.remove(src)
+        } else {
+            let asked = self.pictures.get(src);
+            asked.is_some_and(|asked| !asked.shown()) && self.failed.insert(src.to_owned())
+        };
+        self.hidden_changed += u32::from(changed);
+    }
+
+    pub fn try_failed_again(&mut self) {
+        self.hidden_changed += u32::from(!self.failed.is_empty());
+        self.failed.clear();
+    }
+
     /// The addresses of the home's pictures: the terms' and "Trending GIFs"'.
     pub fn home(&self) -> impl Iterator<Item = &str> {
         self.categories
@@ -128,7 +167,7 @@ impl GifPicker {
 impl AppState {
     /// The favourites the picker lists: the newest first, those whose page
     /// has the filter's letters when there is one, as Discord's client
-    /// filters them.
+    /// filters them, without those that have no picture to show.
     pub fn shown_favorite_gifs(&self) -> Vec<&FavoriteGif> {
         let squash = |text: &str| -> String {
             text.chars()
@@ -141,10 +180,17 @@ impl AppState {
             .favorite_gifs
             .iter()
             .flatten()
+            .filter(|favorite| !self.gifs.hides(&favorite.src))
             .filter(|favorite| filter.is_empty() || squash(&favorite.url).contains(&filter))
             .collect();
         favorites.sort_by_key(|favorite| std::cmp::Reverse(favorite.order));
         favorites
+    }
+
+    /// The favourite whose picture the home's Favorites card shows.
+    pub fn favorites_cover(&self) -> Option<&FavoriteGif> {
+        let mut favorites = self.favorite_gifs.iter().flatten();
+        favorites.find(|favorite| !self.gifs.hides(&favorite.src))
     }
 
     pub fn is_favorite_gif(&self, url: &str) -> bool {
